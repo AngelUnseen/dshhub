@@ -41,11 +41,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 
 /**
- * Regression guard 3 + S16, activation task T11 (design §16 items 3 and S16).
+ * 回归保护 3 + S16，激活任务 T11（design §16 第 3 条与 S16）。
  *
- * <p>Adding ReviewSubjectType.PLUGIN_VERSION and its explicit rejection in T11
- * must not change the existing SKILL_VERSION / SKILL_METADATA / SUITE_VERSION
- * approve/reject paths. Platform admins must still approve SKILL_METADATA.
+ * <p>T11 新增 ReviewSubjectType.PLUGIN_VERSION 并显式拒绝它时，不得改变既有
+ * SKILL_VERSION / SKILL_METADATA / SUITE_VERSION 的通过/拒绝链路；平台管理员仍必须
+ * 能够通过 SKILL_METADATA 审核。
  */
 @ExtendWith(MockitoExtension.class)
 class ReviewRegressionGuardTest {
@@ -114,7 +114,7 @@ class ReviewRegressionGuardTest {
     private static ReviewTask pendingSuiteVersionTask() {
         ReviewTask task = ReviewTask.forSuiteVersion(VERSION_ID, SKILL_ID, NAMESPACE_ID, "1.0.0", SUBMITTER);
         setField(task, "id", TASK_ID);
-        // ReviewService keeps the legacy skill-version lookup for suite tasks.
+                // ReviewService 为 suite 任务保留原有的 skill-version 查询路径。
         setField(task, "skillVersionId", VERSION_ID);
         return task;
     }

@@ -2,10 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Regression guard 2 (activation: T06).
- * One config test asserts three things at once: SPA fallback still serves
- * index.html for /plugins and /dashboard/plugins, /api/ proxy is unchanged,
- * and /dsh/ is captured by a higher-priority ^~ location with no redirect.
+ * 回归保护 2（激活任务 T06）。
+ * 一个配置测试同时断言三件事：SPA fallback 仍为 /plugins 与 /dashboard/plugins 返回 index.html；
+ * /api/ 代理保持不变；/dsh/ 由更高优先级的 ^~ location 捕获且不产生任何重定向。
  */
 
 const template = readFileSync('nginx.conf.template', 'utf8')

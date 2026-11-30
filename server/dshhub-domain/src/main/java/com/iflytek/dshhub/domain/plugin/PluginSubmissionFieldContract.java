@@ -6,12 +6,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Frozen user-supplied field contract for git and npm submissions
- * (tasks.md T01 regressions 8 and 9; activation: T04 / T14 / T03).
+ * Git / npm 提交的用户输入字段冻结契约（tasks.md T01 回归保护 8、9；激活任务 T04 / T14 / T03）。
  *
- * <p>The server must reject these fields even when a caller bypasses the UI;
- * the frontend renders exactly one input per source. Keeping both sides on
- * this list prevents the two shapes from drifting apart.
+ * <p>即使请求绕过 UI，服务端也必须拒绝这些字段；前端每种来源只渲染一个输入框。
+ * 前后端共用同一份清单，防止两侧字段形状各自漂移。
  */
 public final class PluginSubmissionFieldContract {
 
@@ -29,7 +27,7 @@ public final class PluginSubmissionFieldContract {
     private PluginSubmissionFieldContract() {
     }
 
-    /** Returns the forbidden field names present in a user-supplied payload. */
+        /** 返回用户载荷中实际出现的禁用字段名。 */
     public static List<String> findUnsupportedFields(String source, Map<String, Object> payload) {
         Set<String> forbidden = "git".equals(source)
                 ? GIT_FORBIDDEN_PAYLOAD_FIELDS

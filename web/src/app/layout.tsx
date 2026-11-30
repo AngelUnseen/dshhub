@@ -24,10 +24,10 @@ import { AUTH_ENTRY_PATHS, SPLIT_AUTH_PATHS, getAppMainContentLayout, resolveApp
 const FOOTER_LINK_CLASS_NAME = 'group relative inline-flex py-0.5 transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-secondary after:absolute after:inset-x-0 after:-bottom-0.5 after:h-px after:origin-left after:scale-x-0 after:bg-foreground/60 after:transition-transform after:duration-200 hover:after:scale-x-100 motion-reduce:after:transition-none'
 
 /**
- * Application shell shared by all routed pages.
+ * 所有路由页面共用的应用外壳。
  *
- * It owns the global header, footer, language switcher, auth-aware navigation, and suspense
- * fallback used while lazy route modules are loading.
+ * 负责全局页头、页脚、语言切换、与登录态相关的导航，
+ * 以及懒加载路由模块时的 suspense fallback。
  */
 export function Layout() {
   const { settings: presentation } = useSitePresentation()
@@ -79,7 +79,7 @@ export function Layout() {
     }
   }, [])
 
-  // Pathname-only: search debounce on /search must not dismiss overlays mid-typing.
+  // 只按 pathname 判断：/search 的 search 参数防抖过程中不能把浮层关掉。
   useEffect(() => {
     if (previousPathnameRef.current === pathname) {
       return
@@ -108,13 +108,13 @@ export function Layout() {
     if (to === '/dashboard') {
       return pathname === '/dashboard' || pathname.startsWith('/settings/')
     }
-    // Keep matching strict so parent dashboard paths do not highlight unrelated child links.
+    // 保持严格匹配，避免父级 dashboard 路径把无关子链接也高亮。
     return pathname === to
   }
 
   return (
     <div className="min-h-screen flex flex-col relative" style={{ background: 'var(--bg-page, hsl(var(--background)))' }}>
-      {/* Clip only the decorative layer so in-tree Select/Dropdown are not cropped. */}
+      {/* 只裁切装饰层，避免把子树里的 Select/Dropdown 一起裁掉。 */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-x-clip" aria-hidden>
         <div
           className="absolute top-0 right-0 w-[600px] h-[500px] rounded-full opacity-90"
@@ -125,7 +125,7 @@ export function Layout() {
         />
       </div>
 
-      {/* Header */}
+      {/* 页头 */}
       <header
         className={isSplitAuthRoute ? 'absolute right-5 top-4 z-50 flex items-center sm:right-10' : getAppHeaderClassName(isHeaderElevated)}
         style={isSplitAuthRoute ? undefined : { borderColor: 'hsl(var(--border))' }}
@@ -138,7 +138,7 @@ export function Layout() {
           </Link>
         ) : null}
 
-        {/* Desktop nav — xl+ leaves room for localized labels and account controls. */}
+        {/* 桌面导航：xl 以上有足够空间放四语言标签与账户控件。 */}
         {!isAuthEntryRoute ? (
           <nav className="hidden xl:flex items-center gap-5 text-[15px] font-normal" style={{ color: 'hsl(var(--text-secondary))' }}>
             {navItems.map((item) => {
@@ -164,7 +164,7 @@ export function Layout() {
         ) : null}
 
         <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0" style={{ color: 'hsl(var(--text-secondary))' }}>
-          {/* Hamburger — visible below xl */}
+          {/* 汉堡菜单：xl 以下可见 */}
           {!isAuthEntryRoute ? (
             <button data-analytics-id="navigation.menu.toggle"
               type="button"
@@ -193,7 +193,7 @@ export function Layout() {
         </div>
       </header>
 
-      {/* Mobile nav dropdown */}
+      {/* 移动端导航下拉菜单 */}
       {mobileMenuOpen && !isAuthEntryRoute ? (
         <div className="xl:hidden sticky top-[57px] z-40 border-b border-border bg-background/95 backdrop-blur-xl">
           <nav className={`${APP_FRAME_CLASS_NAME} flex flex-col gap-1 py-3`}>
@@ -217,7 +217,7 @@ export function Layout() {
         </div>
       ) : null}
 
-      {/* Main content */}
+      {/* 主内容区 */}
       <main className={mainContentLayout.mainClassName}>
         <Suspense
           fallback={
@@ -243,7 +243,7 @@ export function Layout() {
         </Suspense>
       </main>
 
-      {/* Footer */}
+      {/* 页脚 */}
       {!isAuthEntryRoute && presentation.sections.footer.enabled ? (
       <footer className="relative z-10 mt-auto border-t bg-secondary/70 [overflow-wrap:anywhere]" style={{ borderColor: 'hsl(var(--border))' }}>
         <div className={`${APP_FRAME_CLASS_NAME} py-12 md:py-16`}>
@@ -304,5 +304,5 @@ export function Layout() {
   )
 }
 
-// T01 navigation regression anchor (activation: T09): src/app/navigation-baseline.test.ts
-// pins the baseline nav order, auth guard and footer publish link above.
+// T01 导航回归锚点（激活任务 T09）：src/app/navigation-baseline.test.ts
+// 该文件冻结上述导航基线顺序、登录守卫与页脚发布入口。

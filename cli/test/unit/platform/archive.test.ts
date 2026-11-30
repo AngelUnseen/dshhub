@@ -25,8 +25,8 @@ describe('archive helpers', () => {
       const examples = new TextEncoder().encode('{"schemaVersion":1,"examples":{"zh-CN":[]}}\n')
       const archive = zipSync({
         'SKILL.md': new TextEncoder().encode('# Demo'),
-        [`.dshhub${separator}`]: new Uint8Array(0),
-        [`.dshhub${separator}examples.json`]: examples,
+        [`.skillhub${separator}`]: new Uint8Array(0),
+        [`.skillhub${separator}examples.json`]: examples,
         [`resources${separator}`]: new Uint8Array(0),
         [`resources${separator}empty${separator}`]: new Uint8Array(0),
         [`resources${separator}data.bin`]: new Uint8Array([0, 255, 42]),
@@ -48,14 +48,16 @@ describe('archive helpers', () => {
     }
   })
 
-  test.each(['.skillhub/metadata.json', '.skillhub/./metadata.json', '.DSHHUB/METADATA.JSON', '.dshhub\\metadata.json', '.skillhub/metadata.json/child'])('install rejects reserved metadata alias %s before writing', async path => {
+  // 大小写别名与 Windows 分隔符均指向同一安装器目录，必须在写入前拒绝。
+  test.each(['.skillhub/metadata.json', '.skillhub/./metadata.json', '.SKILLHUB/METADATA.JSON', '.skillhub\\metadata.json', '.skillhub/metadata.json/child'])('install rejects reserved metadata alias %s before writing', async path => {
     const target = await mkdtemp(join(tmpdir(), 'dshhub-reserved-'))
     const archive = zipSync({ 'SKILL.md': new TextEncoder().encode('safe'), [path]: new TextEncoder().encode('untrusted') })
     await expect(extractZip(archive.buffer as ArrayBuffer, target, { rejectInternalMetadata: true })).rejects.toThrow('Installer metadata')
     await expect(readFile(join(target, 'SKILL.md'))).rejects.toThrow()
   })
 
-  test.each(['.DSHHUB/examples.json', '.skillhub/Examples.JSON'])('install rejects ambiguous cross-platform examples path %s', async path => {
+  // 跨平台大小写别名同样指向安装器记录，必须拒绝，防止绕过 .skillhub 判定。
+  test.each(['.SKILLHUB/examples.json', '.skillhub/Examples.JSON'])('install rejects ambiguous cross-platform examples path %s', async path => {
     const target = await mkdtemp(join(tmpdir(), 'dshhub-case-alias-'))
     const archive = zipSync({ 'SKILL.md': new TextEncoder().encode('safe'), [path]: new TextEncoder().encode('{}') })
     await expect(extractZip(archive.buffer as ArrayBuffer, target, { rejectInternalMetadata: true })).rejects.toThrow('Ambiguous skill examples')

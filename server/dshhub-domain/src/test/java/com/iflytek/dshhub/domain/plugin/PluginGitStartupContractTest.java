@@ -10,9 +10,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Regression guard 7, activation task T14 (design §16 item 7).
- * Configuration-level startup assertions are executable now; T14 additionally
- * wires the same contract into Spring startup and SshKeyGitResolver assembly.
+ * 回归保护 7，激活任务 T14（design §16 第 7 条）。
+ * 配置级启动断言现在即可执行；T14 再把同一契约接入 Spring 启动流程与 SshKeyGitResolver 组装。
  */
 class PluginGitStartupContractTest {
 

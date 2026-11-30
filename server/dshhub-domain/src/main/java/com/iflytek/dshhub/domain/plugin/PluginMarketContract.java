@@ -7,19 +7,17 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Frozen cross-task values for the plugin market (tasks.md T01, design §16 item 5).
+ * 插件市场跨任务冻结值（tasks.md T01，design §16 第 5 条）。
  *
- * <p>These identifiers are persisted in object storage or returned on the wire.
- * Treat every constant as immutable: a rename requires a new contract version,
- * not an in-place edit. T01R will mechanically rename this package; no value
- * in this class changes during that task.
+ * <p>这些标识会持久化到对象存储或出现在协议字段中，每个常量都视为不可变：需要改名时
+ * 必须升级契约版本，不能就地修改。T01R 只做机械式包名改名，不改变本类任何取值。
  */
 public final class PluginMarketContract {
 
     private PluginMarketContract() {
     }
 
-    /** `lower(hex(sha1(utf8(package_name))))[0:16]` (design §8.2). */
+        /** `lower(hex(sha1(utf8(package_name))))[0:16]`（design §8.2）。 */
     public static final int PLUGIN_KEY_HEX_LENGTH = 16;
 
     public static final int PLUGIN_INDEX_FORMAT = 1;
@@ -31,13 +29,13 @@ public final class PluginMarketContract {
     public static final String STAGING_KEY_PREFIX = "plugin/staging/";
     public static final String STAGING_KEY_SUFFIX = "/package.tgz";
 
-    /** Protocol field order of the pointer object (design §8.3). */
+        /** 指针对象的协议字段顺序（design §8.3），顺序不可调整。 */
     public static final List<String> INDEX_POINTER_FIELDS = List.of(
             "format", "gen", "key", "sha256", "size", "builtAt", "previous");
 
     public static final Set<String> ICON_EXTENSIONS = Set.of("svg", "png", "jpg", "webp");
 
-    /** 51 synchronous error codes from design §7.4.1 families A–F. */
+        /** design §7.4.1 A–F 族的 51 条同步错误码。 */
     public static final Set<String> SYNCHRONOUS_ERROR_CODES = Set.of(
             "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
             "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
@@ -91,21 +89,21 @@ public final class PluginMarketContract {
             "PLUGIN_RATE_REPORT_LIMITED",
             "PLUGIN_RATE_SCAN_LIMITED");
 
-    /** 3 asynchronous scan terminal codes (design §7.4.1). */
+        /** 3 条异步扫描终态错误码（design §7.4.1）。 */
     public static final Set<String> ASYNC_SCAN_ERROR_CODES = Set.of(
             "PLUGIN_SCAN_RED_LINE", "PLUGIN_SCAN_FAILED", "PLUGIN_SCAN_INVALID_REPORT");
 
     public static final Set<String> ALL_ERROR_CODES;
 
     static {
-        // Built in a static block so the immutable published set stays clearly separate
-        // from the two frozen source snapshots above.
+                // 用静态块构造，显式区分“对外发布的不可变集合”与上面两份冻结源快照
+                // （即同步 51 条与异步 3 条）。
         java.util.Set<String> all = new java.util.HashSet<>(SYNCHRONOUS_ERROR_CODES);
         all.addAll(ASYNC_SCAN_ERROR_CODES);
         ALL_ERROR_CODES = Set.copyOf(all);
     }
 
-    /** Computes the stable plugin key from a package name. */
+        /** 由包名计算稳定的 pluginKey（16 位小写十六进制）。 */
     public static String pluginKey(String packageName) {
         if (packageName == null || packageName.isEmpty()) {
             throw new IllegalArgumentException("packageName must not be blank");
@@ -123,7 +121,7 @@ public final class PluginMarketContract {
         }
     }
 
-    /** Builds `dsh/index/v{gen:010d}.json`. */
+        /** 生成版本化索引对象键 `dsh/index/v{gen:010d}.json`。 */
     public static String indexObjectKey(long gen) {
         if (gen < 0) {
             throw new IllegalArgumentException("gen must not be negative");
@@ -131,7 +129,7 @@ public final class PluginMarketContract {
         return INDEX_OBJECT_KEY_PREFIX + "v" + String.format("%010d", gen) + INDEX_OBJECT_KEY_SUFFIX;
     }
 
-    /** Builds `dsh/icons/{pluginKey}.{ext}`. */
+        /** 生成图标对象键 `dsh/icons/{pluginKey}.{ext}`。 */
     public static String iconObjectKey(String pluginKey, String extension) {
         if (!pluginKey.matches("[0-9a-f]{16}")) {
             throw new IllegalArgumentException("pluginKey must be 16 lowercase hex characters");
@@ -142,7 +140,7 @@ public final class PluginMarketContract {
         return ICON_KEY_PREFIX + pluginKey + "." + extension;
     }
 
-    /** Builds `plugin/staging/{submissionId}/package.tgz`. */
+        /** 生成暂存包对象键 `plugin/staging/{submissionId}/package.tgz`。 */
     public static String stagingObjectKey(String submissionId) {
         if (submissionId == null || !submissionId.matches("[A-Za-z0-9_-]+")) {
             throw new IllegalArgumentException("unsupported submissionId");

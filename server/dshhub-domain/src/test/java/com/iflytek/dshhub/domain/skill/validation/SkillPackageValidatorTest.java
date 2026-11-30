@@ -125,11 +125,11 @@ class SkillPackageValidatorTest {
 
     @Test
     void testFileTooLarge() {
-        // Use a custom validator with 1KB single file limit to test the logic
+        // 使用单文件上限为 1KB 的自定义校验器验证超限逻辑
         SkillPackageValidator smallValidator = new SkillPackageValidator(
                 new SkillMetadataParser(), 100, 1024, 100 * 1024 * 1024,
                 SkillPackagePolicy.ALLOWED_EXTENSIONS);
-        byte[] bigContent = new byte[1025]; // >1KB
+        byte[] bigContent = new byte[1025]; // 超过 1KB
         List<PackageEntry> entries = List.of(
                 skillMdEntry(),
                 new PackageEntry("big.txt", bigContent, bigContent.length, "text/plain")
@@ -150,7 +150,7 @@ class SkillPackageValidatorTest {
             Body
             """;
 
-        // Use a custom validator with a small file count limit to test the logic
+        // 使用文件数量上限较小的自定义校验器验证数量限制逻辑
         SkillPackageValidator smallValidator = new SkillPackageValidator(
                 new SkillMetadataParser(), 10, SkillPackagePolicy.MAX_SINGLE_FILE_SIZE,
                 SkillPackagePolicy.MAX_TOTAL_PACKAGE_SIZE, SkillPackagePolicy.ALLOWED_EXTENSIONS);
@@ -211,7 +211,7 @@ class SkillPackageValidatorTest {
 
     @Test
     void testPackageTooLarge() {
-        // Use a custom validator with 2KB total limit to test the logic
+        // 使用总大小上限为 2KB 的自定义校验器验证总容量限制逻辑
         SkillPackageValidator smallValidator = new SkillPackageValidator(
                 new SkillMetadataParser(), 100, 10 * 1024 * 1024, 2048,
                 SkillPackagePolicy.ALLOWED_EXTENSIONS);
@@ -342,7 +342,7 @@ class SkillPackageValidatorTest {
 
     @Test
     void acceptsDocxFile() {
-        // DOCX is a ZIP-based format; PK magic bytes (0x50, 0x4b, 0x03, 0x04)
+        // DOCX 基于 ZIP 格式，其文件头为 PK 魔数（0x50, 0x4b, 0x03, 0x04）
         byte[] docxContent = new byte[] {0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00};
         List<PackageEntry> entries = List.of(
                 skillMdEntry(),
@@ -423,9 +423,10 @@ class SkillPackageValidatorTest {
 
     @Test
     void protectsInternalInstallerRecordIncludingPortableAliases() {
-        for (String path : List.of(".skillhub/metadata.json", ".DSHHUB/METADATA.JSON", ".skillhub/metadata.json/child.txt",
-                ".dshhub./metadata.json", ".skillhub/metadata.json.", ".skillhub/metadata.json ",
-                ".dshhub\\metadata.json", ".skillhub/./metadata.json", ".skillhub/metadata.json:stream", ".skillhub")) {
+        // 大小写别名与 Windows 分隔符都是 .skillhub 安装器记录的变体，必须拒绝。
+        for (String path : List.of(".skillhub/metadata.json", ".SKILLHUB/METADATA.JSON", ".skillhub/metadata.json/child.txt",
+                ".skillhub./metadata.json", ".skillhub/metadata.json.", ".skillhub/metadata.json ",
+                ".skillhub\\metadata.json", ".skillhub/./metadata.json", ".skillhub/metadata.json:stream", ".skillhub")) {
             byte[] content = "{}".getBytes();
             assertFalse(validator.validate(List.of(skillMdEntry(), new PackageEntry(path, content, content.length, "application/json"))).passed(), path);
         }
@@ -453,7 +454,8 @@ class SkillPackageValidatorTest {
 
     @Test
     void rejectsCaseAliasesOfTheFixedExamplesPath() {
-        for (String path : List.of(".DSHHUB/examples.json", ".skillhub/Examples.JSON")) {
+        // examples.json 是作者可见文件，但其大小写别名不得伪装成安装器记录。
+        for (String path : List.of(".SKILLHUB/examples.json", ".skillhub/Examples.JSON")) {
             byte[] content = "{}".getBytes();
             assertFalse(validator.validate(List.of(skillMdEntry(), new PackageEntry(path, content, content.length, "application/json"))).passed());
         }

@@ -8,9 +8,8 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Regression guards 8 and 9, activation tasks T04 / T14 / T03.
- * Direct API callers must receive the fixed field-rejection codes even when
- * the UI never renders the corresponding inputs.
+ * 回归保护 8、9，激活任务 T04 / T14 / T03。
+ * 即使 UI 从不渲染对应输入框，直接调用 API 也必须收到固定的字段拒绝错误码。
  */
 class PluginSubmissionFieldContractTest {
 

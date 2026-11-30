@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** T01 frozen shared-product snapshot (tasks.md T01 acceptance; design §8.2/§8.3/§7.4.1). */
+/** T01 共享产物快照断言（tasks.md T01 验收；design §8.2/§8.3/§7.4.1）。 */
 class PluginMarketContractTest {
 
     @Test

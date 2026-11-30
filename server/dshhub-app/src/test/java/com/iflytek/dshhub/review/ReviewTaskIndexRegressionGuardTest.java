@@ -10,12 +10,11 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Regression guard 4, activation task T11 (design §16 item 4).
+ * 回归保护 4，激活任务 T11（design §16 第 4 条）。
  *
- * <p>The new partial unique index may only apply to PLUGIN_VERSION pending
- * rows. Existing review list pagination indexes must remain declared exactly
- * as before, so SKILL_VERSION / SKILL_METADATA / SUITE_VERSION queries do not
- * change their index plan or uniqueness behaviour.
+ * <p>新增的部分唯一索引只能作用于 PLUGIN_VERSION 的 PENDING 行；既有审核列表分页索引
+ * 必须原样保留，保证 SKILL_VERSION / SKILL_METADATA / SUITE_VERSION 的查询计划与唯一性
+ * 行为都不改变。
  */
 class ReviewTaskIndexRegressionGuardTest {
 
@@ -56,7 +55,7 @@ class ReviewTaskIndexRegressionGuardTest {
         int occurrences = sql.split("uq_review_task_plugin_version_pending", -1).length - 1;
         assertThat(occurrences).isLessThanOrEqualTo(2);
         if (occurrences == 0) {
-            // Activation marker: T02/V10001 introduces this index and T11 activates the guard.
+                        // 激活标记：索引由 T02/V10001 引入，T11 激活完整守卫。
             assertThat(sql).doesNotContain("WHERE subject_type = 'PLUGIN_VERSION'");
             return;
         }

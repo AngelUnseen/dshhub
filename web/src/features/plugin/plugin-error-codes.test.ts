@@ -77,7 +77,7 @@ describe('S22: unknown codes degrade without reading message text', () => {
   it('keeps guidance stable when display text changes language (no message branching)', () => {
     const code: PluginErrorCode = 'PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN'
     const before = resolvePluginError(code)
-    // Display text is deliberately replaced with arbitrary strings; resolution must not change.
+        // 故意把展示文案换成任意字符串：文案语言变化不得影响 errorCode 解析结果（S22）。
     const messages = ['已被占用', 'name already taken', 'имя занято']
     for (const message of messages) {
       const after = resolvePluginError(code)

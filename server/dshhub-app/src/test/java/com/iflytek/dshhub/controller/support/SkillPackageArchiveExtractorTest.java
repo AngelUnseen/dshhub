@@ -39,8 +39,9 @@ class SkillPackageArchiveExtractorTest {
         assertTrue(validator.validate(valid.entries()).passed());
         var authored = valid.entries().stream().filter(entry -> entry.path().equals(".skillhub/examples.json")).findFirst().orElseThrow();
         org.junit.jupiter.api.Assertions.assertArrayEquals(examples, authored.content());
+        // 大小写别名 .SKILLHUB 与 .skillhub 指向同一安装器记录，必须拒绝。
         var invalid = extractor.extractWithWarnings(new MockMultipartFile("file", "private.zip", "application/zip",
-                createZip(Map.of("wrapper/SKILL.md", skill, "wrapper/.DSHHUB/METADATA.JSON", "{}".getBytes(StandardCharsets.UTF_8)))));
+                createZip(Map.of("wrapper/SKILL.md", skill, "wrapper/.SKILLHUB/METADATA.JSON", "{}".getBytes(StandardCharsets.UTF_8)))));
         assertFalse(validator.validate(invalid.entries()).passed());
     }
 
@@ -274,7 +275,7 @@ class SkillPackageArchiveExtractorTest {
 
     @Test
     void realWorldMacZipWithNestedSkillMd() throws Exception {
-        // Simulates: ui-ux-pro-max/uiux/SKILL.md + __MACOSX + .DS_Store + stray csv
+        // 模拟 ui-ux-pro-max/uiux/SKILL.md、__MACOSX、.DS_Store 与游离 csv 的混杂压缩包
         byte[] zipBytes = createZip(Map.of(
                 "ui-ux-pro-max/uiux/SKILL.md", "---\nname: uiux\nversion: 1.0.0\n---\nBody".getBytes(),
                 "ui-ux-pro-max/uiux/scripts/core.py", "# code".getBytes(),
@@ -288,20 +289,20 @@ class SkillPackageArchiveExtractorTest {
 
         SkillPackageArchiveExtractor.ExtractionResult result = extractor.extractWithWarnings(file);
 
-        // macOS files filtered, root stripped to ui-ux-pro-max/, then uiux/ promoted
+        // 过滤 macOS 文件，去掉外层 ui-ux-pro-max/ 目录，再将 uiux/ 提升为根目录
         assertTrue(result.entries().stream().anyMatch(e -> e.path().equals("SKILL.md")));
         assertTrue(result.entries().stream().anyMatch(e -> e.path().equals("scripts/core.py")));
         assertTrue(result.entries().stream().anyMatch(e -> e.path().equals("data/styles.csv")));
         assertTrue(result.entries().stream().noneMatch(e -> e.path().contains("MACOSX")));
         assertTrue(result.entries().stream().noneMatch(e -> e.path().contains(".DS_Store")));
-        // stray.csv outside uiux/ should be in warnings
+        // uiux/ 之外的 stray.csv 应记入告警而不是静默丢弃
         assertFalse(result.warnings().isEmpty());
         assertTrue(result.warnings().stream().anyMatch(w -> w.contains("stray.csv")));
     }
 
     @Test
     void macZipWithSingleFolderAndSkillMdAtRoot() throws Exception {
-        // All files under one folder, SKILL.md at folder root — simplest macOS case
+        // 所有文件位于单一目录且 SKILL.md 在该目录根部，是最简单的 macOS 压缩包场景
         byte[] zipBytes = createZip(Map.of(
                 "my-skill/SKILL.md", "---\nname: test\nversion: 1.0.0\n---\nBody".getBytes(),
                 "my-skill/README.md", "# readme".getBytes(),
@@ -328,7 +329,7 @@ class SkillPackageArchiveExtractorTest {
 
         SkillPackageArchiveExtractor.ExtractionResult result = extractor.extractWithWarnings(file);
 
-        // No SKILL.md found — entries returned as-is, validator will catch the error
+        // 未找到 SKILL.md 时原样返回条目，由校验器报告错误
         assertEquals(2, result.entries().size());
         assertTrue(result.warnings().isEmpty());
     }

@@ -5,13 +5,11 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Fail-closed startup contract for the Git source (tasks.md T01 regression 7,
- * activation: T14, design §11.1 / §16 item 7).
+ * Git 来源的 fail-closed 启动契约（tasks.md T01 回归保护 7，激活任务 T14，design §11.1 / §16 第 7 条）。
  *
- * <p>v1 ships SSH only. This pure validator is available before T14 so the
- * guardrail is executable today; T14 wires it into application startup and
- * {@code SshKeyGitResolver}. There is deliberately no switch equivalent to
- * {@code StrictHostKeyChecking=no}.
+ * <p>v1 只交付 SSH。这个纯校验器在 T14 之前即可运行，让守卫今天就是可执行的；T14 再把它接入
+ * 应用启动与 {@code SshKeyGitResolver}。刻意不提供任何等价于 {@code StrictHostKeyChecking=no}
+ * 的开关：缺配置必须启动失败，不能静默放行。
  */
 public final class PluginGitStartupContract {
 
@@ -21,7 +19,7 @@ public final class PluginGitStartupContract {
     public static final String SSH_KEY_PATH_ENV = "DSHHUB_PLUGIN_GIT_SSH_KEY_PATH";
     public static final String DEFAULT_TRANSPORT = "ssh";
 
-    /** Five failure classes that must abort startup rather than silently fall back. */
+        /** 五类必须终止启动的失败条件；任何一类都不允许静默回退。 */
     public static final List<String> FAILURE_SCENARIOS = List.of(
             "transport https is not implemented",
             "missing both host key pin sources",
@@ -32,12 +30,12 @@ public final class PluginGitStartupContract {
     private PluginGitStartupContract() {
     }
 
-    /**
-     * Validates the Git startup environment.
-     *
-     * @param environment effective configuration values keyed by environment variable name
-     * @throws IllegalStateException when a fail-closed condition is present
-     */
+        /**
+         * 校验 Git 启动环境。
+         *
+         * @param environment 以环境变量名为键的最终生效配置
+         * @throws IllegalStateException 命中任一 fail-closed 条件时抛出
+         */
     public static void validate(Map<String, String> environment) {
         String transport = environment.getOrDefault(TRANSPORT_ENV, DEFAULT_TRANSPORT);
         if (!DEFAULT_TRANSPORT.equalsIgnoreCase(transport)) {

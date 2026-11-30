@@ -1,18 +1,16 @@
 /**
- * The single errorCode -> i18nKey / guidance mapping for plugin-market errors
- * (tasks.md T01 item 4, design §7.4.1 and §16 S22).
+ * 插件市场错误码的唯一 `errorCode -> i18nKey / guidance` 映射
+ * （tasks.md T01 第 4 项，design §7.4.1 与 §16 S22）。
  *
- * Rules:
- * - 51 synchronous codes + 3 asynchronous scan terminal codes; names are frozen
- *   after release and may only be added to, never renamed.
- * - Branches must use `errorCode` and `details.guidance` only. Never inspect the
- *   human-readable `message`; it is for display and logs and may change language.
- * - An unknown code degrades to a generic message plus one console.error entry;
- *   it never throws and never blanks the screen.
+ * 规则：
+ * - 51 条同步错误码 + 3 条异步扫描终态码；发布后名称冻结，只能新增、不能改名。
+ * - 分支只能读 `errorCode` 与 `details.guidance`；绝不解析面向人的 `message`，
+ *   它只用于展示和日志，语言可能随四语言切换而变化。
+ * - 未知码降级为通用文案并写一条 console.error：不抛错、不白屏。
  */
 
 export const PLUGIN_ERROR_CODES = [
-  // A. Package and metadata (8)
+    // A. 包与元数据（8 条）
   'PLUGIN_VALIDATION_PACKAGE_JSON_MISSING',
   'PLUGIN_VALIDATION_PACKAGE_JSON_INVALID',
   'PLUGIN_VALIDATION_BUNDLE_DECL_MISSING',
@@ -21,7 +19,7 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_VALIDATION_VERSION_MISMATCH',
   'PLUGIN_VALIDATION_REPORT_DETAILS_REQUIRED',
   'PLUGIN_VALIDATION_VISIBILITY_INVALID',
-  // B. Conflicts (12)
+    // B. 冲突（12 条）
   'PLUGIN_CONFLICT_VERSION_EXISTS',
   'PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN',
   'PLUGIN_CONFLICT_PACKAGE_NAME_RESERVED',
@@ -34,7 +32,7 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_CONFLICT_NOT_REMOVED',
   'PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH',
   'PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING',
-  // C. Git (8)
+    // C. Git（8 条）
   'PLUGIN_GIT_FIELD_NOT_SUPPORTED',
   'PLUGIN_GIT_HOST_NOT_ALLOWED',
   'PLUGIN_GIT_UNREACHABLE',
@@ -43,14 +41,14 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_GIT_DEFAULT_BRANCH_MISSING',
   'PLUGIN_GIT_COMMIT_UNRESOLVED',
   'PLUGIN_GIT_PACKAGE_NOT_FOUND',
-  // D. npm (6)
+    // D. npm（6 条）
   'PLUGIN_NPM_VERSION_FIELD_NOT_SUPPORTED',
   'PLUGIN_NPM_PACKAGE_NOT_FOUND',
   'PLUGIN_NPM_UNAUTHORIZED',
   'PLUGIN_NPM_REGISTRY_UNREACHABLE',
   'PLUGIN_NPM_PRERELEASE_ONLY',
   'PLUGIN_NPM_REGISTRY_PUBLISH_FAILED',
-  // E. Archive and staged file (9)
+    // E. 归档与暂存文件（9 条）
   'PLUGIN_ARCHIVE_TOO_LARGE',
   'PLUGIN_ARCHIVE_UNSAFE',
   'PLUGIN_ARCHIVE_LIMIT_EXCEEDED',
@@ -60,7 +58,7 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_FILE_TOO_LARGE',
   'PLUGIN_FILE_PACKAGE_PURGED',
   'PLUGIN_FILE_BROWSE_DISABLED',
-  // F. Auth and rate limit (8)
+    // F. 鉴权与限流（8 条）
   'PLUGIN_AUTH_UNAUTHENTICATED',
   'PLUGIN_AUTH_NO_PERMISSION',
   'PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED',
@@ -69,7 +67,7 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_RATE_SUBMIT_LIMITED',
   'PLUGIN_RATE_REPORT_LIMITED',
   'PLUGIN_RATE_SCAN_LIMITED',
-  // Async scan terminal codes (3)
+    // 异步扫描终态错误码（3 条）
   'PLUGIN_SCAN_RED_LINE',
   'PLUGIN_SCAN_FAILED',
   'PLUGIN_SCAN_INVALID_REPORT',
@@ -212,7 +210,7 @@ const CODE_TO_GUIDANCE: Readonly<Record<PluginErrorCode, PluginErrorGuidance>> =
 
 const KNOWN_CODES: ReadonlySet<string> = new Set<string>(PLUGIN_ERROR_CODES)
 
-/** Resolves a wire errorCode to display key and action guidance. */
+/** 把协议中的 errorCode 解析为展示用 i18n key 与动作引导。 */
 export function resolvePluginError(errorCode: unknown): PluginErrorResolution {
   if (typeof errorCode !== 'string' || !KNOWN_CODES.has(errorCode)) {
     console.error('[plugin] unknown errorCode; falling back to generic message', errorCode ?? null)
@@ -232,7 +230,7 @@ export function resolvePluginError(errorCode: unknown): PluginErrorResolution {
   }
 }
 
-/** Returns true when a wire value is a frozen, known errorCode. */
+/** 判断协议值是否属于冻结的已知 errorCode。 */
 export function isKnownPluginErrorCode(errorCode: unknown): errorCode is PluginErrorCode {
   return typeof errorCode === 'string' && KNOWN_CODES.has(errorCode)
 }

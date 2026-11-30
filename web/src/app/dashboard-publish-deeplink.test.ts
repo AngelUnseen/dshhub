@@ -2,9 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 
 /**
- * Regression guard 1 (activation: T09).
- * The six /dashboard/publish search parameters and their prefill branches must
- * stay byte-for-byte compatible when plugin routes are added in T09.
+ * 回归保护 1（激活任务 T09）。
+ * T09 增加插件路由时，/dashboard/publish 的六个 search 参数及其预填分支必须逐字节兼容。
  */
 
 vi.mock('./layout', () => ({ Layout: () => null }))
@@ -84,7 +83,7 @@ describe('regression guard 1: /dashboard/publish six deep-link parameters (activ
     const children = (router.routeTree.children ?? []) as RouteNode[]
     const paths = children.map((child) => child.fullPath ?? '')
     expect(paths).toContain('/dashboard/publish')
-    // T09 adds /dashboard/plugins/submit without modifying validateSearch above.
+        // T09 只新增 /dashboard/plugins/submit，不修改上面的 validateSearch。
     expect(paths).not.toContain('/dashboard/plugins/submit')
   })
 })

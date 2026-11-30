@@ -6,7 +6,7 @@ type Locale = 'zh' | 'en' | 'ko' | 'ru'
 const LOCALES: readonly Locale[] = ['zh', 'en', 'ko', 'ru']
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/
 
-/** i18next plural variants are one logical key, so parity compares normalized keys. */
+/** i18next 的复数变体属于同一个逻辑键，四语言一致性比较前先做后缀归一化。 */
 function flattenKeys(value: unknown, prefix = '', target: Set<string> = new Set<string>()): Set<string> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     target.add(prefix.replace(PLURAL_SUFFIX, ''))

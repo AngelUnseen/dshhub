@@ -1,16 +1,14 @@
 /**
- * Frozen submission-form and request-payload field contract (tasks.md T01,
- * regression guards 8 and 9; activation: T04 / T14 / T03).
+ * 提交表单与请求载荷的字段冻结契约（tasks.md T01，回归保护 8、9；激活任务 T04 / T14 / T03）。
  *
- * The UI must render exactly one input per source, and the server must reject
- * every unsupported field even when the request bypasses the UI. Later tasks
- * import these constants instead of maintaining a second list.
+ * 每种来源的 UI 只能渲染一个输入框；即使请求绕过 UI，服务端也必须拒绝所有不支持的字段。
+ * 后续任务直接引用这些常量，不得再维护第二份清单。
  */
 
 export const PLUGIN_GIT_ALLOWED_INPUT_FIELDS = ['repositoryUrl'] as const
 export const PLUGIN_NPM_ALLOWED_INPUT_FIELDS = ['packageName'] as const
 
-/** Git v1 has SSH-only root-of-repo packages; no sub-directory or ref selection. */
+/** Git v1 只支持 SSH、包位于仓库根目录；不允许子目录或 ref/tag/commit 选择。 */
 export const PLUGIN_GIT_FORBIDDEN_PAYLOAD_FIELDS = [
   'path',
   'ref',
@@ -23,7 +21,7 @@ export const PLUGIN_GIT_FORBIDDEN_PAYLOAD_FIELDS = [
   'credentials',
 ] as const
 
-/** npm version is always resolved server-side from latest and frozen at submit time. */
+/** npm 版本始终由服务端从 latest 解析，提交那一刻即冻结，请求里不允许出现 version。 */
 export const PLUGIN_NPM_FORBIDDEN_PAYLOAD_FIELDS = [
   'version',
   'ref',
@@ -40,7 +38,7 @@ export type PluginSubmissionSource = 'git' | 'npm'
 export const PLUGIN_GIT_FIELD_ERROR_CODE = 'PLUGIN_GIT_FIELD_NOT_SUPPORTED'
 export const PLUGIN_NPM_VERSION_ERROR_CODE = 'PLUGIN_NPM_VERSION_FIELD_NOT_SUPPORTED'
 
-/** Returns the unsupported field names present in a user-supplied payload. */
+/** 返回用户载荷中实际出现的不支持字段名。 */
 export function findUnsupportedSubmissionFields(
   source: PluginSubmissionSource,
   payload: Readonly<Record<string, unknown>>,
@@ -51,14 +49,14 @@ export function findUnsupportedSubmissionFields(
   return forbidden.filter((field) => Object.prototype.hasOwnProperty.call(payload, field))
 }
 
-/** Server-side npm freeze point: no user-supplied version may enter the payload. */
+/** 服务端 npm 版本冻结入口：任何用户提供的 version 都不得进入载荷。 */
 export interface FrozenNpmVersion {
   packageName: string
   resolvedVersion: string
   resolvedAt: string
 }
 
-/** Builds the immutable npm version snapshot from server-resolved latest metadata. */
+/** 用服务端解析出的 latest 元数据构造不可变版本快照。 */
 export function freezeNpmVersion(
   packageName: string,
   resolvedVersion: string,

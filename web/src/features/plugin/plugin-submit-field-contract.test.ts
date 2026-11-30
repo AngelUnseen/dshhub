@@ -49,7 +49,7 @@ describe('regression guard 9 (activation: T03 / T04): npm version never comes fr
       resolvedAt: '2026-11-25T10:12:31Z',
     })
     expect(Object.isFrozen(frozen)).toBe(true)
-    // A later registry latest of 1.0.1 must not alter the captured snapshot.
+        // 上游 latest 后续变成 1.0.1 也不得改变已冻结的版本快照。
     expect(frozen.resolvedVersion).toBe('1.0.0')
     expect(() => freezeNpmVersion('@team/pkg', '1.0.0', '2026-11-25T10:12:31Z', { version: '1.0.1' }))
       .toThrow(TypeError)

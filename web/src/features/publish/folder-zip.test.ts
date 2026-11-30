@@ -50,13 +50,13 @@ describe('createZipBlob', () => {
     const bytes = await bytesOf(blob)
     const view = new DataView(bytes.buffer)
 
-    // Local file header signature at offset 0.
+    // 偏移 0 处是本地文件头签名。
     expect(view.getUint32(0, true)).toBe(0x04034b50)
-    // Contains a central directory header and an end-of-central-directory record.
+    // 压缩包包含中央目录头与结束记录。
     const eocd = bytes.length - 22
     expect(view.getUint32(eocd, true)).toBe(0x06054b50)
-    expect(view.getUint16(eocd + 10, true)).toBe(1) // total entries
-    // Central dir offset points at a central directory header signature.
+    expect(view.getUint16(eocd + 10, true)).toBe(1) // 条目总数
+    // 中央目录偏移指向中央目录头签名。
     const cdOffset = view.getUint32(eocd + 16, true)
     expect(view.getUint32(cdOffset, true)).toBe(0x02014b50)
   })
@@ -64,9 +64,10 @@ describe('createZipBlob', () => {
 
 describe('collectFolderEntries', () => {
   it('omits only the selected root installer record and preserves author bytes', async () => {
+    // 只剔除根目录的安装器记录；大小写别名不能绕过 .skillhub 判定，作者文件须原样保留。
     const entries = await collectFolderEntries([
       fileAt('my-skill/.skillhub/metadata.json', 'private'),
-      fileAt('my-skill/.DSHHUB/METADATA.JSON', 'alias'),
+      fileAt('my-skill/.SKILLHUB/METADATA.JSON', 'alias'),
       fileAt('my-skill/.skillhub/examples.json', '{invalid'),
       fileAt('my-skill/.skillhub/notes.txt', 'notes'),
       fileAt('my-skill/docs/.skillhub/metadata.json', 'author'),

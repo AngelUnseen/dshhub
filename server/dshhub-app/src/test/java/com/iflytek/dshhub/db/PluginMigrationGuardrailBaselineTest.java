@@ -9,12 +9,11 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
- * Migration guardrail skeleton, activation task T02 (design §16 regression 5).
+ * 迁移守卫骨架，激活任务 T02（design §16 回归保护 5）。
  *
- * <p>The existing {@link FlywayMigrationGuardrailTest} stays authoritative for
- * "empty database V1 -> V10001" and its low-band continuity / high-band
- * uniqueness assertions. This test protects the baseline from being weakened
- * and defines the single-file V10001 contract that T02 must satisfy.
+ * <p>既有 {@link FlywayMigrationGuardrailTest} 仍然负责“空库 V1 → V10001 全量迁移成功”
+ * 以及低段连续、高段不重复的断言。本测试防止该基线被削弱，并冻结 T02 必须满足的
+ * 单文件 V10001 契约。
  */
 class PluginMigrationGuardrailBaselineTest {
 
@@ -48,7 +47,7 @@ class PluginMigrationGuardrailBaselineTest {
         }
 
         if (pluginMigrations.isEmpty()) {
-            // Activation marker: T02 creates exactly one V10001 file.
+                        // 激活标记：T02 只能新增一个 V10001 迁移文件。
             assertThat(pluginMigrations).as("T02 must add a single V10001 migration").isEmpty();
             return;
         }
