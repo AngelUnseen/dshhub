@@ -6,7 +6,7 @@
 - **设计基准**：`openspec/changes/add-plugin-market/design/` 26 个分册（合计 4784 行）；切分与原子单元、回归保护、断言以 `design/04-overall-tasks-and-assertions.md`（§16 + 附）为准；分期出口以 `design/03-overall-deviations-risks-phasing.md` §15 为准；开放问题以 §14.2 为准。章节号 `§N.M` 全局唯一，断言编号 S1–S27 见 `design/README.md` §4。
 - **制品基准**：`openspec status --change add-plugin-market --json` 确认 tasks artifact 的 `outputPath` 即本文件 `tasks.md`。本轮只交付任务拆解；`specs` artifact 当前缺失（`openspec instructions apply --change add-plugin-market --json` 报 `state=ready`、`missingPrerequisites=[specs]`，并 warning「no delta specs ... does not declare skip_specs: true」），已在回报中提示主理人，本文件不创建 `specs/`。
 - **口径裁决**：design 与 PRD 冲突处以冻结 PRD v2.21 为准（见文末「冲突与偏差登记」）。
-- **任务规模与执行顺序（含本次全量改名裁决）**：本清单共 **21 个任务**（T01、T01R、T02–T20）；P0 为 **T01、T01R、T02–T10**（T01R 紧随 T01、必须先于 T02 数据模型开工），P1 为 T11–T18，P2 为 T19，P3 为 T20。`T01R` 的后缀 R 仅为不打乱既有 T02–T20 编号，不代表可选、可后移或与 T01 并行。
+- **任务规模与执行顺序（含本次全量改名裁决）**：本清单共 **22 个任务**（T01、T01R、T02–T20、T21）；P0 为 **T01、T01R、T02–T10**（T01R 紧随 T01、必须先于 T02 数据模型开工），P1 为 T11–T18，P2 为 T19，P3 为 T20；**T21 为「待排期设计修订」**（修订 design §8.5 索引校验器契约与脚本，可在 T06 之前任意时点执行、T18/T19 出口前必须完成，不阻塞 T01R/T02，不改变上述 P0–P3 分组与既有任务编号/顺序）。`T01R` 的后缀 R 仅为不打乱既有 T02–T20 编号，不代表可选、可后移或与 T01 并行。**T01 已按用户裁决豁免环境阻塞项并勾选（见其勾选记录）；其余任务分组与编号不变。**
 - **任务完成定义（强制）**：`- [ ]` 只有在该条「验收」中列出的命令/用例**真实执行且全绿**后才可勾选为 `- [x]`。写出计划、写完代码、写完测试但没跑，均不算完成。带 `[真机]` 的项必须留存真机证据（DSH 版本、profile、执行人、三条判据）。**任一断言（S1–S27）或回归保护（1–9）不绿，所属阶段不得出口。**
 
 ## 两条可独立并行的线（排期提示）
@@ -32,7 +32,7 @@
 > 范围：数据模型、npm + zip 来源、提交受理与进度、四裁决、索引生成与索引源可用、市场页两段平铺、导航改造、市场页/控制台「我的插件」入口、nginx `/dsh/`、提交能力开关（团队空间置灰）。**P0 仅开放个人空间提交**；团队空间入口置灰并说明「审核将在治理阶段开放」（不隐藏），服务端 `SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED=false`。
 > 出口条件（§15）：验收 A(1–4)/B(5–7)/D(13–15) 全组、C 中 8、10、12 与 11 之③、G 中 23–25 通过；真机脚本全过（D7）。规模红线：不得存在"能上架但没有扫描闸门"的版本。
 
-- [ ] **T01 共享产物冻结、改造前行为回归保护基线与构建/CI 脚手架**（第一任务；无前置依赖）
+- [x] **T01 共享产物冻结、改造前行为回归保护基线与构建/CI 脚手架**（第一任务；无前置依赖）
   - **做什么**：在第一个任务里定稿五项跨任务共享产物（§16 第 5 条），一旦变动会波及所有任务：
     1. `pluginKey` 规则：`lower(hex(sha1(utf8(package_name))))[0:16]`（§8.2）；
     2. 索引键名：正文 `dsh/index/v{gen:010d}.json`、指针 `dsh/index/current.json`、图标 `dsh/icons/{pluginKey}.{svg|png|jpg|webp}`、暂存 `plugin/staging/{submissionId}/package.tgz`（§8.3）；
@@ -51,6 +51,7 @@
     9. npm 表单无版本输入框 + API 传 `version` 400 + 冻结版本全流程不重解析 + 上游发新版不改已上架版本：① 前端 DOM 无版本输入、无 i18n 键 `plugin.submit.source.npm.version`/`.versionPlaceholder`；② 直连 POST 夹带 `version`/ref/tag/凭据 → 400 `versionFieldNotSupported`，spy 断言 `resolveMetadata` 用户路径参数恒 null（只调 `resolveLatest`）；③ mock registry 提交后把 latest 从 1.0.0 推到 1.0.1，跑完整链路断言全程 1.0.0、`resolvedVersion=1.0.0`、`resolvedAt` 为提交时刻、scanner 与 publish 收到 1.0.0、sha512 断言通过；④ 上游发版后 LISTED 记录/索引条目/tarball 不变，latest 未变则撞 409 `versionExists` 且为 npm 专属文案（激活：T03/T04）。
   - **涉及文件**：`Makefile`（新增 `plugin-index-verify`、`web-lint-gate` 目标占位与依赖声明）、`server/skillhub-app/src/main/resources/application.yml`（`skillhub.plugin.*` 配置块骨架，§11.1）、`web/nginx.conf.template`（`/dsh/` 配置测试骨架，实际 location 在 T06）、`web/src/app/layout.tsx`（导航测试骨架）、`web/src/i18n/locales/{zh,en,ko,ru}.json`（i18n 键一致性测试骨架）、`web/src/api/generated/**`（`make generate-api` 生成，不手改）、`db/migration/`（守卫测试骨架）。
   - **验收**：`make generate-api` 成功；`make test-backend-app`（含 9 条回归保护中已可执行的用例与 Flyway 守卫）全绿；`make test-frontend`、`make lint-web`、`make typecheck-web` 全绿；五项共享产物以代码常量/配置快照形式落地并有单测断言（pluginKey 规则、键名格式、指针结构、errorCode 集合、i18n 键集合）；i18n 四语言双向一致性测试绿。9 条回归保护的测试文件均已提交且可运行（未激活项标注所依赖任务）。
+  - **勾选记录（2026-11-30，用户裁决豁免环境阻塞项）**：五项共享产物、9 条回归保护骨架、24 条新增后端断言 + 原 Flyway 6 条、i18n 四语言双向齐平、`make lint-web` / `make typecheck-web` / `make web-lint-gate` 均已由 QA 独立验证通过。以下三项按用户书面裁决**豁免后勾选**，不等于已通过：`make generate-api`（后端/DB/Redis/Docker 不可用，localhost:8080 ECONNREFUSED，generated 未改）；`make test-backend-app` 的 41 个 error（全部 Testcontainers/Docker daemon 不可用，0 断言失败，前 6 模块 SUCCESS）；`make test-frontend` 的 2 个既存失败（Windows 路径 + ESLint 8 glob；`core.autocrlf=true` 导致 CRLF/LF 不符，相关文件未被 T01 改动）。上述环境具备后必须重跑并补齐证据。`make plugin-index-verify` 的 design §8.5 校验器契约冲突另立任务处理，不记为本任务通过。
 
 - [ ] **T01R 全量重命名 skillhub → dshhub（改名清单 + 外部契约保留旧名 + residue 门禁）**（执行顺序：紧随 T01、必须先于 T02 数据模型开工；后缀 R 仅为不打乱既有 T02–T20 编号，不代表可选或可后移）
   - **做什么**：用户已裁决「项目原名 skillhub，现在改为了 dshhub」，并在三个范围选项中明确选择**全量重命名**。本任务是**唯一**改名任务：在 T01 冻结共享产物与回归保护基线之后、T02 数据模型与新代码落盘之前，一次性把仓库内的模块、包、环境变量、CLI、镜像、文档、配置与用户可见文案从旧名切到新名，避免新代码一落盘就重新引入旧命名。改名必须是**同步替换**而非双写/兼容别名：不留 `skillhub` 别名、不做运行时映射、不保留旧模块/旧包转发。外部契约 E1–E5 **已裁决保留旧名**：本项目为二次开发（fork），无权也无需改原项目资产；新 npm 包与镜像由本项目开发完成后的独立发布流程另行负责，不在本任务范围、不阻塞本任务勾选。
@@ -197,6 +198,20 @@
 
 ---
 
+## 待排期设计修订（T21）
+
+> 单一计划项增补：按用户裁决，把 design §8.5 索引校验器契约冲突另立为正式任务；**不阻塞 T01 勾选，也不改本期产品 schema**。本节独立成项，不改变 P0–P3 分组与 T01R/T02–T20 的编号、顺序和正文。
+
+- [ ] **T21 修订 design §8.5 索引校验器契约与脚本**（待排期设计修订；可在 T06〔索引〕之前任意时点执行、T18/T19 出口前必须完成；不阻塞 T01R/T02）
+  - **做什么 · 问题与实证结论**：design §8.5 指定 `npx --yes @deepseek-ai/dsh-plugin-market-index@0.2.3-alpha.3 validate <file>` 作为索引校验门禁。QA 实测该 npm 包**无 `bin` 入口**，`npx ... validate` 报 `could not determine executable to run`，CLI 路径实际不可用；包只导出库 API `parseMarketIndex` / `MarketIndexError` / `marketInstallTarget`。同时该包把 `metadata.categories` 建模为 `Record`，而 design §8.1 / §8.3 与本期产品协议明确要求 `categories` 为**数组**且协议字段名不变——把数组转 Record 去校验等于校验了另一个对象，不可接受。当前 `scripts/plugin-index-verify.sh` 保留 design 原式命令且 fail-closed 正确，但 CLI 路径实际不可用。
+  - **必须先裁决（裁决前不得把任一方案写成已定）**：在「① 改用库 API `parseMarketIndex` 并让**校验器侧**接受数组口径」与「② 更换/自建校验器」之间做正式裁决；**红线：不得为迁就校验器把产品协议 `metadata.categories` 从数组改成 Record**（字段名与协议语义不变是红线，design §8.1/§8.3 的数组口径不改）。裁决落地前，design 与脚本的调用方式保持现状，不得预设任一方案、不得写死为已采用。
+  - **落地范围**：修订 design §8.5（必要时修订 §8.1/§8.3 的校验器描述，但**不改协议字段/语义**）；同步修订 `scripts/plugin-index-verify.sh` 与 `Makefile` 中 `PLUGIN_INDEX_VERIFY_VERSION` 及校验目标实现；全程保留 **fail-closed**；使 T10/T18/T19（尤其 T18、T19 出口）的 `make plugin-index-verify` 门禁真实可用、不再是空转命令。
+  - **验收**：① 最小夹具（`metadata.categories` 为数组、含 PUBLIC 条目）走 `make plugin-index-verify` 通过；② 反例——损坏索引、`format≠1`、`categories` 为 Record 等均**非零退出、无假通过**（fail-closed 保留）；③ design YAML 块可解析，§8.5 与脚本调用方式一致；④ 含「不改产品 schema」断言（`metadata.categories` 仍为数组、字段名与协议语义不变）；⑤ `openspec status --change add-plugin-market --json` 与 `openspec instructions apply --change add-plugin-market --json` 仍可解析，`progress.total` 为 **22**。
+  - **排期说明**：可在 T06（索引）之前任意时点执行，不阻塞 T01R/T02；**T18/T19 出口前必须完成**（二者出口门禁均含 `make plugin-index-verify`）。
+  - **涉及文件**：`openspec/changes/add-plugin-market/design/`（§8.5，必要时 §8.1/§8.3 的校验器描述，不改协议字段/语义）、`scripts/plugin-index-verify.sh`、`Makefile`（`PLUGIN_INDEX_VERIFY_VERSION` 与校验目标）。
+
+---
+
 ## 前置条件 / 开放问题（§14.2，不预设结论、不写成已实现）
 
 > 以下为部署/产品侧待拍板项，**不阻塞开发启动**，但会影响 P0/P1 出口或部署形态。任务中已按"fail closed / 置灰 / 不静默回退"处理，不在代码中预设任何未裁决结论；结论落地需另起变更或显式配置。
@@ -233,4 +248,4 @@
 
 **PRD §11 验收 1–27**：1→T06/T10；2→T08/T09；3→T06；4→T07；5→T06/T09；6→T06；7→T06；8→T03/T09；9→T14；10→T03/T04；11→T04/T16；12→T03；13→T09；14→T09；15→T09；16→T11/T12/T13；17→T13；18→T08/T15；19→T16；20→T16；21→T16；22→T19；23→T07；24→T03/T07；25→T03；26→T17；27→T17/T19。
 
-**P0 出口**：T10；**P1 出口**：T18；**P2 出口**：T19；**P3**：T20。
+**P0 出口**：T10；**P1 出口**：T18；**P2 出口**：T19；**P3**：T20；**待排期设计修订**：T21（design §8.5 索引校验器契约与脚本，T18/T19 出口前完成，不改产品 schema）。

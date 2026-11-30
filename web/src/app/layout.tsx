@@ -303,3 +303,6 @@ export function Layout() {
     </div>
   )
 }
+
+// T01 navigation regression anchor (activation: T09): src/app/navigation-baseline.test.ts
+// pins the baseline nav order, auth guard and footer publish link above.

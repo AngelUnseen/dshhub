@@ -3939,5 +3939,114 @@
     "selectPassed": "选择本页扫描通过项",
     "restoreFailed": "暂时无法恢复之前的选择，请重试或重新选择。",
     "reselect": "重新选择"
+  },
+  "plugin": {
+    "scan": {
+      "verdict": {
+        "clear": "未检出风险信号",
+        "review": "需确认",
+        "red": "有红线",
+        "waived": "管理员已确认风险"
+      },
+      "capability": {
+        "shell": "命令执行",
+        "fs-read": "读取文件",
+        "fs-write": "写入文件",
+        "network": "网络访问",
+        "credentials": "凭据访问",
+        "env": "读取环境变量",
+        "subagent": "调用子代理",
+        "host-runtime": "访问主机运行时",
+        "llm": "调用大模型",
+        "dynamic-code": "动态代码执行"
+      },
+      "redLine": {
+        "install-script": "安装脚本风险",
+        "core-tamper": "篡改核心文件",
+        "creds-network": "凭据外发",
+        "plaintext-http": "明文 HTTP",
+        "literal-ip": "硬编码 IP"
+      },
+      "evidence": {
+        "title": "证据"
+      },
+      "disclaimer": {
+        "title": "工具已知局限",
+        "body": "扫描结果仅供参考，不能替代人工判断。",
+        "limitation1": "静态分析无法覆盖全部运行时行为。",
+        "limitation2": "依赖外部服务的插件在安装后可能改变行为。",
+        "limitation3": "混淆或动态生成的代码可能绕过规则匹配。",
+        "limitation4": "扫描结论只针对本次提交的字节。",
+        "limitation5": "未检出不代表不存在风险。"
+      },
+      "toolVersion": "工具版本 {{version}}",
+      "scannedAt": "扫描时间 {{time}}",
+      "fingerprint": "内容指纹 {{fingerprint}}",
+      "falsePositive": {
+        "link": "报告误报"
+      }
+    },
+    "submit": {
+      "source": {
+        "npm": {
+          "name": "包名"
+        },
+        "git": {
+          "commitHint": "提交号"
+        }
+      }
+    },
+    "error": {
+      "invalidPackage": "插件包无效",
+      "iconInvalid": "图标不合法",
+      "packageNameMismatch": "包名或版本与声明不一致",
+      "reportDetailsRequired": "选择“其他”时请填写详情",
+      "visibilityInvalid": "请选择可见范围（公开 / 仅命名空间 / 私有）",
+      "versionExists": "该版本已存在",
+      "packageNameTaken": "已被 {{namespace}} 空间收录",
+      "packageNameReserved": "该包名已被下架，名额未释放",
+      "packageNameBlocked": "该包名已被限制，请联系管理员",
+      "submissionInFlight": "该版本已有进行中的提交",
+      "versionNotYankable": "当前状态不支持撤版或恢复",
+      "versionNotReviewable": "该版本已不在待审状态",
+      "publishNotRetryable": "该版本不支持重试发布",
+      "publishArtifactMissing": "该版本制品已不存在，请重新提交该版本",
+      "notRemoved": "请先下架该插件再释放包名",
+      "stagedPackageMismatch": "暂存包内容与记录的 sha512 不一致，已阻止浏览并告警",
+      "visibilityWidenPending": "v1 不支持放宽可见范围，如需放宽请重新提交",
+      "gitFieldNotSupported": "本期不支持子目录，请将插件包置于仓库根目录",
+      "gitHostNotAllowed": "该 Git 仓库地址不在允许范围内",
+      "gitUnreachable": "无法连接该 Git 仓库，请稍后重试",
+      "gitAuthFailed": "Git 仓库认证失败，请联系管理员",
+      "gitRepoNotFound": "Git 仓库不存在",
+      "gitDefaultBranchMissing": "Git 仓库没有默认分支",
+      "gitUnresolved": "浅克隆得到的提交号与目标不一致，请稍后重试",
+      "gitPackageNotFound": "仓库根目录必须包含含 DSH 插件声明的 package.json（一个插件一个仓库），请按规范调整仓库结构后重新提交",
+      "versionFieldNotSupported": "npm 来源只填包名，版本由服务端自动取最新非预发布版本，不支持指定版本",
+      "npmPackageNotFound": "上游 npm 中不存在该包名",
+      "npmUnauthorized": "没有权限读取该 npm 包",
+      "npmRegistryUnreachable": "npm 仓库暂时不可达，请稍后重试",
+      "npmPrereleaseOnly": "该包只有预发布版本",
+      "registryPublishFailed": "发布到制品仓库失败",
+      "archiveTooLarge": "插件包超出大小限制",
+      "archiveUnsafe": "插件包包含不安全的路径或链接",
+      "stagedArchiveLimitExceeded": "该包超出可浏览上限，请联系作者重新打包",
+      "stagedSubmissionNotFound": "提交记录不存在",
+      "stagedFilePathInvalid": "文件路径不合法",
+      "stagedFileNotFound": "文件不在本次提交的包内",
+      "stagedFileTooLarge": "文件过大，超过 512 KiB，请下载后查看",
+      "stagedPackagePurged": "包内容已按保留策略清理",
+      "fileBrowseDisabled": "包内文件浏览暂不可用",
+      "unauthenticated": "请先登录",
+      "noPermission": "无权限访问该空间",
+      "uploadSourceDisabled": "该来源暂不可用",
+      "submitRateLimited": "提交过于频繁，请稍后重试",
+      "reportRateLimited": "举报过于频繁，请稍后重试",
+      "scanRateLimited": "重扫过于频繁，请稍后重试",
+      "scanRedLine": "命中红线，未予上架",
+      "scanFailed": "扫描失败，请稍后重试",
+      "scanInvalidReport": "扫描报告无法解析",
+      "unknown": "操作未完成，请稍后重试或联系管理员"
+    }
   }
 }

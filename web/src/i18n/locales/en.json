@@ -3941,5 +3941,114 @@
     "selectPassed": "Select scan-passed members on this page",
     "restoreFailed": "Previous selections could not be restored. Retry or select again.",
     "reselect": "Select again"
+  },
+  "plugin": {
+    "scan": {
+      "verdict": {
+        "clear": "No risk signals detected",
+        "review": "Needs confirmation",
+        "red": "Red line detected",
+        "waived": "Confirmed by an administrator"
+      },
+      "capability": {
+        "shell": "Shell execution",
+        "fs-read": "File read",
+        "fs-write": "File write",
+        "network": "Network access",
+        "credentials": "Credential access",
+        "env": "Environment variables",
+        "subagent": "Sub-agent invocation",
+        "host-runtime": "Host runtime access",
+        "llm": "LLM invocation",
+        "dynamic-code": "Dynamic code execution"
+      },
+      "redLine": {
+        "install-script": "Install-script risk",
+        "core-tamper": "Core file tampering",
+        "creds-network": "Credential exfiltration",
+        "plaintext-http": "Plaintext HTTP",
+        "literal-ip": "Hard-coded IP address"
+      },
+      "evidence": {
+        "title": "Evidence"
+      },
+      "disclaimer": {
+        "title": "Known tool limitations",
+        "body": "Scan results are advisory and cannot replace human judgement.",
+        "limitation1": "Static analysis cannot cover every runtime behaviour.",
+        "limitation2": "A plugin using external services may change behaviour after installation.",
+        "limitation3": "Obfuscated or dynamically generated code may evade rule matching.",
+        "limitation4": "A verdict applies only to the bytes in this submission.",
+        "limitation5": "No findings do not prove the absence of risk."
+      },
+      "toolVersion": "Tool version {{version}}",
+      "scannedAt": "Scanned at {{time}}",
+      "fingerprint": "Content fingerprint {{fingerprint}}",
+      "falsePositive": {
+        "link": "Report a false positive"
+      }
+    },
+    "submit": {
+      "source": {
+        "npm": {
+          "name": "Package name"
+        },
+        "git": {
+          "commitHint": "Commit"
+        }
+      }
+    },
+    "error": {
+      "invalidPackage": "Invalid plugin package",
+      "iconInvalid": "Invalid icon",
+      "packageNameMismatch": "Package name or version does not match the declaration",
+      "reportDetailsRequired": "Please provide details when selecting 'other'",
+      "visibilityInvalid": "Please select a visibility (public / namespace only / private)",
+      "versionExists": "This version already exists",
+      "packageNameTaken": "Already listed in the {{namespace}} namespace",
+      "packageNameReserved": "This package name has been removed and its name slot is not released",
+      "packageNameBlocked": "This package name is restricted; please contact an administrator",
+      "submissionInFlight": "A submission for this version is already in progress",
+      "versionNotYankable": "The current state does not allow yanking or restoring",
+      "versionNotReviewable": "This version is no longer pending review",
+      "publishNotRetryable": "Publishing cannot be retried for this version",
+      "publishArtifactMissing": "The artifact no longer exists; please submit this version again",
+      "notRemoved": "Remove this plugin before releasing its package name",
+      "stagedPackageMismatch": "Staged package bytes do not match the recorded sha512; browsing was blocked and an alert was raised",
+      "visibilityWidenPending": "Widening visibility is not supported in v1; please submit again",
+      "gitFieldNotSupported": "Sub-directories are not supported in this release; place the plugin package at the repository root",
+      "gitHostNotAllowed": "This Git host is not allowed",
+      "gitUnreachable": "The Git repository cannot be reached; please retry later",
+      "gitAuthFailed": "Git authentication failed; please contact an administrator",
+      "gitRepoNotFound": "The Git repository does not exist",
+      "gitDefaultBranchMissing": "The Git repository has no default branch",
+      "gitUnresolved": "The shallow-cloned commit does not match the target; please retry later",
+      "gitPackageNotFound": "The repository root must contain a package.json with a DSH plugin declaration (one plugin per repository); adjust the repository layout and submit again",
+      "versionFieldNotSupported": "For npm sources, enter only the package name; the server resolves the latest non-prerelease version and specifying a version is not supported",
+      "npmPackageNotFound": "The package name does not exist upstream",
+      "npmUnauthorized": "No permission to read this npm package",
+      "npmRegistryUnreachable": "The npm registry is temporarily unreachable; please retry later",
+      "npmPrereleaseOnly": "This package has only prerelease versions",
+      "registryPublishFailed": "Publishing to the artifact registry failed",
+      "archiveTooLarge": "The plugin package exceeds the size limit",
+      "archiveUnsafe": "The plugin package contains an unsafe path or link",
+      "stagedArchiveLimitExceeded": "This package exceeds the browsing limit; ask the author to repackage it",
+      "stagedSubmissionNotFound": "The submission does not exist",
+      "stagedFilePathInvalid": "The file path is invalid",
+      "stagedFileNotFound": "The file is not in this submission package",
+      "stagedFileTooLarge": "The file is larger than 512 KiB; download it to view",
+      "stagedPackagePurged": "The package content has been removed by the retention policy",
+      "fileBrowseDisabled": "Staged file browsing is temporarily unavailable",
+      "unauthenticated": "Please sign in first",
+      "noPermission": "No permission to access this namespace",
+      "uploadSourceDisabled": "This source is temporarily unavailable",
+      "submitRateLimited": "Too many submissions; please retry later",
+      "reportRateLimited": "Too many reports; please retry later",
+      "scanRateLimited": "Too many rescans; please retry later",
+      "scanRedLine": "A red line was detected; the version was not listed",
+      "scanFailed": "Scanning failed; please retry later",
+      "scanInvalidReport": "The scan report cannot be parsed",
+      "unknown": "The operation did not complete; please retry later or contact an administrator"
+    }
   }
 }

@@ -40,8 +40,10 @@ if SKILLHUB_WEB_BASE_PATH=/skillhub/ \
   exit 1
 fi
 
-if [ "$(grep -Fc 'proxy_set_header X-Forwarded-Prefix $skillhub_forwarded_prefix;' "$ROOT_DIR/web/nginx.conf.template")" -ne 4 ]; then
-  echo 'API, OAuth, and .well-known proxy locations must forward the configured base path' >&2
+# T01 adds the /dsh/ read path, which must forward the prefix just like the
+# four existing proxy locations (API, OAuth, login/oauth2, .well-known).
+if [ "$(grep -Fc 'proxy_set_header X-Forwarded-Prefix $skillhub_forwarded_prefix;' "$ROOT_DIR/web/nginx.conf.template")" -ne 5 ]; then
+  echo 'API, OAuth, .well-known, and /dsh/ proxy locations must forward the configured base path' >&2
   exit 1
 fi
 

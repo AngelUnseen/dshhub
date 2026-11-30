@@ -1,4 +1,4 @@
-.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci
+.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci plugin-index-verify web-lint-gate
 
 .DEFAULT_GOAL := help
 DEV_DIR := .dev
@@ -18,6 +18,8 @@ DEV_SERVER_PREPARE := true
 DEV_SERVER_CMD := bash ../scripts/business-logs-demo.sh run-host ./scripts/run-dev-app.sh
 DEV_SERVER_SCANNER_ENV := SKILLHUB_SECURITY_SCANNER_ENABLED=true SKILLHUB_SECURITY_SCANNER_URL=$(DEV_SCANNER_URL) SKILLHUB_SECURITY_SCANNER_MODE=upload
 BACKEND_TEST_JAVA_OPTIONS ?= -XX:+EnableDynamicAgentLoading
+# Exact validator version pinned in T01 (design §8.5); upgrades require a PR.
+PLUGIN_INDEX_VERIFY_VERSION ?= 0.2.3-alpha.3
 PARALLEL_BASE_REF ?= origin/main
 PARALLEL_WORKTREE_ROOT ?=
 DEV_COMPOSE_PROJECT_NAME ?= skillhub
@@ -290,6 +292,12 @@ typecheck-web: ## 前端类型检查
 
 lint-web: ## 前端代码检查
 	cd web && pnpm run lint
+
+plugin-index-verify: ## 用锁定版本校验 current.json 指向的插件索引（CI 可联网）
+	PLUGIN_INDEX_VALIDATE_VERSION=$(PLUGIN_INDEX_VERIFY_VERSION) bash scripts/plugin-index-verify.sh
+
+web-lint-gate: ## S20/S22 静态门禁（错误文案禁止 message 分支、内部动作措辞）
+	python3 scripts/check-plugin-web-lint-gate.py
 
 # CLI 相关目标
 

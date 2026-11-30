@@ -137,6 +137,64 @@ spring:
             enable: ${SPRING_MAIL_SMTP_STARTTLS_ENABLE:false}
 
 skillhub:
+  # Plugin market configuration skeleton (T01; design §11.1). Values still use
+  # the pre-T01R `skillhub.*` / SKILLHUB_* names on purpose: T01R performs the
+  # single mechanical rename. No binding class consumes this block yet.
+  plugin:
+    npm:
+      registry-url: ${SKILLHUB_NPM_REGISTRY_URL:}
+      registry-token: ${SKILLHUB_NPM_REGISTRY_TOKEN:}
+      anonymous-read: ${SKILLHUB_NPM_REGISTRY_ANONYMOUS_READ:true}
+    git:
+      allowed-hosts: ${SKILLHUB_PLUGIN_GIT_ALLOWED_HOSTS:}
+      allowed-path-prefixes: ${SKILLHUB_PLUGIN_GIT_ALLOWED_PATH_PREFIXES:}
+      transport: ${SKILLHUB_PLUGIN_GIT_TRANSPORT:ssh}
+      url-templates: ${SKILLHUB_PLUGIN_GIT_URL_TEMPLATES:}
+      ssh-user: ${SKILLHUB_PLUGIN_GIT_SSH_USER:git}
+      ssh-key-path: ${SKILLHUB_PLUGIN_GIT_SSH_KEY_PATH:}
+      ssh-key-path-next: ${SKILLHUB_PLUGIN_GIT_SSH_KEY_PATH_NEXT:}
+      known-hosts: ${SKILLHUB_PLUGIN_GIT_KNOWN_HOSTS:}
+      host-key-pins: ${SKILLHUB_PLUGIN_GIT_HOST_KEY_PINS:}
+    market:
+      enabled: ${SKILLHUB_PLUGIN_MARKET_ENABLED:true}
+    publish:
+      enabled: ${SKILLHUB_PLUGIN_PUBLISH_ENABLED:true}
+      team-space-enabled: ${SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED:false}
+      max-attempts: ${SKILLHUB_PLUGIN_PUBLISH_MAX_ATTEMPTS:5}
+      alert-threshold: ${SKILLHUB_PLUGIN_PUBLISH_ALERT_THRESHOLD:3}
+      retention-days: ${SKILLHUB_PLUGIN_PUBLISH_RETENTION_DAYS:90}
+    submission:
+      worker-enabled: ${SKILLHUB_PLUGIN_SUBMISSION_WORKER_ENABLED:true}
+      interval-ms: ${SKILLHUB_PLUGIN_SUBMISSION_INTERVAL_MS:5000}
+      batch-size: ${SKILLHUB_PLUGIN_SUBMISSION_BATCH_SIZE:20}
+      lease: ${SKILLHUB_PLUGIN_SUBMISSION_LEASE:PT5M}
+      max-attempts: ${SKILLHUB_PLUGIN_SUBMISSION_MAX_ATTEMPTS:5}
+    file:
+      browse-enabled: ${SKILLHUB_PLUGIN_FILE_BROWSE_ENABLED:true}
+      max-entries: ${SKILLHUB_PLUGIN_FILE_MAX_ENTRIES:2000}
+      max-uncompressed-bytes: ${SKILLHUB_PLUGIN_FILE_MAX_UNCOMPRESSED_BYTES:209715200}
+      max-entry-bytes: ${SKILLHUB_PLUGIN_FILE_MAX_ENTRY_BYTES:8388608}
+      max-text-bytes: ${SKILLHUB_PLUGIN_FILE_MAX_TEXT_BYTES:524288}
+      max-ratio: ${SKILLHUB_PLUGIN_FILE_MAX_RATIO:10}
+      index-timeout: ${SKILLHUB_PLUGIN_FILE_INDEX_TIMEOUT:PT5S}
+      read-timeout: ${SKILLHUB_PLUGIN_FILE_READ_TIMEOUT:PT10S}
+      index-cache-ttl: ${SKILLHUB_PLUGIN_FILE_INDEX_CACHE_TTL:PT10M}
+      index-cache-max: ${SKILLHUB_PLUGIN_FILE_INDEX_CACHE_MAX:200}
+    index:
+      worker-enabled: ${SKILLHUB_PLUGIN_INDEX_WORKER_ENABLED:true}
+      interval-ms: ${SKILLHUB_PLUGIN_INDEX_INTERVAL_MS:10000}
+      lease: ${SKILLHUB_PLUGIN_INDEX_LEASE:PT2M}
+      cache-ttl: ${SKILLHUB_PLUGIN_INDEX_CACHE_TTL:PT60S}
+      max-bytes: ${SKILLHUB_PLUGIN_INDEX_MAX_BYTES:33554432}
+    source-probe:
+      timeout: ${SKILLHUB_PLUGIN_SOURCE_PROBE_TIMEOUT:PT2S}
+      budget: ${SKILLHUB_PLUGIN_SOURCE_PROBE_BUDGET:PT20S}
+      concurrency: ${SKILLHUB_PLUGIN_SOURCE_PROBE_CONCURRENCY:8}
+    scan:
+      timeout: ${SKILLHUB_PLUGIN_SCAN_TIMEOUT:PT120S}
+      queue-timeout: ${SKILLHUB_PLUGIN_SCAN_QUEUE_TIMEOUT:PT30S}
+    stats:
+      dedup-secret: ${SKILLHUB_PLUGIN_STATS_DEDUP_SECRET:}
   notification:
     email:
       # Seed only when notification.email is absent; subsequent changes use the admin UI.

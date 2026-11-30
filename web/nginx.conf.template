@@ -46,6 +46,23 @@ server {
     # Reserve this prefix even in config-only checks without an entrypoint.
     location /_skillhub-analytics/ { return 404; }
 
+    # Plugin market read path (T01 config skeleton; T06 owns the final location).
+    # Must use ^~ so the SPA fallback below cannot turn /dsh/index.json into HTML.
+    # No rewrite / return 30x: the DSH protocol forbids redirects.
+    location ^~ /dsh/ {
+        proxy_pass $skillhub_api_upstream;
+        proxy_set_header Host $skillhub_forwarded_host;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Host $skillhub_forwarded_host;
+        proxy_set_header X-Forwarded-Port "";
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $proxy_x_forwarded_proto;
+        proxy_set_header X-Forwarded-Prefix $skillhub_forwarded_prefix;
+        proxy_set_header Cookie "";
+        proxy_read_timeout 30s;
+    }
+
     location / {
         add_header Cache-Control "no-cache, must-revalidate" always;
         try_files $uri $uri/ /index.html;
