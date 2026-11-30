@@ -18,7 +18,7 @@ Bootstrap 管理员用于首次启动引导，不作为共享交付凭证；交�
 - 构建成功、配置校验、服务健康、完整业务验收是不同证据，不能相互替代。
 - 运行前读实际脚本与变量来源；不凭文档示例猜测命令参数、默认地址或当前环境状态。
 
-## SkillHub 约定
+## DSHHub 约定
 
 - 开发入口是 `make dev-all`；正式单机交付参考 `compose.release.yml` 和部署手册。
   开发能力与交付能力分开，交付环境不得误开启本地 mock 认证旁路。
@@ -37,7 +37,7 @@ Bootstrap 管理员用于首次启动引导，不作为共享交付凭证；交�
 |---|---|
 | Compose、Profile、镜像标签、配置、上线与迁移 | [部署架构与运维](../../../docs/09-deployment.md) |
 | 开发或 Staging 回归环境 | [开发工作流](../../../docs/dev-workflow.md)、[Makefile](../../../Makefile) |
-| Kubernetes | [用户部署指南](../../../docs/skillhub/guide/kubernetes.md)、[清单说明](../../../deploy/k8s/README.md) |
+| Kubernetes | [用户部署指南](../../../docs/dshhub/guide/kubernetes.md)、[清单说明](../../../deploy/k8s/README.md) |
 | 请求关联、日志、Trace 接入 | [可观测性开发者指南](../../../docs/observability-developer-guide.md) |
 | 扫描服务运行与失败语义 | [扫描运行指南](../../../docs/security-scanning.md) |
 | 真实部署验证与报告 | [测试与质量](../testing/index.md) |
@@ -76,19 +76,19 @@ Flyway 是 schema 变更入口，应用容器启动会执行迁移；具体规�
 ### 例：修改 Web 子路径配置
 
 本例说明如何落实“配置声明到实际使用”的检查；不是新的部署默认值。
-涉及 `SKILLHUB_WEB_BASE_PATH`、同源 `SKILLHUB_WEB_API_BASE_URL` 或公开地址时，联读
+涉及 `DSHHUB_WEB_BASE_PATH`、同源 `DSHHUB_WEB_API_BASE_URL` 或公开地址时，联读
 [校验脚本](../../../scripts/validate-release-config.sh)、[Compose 透传](../../../compose.release.yml)、
 [容器入口](../../../web/docker-entrypoint.d/20-base-path.sh)与[Nginx 模板](../../../web/nginx.conf.template)。
 
 | 代表输入 | 应检查的结果 |
 |---|---|
-| Web base `/skillhub/`，同源 API base `/skillhub`，公开地址 `https://skillhub.example.com/skillhub` | 路径一致；生成带前缀的静态资源与 Nginx 路由 |
-| Web base `/skillhub/`，同源 API base `/other` | 配置校验及运行入口拒绝，不静默使用另一 API 路径 |
+| Web base `/dshhub/`，同源 API base `/dshhub`，公开地址 `https://dshhub.example.com/dshhub` | 路径一致；生成带前缀的静态资源与 Nginx 路由 |
+| Web base `/dshhub/`，同源 API base `/other` | 配置校验及运行入口拒绝，不静默使用另一 API 路径 |
 | Web base `/api/` 或 `/foo/../bar/` | 拒绝保留前缀或点路径，避免遮蔽服务器路由或路径归一化后失配 |
 | 根路径 `/` | 不生成重复子路径 location；静态资源保持根路径 |
 
 不要只改 Compose 加一个变量就判定完成；也不能仅校验字符串末尾相同就接受公开地址的路径。
-例如 `/other/skillhub` 与 `/skillhub` 不等价。独立 API 主机的绝对 URL 是允许的例外，不能套同源路径相等规则。
+例如 `/other/dshhub` 与 `/dshhub` 不等价。独立 API 主机的绝对 URL 是允许的例外，不能套同源路径相等规则。
 
 从仓库根目录运行已有代表检查：
 

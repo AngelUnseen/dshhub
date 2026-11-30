@@ -29,7 +29,7 @@ for (const theme of ['light', 'dark']) {
     test(`Suite header actions stay inside the viewport: ${theme}/${width}`, async ({ page }, testInfo) => {
       await setEnglishLocale(page)
       await registerSession(page, testInfo)
-      await page.addInitScript(value => localStorage.setItem('skillhub-theme', value), theme)
+      await page.addInitScript(value => localStorage.setItem('dshhub-theme', value), theme)
       await page.setViewportSize({ width, height: 900 })
       await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.route('**/api/web/suites/layout/suite-layout*', route => route.fulfill({

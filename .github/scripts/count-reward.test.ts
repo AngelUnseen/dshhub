@@ -8,7 +8,7 @@ function assert(value: unknown, message: string): asserts value {
 async function fixture(
   run: (repo: string, tag: string, git: (...args: string[]) => Promise<string>) => Promise<void>,
 ) {
-  const root = await Deno.makeTempDir({ prefix: "skillhub-reward-test-" });
+  const root = await Deno.makeTempDir({ prefix: "dshhub-reward-test-" });
   const repo = `${root}/repo`;
   await Deno.mkdir(repo);
   const git = async (...args: string[]) => {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Release entrypoint for the SkillHub CLI.
+# Release entrypoint for the DSHHub CLI.
 #
 # Runs local build-and-test (lint, typecheck, test, build), bumps the version
 # in cli/package.json, pushes a release branch, and opens a PR to main.

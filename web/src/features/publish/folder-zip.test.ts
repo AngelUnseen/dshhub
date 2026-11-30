@@ -66,7 +66,7 @@ describe('collectFolderEntries', () => {
   it('omits only the selected root installer record and preserves author bytes', async () => {
     const entries = await collectFolderEntries([
       fileAt('my-skill/.skillhub/metadata.json', 'private'),
-      fileAt('my-skill/.SKILLHUB/METADATA.JSON', 'alias'),
+      fileAt('my-skill/.DSHHUB/METADATA.JSON', 'alias'),
       fileAt('my-skill/.skillhub/examples.json', '{invalid'),
       fileAt('my-skill/.skillhub/notes.txt', 'notes'),
       fileAt('my-skill/docs/.skillhub/metadata.json', 'author'),

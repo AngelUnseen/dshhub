@@ -1,7 +1,7 @@
 import type { AnalyticsAdapter, AnalyticsContext } from '../../types'
 import { validateDatafinderConfig } from './config'
 
-export const BROWSER_ID_KEY = 'skillhub.analytics.datafinder.browser-id'
+export const BROWSER_ID_KEY = 'dshhub.analytics.datafinder.browser-id'
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 let pageId: string | undefined
 // randomUUID exists only in secure contexts (HTTPS or localhost) and newer browsers.
@@ -28,7 +28,7 @@ function anonymousId(): string {
 // No remote SDK, batching, retry queue or event persistence. Each intent is bounded.
 export function createDatafinderAdapter(config: Record<string, unknown>, prefix: string, context: AnalyticsContext = {}): AnalyticsAdapter {
   if (!validateDatafinderConfig(config)) return { send: async () => {}, stop() {} }
-  const appId = config.appId as number, product = (config.product ?? 'skillhub') as string
+  const appId = config.appId as number, product = (config.product ?? 'dshhub') as string
   let stopped = false
   return {
     async send(intent) {

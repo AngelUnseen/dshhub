@@ -88,7 +88,7 @@ describe('PresentationEditorRich adapter', () => {
   it('provides the custom insertion group callback required by Vditor', async () => {
     render(<PresentationEditorRich {...props} />)
     await loadAssets()
-    const menu = engine.options?.toolbar?.find((item): item is IMenuItem => typeof item !== 'string' && item.name === 'skillhub-insert')
+    const menu = engine.options?.toolbar?.find((item): item is IMenuItem => typeof item !== 'string' && item.name === 'dshhub-insert')
     expect(menu?.click).toBeTypeOf('function')
     // Vditor invokes custom callbacks before its own submenu toggle; this group has no action.
     expect(() => Reflect.apply(menu!.click!, undefined, [new Event('click'), {}])).not.toThrow()

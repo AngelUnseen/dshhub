@@ -483,7 +483,7 @@ public class SkillStarService {
 public class SkillStarEventListener {
 
     @EventListener
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     public void onSkillStarred(SkillStarredEvent event) {
         if (event.isStarred()) {
             // 原子递增
@@ -568,7 +568,7 @@ public class SkillRatingService {
 public class SkillRatingEventListener {
 
     @EventListener
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     public void onSkillRated(SkillRatedEvent event) {
         String lockKey = "rating:recalc:" + event.skillId();
 
@@ -608,7 +608,7 @@ public interface SkillRatingRepository extends JpaRepository<SkillRating, Long> 
     Optional<SkillRating> findBySkillIdAndUserId(Long skillId, String userId);
 
     @Query("""
-        SELECT new com.iflytek.skillhub.domain.skill.RatingStats(
+        SELECT new com.iflytek.dshhub.domain.skill.RatingStats(
             COALESCE(AVG(r.score), 0.0),
             COUNT(r)
         )
@@ -634,7 +634,7 @@ public record RatingStats(Double avgScore, Long count) {}
 **标准流程（RFC 8628）：**
 
 ```
-CLI 用户运行 skillhub login
+CLI 用户运行 dshhub login
     │
     ▼
 ① CLI 请求 device code
@@ -673,7 +673,7 @@ CLI 用户运行 skillhub login
 
 #### 后端实现
 
-**DeviceAuthService（`skillhub-auth` 模块）**
+**DeviceAuthService（`dshhub-auth` 模块）**
 
 ```java
 @Service
@@ -958,7 +958,7 @@ Response 200（校验失败）:
 
 根据 `00-product-direction.md` 1.1 节的冻结决策：
 
-| skillhub 坐标 | ClawHub canonical slug | 说明 |
+| dshhub 坐标 | ClawHub canonical slug | 说明 |
 |--------------|----------------------|------|
 | `@global/my-skill` | `my-skill` | 全局空间省略前缀 |
 | `@team-ai/my-skill` | `team-ai--my-skill` | 团队空间使用双连字符 |
@@ -970,14 +970,14 @@ Response 200（校验失败）:
   - 包含 `--` → 拆分为 `namespace_slug` + `skill_slug`
   - 不包含 `--` → 视为 `@global/{slug}`
 
-**CanonicalSlugMapper（`skillhub-app` 模块）**
+**CanonicalSlugMapper（`dshhub-app` 模块）**
 
 ```java
 @Component
 public class CanonicalSlugMapper {
 
     /**
-     * skillhub 坐标 → canonical slug
+     * dshhub 坐标 → canonical slug
      */
     public String toCanonical(String namespaceSlug, String skillSlug) {
         if ("global".equals(namespaceSlug)) {
@@ -987,7 +987,7 @@ public class CanonicalSlugMapper {
     }
 
     /**
-     * canonical slug → skillhub 坐标
+     * canonical slug → dshhub 坐标
      */
     public SkillCoordinate fromCanonical(String canonicalSlug) {
         int separatorIndex = canonicalSlug.indexOf("--");
@@ -1052,7 +1052,7 @@ Response 200:
 }
 ```
 
-**实现：** 调用 skillhub 搜索 API，将结果转换为 canonical slug 格式。
+**实现：** 调用 dshhub 搜索 API，将结果转换为 canonical slug 格式。
 
 #### resolve - 解析技能版本
 
@@ -1072,8 +1072,8 @@ Response 200:
 ```
 
 **实现：**
-1. 解析 canonical slug → skillhub 坐标
-2. 调用 skillhub resolve API
+1. 解析 canonical slug → dshhub 坐标
+2. 调用 dshhub resolve API
 3. 转换响应格式
 
 #### download - 下载技能包
@@ -1090,8 +1090,8 @@ Content-Disposition: attachment; filename="my-skill-1.2.0.zip"
 ```
 
 **实现：**
-1. 解析 canonical slug → skillhub 坐标
-2. 调用 skillhub download API
+1. 解析 canonical slug → dshhub 坐标
+2. 调用 dshhub download API
 3. 透传 zip 文件
 
 #### publish - 发布技能
@@ -1113,7 +1113,7 @@ Response 200:
 }
 ```
 
-**实现：** 调用 skillhub publish API，转换响应格式。
+**实现：** 调用 dshhub publish API，转换响应格式。
 
 #### whoami - 查询当前用户
 
@@ -1129,7 +1129,7 @@ Response 200:
 }
 ```
 
-**实现：** 调用 skillhub whoami API，转换响应格式。
+**实现：** 调用 dshhub whoami API，转换响应格式。
 
 ### 5.3 兼容层 Controller 实现
 
@@ -1151,7 +1151,7 @@ public class ClawHubCompatController {
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal PlatformPrincipal principal) {
 
-        // 调用 skillhub 搜索
+        // 调用 dshhub 搜索
         SearchResultDTO result = skillSearchAppService.searchSkills(
             q, null, "relevance", page, size, principal
         );
@@ -1180,7 +1180,7 @@ public class ClawHubCompatController {
         // 解析 canonical slug
         SkillCoordinate coord = slugMapper.fromCanonical(slug);
 
-        // 调用 skillhub resolve
+        // 调用 dshhub resolve
         SkillVersionDetailDTO detail = skillQueryService.getVersionDetail(
             coord.namespaceSlug(),
             coord.skillSlug(),
@@ -1208,7 +1208,7 @@ public class ClawHubCompatController {
         // 解析 canonical slug
         SkillCoordinate coord = slugMapper.fromCanonical(slug);
 
-        // 调用 skillhub download
+        // 调用 dshhub download
         DownloadResult result = skillDownloadService.downloadVersion(
             coord.namespaceSlug(),
             coord.skillSlug(),
@@ -1230,7 +1230,7 @@ public class ClawHubCompatController {
             @RequestParam(defaultValue = "global") String namespace,
             @AuthenticationPrincipal PlatformPrincipal principal) {
 
-        // 调用 skillhub publish
+        // 调用 dshhub publish
         SkillVersion version = skillPublishService.publishSkill(
             namespace,
             file.getInputStream(),
@@ -1609,7 +1609,7 @@ public class IdempotencyCleanupTask {
 
 ```
 ┌─────────────────────────────────────────┐
-│  skillhub Logo                          │
+│  dshhub Logo                          │
 │                                         │
 │  授权 CLI 设备访问                       │
 │                                         │
@@ -1646,7 +1646,7 @@ public class IdempotencyCleanupTask {
    标题：确认授权 CLI 设备
    内容：
      - 授权码：ABCD-1234
-     - 设备信息：skillhub CLI
+     - 设备信息：dshhub CLI
      - 权限：读取和管理你的技能、命名空间
      - 警告：请确认这是你正在使用的 CLI 设备
    按钮：取消 / 确认授权
@@ -2045,14 +2045,14 @@ web/src/
 4. CLI 工具集成测试（手动测试）
 
 **验收标准：**
-1. CLI 运行 `skillhub login`，获取 device code 和 user code
+1. CLI 运行 `dshhub login`，获取 device code 和 user code
 2. CLI 打开浏览器，跳转到授权页面
 3. 用户输入 user code，确认授权
 4. CLI 轮询获取 token，保存到本地配置文件
-5. CLI 运行 `skillhub whoami`，返回当前用户信息
-6. CLI 运行 `skillhub publish`，上传技能包，提交审核
-7. CLI 运行 `skillhub resolve @team-ai/my-skill`，返回版本信息
-8. CLI 运行 `skillhub check skill.zip`，返回校验结果
+5. CLI 运行 `dshhub whoami`，返回当前用户信息
+6. CLI 运行 `dshhub publish`，上传技能包，提交审核
+7. CLI 运行 `dshhub resolve @team-ai/my-skill`，返回版本信息
+8. CLI 运行 `dshhub check skill.zip`，返回校验结果
 9. 所有 CLI API 端点测试通过
 
 ### Chunk 4：ClawHub 兼容层
@@ -2205,7 +2205,7 @@ Phase 3 在 Phase 2 的基础上，建立了完整的治理体系、CLI 生态�
 1. **审核流程** - 所有技能发布必须经过审核，建立分级审核权限体系，确保技能质量
 2. **提升机制** - 团队技能可以申请提升到全局空间，经平台管理员审核，建立技能晋升通道
 3. **评分收藏** - 用户可以对技能评分和收藏，建立技能质量反馈机制
-4. **CLI API** - 提供 skillhub CLI 所需的核心 API，支持 Web 授权流程，用户体验最佳
+4. **CLI API** - 提供 dshhub CLI 所需的核心 API，支持 Web 授权流程，用户体验最佳
 5. **ClawHub 兼容层** - 实现 ClawHub CLI 协议兼容，支持现有 ClawHub CLI 用户无缝迁移
 6. **幂等去重** - 基于 Redis + PostgreSQL 的双层幂等机制，保证写操作的幂等性
 7. **管理后台** - 用户管理、角色分配、审计日志查询，建立完整的运营能力
@@ -2224,4 +2224,4 @@ Phase 3 在 Phase 2 的基础上，建立了完整的治理体系、CLI 生态�
 - CLI API 和兼容层后置，不阻塞核心功能
 - 前后端并行开发，提高交付效率
 
-Phase 3 完成后，skillhub 将具备完整的企业内部技能注册中心能力，支持 Web 端和 CLI 端的完整工作流，兼容 ClawHub CLI，建立完善的治理体系和社交功能。
+Phase 3 完成后，dshhub 将具备完整的企业内部技能注册中心能力，支持 Web 端和 CLI 端的完整工作流，兼容 ClawHub CLI，建立完善的治理体系和社交功能。

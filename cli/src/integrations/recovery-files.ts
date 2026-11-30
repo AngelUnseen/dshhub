@@ -7,11 +7,11 @@ import { readInstalledSkillMetadata } from '../services/installed-skill-metadata
 export async function verifiedBackupPath(record: OperationRecord, move: InstallMove): Promise<string> {
   const root = dirname(move.canonicalSkillDir)
   const name = basename(move.to)
-  const suffix = name.slice(`${record.operation.slug}.skillhub-backup-`.length)
+  const suffix = name.slice(`${record.operation.slug}.dshhub-backup-`.length)
   if (!record.operation.targetPaths?.includes(move.canonicalSkillDir) || move.backupDir !== move.to
     || !isAbsolute(move.to) || resolve(move.to) !== move.to || !isAbsolute(move.from)
     || basename(move.from) !== record.operation.slug || dirname(move.from) !== dirname(move.to)
-    || !name.startsWith(`${record.operation.slug}.skillhub-backup-`)
+    || !name.startsWith(`${record.operation.slug}.dshhub-backup-`)
     || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suffix)
     || await realpath(dirname(move.to)) !== root) throw new Error('Backup path does not match the recorded target')
   return join(root, name)

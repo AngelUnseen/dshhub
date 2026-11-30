@@ -76,7 +76,7 @@ test.describe('Light and dark theme', () => {
       })
       observer.observe(document, { childList: true, subtree: true })
       if (!window.sessionStorage.getItem('theme-test-initialized')) {
-        window.localStorage.removeItem('skillhub-theme')
+        window.localStorage.removeItem('dshhub-theme')
         window.sessionStorage.setItem('theme-test-initialized', 'true')
       }
     })
@@ -130,7 +130,7 @@ test.describe('Light and dark theme', () => {
     await expect(themeSwitch).toHaveAttribute('aria-checked', 'true')
     await expect.poll(() => header.evaluate((element) => getComputedStyle(element).backgroundColor))
       .not.toBe(lightHeaderBackground)
-    await expect.poll(() => page.evaluate(() => window.localStorage.getItem('skillhub-theme'))).toBe('dark')
+    await expect.poll(() => page.evaluate(() => window.localStorage.getItem('dshhub-theme'))).toBe('dark')
     const destructiveContrast = await page.evaluate(() => {
       const probe = document.createElement('button')
       probe.className = 'bg-destructive text-destructive-foreground'

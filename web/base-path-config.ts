@@ -1,6 +1,6 @@
 const BASE_PATH_PATTERN = /^\/[A-Za-z0-9._~/-]+\/$/
 
-// First path segments reserved by the SkillHub server's own Nginx locations
+// First path segments reserved by the DSHHub server's own Nginx locations
 // (see web/nginx.conf.template). A base path starting with any of these would
 // generate a `location ^~ /<seg>/` that shadows the server route and break the
 // app. Kept in sync with the runtime, release-config, and Helm checks.
@@ -13,7 +13,7 @@ const RESERVED_FIRST_SEGMENTS = new Set([
   'nginx-health',
   '.well-known',
   'runtime-config.js',
-  '_skillhub-analytics',
+  '_dshhub-analytics',
 ])
 
 /**
@@ -39,7 +39,7 @@ export function validateBasePath(value: string): string {
 
   if (RESERVED_FIRST_SEGMENTS.has(segments[0])) {
     throw new Error(
-      `VITE_BASE_PATH must not start with a segment reserved by the SkillHub server (${segments[0]}); it would shadow the server's own Nginx location: ${value}`,
+      `VITE_BASE_PATH must not start with a segment reserved by the DSHHub server (${segments[0]}); it would shadow the server's own Nginx location: ${value}`,
     )
   }
 

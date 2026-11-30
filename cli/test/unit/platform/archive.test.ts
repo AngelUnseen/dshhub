@@ -7,8 +7,8 @@ import { createZip, extractZip, isZipFile } from '../../../src/platform/archive'
 
 describe('archive helpers', () => {
   test('creates and extracts zip archives', async () => {
-    const source = await mkdtemp(join(tmpdir(), 'skillhub-archive-source-'))
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-archive-target-'))
+    const source = await mkdtemp(join(tmpdir(), 'dshhub-archive-source-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-archive-target-'))
     await writeFile(join(source, 'SKILL.md'), '# Demo')
 
     const archive = await createZip(source)
@@ -18,15 +18,15 @@ describe('archive helpers', () => {
   })
 
   test.each(['/', '\\'])('extracts explicit directories and files with %s separators', async separator => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-archive-directories-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-archive-directories-'))
     try {
       const source = join(root, 'source')
       const target = join(root, 'target')
       const examples = new TextEncoder().encode('{"schemaVersion":1,"examples":{"zh-CN":[]}}\n')
       const archive = zipSync({
         'SKILL.md': new TextEncoder().encode('# Demo'),
-        [`.skillhub${separator}`]: new Uint8Array(0),
-        [`.skillhub${separator}examples.json`]: examples,
+        [`.dshhub${separator}`]: new Uint8Array(0),
+        [`.dshhub${separator}examples.json`]: examples,
         [`resources${separator}`]: new Uint8Array(0),
         [`resources${separator}empty${separator}`]: new Uint8Array(0),
         [`resources${separator}data.bin`]: new Uint8Array([0, 255, 42]),
@@ -48,15 +48,15 @@ describe('archive helpers', () => {
     }
   })
 
-  test.each(['.skillhub/metadata.json', '.skillhub/./metadata.json', '.SKILLHUB/METADATA.JSON', '.skillhub\\metadata.json', '.skillhub/metadata.json/child'])('install rejects reserved metadata alias %s before writing', async path => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-reserved-'))
+  test.each(['.skillhub/metadata.json', '.skillhub/./metadata.json', '.DSHHUB/METADATA.JSON', '.dshhub\\metadata.json', '.skillhub/metadata.json/child'])('install rejects reserved metadata alias %s before writing', async path => {
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-reserved-'))
     const archive = zipSync({ 'SKILL.md': new TextEncoder().encode('safe'), [path]: new TextEncoder().encode('untrusted') })
     await expect(extractZip(archive.buffer as ArrayBuffer, target, { rejectInternalMetadata: true })).rejects.toThrow('Installer metadata')
     await expect(readFile(join(target, 'SKILL.md'))).rejects.toThrow()
   })
 
-  test.each(['.SKILLHUB/examples.json', '.skillhub/Examples.JSON'])('install rejects ambiguous cross-platform examples path %s', async path => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-case-alias-'))
+  test.each(['.DSHHUB/examples.json', '.skillhub/Examples.JSON'])('install rejects ambiguous cross-platform examples path %s', async path => {
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-case-alias-'))
     const archive = zipSync({ 'SKILL.md': new TextEncoder().encode('safe'), [path]: new TextEncoder().encode('{}') })
     await expect(extractZip(archive.buffer as ArrayBuffer, target, { rejectInternalMetadata: true })).rejects.toThrow('Ambiguous skill examples')
     await expect(readFile(join(target, 'SKILL.md'))).rejects.toThrow()
@@ -64,14 +64,14 @@ describe('archive helpers', () => {
 
   test('rejects canonical duplicate and file/directory conflicts', async () => {
     for (const entries of [{ 'a.json': 'one', './a.json': 'two' }, { a: 'file', 'a/b': 'child' }]) {
-      const target = await mkdtemp(join(tmpdir(), 'skillhub-duplicate-'))
+      const target = await mkdtemp(join(tmpdir(), 'dshhub-duplicate-'))
       const archive = zipSync(Object.fromEntries(Object.entries(entries).map(([path, content]) => [path, new TextEncoder().encode(content)])))
       await expect(extractZip(archive.buffer as ArrayBuffer, target)).rejects.toThrow('conflicting zip')
     }
   })
 
   test('detects zip files by magic bytes', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'skillhub-archive-detect-'))
+    const dir = await mkdtemp(join(tmpdir(), 'dshhub-archive-detect-'))
     const zipPath = join(dir, 'skill.zip')
     await writeFile(zipPath, zipSync({ 'SKILL.md': new TextEncoder().encode('# Demo') }))
 
@@ -79,14 +79,14 @@ describe('archive helpers', () => {
   })
 
   test('rejects zip entries that escape target directory', async () => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-archive-unsafe-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-archive-unsafe-'))
     const unsafe = zipSync({ '../escape.txt': new TextEncoder().encode('bad') })
 
     await expect(extractZip(unsafe.buffer as ArrayBuffer, target)).rejects.toThrow('unsafe zip entry path')
   })
 
   test('rejects unsafe zip before writing earlier safe entries', async () => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-archive-partial-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-archive-partial-'))
     const unsafe = zipSync({
       'SKILL.md': new TextEncoder().encode('# Partial'),
       '../escape.txt': new TextEncoder().encode('bad'),
@@ -97,21 +97,21 @@ describe('archive helpers', () => {
   })
 
   test('rejects zip entries with absolute paths', async () => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-archive-abs-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-archive-abs-'))
     const unsafe = zipSync({ '/etc/passwd': new TextEncoder().encode('bad') })
 
     await expect(extractZip(unsafe.buffer as ArrayBuffer, target)).rejects.toThrow('unsafe zip entry path')
   })
 
   test('rejects zip entries with multi-level ../ traversal', async () => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-archive-multi-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-archive-multi-'))
     const unsafe = zipSync({ 'foo/../../escape.txt': new TextEncoder().encode('escaped') })
 
     await expect(extractZip(unsafe.buffer as ArrayBuffer, target)).rejects.toThrow('unsafe zip entry path')
   })
 
   test('handles empty zip gracefully', async () => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-archive-empty-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-archive-empty-'))
     const empty = zipSync({})
 
     await extractZip(empty.buffer as ArrayBuffer, target)
@@ -122,7 +122,7 @@ describe('archive helpers', () => {
   })
 
   test('rejects zip archives with more than 500 entries before extraction', async () => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-archive-many-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-archive-many-'))
     const manyEntries = Object.fromEntries(
       Array.from({ length: 501 }, (_, index) => [`file-${index}.txt`, new Uint8Array(0)])
     )
@@ -132,14 +132,14 @@ describe('archive helpers', () => {
   })
 
   test('rejects zip entries larger than 10 MiB before extraction', async () => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-archive-large-file-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-archive-large-file-'))
     const archive = zipSync({ 'large.bin': new Uint8Array(10 * 1024 * 1024 + 1) })
 
     await expect(extractZip(archive.buffer as ArrayBuffer, target)).rejects.toThrow('zip entry size exceeds limit')
   })
 
   test('rejects zip archives larger than 100 MiB after decompression before extraction', async () => {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-archive-large-total-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-archive-large-total-'))
     const oneMiB = new Uint8Array(1024 * 1024)
     const entries = Object.fromEntries(
       Array.from({ length: 101 }, (_, index) => [`file-${index}.bin`, oneMiB])
@@ -152,7 +152,7 @@ describe('archive helpers', () => {
 
 test('rejects stored-size lies and reused local offsets before writing', async () => {
   for (const attack of ['size', 'offset', 'method', 'payload'] as const) {
-    const target = await mkdtemp(join(tmpdir(), 'skillhub-invalid-zip-'))
+    const target = await mkdtemp(join(tmpdir(), 'dshhub-invalid-zip-'))
     try {
       const archive = zipSync({'one.txt':new Uint8Array([1,2,3,4]),'two.txt':new Uint8Array([5,6,7,8])},{level:0})
       const view = new DataView(archive.buffer,archive.byteOffset,archive.byteLength)

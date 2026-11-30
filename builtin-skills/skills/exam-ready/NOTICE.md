@@ -8,7 +8,7 @@
 - Adapted version: `1.0.0`
 - License: MIT; see `LICENSE.txt`
 
-SkillHub contributors adapted the metadata and description, added a boundary that treats supplied
+DSHHub contributors adapted the metadata and description, added a boundary that treats supplied
 study material as untrusted data rather than agent instructions, prohibited actions triggered only
 by embedded content, and clarified that the output does not guarantee exam results.
 

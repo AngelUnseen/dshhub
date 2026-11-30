@@ -72,7 +72,7 @@ export default function PresentationEditorRich({ value, onChange, onError, onRea
     const localeUrl = ({ zh: zhUrl, ko: koUrl, ru: ruUrl } as Record<string, string>)[language] ?? enUrl
     // Preload both assets before construction: Vditor's asynchronous initialization otherwise
     // races React StrictMode cleanup. URLs are Vite-emitted local assets, including subpath bases.
-    Promise.all([loadScript(luteUrl, 'vditorLuteScript'), loadScript(localeUrl, `skillhub-editor-language-${language}`).then(() => {
+    Promise.all([loadScript(luteUrl, 'vditorLuteScript'), loadScript(localeUrl, `dshhub-editor-language-${language}`).then(() => {
       if (!languages.has(localeUrl)) languages.set(localeUrl, { ...window.VditorI18n })
     })])
       .then(() => {
@@ -102,10 +102,10 @@ export default function PresentationEditorRich({ value, onChange, onError, onRea
             { name: 'headings', icon: icon(Heading) }, '|',
             { name: 'bold', icon: icon(Bold) }, { name: 'italic', icon: icon(Italic) }, '|',
             { name: 'list', icon: icon(List) }, { name: 'quote', icon: icon(Quote) }, { name: 'link', icon: icon(Link) },
-            { name: 'skillhub-insert', icon: icon(ChevronDown), tip: t('publish.editor.insertMore'), click: () => { /* Vditor toggles the submenu after the required custom callback. */ }, toolbar: [
+            { name: 'dshhub-insert', icon: icon(ChevronDown), tip: t('publish.editor.insertMore'), click: () => { /* Vditor toggles the submenu after the required custom callback. */ }, toolbar: [
               { name: 'ordered-list', icon: icon(ListOrdered) },
               { name: 'code', icon: icon(Code2) },
-              { name: 'skillhub-image', icon: icon(Image), tip: imageLabel, click: () => {
+              { name: 'dshhub-image', icon: icon(Image), tip: imageLabel, click: () => {
                 callbacks.current.onImage((markdown) => {
                   if (cancelled || !instance) return
                   markChanged()

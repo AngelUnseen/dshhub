@@ -1,6 +1,6 @@
 # PRD: 前端安全审核信息展示
 
-> 本文保留 2026-03-22 的原始设计记录。2026-10-10 审核详情页改版以 [审核指南](../skillhub/guide/review.md) 和 `openspec/changes/archive/add-github-skill-sync/specs/github-sync-review/spec.md` 为准：顶部常显安全状态摘要，完整扫描卡片与发现项放在“来源与安全”页签。下文关于卡片插入位置和空结果不渲染的描述仅为历史方案；无结果不得解释为安全通过，扫描中禁止通过的规则不变。
+> 本文保留 2026-03-22 的原始设计记录。2026-10-10 审核详情页改版以 [审核指南](../dshhub/guide/review.md) 和 `openspec/changes/archive/add-github-skill-sync/specs/github-sync-review/spec.md` 为准：顶部常显安全状态摘要，完整扫描卡片与发现项放在“来源与安全”页签。下文关于卡片插入位置和空结果不渲染的描述仅为历史方案；无结果不得解释为安全通过，扫描中禁止通过的规则不变。
 
 **版本**: v1.0
 **日期**: 2026-03-22

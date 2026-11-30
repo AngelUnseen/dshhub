@@ -1,4 +1,4 @@
-# SkillHub 日志关联与链路追踪建设方案
+# DSHHub 日志关联与链路追踪建设方案
 
 > 日期：2026-07-31
 >
@@ -9,12 +9,12 @@
 
 ## 1. 背景
 
-SkillHub 已经使用 `X-Request-Id` 关联 API 响应、业务日志和审计记录，但目前仍存在以下问题：
+DSHHub 已经使用 `X-Request-Id` 关联 API 响应、业务日志和审计记录，但目前仍存在以下问题：
 
 - 部分应用服务和 DTO 直接读取 SLF4J MDC，可观测性实现泄漏到了业务代码。
 - `X-Request-Id` 接受任意客户端输入，没有统一的长度和字符约束。
 - `@Async` 线程池没有显式传播请求和 Trace 上下文，异步日志可能丢失关联信息。
-- 当前没有标准分布式 Trace，无法通过一个 ID 串联 SkillHub、Scanner 等服务调用。
+- 当前没有标准分布式 Trace，无法通过一个 ID 串联 DSHHub、Scanner 等服务调用。
 - 日志字段尚未形成适合 Elasticsearch/Kibana 查询的稳定结构。
 
 本方案用最小建设成本建立通用日志关联与链路追踪基础设施。它不负责建设完整的企业
@@ -34,8 +34,8 @@ Issue #597 中“搜索索引可靠异步交付”应作为独立问题处理，
 6. 日志以结构化 JSON 输出到 stdout，可由 Filebeat/Fluent Bit 采集到
    Elasticsearch/Kibana。
 7. Trace 可以选择通过 OTLP Collector 接入 SkyWalking。
-8. Collector、SkyWalking、Elasticsearch 或日志采集器不可用时，SkillHub 业务继续运行。
-9. SkillHub 应用配置只能启用一个应用内 Tracer；`external-agent` 模式下唯一外部
+8. Collector、SkyWalking、Elasticsearch 或日志采集器不可用时，DSHHub 业务继续运行。
+9. DSHHub 应用配置只能启用一个应用内 Tracer；`external-agent` 模式下唯一外部
    Agent 由部署参数和发布检查保证。
 
 本方案按多个小阶段、小提交实施和验证，全部通过后再统一创建一个替代 PR。
@@ -87,9 +87,9 @@ HTTP request
 通过一个启动期配置选择运行模式：
 
 ```yaml
-skillhub:
+dshhub:
   observability:
-    tracing-mode: ${SKILLHUB_TRACING_MODE:none}
+    tracing-mode: ${DSHHUB_TRACING_MODE:none}
 ```
 
 允许值和确定行为：
@@ -108,12 +108,12 @@ skillhub:
 - `otel-sdk` 不支持同时启用 SkyWalking、OTel 或其他外部 Tracing Agent；应用只能校验
   自身 endpoint/mode 冲突，不能可靠识别任意 JVM Agent。
 - `external-agent` 不创建 OTLP Exporter。
-- SkillHub 配置能够识别的冲突应在启动时失败；任意 Java Agent 无法被应用可靠识别，因此
+- DSHHub 配置能够识别的冲突应在启动时失败；任意 Java Agent 无法被应用可靠识别，因此
   部署检查和原型测试还必须验证实际 JVM 参数中只有一个 Tracer。
 
 一期实现并验证三种模式的应用上下文互斥边界和日志关联。`external-agent` 只验证
 SkyWalking Agent 接管 Trace 时应用内 OTel Tracer/Exporter 不工作；“只挂载一个外部
-Agent”属于部署验收项。SkyWalking 特有高级能力不进入 SkillHub 核心代码。
+Agent”属于部署验收项。SkyWalking 特有高级能力不进入 DSHHub 核心代码。
 
 ## 6. 关联字段契约
 
@@ -123,16 +123,16 @@ Agent”属于部署验收项。SkyWalking 特有高级能力不进入 SkillHub 
 
 | 字段 | 必需性 | 含义 |
 |------|--------|------|
-| `request.id` | HTTP 请求或显式任务上下文中存在 | SkillHub API、响应和审计关联 ID |
+| `request.id` | HTTP 请求或显式任务上下文中存在 | DSHHub API、响应和审计关联 ID |
 | `trace.id` | 当前存在有效 Trace 时 | 分布式 Trace ID |
 | `span.id` | 当前 Tracer 能提供时 | 当前调用节点 ID |
-| `service.name` | 始终存在 | 固定为 `skillhub` |
+| `service.name` | 始终存在 | 固定为 `dshhub` |
 | `service.version` | 部署时提供 | 发布版本或镜像对应 Commit |
 | `service.environment` | 部署时提供 | 当前部署环境 |
 
 `request.id` 与 `trace.id` 不能合并：
 
-- `request.id` 属于 SkillHub API 契约，可出现在响应和审计记录中。
+- `request.id` 属于 DSHHub API 契约，可出现在响应和审计记录中。
 - `trace.id` 属于可选的分布式追踪上下文，可能被采样或关闭。
 
 启动日志以及没有显式任务上下文的后台维护日志允许不包含 `request.id`。
@@ -143,7 +143,7 @@ Agent”属于部署验收项。SkyWalking 特有高级能力不进入 SkillHub 
 
 | 来源 | 内部字段 | 输出字段 |
 |------|----------|----------|
-| SkillHub Request Context | `requestId` | `request.id` |
+| DSHHub Request Context | `requestId` | `request.id` |
 | Micrometer OTel Bridge | `traceId` | `trace.id` |
 | Micrometer OTel Bridge | `spanId` | `span.id` |
 | SkyWalking Logback Toolkit 事件转换器 | `tid` | `trace.id` |
@@ -190,7 +190,7 @@ External Agent 模式通过 SkyWalking 官方 Logback Toolkit 从当前日志事
 
 ## 8. Tracing 配置
 
-`skillhub-app` 使用 Spring Boot 3.2.3 管理的依赖版本：
+`dshhub-app` 使用 Spring Boot 3.2.3 管理的依赖版本：
 
 ```xml
 <dependency>
@@ -209,15 +209,15 @@ External Agent 模式通过 SkyWalking 官方 Logback Toolkit 从当前日志事
 management:
   tracing:
     sampling:
-      probability: ${SKILLHUB_TRACING_SAMPLING_PROBABILITY:0.1}
+      probability: ${DSHHUB_TRACING_SAMPLING_PROBABILITY:0.1}
     baggage:
       enabled: false
     propagation:
       type: W3C
   otlp:
     tracing:
-      timeout: ${SKILLHUB_OTLP_TIMEOUT:5s}
-      compression: ${SKILLHUB_OTLP_COMPRESSION:gzip}
+      timeout: ${DSHHUB_OTLP_TIMEOUT:5s}
+      compression: ${DSHHUB_OTLP_COMPRESSION:gzip}
 ```
 
 基础配置不得为 OTLP endpoint 提供默认地址。只有 `otel-sdk` 部署显式设置以下标准
@@ -235,10 +235,10 @@ MANAGEMENT_OTLP_TRACING_ENDPOINT=http://otel-collector:4318/v1/traces
 ### 9.1 输出模式
 
 - 本地开发默认使用可读的文本日志。
-- `SKILLHUB_LOG_FORMAT=json` 启用 ECS 风格 JSON stdout。
+- `DSHHUB_LOG_FORMAT=json` 启用 ECS 风格 JSON stdout。
 - JSON 编码器显式输出标准字段和三个关联字段，不启用“输出全部 MDC”。
 - JSON ConsoleAppender 外包一层 Logback AsyncAppender，初始队列容量为 1024，并允许通过
-  `SKILLHUB_LOG_ASYNC_QUEUE_SIZE` 调整。
+  `DSHHUB_LOG_ASYNC_QUEUE_SIZE` 调整。
 - AsyncAppender 使用非阻塞策略；队列耗尽时日志可能丢失，审计事实不依赖该通道。
 - 异常使用 `error.type`、`error.message`、`error.stack_trace`。
 - 队列容量保持可配置，默认值在原型压测后固定，不在设计阶段猜测。
@@ -250,13 +250,13 @@ MANAGEMENT_OTLP_TRACING_ENDPOINT=http://otel-collector:4318/v1/traces
 {
   "@timestamp": "2026-07-31T10:10:10.123Z",
   "log.level": "INFO",
-  "service.name": "skillhub",
+  "service.name": "dshhub",
   "service.version": "0.2.15",
   "service.environment": "test",
   "request.id": "req-123",
   "trace.id": "4bf92f3577b34da6a3ce929d0e0e4736",
   "span.id": "00f067aa0ba902b7",
-  "log.logger": "com.iflytek.skillhub...",
+  "log.logger": "com.iflytek.dshhub...",
   "message": "..."
 }
 ```
@@ -272,7 +272,7 @@ MANAGEMENT_OTLP_TRACING_ENDPOINT=http://otel-collector:4318/v1/traces
 
 ### 10.1 Spring 异步执行器
 
-为现有 `skillhubEventExecutor` 配置 Spring Framework 6.1 的
+为现有 `dshhubEventExecutor` 配置 Spring Framework 6.1 的
 `ContextPropagatingTaskDecorator`：
 
 - 提交任务时捕获 Request ID 和 Trace Context。
@@ -312,14 +312,14 @@ Consumer Span 的子调用。
 推荐链路：
 
 ```text
-SkillHub
+DSHHub
   → OTLP/HTTP
   → OpenTelemetry Collector
   → OTLP
   → SkyWalking OAP
 ```
 
-Collector 用于协议适配和后端路由，不是 SkillHub 的启动依赖。
+Collector 用于协议适配和后端路由，不是 DSHHub 的启动依赖。
 
 SkyWalking 10.3 的 OTLP Trace 会转换为 Zipkin Trace，并通过 Zipkin Query/Lens UI 查询。
 它不等价于 SkyWalking Java Agent 的原生拓扑、慢 SQL 和 Profiling 能力，部署文档必须
@@ -331,7 +331,7 @@ SkyWalking 10.3 的 OTLP Trace 会转换为 Zipkin Trace，并通过 Zipkin Quer
 需要 SkyWalking 原生能力时：
 
 - 使用 `external-agent`。
-- 不配置 SkillHub OTLP endpoint。
+- 不配置 DSHHub OTLP endpoint。
 - 由部署环境挂载并启动 SkyWalking Java Agent。
 - 使用 SkyWalking 官方 Logback Toolkit 提供 Trace ID。
 - 日志基础设施将 `tid` 映射为 `trace.id`。
@@ -339,7 +339,7 @@ SkyWalking 10.3 的 OTLP Trace 会转换为 Zipkin Trace，并通过 Zipkin Quer
 ### 11.3 日志链路
 
 ```text
-SkillHub JSON stdout
+DSHHub JSON stdout
   → Filebeat / Fluent Bit
   → Elasticsearch
   → Kibana
@@ -379,7 +379,7 @@ Kibana 使用 `trace.id` 查询日志，SkyWalking 使用同一个 Trace ID 查�
 
 ### 阶段三：传播边界
 
-1. 为 `skillhubEventExecutor` 增加上下文传播。
+1. 为 `dshhubEventExecutor` 增加上下文传播。
 2. 验证线程复用、嵌套任务和 `CallerRunsPolicy`。
 3. 让内部 Scanner Client 使用 Spring 管理且可观测的 Client Builder。
 4. 验证外部 HTTP Client 不发送 Trace Context。
@@ -447,15 +447,15 @@ Kibana 使用 `trace.id` 查询日志，SkyWalking 使用同一个 Trace ID 查�
 #### 原型 A：none
 
 - 不部署 Collector。
-- SkillHub 正常启动并完成核心 Smoke Test。
+- DSHHub 正常启动并完成核心 Smoke Test。
 - 日志存在 `request.id`，不存在伪造的 Trace 字段。
 
 #### 原型 B：otel-sdk
 
-- SkillHub → Collector → SkyWalking 跑通。
+- DSHHub → Collector → SkyWalking 跑通。
 - JSON 日志进入 Elasticsearch/Kibana。
 - Kibana 与 SkyWalking 能用同一 `trace.id` 查询。
-- Collector 停止后 SkillHub API 和异步任务继续工作。
+- Collector 停止后 DSHHub API 和异步任务继续工作。
 
 #### 原型 C：external-agent
 
@@ -489,7 +489,7 @@ Kibana 使用 `trace.id` 查询日志，SkyWalking 使用同一个 Trace ID 查�
 - [ ] Redis Stream 消息上下文传播、重试、Reclaimer 和隔离测试通过。
 - [ ] 内外部 HTTP 传播边界测试通过。
 - [ ] 无 OTLP endpoint 时不存在外部连接尝试。
-- [ ] Collector 中断不影响 SkillHub 业务结果。
+- [ ] Collector 中断不影响 DSHHub 业务结果。
 - [ ] OTel SDK 与 SkyWalking Agent 不会同时产生 Trace。
 - [ ] `make test-backend-app` 通过。
 - [ ] `make typecheck-web` 和 `make lint-web` 通过。
@@ -505,13 +505,13 @@ Kibana 使用 `trace.id` 查询日志，SkyWalking 使用同一个 Trace ID 查�
 
 出现问题时：
 
-1. 将 `SKILLHUB_TRACING_MODE` 改为 `none`。
+1. 将 `DSHHUB_TRACING_MODE` 改为 `none`。
 2. 删除 `MANAGEMENT_OTLP_TRACING_ENDPOINT`。
-3. 将 `SKILLHUB_LOG_FORMAT` 改为 `text`。
+3. 将 `DSHHUB_LOG_FORMAT` 改为 `text`。
 4. 保留 Request ID 和原有文本日志能力。
 5. 通过滚动重启恢复，不进行运行时模式切换。
 
-Tracing 和结构化日志关闭后不得影响 SkillHub 的业务状态、数据库状态或任务执行语义。
+Tracing 和结构化日志关闭后不得影响 DSHHub 的业务状态、数据库状态或任务执行语义。
 
 ## 16. 已知限制
 

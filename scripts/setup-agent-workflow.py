@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate upstream OpenSpec skills with a thin, checked SkillHub reading entry.
+"""Generate upstream OpenSpec skills with a thin, checked DSHHub reading entry.
 
 Uses an isolated OpenSpec profile; never changes global profiles, hook trust,
 project requirements, or task state. The manifest protects local edits on update.
@@ -18,7 +18,7 @@ import tempfile
 OPENSPEC_VERSION = "1.17.0"
 WORKFLOWS = ["propose", "explore", "apply", "update", "sync", "archive", "verify"]
 MANIFEST = Path(".dev/agent-workflow/manifest.json")
-MARKER = "<!-- skillhub:engineering-context:v1 -->"
+MARKER = "<!-- dshhub:engineering-context:v1 -->"
 POLICY = ".trellis/spec/workflow/openspec.md"
 STAGES = {"openspec-apply-change": "apply", "openspec-verify-change": "verify"}
 
@@ -45,7 +45,7 @@ def add_project_entry(text, stage):
         raise ValueError("Upstream skill has no supported frontmatter")
     end = text.index("\n---\n", 4) + len("\n---\n")
     entry = (
-        f"\n{MARKER}\n## SkillHub engineering context\n\n"
+        f"\n{MARKER}\n## DSHHub engineering context\n\n"
         f"Before performing this **{stage}** workflow, read `{POLICY}` in full "
         f"and follow its **{stage}** procedure. Read the applicable engineering "
         "topic bodies it selects, not only paths or indexes. Keep the upstream "
@@ -65,7 +65,7 @@ def generate_skills():
     ).stdout.strip()
     if version != OPENSPEC_VERSION:
         raise ValueError(f"Expected OpenSpec {OPENSPEC_VERSION}, found {version}; review a version update before regenerating")
-    with tempfile.TemporaryDirectory(prefix="skillhub-openspec-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="dshhub-openspec-") as temporary:
         temporary = Path(temporary)
         config = temporary / "config/openspec"
         config.mkdir(parents=True)

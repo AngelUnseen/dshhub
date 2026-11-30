@@ -19,7 +19,7 @@ import { validateSuiteBundleFolder, validateSuiteBundleZip } from './suite-bundl
 type BundleMode = 'CREATE' | 'UPDATE'
 
 function operationStorageKey(mode: BundleMode, coordinate?: string): string {
-  return `skillhub:suite-bundle-operation:${mode}:${coordinate ?? 'new'}`
+  return `dshhub:suite-bundle-operation:${mode}:${coordinate ?? 'new'}`
 }
 
 function readStoredOperation(key: string): string | undefined {

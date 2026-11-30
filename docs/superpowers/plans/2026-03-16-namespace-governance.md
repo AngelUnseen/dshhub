@@ -16,33 +16,33 @@
 
 ### Backend domain and portal
 
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceGovernanceService.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceAccessPolicy.java`
-- Create: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceGovernanceServiceTest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/NamespaceLifecycleRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MyNamespaceResponse.java`
-- Create: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/NamespacePortalControllerTest.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/Namespace.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceService.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberService.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceRepository.java`
-- Modify: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/NamespaceJpaRepository.java`
-- Modify: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/NamespaceController.java`
-- Modify: `server/skillhub-app/src/main/resources/messages.properties`
-- Modify: `server/skillhub-app/src/main/resources/messages_zh.properties`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceGovernanceService.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceAccessPolicy.java`
+- Create: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceGovernanceServiceTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/NamespaceLifecycleRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MyNamespaceResponse.java`
+- Create: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/NamespacePortalControllerTest.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/Namespace.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceService.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberService.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceRepository.java`
+- Modify: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/NamespaceJpaRepository.java`
+- Modify: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/NamespaceController.java`
+- Modify: `server/dshhub-app/src/main/resources/messages.properties`
+- Modify: `server/dshhub-app/src/main/resources/messages_zh.properties`
 
 ### Cross-module state enforcement
 
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewService.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/PromotionService.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillQueryService.java`
-- Modify: `server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SkillSearchAppService.java`
-- Modify: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceTest.java`
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/ReviewPortalControllerTest.java`
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/PromotionPortalControllerTest.java`
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/SkillControllerTest.java`
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/SkillSearchControllerTest.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewService.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/PromotionService.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillQueryService.java`
+- Modify: `server/dshhub-app/src/main/java/com/iflytek/dshhub/service/SkillSearchAppService.java`
+- Modify: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillPublishServiceTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/ReviewPortalControllerTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/PromotionPortalControllerTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/SkillControllerTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/SkillSearchControllerTest.java`
 
 ### Frontend dashboard
 
@@ -61,14 +61,14 @@
 ### Task 1: Add lifecycle policy and immutable-global guard
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceGovernanceService.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceAccessPolicy.java`
-- Create: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceGovernanceServiceTest.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/Namespace.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceService.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberService.java`
-- Modify: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceServiceTest.java`
-- Modify: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberServiceTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceGovernanceService.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceAccessPolicy.java`
+- Create: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceGovernanceServiceTest.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/Namespace.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceService.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberService.java`
+- Modify: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceServiceTest.java`
+- Modify: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberServiceTest.java`
 
 - [ ] **Step 1: Write the failing domain tests**
 
@@ -97,7 +97,7 @@ void addMember_rejectsArchivedNamespace() { ... }
 
 - [ ] **Step 2: Run the domain tests to verify they fail**
 
-Run: `cd server && ./mvnw -pl skillhub-domain -Dtest=NamespaceGovernanceServiceTest,NamespaceServiceTest,NamespaceMemberServiceTest test`
+Run: `cd server && ./mvnw -pl dshhub-domain -Dtest=NamespaceGovernanceServiceTest,NamespaceServiceTest,NamespaceMemberServiceTest test`
 
 Expected: FAIL because `NamespaceGovernanceService`, namespace status setters, and read-only guards do not exist yet.
 
@@ -140,15 +140,15 @@ public Namespace freezeNamespace(String slug, String actorUserId, String request
 
 - [ ] **Step 4: Re-run the domain tests and keep them green**
 
-Run: `cd server && ./mvnw -pl skillhub-domain -Dtest=NamespaceGovernanceServiceTest,NamespaceServiceTest,NamespaceMemberServiceTest test`
+Run: `cd server && ./mvnw -pl dshhub-domain -Dtest=NamespaceGovernanceServiceTest,NamespaceServiceTest,NamespaceMemberServiceTest test`
 
 Expected: PASS for lifecycle transitions, immutable `@global`, and read-only enforcement on settings/member operations.
 
 - [ ] **Step 5: Commit the domain governance changes**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace
 git commit -m "feat: add namespace lifecycle governance"
 git push origin feature/project-namespace
 ```
@@ -156,14 +156,14 @@ git push origin feature/project-namespace
 ### Task 2: Expose management read model and lifecycle APIs
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/NamespaceLifecycleRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MyNamespaceResponse.java`
-- Create: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/NamespacePortalControllerTest.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceRepository.java`
-- Modify: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/NamespaceJpaRepository.java`
-- Modify: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/NamespaceController.java`
-- Modify: `server/skillhub-app/src/main/resources/messages.properties`
-- Modify: `server/skillhub-app/src/main/resources/messages_zh.properties`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/NamespaceLifecycleRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MyNamespaceResponse.java`
+- Create: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/NamespacePortalControllerTest.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceRepository.java`
+- Modify: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/NamespaceJpaRepository.java`
+- Modify: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/NamespaceController.java`
+- Modify: `server/dshhub-app/src/main/resources/messages.properties`
+- Modify: `server/dshhub-app/src/main/resources/messages_zh.properties`
 
 - [ ] **Step 1: Write the failing portal tests**
 
@@ -190,7 +190,7 @@ void archiveNamespace_returnsUpdatedNamespace() throws Exception {
 
 - [ ] **Step 2: Run the portal tests to verify they fail**
 
-Run: `cd server && ./mvnw -pl skillhub-app -Dtest=NamespacePortalControllerTest test`
+Run: `cd server && ./mvnw -pl dshhub-app -Dtest=NamespacePortalControllerTest test`
 
 Expected: FAIL because `/me/namespaces`, lifecycle endpoints, and management DTOs do not exist.
 
@@ -223,20 +223,20 @@ public ApiResponse<List<MyNamespaceResponse>> listMyNamespaces(
 
 - [ ] **Step 4: Re-run the portal tests**
 
-Run: `cd server && ./mvnw -pl skillhub-app -Dtest=NamespacePortalControllerTest test`
+Run: `cd server && ./mvnw -pl dshhub-app -Dtest=NamespacePortalControllerTest test`
 
 Expected: PASS with `currentUserRole`, lifecycle booleans, and updated namespace payloads serialized correctly.
 
 - [ ] **Step 5: Commit the portal API changes**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/NamespaceController.java \
-        server/skillhub-app/src/main/java/com/iflytek/skillhub/dto \
-        server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/NamespacePortalControllerTest.java \
-        server/skillhub-app/src/main/resources/messages.properties \
-        server/skillhub-app/src/main/resources/messages_zh.properties \
-        server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/NamespaceJpaRepository.java \
-        server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceRepository.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/NamespaceController.java \
+        server/dshhub-app/src/main/java/com/iflytek/dshhub/dto \
+        server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/NamespacePortalControllerTest.java \
+        server/dshhub-app/src/main/resources/messages.properties \
+        server/dshhub-app/src/main/resources/messages_zh.properties \
+        server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/NamespaceJpaRepository.java \
+        server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceRepository.java
 git commit -m "feat: add namespace management endpoints"
 git push origin feature/project-namespace
 ```
@@ -246,12 +246,12 @@ git push origin feature/project-namespace
 ### Task 3: Block write workflows when namespace is not ACTIVE
 
 **Files:**
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewService.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/PromotionService.java`
-- Modify: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceTest.java`
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/ReviewPortalControllerTest.java`
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/PromotionPortalControllerTest.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewService.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/PromotionService.java`
+- Modify: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillPublishServiceTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/ReviewPortalControllerTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/PromotionPortalControllerTest.java`
 
 - [ ] **Step 1: Add failing tests for frozen and archived namespaces**
 
@@ -268,7 +268,7 @@ void submitPromotion_rejectsFrozenNamespace() throws Exception { ... }
 
 - [ ] **Step 2: Run the workflow tests to confirm the gap**
 
-Run: `cd server && ./mvnw -pl skillhub-domain -Dtest=SkillPublishServiceTest test && ./mvnw -pl skillhub-app -Dtest=ReviewPortalControllerTest,PromotionPortalControllerTest test`
+Run: `cd server && ./mvnw -pl dshhub-domain -Dtest=SkillPublishServiceTest test && ./mvnw -pl dshhub-app -Dtest=ReviewPortalControllerTest,PromotionPortalControllerTest test`
 
 Expected: FAIL because the publish/review/promotion flows currently ignore namespace lifecycle state.
 
@@ -292,19 +292,19 @@ Apply it before:
 
 - [ ] **Step 4: Re-run the workflow tests**
 
-Run: `cd server && ./mvnw -pl skillhub-domain -Dtest=SkillPublishServiceTest test && ./mvnw -pl skillhub-app -Dtest=ReviewPortalControllerTest,PromotionPortalControllerTest test`
+Run: `cd server && ./mvnw -pl dshhub-domain -Dtest=SkillPublishServiceTest test && ./mvnw -pl dshhub-app -Dtest=ReviewPortalControllerTest,PromotionPortalControllerTest test`
 
 Expected: PASS with stable error envelopes for frozen and archived namespaces.
 
 - [ ] **Step 5: Commit the write-path enforcement**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java \
-        server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewService.java \
-        server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/PromotionService.java \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceTest.java \
-        server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/ReviewPortalControllerTest.java \
-        server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/PromotionPortalControllerTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java \
+        server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewService.java \
+        server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/PromotionService.java \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillPublishServiceTest.java \
+        server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/ReviewPortalControllerTest.java \
+        server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/PromotionPortalControllerTest.java
 git commit -m "feat: enforce namespace lifecycle on workflows"
 git push origin feature/project-namespace
 ```
@@ -312,10 +312,10 @@ git push origin feature/project-namespace
 ### Task 4: Hide archived namespaces from public skill reads and search
 
 **Files:**
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillQueryService.java`
-- Modify: `server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SkillSearchAppService.java`
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/SkillControllerTest.java`
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/SkillSearchControllerTest.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillQueryService.java`
+- Modify: `server/dshhub-app/src/main/java/com/iflytek/dshhub/service/SkillSearchAppService.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/SkillControllerTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/SkillSearchControllerTest.java`
 
 - [ ] **Step 1: Write the failing public-read tests**
 
@@ -329,7 +329,7 @@ void search_excludesSkillsFromArchivedNamespaces() throws Exception { ... }
 
 - [ ] **Step 2: Run the public-read tests to verify failure**
 
-Run: `cd server && ./mvnw -pl skillhub-app -Dtest=SkillControllerTest,SkillSearchControllerTest test`
+Run: `cd server && ./mvnw -pl dshhub-app -Dtest=SkillControllerTest,SkillSearchControllerTest test`
 
 Expected: FAIL because archived namespace state is not filtered in skill detail or search response assembly.
 
@@ -352,17 +352,17 @@ In search assembly, drop matched skills whose namespace is archived unless the c
 
 - [ ] **Step 4: Re-run the public-read tests**
 
-Run: `cd server && ./mvnw -pl skillhub-app -Dtest=SkillControllerTest,SkillSearchControllerTest test`
+Run: `cd server && ./mvnw -pl dshhub-app -Dtest=SkillControllerTest,SkillSearchControllerTest test`
 
 Expected: PASS with archived namespaces hidden from public detail/search while frozen namespaces remain visible.
 
 - [ ] **Step 5: Commit the public-read visibility changes**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillQueryService.java \
-        server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SkillSearchAppService.java \
-        server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/SkillControllerTest.java \
-        server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/SkillSearchControllerTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillQueryService.java \
+        server/dshhub-app/src/main/java/com/iflytek/dshhub/service/SkillSearchAppService.java \
+        server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/SkillControllerTest.java \
+        server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/SkillSearchControllerTest.java
 git commit -m "feat: hide archived namespaces from public reads"
 git push origin feature/project-namespace
 ```
@@ -492,8 +492,8 @@ git push origin feature/project-namespace
 
 ```bash
 cd server
-./mvnw -pl skillhub-domain -Dtest=NamespaceGovernanceServiceTest,NamespaceServiceTest,NamespaceMemberServiceTest,SkillPublishServiceTest test
-./mvnw -pl skillhub-app -Dtest=NamespacePortalControllerTest,ReviewPortalControllerTest,PromotionPortalControllerTest,SkillControllerTest,SkillSearchControllerTest test
+./mvnw -pl dshhub-domain -Dtest=NamespaceGovernanceServiceTest,NamespaceServiceTest,NamespaceMemberServiceTest,SkillPublishServiceTest test
+./mvnw -pl dshhub-app -Dtest=NamespacePortalControllerTest,ReviewPortalControllerTest,PromotionPortalControllerTest,SkillControllerTest,SkillSearchControllerTest test
 ```
 
 - [ ] Run frontend verification:

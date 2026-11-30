@@ -1,6 +1,6 @@
 import { toRouterPath } from './base-path'
 
-const STORAGE_KEY = 'skillhub.namespace.invitation'
+const STORAGE_KEY = 'dshhub.namespace.invitation'
 
 // Run before route guards inspect the location: a login redirect must never copy the fragment.
 export function captureInvitationFragment() {

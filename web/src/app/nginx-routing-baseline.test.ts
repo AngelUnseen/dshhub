@@ -34,16 +34,16 @@ describe('regression guard 2: nginx fallback and proxy baseline (activation T06)
 
   it('keeps the existing /api/ proxy directives unchanged', () => {
     const api = locationBlock('location /api/ {')
-    expect(api).toContain('proxy_pass $skillhub_api_upstream')
+    expect(api).toContain('proxy_pass $dshhub_api_upstream')
     for (const header of [
-      'Host $skillhub_forwarded_host',
+      'Host $dshhub_forwarded_host',
       'Forwarded ""',
-      'X-Forwarded-Host $skillhub_forwarded_host',
+      'X-Forwarded-Host $dshhub_forwarded_host',
       'X-Forwarded-Port ""',
       'X-Real-IP $remote_addr',
       'X-Forwarded-For $proxy_add_x_forwarded_for',
       'X-Forwarded-Proto $proxy_x_forwarded_proto',
-      'X-Forwarded-Prefix $skillhub_forwarded_prefix',
+      'X-Forwarded-Prefix $dshhub_forwarded_prefix',
     ]) {
       expect(api, `missing proxy header ${header}`).toContain(header)
     }
@@ -51,9 +51,9 @@ describe('regression guard 2: nginx fallback and proxy baseline (activation T06)
 
   it('routes /dsh/ to the backend via ^~ without rewrite or redirect', () => {
     const dsh = locationBlock('location ^~ /dsh/ {')
-    expect(dsh).toContain('proxy_pass $skillhub_api_upstream')
+    expect(dsh).toContain('proxy_pass $dshhub_api_upstream')
     expect(dsh).toContain('proxy_set_header Cookie ""')
-    expect(dsh).toContain('proxy_set_header X-Forwarded-Prefix $skillhub_forwarded_prefix')
+    expect(dsh).toContain('proxy_set_header X-Forwarded-Prefix $dshhub_forwarded_prefix')
     expect(dsh).not.toMatch(/\brewrite\b|return\s+30[12378]/)
   })
 

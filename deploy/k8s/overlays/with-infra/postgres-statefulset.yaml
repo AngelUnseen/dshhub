@@ -36,16 +36,16 @@ spec:
               name: postgres
           env:
             - name: POSTGRES_DB
-              value: skillhub
+              value: dshhub
             - name: POSTGRES_USER
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: spring-datasource-username
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: skillhub-secret
+                  name: dshhub-secret
                   key: spring-datasource-password
           volumeMounts:
             - name: postgres-data
@@ -55,7 +55,7 @@ spec:
               command:
                 - pg_isready
                 - -U
-                - skillhub
+                - dshhub
             initialDelaySeconds: 10
             periodSeconds: 10
           livenessProbe:
@@ -63,7 +63,7 @@ spec:
               command:
                 - pg_isready
                 - -U
-                - skillhub
+                - dshhub
             initialDelaySeconds: 30
             periodSeconds: 15
           resources:

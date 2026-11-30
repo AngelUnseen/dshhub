@@ -6,13 +6,13 @@ import json, os, pathlib, subprocess, sys, tempfile
 root=pathlib.Path(sys.argv[1])
 # Fixed non-production fixture values; no service is started by compose config.
 env={**os.environ,
-    'SKILLHUB_OBJECT_STORAGE_ROOT_USER':'fixture-storage-admin',
-    'SKILLHUB_OBJECT_STORAGE_ROOT_PASSWORD':'fixture-storage-admin-secret',
-    'SKILLHUB_STORAGE_PROVIDER':'s3',
-    'SKILLHUB_STORAGE_S3_ACCESS_KEY':'fixture-business-user',
-    'SKILLHUB_STORAGE_S3_SECRET_KEY':'fixture-business-secret',
-    'SKILLHUB_STORAGE_S3_PUBLIC_ENDPOINT':'https://storage.example.test',
-    'SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET':'fixture-download-secret-at-least-32-characters'}
+    'DSHHUB_OBJECT_STORAGE_ROOT_USER':'fixture-storage-admin',
+    'DSHHUB_OBJECT_STORAGE_ROOT_PASSWORD':'fixture-storage-admin-secret',
+    'DSHHUB_STORAGE_PROVIDER':'s3',
+    'DSHHUB_STORAGE_S3_ACCESS_KEY':'fixture-business-user',
+    'DSHHUB_STORAGE_S3_SECRET_KEY':'fixture-business-secret',
+    'DSHHUB_STORAGE_S3_PUBLIC_ENDPOINT':'https://storage.example.test',
+    'DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET':'fixture-download-secret-at-least-32-characters'}
 for key in ['RUSTFS_IMAGE','SILO_IMAGE']:
     env.pop(key,None)
 with tempfile.TemporaryDirectory() as work:
@@ -24,8 +24,8 @@ with tempfile.TemporaryDirectory() as work:
         data=json.loads(subprocess.check_output(command,cwd=root,env=env))
         services=data['services']
         server=services['server']['environment']
-        assert server['SKILLHUB_STORAGE_S3_ACCESS_KEY']=='fixture-business-user'
-        assert server['SKILLHUB_STORAGE_S3_SECRET_KEY']=='fixture-business-secret'
+        assert server['DSHHUB_STORAGE_S3_ACCESS_KEY']=='fixture-business-user'
+        assert server['DSHHUB_STORAGE_S3_SECRET_KEY']=='fixture-business-secret'
         assert 'fixture-storage-admin-secret' not in json.dumps(server)
         assert not any('ROOT_PASSWORD' in key or 'ROOT_USER' in key for key in server)
         if product=='external':
@@ -33,10 +33,10 @@ with tempfile.TemporaryDirectory() as work:
             continue
         storage=services['object-storage']
         assert '@sha256:' in storage['image'] and len(storage['image'].rsplit(':',1)[1])==64
-        assert server['SKILLHUB_STORAGE_PROVIDER']=='s3'
-        assert server['SKILLHUB_STORAGE_S3_ENDPOINT']=='http://object-storage:9000'
-        assert server['SKILLHUB_STORAGE_S3_FORCE_PATH_STYLE']=='true'
-        assert server['SKILLHUB_STORAGE_S3_AUTO_CREATE_BUCKET']=='false'
+        assert server['DSHHUB_STORAGE_PROVIDER']=='s3'
+        assert server['DSHHUB_STORAGE_S3_ENDPOINT']=='http://object-storage:9000'
+        assert server['DSHHUB_STORAGE_S3_FORCE_PATH_STYLE']=='true'
+        assert server['DSHHUB_STORAGE_S3_AUTO_CREATE_BUCKET']=='false'
         assert storage['volumes'][0]['source']==product+'_data'
         other='silo_data' if product=='rustfs' else 'rustfs_data'
         assert other not in data['volumes']

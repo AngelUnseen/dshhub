@@ -12,8 +12,8 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.iflytek.skillhub</groupId>
-    <artifactId>skillhub-parent</artifactId>
+    <groupId>com.iflytek.dshhub</groupId>
+    <artifactId>dshhub-parent</artifactId>
     <version>0.1.0</version>
     <packaging>pom</packaging>
 
@@ -29,45 +29,45 @@
     </properties>
 
     <modules>
-        <module>skillhub-app</module>
-        <module>skillhub-domain</module>
-        <module>skillhub-auth</module>
-        <module>skillhub-search</module>
-        <module>skillhub-storage</module>
-        <module>skillhub-infra</module>
-        <module>skillhub-notification</module>
+        <module>dshhub-app</module>
+        <module>dshhub-domain</module>
+        <module>dshhub-auth</module>
+        <module>dshhub-search</module>
+        <module>dshhub-storage</module>
+        <module>dshhub-infra</module>
+        <module>dshhub-notification</module>
     </modules>
 
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-domain</artifactId>
+                <groupId>com.iflytek.dshhub</groupId>
+                <artifactId>dshhub-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-auth</artifactId>
+                <groupId>com.iflytek.dshhub</groupId>
+                <artifactId>dshhub-auth</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-search</artifactId>
+                <groupId>com.iflytek.dshhub</groupId>
+                <artifactId>dshhub-search</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-storage</artifactId>
+                <groupId>com.iflytek.dshhub</groupId>
+                <artifactId>dshhub-storage</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-infra</artifactId>
+                <groupId>com.iflytek.dshhub</groupId>
+                <artifactId>dshhub-infra</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.skillhub</groupId>
-                <artifactId>skillhub-notification</artifactId>
+                <groupId>com.iflytek.dshhub</groupId>
+                <artifactId>dshhub-notification</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

@@ -9,17 +9,17 @@
 
 | 模块 | 包 | 内容 |
 |---|---|---|
-| `skillhub-domain` | `domain/plugin` | 实体、枚举、值对象、仓储接口、纯业务服务（索引拼装、包检查、裁决函数、版本撤下/软删/包名释放的状态断言）、端口接口；**`PluginVisibilityPolicy`**（见下表） |
-| `skillhub-app` | `controller/plugin` | 6 个 Controller（见 §3.3） |
-| `skillhub-app` | `service/plugin` | 应用服务（提交同步校验、提交编排、索引、查询、扫描治理、统计聚合） |
-| `skillhub-app` | `task/plugin` | `PluginSubmissionWorker`（扫描 + 代发 + 重试同一条链）、`PluginIndexRebuildWorker` |
-| `skillhub-app` | `repository/plugin` | 目录投影查询（复杂 join / 列表过滤） |
-| `skillhub-infra` | `infra/plugin/npm` | `HttpNpmRegistryClient`、`NpmRegistryPublishAdapter` |
-| `skillhub-infra` | `infra/plugin/git` | `GitTransportSelector`、`SshKeyGitResolver`（**v1 唯一交付**）、`SshHostKeyPinner`；`HttpsTokenGitResolver` 仅留端口空实现、**不进 P0/P1 范围** |
-| `skillhub-infra` | `infra/plugin/scan` | `PluginTrustScanClient`（调 scanner） |
-| `skillhub-infra` | `infra/plugin/index` | `ObjectStorageIndexPublisher`（版本化键 + 指针） |
-| `skillhub-infra` | `infra/plugin/icon` | `ObjectStorageIconStore` |
-| `skillhub-infra` | `infra/plugin/archive` | `TarGzPackageReader/Writer`、`SafeZipExtractor`、`NpmTarballNormalizer` |
+| `dshhub-domain` | `domain/plugin` | 实体、枚举、值对象、仓储接口、纯业务服务（索引拼装、包检查、裁决函数、版本撤下/软删/包名释放的状态断言）、端口接口；**`PluginVisibilityPolicy`**（见下表） |
+| `dshhub-app` | `controller/plugin` | 6 个 Controller（见 §3.3） |
+| `dshhub-app` | `service/plugin` | 应用服务（提交同步校验、提交编排、索引、查询、扫描治理、统计聚合） |
+| `dshhub-app` | `task/plugin` | `PluginSubmissionWorker`（扫描 + 代发 + 重试同一条链）、`PluginIndexRebuildWorker` |
+| `dshhub-app` | `repository/plugin` | 目录投影查询（复杂 join / 列表过滤） |
+| `dshhub-infra` | `infra/plugin/npm` | `HttpNpmRegistryClient`、`NpmRegistryPublishAdapter` |
+| `dshhub-infra` | `infra/plugin/git` | `GitTransportSelector`、`SshKeyGitResolver`（**v1 唯一交付**）、`SshHostKeyPinner`；`HttpsTokenGitResolver` 仅留端口空实现、**不进 P0/P1 范围** |
+| `dshhub-infra` | `infra/plugin/scan` | `PluginTrustScanClient`（调 scanner） |
+| `dshhub-infra` | `infra/plugin/index` | `ObjectStorageIndexPublisher`（版本化键 + 指针） |
+| `dshhub-infra` | `infra/plugin/icon` | `ObjectStorageIconStore` |
+| `dshhub-infra` | `infra/plugin/archive` | `TarGzPackageReader/Writer`、`SafeZipExtractor`、`NpmTarballNormalizer` |
 
 **`PluginVisibilityPolicy`（`domain/plugin`，`PRD §8.4` v2.16 的可见性唯一判定入口）**
 

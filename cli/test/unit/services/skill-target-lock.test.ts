@@ -46,7 +46,7 @@ async function waitForExitCount(
 
 describe('skill target lifecycle lock', () => {
   test('orders canonical targets identically through aliases and deduplicates the same lock', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-lock-order-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-lock-order-'))
     try {
       const first = join(root, 'first')
       const second = join(root, 'second')
@@ -66,7 +66,7 @@ describe('skill target lifecycle lock', () => {
   })
 
   test('creates or repairs a private lock root and rejects unsafe roots', async () => {
-    const parent = await mkdtemp(join(tmpdir(), 'skillhub-lock-root-'))
+    const parent = await mkdtemp(join(tmpdir(), 'dshhub-lock-root-'))
     const privateRoot = join(parent, 'private')
     await ensurePrivateLockDir(privateRoot)
     if (process.platform !== 'win32') {
@@ -78,14 +78,14 @@ describe('skill target lifecycle lock', () => {
 
     const fileRoot = join(parent, 'file')
     await writeFile(fileRoot, 'keep')
-    await expect(ensurePrivateLockDir(fileRoot)).rejects.toThrow('unsafe SkillHub CLI lock directory')
+    await expect(ensurePrivateLockDir(fileRoot)).rejects.toThrow('unsafe DSHHub CLI lock directory')
     expect(await Bun.file(fileRoot).text()).toBe('keep')
 
     const symlinkTarget = join(parent, 'symlink-target')
     const symlinkRoot = join(parent, 'symlink')
     await mkdir(symlinkTarget)
     await symlink(symlinkTarget, symlinkRoot, 'dir')
-    await expect(ensurePrivateLockDir(symlinkRoot)).rejects.toThrow('unsafe SkillHub CLI lock directory')
+    await expect(ensurePrivateLockDir(symlinkRoot)).rejects.toThrow('unsafe DSHHub CLI lock directory')
     expect((await lstat(symlinkRoot)).isSymbolicLink()).toBe(true)
 
     expect(() => assertPrivateLockDir('/foreign', {
@@ -97,7 +97,7 @@ describe('skill target lifecycle lock', () => {
   })
 
   test('simultaneous stale recovery admits exactly one owner across processes', async () => {
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-target-lock-root-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-target-lock-root-'))
     const lockPath = await skillTargetLockPath(rootDir, 'demo')
     await mkdir(lockPath)
     const staleTime = new Date(Date.now() - 60_000)
@@ -157,7 +157,7 @@ describe('skill target lifecycle lock', () => {
   }, 15_000)
 
   test('does not recover a live acquisition contender solely because its file is old', async () => {
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-target-live-gate-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-target-live-gate-'))
     const lockPath = await skillTargetLockPath(rootDir, 'demo')
     const acquisitionGatePath = `${lockPath}.acquire`
     await mkdir(acquisitionGatePath)
@@ -179,7 +179,7 @@ describe('skill target lifecycle lock', () => {
   })
 
   test('does not pass a live acquisition ticket', async () => {
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-target-live-ticket-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-target-live-ticket-'))
     const lockPath = await skillTargetLockPath(rootDir, 'demo')
     const acquisitionGatePath = `${lockPath}.acquire`
     await mkdir(acquisitionGatePath)
@@ -199,7 +199,7 @@ describe('skill target lifecycle lock', () => {
   })
 
   test('recovers acquisition contenders whose owner process exited', async () => {
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-target-dead-gate-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-target-dead-gate-'))
     const lockPath = await skillTargetLockPath(rootDir, 'demo')
     await mkdir(lockPath)
     const staleTime = new Date(Date.now() - 60_000)
@@ -220,8 +220,8 @@ describe('skill target lifecycle lock', () => {
   })
 
   test('keeps one lock identity when a symlink target is removed', async () => {
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-target-symlink-root-'))
-    const linkedDir = await mkdtemp(join(tmpdir(), 'skillhub-target-symlink-value-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-target-symlink-root-'))
+    const linkedDir = await mkdtemp(join(tmpdir(), 'dshhub-target-symlink-value-'))
     const skillDir = join(rootDir, 'demo')
     await symlink(linkedDir, skillDir, process.platform === 'win32' ? 'junction' : 'dir')
 
@@ -240,7 +240,7 @@ describe('skill target lifecycle lock', () => {
 
 
 test.each(['EPERM', 'EBUSY'])('Windows target lock retries only a transient mkdir %s on the selected lock', async code => {
-  const path = join(tmpdir(), 'skillhub-injected-lock'); let calls = 0
+  const path = join(tmpdir(), 'dshhub-injected-lock'); let calls = 0
   const release = async () => {}
   expect(await acquireTargetLock(path, async (target, options) => {
     expect(target).toBe(path)
@@ -252,7 +252,7 @@ test.each(['EPERM', 'EBUSY'])('Windows target lock retries only a transient mkdi
 })
 
 test('Windows target lock exhaustion preserves the original mkdir error', async () => {
-  const path = join(tmpdir(), 'skillhub-injected-lock')
+  const path = join(tmpdir(), 'dshhub-injected-lock')
   const error = Object.assign(new Error('Sharing failure'), { code: 'EPERM', syscall: 'mkdir', path }); let calls = 0
   await expect(acquireTargetLock(path, async () => { calls++; throw error }, 'win32')).rejects.toBe(error)
   expect(calls).toBe(6)
@@ -263,14 +263,14 @@ test.each([
   ['win32', 'ELOCKED', 'mkdir', true], ['win32', 'EACCES', 'mkdir', true],
   ['win32', 'EPERM', 'rmdir', true], ['win32', 'EPERM', 'mkdir', false],
 ] as const)('target lock rejects %s %s %s without broadening retry ownership', async (platform, code, syscall, selectedPath) => {
-  const path = join(tmpdir(), 'skillhub-injected-lock')
+  const path = join(tmpdir(), 'dshhub-injected-lock')
   const error = Object.assign(new Error('No retry'), { code, syscall, path: selectedPath ? path : path + '-other' }); let calls = 0
   await expect(acquireTargetLock(path, async () => { calls++; throw error }, platform)).rejects.toBe(error)
   expect(calls).toBe(1)
 })
 
 test('Windows target lock retries never steal a live proper-lockfile owner', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'skillhub-lock-live-owner-'))
+  const root = await mkdtemp(join(tmpdir(), 'dshhub-lock-live-owner-'))
   const path = join(root, 'target.lock'); const release = await acquireTargetLock(path)
   try {
     const original = await lstat(path)
@@ -281,7 +281,7 @@ test('Windows target lock retries never steal a live proper-lockfile owner', asy
 
 
 test('target acquisition gate excludes another contender throughout Windows retry backoff', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'skillhub-lock-retry-gate-'))
+  const root = await mkdtemp(join(tmpdir(), 'dshhub-lock-retry-gate-'))
   let secondEntered = false; let attempts = 0
   let second: Promise<PromiseSettledResult<() => Promise<void>>[]> | undefined
   let release: (() => Promise<void>) | undefined

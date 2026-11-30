@@ -16,7 +16,7 @@ function registryGuidePlugin(): Plugin {
   const guideTemplatePath = `${basePrefix}/registry/skill.md.template`
 
   return {
-    name: 'skillhub-cli-guide',
+    name: 'dshhub-cli-guide',
     generateBundle() {
       this.emitFile({
         type: 'asset',

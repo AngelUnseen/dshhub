@@ -1,4 +1,4 @@
-# skillhub API 设计
+# dshhub API 设计
 
 ## 0. 标识类型约束
 
@@ -124,8 +124,8 @@ Public API 的可见性规则：
 ### 技能详情的公共页面地址
 
 `GET /api/v1/skills/{namespace}/{slug}` 的 `data.webUrl` 是可空的 URI 字符串，
-指向该技能的 SkillHub 网页详情，而非作者自定义外站地址，也不是 CLI `resolve` 响应字段。
-它只取自部署配置 `skillhub.public.base-url`（环境变量 `SKILLHUB_PUBLIC_BASE_URL`），
+指向该技能的 DSHHub 网页详情，而非作者自定义外站地址，也不是 CLI `resolve` 响应字段。
+它只取自部署配置 `dshhub.public.base-url`（环境变量 `DSHHUB_PUBLIC_BASE_URL`），
 不根据请求的 Host 或转发头推测地址，不改变技能原有访问权限。
 
 - 有效配置须为带主机的 HTTP(S) 地址，不能包含用户凭据、查询参数或片段。
@@ -135,8 +135,8 @@ Public API 的可见性规则：
 - 例如公开地址 `https://skills.example.com/portal/` 和技能 `team/demo`，
   返回 `https://skills.example.com/portal/space/team/demo`。
 
-实现与边界测试：[SkillWebUrls](../server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SkillWebUrls.java)、
-[SkillWebUrlsTest](../server/skillhub-app/src/test/java/com/iflytek/skillhub/service/SkillWebUrlsTest.java)。
+实现与边界测试：[SkillWebUrls](../server/dshhub-app/src/main/java/com/iflytek/dshhub/service/SkillWebUrls.java)、
+[SkillWebUrlsTest](../server/dshhub-app/src/test/java/com/iflytek/dshhub/service/SkillWebUrlsTest.java)。
 
 `GET /api/v1/skills/{namespace}/{slug}/versions/{version}` 的 `data` 字段除版本基础信息外，还必须包含：
 
@@ -154,7 +154,7 @@ Public API 的可见性规则：
 | GET | `/api/v1/auth/providers` | 可用的 OAuth Provider 列表（前端渲染登录按钮用） |
 | GET | `/api/v1/auth/methods` | 统一登录方式目录（密码/OAuth/direct/bootstrap 元数据） |
 | POST | `/api/v1/auth/direct/login` | 显式走直连认证 provider 的兼容登录入口（默认关闭） |
-| POST | `/api/v1/auth/session/bootstrap` | 显式尝试用外部被动会话换取 skillhub Session（默认关闭） |
+| POST | `/api/v1/auth/session/bootstrap` | 显式尝试用外部被动会话换取 dshhub Session（默认关闭） |
 
 `/api/v1/auth/providers` 响应示例：
 
@@ -216,7 +216,7 @@ Public API 的可见性规则：
 
 `/api/v1/auth/session/bootstrap` 协议约束：
 
-- 开源版默认关闭，需显式开启 `skillhub.auth.session-bootstrap.enabled=true`
+- 开源版默认关闭，需显式开启 `dshhub.auth.session-bootstrap.enabled=true`
 - 关闭时返回 `403`
 - provider 不存在时返回 `400`
 - 外部会话不存在或校验失败时返回 `401`
@@ -234,7 +234,7 @@ Public API 的可见性规则：
 
 `/api/v1/auth/direct/login` 协议约束：
 
-- 开源版默认关闭，需显式开启 `skillhub.auth.direct.enabled=true`
+- 开源版默认关闭，需显式开启 `dshhub.auth.direct.enabled=true`
 - 关闭时返回 `403`
 - provider 不存在时返回 `400`
 - 成功时返回与 `/api/v1/auth/me` 相同的用户结构，并建立标准 Session
@@ -369,13 +369,13 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 
 ### ClawHub CLI 协议兼容层
 
-一期不仅提供 skillhub 自有 CLI API，还必须暴露一组兼容 ClawHub CLI 的 registry API。
+一期不仅提供 dshhub 自有 CLI API，还必须暴露一组兼容 ClawHub CLI 的 registry API。
 
-- 目标：让现有 ClawHub CLI 可通过配置 registry base URL 直接对接 skillhub
+- 目标：让现有 ClawHub CLI 可通过配置 registry base URL 直接对接 dshhub
 - 范围：一期聚焦覆盖 ClawHub CLI 所依赖的核心接口：查询、版本解析、下载、发布、whoami
-- 要求：兼容层优先保持 ClawHub CLI 既有请求/响应语义；若内部领域模型不同，通过 adapter 层完成协议转换，而不是要求客户端适配 skillhub 私有协议
+- 要求：兼容层优先保持 ClawHub CLI 既有请求/响应语义；若内部领域模型不同，通过 adapter 层完成协议转换，而不是要求客户端适配 dshhub 私有协议
 - 要求：兼容层纳入 OpenAPI 或独立兼容协议文档，并作为正式对外契约维护
-- 要求：兼容层与 skillhub 自有 `/api/v1/**` 并存，二者共享同一套权限、审计、限流与领域服务
+- 要求：兼容层与 dshhub 自有 `/api/v1/**` 并存，二者共享同一套权限、审计、限流与领域服务
 - 非目标：前端页面不直接依赖兼容层；兼容层用于服务已有 ClawHub CLI 和相关自动化脚本
 
 兼容层最少需要覆盖的能力类别：
@@ -385,7 +385,7 @@ Token 写入需 `skill:manage`，仍需维护权限。扩大范围走统一审�
 - Publish workflow：包上传与发布结果返回
 - Integrity check：版本存在性校验、摘要/哈希比对、whoami/token 上下文确认
 
-如 ClawHub CLI 的现有协议与 skillhub 自有接口存在差异，文档以“兼容 ClawHub CLI 协议”为准，skillhub 内部 API 可继续保持当前风格。
+如 ClawHub CLI 的现有协议与 dshhub 自有接口存在差异，文档以“兼容 ClawHub CLI 协议”为准，dshhub 内部 API 可继续保持当前风格。
 
 ## 7.6 Admin API（需对应平台角色）
 
@@ -605,7 +605,7 @@ Parts:
 - 响应返回时将内部坐标转换为 canonical slug
 - 兼容层不暴露 namespace 概念，对 ClawHub CLI 透明
 - 发布时如果 canonical slug 包含 `--`，解析为团队空间发布；否则发布到全局空间
-- 兼容层的认证复用 skillhub Bearer Token 体系，ClawHub CLI 通过登录或配置 token 后即可使用
+- 兼容层的认证复用 dshhub Bearer Token 体系，ClawHub CLI 通过登录或配置 token 后即可使用
 
 ## 7.11 Rate Limiting
 
@@ -647,5 +647,5 @@ Parts:
 ### OpenAPI 文档分离
 
 生成两份独立的 OpenAPI spec：
-- `openapi-native.json`：skillhub Native API，用于前端 SDK 生成
+- `openapi-native.json`：dshhub Native API，用于前端 SDK 生成
 - `openapi-compat-clawhub.json`：ClawHub 兼容层 API，用于兼容性测试和文档

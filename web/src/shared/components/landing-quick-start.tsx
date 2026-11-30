@@ -31,7 +31,7 @@ function getRegistryUrl(): string {
   }
 
   return resolvePublicRegistryUrl(
-    window.__SKILLHUB_RUNTIME_CONFIG__?.appBaseUrl,
+    window.__DSHHUB_RUNTIME_CONFIG__?.appBaseUrl,
     `${window.location.protocol}//${window.location.host}`,
   )
 }
@@ -158,7 +158,7 @@ function CliAccessPanel() {
             <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
             <span className="h-3 w-3 rounded-full bg-[#28c840]" />
           </div>
-          <span className="ml-2 font-mono text-xs text-muted-foreground">Terminal — {settings.siteName ?? 'skillhub'}</span>
+          <span className="ml-2 font-mono text-xs text-muted-foreground">Terminal — {settings.siteName ?? 'dshhub'}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className="font-mono text-[10px] text-muted-foreground">zsh</span>
@@ -185,7 +185,7 @@ function CliAccessPanel() {
               </button>
             </div>
           </div>
-          <div className="pl-5 text-muted-foreground">SkillHub CLI 0.1.12</div>
+          <div className="pl-5 text-muted-foreground">DSHHub CLI 0.1.12</div>
         </div>
 
         {/* Search */}

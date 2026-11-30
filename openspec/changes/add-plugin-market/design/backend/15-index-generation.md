@@ -23,7 +23,7 @@
 | 索引字段 | 取值规则 | 缺省/异常处理 |
 |---|---|---|
 | `format` | 常量 `1` | 不可配置 |
-| `title` | `{ zh: "{siteName} 插件市场", en: "{siteName} Plugin Market", ko: "{siteName} 플러그인 마켓", ru: "{siteName} Маркетплейс плагинов" }`；`siteName` 取 `SitePresentationService` 的 `siteName` | `siteName` 为空 → 用 `SkillHub`；**`en` 必须有值**，缺失即构建失败 |
+| `title` | `{ zh: "{siteName} 插件市场", en: "{siteName} Plugin Market", ko: "{siteName} 플러그인 마켓", ru: "{siteName} Маркетплейс плагинов" }`；`siteName` 取 `SitePresentationService` 的 `siteName` | `siteName` 为空 → 用 `DSHHub`；**`en` 必须有值**，缺失即构建失败 |
 | `description` | 站点一句话介绍（LocalizedText），来自站点展示设置 | 缺失即整体省略该键（不写 `null`） |
 | `metadata.categories` | **可见标签清单**：与技能侧同一张 `label_definition`，取 `visible_in_filter = TRUE` 且未删除者，按 `sort_order` 升序；`id` = 标签 slug，`title` 取 `label_translation`（`PRD §8.3` v2.21） | 词表为空 → 输出空数组（**不省略该键**）；`ko` / `ru` 缺翻译回落 `en`，`en` 必需 |
 | `metadata.labels` | 不输出 | — |
@@ -131,7 +131,7 @@ pluginKey = lower(hex(sha1(utf8(package_name))))[0:16]
 | 环节 | 预算 | 依据 |
 |---|---|---|
 | 动作落库 → `markDirty` | 同步（同事务） | 不排队、不发事件，写一行 `plugin_index_state.is_dirty = true` |
-| `markDirty` → 下一轮 worker 认领 | ≤ 10s | `SKILLHUB_PLUGIN_INDEX_INTERVAL_MS=10000`（最坏等待一个间隔） |
+| `markDirty` → 下一轮 worker 认领 | ≤ 10s | `DSHHUB_PLUGIN_INDEX_INTERVAL_MS=10000`（最坏等待一个间隔） |
 | 认领 → 生成 + 17 条校验 + 指针覆盖 | P95 < 1s @ 500 插件 / P99 < 3s | 单表扫描 + 一次 PUT；500 插件约 2–3 MB，本地/内网 RTT 可忽略。**分发来源探测（§8.1.1）不在这 1s 内**：它有独立预算 `PT20S`，与生成耗时分开计量（§12.1） |
 | 指针切换 → DSH 下次拉取 | ≤ 60s + ε | `Cache-Control: public, max-age=60`；ETag 命中时 304 不加大体传输 |
 | 合计（最坏可感延迟） | **≤ 72s，取整承诺 ≤ 2 分钟** | 给 worker 抖动、S3 慢请求留 48s 余量 |

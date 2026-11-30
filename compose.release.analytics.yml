@@ -7,4 +7,4 @@ services:
 networks:
   analytics:
     external: true
-    name: ${SKILLHUB_ANALYTICS_NETWORK:-skillhub-analytics}
+    name: ${DSHHUB_ANALYTICS_NETWORK:-dshhub-analytics}

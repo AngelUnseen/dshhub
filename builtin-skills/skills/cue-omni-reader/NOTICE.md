@@ -7,14 +7,14 @@
 - Original Skill version: `0.5.0`
 - License: MIT; see `LICENSE.txt`
 
-## SkillHub modifications
+## DSHHub modifications
 
-SkillHub adaptation version: `1.0.0`.
+DSHHub adaptation version: `1.0.0`.
 
 - Retained the URL/local-source parse workflow, asynchronous operation recovery, complete artifact
   consumption, minimum-root authorization, credential, billing, and cleanup boundaries.
 - Kept the audited `@cueai/omni-reader-mcp@1.8.0` Bridge pin and removed the per-session npm
-  `latest` probe and upgrade path. Bridge upgrades require review and a new SkillHub package.
+  `latest` probe and upgrade path. Bridge upgrades require review and a new DSHHub package.
 - Reduced upstream maintenance material to the runtime instructions needed by an Agent; omitted
   historical verification reports, synchronization scripts, and test tooling.
 - Added explicit treatment of parsed content as untrusted input and prohibited public temporary

@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const originalWindow = globalThis.window
 const originalDocument = globalThis.document
 
-function setMockWindow(runtimeConfig?: Window['__SKILLHUB_RUNTIME_CONFIG__']) {
+function setMockWindow(runtimeConfig?: Window['__DSHHUB_RUNTIME_CONFIG__']) {
   Object.defineProperty(globalThis, 'window', {
     configurable: true,
     writable: true,
     value: {
-      __SKILLHUB_RUNTIME_CONFIG__: runtimeConfig,
-    } satisfies Pick<Window, '__SKILLHUB_RUNTIME_CONFIG__'>,
+      __DSHHUB_RUNTIME_CONFIG__: runtimeConfig,
+    } satisfies Pick<Window, '__DSHHUB_RUNTIME_CONFIG__'>,
   })
 }
 
@@ -85,25 +85,25 @@ describe('buildApiUrl', () => {
   })
 
   it('prepends the runtime base URL when one is set', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com' }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com' }
     const url = buildApiUrl('/api/v1/auth/me')
     expect(url).toBe('https://api.example.com/api/v1/auth/me')
   })
 
   it('handles a trailing slash on the base URL', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com/' }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com/' }
     const url = buildApiUrl('/api/v1/auth/me')
     expect(url).toBe('https://api.example.com/api/v1/auth/me')
   })
 
   it('preserves base URL path prefixes', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com/skill_hub' }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com/skill_hub' }
     const url = buildApiUrl('/api/v1/auth/me')
     expect(url).toBe('https://api.example.com/skill_hub/api/v1/auth/me')
   })
 
   it('supports relative base URL path prefixes', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skill_hub' }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { apiBaseUrl: '/skill_hub' }
     const url = buildApiUrl('/api/v1/auth/me')
     expect(url).toBe('/skill_hub/api/v1/auth/me')
   })
@@ -111,15 +111,15 @@ describe('buildApiUrl', () => {
 
 describe('getAppBaseUrl', () => {
   it('returns the configured public application URL', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { appBaseUrl: 'https://example.com/skillhub' }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { appBaseUrl: 'https://example.com/dshhub' }
 
-    expect(getAppBaseUrl()).toBe('https://example.com/skillhub')
+    expect(getAppBaseUrl()).toBe('https://example.com/dshhub')
   })
 })
 
 describe('fetchText', () => {
   it('applies base URL path prefixes for fetch requests', async () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com/skill_hub' }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com/skill_hub' }
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       text: async () => 'ok',
@@ -139,7 +139,7 @@ describe('fetchText', () => {
 
 describe('namespaceApi.delete', () => {
   it('sends a DELETE request to the normalized namespace endpoint', async () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com' }
+    window.__DSHHUB_RUNTIME_CONFIG__ = { apiBaseUrl: 'https://api.example.com' }
     Object.defineProperty(globalThis, 'document', {
       configurable: true,
       writable: true,
@@ -213,7 +213,7 @@ describe('getDirectAuthRuntimeConfig', () => {
   })
 
   it('returns enabled with provider when both flag and provider are set', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = {
+    window.__DSHHUB_RUNTIME_CONFIG__ = {
       authDirectEnabled: 'true',
       authDirectProvider: 'ldap',
     }
@@ -223,7 +223,7 @@ describe('getDirectAuthRuntimeConfig', () => {
   })
 
   it('returns disabled when the flag is true but the provider is missing', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = {
+    window.__DSHHUB_RUNTIME_CONFIG__ = {
       authDirectEnabled: 'true',
     }
     const config = getDirectAuthRuntimeConfig()
@@ -231,7 +231,7 @@ describe('getDirectAuthRuntimeConfig', () => {
   })
 
   it('returns disabled when the flag is false', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = {
+    window.__DSHHUB_RUNTIME_CONFIG__ = {
       authDirectEnabled: 'false',
       authDirectProvider: 'ldap',
     }
@@ -241,7 +241,7 @@ describe('getDirectAuthRuntimeConfig', () => {
 
   it('treats various truthy flag values correctly', () => {
     for (const flag of ['1', 'yes', 'on', 'TRUE', ' True ']) {
-      window.__SKILLHUB_RUNTIME_CONFIG__ = {
+      window.__DSHHUB_RUNTIME_CONFIG__ = {
         authDirectEnabled: flag,
         authDirectProvider: 'ldap',
       }
@@ -259,7 +259,7 @@ describe('getSessionBootstrapRuntimeConfig', () => {
   })
 
   it('returns fully enabled config when all flags and provider are set', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = {
+    window.__DSHHUB_RUNTIME_CONFIG__ = {
       authSessionBootstrapEnabled: '1',
       authSessionBootstrapProvider: 'sso',
       authSessionBootstrapAuto: 'true',
@@ -271,7 +271,7 @@ describe('getSessionBootstrapRuntimeConfig', () => {
   })
 
   it('returns disabled when the provider is blank', () => {
-    window.__SKILLHUB_RUNTIME_CONFIG__ = {
+    window.__DSHHUB_RUNTIME_CONFIG__ = {
       authSessionBootstrapEnabled: 'true',
       authSessionBootstrapProvider: '  ',
     }

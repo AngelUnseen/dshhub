@@ -4,7 +4,7 @@ import { SitePresentationPreviewContext } from '@/shared/hooks/use-site-presenta
 import { toRouterPath } from '@/shared/lib/base-path'
 
 export type RecommendationEntryState = { topicId: string | null; search: string; label: string; page: number; carouselLeft: number; scrollY: number; panelScroll?: number }
-const storageKey = 'skillhub:recommendation-entries:v1'
+const storageKey = 'dshhub:recommendation-entries:v1'
 const limit = 20
 const empty = { topicId: null, search: '', label: '', page: 0, carouselLeft: 0, scrollY: 0, panelScroll: 0 } satisfies RecommendationEntryState
 function valid(value: unknown): value is RecommendationEntryState {

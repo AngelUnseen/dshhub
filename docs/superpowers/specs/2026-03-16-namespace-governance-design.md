@@ -180,7 +180,7 @@ ARCHIVED -> ACTIVE
 
 ### 5.2 控制器设计
 
-现有 [`NamespaceController`](/Users/yunzhi/Documents/skillhub/server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/NamespaceController.java) 增加以下端点：
+现有 [`NamespaceController`](/Users/yunzhi/Documents/dshhub/server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/NamespaceController.java) 增加以下端点：
 
 ```text
 GET  /api/v1/me/namespaces
@@ -215,7 +215,7 @@ Web 别名同步开放在 `/api/web/...`。
 
 ### 6.1 发布链路
 
-在 [`SkillPublishService`](/Users/yunzhi/Documents/skillhub/server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java) 中增加 namespace 状态校验：
+在 [`SkillPublishService`](/Users/yunzhi/Documents/dshhub/server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java) 中增加 namespace 状态校验：
 
 - `FROZEN`：拒绝发布新版本
 - `ARCHIVED`：拒绝发布新版本
@@ -262,10 +262,10 @@ Web 别名同步开放在 `/api/web/...`。
 
 涉及页面：
 
-- [`web/src/pages/dashboard/my-namespaces.tsx`](/Users/yunzhi/Documents/skillhub/web/src/pages/dashboard/my-namespaces.tsx)
-- [`web/src/pages/dashboard/namespace-members.tsx`](/Users/yunzhi/Documents/skillhub/web/src/pages/dashboard/namespace-members.tsx)
-- [`web/src/pages/dashboard/namespace-reviews.tsx`](/Users/yunzhi/Documents/skillhub/web/src/pages/dashboard/namespace-reviews.tsx)
-- [`web/src/features/namespace/namespace-header.tsx`](/Users/yunzhi/Documents/skillhub/web/src/features/namespace/namespace-header.tsx)
+- [`web/src/pages/dashboard/my-namespaces.tsx`](/Users/yunzhi/Documents/dshhub/web/src/pages/dashboard/my-namespaces.tsx)
+- [`web/src/pages/dashboard/namespace-members.tsx`](/Users/yunzhi/Documents/dshhub/web/src/pages/dashboard/namespace-members.tsx)
+- [`web/src/pages/dashboard/namespace-reviews.tsx`](/Users/yunzhi/Documents/dshhub/web/src/pages/dashboard/namespace-reviews.tsx)
+- [`web/src/features/namespace/namespace-header.tsx`](/Users/yunzhi/Documents/dshhub/web/src/features/namespace/namespace-header.tsx)
 
 ### 7.1 我的命名空间
 
@@ -301,7 +301,7 @@ Web 别名同步开放在 `/api/web/...`。
 
 ### 7.4 命名空间头部
 
-[`NamespaceResponse`](/Users/yunzhi/Documents/skillhub/server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/NamespaceResponse.java) 已包含 `status`，前端只需新增状态 badge 和说明文案，无需调整响应结构。
+[`NamespaceResponse`](/Users/yunzhi/Documents/dshhub/server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/NamespaceResponse.java) 已包含 `status`，前端只需新增状态 badge 和说明文案，无需调整响应结构。
 
 ## 8. 审计与错误语义
 

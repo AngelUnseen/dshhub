@@ -1,11 +1,11 @@
 # OpenClaw 集成指南
 
-本文档说明如何配置 ClawHub CLI 连接到 SkillHub 私有注册中心，实现技能的搜索、查看和安装。发布技能请使用第一方 SkillHub CLI。
+本文档说明如何配置 ClawHub CLI 连接到 DSHHub 私有注册中心，实现技能的搜索、查看和安装。发布技能请使用第一方 DSHHub CLI。
 > 不仅适用于 Openclaw，通过指定安装目录，可适用于其他的 CLI Coding Agent (Claude Code、OpenCode、Qcoder等) 或者 Agent 助手（Nanobot、CoPaw等）。
 
 ## 概述
 
-SkillHub 提供 ClawHub 兼容 API，覆盖常用的只读发现和安装流程。通过简单配置，您可以：
+DSHHub 提供 ClawHub 兼容 API，覆盖常用的只读发现和安装流程。通过简单配置，您可以：
 
 - 🔍 搜索组织内的私有技能
 - 📥 下载和安装技能包
@@ -13,20 +13,20 @@ SkillHub 提供 ClawHub 兼容 API，覆盖常用的只读发现和安装流程�
 
 当前兼容边界：
 
-- 已验证的 ClawHub CLI `0.23.3` 使用 `/api/v1/whoami`，与 SkillHub 兼容层一致。
-- ClawHub CLI 的发布协议依赖 SkillHub 未实现的上传票据接口，因此 `clawhub publish` 和 `clawhub sync` 不属于支持范围。
+- 已验证的 ClawHub CLI `0.23.3` 使用 `/api/v1/whoami`，与 DSHHub 兼容层一致。
+- ClawHub CLI 的发布协议依赖 DSHHub 未实现的上传票据接口，因此 `clawhub publish` 和 `clawhub sync` 不属于支持范围。
 - ClawHub CLI `0.23.3` 不会可靠地优先使用登录时保存的私有 Registry；站点发现或默认地址可能覆盖预期目标。每个终端会话都应设置 `CLAWHUB_REGISTRY`，或在命令中显式传入 `--registry`。
-- canonical slug 使用 `--` 分隔 namespace 与 skill。SkillHub 会拒绝新建包含连续 `--` 的 namespace 或 skill slug，以保证新坐标可无歧义解析；历史或外部导入的异常坐标应先重命名，再使用 ClawHub CLI。
+- canonical slug 使用 `--` 分隔 namespace 与 skill。DSHHub 会拒绝新建包含连续 `--` 的 namespace 或 skill slug，以保证新坐标可无歧义解析；历史或外部导入的异常坐标应先重命名，再使用 ClawHub CLI。
 
 ## 快速开始
 
 ### 1. 配置 Registry 地址
 
-为当前终端会话设置 SkillHub 注册中心地址：
+为当前终端会话设置 DSHHub 注册中心地址：
 
 ```bash
 # 不依赖 login 配置的 Registry 解析顺序
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+export CLAWHUB_REGISTRY=https://dshhub.your-company.com
 ```
 
 ### 2. 登录认证（可选）
@@ -54,7 +54,7 @@ npx clawhub --help
 
 #### 获取 API Token
 
-1. 登录 SkillHub Web UI
+1. 登录 DSHHub Web UI
 2. 进入 **个人设置 → API Tokens**
 3. 点击 **创建新 Token**
 4. 设置名称，选择「只读下载」预设；需要上传候选时选「候选提交」
@@ -113,13 +113,13 @@ npx clawhub uninstall --help
 npx clawhub list --help
 ```
 
-### 5. 使用 SkillHub CLI 发布技能
+### 5. 使用 DSHHub CLI 发布技能
 
-ClawHub CLI `0.23.3` 的发布协议与 SkillHub 不兼容。请使用第一方 SkillHub CLI：
+ClawHub CLI `0.23.3` 的发布协议与 DSHHub 不兼容。请使用第一方 DSHHub CLI：
 
 ```bash
-export SKILLHUB_REGISTRY=https://skillhub.your-company.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
+export DSHHUB_REGISTRY=https://dshhub.your-company.com
+export DSHHUB_TOKEN=YOUR_API_TOKEN
 npx @astron-team/skillhub@latest publish ./my-skill --namespace global
 npx @astron-team/skillhub@latest publish ./my-skill --namespace my-space
 ```
@@ -129,16 +129,16 @@ npx @astron-team/skillhub@latest publish ./my-skill --namespace my-space
 - PRIVATE 上传保持候选状态，显式确认发布另需 `skill:publish-private`；管理需 `skill:manage`。
 - 原 `skill:publish` Token 继续展开为提交、私有发布和管理，显示旧版兼容；不因此获得删除能力。
 - SUPER_ADMIN Token 的 PRIVATE 上传不再自动发布；会话保留原行为，Token 须显式确认。
-- `clawhub login` 与 SkillHub CLI 不共享凭据；请为第一方 CLI 单独设置 `SKILLHUB_TOKEN`。
+- `clawhub login` 与 DSHHub CLI 不共享凭据；请为第一方 CLI 单独设置 `DSHHUB_TOKEN`。
 - 第一方 CLI 使用独立 namespace 参数，但仍遵循服务端 slug 校验规则。
 
 ### Token 能力与重新登录
 
 第一方 CLI 的设备码／浏览器回跳登录只签发 `skill:read + skill:submit`，不会静默授予删除权限。
 已有旧 Token 的路由授权保持兼容，重新登录后 `remove --remote` 需另行显式授权：
-在 Web 自定义 Token 中勾选 `skill:delete`，再运行 `skillhub login --token <token>`。
+在 Web 自定义 Token 中勾选 `skill:delete`，再运行 `dshhub login --token <token>`。
 CLI 不会为删除自动换发更宽 Token；本地卸载不需要远端删除能力。
-`skillhub whoami` 可显示当前能力、旧版兼容标记与到期时间；查询不需要 `token:manage`。
+`dshhub whoami` 可显示当前能力、旧版兼容标记与到期时间；查询不需要 `token:manage`。
 账号／空间管理员角色不能扩大 Token 能力。
 
 直接调用 Token API 的旧脚本应显式传 scopes；省略值目前仍为 read + publish + delete，
@@ -146,7 +146,7 @@ CLI 不会为删除自动换发更宽 Token；本地卸载不需要远端删除�
 
 ## API 端点说明
 
-SkillHub 兼容层提供以下端点：
+DSHHub 兼容层提供以下端点：
 
 | 端点 | 方法 | 说明 | 认证要求 |
 |------|------|------|----------|
@@ -171,7 +171,7 @@ SkillHub 兼容层提供以下端点：
 
 ## 技能可见性说明
 
-SkillHub 支持三种技能可见性级别，下载权限规则如下：
+DSHHub 支持三种技能可见性级别，下载权限规则如下：
 
 ### PUBLIC（公开）
 - ✅ 任何人都可以搜索和查看
@@ -195,16 +195,16 @@ SkillHub 支持三种技能可见性级别，下载权限规则如下：
 
 ## Canonical Slug 映射规则
 
-SkillHub 内部使用 `@{namespace}/{skill}` 格式，但兼容层会自动转换为 ClawHub 风格的 canonical slug：
+DSHHub 内部使用 `@{namespace}/{skill}` 格式，但兼容层会自动转换为 ClawHub 风格的 canonical slug：
 
-| SkillHub 内部坐标 | Canonical Slug | 说明 |
+| DSHHub 内部坐标 | Canonical Slug | 说明 |
 |-------------------|----------------|------|
 | `@global/my-skill` | `my-skill` | 全局命名空间技能 |
 | `@my-team/my-skill` | `my-team--my-skill` | 团队命名空间技能 |
 
-OpenClaw CLI 使用 canonical slug 格式，SkillHub 会自动处理转换。
+OpenClaw CLI 使用 canonical slug 格式，DSHHub 会自动处理转换。
 
-canonical 格式没有转义规则，因此 SkillHub 会拒绝新建包含连续 `--` 的 namespace 或 skill slug。若历史或外部导入数据绕过了该校验，应先重命名坐标；第一方 SkillHub CLI 虽使用独立 `--namespace` 参数，也不能绕过服务端 slug 校验。
+canonical 格式没有转义规则，因此 DSHHub 会拒绝新建包含连续 `--` 的 namespace 或 skill slug。若历史或外部导入数据绕过了该校验，应先重命名坐标；第一方 DSHHub CLI 虽使用独立 `--namespace` 参数，也不能绕过服务端 slug 校验。
 
 ## 配置示例
 
@@ -214,7 +214,7 @@ ClawHub CLI 通过环境变量配置：
 
 ```bash
 # Registry 配置
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+export CLAWHUB_REGISTRY=https://dshhub.your-company.com
 
 # 如需认证，先登录一次
 clawhub login --token sk_your_api_token_here
@@ -224,7 +224,7 @@ clawhub login --token sk_your_api_token_here
 
 ```bash
 # Registry 配置
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+export CLAWHUB_REGISTRY=https://dshhub.your-company.com
 
 # 可选：登录后再执行需要认证的命令
 clawhub login --token sk_your_api_token_here
@@ -255,7 +255,7 @@ unset CLAWHUB_REGISTRY
 clawhub login --token YOUR_NEW_TOKEN
 
 # 测试连接
-curl https://skillhub.your-company.com/api/v1/whoami \
+curl https://dshhub.your-company.com/api/v1/whoami \
   -H "Authorization: Bearer YOUR_NEW_TOKEN"
 ```
 
@@ -270,7 +270,7 @@ npx clawhub search ""
 
 ### Q: 使用 ClawHub CLI 发布为什么失败？
 
-ClawHub CLI `0.23.3` 使用的上传票据协议不在 SkillHub 兼容范围内。该错误不代表 API Token 已撤销；请改用第一方 SkillHub CLI。
+ClawHub CLI `0.23.3` 使用的上传票据协议不在 DSHHub 兼容范围内。该错误不代表 API Token 已撤销；请改用第一方 DSHHub CLI。
 
 如果第一方 CLI 提示权限不足：
 
@@ -280,7 +280,7 @@ ClawHub CLI `0.23.3` 使用的上传票据协议不在 SkillHub 兼容范围内�
 
 ### Q: 支持哪些 OpenClaw 版本？
 
-SkillHub 兼容层设计兼容使用 ClawHub CLI 的工具。ClawHub CLI 通过 npm 分发：
+DSHHub 兼容层设计兼容使用 ClawHub CLI 的工具。ClawHub CLI 通过 npm 分发：
 
 ```bash
 # 安装 ClawHub CLI
@@ -349,7 +349,7 @@ npx clawhub install my-skill
    - 不要在代码中硬编码 Token
    - 使用环境变量或密钥管理工具
 3. **权限最小化**：为 Token 分配最小必需权限
-4. **审计日志**：定期检查 SkillHub 审计日志
+4. **审计日志**：定期检查 DSHHub 审计日志
 
 ## 故障排查
 
@@ -367,16 +367,16 @@ npx clawhub --verbose install my-skill
 
 ```bash
 # 测试 Registry 连接
-curl https://skillhub.your-company.com/api/v1/whoami \
+curl https://dshhub.your-company.com/api/v1/whoami \
   -H "Authorization: Bearer YOUR_TOKEN"
 
 # 测试搜索
-curl "https://skillhub.your-company.com/api/v1/search?q=test"
+curl "https://dshhub.your-company.com/api/v1/search?q=test"
 ```
 
 ## 进一步阅读
 
-- [SkillHub API 设计文档](./06-api-design.md)
+- [DSHHub API 设计文档](./06-api-design.md)
 - [技能协议规范](./07-skill-protocol.md)
 - [认证与授权](./03-authentication-design.md)
 - [部署指南](./09-deployment.md)

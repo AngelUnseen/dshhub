@@ -9,7 +9,7 @@
 
 ```yaml
 openapi: 3.1.0
-info: { title: SkillHub Plugin Market - Public, version: 1.0.0 }
+info: { title: DSHHub Plugin Market - Public, version: 1.0.0 }
 paths:
   /api/v1/plugins:
     get:
@@ -113,7 +113,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DshIndexDocument' }
         '304': { description: If-None-Match 命中 }
-        '503': { description: 市场开关关闭（SKILLHUB_PLUGIN_MARKET_ENABLED=false） }
+        '503': { description: 市场开关关闭（DSHHUB_PLUGIN_MARKET_ENABLED=false） }
 
   /dsh/icons/{key}:
     get:

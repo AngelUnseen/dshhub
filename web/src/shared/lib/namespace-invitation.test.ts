@@ -29,7 +29,7 @@ describe('namespace invitation URL handoff', () => {
   })
 
   it('uses a resolved public base path in the shared link', () => {
-    expect(invitationUrl('https://example.com/skillhub', token)).toBe(`https://example.com/skillhub/join#invite=${token}`)
+    expect(invitationUrl('https://example.com/dshhub', token)).toBe(`https://example.com/dshhub/join#invite=${token}`)
   })
 
   it.each(['bad-token', 'invite=bad-token', `invite=${token}&extra=1`, `invite=${token}&invite=${token}`, `other=${token}`, `invite=%41${'A'.repeat(42)}`])('clears an earlier stored invitation when a new fragment is malformed: %s', fragment => {
@@ -79,13 +79,13 @@ describe('namespace invitation URL handoff', () => {
   })
 
   it('captures and clears the named token under a deployment base path', async () => {
-    vi.stubEnv('BASE_URL', '/skillhub/')
+    vi.stubEnv('BASE_URL', '/dshhub/')
     vi.resetModules()
     const invitation = await import('./namespace-invitation')
-    window.history.replaceState({ from: 'mail' }, '', `/skillhub/join?from=mail#invite=${token}`)
+    window.history.replaceState({ from: 'mail' }, '', `/dshhub/join?from=mail#invite=${token}`)
     invitation.captureInvitationFragment()
     expect(invitation.storedInvitationToken()).toBe(token)
-    expect(window.location.pathname).toBe('/skillhub/join')
+    expect(window.location.pathname).toBe('/dshhub/join')
     expect(window.location.search).toBe('?from=mail')
     expect(window.location.hash).toBe('')
     expect(window.history.state).toEqual({ from: 'mail' })

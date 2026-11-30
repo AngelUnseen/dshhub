@@ -15,7 +15,7 @@ describe('self-hosted font assets', () => {
     }
   })
 
-  it.each(['/', '/skillhub/', '/release-v024/', '/nested/skillhub/'])(
+  it.each(['/', '/dshhub/', '/release-v024/', '/nested/dshhub/'])(
     'resolves every font relative to its stylesheet under %s',
     (basePath) => {
       const stylesheetUrl = new URL(`${basePath}fonts/fonts.css`, 'https://example.test')

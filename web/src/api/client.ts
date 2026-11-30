@@ -89,7 +89,7 @@ type RuntimeConfig = {
 
 declare global {
   interface Window {
-    __SKILLHUB_RUNTIME_CONFIG__?: RuntimeConfig
+    __DSHHUB_RUNTIME_CONFIG__?: RuntimeConfig
   }
 }
 
@@ -97,7 +97,7 @@ function getRuntimeConfig(): RuntimeConfig {
   if (typeof window === 'undefined') {
     return {}
   }
-  return window.__SKILLHUB_RUNTIME_CONFIG__ ?? {}
+  return window.__DSHHUB_RUNTIME_CONFIG__ ?? {}
 }
 
 function getApiBaseUrl(): string {
@@ -106,10 +106,10 @@ function getApiBaseUrl(): string {
     return configured
   }
   // Default the API prefix to the deployment base path so that setting only
-  // SKILLHUB_WEB_BASE_PATH (e.g. /skillhub/) still routes API calls to
-  // /skillhub/api/... instead of /api/... behind a sub-path-only reverse proxy.
+  // DSHHUB_WEB_BASE_PATH (e.g. /dshhub/) still routes API calls to
+  // /dshhub/api/... instead of /api/... behind a sub-path-only reverse proxy.
   // BASE_PATH is import.meta.env.BASE_URL (substituted at container start) and
-  // always ends with '/'; drop it so requests are /skillhub/api, not /skillhub//api.
+  // always ends with '/'; drop it so requests are /dshhub/api, not /dshhub//api.
   return BASE_PATH === '/' ? '' : BASE_PATH.replace(/\/+$/, '')
 }
 

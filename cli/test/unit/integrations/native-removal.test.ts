@@ -12,7 +12,7 @@ import { snapshotSkillDirectory } from '../../../src/services/skill-fingerprint'
 
 test.each(['uninstall', 'stale', 'stale-root-file', 'local-change', 'commit-denied', 'cleanup-denied', 'commit-ack-lost', 'commit-log-failed', 'inventory-response-lost'] as const)(
   'native removal isolates one exact target: %s', async scenario => {
-    const home = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-native-removal-')))
+    const home = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-native-removal-')))
     try {
       const target = { scope: 'project' as const, root: join(home, '.dsh/skills') }
       const path = join(target.root, 'writer')
@@ -34,9 +34,9 @@ test.each(['uninstall', 'stale', 'stale-root-file', 'local-change', 'commit-deni
       const record = (await operations.accept({ hostInstanceId: operations.hostInstanceId, ownerId: 'session', requestKey: randomUUID(),
         requestDigest: operationRequestDigest({ scenario }), mode: 'new' }, async () => ({ kind: baseline.kind,
         namespace: selected.namespace, slug: selected.slug, version: selected.version, targetLabel: 'Project', targetPaths: [path],
-        context: { sourceIdentity: selected.registry, sourceLabel: 'SkillHub', sourceRevision: 'revision', hostLabel: 'Host', initiatedFrom: 'plaza' } })))!
+        context: { sourceIdentity: selected.registry, sourceLabel: 'DSHHub', sourceRevision: 'revision', hostLabel: 'Host', initiatedFrom: 'plaza' } })))!
       if (scenario === 'local-change') await writeFile(join(path, 'SKILL.md'), '# User edit')
-      const quarantine = join(home, '.dsh/.skillhub-trash', record.operationId)
+      const quarantine = join(home, '.dsh/.dshhub-trash', record.operationId)
       if (scenario === 'commit-ack-lost' || scenario === 'commit-log-failed') {
         const append = operations.recordRemoval.bind(operations)
         let failOnce = true

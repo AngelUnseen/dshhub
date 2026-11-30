@@ -34,6 +34,6 @@ export function presentationText(settings: SitePresentationSettings, section: Pr
   const defaults: Record<string, string> = PRESENTATION_CONTENT[section]
   const fallback = defaults[slot]
   if (!fallback) return ''
-  if (section === 'enterprise' && slot === 'registryLabel') return `${settings.siteName ?? 'SkillHub'}\nRegistry`
+  if (section === 'enterprise' && slot === 'registryLabel') return `${settings.siteName ?? 'DSHHub'}\nRegistry`
   return fallback.startsWith('=') ? fallback.slice(1) : translate(fallback)
 }

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 16 is the deployment default; 17 is verified. See docs/skillhub/faq.md.
+        # 16 is the deployment default; 17 is verified. See docs/dshhub/faq.md.
         postgres: ["16", "17"]
     steps:
       - uses: actions/checkout@v4
@@ -27,4 +27,4 @@ jobs:
           cache: maven
 
       - name: Backend tests
-        run: cd server && ./mvnw -B test -Dskillhub.test.postgres.image=postgres:${{ matrix.postgres }}-alpine
+        run: cd server && ./mvnw -B test -Ddshhub.test.postgres.image=postgres:${{ matrix.postgres }}-alpine

@@ -42,12 +42,12 @@ function transport() {
 it('sends exact minimal JSON without SDK, account, URL or content; reads generic context at send time', async () => {
   const fetch = transport(), now = vi.spyOn(Date, 'now').mockReturnValue(1234)
   let pageType = '/skills'
-  const adapter = createDatafinderAdapter({ appId: 123456, product: 'portal' }, '/base/_skillhub-analytics', { currentPageType: () => pageType })
+  const adapter = createDatafinderAdapter({ appId: 123456, product: 'portal' }, '/base/_dshhub-analytics', { currentPageType: () => pageType })
   pageType = '/space/$namespace/$slug'
   await adapter.send({ ...intent, secret: 'PRIVATE' } as typeof intent)
   expect(fetch).toHaveBeenCalledTimes(1)
   const [url, options] = fetch.mock.calls[0]
-  expect(url).toBe('/base/_skillhub-analytics/list')
+  expect(url).toBe('/base/_dshhub-analytics/list')
   expect(options).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })
   expect(options?.body).toBe(JSON.stringify([{ user: { user_unique_id: uuid, web_id: uuid }, header: { app_id: 123456, custom: { product: 'portal', module: '/space/$namespace/$slug' } }, events: [{ event: intent.id, params: '{"event":"click"}', local_time_ms: 1234 }] }]))
   expect(document.querySelector('script')).toBeNull()
@@ -55,26 +55,26 @@ it('sends exact minimal JSON without SDK, account, URL or content; reads generic
   adapter.stop()
 })
 it.each(['click', 'submit', 'keydown'])('retains dotted IDs and native %s, defaults product/module', async event => {
-  const fetch = transport(), adapter = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics')
+  const fetch = transport(), adapter = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics')
   await adapter.send({ ...intent, event })
   const batch = JSON.parse(fetch.mock.calls[0][1]!.body as string)[0]
-  expect(batch.header.custom).toEqual({ product: 'skillhub', module: 'other' })
+  expect(batch.header.custom).toEqual({ product: 'dshhub', module: 'other' })
   expect(batch.events[0]).toMatchObject({ event: intent.id, params: JSON.stringify({ event }) })
   adapter.stop()
 })
 it('persists only an anonymous UUID and reuses it across adapter instances', async () => {
   const fetch = transport()
-  const a = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics'); await a.send(intent); a.stop()
+  const a = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics'); await a.send(intent); a.stop()
   expect(localStorage.getItem(BROWSER_ID_KEY)).toBe(uuid)
-  const b = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics'); await b.send(intent); b.stop()
+  const b = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics'); await b.send(intent); b.stop()
   expect(crypto.randomUUID).toHaveBeenCalledTimes(1)
   expect(JSON.parse(fetch.mock.calls[1][1]!.body as string)[0].user).toEqual({ user_unique_id: uuid, web_id: uuid })
 })
 it.each(['getItem', 'setItem'] as const)('uses one in-memory page UUID when storage %s throws', async method => {
   const fetch = transport()
   vi.spyOn(Storage.prototype, method).mockImplementation(() => { throw Error('PRIVATE') })
-  const a = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics'); await a.send(intent); a.stop()
-  const b = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics'); await b.send(intent); b.stop()
+  const a = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics'); await a.send(intent); a.stop()
+  const b = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics'); await b.send(intent); b.stop()
   expect(JSON.parse(fetch.mock.calls[0][1]!.body as string)[0].user).toEqual(JSON.parse(fetch.mock.calls[1][1]!.body as string)[0].user)
 })
 it.each([true, false])('falls back to a getRandomValues v4 UUID without randomUUID (plain HTTP); storage %s', async storageWorks => {
@@ -83,7 +83,7 @@ it.each([true, false])('falls back to a getRandomValues v4 UUID without randomUU
   const real = globalThis.crypto
   vi.stubGlobal('crypto', { getRandomValues: <T extends ArrayBufferView<ArrayBuffer>>(array: T) => real.getRandomValues(array) })
   if (!storageWorks) vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw Error('PRIVATE') })
-  const a = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics'); await a.send(intent); a.stop()
+  const a = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics'); await a.send(intent); a.stop()
   expect(fetch).toHaveBeenCalledTimes(1)
   const { user } = JSON.parse(fetch.mock.calls[0][1]!.body as string)[0]
   expect(user.user_unique_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
@@ -92,7 +92,7 @@ it.each([true, false])('falls back to a getRandomValues v4 UUID without randomUU
 })
 it('replaces non-UUID stored values instead of forwarding arbitrary storage data', async () => {
   localStorage.setItem(BROWSER_ID_KEY, 'PRIVATE')
-  const fetch = transport(), a = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics')
+  const fetch = transport(), a = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics')
   await a.send(intent); a.stop()
   expect(fetch.mock.calls[0][1]?.body).not.toContain('PRIVATE')
 })
@@ -101,7 +101,7 @@ it('denied does not import or touch storage/identity; late registered chunk neve
   const api = installAnalyticsLoader(() => ({ ...valid, consent: 'denied' }), load)
   expect(load).not.toHaveBeenCalled(); api.stop()
   const signal = new AbortController()
-  const late = adapters.datafinder.create(valid.adapterConfig, '/_skillhub-analytics', signal.signal)
+  const late = adapters.datafinder.create(valid.adapterConfig, '/_dshhub-analytics', signal.signal)
   signal.abort(); const a = await late; await a.send(intent)
   expect(storage).not.toHaveBeenCalled(); expect(id).not.toHaveBeenCalled()
 })
@@ -125,7 +125,7 @@ it('derives only matched route templates from real parameterized URLs and handle
 })
 it('stop prevents all later dispatch including stop reentrancy from context', async () => {
   const fetch = transport()
-  const a = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics', { currentPageType: () => { a.stop(); return '/skills' } })
+  const a = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics', { currentPageType: () => { a.stop(); return '/skills' } })
   await expect(a.send(intent)).resolves.toBeUndefined(); expect(fetch).not.toHaveBeenCalled()
   await a.send(intent); expect(fetch).not.toHaveBeenCalled()
 })
@@ -139,7 +139,7 @@ it.each(['network', 'throw', 'timeout', 'non-json', 'body-timeout', 'rejected', 
   if (mode === 'non-json') fetch.mockResolvedValue(new Response('PRIVATE'))
   if (mode === 'rejected') fetch.mockResolvedValue(new Response('{"e":1,"sc":1}'))
   if (mode === 'empty') fetch.mockResolvedValue(new Response('{"e":0,"sc":0}'))
-  const a = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics')
+  const a = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics')
   const sent = a.send(intent)
   await vi.advanceTimersByTimeAsync(3000); await expect(sent).resolves.toBeUndefined()
   expect(fetch).toHaveBeenCalledTimes(1)
@@ -150,7 +150,7 @@ it.each(['network', 'throw', 'timeout', 'non-json', 'body-timeout', 'rejected', 
 it('does not block another send behind an unfinished request and cannot recall dispatched requests', async () => {
   vi.useFakeTimers(); const fetch = transport()
   fetch.mockImplementationOnce(() => new Promise(() => {}))
-  const a = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics')
+  const a = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics')
   const first = a.send(intent); await a.send(intent); expect(fetch).toHaveBeenCalledTimes(2)
   a.stop(); await a.send(intent); expect(fetch).toHaveBeenCalledTimes(2)
   await vi.advanceTimersByTimeAsync(3000); await first
@@ -158,11 +158,11 @@ it('does not block another send behind an unfinished request and cannot recall d
 it.each([['{"e":0,"sc":0}', 200], ['{"e":1,"sc":1}', 200], ['{"e":0,"sc":"1"}', 200], ['{"e":0,"sc":1}', 400]])('does not mistake HTTP or invalid acceptance counters for success: %s %s', async (reply, status) => {
   const fetch = transport(), error = vi.spyOn(console, 'error').mockImplementation(() => {})
   fetch.mockResolvedValue(new Response(reply as string, { status: status as number }))
-  const a = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics')
+  const a = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics')
   await a.send(intent); a.stop()
   expect(error).toHaveBeenCalledExactlyOnceWith('[analytics] adapter: collector did not accept event')
 })
 it.each([{ id: 'bad', event: 'click' }, { ...intent, event: 'input' }])('drops invalid intents %j', async input => {
-  const fetch = transport(), a = createDatafinderAdapter({ appId: 1 }, '/_skillhub-analytics')
+  const fetch = transport(), a = createDatafinderAdapter({ appId: 1 }, '/_dshhub-analytics')
   await a.send(input); expect(fetch).not.toHaveBeenCalled(); a.stop()
 })

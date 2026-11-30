@@ -6,7 +6,7 @@
 
 ## 1. Overview
 
-为 SkillHub 引入 label 系统，为 skill 提供分类和标记能力。Label 挂在 skill 级别（与版本无关），支持多语言展示和搜索。
+为 DSHHub 引入 label 系统，为 skill 提供分类和标记能力。Label 挂在 skill 级别（与版本无关），支持多语言展示和搜索。
 
 注意：本系统使用 "label" 而非 "tag"，因为 `skill_tag` 已被版本分发通道功能占用。
 
@@ -198,7 +198,7 @@ CREATE INDEX idx_skill_label_label_id ON skill_label(label_id);
 #### 异步批量重建方案
 
 - 使用 Spring `@Async` 执行异步任务
-- 在 `skillhub-app` 层的 application service 中实现 label 相关的搜索同步入口（不放在 `skillhub-search` 模块的 `SearchRebuildService` 中，避免搜索模块对 `skill_label` 表的直接依赖，保持模块边界清晰）
+- 在 `dshhub-app` 层的 application service 中实现 label 相关的搜索同步入口（不放在 `dshhub-search` 模块的 `SearchRebuildService` 中，避免搜索模块对 `skill_label` 表的直接依赖，保持模块边界清晰）
 - 对 `label_translation` 修改、`label_definition` 删除等“影响多个 skill”的变更，在事务内先收集受影响的 `skill_id` 列表，再在 `AFTER_COMMIT` 阶段触发异步任务
 - `label_definition` 删除场景严禁在删除后再通过 `skill_label` 反查，因为 `skill_label` 已被级联删除；必须在删除前快照受影响的 `skill_id`
 - 异步任务分批调用 `SearchRebuildService.rebuildBySkill(Long)`

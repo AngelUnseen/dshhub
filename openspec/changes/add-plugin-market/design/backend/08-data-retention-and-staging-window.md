@@ -27,7 +27,7 @@
 | `REVIEW_PENDING` / `SCAN_RED`（待放行） | `staged_tarball_key` | **是（必须）** | **不得清理**（清理任务只处理终态行，§5.3） | 正常浏览 |
 | 已通过、代发中 / 代发失败 | `staged_tarball_key` | **是** | 代发成功前不清理 | 正常浏览 + 代发状态行 |
 | `LISTED` | 优先 `plugin_version.tarball_key`（永久留存、内容寻址），`sha512` 必须与库值相等；缺失时才回落 `staged_tarball_key` | **是（追溯用）** | 代发成功后 `staged_tarball_key` 可清；`plugin_version.tarball_key` 永久保留 | 正常浏览；此时内容已可由私服直接取，接口不因此扩大可见范围 |
-| `REVIEW_REJECTED` / `PUBLISH_FAILED` / `VALIDATION_FAILED` 且未满保留期 | `staged_tarball_key` | **是** | 满 `SKILLHUB_PLUGIN_PUBLISH_RETENTION_DAYS`（默认 90 天）后删对象 | 正常浏览（"当时审的是什么"的证据） |
+| `REVIEW_REJECTED` / `PUBLISH_FAILED` / `VALIDATION_FAILED` 且未满保留期 | `staged_tarball_key` | **是** | 满 `DSHHUB_PLUGIN_PUBLISH_RETENTION_DAYS`（默认 90 天）后删对象 | 正常浏览（"当时审的是什么"的证据） |
 | 终态且已过保留期 | 对象已删 | **否** | 90 天删对象；180 天由 §6.3 的清字段任务把 `staged_tarball_key` 置 NULL | 树不渲染，显示「包内容已按保留策略清理（保留 {days} 天）」+ 仍展示 sha512/指纹/报告 |
 
 三条口径（与既有规则不冲突，是把它们对齐后的结果）：

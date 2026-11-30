@@ -36,7 +36,7 @@ const { resolveInstallTargets } = await import('../../../src/agents/resolver')
 
 describe('resolveInstallTargets interactive prompt', () => {
   test('renders AStudio by display name when its directory was detected', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-astudio-resolver-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-astudio-resolver-'))
     const nativeRootDir = join(home, '.acode', 'skills')
     const profileRootDir = nativeRootDir.replace(/\\/g, '/')
 
@@ -58,7 +58,7 @@ describe('resolveInstallTargets interactive prompt', () => {
   })
 
   test('does not render AStudio when .acode skills is a regular file', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-astudio-file-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-astudio-file-'))
     const rootDir = join(home, '.acode', 'skills')
 
     try {

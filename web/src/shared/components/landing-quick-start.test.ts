@@ -32,13 +32,13 @@ vi.mock('react-i18next', async () => {
  * if the export contract changes.
  */
 describe('landing-quick-start module exports', () => {
-  const originalRuntimeConfig = window.__SKILLHUB_RUNTIME_CONFIG__
+  const originalRuntimeConfig = window.__DSHHUB_RUNTIME_CONFIG__
 
   afterEach(() => {
     cleanup()
     state.settings = null
     vi.restoreAllMocks()
-    window.__SKILLHUB_RUNTIME_CONFIG__ = originalRuntimeConfig
+    window.__DSHHUB_RUNTIME_CONFIG__ = originalRuntimeConfig
   })
 
   it('exports the LandingQuickStartSection component', () => {
@@ -63,7 +63,7 @@ describe('landing-quick-start module exports', () => {
       configurable: true,
       value: { writeText },
     })
-    window.__SKILLHUB_RUNTIME_CONFIG__ = {
+    window.__DSHHUB_RUNTIME_CONFIG__ = {
       appBaseUrl: 'https://registry.internal.example/skills',
     }
 

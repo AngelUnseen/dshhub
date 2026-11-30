@@ -1,9 +1,9 @@
 {
-  "name": "@astron-team/skillhub",
+  "name": "@astron-team/dshhub",
   "version": "0.4.0",
   "description": "Manage and install skills for AI coding agents",
   "keywords": [
-    "skillhub",
+    "dshhub",
     "ai",
     "coding-agent",
     "skills",
@@ -23,7 +23,7 @@
   "type": "module",
   "packageManager": "bun@1.3.13",
   "bin": {
-    "skillhub": "./dist/index.js"
+    "dshhub": "./dist/index.js"
   },
   "files": [
     "dist",

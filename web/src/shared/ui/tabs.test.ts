@@ -40,11 +40,11 @@ describe('Tabs components', () => {
             key: 'list',
             children: [
               createElement(TabsTrigger, { key: 'clawhub', value: 'clawhub', children: 'ClawHub CLI' }),
-              createElement(TabsTrigger, { key: 'skillhub', value: 'skillhub', children: 'SkillHub CLI' }),
+              createElement(TabsTrigger, { key: 'dshhub', value: 'dshhub', children: 'DSHHub CLI' }),
             ],
           }),
           createElement(TabsContent, { key: 'clawhub-content', value: 'clawhub', children: 'clawhub command' }),
-          createElement(TabsContent, { key: 'skillhub-content', value: 'skillhub', children: 'skillhub command' }),
+          createElement(TabsContent, { key: 'dshhub-content', value: 'dshhub', children: 'dshhub command' }),
         ],
       }),
     )

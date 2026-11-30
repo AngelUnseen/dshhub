@@ -1,6 +1,6 @@
 # Hermes Agent Integration Guide
 
-This guide explains how to install skills from SkillHub into [NousResearch Hermes Agent](https://github.com/NousResearch/hermes-agent), then discover, load, update, and remove those skills in Hermes.
+This guide explains how to install skills from DSHHub into [NousResearch Hermes Agent](https://github.com/NousResearch/hermes-agent), then discover, load, update, and remove those skills in Hermes.
 
 “Hermes” in this guide means `NousResearch/hermes-agent`; it does not cover other projects with the same name.
 
@@ -8,32 +8,32 @@ This guide explains how to install skills from SkillHub into [NousResearch Herme
 
 | Component | Validated version | Notes |
 |-----------|-------------------|-------|
-| SkillHub Server | `v0.2.13` | Public or self-hosted registry |
-| SkillHub CLI | `0.1.8` | npm package `@astron-team/skillhub` |
+| DSHHub Server | `v0.2.13` | Public or self-hosted registry |
+| DSHHub CLI | `0.1.8` | npm package `@astron-team/skillhub` |
 | Hermes Agent | `0.18.2` | Upstream tag [`v2026.7.7.2`](https://github.com/NousResearch/hermes-agent/tree/v2026.7.7.2) |
 
 Validation date: 2026-07-17.
 
-Hermes 0.18.2 uses an [Agent Skills](https://agentskills.io/)-compatible `SKILL.md` format and recursively scans `$HERMES_HOME/skills/`. SkillHub CLI can extract a complete skill package into any explicit `--dir` target. The current integration therefore needs no format conversion, Hermes-specific CLI profile, or server adapter:
+Hermes 0.18.2 uses an [Agent Skills](https://agentskills.io/)-compatible `SKILL.md` format and recursively scans `$HERMES_HOME/skills/`. DSHHub CLI can extract a complete skill package into any explicit `--dir` target. The current integration therefore needs no format conversion, Hermes-specific CLI profile, or server adapter:
 
 ```text
-SkillHub registry
-  -> skillhub install --dir <Hermes skills directory>
+DSHHub registry
+  -> dshhub install --dir <Hermes skills directory>
   -> <Hermes skills directory>/<skill-slug>/SKILL.md
   -> Hermes discovers and loads the skill on demand
 ```
 
-> Hermes 0.18.2 has no native SkillHub registry source. This guide uses SkillHub CLI for search, download, and local installation, while Hermes handles discovery and execution.
+> Hermes 0.18.2 has no native DSHHub registry source. This guide uses DSHHub CLI for search, download, and local installation, while Hermes handles discovery and execution.
 
 ## Prerequisites
 
 1. Install and initialize Hermes Agent.
-2. Install SkillHub CLI:
+2. Install DSHHub CLI:
 
 ```bash
 npm install -g @astron-team/skillhub
 
-skillhub version
+dshhub version
 hermes version
 ```
 
@@ -43,22 +43,22 @@ The examples below use Bash/zsh. On Windows, use the same directory structure, r
 
 ## Quick start
 
-### 1. Configure the SkillHub registry
+### 1. Configure the DSHHub registry
 
-Set the public or self-hosted SkillHub URL:
+Set the public or self-hosted DSHHub URL:
 
 ```bash
-export SKILLHUB_REGISTRY=https://skillhub.your-company.com
+export DSHHUB_REGISTRY=https://dshhub.your-company.com
 ```
 
 You can skip login for public skills that allow anonymous downloads. For team namespaces, restricted skills, or private deployments, save an API token first:
 
 ```bash
-skillhub login \
-  --registry "$SKILLHUB_REGISTRY" \
+dshhub login \
+  --registry "$DSHHUB_REGISTRY" \
   --token YOUR_API_TOKEN
 
-skillhub whoami --registry "$SKILLHUB_REGISTRY"
+dshhub whoami --registry "$DSHHUB_REGISTRY"
 ```
 
 Use placeholder tokens in examples. Never write a real token into `SKILL.md`, scripts, or version control.
@@ -66,14 +66,14 @@ Use placeholder tokens in examples. Never write a real token into `SKILL.md`, sc
 ### 2. Search for a skill
 
 ```bash
-skillhub search "pdf" --registry "$SKILLHUB_REGISTRY"
+dshhub search "pdf" --registry "$DSHHUB_REGISTRY"
 ```
 
 Record the namespace, slug, and required version. The following examples use `my-team/my-skill`:
 
 ```bash
-export SKILLHUB_NAMESPACE=my-team
-export SKILLHUB_SKILL=my-skill
+export DSHHUB_NAMESPACE=my-team
+export DSHHUB_SKILL=my-skill
 ```
 
 ### 3. Install into the primary Hermes skills directory
@@ -82,23 +82,23 @@ Set the home of the active Hermes profile. The default profile normally uses `~/
 
 ```bash
 export HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
-export HERMES_SKILLHUB_DIR="$HERMES_HOME/skills/skillhub/$SKILLHUB_NAMESPACE"
+export HERMES_DSHHUB_DIR="$HERMES_HOME/skills/dshhub/$DSHHUB_NAMESPACE"
 ```
 
 Install the skill:
 
 ```bash
-skillhub install "$SKILLHUB_SKILL" \
-  --namespace "$SKILLHUB_NAMESPACE" \
-  --dir "$HERMES_SKILLHUB_DIR" \
-  --registry "$SKILLHUB_REGISTRY"
+dshhub install "$DSHHUB_SKILL" \
+  --namespace "$DSHHUB_NAMESPACE" \
+  --dir "$HERMES_DSHHUB_DIR" \
+  --registry "$DSHHUB_REGISTRY"
 ```
 
-SkillHub CLI preserves `SKILL.md`, `references/`, `scripts/`, `templates/`, `assets/`, and other package files. It also writes `.skillhub/metadata.json` to record the installation source. The resulting layout looks like this:
+DSHHub CLI preserves `SKILL.md`, `references/`, `scripts/`, `templates/`, `assets/`, and other package files. It also writes `.skillhub/metadata.json` to record the installation source. The resulting layout looks like this:
 
 ```text
 $HERMES_HOME/skills/
-└── skillhub/
+└── dshhub/
     └── my-team/
         └── my-skill/
             ├── SKILL.md
@@ -128,59 +128,59 @@ hermes
 /my-skill
 ```
 
-You can also ask Hermes in natural language to use the skill. Hermes lists the raw `SKILL.md` frontmatter `name`, but its slash command lowercases that name, replaces spaces and underscores with hyphens, removes other characters outside `a-z0-9-`, and collapses repeated hyphens. For example, `PDF_Tools` becomes `/pdf-tools`. The command may therefore differ from the SkillHub slug.
+You can also ask Hermes in natural language to use the skill. Hermes lists the raw `SKILL.md` frontmatter `name`, but its slash command lowercases that name, replaces spaces and underscores with hyphens, removes other characters outside `a-z0-9-`, and collapses repeated hyphens. For example, `PDF_Tools` becomes `/pdf-tools`. The command may therefore differ from the DSHHub slug.
 
 If a running session does not immediately show a new skill, run `/reload-skills` or restart the session.
 
 ## Update a skill
 
-SkillHub CLI 0.1.8 overwrites a local skill by repeating the install command with `--force`. Omitting `--version` resolves the latest published version; you can also pin one explicitly:
+DSHHub CLI 0.1.8 overwrites a local skill by repeating the install command with `--force`. Omitting `--version` resolves the latest published version; you can also pin one explicitly:
 
 ```bash
-skillhub install "$SKILLHUB_SKILL" \
-  --namespace "$SKILLHUB_NAMESPACE" \
-  --dir "$HERMES_SKILLHUB_DIR" \
-  --registry "$SKILLHUB_REGISTRY" \
+dshhub install "$DSHHUB_SKILL" \
+  --namespace "$DSHHUB_NAMESPACE" \
+  --dir "$HERMES_DSHHUB_DIR" \
+  --registry "$DSHHUB_REGISTRY" \
   --force
 
 # Pinned version example
-skillhub install "$SKILLHUB_SKILL" \
-  --namespace "$SKILLHUB_NAMESPACE" \
+dshhub install "$DSHHUB_SKILL" \
+  --namespace "$DSHHUB_NAMESPACE" \
   --version 1.2.0 \
-  --dir "$HERMES_SKILLHUB_DIR" \
-  --registry "$SKILLHUB_REGISTRY" \
+  --dir "$HERMES_DSHHUB_DIR" \
+  --registry "$DSHHUB_REGISTRY" \
   --force
 ```
 
 Review the new version before overwriting because `--force` replaces the existing skill directory. Afterward, run:
 
 ```bash
-skillhub list \
-  --dir "$HERMES_SKILLHUB_DIR" \
-  --registry "$SKILLHUB_REGISTRY"
+dshhub list \
+  --dir "$HERMES_DSHHUB_DIR" \
+  --registry "$DSHHUB_REGISTRY"
 
 hermes skills list --source local --enabled-only
 ```
 
-> `skillhub update` updates SkillHub CLI itself; it does not update installed skills. Refresh an installed skill with `skillhub install ... --force`.
+> `dshhub update` updates DSHHub CLI itself; it does not update installed skills. Refresh an installed skill with `dshhub install ... --force`.
 
 ## Remove a skill
 
 First, list every installation from the same registry and confirm that there are no other same-slug skills you need to keep:
 
 ```bash
-skillhub list \
-  --registry "$SKILLHUB_REGISTRY"
+dshhub list \
+  --registry "$DSHHUB_REGISTRY"
 ```
 
 Then remove the local installation:
 
 ```bash
-skillhub remove "$SKILLHUB_SKILL" \
-  --registry "$SKILLHUB_REGISTRY"
+dshhub remove "$DSHHUB_SKILL" \
+  --registry "$DSHHUB_REGISTRY"
 ```
 
-SkillHub CLI deletes both the skill directory and the local inventory record. Local `remove` in this version matches only registry and slug; it does not filter by namespace or directory. Every same-slug target from that registry, across all namespaces and installation directories, is removed. If the unfiltered `skillhub list` shows a match you need to keep, do not run the command; namespace- or directory-scoped removal requires a future CLI capability.
+DSHHub CLI deletes both the skill directory and the local inventory record. Local `remove` in this version matches only registry and slug; it does not filter by namespace or directory. Every same-slug target from that registry, across all namespaces and installation directories, is removed. If the unfiltered `dshhub list` shows a match you need to keep, do not run the command; namespace- or directory-scoped removal requires a future CLI capability.
 
 After removal, run `/reload-skills`, restart the Hermes session, or confirm that the skill is gone with:
 
@@ -190,15 +190,15 @@ hermes skills list --source local --enabled-only
 
 ## Optional: use a shared external skills directory
 
-When several agents share `~/.agents/skills`, install SkillHub skills into that shared tree instead of the primary Hermes directory:
+When several agents share `~/.agents/skills`, install DSHHub skills into that shared tree instead of the primary Hermes directory:
 
 ```bash
-export SHARED_SKILLHUB_DIR="$HOME/.agents/skills/skillhub/$SKILLHUB_NAMESPACE"
+export SHARED_DSHHUB_DIR="$HOME/.agents/skills/dshhub/$DSHHUB_NAMESPACE"
 
-skillhub install "$SKILLHUB_SKILL" \
-  --namespace "$SKILLHUB_NAMESPACE" \
-  --dir "$SHARED_SKILLHUB_DIR" \
-  --registry "$SKILLHUB_REGISTRY"
+dshhub install "$DSHHUB_SKILL" \
+  --namespace "$DSHHUB_NAMESPACE" \
+  --dir "$SHARED_DSHHUB_DIR" \
+  --registry "$DSHHUB_REGISTRY"
 ```
 
 Merge the shared root into `$HERMES_HOME/config.yaml` without replacing existing `skills` settings:
@@ -216,10 +216,10 @@ Hermes lists and loads external skills alongside local skills. Do not rely on lo
 ## Compatibility and security boundaries
 
 - **Format compatibility is not complete runtime compatibility.** Hermes can read `SKILL.md` and supporting files, but agent-specific tools, MCP servers, commands, environment variables, and platform capabilities referenced by a skill still need individual verification.
-- **Hermes treats this path as local.** A skill copied by SkillHub CLI does not run through the Hermes Skills Hub community-install scanner. Review the SkillHub security report and the skill contents before installation, and use Hermes terminal isolation where appropriate.
-- **Keep multi-file packages intact.** Do not replace SkillHub CLI with the Hermes 0.18.2 direct-URL source for multi-file skills. That release guarantees a single `SKILL.md` for URL installs, whereas SkillHub CLI extracts the complete package.
+- **Hermes treats this path as local.** A skill copied by DSHHub CLI does not run through the Hermes Skills Hub community-install scanner. Review the DSHHub security report and the skill contents before installation, and use Hermes terminal isolation where appropriate.
+- **Keep multi-file packages intact.** Do not replace DSHHub CLI with the Hermes 0.18.2 direct-URL source for multi-file skills. That release guarantees a single `SKILL.md` for URL installs, whereas DSHHub CLI extracts the complete package.
 - **Avoid name collisions.** Namespace-separated filesystem paths do not resolve slash-command collisions. Keep normalized command names unique within one Hermes profile. For example, `PDF Tools` and `pdf_tools` both become `/pdf-tools`.
-- **Protect credentials.** A registry token is only for SkillHub access and does not belong in a skill package. Skills that need runtime secrets should use Hermes environment-variable and security settings.
+- **Protect credentials.** A registry token is only for DSHHub access and does not belong in a skill package. Skills that need runtime secrets should use Hermes environment-variable and security settings.
 
 ## Troubleshooting
 
@@ -234,7 +234,7 @@ Check these items in order:
 5. The skill appears after `/reload-skills` or in a new session.
 
 ```bash
-skillhub list --dir "$HERMES_SKILLHUB_DIR" --registry "$SKILLHUB_REGISTRY"
+dshhub list --dir "$HERMES_DSHHUB_DIR" --registry "$DSHHUB_REGISTRY"
 hermes skills list --source local
 ```
 
@@ -243,17 +243,17 @@ hermes skills list --source local
 Existing directories are not overwritten by default. Review the target version, then add `--force`:
 
 ```bash
-skillhub install "$SKILLHUB_SKILL" \
-  --namespace "$SKILLHUB_NAMESPACE" \
-  --dir "$HERMES_SKILLHUB_DIR" \
-  --registry "$SKILLHUB_REGISTRY" \
+dshhub install "$DSHHUB_SKILL" \
+  --namespace "$DSHHUB_NAMESPACE" \
+  --dir "$HERMES_DSHHUB_DIR" \
+  --registry "$DSHHUB_REGISTRY" \
   --force
 ```
 
 ### The CLI reports `registry unreachable` or a download failure
 
-- Confirm that `SKILLHUB_REGISTRY` is the SkillHub root URL.
-- Run `skillhub search` against the same registry to distinguish registry reachability from a download failure.
+- Confirm that `DSHHUB_REGISTRY` is the DSHHub root URL.
+- Run `dshhub search` against the same registry to distinguish registry reachability from a download failure.
 - Check proxy, DNS, certificate, and self-hosted service status.
 - Retry a transient network error only after confirming the service is healthy; do not bypass certificate failures by disabling TLS verification.
 
@@ -261,18 +261,18 @@ skillhub install "$SKILLHUB_SKILL" \
 
 Check tool names, shell commands, script runtimes, packages, MCP servers, environment variables, and operating-system restrictions referenced by that skill. Those are skill-specific runtime compatibility concerns, not failures of `SKILL.md` discovery.
 
-### Can `hermes skills install` consume a SkillHub coordinate directly?
+### Can `hermes skills install` consume a DSHHub coordinate directly?
 
-Hermes 0.18.2 has no SkillHub registry source and cannot resolve a SkillHub namespace/slug directly. Use `skillhub install --dir ...` as shown in this guide. Native search, installation, updates, and security scanning inside Hermes would require a separately designed Hermes source adapter with its own protocol and acceptance scope.
+Hermes 0.18.2 has no DSHHub registry source and cannot resolve a DSHHub namespace/slug directly. Use `dshhub install --dir ...` as shown in this guide. Native search, installation, updates, and security scanning inside Hermes would require a separately designed Hermes source adapter with its own protocol and acceptance scope.
 
 ## Regression checks after upgrades
 
-After upgrading SkillHub CLI or Hermes, verify at least the following:
+After upgrading DSHHub CLI or Hermes, verify at least the following:
 
-1. `skillhub install --dir` still creates `<slug>/SKILL.md` and preserves support files.
+1. `dshhub install --dir` still creates `<slug>/SKILL.md` and preserves support files.
 2. `hermes skills list --source local --enabled-only` discovers the skill.
 3. `/skill-name` loads `SKILL.md` and exposes support-file paths; then read one referenced file with `skill_view(name, file_path)` or exercise the script/asset the skill actually uses.
-4. `skillhub install --force` overwrites the skill while keeping a healthy inventory.
-5. Hermes no longer discovers the skill after `skillhub remove`.
+4. `dshhub install --force` overwrites the skill while keeping a healthy inventory.
+5. Hermes no longer discovers the skill after `dshhub remove`.
 
 Upstream reference: [Hermes Skills System at v0.18.2](https://github.com/NousResearch/hermes-agent/blob/v2026.7.7.2/website/docs/user-guide/features/skills.md).

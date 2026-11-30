@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="./skillhub-logo.svg" alt="SkillHub Logo" width="120" height="120" />
-  <h1>SkillHub</h1>
+  <img src="./dshhub-logo.svg" alt="DSHHub Logo" width="120" height="120" />
+  <h1>DSHHub</h1>
   <p>An enterprise-grade, open-source agent skill registry — publish, discover, and manage reusable skill packages across your organization. </p>
 </div>
 
@@ -22,7 +22,7 @@
 
 <div align="center">
 
-<a href="https://trendshift.io/repositories/24384?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-24384" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/24384" alt="iflytek%2Fskillhub | Trendshift" width="250" height="55"/></a>&nbsp;&nbsp;<a href="https://aaif.io/" target="_blank" rel="noopener noreferrer"><img src="https://cdn.sanity.io/images/4o10fa7h/production/16dd7d8270b673d376cadca831ab3d5ea003bb89-838x203.svg" alt="AAIF Associate Member" height="55"/></a>
+<a href="https://trendshift.io/repositories/24384?utm_source=repository-badge&amp;utm_medium=badge&amp;utm_campaign=badge-repository-24384" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/24384" alt="iflytek%2Fdshhub | Trendshift" width="250" height="55"/></a>&nbsp;&nbsp;<a href="https://aaif.io/" target="_blank" rel="noopener noreferrer"><img src="https://cdn.sanity.io/images/4o10fa7h/production/16dd7d8270b673d376cadca831ab3d5ea003bb89-838x203.svg" alt="AAIF Associate Member" height="55"/></a>
 
 </div>
 
@@ -35,37 +35,37 @@
 ---
 
 <div align="center">
-  <img src="https://xfyun-doc.xfyun.cn/lc-sp-skillhub-demo-1775551643410.gif" alt="SkillHub Demo" width="800" />
+  <img src="https://xfyun-doc.xfyun.cn/lc-sp-dshhub-demo-1775551643410.gif" alt="DSHHub Demo" width="800" />
 </div>
 
-SkillHub is a self-hosted platform that gives teams a private,
+DSHHub is a self-hosted platform that gives teams a private,
 governed place to share agent skills. Publish a skill package, push
 it to a namespace, and let others find it through search or
 install it via CLI. Built for on-premise deployment behind your
 firewall, with the same polish you'd expect from a public registry.
 
-> ⭐ If SkillHub fits your team, **star** the repo to help other teams find it, and **Watch → Custom → Releases** to get notified when a new version ships.
+> ⭐ If DSHHub fits your team, **star** the repo to help other teams find it, and **Watch → Custom → Releases** to get notified when a new version ships.
 
 ## Share Great Skills
 
 Great Skills become more valuable when they are shared. If you have a Skill that has
-proved useful in real work or everyday life, share it with the SkillHub community and
+proved useful in real work or everyday life, share it with the DSHHub community and
 help grow an open, practical Skill ecosystem. We welcome Skills for daily life, office
 work, learning and research, travel and events, content creation, data analysis, and
 software development—not only engineering workflows.
 
 High-quality community contributions may join the curated starter collection, making new
-SkillHub deployments useful from day one. You do not need to finish the full adaptation
+DSHHub deployments useful from day one. You do not need to finish the full adaptation
 before joining in: [open an issue](https://github.com/iflytek/skillhub/issues/new/choose)
 with the Skill's source and the problem it solves, or submit a PR by following the
 [Skill sharing guide](./builtin-skills/README.md).
 
 ## Documentation
 
-- **[User Guide](https://iflytek.github.io/skillhub/)** — [中文](docs/skillhub/quickstart.md) / [English](docs/skillhub/en/quickstart.md): find, install, and use skills in your agent
+- **[User Guide](https://iflytek.github.io/skillhub/)** — [中文](docs/dshhub/quickstart.md) / [English](docs/dshhub/en/quickstart.md): find, install, and use skills in your agent
 - **[CLI reference](cli/README.md)** — Authentication, installation, upgrades, namespace synchronization, and local inventory
-- **[Skill Suites](docs/skillhub/en/guide/skill-suites.md)** — Install a versioned collection and use its entry skill; [Suite Bundle import](docs/skillhub/en/guide/suite-bundle.md) is the separate authoring workflow
-- **[Self-hosting](docs/skillhub/en/guide/deployment.md)** — Docker Compose configuration and upgrades; [Kubernetes](docs/skillhub/en/guide/kubernetes.md) for clusters
+- **[Skill Suites](docs/dshhub/en/guide/skill-suites.md)** — Install a versioned collection and use its entry skill; [Suite Bundle import](docs/dshhub/en/guide/suite-bundle.md) is the separate authoring workflow
+- **[Self-hosting](docs/dshhub/en/guide/deployment.md)** — Docker Compose configuration and upgrades; [Kubernetes](docs/dshhub/en/guide/kubernetes.md) for clusters
 - **[Developer workflow](docs/dev-workflow.md)** — Source development, checks, and documentation maintenance; [operations reference](docs/09-deployment.md) for deployment details
 - **[Generated code overview](https://zread.ai/iflytek/skillhub)** — Supplementary architecture exploration; repository source and versioned documentation define current behavior
 - **[Python Examples](./examples/python)** — Search, download, and publish skills via the REST API
@@ -126,10 +126,10 @@ The default command pulls the `latest` stable release images. Use `--version edg
 **Configure public URL (recommended for production):**
 
 ```bash
-curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up --public-url https://skillhub.your-company.com
+curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up --public-url https://dshhub.your-company.com
 ```
 
-The `--public-url` parameter sets the public access URL for your SkillHub instance. This ensures:
+The `--public-url` parameter sets the public access URL for your DSHHub instance. This ensures:
 - CLI install commands show the correct registry URL
 - Agent setup instructions display the correct skill.md URL
 - OAuth callbacks and device auth links work properly
@@ -137,7 +137,7 @@ The `--public-url` parameter sets the public access URL for your SkillHub instan
 **For users in China (Aliyun mirror):**
 
 ```bash
-curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up --aliyun --public-url https://skillhub.your-company.com --version latest
+curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up --aliyun --public-url https://dshhub.your-company.com --version latest
 ```
 
 Keep the existing runtime home when rerunning or updating the deployment. The
@@ -150,7 +150,7 @@ printed by the runtime script, then retry `up` with the same runtime home. If yo
 intentionally want a fresh configuration, back up `.env.release` before clearing
 the runtime home.
 
-## SkillHub CLI
+## DSHHub CLI
 
 Install and manage Agent skills from the command line:
 
@@ -162,17 +162,17 @@ npm install -g @astron-team/skillhub
 npx @astron-team/skillhub@latest version
 
 # Login
-skillhub login --token sk_xxx --registry https://skill.xfyun.cn
+dshhub login --token sk_xxx --registry https://skill.xfyun.cn
 
 # Search and install skills
-skillhub search pdf
-skillhub install pdf-parser --agent codex
+dshhub search pdf
+dshhub install pdf-parser --agent codex
 
 # List installed skills
-skillhub list
+dshhub list
 ```
 
-📖 Full guide: [docs/skillhub/en/guide/cli.md](docs/skillhub/en/guide/cli.md)
+📖 Full guide: [docs/dshhub/en/guide/cli.md](docs/dshhub/en/guide/cli.md)
 
 ### Prerequisites
 
@@ -230,8 +230,8 @@ make test-backend-app
 make build-backend-app
 ```
 
-Do not run `./mvnw -pl skillhub-app clean test` directly under `server/`.
-`skillhub-app` depends on sibling modules in the same repo, and a standalone clean build
+Do not run `./mvnw -pl dshhub-app clean test` directly under `server/`.
+`dshhub-app` depends on sibling modules in the same repo, and a standalone clean build
 can fall back to stale artifacts from the local Maven repository, which surfaces misleading
 `cannot find symbol` and signature-mismatch errors. Use `-am`, or the `make test-backend-app`
 and `make build-backend-app` targets above.
@@ -270,10 +270,10 @@ Published server and web images target `linux/amd64`, `linux/arm64`, and
 
 ```bash
 # Default (GHCR images)
-curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up --public-url https://skillhub.your-company.com
+curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up --public-url https://dshhub.your-company.com
 
 # Aliyun mirror (recommended for users in China)
-curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up --aliyun --public-url https://skillhub.your-company.com --version latest
+curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- up --aliyun --public-url https://dshhub.your-company.com --version latest
 
 ```
 
@@ -285,7 +285,7 @@ curl -fsSL https://imageless.oss-cn-beijing.aliyuncs.com/runtime.sh | sh -s -- u
 | `--version <tag>` | Specific image tag | `--version v0.2.25` |
 | `--ref <git-ref>` | Git ref for deployment files (GitHub raw mode) | `--ref v0.2.25` |
 | `--aliyun` | Use Aliyun mirror (China) | `--aliyun` |
-| `--home <dir>` | Runtime directory | `--home /opt/skillhub` |
+| `--home <dir>` | Runtime directory | `--home /opt/dshhub` |
 | `--no-scanner` | Disable security scanner | `--no-scanner` |
 
 `--version` selects image tags; it does not pin the deployment files. By default,
@@ -293,14 +293,14 @@ those files come from `main`. To pin the installer, Compose file, environment
 template and application image tag together, use a released Git ref and tag:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/iflytek/skillhub/v0.2.25/scripts/runtime.sh | sh -s -- up --ref v0.2.25 --version v0.2.25 --home /opt/skillhub --public-url https://skillhub.your-company.com
+curl -fsSL https://raw.githubusercontent.com/iflytek/skillhub/v0.2.25/scripts/runtime.sh | sh -s -- up --ref v0.2.25 --version v0.2.25 --home /opt/dshhub --public-url https://dshhub.your-company.com
 ```
 
 This example uses GitHub raw and requires access to it. With the updated installer,
 `--aliyun` keeps only the three core files (`runtime.sh`, `compose.release.yml`, and
 `.env.release.example`) on the OSS root. The five optional analytics/Collector
 configuration files are fetched on demand through `gh-proxy.org`, using `--ref`
-(or `SKILLHUB_REF`, default `main`), just like the ordinary GitHub source. There is
+(or `DSHHUB_REF`, default `main`), just like the ordinary GitHub source. There is
 no installer-side commit or checksum list to update when editing these templates.
 Every use downloads the selected ref again; `main` is mutable and proxy caching
 means it is not guaranteed to reflect the latest commit immediately. For production,
@@ -312,7 +312,7 @@ operation without replacing the existing destination. This basic format check is
 not full YAML validation or cryptographic source verification: using the proxy
 requires trusting that third party. Availability is not guaranteed, and there is
 no silent fallback to another ref.
-Likewise, a custom `SKILLHUB_RAW_BASE` takes precedence over the Git-ref URL.
+Likewise, a custom `DSHHUB_RAW_BASE` takes precedence over the Git-ref URL.
 The explicit custom source retains its existing behavior and does not use the
 default proxy path. Neither OSS core files nor an explicit custom source should
 be described as pinned by `--ref`.
@@ -323,8 +323,8 @@ dependency image or replace a database backup.
 > **Important**: Configure `--public-url` for production deployments to ensure CLI install commands and Agent setup instructions display the correct URLs.
 
 For sub-path deployments, keep the public URL and runtime base path aligned in
-`.env.release`: set `SKILLHUB_PUBLIC_BASE_URL=https://skill.example.com/skillhub`,
-`SKILLHUB_WEB_BASE_PATH=/skillhub/`, and `SKILLHUB_WEB_API_BASE_URL=/skillhub`.
+`.env.release`: set `DSHHUB_PUBLIC_BASE_URL=https://skill.example.com/dshhub`,
+`DSHHUB_WEB_BASE_PATH=/dshhub/`, and `DSHHUB_WEB_API_BASE_URL=/dshhub`.
 
 **Manual deployment:**
 
@@ -338,9 +338,9 @@ cp .env.release.example .env.release
 
 Recommended image tags:
 
-- `SKILLHUB_VERSION=latest` for the latest stable release (default)
-- `SKILLHUB_VERSION=edge` for the latest `main` build
-- `SKILLHUB_VERSION=vX.Y.Z` for a fixed release
+- `DSHHUB_VERSION=latest` for the latest stable release (default)
+- `DSHHUB_VERSION=edge` for the latest `main` build
+- `DSHHUB_VERSION=vX.Y.Z` for a fixed release
 
 Start the runtime:
 
@@ -351,7 +351,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d
 
 Then open:
 
-- Web UI: `SKILLHUB_PUBLIC_BASE_URL` 对应的地址
+- Web UI: `DSHHUB_PUBLIC_BASE_URL` 对应的地址
 - Backend API: `http://localhost:8080`
 
 Stop it with:
@@ -373,12 +373,12 @@ enables the bootstrap admin by default, so zero-config quickstart via
 
 Recommended production baseline:
 
-- set `SKILLHUB_PUBLIC_BASE_URL` to the final HTTPS entrypoint
-- if the service is published under a sub-path such as `/skillhub/`, set
-  `SKILLHUB_WEB_BASE_PATH=/skillhub/` and `SKILLHUB_WEB_API_BASE_URL=/skillhub`
+- set `DSHHUB_PUBLIC_BASE_URL` to the final HTTPS entrypoint
+- if the service is published under a sub-path such as `/dshhub/`, set
+  `DSHHUB_WEB_BASE_PATH=/dshhub/` and `DSHHUB_WEB_API_BASE_URL=/dshhub`
   as well
 - keep PostgreSQL / Redis bound to `127.0.0.1`
-- use external S3 / OSS via `SKILLHUB_STORAGE_S3_*`
+- use external S3 / OSS via `DSHHUB_STORAGE_S3_*`
 - change `BOOTSTRAP_ADMIN_PASSWORD` to a strong password (`validate-release-config.sh` rejects the default `ChangeMe!2026`)
 - rotate or disable the bootstrap admin after initial setup
 - run `make validate-release-config` before `docker compose up -d`
@@ -389,18 +389,18 @@ If the GHCR package remains private, run `docker login ghcr.io` before
 ### Upload Allowlist Override
 
 Skill package upload validation uses the default extension allowlist from
-[`SkillPackagePolicy.java`](./server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/SkillPackagePolicy.java).
+[`SkillPackagePolicy.java`](./server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/SkillPackagePolicy.java).
 `SkillPublishProperties` uses that same list by default for
-`skillhub.publish.allowed-file-extensions`.
+`dshhub.publish.allowed-file-extensions`.
 
 If you need to replace the default allowlist at runtime, set:
 
 ```bash
-SKILLHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS=.md,.json,.xsd,.xsl,.dtd,.docx,.xlsx,.pptx
+DSHHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS=.md,.json,.xsd,.xsl,.dtd,.docx,.xlsx,.pptx
 ```
 
 Spring Boot binds this environment variable to
-`skillhub.publish.allowed-file-extensions`. When set, it replaces the default
+`dshhub.publish.allowed-file-extensions`. When set, it replaces the default
 allowlist instead of appending to it.
 
 ### Monitoring
@@ -430,17 +430,17 @@ Basic Kubernetes manifests are available under [`deploy/k8s/`](./deploy/k8s):
 - `ingress.yaml`
 
 For a configurable deployment with bundled PostgreSQL and Redis dependencies,
-use the Helm chart under [`charts/skillhub/`](./charts/skillhub):
+use the Helm chart under [`charts/dshhub/`](./charts/dshhub):
 
 ```bash
-helm dependency build ./charts/skillhub
-helm upgrade --install skillhub ./charts/skillhub \
-  --namespace skillhub \
+helm dependency build ./charts/dshhub
+helm upgrade --install dshhub ./charts/dshhub \
+  --namespace dshhub \
   --create-namespace \
   -f values-production.yaml
 ```
 
-See the [Helm chart guide](./charts/skillhub/README.md) for required secrets,
+See the [Helm chart guide](./charts/dshhub/README.md) for required secrets,
 Ingress/TLS, external data services, storage migration, and upgrade constraints.
 
 Apply them after creating your own secret:
@@ -469,8 +469,8 @@ deployment where the public URL exposes application APIs but keeps Actuator on
 the backend service, set a separate Actuator target:
 
 ```bash
-ACTUATOR_BASE_URL=http://skillhub-server:8080 \
-  ./scripts/smoke-test.sh https://skillhub.example.com
+ACTUATOR_BASE_URL=http://dshhub-server:8080 \
+  ./scripts/smoke-test.sh https://dshhub.example.com
 ```
 
 The health check requires an Actuator JSON response, so an HTML SPA fallback is
@@ -491,7 +491,7 @@ password defaults.
 ## Architecture
 
 <div align="center">
-  <img src="./docs/skillhub/public/diagrams/architecture-overview.png" alt="SkillHub system architecture" width="900" />
+  <img src="./docs/dshhub/public/diagrams/architecture-overview.png" alt="DSHHub system architecture" width="900" />
 </div>
 
 **Backend (Spring Boot 3.2.3, Java 21):**
@@ -508,17 +508,17 @@ password defaults.
 - OpenAPI TypeScript for type-safe API client
 - i18next for internationalization
 
-## SkillHub and the Agent Skills Ecosystem
+## DSHHub and the Agent Skills Ecosystem
 
-SkillHub is a **registry and governance platform** — not a skill collection.
+DSHHub is a **registry and governance platform** — not a skill collection.
 It is complementary to open skill catalogs such as
 [`anthropics/skills`](https://github.com/anthropics/skills): that repository
 popularized the **Agent Skill format** (a `SKILL.md` with `name` / `description`
 frontmatter plus supporting files) and ships a curated set of example skills.
-SkillHub is where your organization **hosts, versions, governs, and distributes**
+DSHHub is where your organization **hosts, versions, governs, and distributes**
 those skills privately.
 
-|  | [`anthropics/skills`](https://github.com/anthropics/skills) | **SkillHub** |
+|  | [`anthropics/skills`](https://github.com/anthropics/skills) | **DSHHub** |
 |---|---|---|
 | What it is | A curated collection of example Agent Skills + the format spec | A self-hosted registry & governance platform for skills |
 | Layer | Content — the skills themselves | Infrastructure — hosting, versioning, discovery, access control |
@@ -527,16 +527,16 @@ those skills privately.
 | Access control | Public | Namespaces, RBAC, review & audit logging |
 | Distribution | Clone / copy files | Full-text search + CLI install |
 
-Because SkillHub speaks the same `SKILL.md` format, skills from `anthropics/skills`
+Because DSHHub speaks the same `SKILL.md` format, skills from `anthropics/skills`
 — or any Agent Skill folder — publish straight into your registry:
 
 ```bash
 # Grab a skill from an open collection...
 git clone https://github.com/anthropics/skills
 
-# ...and publish it into your private SkillHub registry
-export SKILLHUB_REGISTRY=https://skillhub.your-company.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
+# ...and publish it into your private DSHHub registry
+export DSHHUB_REGISTRY=https://dshhub.your-company.com
+export DSHHUB_TOKEN=YOUR_API_TOKEN
 npx @astron-team/skillhub@latest publish ./skills/<category>/<skill-name>
 ```
 
@@ -544,20 +544,20 @@ npx @astron-team/skillhub@latest publish ./skills/<category>/<skill-name>
 > `anthropics/skills` are Apache 2.0, but the document skills (DOCX/PDF/PPTX/XLSX) are
 > source-available rather than open source — check the skill's `LICENSE` before redistributing.
 
-**In short: use collections like `anthropics/skills` for content, and SkillHub to
+**In short: use collections like `anthropics/skills` for content, and DSHHub to
 distribute it across your organization under governance.**
 
 ## Usage with Agent Platforms
 
-SkillHub works as a skill registry backend for several agent platforms. Point any of the clients below at your SkillHub instance to publish, discover, and install skills.
+DSHHub works as a skill registry backend for several agent platforms. Point any of the clients below at your DSHHub instance to publish, discover, and install skills.
 
 ### [OpenClaw](https://github.com/openclaw/openclaw)
 
-[OpenClaw](https://github.com/openclaw/openclaw) is an open-source agent skill CLI. Configure it to use your SkillHub endpoint as the registry:
+[OpenClaw](https://github.com/openclaw/openclaw) is an open-source agent skill CLI. Configure it to use your DSHHub endpoint as the registry:
 
 ```bash
 # Configure registry URL
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+export CLAWHUB_REGISTRY=https://dshhub.your-company.com
 
 # Authenticate once if needed
 clawhub login --token YOUR_API_TOKEN
@@ -567,17 +567,17 @@ npx clawhub search email
 npx clawhub install my-skill
 npx clawhub install my-namespace--my-skill
 
-# Publishing uses the first-party SkillHub CLI
-export SKILLHUB_REGISTRY=https://skillhub.your-company.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
+# Publishing uses the first-party DSHHub CLI
+export DSHHUB_REGISTRY=https://dshhub.your-company.com
+export DSHHUB_TOKEN=YOUR_API_TOKEN
 npx @astron-team/skillhub@latest publish ./my-skill --namespace my-space
 ```
 
-`my-space--my-skill` is the canonical compat slug. SkillHub parses it as
+`my-space--my-skill` is the canonical compat slug. DSHHub parses it as
 namespace `my-space` plus skill slug `my-skill`.
 
 ClawHub compatibility covers search, inspection, and installation. Its publish
-protocol is not compatible with SkillHub; use the first-party CLI shown above.
+protocol is not compatible with DSHHub; use the first-party CLI shown above.
 
 > 💡 **Tip**: The above commands are not only applicable to OpenClaw, but also to other CLI Coding Agents or Agent assistants by specifying the installation directory (`--dir`). For example: `npx clawhub --dir ~/.claude/skills install my-skill`
 
@@ -585,16 +585,16 @@ protocol is not compatible with SkillHub; use the first-party CLI shown above.
 
 ### [Hermes Agent](https://github.com/NousResearch/hermes-agent)
 
-[Hermes Agent](https://github.com/NousResearch/hermes-agent) uses the standard `SKILL.md` format and recursively discovers skills under `$HERMES_HOME/skills/`. Use SkillHub CLI's explicit `--dir` option to install a complete SkillHub package into Hermes without a registry adapter, then verify it with `hermes skills list`.
+[Hermes Agent](https://github.com/NousResearch/hermes-agent) uses the standard `SKILL.md` format and recursively discovers skills under `$HERMES_HOME/skills/`. Use DSHHub CLI's explicit `--dir` option to install a complete DSHHub package into Hermes without a registry adapter, then verify it with `hermes skills list`.
 
 📖 **[Complete Hermes Agent Integration Guide →](./docs/hermes-integration-en.md)**
 
 ### [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
 
-[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) discovers standard `SKILL.md` packages from `.dsh/skills` and the shared `.agents/skills` roots. Install directly into its native user directory with the first-party SkillHub CLI:
+[DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`dsh`) discovers standard `SKILL.md` packages from `.dsh/skills` and the shared `.agents/skills` roots. Install directly into its native user directory with the first-party DSHHub CLI:
 
 ```bash
-skillhub install my-skill --agent dsh --scope user
+dshhub install my-skill --agent dsh --scope user
 ```
 
 Project-scoped installs use `<repository>/.dsh/skills`; run them from the repository root. dsh watches its skill roots, so newly installed skills are discovered without restarting the process.
@@ -603,33 +603,33 @@ Project-scoped installs use `<repository>/.dsh/skills`; run them from the reposi
 
 ### [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine)
 
-[HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine) is a Go LLM programming assistant engine that exposes its capabilities over WebSocket. It loads skills from `SKILL.md` files with YAML frontmatter and parameter substitution, scanning each configured directory for `skill-name/SKILL.md` (default `~/.harnessclaw/workspace/skills/`, with earlier directories taking priority on name conflicts). Install a SkillHub package straight into that directory with the CLI's `--dir` option, no registry adapter required:
+[HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine) is a Go LLM programming assistant engine that exposes its capabilities over WebSocket. It loads skills from `SKILL.md` files with YAML frontmatter and parameter substitution, scanning each configured directory for `skill-name/SKILL.md` (default `~/.harnessclaw/workspace/skills/`, with earlier directories taking priority on name conflicts). Install a DSHHub package straight into that directory with the CLI's `--dir` option, no registry adapter required:
 
 ```bash
 npx clawhub --dir ~/.harnessclaw/workspace/skills install my-skill
 ```
 ### [AstronClaw](https://agent.xfyun.cn/astron-claw)
 
-[AstronClaw](https://agent.xfyun.cn/astron-claw) is a cloud AI assistant built on OpenClaw's core capabilities, providing 24/7 online service through enterprise platforms like WeChat Work, DingTalk, and Feishu. It features a built-in skill system with over 130 official skills. You can connect it to a self-hosted SkillHub registry to enable one-click skill installation, search repository, dialogue-based automatic installation, and even custom skills management within your organization.
+[AstronClaw](https://agent.xfyun.cn/astron-claw) is a cloud AI assistant built on OpenClaw's core capabilities, providing 24/7 online service through enterprise platforms like WeChat Work, DingTalk, and Feishu. It features a built-in skill system with over 130 official skills. You can connect it to a self-hosted DSHHub registry to enable one-click skill installation, search repository, dialogue-based automatic installation, and even custom skills management within your organization.
 
 ### [Loomy](https://loomy.xunfei.cn/)
 
-[Loomy](https://loomy.xunfei.cn/) is a desktop AI work partner focusing on real office scenarios. It integrates deeply with local files and system tools to build efficient automated workflows for individuals and small teams. By connecting Loomy to your SkillHub registry, you can easily discover and install organization-specific skills to enhance your local desktop automation and productivity.
+[Loomy](https://loomy.xunfei.cn/) is a desktop AI work partner focusing on real office scenarios. It integrates deeply with local files and system tools to build efficient automated workflows for individuals and small teams. By connecting Loomy to your DSHHub registry, you can easily discover and install organization-specific skills to enhance your local desktop automation and productivity.
 
 ### [astron-agent](https://github.com/iflytek/astron-agent)
 
-[astron-agent](https://github.com/iflytek/astron-agent) is the iFlytek Astron agent framework. Skills stored in SkillHub can be referenced and loaded by astron-agent, enabling a governed, versioned skill lifecycle from development to production.
+[astron-agent](https://github.com/iflytek/astron-agent) is the iFlytek Astron agent framework. Skills stored in DSHHub can be referenced and loaded by astron-agent, enabling a governed, versioned skill lifecycle from development to production.
 
 ## Related Projects
 
-SkillHub is part of the **[iFlytek Astron](https://github.com/iflytek)** open-source ecosystem. If SkillHub is useful to you, these sibling projects may be too:
+DSHHub is part of the **[iFlytek Astron](https://github.com/iflytek)** open-source ecosystem. If DSHHub is useful to you, these sibling projects may be too:
 
-- **[astron-agent](https://github.com/iflytek/astron-agent)** — Enterprise-grade, commercial-friendly agentic workflow platform for building next-generation SuperAgents. Skills published to SkillHub can be loaded and run by astron-agent.
+- **[astron-agent](https://github.com/iflytek/astron-agent)** — Enterprise-grade, commercial-friendly agentic workflow platform for building next-generation SuperAgents. Skills published to DSHHub can be loaded and run by astron-agent.
 - **[astron-rpa](https://github.com/iflytek/astron-rpa)** — Agent-ready RPA suite with out-of-the-box automation tools, built for individuals and enterprises.
 
 ---
 
-> 🌟 **Show & Tell** — Have you built something with SkillHub? We'd love to hear about it!
+> 🌟 **Show & Tell** — Have you built something with DSHHub? We'd love to hear about it!
 > Share your use case, integration, or deployment story in the
 > [**Discussions → Show and Tell**](https://github.com/iflytek/skillhub/discussions/categories/show-and-tell) category.
 

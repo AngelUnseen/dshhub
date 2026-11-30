@@ -1,7 +1,7 @@
 import { assertDirectTargetOwnership } from './inventory-ownership'
 import { isAbsolute, relative, resolve } from 'node:path'
 import { canonicalizeExistingPath, pathExists } from '../platform/paths'
-import { SkillHubClient, type ResolveResponse } from '../clients/skillhub-client'
+import { DSHHubClient, type ResolveResponse } from '../clients/dshhub-client'
 import { InventoryStore, type InventoryItem, type InventoryTarget } from '../stores/inventory-store'
 import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
@@ -107,7 +107,7 @@ export async function planSkillUpgrades(options: UpgradeSelectionOptions): Promi
       await assertDirectTargetOwnership(inventory, selection.targets.map(target => target.installDir))
       const token = await options.tokenForRegistry(selection.item.registry)
       resolved = options.resolveVersion ? await options.resolveVersion(selection.item)
-        : await new SkillHubClient(selection.item.registry, token).resolve(selection.item.namespace, selection.item.slug)
+        : await new DSHHubClient(selection.item.registry, token).resolve(selection.item.namespace, selection.item.slug)
     } catch (error) {
       items.push({
         ...base,
@@ -326,7 +326,7 @@ function selectInventoryItems(
 
     if (matches.length === 0) {
       throw new CliError(`skill "${coordinate}" is not installed`, EXIT.usage, {
-        next: `use skillhub install ${coordinate}`
+        next: `use dshhub install ${coordinate}`
       })
     }
     if (matches.length > 1) {

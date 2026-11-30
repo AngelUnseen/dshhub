@@ -134,7 +134,7 @@ export function Layout() {
         {!isSplitAuthRoute ? (
           <Link data-analytics-id="navigation.home.open" to="/" className="flex min-w-0 max-w-[min(40vw,18rem)] items-center gap-2 text-xl font-semibold tracking-tight" style={{ color: 'hsl(var(--foreground))' }}>
             {presentation.logoUrl ? <BrandMark className="h-8 w-8 shrink-0" /> : null}
-            <span className="truncate" title={presentation.siteName ?? 'SkillHub'}>{presentation.siteName ?? 'SkillHub'}</span>
+            <span className="truncate" title={presentation.siteName ?? 'DSHHub'}>{presentation.siteName ?? 'DSHHub'}</span>
           </Link>
         ) : null}
 
@@ -251,7 +251,7 @@ export function Layout() {
             <div className="col-span-2 md:col-span-1">
               <div className="mb-4 flex items-center gap-2.5">
                 <BrandMark className="h-8 w-8 rounded-lg bg-background ring-1 ring-border/70" />
-                <span className="min-w-0 font-semibold text-foreground [overflow-wrap:anywhere]">{presentation.siteName ?? 'SkillHub'}</span>
+                <span className="min-w-0 font-semibold text-foreground [overflow-wrap:anywhere]">{presentation.siteName ?? 'DSHHub'}</span>
               </div>
               <p className="text-sm text-muted-foreground">{presentationText(presentation, 'footer', 'description', i18n.resolvedLanguage, t)}</p>
             </div>

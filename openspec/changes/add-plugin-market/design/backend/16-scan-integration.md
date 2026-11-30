@@ -62,7 +62,7 @@ RUN set -eux; \
 1. **构建期固定版本与校验和**；运行期绝不 `npx`（供应链 + 可用性；版本策略见本设计 §9.2）。
 2. `npm install -g --ignore-scripts`：安装工具本身不跑 postinstall。
 3. 不在镜像里装 `git`、不带构建工具链；`node` 仅供 CLI 使用。
-4. 保留 `USER app`（非 root），`/tmp/skillhub-scans` 与新增的 `/tmp/skillhub-plugin-scans` 由 `app` 拥有、0700。
+4. 保留 `USER app`（非 root），`/tmp/dshhub-scans` 与新增的 `/tmp/dshhub-plugin-scans` 由 `app` 拥有、0700。
 5. 依赖来源走组织内镜像源 + 校验和；升级 = 改 `ARG` + 发布说明 + 全量重扫对比。
 
 镜像体积/启动影响（写入发布说明）：Node 22 运行时约 +45–55 MB（解压后约 120 MB），镜像总体积预计从 ~220 MB 增至 ~280 MB（以构建实测为准）；启动时延不变（Node 只在请求内 spawn，`uvicorn` 启动路径没有变化）。
@@ -73,11 +73,11 @@ RUN set -eux; \
 |---|---|
 | 非 root | 沿用 `USER app` |
 | 无出网 | 部署侧 NetworkPolicy / compose 网络只连 server；扫描进程不发起任何网络请求。**不做"运行时探测出网再禁用"这种不可靠手段**，靠部署约束 |
-| per-request 0700 临时目录 | `tempfile.mkdtemp(prefix="plugin-scan-", dir=/tmp/skillhub-plugin-scans, mode=0o700)`，`finally` 中 `shutil.rmtree(ignore_errors=True)` |
+| per-request 0700 临时目录 | `tempfile.mkdtemp(prefix="plugin-scan-", dir=/tmp/dshhub-plugin-scans, mode=0o700)`，`finally` 中 `shutil.rmtree(ignore_errors=True)` |
 | 不执行包内脚本 | 只 `tarfile` 解包 + 读文件；不 `npm install`、不 `npm pack`、不 `node` 执行包内代码 |
 | 单次预算 120s | `subprocess.run(..., timeout=120)`；超时 `kill()` 后返回 504 |
 | 服务端 130s 强杀 | 外层 `asyncio.wait_for(130)`；超时记 `scan_crashed` 并不重启容器（与技能侧 `os._exit(124)` 的区别：插件扫描是子进程，可精确 kill） |
-| 并发 1 | 复用 `SKILLHUB_SCANNER_MAX_CONCURRENT_SCANS`，但插件扫描有**独立信号量**，避免与技能扫描互相饿死 |
+| 并发 1 | 复用 `DSHHUB_SCANNER_MAX_CONCURRENT_SCANS`，但插件扫描有**独立信号量**，避免与技能扫描互相饿死 |
 | 排队 30s 返 503 | 独立信号量上做 `asyncio.wait_for(acquire, 30)` 语义；拿不到即 503 + `Retry-After: 30` |
 | 输出脱敏 | 复用 `_redact_supported_tokens` 对 `redLines[].evidence`、`destinations[]`、`errors[]` 递归脱敏；`dir` 字段改写为容器内相对目录名，不暴露宿主机路径 |
 

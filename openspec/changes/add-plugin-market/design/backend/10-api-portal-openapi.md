@@ -681,9 +681,9 @@ paths:
 
 | 判定层 | 规则 |
 |---|---|
-| 全局 | `SKILLHUB_PLUGIN_PUBLISH_ENABLED=false` → 所有空间 `available=false`、`reasonCode=publishDisabled`（运维止血） |
+| 全局 | `DSHHUB_PLUGIN_PUBLISH_ENABLED=false` → 所有空间 `available=false`、`reasonCode=publishDisabled`（运维止血） |
 | 空间 | 空间侧 `pluginSubmitEnabled`（`GET /namespaces/{slug}` 既有响应加只读字段，本设计新增）；个人空间恒 `true` |
-| 团队空间 | `pluginSubmitEnabled` 由 `SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED`（默认 `false`）决定，**P1 审核 + 代发重试同批就绪后打开这一个开关即开放，前端零改动**；为 `false` 时 `reasonCode=reviewNotReady` |
+| 团队空间 | `pluginSubmitEnabled` 由 `DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED`（默认 `false`）决定，**P1 审核 + 代发重试同批就绪后打开这一个开关即开放，前端零改动**；为 `false` 时 `reasonCode=reviewNotReady` |
 | 第三方来源 | zip/folder 在私服匿名只读自检未通过时 `available` 仍为 `true`（提交入口可用），差异在提交页的**来源级**灰态（§9.1），不混进这个开关 |
 
 失败语义分开：`available=false` 是"能力未开放"（置灰 + 原因，**不是 404、不是 403**）；用户绕过前端直接 `POST /submissions` 时后端仍须 403 `plugin.error.uploadSourceDisabled`，并对团队空间返回同一 `reasonCode`。

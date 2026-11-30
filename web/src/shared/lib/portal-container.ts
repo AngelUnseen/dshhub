@@ -1,4 +1,4 @@
-const PORTAL_ROOT_ID = 'skillhub-portals'
+const PORTAL_ROOT_ID = 'dshhub-portals'
 
 /**
  * Shared host for Dialog/Sonner portals so they do not fight React's `#root`

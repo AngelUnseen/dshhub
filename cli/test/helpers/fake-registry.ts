@@ -25,7 +25,7 @@ export function createFakeRegistry(handlers: Record<string, FakeHandler>) {
 /**
  * Controls how a specific endpoint behaves when a failure is injected:
  *   'auth'         => 401 { code: 401, message: 'unauthorized' }
- *   'forbidden'    => 403 with a standard SkillHub error envelope
+ *   'forbidden'    => 403 with a standard DSHHub error envelope
  *   'forbidden_unstructured' => 403 with a non-JSON response body
  *   'not_found'    => 404 { code: 404, message: 'not found' }
  *   'rate_limited' => 429 { code: 429, msg: 'rate limit exceeded' }
@@ -207,7 +207,7 @@ interface FakeRegistryOptions {
  * between bind and fetch — otherwise the client might connect to someone
  * else instead of failing. Any fetch reaches open() and gets terminated,
  * which surfaces as a socket error and maps to
- * CliError('registry unreachable', EXIT.network) in the SkillHub client.
+ * CliError('registry unreachable', EXIT.network) in the DSHHub client.
  */
 async function startNetworkFailureServer(): Promise<{ url: string; stop: () => void }> {
   const listener = Bun.listen<unknown>({

@@ -34,8 +34,8 @@ report_matches() {
 check_tree() {
     local root="$1"
     local violations=0
-    local domain_root="$root/server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain"
-    local auth_root="$root/server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth"
+    local domain_root="$root/server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain"
+    local auth_root="$root/server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth"
     local protected_domain
     local protected_core
     local adapter_root
@@ -44,7 +44,7 @@ check_tree() {
         report_matches \
             "domain-$protected_domain-forbidden-dependency" \
             "$domain_root/$protected_domain" \
-            '^import com\.iflytek\.skillhub\.(auth|controller|compat|infra|repository|service|scim|oauth)\.' \
+            '^import com\.iflytek\.dshhub\.(auth|controller|compat|infra|repository|service|scim|oauth)\.' \
             || violations=$((violations + 1))
         report_matches \
             "domain-$protected_domain-protocol-leak" \
@@ -90,28 +90,28 @@ check_tree() {
 self_test() {
     local fixture_root
     local violation_output
-    fixture_root="$(mktemp -d -t skillhub-identity-architecture.XXXXXX)"
+    fixture_root="$(mktemp -d -t dshhub-identity-architecture.XXXXXX)"
 
     cleanup_fixture() {
-        if [[ -n "${fixture_root:-}" && -d "$fixture_root" && "$fixture_root" == /tmp/skillhub-identity-architecture.* ]]; then
+        if [[ -n "${fixture_root:-}" && -d "$fixture_root" && "$fixture_root" == /tmp/dshhub-identity-architecture.* ]]; then
             rm -rf -- "$fixture_root"
         fi
     }
     trap cleanup_fixture EXIT
 
     mkdir -p \
-        "$fixture_root/server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/organization" \
-        "$fixture_root/server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/identity/core" \
-        "$fixture_root/server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/federation/adapter"
+        "$fixture_root/server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/organization" \
+        "$fixture_root/server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/identity/core" \
+        "$fixture_root/server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/federation/adapter"
 
     printf '%s\n' \
-        'package com.iflytek.skillhub.domain.organization;' \
+        'package com.iflytek.dshhub.domain.organization;' \
         'public record Organization(String id) {}' \
-        > "$fixture_root/server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/organization/Organization.java"
+        > "$fixture_root/server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/organization/Organization.java"
     printf '%s\n' \
-        'package com.iflytek.skillhub.auth.identity.core;' \
+        'package com.iflytek.dshhub.auth.identity.core;' \
         'public final class IdentityDecision {}' \
-        > "$fixture_root/server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/identity/core/IdentityDecision.java"
+        > "$fixture_root/server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/identity/core/IdentityDecision.java"
 
     if ! check_tree "$fixture_root" >/dev/null 2>&1; then
         echo "architecture self-test rejected the approved fixture" >&2
@@ -119,23 +119,23 @@ self_test() {
     fi
 
     printf '%s\n' \
-        'package com.iflytek.skillhub.domain.organization;' \
-        'import com.iflytek.skillhub.auth.identity.IdentityBindingService;' \
+        'package com.iflytek.dshhub.domain.organization;' \
+        'import com.iflytek.dshhub.auth.identity.IdentityBindingService;' \
         'public final class ForbiddenDomainDependency {}' \
-        > "$fixture_root/server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/organization/ForbiddenDomainDependency.java"
+        > "$fixture_root/server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/organization/ForbiddenDomainDependency.java"
     printf '%s\n' \
-        'package com.iflytek.skillhub.auth.identity.core;' \
+        'package com.iflytek.dshhub.auth.identity.core;' \
         'public final class ProviderBranch { String provider = "github"; }' \
-        > "$fixture_root/server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/identity/core/ProviderBranch.java"
+        > "$fixture_root/server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/identity/core/ProviderBranch.java"
     printf '%s\n' \
-        'package com.iflytek.skillhub.auth.federation.adapter;' \
-        'import com.iflytek.skillhub.domain.user.UserAccountRepository;' \
+        'package com.iflytek.dshhub.auth.federation.adapter;' \
+        'import com.iflytek.dshhub.domain.user.UserAccountRepository;' \
         'public final class DirectStateWrite { void load() throws Exception { Class.forName("evil.Plugin"); } }' \
-        > "$fixture_root/server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/federation/adapter/DirectStateWrite.java"
+        > "$fixture_root/server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/federation/adapter/DirectStateWrite.java"
     printf '%s\n' \
-        'package com.iflytek.skillhub.domain.organization;' \
+        'package com.iflytek.dshhub.domain.organization;' \
         'public final class ScimWirePayload { String protocol = "SCIM"; }' \
-        > "$fixture_root/server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/organization/ScimWirePayload.java"
+        > "$fixture_root/server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/organization/ScimWirePayload.java"
 
     if violation_output="$(check_tree "$fixture_root" 2>&1)"; then
         echo "architecture self-test accepted intentional violations" >&2

@@ -48,7 +48,7 @@ pnpm -C web test src/app/analytics-manifest.test.ts src/features/analytics
 | skill.publish.request | Publish/update/resubmit attempt, not avatar-only save. |
 | skill.publish.confirm | Explicit publish warning continuation, not every dialog. |
 
-Installation-method tabs distinguish SkillHub and ClawHub without changing the
+Installation-method tabs distinguish DSHHub and ClawHub without changing the
 original command-copy meaning. Visibility choices and business modes use static
 categories, not data fetched from the selected object.
 
@@ -89,9 +89,9 @@ policies; never derive them from full URLs/query strings.
 
 ## Single product source and interfaces
 
-The sole helper is `web/src/features/analytics/skillhub-intents.mjs`:
+The sole helper is `web/src/features/analytics/dshhub-intents.mjs`:
 
-- `observeSkillhubIntents({ root, rules, onIntent }) -> stop`.
+- `observeDshhubIntents({ root, rules, onIntent }) -> stop`.
 - Frozen `DEFAULT_RULES` has the original twelve rules listed in the guide.
 - `resolveRules(rules) -> { active, skipped: [{ id, reason }] }` is pure. Invalid
   containers produce id:null and no active rules. Unknown IDs are not rejected
@@ -115,29 +115,29 @@ adapters. Factory cancellation prevents late imports from creating an SDK after
 stop. Adapter exposes `send(intent) -> Promise<void>` (never rejects) and stop().
 The loader runs separately after the first React DOM commit, never blocking mount.
 Disabled, absent, invalid or denied configuration does not import the controller.
-Public `window.skillhubAnalytics.start()` explicitly grants current-page consent;
+Public `window.dshhubAnalytics.start()` explicitly grants current-page consent;
 stop() immediately disables observation. Enabled=false cannot be overridden by
 start. Deployment changes require recreating Web (`docker compose restart` does not
 re-read the env file); old tabs do not update.
 
 ## Configuration and proxy
 
-`SKILLHUB_WEB_ANALYTICS_CONFIG` is JSON with enabled (boolean/default false),
+`DSHHUB_WEB_ANALYTICS_CONFIG` is JSON with enabled (boolean/default false),
 adapter (static registry name), consent (denied/granted/default denied), rules
 (optional finite rule map), adapterConfig (adapter-owned public object). Umami
 accepts only websiteId UUID. DataFinder accepts only appId (integer 1..2147483647)
-and optional product (`^[a-z][a-z0-9_]{0,31}$`, default skillhub). No App Key or other
+and optional product (`^[a-z][a-z0-9_]{0,31}$`, default dshhub). No App Key or other
 adapter fields are accepted. Invalid configuration disables only analytics with
 field-only diagnostics, never raw values. Rule resolution keeps its skip behavior.
 The startup parser limits JSON to 64 KiB/32 levels and rejects duplicate keys.
 
-`SKILLHUB_WEB_ANALYTICS_UPSTREAM` is a deploy-only HTTP(S) origin: no credentials,
+`DSHHUB_WEB_ANALYTICS_UPSTREAM` is a deploy-only HTTP(S) origin: no credentials,
 path, query, fragment, whitespace or injection characters. It is never put in
 browser configuration. Existing BusyBox tools validate deployment control fields;
 base64 transports JSON safely as data into the existing no-store runtime-config.js.
 No jq, Node runtime, extra package, CSP relaxation or HTML injection is required.
 
-The reserved same-origin prefix is `/_skillhub-analytics/`. BASE_PATH is applied in
+The reserved same-origin prefix is `/_dshhub-analytics/`. BASE_PATH is applied in
 the browser; existing Nginx rewrite strips it once. Enabled configurations generate
 exact script.js and api/send routes for Umami, or one POST-only list route for
 DataFinder, with method restrictions; all other paths are
@@ -194,10 +194,10 @@ query or hash. Unmatched routes use other. Analytics does not eagerly import the
 
 DataFinder's user_unique_id and web_id share an anonymous random UUID v4 (crypto.randomUUID,
 or crypto.getRandomValues where randomUUID is unavailable, e.g. plain-HTTP origins) stored
-under localStorage key `skillhub.analytics.datafinder.browser-id`. Invalid stored
+under localStorage key `dshhub.analytics.datafinder.browser-id`. Invalid stored
 values are replaced. Unavailable storage falls back to one in-memory ID for the
 page, including stop/start. This enables per-browser UV and is not linked to the
-SkillHub account. Deployers must decide whether this persistent identifier is
+DSHHub account. Deployers must decide whether this persistent identifier is
 acceptable. Disabled/denied collection does not run this code or access the key.
 Only the identifier persists, never events. Clearing the key rotates a stored ID.
 IP/User-Agent/Origin remain transport metadata; the proxy preserves browser UA.

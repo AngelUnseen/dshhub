@@ -22,33 +22,33 @@ cmp "$first/artifacts.json" "$second/artifacts.json"
 # one reviewed instruction body. The web copy exists only because its Docker
 # build context is intentionally limited to web/.
 cmp \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" \
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/SKILL.md" \
   "$REPO_ROOT/web/src/docs/skill.md.template"
-test -f "$REPO_ROOT/builtin-skills/skills/skillhub-cli/references/cli-operations.md"
+test -f "$REPO_ROOT/builtin-skills/skills/dshhub-cli/references/cli-operations.md"
 grep -F 'npm install --global @astron-team/skillhub' \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" >/dev/null
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/SKILL.md" >/dev/null
 grep -F 'version: 2.0.2' \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" >/dev/null
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/SKILL.md" >/dev/null
 grep -F 'separately confirms removal of that exact identified launcher' \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" >/dev/null
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/SKILL.md" >/dev/null
 grep -F 'Never unlink an executable directly' \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" >/dev/null
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/SKILL.md" >/dev/null
 grep -F 'do not run the global installation or update yet' \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" >/dev/null
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/SKILL.md" >/dev/null
 grep -F 'installed but not yet loaded' \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" >/dev/null
-grep -F 'skillhub sync pull --namespace team-a' \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/references/cli-operations.md" >/dev/null
-grep -F 'skillhub publish ./my-skill' \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/references/cli-operations.md" >/dev/null
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/SKILL.md" >/dev/null
+grep -F 'dshhub sync pull --namespace team-a' \
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/references/cli-operations.md" >/dev/null
+grep -F 'dshhub publish ./my-skill' \
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/references/cli-operations.md" >/dev/null
 grep -F '`--dry-run` sends the package bytes to the selected registry' \
-  "$REPO_ROOT/builtin-skills/skills/skillhub-cli/references/cli-operations.md" >/dev/null
+  "$REPO_ROOT/builtin-skills/skills/dshhub-cli/references/cli-operations.md" >/dev/null
 
 # Keep the launcher takeover decision executable as a contract instead of only
 # checking for isolated safety phrases. A connect request has three disjoint
 # states; the non-first-party state must identify provenance and obtain a
 # separate confirmation before the first permitted write.
-python3 - "$REPO_ROOT/builtin-skills/skills/skillhub-cli/SKILL.md" <<'PY'
+python3 - "$REPO_ROOT/builtin-skills/skills/dshhub-cli/SKILL.md" <<'PY'
 import sys
 from pathlib import Path
 
@@ -68,10 +68,10 @@ for forbidden in ("npm install --global", "supported uninstall command", "unlink
     assert forbidden not in inspection, forbidden
 assert "resolved package metadata proves" in guide[verified:foreign]
 assert "installing package is `@astron-team/skillhub`" in guide[verified:foreign]
-assert "even when it prints `SkillHub CLI <version>`" in guide[foreign:confirm]
+assert "even when it prints `DSHHub CLI <version>`" in guide[foreign:confirm]
 
-authorization = guide[guide.index("An explicit request to connect SkillHub authorizes"):]
-assert "does not authorize removing another `skillhub` launcher" in authorization
+authorization = guide[guide.index("An explicit request to connect DSHHub authorizes"):]
+assert "does not authorize removing another `dshhub` launcher" in authorization
 assert "Launcher removal requires the separate, exact confirmation" in authorization
 assert "If the owner or package source cannot be proven, stop" in guide
 PY
@@ -98,7 +98,7 @@ for forbidden in ("curl ", "wget ", "find ", "envsubst"):
     assert forbidden not in guide_setup, forbidden
 PY
 
-runtime_manifest="$REPO_ROOT/server/skillhub-app/src/main/resources/builtin-skills/manifest.json"
+runtime_manifest="$REPO_ROOT/server/dshhub-app/src/main/resources/builtin-skills/manifest.json"
 python3 - "$first/artifacts.json" "$runtime_manifest" <<'PY'
 import json
 import sys
@@ -116,7 +116,7 @@ for item in runtime_items:
 artifacts_by_coordinate = {
     (item["slug"], item["version"]): item for item in artifacts
 }
-legacy_coordinates = {("skillhub-hello", "1.0.0"), ("agentguard", "1.1")}
+legacy_coordinates = {("dshhub-hello", "1.0.0"), ("agentguard", "1.1")}
 runtime_coordinates = set(runtime_by_coordinate)
 assert legacy_coordinates <= runtime_coordinates
 packaged_runtime_coordinates = runtime_coordinates - legacy_coordinates

@@ -61,13 +61,13 @@ describe('resolveLoopbackRedirectUri', () => {
 
 describe('resolveCliRegistryUrl', () => {
   it('uses the configured public base URL for the CLI registry', () => {
-    expect(resolveCliRegistryUrl('https://example.com/skillhub', 'https://example.com', '/skillhub/'))
-      .toBe('https://example.com/skillhub')
+    expect(resolveCliRegistryUrl('https://example.com/dshhub', 'https://example.com', '/dshhub/'))
+      .toBe('https://example.com/dshhub')
   })
 
   it('falls back to the browser origin plus the Vite base path', () => {
-    expect(resolveCliRegistryUrl('', 'https://example.com', '/skillhub/'))
-      .toBe('https://example.com/skillhub')
+    expect(resolveCliRegistryUrl('', 'https://example.com', '/dshhub/'))
+      .toBe('https://example.com/dshhub')
   })
 })
 

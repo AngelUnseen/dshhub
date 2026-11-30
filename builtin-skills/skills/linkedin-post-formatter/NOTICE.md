@@ -8,7 +8,7 @@
 - Adapted version: `1.0.0`
 - License: MIT; see `LICENSE.txt`
 
-SkillHub contributors adapted the metadata and workflow, made all external publishing actions
+DSHHub contributors adapted the metadata and workflow, made all external publishing actions
 explicitly out of scope, added factual-fidelity and prompt-injection boundaries, removed fixed and
 potentially stale claims about post length, truncation, hashtags, links, and ranking behavior, and
 made plain text the default because mathematical alphanumeric styling can reduce accessibility.

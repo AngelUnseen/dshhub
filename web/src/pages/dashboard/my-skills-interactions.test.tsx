@@ -9,7 +9,7 @@ const retryVersions = vi.fn()
 const retryCompare = vi.fn()
 const useVersions = vi.fn()
 const useCompare = vi.fn()
-vi.hoisted(() => { vi.stubEnv('BASE_URL', '/skillhub/') })
+vi.hoisted(() => { vi.stubEnv('BASE_URL', '/dshhub/') })
 let skill: ReturnType<typeof makeSkill> & { ownerPreviewVersion?: { id: number; version: string; status: string } } = makeSkill()
 let showEmpty = false
 let superAdmin = false
@@ -246,7 +246,7 @@ describe('My Skills interactions with real menu and dialog', () => {
     render(<MySkillsPage />)
     const link = screen.getByRole('link', { name: 'Demo' })
     const href = new URL(link.getAttribute('href') ?? '', 'https://example.test')
-    expect(href.pathname).toBe('/skillhub/space/team/demo')
+    expect(href.pathname).toBe('/dshhub/space/team/demo')
     expect(href.searchParams.get('returnTo')).toBe('/dashboard/skills?filter=PUBLISHED&q=a+skill&namespace=team&page=2')
     expect(href.searchParams.get('version')).toBe('1.2.0')
     // Prevent jsdom's unsupported browser navigation after checking the native href.

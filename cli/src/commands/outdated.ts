@@ -50,7 +50,7 @@ export function renderOutdatedReport(report: OutdatedReport, json: boolean): str
   return [
     `Outdated: ${report.outdated} with newer versions, ${report.unknown} unknown, ${report.failed} failed, ${report.checked} checked`,
     ...report.items.map(renderItem),
-    'Run "skillhub upgrade <coordinate> --check" to review an upgrade; nothing was changed.'
+    'Run "dshhub upgrade <coordinate> --check" to review an upgrade; nothing was changed.'
   ].join('\n')
 }
 

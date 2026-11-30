@@ -12,7 +12,7 @@ import { captureInvitationFragment } from '@/shared/lib/namespace-invitation'
 import { validateReviewSearch } from '@/features/review/review-route-search'
 
 /**
- * Central route registry for the SkillHub web app.
+ * Central route registry for the DSHHub web app.
  *
  * This file keeps route declarations, auth redirects, role-based wrappers, and search-param
  * normalization in one place so route behavior remains explicit.

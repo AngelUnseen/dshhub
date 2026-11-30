@@ -15,11 +15,11 @@
 ### Task 1: Add Spring Boot DevTools to backend
 
 **Files:**
-- Modify: `server/skillhub-app/pom.xml`
+- Modify: `server/dshhub-app/pom.xml`
 
 - [ ] **Step 1: Add DevTools dependency**
 
-In `server/skillhub-app/pom.xml`, add inside `<dependencies>` before the test dependencies:
+In `server/dshhub-app/pom.xml`, add inside `<dependencies>` before the test dependencies:
 
 ```xml
 <dependency>
@@ -32,7 +32,7 @@ In `server/skillhub-app/pom.xml`, add inside `<dependencies>` before the test de
 
 - [ ] **Step 2: Verify DevTools is excluded from production build**
 
-DevTools is automatically excluded when running as a fully packaged JAR (the `optional` flag ensures it's not transitively included). The existing `spring-boot-maven-plugin` configuration in `server/skillhub-app/pom.xml` has no `<configuration>` block, so the default behavior (exclude DevTools from production) applies. No changes needed.
+DevTools is automatically excluded when running as a fully packaged JAR (the `optional` flag ensures it's not transitively included). The existing `spring-boot-maven-plugin` configuration in `server/dshhub-app/pom.xml` has no `<configuration>` block, so the default behavior (exclude DevTools from production) applies. No changes needed.
 
 - [ ] **Step 3: Verify local profile still works**
 
@@ -64,7 +64,7 @@ Expected: Application restarts in 3-8 seconds (vs 30-60 seconds for a cold start
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/pom.xml
+git add server/dshhub-app/pom.xml
 git commit -m "feat(dev): add Spring Boot DevTools for fast restart in local dev"
 ```
 
@@ -149,7 +149,7 @@ git commit -m "feat(dev): add dev-status and dev-logs make targets"
 - Create: `docker-compose.staging.yml`
 
 The staging compose file uses:
-- Backend: locally-built Docker image (`skillhub-server:staging`)
+- Backend: locally-built Docker image (`dshhub-server:staging`)
 - Frontend: locally-built static files (`web/dist/`) mounted into an Nginx container using the existing `nginx.conf.template`
 - Dependencies: same Postgres/Redis/MinIO as dev (reuses `docker-compose.yml` via `--file` flag)
 
@@ -168,35 +168,35 @@ The staging compose file uses:
 
 services:
   server:
-    image: skillhub-server:staging
+    image: dshhub-server:staging
     ports:
       - "8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: docker
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillhub
-      SPRING_DATASOURCE_USERNAME: skillhub
-      SPRING_DATASOURCE_PASSWORD: skillhub_dev
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dshhub
+      SPRING_DATASOURCE_USERNAME: dshhub
+      SPRING_DATASOURCE_PASSWORD: dshhub_dev
       REDIS_HOST: redis
       REDIS_PORT: 6379
       SESSION_COOKIE_SECURE: "false"
-      SKILLHUB_PUBLIC_BASE_URL: "http://localhost"
+      DSHHUB_PUBLIC_BASE_URL: "http://localhost"
       DEVICE_AUTH_VERIFICATION_URI: "http://localhost/api/device/activate"
-      SKILLHUB_STORAGE_PROVIDER: s3
-      STORAGE_BASE_PATH: /var/lib/skillhub/storage
-      SKILLHUB_STORAGE_S3_ENDPOINT: http://minio:9000
-      SKILLHUB_STORAGE_S3_PUBLIC_ENDPOINT: http://localhost:9000
-      SKILLHUB_STORAGE_S3_BUCKET: skillhub
-      SKILLHUB_STORAGE_S3_ACCESS_KEY: minioadmin
-      SKILLHUB_STORAGE_S3_SECRET_KEY: minioadmin
-      SKILLHUB_STORAGE_S3_REGION: us-east-1
-      SKILLHUB_STORAGE_S3_FORCE_PATH_STYLE: "true"
-      SKILLHUB_STORAGE_S3_AUTO_CREATE_BUCKET: "true"
+      DSHHUB_STORAGE_PROVIDER: s3
+      STORAGE_BASE_PATH: /var/lib/dshhub/storage
+      DSHHUB_STORAGE_S3_ENDPOINT: http://minio:9000
+      DSHHUB_STORAGE_S3_PUBLIC_ENDPOINT: http://localhost:9000
+      DSHHUB_STORAGE_S3_BUCKET: dshhub
+      DSHHUB_STORAGE_S3_ACCESS_KEY: minioadmin
+      DSHHUB_STORAGE_S3_SECRET_KEY: minioadmin
+      DSHHUB_STORAGE_S3_REGION: us-east-1
+      DSHHUB_STORAGE_S3_FORCE_PATH_STYLE: "true"
+      DSHHUB_STORAGE_S3_AUTO_CREATE_BUCKET: "true"
       BOOTSTRAP_ADMIN_ENABLED: "true"
       BOOTSTRAP_ADMIN_USER_ID: staging-admin
       BOOTSTRAP_ADMIN_USERNAME: admin
       BOOTSTRAP_ADMIN_PASSWORD: "Admin@staging2026"
       BOOTSTRAP_ADMIN_DISPLAY_NAME: Admin
-      BOOTSTRAP_ADMIN_EMAIL: admin@skillhub.local
+      BOOTSTRAP_ADMIN_EMAIL: admin@dshhub.local
       OAUTH2_GITHUB_CLIENT_ID: local-placeholder
       OAUTH2_GITHUB_CLIENT_SECRET: local-placeholder
     depends_on:
@@ -219,9 +219,9 @@ services:
       - ./web/dist:/usr/share/nginx/html:ro
       - ./web/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
     environment:
-      SKILLHUB_API_UPSTREAM: http://server:8080
-      SKILLHUB_WEB_API_BASE_URL: ""
-      SKILLHUB_PUBLIC_BASE_URL: ""
+      DSHHUB_API_UPSTREAM: http://server:8080
+      DSHHUB_WEB_API_BASE_URL: ""
+      DSHHUB_PUBLIC_BASE_URL: ""
     depends_on:
       server:
         condition: service_healthy
@@ -235,7 +235,7 @@ services:
 
 - [ ] **Step 2: Verify nginx.conf.template is compatible with nginx:alpine**
 
-The existing `web/nginx.conf.template` uses `${SKILLHUB_API_UPSTREAM}` variable substitution. The official `nginx:alpine` image supports this via `envsubst` when templates are placed in `/etc/nginx/templates/` — files are processed at container startup. This is already the correct path in the compose file above.
+The existing `web/nginx.conf.template` uses `${DSHHUB_API_UPSTREAM}` variable substitution. The official `nginx:alpine` image supports this via `envsubst` when templates are placed in `/etc/nginx/templates/` — files are processed at container startup. This is already the correct path in the compose file above.
 
 No changes needed to `nginx.conf.template`.
 
@@ -265,7 +265,7 @@ The `make staging` command will:
 7. Print pass/fail summary
 8. On failure: print logs and exit non-zero
 
-**Note on Docker Compose project name:** Both `docker compose` invocations (step 3 and step 4) run from the same directory and use the same project name (default: directory name `skillhub`), so they share the same network and the `server` container can reach `postgres`/`redis`/`minio` by hostname.
+**Note on Docker Compose project name:** Both `docker compose` invocations (step 3 and step 4) run from the same directory and use the same project name (default: directory name `dshhub`), so they share the same network and the `server` container can reach `postgres`/`redis`/`minio` by hostname.
 
 - [ ] **Step 1: Add staging variables at top of Makefile**
 
@@ -274,7 +274,7 @@ After the existing `DEV_API_URL` line (line 9), add:
 ```makefile
 STAGING_API_URL := http://localhost:8080
 STAGING_WEB_URL := http://localhost
-STAGING_SERVER_IMAGE := skillhub-server:staging
+STAGING_SERVER_IMAGE := dshhub-server:staging
 ```
 
 - [ ] **Step 1.5: Verify prerequisites**
@@ -293,7 +293,7 @@ Also verify the backend Docker build context structure:
 ls server/
 ```
 
-Expected output should include: `pom.xml`, `mvnw`, `.mvn/`, `skillhub-app/`, `skillhub-domain/`, `skillhub-auth/`, `skillhub-search/`, `skillhub-infra/`, `skillhub-storage/`, and `Dockerfile`. These are all required by `server/Dockerfile`.
+Expected output should include: `pom.xml`, `mvnw`, `.mvn/`, `dshhub-app/`, `dshhub-domain/`, `dshhub-auth/`, `dshhub-search/`, `dshhub-infra/`, `dshhub-storage/`, and `Dockerfile`. These are all required by `server/Dockerfile`.
 
 - [ ] **Step 2: Add staging targets to .PHONY line**
 
@@ -452,7 +452,7 @@ Create the file `docs/dev-workflow.md` with the following content. The inner cod
 ~~~markdown
 # Development Workflow
 
-This document describes the recommended workflow for developing SkillHub locally.
+This document describes the recommended workflow for developing DSHHub locally.
 
 ## Prerequisites
 

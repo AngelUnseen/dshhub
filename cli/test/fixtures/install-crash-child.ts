@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { zipSync } from 'fflate'
-import { SkillHubClient } from '../../src/clients/skillhub-client'
+import { DSHHubClient } from '../../src/clients/dshhub-client'
 import { OperationStore, operationRequestDigest } from '../../src/integrations/operation-store'
 import { createInstallTransactionObserver } from '../../src/integrations/transaction-journal'
 import { installSkill } from '../../src/services/install-service'
@@ -15,7 +15,7 @@ const identity = { registry: 'https://registry.example', namespace: 'team', slug
 const oldContent = '# Old recovery fixture'
 const newContent = '# New recovery fixture'
 const fingerprint = (content: string) => 'sha256:' + createHash('sha256').update('SKILL.md:' + createHash('sha256').update(content).digest('hex') + '\n').digest('hex')
-class LocalClient extends SkillHubClient {
+class LocalClient extends DSHHubClient {
   constructor(readonly content: string) { super(identity.registry) }
   async download(): Promise<Response> {
     return new Response(new Uint8Array(zipSync({ 'SKILL.md': new TextEncoder().encode(this.content) })).buffer)
@@ -30,7 +30,7 @@ const trustedTargetPaths = targets.map(target => join(target.rootDir, 'writer'))
 const accepted = (await operations.accept({ ownerId: 'session', hostInstanceId: operations.hostInstanceId, mode: 'new',
   requestKey: randomUUID(), requestDigest: operationRequestDigest({ version: '2.0.0' }) }, async () => ({
   kind: firstInstall ? 'install' : 'upgrade', namespace: 'team', slug: 'writer', version: '2.0.0', targetLabel: 'Both', targetPaths: trustedTargetPaths,
-  context: { sourceIdentity: identity.registry, sourceLabel: 'SkillHub', sourceRevision: randomUUID(), hostLabel: 'Host', initiatedFrom: 'plaza' }
+  context: { sourceIdentity: identity.registry, sourceLabel: 'DSHHub', sourceRevision: randomUUID(), hostLabel: 'Host', initiatedFrom: 'plaza' }
 })))!
 await operations.update(accepted.operationId, accepted.ownerId, accepted.revision, { ...accepted.operation.status, phase: 'staging' })
 await writeFile(join(root, 'fixture.json'), JSON.stringify({ operationId: accepted.operationId, ownerId: accepted.ownerId,

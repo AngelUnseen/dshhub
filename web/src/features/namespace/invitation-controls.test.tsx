@@ -114,7 +114,7 @@ describe('InvitationControls', () => {
   })
 
   const token = 'a'.repeat(43)
-  const storageKey = 'skillhub.namespace.issued-invitation:owner:team'
+  const storageKey = 'dshhub.namespace.issued-invitation:owner:team'
   const validPreview = { namespaceSlug: 'team', expiresAt: '2999-01-01T00:00:00Z', outcome: 'ALREADY_MEMBER' }
 
   function mount(client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {

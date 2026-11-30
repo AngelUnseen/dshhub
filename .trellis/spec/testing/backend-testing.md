@@ -29,11 +29,11 @@
 ## 执行与已知经验
 
 使用 `make test-backend-app`（含 `-am`）或 `make test-backend`。
-只运行 `./mvnw -pl skillhub-app clean test` 可能使用本地 Maven 仓库的旧兄弟模块产物，
+只运行 `./mvnw -pl dshhub-app clean test` 可能使用本地 Maven 仓库的旧兄弟模块产物，
 产生误导性的符号/签名错误。出现这类错误先核对 reactor 范围，不直接修改正确的业务签名。
 过滤单个测试时同样考虑依赖模块及无匹配测试的处理，运行前核对当前 Maven 配置。
 
-来源： [Makefile](../../../Makefile)、[测试依赖](../../../server/skillhub-app/pom.xml)、
-[PostgreSQL 邀请并发用例](../../../server/skillhub-app/src/test/java/com/iflytek/skillhub/repository/NamespaceInvitationPostgresTest.java)、
-[迁移静态护栏](../../../server/skillhub-app/src/test/java/com/iflytek/skillhub/db/FlywayMigrationGuardrailTest.java)。
+来源： [Makefile](../../../Makefile)、[测试依赖](../../../server/dshhub-app/pom.xml)、
+[PostgreSQL 邀请并发用例](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/repository/NamespaceInvitationPostgresTest.java)、
+[迁移静态护栏](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/db/FlywayMigrationGuardrailTest.java)。
 前者可参考真实连接和并发接受邀请的组织方式；后者不替代数据库迁移运行。

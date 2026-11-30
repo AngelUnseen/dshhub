@@ -37,7 +37,7 @@
 | 4 | `review_task` 既有查询与索引 | 新增的部分唯一索引只作用于 `subject_type='PLUGIN_VERSION'`，既有类型的审核列表分页结果不变 |
 | 5 | 迁移守卫 | 空库 `V1 → V10001` 全量执行成功；`FlywayMigrationGuardrailTest` 现有断言全绿（低段仍连续、高位段无重复） |
 | 6 | 首页/导航 | 新增"插件"入口不改变既有"技能"入口的高亮与排序；未登录用户看不到插件提交入口 |
-| 7 | Git 来源默认传输与安全断言 | `SKILLHUB_PLUGIN_GIT_TRANSPORT` **缺省即 `ssh`**，装配 `SshKeyGitResolver`；配成 `https` 时**启动失败并提示"本期未实现"**（不是静默回退）；缺 `known_hosts`/`HOST_KEY_PINS` 之一、缺私钥文件、或两者 host pin 都配了但冲突时**启动失败**——不提供等价于 `StrictHostKeyChecking=no` 的跳过开关 |
+| 7 | Git 来源默认传输与安全断言 | `DSHHUB_PLUGIN_GIT_TRANSPORT` **缺省即 `ssh`**，装配 `SshKeyGitResolver`；配成 `https` 时**启动失败并提示"本期未实现"**（不是静默回退）；缺 `known_hosts`/`HOST_KEY_PINS` 之一、缺私钥文件、或两者 host pin 都配了但冲突时**启动失败**——不提供等价于 `StrictHostKeyChecking=no` 的跳过开关 |
 | 8 | Git 提交表单无子目录入口 + API 传 `path` 必须 400 | 前端断言：Git 提交表单**只有仓库地址一个输入框**，不存在子目录/ref/tag/commit/凭据输入；后端断言：直连 `POST /api/v1/plugins/submissions` 在 git 来源的 `sourcePayload` 夹带 `path`（或 ref/tag/commit/凭据）字段 → **400 `gitFieldNotSupported`** + 固定文案「本期不支持子目录，请将插件包置于仓库根目录」（防止前端绕过） |
 | 9 | npm 提交表单无版本输入框 + API 传 `version` 必须 400 + 冻结版本全流程不重解析 + 上游发新版不改动已上架版本 | ①前端断言：npm 提交表单**只有包名一个输入框**（可 scoped），DOM 中不存在任何版本输入元素、不存在 i18n 键 `plugin.submit.source.npm.version`/`.versionPlaceholder`；②后端断言：直连 `POST /api/v1/plugins/submissions` 在 npm 来源夹带 `version`（或 ref/tag/凭据）→ **400 `versionFieldNotSupported`**，且 `resolveMetadata` 的用户路径调用参数恒为 null（用 spy/mock 断言传给 `resolveMetadata` 的第二参为 null，或只调用 `resolveLatest`）；③冻结复用断言：mock registry 在提交后把 latest 从 1.0.0 推到 1.0.1，跑完整条 materialize→scan→审核→publish→索引链路，断言全程只用 1.0.0、`source_payload.resolvedVersion=1.0.0`、`resolvedAt` 为提交时刻，scanner 与 publish 收到的 version 都是 1.0.0，§8.4 第 15 条 sha512 断言通过；④不可变断言：上游发版后已上架版本（LISTED 的 `name@1.0.0`）记录、索引条目与 tarball 均不变；同包重复提交因 latest 已前移解析出 1.0.1 才是新版本，若 latest 未变则撞 409 `versionExists` 且文案为 npm 专属 |
 
@@ -111,28 +111,28 @@
 
 | 文件 | 变更类型 | 说明 |
 |---|---|---|
-| `server/skillhub-domain/.../domain/review/ReviewSubjectType.java` | 加枚举值 | `PLUGIN_VERSION` |
-| `server/skillhub-domain/.../domain/review/ReviewService.java` | 加显式分流 | 入口对 `PLUGIN_VERSION` 抛 `DomainBadRequestException("review.unsupported_subject")`，把决策引到 `PluginReviewDecisionService` |
-| `server/skillhub-domain/.../domain/review/ReviewTask.java` | 加工厂方法 | `forPluginVersion(pluginVersionId, pluginId, namespaceId, version, submittedBy)` |
-| `server/skillhub-app/.../repository/JpaGovernanceQueryRepository.java` | 加分支 | `subject_type` 映射需认识 `PLUGIN_VERSION`；筛选参数透传 |
-| `server/skillhub-app/.../service/ReviewPortalAppService.java` | 加分支 | `ReviewSubjectType.valueOf(...)` 已按字符串转枚举，新增值天然可用；仅需确认审核页展示字段对插件主题有值 |
-| `server/skillhub-app/src/main/resources/application.yml` | 加配置块 | `skillhub.plugin.*`（见 §11.1） |
+| `server/dshhub-domain/.../domain/review/ReviewSubjectType.java` | 加枚举值 | `PLUGIN_VERSION` |
+| `server/dshhub-domain/.../domain/review/ReviewService.java` | 加显式分流 | 入口对 `PLUGIN_VERSION` 抛 `DomainBadRequestException("review.unsupported_subject")`，把决策引到 `PluginReviewDecisionService` |
+| `server/dshhub-domain/.../domain/review/ReviewTask.java` | 加工厂方法 | `forPluginVersion(pluginVersionId, pluginId, namespaceId, version, submittedBy)` |
+| `server/dshhub-app/.../repository/JpaGovernanceQueryRepository.java` | 加分支 | `subject_type` 映射需认识 `PLUGIN_VERSION`；筛选参数透传 |
+| `server/dshhub-app/.../service/ReviewPortalAppService.java` | 加分支 | `ReviewSubjectType.valueOf(...)` 已按字符串转枚举，新增值天然可用；仅需确认审核页展示字段对插件主题有值 |
+| `server/dshhub-app/src/main/resources/application.yml` | 加配置块 | `dshhub.plugin.*`（见 §11.1） |
 | `web/nginx.conf.template` | 加 location | `^~ /dsh/`（见 §11.2） |
 | `web/src/app/router.tsx` | 加 5 条路由 | 见 §10.1；**不动** `dashboardPublishRoute.validateSearch` 的 6 个参数（§10.1 回归红线） |
 | `web/src/features/plugin/confirm-submit-dialog.tsx` | 新增 | `ConfirmSubmitDialog`：两步提交第二步确认弹窗，与技能发布页 `publish.tsx` 同款五行（显示名称 / `@namespace/name@version` / 可见性与表单联动 / 简介 / 末行审核说明文案复用 `publish.reviewNotice.description`）；「返回编辑」outline +「确认发布」primary；**只有确认发布发 POST**（PRD §6.3 v2.19 ⑨、§16 S25） |
 | `web/src/features/plugin/submit-back-button.tsx` | 新增 | 页头 ghost + ArrowLeft 返回按钮；**固定返回「我的插件」`/dashboard/plugins`，不读 `returnTo`、不依赖浏览器后退、不按来源改目标**（PRD §6.1 v2.20 ③；v2.19 的 normalizeSkillDetailReturnTo 口径作废；真实发布页是否覆盖 header 决定见 §14.2 Q13，产品意图不写成已实现） |
 | `web/src/features/report/report-text.ts` | 复用不改 | 举报理由码文案与插件侧共用（`misleading/malicious/license/spam/other`） |
 | `web/src/features/plugin/review-files.tsx` | 新增（**薄层**） | `PluginFileBrowser`：数据接入 + 布局 + 安全约束。树/高亮/类型判定**复用** `features/skill/{file-tree*,code-renderer.tsx,file-type-utils.ts}`，不重写；**禁 `innerHTML` / `dangerouslySetInnerHTML` / `iframe` / `object` / `embed`**（§10.2、§16 S4） |
-| `server/skillhub-app/.../controller/PluginSubmissionFileController.java` | 新增 | 三个只读端点。响应头三件套（`text/plain; charset=utf-8` / `nosniff` / `CSP default-src 'none'; sandbox` / `no-store`）在控制器上写死，不依赖全局默认——全局一处改动就能把它们抹掉（§7.2、§16 S1–S3） |
-| `server/skillhub-infra/.../plugin/PluginTarballArchiveReader.java` | 新增 | `PluginArchiveReaderPort` 实现：tgz **顺序遍历**（无随机访问）+ 六项上限 + 二进制判定 + 流式读取（不整包进内存）（§7.6.2/§7.6.3） |
+| `server/dshhub-app/.../controller/PluginSubmissionFileController.java` | 新增 | 三个只读端点。响应头三件套（`text/plain; charset=utf-8` / `nosniff` / `CSP default-src 'none'; sandbox` / `no-store`）在控制器上写死，不依赖全局默认——全局一处改动就能把它们抹掉（§7.2、§16 S1–S3） |
+| `server/dshhub-infra/.../plugin/PluginTarballArchiveReader.java` | 新增 | `PluginArchiveReaderPort` 实现：tgz **顺序遍历**（无随机访问）+ 六项上限 + 二进制判定 + 流式读取（不整包进内存）（§7.6.2/§7.6.3） |
 | `web/src/app/layout.tsx` | 改 navItems | 移除 `publish`，新增 `plugins`；页脚保留发布链接 |
 | `web/src/pages/search.tsx` | 改页头 | 补「我的技能」+「发布技能」按钮组，与插件市场同构 |
 | `web/src/pages/dashboard.tsx` | 改侧栏与概览卡 | 「技能与数据」组插入「我的插件」；概览卡新增一张 |
 | `web/src/features/namespace/namespace-management-nav.tsx` | 加 tab | `plugins`（`active` 类型扩展） |
 | `web/src/i18n/locales/{zh,en,ko,ru}.json` | 加键 | 见 §10.5 |
 | `web/src/api/generated/**` | 重生成 | `make generate-api`，不手改 |
-| `scanner/skillhub_scanner_app.py` | 加路由 | `/scan-plugin-upload`（独立解包 + spawn + 独立信号量） |
+| `scanner/dshhub_scanner_app.py` | 加路由 | `/scan-plugin-upload`（独立解包 + spawn + 独立信号量） |
 | `scanner/Dockerfile` | 加运行时 | Node 22 + 锁定 `dsh-trust-check` |
 | `docker-compose.yml` / `compose.release.yml` / `deploy/k8s/**` | 加配置 | 见 §11.3 |
-| `server/skillhub-infra/pom.xml` | 加依赖 | `commons-compress`、`org.eclipse.jgit`、**`org.eclipse.jgit.ssh.apache`（v1 必需，MINA sshd，版本锁死）**；均仅进 infra |
+| `server/dshhub-infra/pom.xml` | 加依赖 | `commons-compress`、`org.eclipse.jgit`、**`org.eclipse.jgit.ssh.apache`（v1 必需，MINA sshd，版本锁死）**；均仅进 infra |
 | `db/migration/` | 新增 1 个文件 | `V10001__plugin_market.sql`（见 §6.1） |

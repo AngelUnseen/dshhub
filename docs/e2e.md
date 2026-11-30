@@ -1,4 +1,4 @@
-# SkillHub Web E2E 测试说明（真实请求版）
+# DSHHub Web E2E 测试说明（真实请求版）
 
 本文档描述当前 `web/e2e` 的真实请求（non-mock）测试体系、执行方式与维护规范。
 

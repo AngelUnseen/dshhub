@@ -10,8 +10,8 @@
 - License: Creative Commons Attribution-ShareAlike 4.0 International (`CC-BY-SA-4.0`);
   see `LICENSE.txt` and <https://creativecommons.org/licenses/by-sa/4.0/>
 
-SkillHub contributors substantially modified the original work by converting its
-platform-specific frontmatter to SkillHub package metadata; replacing the embedded prompt and
+DSHHub contributors substantially modified the original work by converting its
+platform-specific frontmatter to DSHHub package metadata; replacing the embedded prompt and
 fixed question ratios with a concise, host-independent workflow; removing fixed spacing and timing
 claims and an undeclared companion-Skill dependency; and adding prompt-injection, student-privacy,
 source-grounding, non-fabrication, accessibility, and uncertainty boundaries. The adapted work

@@ -1,4 +1,4 @@
-import { SkillHubClient, type ResolveResponse } from '../clients/skillhub-client'
+import { DSHHubClient, type ResolveResponse } from '../clients/dshhub-client'
 import { InventoryStore, type InventoryItem, type InventoryTarget } from '../stores/inventory-store'
 import { inspectTargets, matchesTargetFilters } from './upgrade-service'
 import { classifySkillVersionChange, type SkillVersionChange } from './skill-version-order'
@@ -122,7 +122,7 @@ async function lookupRemote(
 ): Promise<RemoteLookup> {
   try {
     const token = await tokenForRegistry(item.registry)
-    const resolved = await new SkillHubClient(item.registry, token).resolve(item.namespace, item.slug)
+    const resolved = await new DSHHubClient(item.registry, token).resolve(item.namespace, item.slug)
     if (resolved.namespace !== item.namespace || resolved.slug !== item.slug) {
       return { error: new CliError('registry resolved a different skill identity', EXIT.validation) }
     }

@@ -8,7 +8,7 @@ import { resolvePublicRegistryUrl } from '@/shared/lib/registry-url'
 
 interface InstallCommandProps {
   analyticsId?: string
-  skillhubAnalyticsId?: string
+  dshhubAnalyticsId?: string
   clawhubAnalyticsId?: string
   namespace: string
   slug: string
@@ -19,7 +19,7 @@ export function buildInstallTarget(namespace: string, slug: string): string {
   return namespace === 'global' ? slug : `${namespace}--${slug}`
 }
 
-export function buildSkillhubCoordinate(namespace: string, slug: string): string {
+export function buildDshhubCoordinate(namespace: string, slug: string): string {
   return `@${namespace}/${slug}`
 }
 
@@ -32,7 +32,7 @@ export function getBaseUrl(): string {
   if (typeof window === 'undefined') {
     return ''
   }
-  const runtimeConfig = window.__SKILLHUB_RUNTIME_CONFIG__
+  const runtimeConfig = window.__DSHHUB_RUNTIME_CONFIG__
   return resolvePublicRegistryUrl(
     runtimeConfig?.appBaseUrl,
     `${window.location.protocol}//${window.location.host}`,
@@ -44,7 +44,7 @@ export function buildInstallCommand(namespace: string, slug: string, baseUrl: st
   return `npx clawhub install ${installTarget} --registry ${baseUrl}`
 }
 
-export function buildSkillhubInstallCommand(
+export function buildDshhubInstallCommand(
   namespace: string,
   slug: string,
   baseUrl: string,
@@ -53,7 +53,7 @@ export function buildSkillhubInstallCommand(
   if (version && !isPortableSkillVersion(version)) {
     return ''
   }
-  const coordinate = buildSkillhubCoordinate(namespace, slug)
+  const coordinate = buildDshhubCoordinate(namespace, slug)
   const versionArg = version ? ` --version ${version}` : ''
   return `npx @astron-team/skillhub@latest install ${coordinate}${versionArg} --registry ${baseUrl}`
 }
@@ -101,28 +101,28 @@ function CommandBlock({ command, analyticsId }: CommandBlockProps) {
   )
 }
 
-export function InstallCommand({ namespace, slug, version, analyticsId, skillhubAnalyticsId, clawhubAnalyticsId }: InstallCommandProps) {
+export function InstallCommand({ namespace, slug, version, analyticsId, dshhubAnalyticsId, clawhubAnalyticsId }: InstallCommandProps) {
   const { t } = useTranslation()
   const baseUrl = useMemo(() => getBaseUrl(), [])
   const clawhubCommand = useMemo(() => buildInstallCommand(namespace, slug, baseUrl), [baseUrl, namespace, slug])
-  const skillhubCommand = useMemo(
-    () => buildSkillhubInstallCommand(namespace, slug, baseUrl, version),
+  const dshhubCommand = useMemo(
+    () => buildDshhubInstallCommand(namespace, slug, baseUrl, version),
     [baseUrl, namespace, slug, version],
   )
 
   return (
-    <Tabs defaultValue="skillhub" className="space-y-3">
+    <Tabs defaultValue="dshhub" className="space-y-3">
       <TabsList className="w-full gap-6 border-border/70 bg-transparent p-0 text-xs">
-        <TabsTrigger data-analytics-id={skillhubAnalyticsId} value="skillhub" className={installMethodTabTriggerClass}>
-          {t('skillDetail.installMethodSkillhub')}
+        <TabsTrigger data-analytics-id={dshhubAnalyticsId} value="dshhub" className={installMethodTabTriggerClass}>
+          {t('skillDetail.installMethodDshhub')}
         </TabsTrigger>
         <TabsTrigger data-analytics-id={clawhubAnalyticsId} value="clawhub" className={installMethodTabTriggerClass}>
           {t('skillDetail.installMethodClawhub')}
         </TabsTrigger>
       </TabsList>
-      <TabsContent value="skillhub">
-        {skillhubCommand
-          ? <CommandBlock analyticsId={analyticsId} command={skillhubCommand} />
+      <TabsContent value="dshhub">
+        {dshhubCommand
+          ? <CommandBlock analyticsId={analyticsId} command={dshhubCommand} />
           : <p role="alert" className="text-sm text-destructive">{t('skillDetail.installCommandUnsafeVersion')}</p>}
       </TabsContent>
       <TabsContent value="clawhub">

@@ -5,11 +5,11 @@
 - Fixed revision: `0d78203d6fc03465b84f844c3e0bfd019ae10dc5`
 - License: Apache-2.0; see `LICENSE.txt`
 
-## SkillHub modifications
+## DSHHub modifications
 
-SkillHub adaptation version: `1.0.0`.
+DSHHub adaptation version: `1.0.0`.
 
-- Added the SkillHub package-contract `version` field.
+- Added the DSHHub package-contract `version` field.
 - Converted replay safety guidance into a mandatory command-preview and explicit-confirmation hard gate.
 - Removed the optional global-install command; package installation is outside this curated Skill's scope.
 

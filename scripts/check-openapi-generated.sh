@@ -5,8 +5,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVER_DIR="$ROOT_DIR/server"
 WEB_DIR="$ROOT_DIR/web"
-API_LOG="${TMPDIR:-/tmp}/skillhub-openapi-check.log"
-BUILD_LOG="${TMPDIR:-/tmp}/skillhub-openapi-build.log"
+API_LOG="${TMPDIR:-/tmp}/dshhub-openapi-check.log"
+BUILD_LOG="${TMPDIR:-/tmp}/dshhub-openapi-build.log"
 SERVER_PID=""
 OPENAPI_URL="http://127.0.0.1:8080/v3/api-docs"
 

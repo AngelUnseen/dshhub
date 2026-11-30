@@ -1,6 +1,6 @@
 import { ConfigStore } from '../stores/config-store'
 import { CredentialsStore } from '../stores/credentials-store'
-import { SkillHubClient } from '../clients/skillhub-client'
+import { DSHHubClient } from '../clients/dshhub-client'
 import { resolveRegistry, resolveToken } from '../services/registry-service'
 import { removeLocalSkill } from '../services/remove-service'
 import { CliError } from '../shared/errors'
@@ -50,7 +50,7 @@ export async function removeCommand(skillNameArg: string, options: RemoveCommand
       throw new CliError('non-interactive remote delete requires --hard', EXIT.usage)
     }
 
-    const client = new SkillHubClient(registry, token)
+    const client = new DSHHubClient(registry, token)
     try {
       await client.deleteRemote(namespace, slug)
     } catch (error) {
@@ -61,7 +61,7 @@ export async function removeCommand(skillNameArg: string, options: RemoveCommand
         throw new CliError(error.message, error.exitCode, {
           ...error.details,
           next: 'Explicit authorization required: create a token in Web with skill:delete, '
-            + 'then use `skillhub login --token <token>`. Logging in again does not grant deletion.'
+            + 'then use `dshhub login --token <token>`. Logging in again does not grant deletion.'
         })
       }
       throw error

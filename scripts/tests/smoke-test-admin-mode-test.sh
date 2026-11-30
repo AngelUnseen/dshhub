@@ -83,7 +83,7 @@ body='{}'
 case "$url" in
   https://public.example/actuator/health|https://public.example/actuator/prometheus)
     content_type="text/html"
-    body='<html>SkillHub</html>'
+    body='<html>DSHHub</html>'
     ;;
   */actuator/health)
     body='{"status":"UP"}'
@@ -144,7 +144,7 @@ run_smoke_at() {
 run_smoke() {
   local name="$1"
   shift
-  run_smoke_at "$name" http://skillhub.test "$@"
+  run_smoke_at "$name" http://dshhub.test "$@"
 }
 
 status="$(run_smoke skip-admin env)"

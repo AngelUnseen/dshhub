@@ -10,7 +10,7 @@
 - License: Creative Commons Attribution-ShareAlike 4.0 International (`CC-BY-SA-4.0`);
   see `LICENSE.txt` and <https://creativecommons.org/licenses/by-sa/4.0/>
 
-SkillHub contributors modified the original work by simplifying its platform-specific metadata and
+DSHHub contributors modified the original work by simplifying its platform-specific metadata and
 prompt wrapper, changing the mandatory three-question gate into an optional learner exercise,
 adding explicit prompt-injection and high-stakes safety boundaries, replacing the inaccurate
 description of an NHS page as peer-reviewed, adding claim-status and uncertainty labels, and

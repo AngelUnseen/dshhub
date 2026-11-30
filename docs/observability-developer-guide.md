@@ -1,6 +1,6 @@
 # 可观测性开发者接入指南
 
-本文说明 SkillHub 代码如何接入统一的日志关联和链路追踪标准。
+本文说明 DSHHub 代码如何接入统一的日志关联和链路追踪标准。
 开发者不需要直接操作 MDC、OpenTelemetry SDK 或 SkyWalking API。
 
 ## 1. 统一标准
@@ -11,18 +11,18 @@
 | 分布式 Trace ID | Micrometer Tracing | `trace.id` | W3C `traceparent` |
 | Span ID | Micrometer Tracing | `span.id` | 当前 Trace Scope |
 
-`request.id` 是 SkillHub 的请求/审计关联标识，不等同于 `trace.id`。
+`request.id` 是 DSHHub 的请求/审计关联标识，不等同于 `trace.id`。
 请求没有链路追踪时仍应保留 `request.id`。
 
 ## 2. 运行模式
 
-通过 `SKILLHUB_TRACING_MODE` 选择一种模式，修改后重启应用：
+通过 `DSHHUB_TRACING_MODE` 选择一种模式，修改后重启应用：
 
 - `none`：默认 Trace 模式。无应用内 Trace SDK 和 Trace OTLP 导出，只保留 `request.id`；独立业务 Logs 开关不受此限制。
 - `otel-sdk`：使用 Micrometer Tracing + OTel Bridge；配置
   `MANAGEMENT_OTLP_TRACING_ENDPOINT` 后才向 Collector 导出。
 - `external-agent`：应用内 Tracer 为 NOOP，由部署环境提供唯一的外部 Agent。
-  SkillHub 只能校验自身配置，不能识别任意 JVM Agent；唯一 Agent 是部署检查项。
+  DSHHub 只能校验自身配置，不能识别任意 JVM Agent；唯一 Agent 是部署检查项。
 
 `none`/`external-agent` 不能配置 TRACE OTLP endpoint；`otel-sdk` 与外部 Tracing Agent
 不得在同一进程中叠加。
@@ -46,10 +46,10 @@
 
 ### 3.2 Spring 异步任务
 
-优先使用已有的 `skillhubEventExecutor`：
+优先使用已有的 `dshhubEventExecutor`：
 
 ```java
-@Async("skillhubEventExecutor")
+@Async("dshhubEventExecutor")
 public void handleEvent(SkillPublishedEvent event) {
     // 直接记录日志即可，request.id/trace.id/span.id 会按提交时的上下文恢复
 }
@@ -92,14 +92,14 @@ Scanner 是当前已接入的内部客户端。新增内部客户端时，应补
 ### 3.4 外部 HTTP 服务
 
 面向用户配置的 GitLab、第三方 API 等外部服务不要复用内部观测 Builder，也不要手工
-删除 Header。使用明确不接入 SkillHub Observation 的客户端，并补测试断言请求不包含
+删除 Header。使用明确不接入 DSHHub Observation 的客户端，并补测试断言请求不包含
 `traceparent`。
 
 ### 3.5 Redis Stream 和定时任务
 
 Redis Stream 已通过 `MessageObservationSupport` 接入通用消息传播：
 
-- Producer 把 `traceparent`、`tracestate` 和受控的 `skillhub.request_id` 写入 Stream
+- Producer 把 `traceparent`、`tracestate` 和受控的 `dshhub.request_id` 写入 Stream
   transport metadata，不修改 `ScanTask` 等业务对象；
 - `AbstractStreamConsumer` 逐条提取上下文并建立 `CONSUMER` Observation，在 `finally`
   中恢复线程原状态；
@@ -124,7 +124,7 @@ Redis Stream 已通过 `MessageObservationSupport` 接入通用消息传播：
 | 新增请求关联来源 | `RequestIdFilter` / `RequestIdAccessor` | 业务 Controller、DTO |
 | 新增线程上下文 | `RequestIdThreadLocalAccessor` / `ContextRegistry` | 每个任务的 `MDC` 代码 |
 | 新增 Tracing 后端 | Micrometer Bridge / Collector 配置 | 业务服务 |
-| 新增日志字段 | `SkillHubEcsEncoder` 白名单 | “输出全部 MDC” |
+| 新增日志字段 | `DSHHubEcsEncoder` 白名单 | “输出全部 MDC” |
 | 新增内部 HTTP 客户端 | Spring `WebClient.Builder` + propagation test | URL 正则删 Header |
 | 新增外部 HTTP 客户端 | 独立客户端构建入口 + no-propagation test | 依赖全局默认行为 |
 | 新增消息队列边界 | `MessageObservationSupport` + `MessageCarrierAdapter` | 业务 DTO、手工 MDC/OTel API |

@@ -12,32 +12,32 @@
 
 ## File Map
 
-- Create `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`: persisted valid/revoked/expired/unknown/empty/malformed credential matrix for each CLI endpoint.
-- Create `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliRestrictedReadAuthorizationIntegrationTest.java`: real PRIVATE-skill search omission and read authorization through resolve, latest download, and versioned download.
+- Create `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`: persisted valid/revoked/expired/unknown/empty/malformed credential matrix for each CLI endpoint.
+- Create `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliRestrictedReadAuthorizationIntegrationTest.java`: real PRIVATE-skill search omission and read authorization through resolve, latest download, and versioned download.
 - Modify `docs/03-authentication-design.md`: current CLI route table, Web Session/Bearer priority, and explicit anonymous/401/403 rules.
 - Create `docs/api/authentication.openapi.yaml`: OpenAPI 3.0 contract for whoami, search, resolve, latest download, and versioned download.
-- Do not modify `server/skillhub-auth/src/main/**` unless Task 5 records a failing unmodified-source assertion and a separate systematic-debugging plan amendment identifies the root cause.
+- Do not modify `server/dshhub-auth/src/main/**` unless Task 5 records a failing unmodified-source assertion and a separate systematic-debugging plan amendment identifies the root cause.
 
 ### Task 1: Persisted credential fixture and whoami/search/resolve matrix
 
 **Files:**
-- Create: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`
+- Create: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`
 
 - [ ] **Step 1: Create the integration test fixture and endpoint tests**
 
 Create the class with real `ApiTokenService`, `ApiTokenRepository`, and `UserAccountRepository`; mock only `CliSkillAppService` so successful public reads are deterministic. Add independent anonymous, valid, and parameterized invalid-state methods for whoami, search, and resolve:
 
 ```java
-package com.iflytek.skillhub.controller.cli;
+package com.iflytek.dshhub.controller.cli;
 
-import com.iflytek.skillhub.auth.entity.ApiToken;
-import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
-import com.iflytek.skillhub.auth.repository.ApiTokenRepository;
-import com.iflytek.skillhub.auth.token.ApiTokenService;
-import com.iflytek.skillhub.domain.user.UserAccount;
-import com.iflytek.skillhub.domain.user.UserAccountRepository;
-import com.iflytek.skillhub.dto.cli.CliResolveResponse;
-import com.iflytek.skillhub.service.cli.CliSkillAppService;
+import com.iflytek.dshhub.auth.entity.ApiToken;
+import com.iflytek.dshhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.dshhub.auth.repository.ApiTokenRepository;
+import com.iflytek.dshhub.auth.token.ApiTokenService;
+import com.iflytek.dshhub.domain.user.UserAccount;
+import com.iflytek.dshhub.domain.user.UserAccountRepository;
+import com.iflytek.dshhub.dto.cli.CliResolveResponse;
+import com.iflytek.dshhub.service.cli.CliSkillAppService;
 import java.io.ByteArrayInputStream;
 import java.time.Clock;
 import java.time.Instant;
@@ -262,7 +262,7 @@ if (token.isEmpty()) {
 Run:
 
 ```bash
-cd server && ./mvnw -pl skillhub-app -am \
+cd server && ./mvnw -pl dshhub-app -am \
   -Dtest=CliTokenLifecycleSecurityIntegrationTest#whoamiRejectsInvalidBearer \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
@@ -298,7 +298,7 @@ if (token.isEmpty()) {
 }
 ```
 
-Confirm `git diff -- server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/token/ApiTokenAuthenticationFilter.java` is empty.
+Confirm `git diff -- server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/token/ApiTokenAuthenticationFilter.java` is empty.
 
 - [ ] **Step 7: Run whoami/search/resolve GREEN commands independently**
 
@@ -315,7 +315,7 @@ Expected: each command reports all parameterized invocations PASS, with no produ
 ### Task 2: Latest download matrix
 
 **Files:**
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`
 
 - [ ] **Step 1: Add independent latest-download methods**
 
@@ -351,7 +351,7 @@ void latestDownloadRejectsInvalidBearer(InvalidCredentialState state) throws Exc
 Run:
 
 ```bash
-cd server && ./mvnw -pl skillhub-app -am \
+cd server && ./mvnw -pl dshhub-app -am \
   -Dtest=CliTokenLifecycleSecurityIntegrationTest#latestDownloadRejectsInvalidBearer \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
@@ -367,7 +367,7 @@ Expected: all five invalid-state invocations PASS. Then run independent anonymou
 ### Task 3: Versioned download matrix
 
 **Files:**
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`
 
 - [ ] **Step 1: Add independent versioned-download methods**
 
@@ -429,7 +429,7 @@ and `requestId`; successful downloads remain binary-stream exceptions.
 Apply the reversible invalid-token fail-open mutation and run:
 
 ```bash
-cd server && ./mvnw -pl skillhub-app -am \
+cd server && ./mvnw -pl dshhub-app -am \
   -Dtest=CliTokenLifecycleSecurityIntegrationTest#sameRawTokenIsRejectedByAllEndpointsAfterValidUseAndRevocation \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
@@ -444,7 +444,7 @@ revoked replays exercised.
 Run:
 
 ```bash
-cd server && ./mvnw -pl skillhub-app -am \
+cd server && ./mvnw -pl dshhub-app -am \
   -Dtest=CliTokenLifecycleSecurityIntegrationTest \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
@@ -456,31 +456,31 @@ replay.
 - [ ] **Step 6: Commit the credential matrix**
 
 ```bash
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java
 git commit -s -m "test(auth): cover persisted CLI token states (#605)"
 ```
 
 ### Task 4: Real restricted-read 403 boundary
 
 **Files:**
-- Create: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliRestrictedReadAuthorizationIntegrationTest.java`
+- Create: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliRestrictedReadAuthorizationIntegrationTest.java`
 
 - [ ] **Step 1: Create a persisted PRIVATE skill fixture and real authorization tests**
 
 ```java
-package com.iflytek.skillhub.controller.cli;
+package com.iflytek.dshhub.controller.cli;
 
-import com.iflytek.skillhub.auth.token.ApiTokenService;
-import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
-import com.iflytek.skillhub.domain.skill.Skill;
-import com.iflytek.skillhub.domain.skill.SkillRepository;
-import com.iflytek.skillhub.domain.skill.SkillVersion;
-import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
-import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
-import com.iflytek.skillhub.domain.skill.SkillVisibility;
-import com.iflytek.skillhub.domain.user.UserAccount;
-import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import com.iflytek.dshhub.auth.token.ApiTokenService;
+import com.iflytek.dshhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.skill.Skill;
+import com.iflytek.dshhub.domain.skill.SkillRepository;
+import com.iflytek.dshhub.domain.skill.SkillVersion;
+import com.iflytek.dshhub.domain.skill.SkillVersionRepository;
+import com.iflytek.dshhub.domain.skill.SkillVersionStatus;
+import com.iflytek.dshhub.domain.skill.SkillVisibility;
+import com.iflytek.dshhub.domain.user.UserAccount;
+import com.iflytek.dshhub.domain.user.UserAccountRepository;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -621,7 +621,7 @@ Restore:
 case PRIVATE -> isOwner(skill, currentUserId) || isAdminOrAbove(roles.get(skill.getNamespaceId()));
 ```
 
-Confirm `git diff -- server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/VisibilityChecker.java` is empty. Run all four test methods independently.
+Confirm `git diff -- server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/VisibilityChecker.java` is empty. Run all four test methods independently.
 
 Expected: outsider resolve/latest/versioned each PASS with 403; owner resolve PASS with 200.
 
@@ -634,7 +634,7 @@ fixture slug omitted. Run it independently:
 
 ```bash
 cd server
-./mvnw -pl skillhub-app -am \
+./mvnw -pl dshhub-app -am \
   -Dtest='CliRestrictedReadAuthorizationIntegrationTest#outsiderSearchOmitsPersistedPrivateSkill' \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
@@ -648,15 +648,15 @@ assertions above.
 - [ ] **Step 6: Commit the restricted-read tests**
 
 ```bash
-git add server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliRestrictedReadAuthorizationIntegrationTest.java
+git add server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliRestrictedReadAuthorizationIntegrationTest.java
 git commit -s -m "test(auth): cover restricted CLI read authorization (#605)"
 ```
 
 ### Task 5: Production-code decision gate
 
 **Files:**
-- Inspect only: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/token/ApiTokenAuthenticationFilter.java`
-- Inspect only: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/token/ApiTokenService.java`
+- Inspect only: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/token/ApiTokenAuthenticationFilter.java`
+- Inspect only: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/token/ApiTokenService.java`
 
 - [ ] **Step 1: Confirm unmodified-source results and production diff**
 
@@ -664,8 +664,8 @@ Run both new classes without any mutation, then run:
 
 ```bash
 git diff --exit-code origin/main -- \
-  server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/token/ApiTokenAuthenticationFilter.java \
-  server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/token/ApiTokenService.java
+  server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/token/ApiTokenAuthenticationFilter.java \
+  server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/token/ApiTokenService.java
 ```
 
 Expected: both classes PASS and the production authentication diff is empty. Record the outcome as “current source matrix passes; no production authentication change justified.”
@@ -705,7 +705,7 @@ Create `docs/api/authentication.openapi.yaml` with `openapi: 3.0.3`, a `bearerAu
 ```yaml
 openapi: 3.0.3
 info:
-  title: SkillHub CLI Authentication API
+  title: DSHHub CLI Authentication API
   version: 1.0.0
   description: >-
     Authentication contract for CLI identity and public skill reads. Valid
@@ -859,8 +859,8 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: SkillHub API token
-      description: API token issued by SkillHub. Valid Bearer overrides Session; invalid lifecycle states return the same 401 response without Session fallback.
+      bearerFormat: DSHHub API token
+      description: API token issued by DSHHub. Valid Bearer overrides Session; invalid lifecycle states return the same 401 response without Session fallback.
     sessionAuth:
       type: apiKey
       in: cookie
@@ -1072,8 +1072,8 @@ If no affected runtime URL, host/replica access, or authorization to create/revo
 ### Task 8: Preserve Web Session fallback and harden the reviewed contracts
 
 **Files:**
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`
-- Modify: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/cli/CliRestrictedReadAuthorizationIntegrationTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliTokenLifecycleSecurityIntegrationTest.java`
+- Modify: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/cli/CliRestrictedReadAuthorizationIntegrationTest.java`
 - Modify: `docs/03-authentication-design.md`
 - Modify: `docs/api/authentication.openapi.yaml`
 - Modify: `docs/superpowers/specs/2026-07-28-revoked-token-validation-design.md`
@@ -1094,7 +1094,7 @@ Run a reversible filter mutation that prevents valid Bearer replacement of an
 existing Session principal, then run:
 
 ```bash
-cd server && ./mvnw -pl skillhub-app -am \
+cd server && ./mvnw -pl dshhub-app -am \
   -Dtest=CliTokenLifecycleSecurityIntegrationTest#sessionAndAuthorizationSchemeMatrix \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
@@ -1111,7 +1111,7 @@ Persist an active user whose email is `null`, issue its token through
 key is present with a JSON null value inside the standard five-field envelope.
 
 ```bash
-cd server && ./mvnw -pl skillhub-app -am \
+cd server && ./mvnw -pl dshhub-app -am \
   -Dtest=CliTokenLifecycleSecurityIntegrationTest#whoamiReturnsNullEmailForPersistedUserWithoutEmail \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
@@ -1128,7 +1128,7 @@ installable PRIVATE skill. Assert the PUBLIC slug is returned and the PRIVATE
 slug is omitted for the outsider token.
 
 ```bash
-cd server && ./mvnw -pl skillhub-app -am \
+cd server && ./mvnw -pl dshhub-app -am \
   -Dtest=CliRestrictedReadAuthorizationIntegrationTest#outsiderSearchReturnsMatchingPublicSkillAndOmitsPrivateSkill \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
@@ -1145,7 +1145,7 @@ and versioned download with a shared assertion for exactly `code`, `msg`,
 string timestamps/request IDs. Keep the three routes as separate test methods.
 
 ```bash
-cd server && ./mvnw -pl skillhub-app -am \
+cd server && ./mvnw -pl dshhub-app -am \
   -Dtest=CliRestrictedReadAuthorizationIntegrationTest#outsiderCannotResolvePrivateSkill,CliRestrictedReadAuthorizationIntegrationTest#outsiderCannotDownloadLatestPrivateSkill,CliRestrictedReadAuthorizationIntegrationTest#outsiderCannotDownloadVersionedPrivateSkill \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```
@@ -1167,7 +1167,7 @@ cannot encode it alone.
 
 ```bash
 git diff --name-only origin/main...HEAD
-git diff --exit-code origin/main...HEAD -- server/skillhub-auth/src/main server/skillhub-app/src/main
+git diff --exit-code origin/main...HEAD -- server/dshhub-auth/src/main server/dshhub-app/src/main
 ```
 
 Expected: only tests and documentation changed; the production-code diff
@@ -1181,7 +1181,7 @@ command exits 0.
 - [ ] **Step 1: Run both focused integration classes**
 
 ```bash
-cd server && ./mvnw -pl skillhub-app -am \
+cd server && ./mvnw -pl dshhub-app -am \
   -Dtest=CliTokenLifecycleSecurityIntegrationTest,CliRestrictedReadAuthorizationIntegrationTest \
   -Dsurefire.failIfNoSpecifiedTests=false test
 ```

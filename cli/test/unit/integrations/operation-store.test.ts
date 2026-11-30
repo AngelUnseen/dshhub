@@ -7,13 +7,13 @@ import { join } from 'node:path'
 import { OperationStore, operationRequestDigest } from '../../../src/integrations/operation-store'
 import type { AcceptedOperationInput, OperationRequest } from '../../../src/integrations/operation-store'
 const accepted: AcceptedOperationInput = { kind: 'install', namespace: 'team', slug: 'writer', version: '1.0.0', targetLabel: '当前项目',
-  context: { hostLabel: '测试 Host', sourceIdentity: 'https://registry.example', sourceLabel: 'SkillHub', sourceRevision: randomUUID(), initiatedFrom: 'conversation' } }
+  context: { hostLabel: '测试 Host', sourceIdentity: 'https://registry.example', sourceLabel: 'DSHHub', sourceRevision: randomUUID(), initiatedFrom: 'conversation' } }
 function request(store: OperationStore): OperationRequest {
   return { hostInstanceId: store.hostInstanceId, ownerId: 'session-1', requestKey: randomUUID(), mode: 'new',
     requestDigest: operationRequestDigest({ detailToken: 'original-private-reference', scope: 'project' }) }
 }
 async function fixture(run: (store: OperationStore, root: string) => Promise<void>) {
-  const root = await mkdtemp(join(tmpdir(), 'skillhub-operations-'))
+  const root = await mkdtemp(join(tmpdir(), 'dshhub-operations-'))
   try { await run(await OperationStore.open(root), root) } finally { await rm(root, { recursive: true, force: true }) }
 }
 test('restarts preserve host identity and accepted requests before any stale-token validation', () => fixture(async (store, root) => {
@@ -160,7 +160,7 @@ test.each(['identical', 'changed'] as const)('interrupted journal isolation hand
 
 
 test.each(['EPERM', 'EBUSY'])('journal replacement retries %s under the store lock without replaying validation or revision', async code => {
-  const root = await mkdtemp(join(tmpdir(), 'skillhub-journal-retry-'))
+  const root = await mkdtemp(join(tmpdir(), 'dshhub-journal-retry-'))
   let armed = false; let attempts = 0; let validations = 0
   const reachedRename = Promise.withResolvers<void>()
   let firstAttempt: { source: string; target: string; payload: string } | undefined
@@ -196,7 +196,7 @@ test.each(['EPERM', 'EBUSY'])('journal replacement retries %s under the store lo
 })
 
 test('exhausted journal replacement preserves original bytes and releases the store lock', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'skillhub-journal-exhaust-'))
+  const root = await mkdtemp(join(tmpdir(), 'dshhub-journal-exhaust-'))
   let armed = false; let attempts = 0
   const failure = Object.assign(new Error('Sharing failure'), { code: 'EPERM' })
   try {

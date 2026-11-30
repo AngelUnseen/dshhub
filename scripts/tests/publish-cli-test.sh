@@ -63,7 +63,7 @@ init_repo() {
 {
   "name": "@astron-team/skillhub",
   "version": "$version",
-  "bin": { "skillhub": "./dist/index.js" },
+  "bin": { "dshhub": "./dist/index.js" },
   "files": ["dist", "README.md", "LICENSE"],
   "publishConfig": { "access": "public" }
 }

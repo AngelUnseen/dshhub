@@ -1,6 +1,6 @@
 # 对象存储部署与迁移参考
 
-SkillHub 通过同一个 S3 接口连接 RustFS、PGSTY Silo 或外部 S3 服务，不需要按存储品牌修改业务代码。`local` 模式保留。本文新增的单机叠加配置不是高可用存储集群；本次验证范围是文末所列指定版本的新部署接入与业务操作，不包含生产数据迁移支持。
+DSHHub 通过同一个 S3 接口连接 RustFS、PGSTY Silo 或外部 S3 服务，不需要按存储品牌修改业务代码。`local` 模式保留。本文新增的单机叠加配置不是高可用存储集群；本次验证范围是文末所列指定版本的新部署接入与业务操作，不包含生产数据迁移支持。
 
 ## 1. 选择部署方式
 
@@ -9,7 +9,7 @@ SkillHub 通过同一个 S3 接口连接 RustFS、PGSTY Silo 或外部 S3 服务
 | Silo | `compose.release.yml` + `compose.storage.silo.yml` | 独立 `silo_data` 卷 |
 | RustFS | `compose.release.yml` + `compose.storage.rustfs.yml` | 独立 `rustfs_data` 卷 |
 | 外部 S3 | 仅 `compose.release.yml` | 外部服务的桶 |
-| local | 仅 `compose.release.yml`，显式 `SKILLHUB_STORAGE_PROVIDER=local` | 现有应用存储卷 |
+| local | 仅 `compose.release.yml`，显式 `DSHHUB_STORAGE_PROVIDER=local` | 现有应用存储卷 |
 
 一次只选择一个本地存储。使用 `scripts/storage-compose.sh`，它会拒绝重复选择和额外 `-f` 文件；不要自行同时合并两个存储文件。所有命令在仓库根目录执行，要求 Bash、Docker Compose v2；诊断另外要求 JDK 21+、Maven Wrapper 和 GNU timeout。
 
@@ -28,10 +28,10 @@ chmod 600 .env.release
 
 配置分为两组：
 
-- `SKILLHUB_OBJECT_STORAGE_ROOT_USER` / `SKILLHUB_OBJECT_STORAGE_ROOT_PASSWORD` 仅供对象存储管理员初始化；叠加文件不会将它们传给 SkillHub server。
-- `SKILLHUB_STORAGE_S3_ACCESS_KEY` / `SKILLHUB_STORAGE_S3_SECRET_KEY` 是单独的应用账号，限定在应用桶范围。不要复用存储 root 账号。
+- `DSHHUB_OBJECT_STORAGE_ROOT_USER` / `DSHHUB_OBJECT_STORAGE_ROOT_PASSWORD` 仅供对象存储管理员初始化；叠加文件不会将它们传给 DSHHub server。
+- `DSHHUB_STORAGE_S3_ACCESS_KEY` / `DSHHUB_STORAGE_S3_SECRET_KEY` 是单独的应用账号，限定在应用桶范围。不要复用存储 root 账号。
 
-`SKILLHUB_STORAGE_S3_ENDPOINT=http://object-storage:9000` 用于后端对象操作及 Worker 的预签名 PUT；`SKILLHUB_STORAGE_S3_PUBLIC_ENDPOINT` 用于用户下载签名。后者必须是下载方真实可达的地址；示例中的 `127.0.0.1` 仅适用于当前机器本地验证。生产环境应准备专用存储域名、TLS 与保持签名主机/路径的反向代理，不能签名后替换 URL。
+`DSHHUB_STORAGE_S3_ENDPOINT=http://object-storage:9000` 用于后端对象操作及 Worker 的预签名 PUT；`DSHHUB_STORAGE_S3_PUBLIC_ENDPOINT` 用于用户下载签名。后者必须是下载方真实可达的地址；示例中的 `127.0.0.1` 仅适用于当前机器本地验证。生产环境应准备专用存储域名、TLS 与保持签名主机/路径的反向代理，不能签名后替换 URL。
 
 新叠加配置明确启用 S3、路径寻址、关闭自动建桶；其值覆盖基础 Compose 的对应配置。其他应用字段仍来自 `.env.release`。更改配置后重建对应服务才能生效，不由后台系统配置页面管理。
 
@@ -43,17 +43,17 @@ chmod 600 .env.release
 
 ```sh
 scripts/storage-compose.sh --storage silo --env-file .env.release \
-  --project-name skillhub -- up -d object-storage
+  --project-name dshhub -- up -d object-storage
 scripts/storage-compose.sh --storage silo --env-file .env.release \
-  --project-name skillhub -- ps object-storage
+  --project-name dshhub -- ps object-storage
 ```
 
 上述命令会创建选定产品的容器和数据卷，但不会启动整个应用栈。RustFS 会先用同一固定镜像的一次性权限容器，将数据卷根目录交给其运行身份 `10001:10001`；它无网络、不持有密钥，完成后退出，不对已有对象递归修改权限。
 
-存储健康后，由存储管理员完成以下初始化。使用对应版本的官方 Console 或管理客户端，不使用 SkillHub 的业务进程代为创建账号：
+存储健康后，由存储管理员完成以下初始化。使用对应版本的官方 Console 或管理客户端，不使用 DSHHub 的业务进程代为创建账号：
 
 1. 在本地 Console `http://127.0.0.1:9001` 登录存储管理员账号。
-2. 创建私有桶 `skillhub`；已存在时核对，不清空、不重建桶。
+2. 创建私有桶 `dshhub`；已存在时核对，不清空、不重建桶。
 3. 创建独立业务身份并授予 `deploy/storage/application-policy.json` 中的桶内权限。若修改桶名，同步修改 policy 的两个 Resource。
 4. 使用业务身份的凭证填写应用的 S3 access/secret。确认匿名对象读取被拒绝，业务身份不能操作其他桶或管理账号。
 5. 重复初始化只做存在性和权限核对，不自动轮换密钥、删除用户或变更已有桶的数据。
@@ -62,7 +62,7 @@ scripts/storage-compose.sh --storage silo --env-file .env.release \
 
 ### 可选：用已验证管理客户端初始化
 
-本次使用 [PGSTY mcli RELEASE.2026-09-16T00-00-00Z](https://github.com/pgsty/mc/releases/tag/RELEASE.2026-09-16T00-00-00Z) 验证了 RustFS 1.0.3 和 Silo RELEASE.2026-10-18T00-00-00Z 的账号与策略管理。客户端安装和校验按其官方发布说明进行；`mcli` 是部署管理员工具，不是 SkillHub 的运行依赖。
+本次使用 [PGSTY mcli RELEASE.2026-09-16T00-00-00Z](https://github.com/pgsty/mc/releases/tag/RELEASE.2026-09-16T00-00-00Z) 验证了 RustFS 1.0.3 和 Silo RELEASE.2026-10-18T00-00-00Z 的账号与策略管理。客户端安装和校验按其官方发布说明进行；`mcli` 是部署管理员工具，不是 DSHHub 的运行依赖。
 
 先将 `.env.release` 中的 root、业务账号和桶参数安全注入当前管理会话。以下命令仅用于**首次创建账号**；已有账号先查询并核对，不能重复 `user add` 来重置凭证。
 
@@ -72,15 +72,15 @@ export MC_CONFIG_DIR="$PWD/.dev/object-storage-admin"
 mkdir -p "$MC_CONFIG_DIR"
 # 这里是管理员从宿主机访问的地址，端口需与本部署一致
 mcli alias set storage http://127.0.0.1:9000 \
-  "$SKILLHUB_OBJECT_STORAGE_ROOT_USER" "$SKILLHUB_OBJECT_STORAGE_ROOT_PASSWORD"
-mcli mb --ignore-existing "storage/$SKILLHUB_STORAGE_S3_BUCKET"
+  "$DSHHUB_OBJECT_STORAGE_ROOT_USER" "$DSHHUB_OBJECT_STORAGE_ROOT_PASSWORD"
+mcli mb --ignore-existing "storage/$DSHHUB_STORAGE_S3_BUCKET"
 # 首次创建之前先查询；存在时跳过 user add，核对已有身份和权限
-mcli admin user info storage "$SKILLHUB_STORAGE_S3_ACCESS_KEY"
+mcli admin user info storage "$DSHHUB_STORAGE_S3_ACCESS_KEY"
 # 仅确认不存在且信息查询不是网络/权限错误时执行
-mcli admin user add storage "$SKILLHUB_STORAGE_S3_ACCESS_KEY" "$SKILLHUB_STORAGE_S3_SECRET_KEY"
+mcli admin user add storage "$DSHHUB_STORAGE_S3_ACCESS_KEY" "$DSHHUB_STORAGE_S3_SECRET_KEY"
 # 先核对 policy 的桶名和权限；同名已有策略需人工核对，不能盲目覆盖
-mcli admin policy create storage skillhub-app deploy/storage/application-policy.json
-mcli admin policy attach storage skillhub-app --user "$SKILLHUB_STORAGE_S3_ACCESS_KEY"
+mcli admin policy create storage dshhub-app deploy/storage/application-policy.json
+mcli admin policy attach storage dshhub-app --user "$DSHHUB_STORAGE_S3_ACCESS_KEY"
 ```
 
 重复部署时，使用 `mb --ignore-existing`、`admin user info` 和 `admin policy info` 核对状态，不删除桶、不重建账号或轮换凭证。管理客户端的本地配置含管理员凭证，应保持私有；它不挂载到应用容器。
@@ -94,17 +94,17 @@ mcli admin policy attach storage skillhub-app --user "$SKILLHUB_STORAGE_S3_ACCES
 ```sh
 # 其他 S3 参数和业务凭证应通过当前会话的安全配置方式注入
 (
-export SKILLHUB_STORAGE_S3_ENDPOINT=http://127.0.0.1:9000
-export SKILLHUB_STORAGE_S3_PUBLIC_ENDPOINT=http://127.0.0.1:9000
-export SKILLHUB_STORAGE_S3_BUCKET=skillhub
-export SKILLHUB_STORAGE_S3_REGION=us-east-1
-export SKILLHUB_STORAGE_S3_FORCE_PATH_STYLE=true
-export SKILLHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=true
+export DSHHUB_STORAGE_S3_ENDPOINT=http://127.0.0.1:9000
+export DSHHUB_STORAGE_S3_PUBLIC_ENDPOINT=http://127.0.0.1:9000
+export DSHHUB_STORAGE_S3_BUCKET=dshhub
+export DSHHUB_STORAGE_S3_REGION=us-east-1
+export DSHHUB_STORAGE_S3_FORCE_PATH_STYLE=true
+export DSHHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=true
 scripts/storage-diagnostics.sh
 )
 ```
 
-该命令使用实际 `ObjectStorageService`，写入随机 `skillhub-diagnostics/<随机值>/` 对象，检查字节、元数据、GET/PUT 签名、匿名拒绝、签名过期/篡改和删除。完成后仅删除本次创建的精确对象；失败返回非零，原始日志默认保存在 Git 忽略的 `.dev/storage-diagnostics/`，权限受 umask 077 保护。日志可能包含签名 URL，分享前必须脱敏。超时或进程被强制终止时可能有残留，使用私有日志中的前缀核查并精确清理；不要清空整个桶。
+该命令使用实际 `ObjectStorageService`，写入随机 `dshhub-diagnostics/<随机值>/` 对象，检查字节、元数据、GET/PUT 签名、匿名拒绝、签名过期/篡改和删除。完成后仅删除本次创建的精确对象；失败返回非零，原始日志默认保存在 Git 忽略的 `.dev/storage-diagnostics/`，权限受 umask 077 保护。日志可能包含签名 URL，分享前必须脱敏。超时或进程被强制终止时可能有残留，使用私有日志中的前缀核查并精确清理；不要清空整个桶。
 
 交付验收时另运行 `scripts/storage-diagnostics.sh --full`，额外创建 1001 个小对象，检查真实翻页、统计上限与跨批次删除。满批删除如遇后端短暂逐项失败，适配层必须明确报错；验收会记录失败并最多尝试 3 次调用方恢复，最终独立确认对象已经不存在，不把 HTTP 200 当成全部删除成功；该模式最多运行 420 秒。普通诊断最多 180 秒，外层强制终止后可能需要按日志核查残留。
 
@@ -115,7 +115,7 @@ S3 PUT 会在应用私有临时文件中暂存请求体，以支持文件流签�
 ```sh
 make validate-release-config
 scripts/storage-compose.sh --storage silo --env-file .env.release \
-  --project-name skillhub -- up -d
+  --project-name dshhub -- up -d
 ```
 
 `make validate-release-config` 校验应用发布配置，不证明存储可用；同样，存储健康不证明发布、审核和下载业务已通过。启动后还需按本次变更的业务验收矩阵验证。
@@ -123,16 +123,16 @@ scripts/storage-compose.sh --storage silo --env-file .env.release \
 
 ## 5. Helm / Kubernetes
 
-存储独立部署和维护，SkillHub Chart 不安装 RustFS/Silo 子 Chart，不在应用卸载时删除对象存储。
+存储独立部署和维护，DSHHub Chart 不安装 RustFS/Silo 子 Chart，不在应用卸载时删除对象存储。
 
 `deploy/storage/helm-values.example.yaml` 只包含新增接入所需字段，需要合并到已有有效 values 中。使用已有 `existingSecret` 时，Chart 不创建应用 Secret；必须保留其他应用必需键，并加入：
 
-- `skillhub-storage-s3-access-key`
-- `skillhub-storage-s3-secret-key`
+- `dshhub-storage-s3-access-key`
+- `dshhub-storage-s3-secret-key`
 
 它们只存业务凭证，不存对象存储 root 密钥。启用 `s3.enabled` 后，`s3.*` 决定地址和协议参数，凭证从已有 Secret 读取；`s3.accessKey` / `s3.secretKey` 留空，不把明文写入 values。变更外部 Secret 后按部署策略滚动应用。
 
-参见 [Kubernetes 指南](skillhub/guide/kubernetes.md)。模板渲染通过与真实 K8s 连通性、对象操作、升级验收分别记录。
+参见 [Kubernetes 指南](dshhub/guide/kubernetes.md)。模板渲染通过与真实 K8s 连通性、对象操作、升级验收分别记录。
 
 ## 6. 更新与停机
 
@@ -140,10 +140,10 @@ scripts/storage-compose.sh --storage silo --env-file .env.release \
 
 ```sh
 scripts/storage-compose.sh --storage silo --env-file .env.release \
-  --project-name skillhub -- ps
+  --project-name dshhub -- ps
 # 停止并移除本项目容器，保留命名数据卷；不要增加 -v
 scripts/storage-compose.sh --storage silo --env-file .env.release \
-  --project-name skillhub -- down
+  --project-name dshhub -- down
 ```
 
 `deploy/runtime-mirror-images.txt` 保留原有 `minio:latest` 别名。新产品采用独立版本标签；已有镜像目标会被同步脚本跳过，修改映射清单不等于更新仓库内容。实际同步属于单独的发布操作，验收应比较目标 manifest digest。
@@ -170,21 +170,21 @@ scripts/storage-compose.sh --storage silo --env-file .env.release \
 
 ```sh
 # 初始复制；此阶段源仍可写，不作为最终一致状态
-mcli mirror --overwrite --max-workers 2 old/skillhub new/skillhub
+mcli mirror --overwrite --max-workers 2 old/dshhub new/dshhub
 # 按前述步骤暂停应用、Worker、定时清理等全部写入，并排空已签发 PUT
-mcli mirror --dry-run --overwrite --remove --max-workers 2 old/skillhub new/skillhub
+mcli mirror --dry-run --overwrite --remove --max-workers 2 old/dshhub new/dshhub
 # 审核删除差异后，在冻结窗口执行最终同步
-mcli mirror --overwrite --remove --max-workers 2 old/skillhub new/skillhub
+mcli mirror --overwrite --remove --max-workers 2 old/dshhub new/dshhub
 # 对应对象逐项核对原始字节和元数据；不要用 ETag 代替哈希
-mcli stat --json old/skillhub/OBJECT_KEY
-mcli stat --json new/skillhub/OBJECT_KEY
-mcli cat old/skillhub/OBJECT_KEY | sha256sum
-mcli cat new/skillhub/OBJECT_KEY | sha256sum
+mcli stat --json old/dshhub/OBJECT_KEY
+mcli stat --json new/dshhub/OBJECT_KEY
+mcli cat old/dshhub/OBJECT_KEY | sha256sum
+mcli cat new/dshhub/OBJECT_KEY | sha256sum
 ```
 
 示例的 `OBJECT_KEY` 必须替换为实际对象键；正式迁移应对完整清单逐项自动比对，不只抽一个文件。未使用 `--preserve`，避免同时复制桶策略和锁配置；目标桶及业务权限单独初始化并保持私有。对额外业务元数据先做代表性验证。
 
-恢复写入后的回退采用同一停写和签名排空规则，重新核对方向后先 `new/skillhub → old/skillhub` 逻辑同步及比对，再回切应用，不能直接启动旧源。旧签名 URL 不保证跨产品切换后继续有效，应保留旧读端或明确中断窗口；新签名需在切换后重新申请。
+恢复写入后的回退采用同一停写和签名排空规则，重新核对方向后先 `new/dshhub → old/dshhub` 逻辑同步及比对，再回切应用，不能直接启动旧源。旧签名 URL 不保证跨产品切换后继续有效，应保留旧读端或明确中断窗口；新签名需在切换后重新申请。
 
 旧源按部署方备份保留政策保存，确认恢复能力后再单独授权清理。失败时保留清单与源数据，不通过删除业务数据“修复”验收。
 
@@ -212,4 +212,4 @@ RustFS 的满批临时错误不是“HTTP 200 即全部成功”；适配层会�
 
 未运行真实 Kubernetes 集群、外网 TLS/代理或远端镜像仓库同步；Helm 证据限于 lint 和模板契约。旧 `minio:latest` 仍映射既有版本，其风险与升级另行管理，不能把新增 Silo 的扫描结论套给旧别名。
 
-参考：[RustFS 官方部署资料](https://github.com/rustfs/docs.rustfs.com/blob/main/content/en/installation/container/docker.md)、[RustFS 发布](https://github.com/rustfs/rustfs/releases/tag/1.0.3)、[Silo 源仓库](https://github.com/pgsty/silo)。厂商兼容性声明不代替 SkillHub 自身验收。
+参考：[RustFS 官方部署资料](https://github.com/rustfs/docs.rustfs.com/blob/main/content/en/installation/container/docker.md)、[RustFS 发布](https://github.com/rustfs/rustfs/releases/tag/1.0.3)、[Silo 源仓库](https://github.com/pgsty/silo)。厂商兼容性声明不代替 DSHHub 自身验收。

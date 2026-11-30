@@ -13,7 +13,7 @@
 
 ## 迁移约定
 
-结构变更使用 [Flyway迁移](../../../server/skillhub-app/src/main/resources/db/migration/)。
+结构变更使用 [Flyway迁移](../../../server/dshhub-app/src/main/resources/db/migration/)。
 已发布迁移不靠改旧文件纠正；新增迁移需考虑现有数据、默认值、回填、约束和新旧应用兼容。
 新建库成功不能证明存量升级成功；影响已有数据时验证代表性旧数据升级。
 用户身份列保持字符串语义。结构完整性与多变的业务政策分开：新增 CHECK 等约束需说明稳定性、迁移代价及与应用规则的关系，不能把全部工作流写死在 SQL 中。
@@ -25,5 +25,5 @@
 
 状态竞争、事务回滚见 [事务与并发](./transactions-and-concurrency.md)。
 迁移发布顺序和回退限制读 [部署规范](../deployment/index.md)；测试方法读 [后端测试](../testing/backend-testing.md)。
-例证：[查询实现](../../../server/skillhub-app/src/main/java/com/iflytek/skillhub/repository/JpaMySkillQueryRepository.java)、
-[查询测试](../../../server/skillhub-app/src/test/java/com/iflytek/skillhub/repository/JpaMySkillQueryRepositoryTest.java)。
+例证：[查询实现](../../../server/dshhub-app/src/main/java/com/iflytek/dshhub/repository/JpaMySkillQueryRepository.java)、
+[查询测试](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/repository/JpaMySkillQueryRepositoryTest.java)。

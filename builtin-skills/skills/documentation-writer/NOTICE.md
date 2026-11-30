@@ -8,7 +8,7 @@
 - Adapted version: `1.0.0`
 - License: MIT; see `LICENSE.txt`
 
-SkillHub contributors adapted the metadata and workflow, retained the four Diátaxis document types,
+DSHHub contributors adapted the metadata and workflow, retained the four Diátaxis document types,
 removed the mandatory clarification and outline-approval pauses, allowed a complete one-pass result
 when context is sufficient, and added evidence, secret-handling, prompt-injection, and
 non-fabrication requirements.

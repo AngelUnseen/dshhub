@@ -4,7 +4,7 @@ class AnalyticsStartup(unittest.TestCase):
  def render(self, raw='', upstream='https://stats.example.com'):
   with tempfile.TemporaryDirectory() as tmp:
    p=pathlib.Path(tmp)
-   e=dict(os.environ, SKILLHUB_WEB_ANALYTICS_CONFIG=raw, SKILLHUB_WEB_ANALYTICS_UPSTREAM=upstream, SKILLHUB_WEB_ROOT=tmp, SKILLHUB_NGINX_ANALYTICS_CONFIG=str(p/'proxy.conf'))
+   e=dict(os.environ, DSHHUB_WEB_ANALYTICS_CONFIG=raw, DSHHUB_WEB_ANALYTICS_UPSTREAM=upstream, DSHHUB_WEB_ROOT=tmp, DSHHUB_NGINX_ANALYTICS_CONFIG=str(p/'proxy.conf'))
    r=subprocess.run(['sh',str(ROOT/'web/docker-entrypoint.d/40-analytics.sh')],env=e,text=True,capture_output=True)
    self.assertEqual(r.returncode,0,r.stderr)
    return (p/'runtime-config.js').read_text(),(p/'proxy.conf').read_text(),r.stderr
@@ -17,9 +17,9 @@ class AnalyticsStartup(unittest.TestCase):
   self.assertNotIn('script.js',proxy)
  def test_proxy(self):
   runtime,proxy,_=self.render(self.config())
-  self.assertIn('location = /_skillhub-analytics/script.js',proxy)
-  self.assertIn('location = /_skillhub-analytics/api/send',proxy)
-  for token in ['proxy_ssl_verify on','proxy_ssl_server_name on','proxy_ssl_name stats.example.com','proxy_set_header Cookie ""','proxy_set_header Authorization ""','proxy_set_header Referer ""','proxy_pass $skillhub_analytics_upstream']:
+  self.assertIn('location = /_dshhub-analytics/script.js',proxy)
+  self.assertIn('location = /_dshhub-analytics/api/send',proxy)
+  for token in ['proxy_ssl_verify on','proxy_ssl_server_name on','proxy_ssl_name stats.example.com','proxy_set_header Cookie ""','proxy_set_header Authorization ""','proxy_set_header Referer ""','proxy_pass $dshhub_analytics_upstream']:
    self.assertIn(token,proxy)
   self.assertNotIn('stats.example.com',runtime)
  def test_hostile_json_transport(self):
@@ -47,7 +47,7 @@ class AnalyticsStartup(unittest.TestCase):
  def test_javascript_execution_preserves_existing_keys(self):
   raw=self.config(rules={'PRIVATE</script>\"\\\n\u2028你好': 'click'})
   runtime,_,_=self.render(raw)
-  code='globalThis.window={__SKILLHUB_RUNTIME_CONFIG__:{apiBaseUrl:"/existing",authDirectEnabled:"true"}};'+runtime+';process.stdout.write(JSON.stringify(window.__SKILLHUB_RUNTIME_CONFIG__));'
+  code='globalThis.window={__DSHHUB_RUNTIME_CONFIG__:{apiBaseUrl:"/existing",authDirectEnabled:"true"}};'+runtime+';process.stdout.write(JSON.stringify(window.__DSHHUB_RUNTIME_CONFIG__));'
   result=json.loads(subprocess.check_output(['node','-e',code],text=True))
   self.assertEqual(result['analytics'],json.loads(raw))
   self.assertEqual(result['apiBaseUrl'],'/existing')
@@ -75,9 +75,9 @@ class DatafinderStartup(unittest.TestCase):
   runtime,proxy,diagnostics=self.render(self.datafinder())
   self.assertEqual(diagnostics,'')
   self.assertEqual(proxy.count('location = '),1)
-  self.assertIn('location = /_skillhub-analytics/list {',proxy)
+  self.assertIn('location = /_dshhub-analytics/list {',proxy)
   self.assertIn('limit_except POST { deny all; }',proxy)
-  self.assertIn('proxy_pass $skillhub_analytics_upstream/list;',proxy)
+  self.assertIn('proxy_pass $dshhub_analytics_upstream/list;',proxy)
   self.assertNotIn('script.js',proxy)
   self.assertNotIn('api/send',proxy)
   self.assertNotIn('proxy_set_header User-Agent',proxy)
@@ -103,7 +103,7 @@ class DatafinderStartup(unittest.TestCase):
    self.assertIn('upstream',diagnostics)
    self.assertNotIn('PRIVATE',runtime+proxy+diagnostics)
  def test_datafinder_denied_and_escaped_keys(self):
-  raw=self.datafinder({'appId':1,'product':'skillhub'}).replace('granted','denied').replace('appId','\\u0061ppId')
+  raw=self.datafinder({'appId':1,'product':'dshhub'}).replace('granted','denied').replace('appId','\\u0061ppId')
   runtime,proxy,diagnostics=self.render(raw)
   self.assertIn('atob(',runtime)
   self.assertIn('/list',proxy)

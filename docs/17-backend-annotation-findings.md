@@ -34,8 +34,8 @@ Status: handled on branch `docs/backend-annotation-findings-discussion`
 
 Observed files:
 
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/service/AdminUserAppService.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/service/AdminUserManagementService.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/service/AdminUserAppService.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/service/AdminUserManagementService.java`
 
 Why this stands out:
 
@@ -59,11 +59,11 @@ Status: substantially improved but still partially handled on branch `docs/backe
 
 Observed files:
 
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/NamespaceController.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/ReviewController.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/PromotionController.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillLifecycleController.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/compat/ClawHubCompatController.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/NamespaceController.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/ReviewController.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/PromotionController.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillLifecycleController.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/compat/ClawHubCompatController.java`
 
 Why this stands out:
 
@@ -90,8 +90,8 @@ Status: improved but still present on branch `docs/backend-annotation-findings-d
 
 Observed files:
 
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/compat/ClawHubCompatController.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/compat/ClawHubRegistryFacade.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/compat/ClawHubCompatController.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/compat/ClawHubRegistryFacade.java`
 
 Why this stands out:
 
@@ -116,9 +116,9 @@ Status: handled on branch `docs/backend-annotation-findings-discussion`
 
 Observed files:
 
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/config/SecurityConfig.java`
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/token/ApiTokenScopeService.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/filter/AuthContextFilter.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/config/SecurityConfig.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/token/ApiTokenScopeService.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/filter/AuthContextFilter.java`
 
 Why this stands out:
 
@@ -131,7 +131,7 @@ Suggested direction:
 
 Current state:
 
-- Route metadata is now centralized in `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/policy/RouteSecurityPolicyRegistry.java`.
+- Route metadata is now centralized in `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/policy/RouteSecurityPolicyRegistry.java`.
 - `SecurityConfig`, `ApiTokenScopeService`, and `AuthContextFilter` now depend on that shared registry instead of maintaining separate route lists.
 - Double-check review confirmed that the refactor preserved the previous access model while removing duplication.
 
@@ -141,10 +141,10 @@ Status: improved but still present on branch `docs/backend-annotation-findings-d
 
 Observed files:
 
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceGovernanceService.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceService.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewService.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/PromotionService.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceGovernanceService.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillGovernanceService.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewService.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/PromotionService.java`
 
 Why this stands out:
 
@@ -168,9 +168,9 @@ Status: improved but still present on branch `docs/backend-annotation-findings-d
 
 Observed files:
 
-- `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/postgres/PostgresFullTextQueryService.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SkillSearchAppService.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillQueryService.java`
+- `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/postgres/PostgresFullTextQueryService.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/service/SkillSearchAppService.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillQueryService.java`
 
 Why this stands out:
 
@@ -194,8 +194,8 @@ Status: improved but still present on branch `docs/backend-annotation-findings-d
 
 Observed files:
 
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/listener/SkillStarEventListener.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/listener/SkillRatingEventListener.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/listener/SkillStarEventListener.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/listener/SkillRatingEventListener.java`
 
 Why this stands out:
 
@@ -218,10 +218,10 @@ Status: improved but still present on branch `docs/backend-annotation-findings-d
 
 Observed files:
 
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/exception/LocalizedException.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/shared/exception/LocalizedDomainException.java`
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/exception/AuthFlowException.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/exception/GlobalExceptionHandler.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/exception/LocalizedException.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/shared/exception/LocalizedDomainException.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/exception/AuthFlowException.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/exception/GlobalExceptionHandler.java`
 
 Why this stands out:
 
@@ -246,10 +246,10 @@ Status: improved but still present on branch `docs/backend-annotation-findings-d
 
 Observed files:
 
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/repository/AdminUserSearchRepository.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/*/*Repository.java`
-- `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/*`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/compat/ClawHubCompatController.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/repository/AdminUserSearchRepository.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/*/*Repository.java`
+- `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/*`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/compat/ClawHubCompatController.java`
 
 Why this stands out:
 
@@ -269,7 +269,7 @@ Current state:
 - Owner-facing skill summary cards for `MySkillAppService` now also move behind a dedicated `MySkillQueryRepository`, so namespace joins and lifecycle-summary assembly are no longer embedded directly in that app service.
 - Admin-facing profile review list summaries now move behind a dedicated `ProfileReviewQueryRepository`, so user lookups and JSON field extraction are no longer embedded directly in `AdminProfileReviewAppService`.
 - Admin-facing skill report list summaries now move behind a dedicated `AdminSkillReportQueryRepository`, while `AdminUserSearchRepository` remains as a documented management-search exception that uses direct criteria queries intentionally.
-- `docs/01-system-architecture.md` and the `skillhub-app` package docs now explicitly document when to use domain repository ports, app query repositories, and direct persistence access.
+- `docs/01-system-architecture.md` and the `dshhub-app` package docs now explicitly document when to use domain repository ports, app query repositories, and direct persistence access.
 - The remaining intentional exceptions are now narrower and documented in code:
   - `AdminUserSearchRepository`: admin-console-only dynamic criteria search over `UserAccount`
   - `AdminAuditLogAppService`: filter-heavy SQL over append-only audit records
@@ -284,12 +284,12 @@ Status: improved but still present on branch `docs/backend-annotation-findings-d
 
 Observed files:
 
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/oauth/SkillHubOAuth2AuthorizationRequestResolver.java`
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/oauth/CustomOAuth2UserService.java`
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/oauth/GitHubClaimsExtractor.java`
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/oauth/OAuth2LoginSuccessHandler.java`
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/oauth/OAuth2LoginFailureHandler.java`
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/policy/AccessPolicyFactory.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/oauth/DSHHubOAuth2AuthorizationRequestResolver.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/oauth/CustomOAuth2UserService.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/oauth/GitHubClaimsExtractor.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/oauth/OAuth2LoginSuccessHandler.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/oauth/OAuth2LoginFailureHandler.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/policy/AccessPolicyFactory.java`
 
 Why this stands out:
 
@@ -304,16 +304,16 @@ Current state:
 
 - `OAuthLoginFlowService` now acts as the visible workflow owner for browser OAuth login.
 - Provider claim loading, access-policy evaluation, account provisioning, return-target persistence, and failure redirect resolution now live behind that one flow-oriented service.
-- `SkillHubOAuth2AuthorizationRequestResolver`, `CustomOAuth2UserService`, `OAuth2LoginSuccessHandler`, and `OAuth2LoginFailureHandler` now act as transport adapters around the shared flow owner.
+- `DSHHubOAuth2AuthorizationRequestResolver`, `CustomOAuth2UserService`, `OAuth2LoginSuccessHandler`, and `OAuth2LoginFailureHandler` now act as transport adapters around the shared flow owner.
 - The package still uses multiple strategy and handler types, so the decomposition remains, but the orchestration path is now much easier to follow.
 
 ## 11. Some domain repository ports leak Spring Data pagination types
 
 Observed files:
 
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillRepository.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTaskRepository.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLogQueryService.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillRepository.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTaskRepository.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLogQueryService.java`
 
 Why this stands out:
 
@@ -329,11 +329,11 @@ Suggested direction:
 
 Observed files:
 
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/repository/ApiTokenRepository.java`
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/repository/IdentityBindingRepository.java`
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/repository/RoleRepository.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillRepository.java`
-- `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/JpaSkillRepositoryAdapter.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/repository/ApiTokenRepository.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/repository/IdentityBindingRepository.java`
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/repository/RoleRepository.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillRepository.java`
+- `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/JpaSkillRepositoryAdapter.java`
 
 Why this stands out:
 
@@ -349,11 +349,11 @@ Suggested direction:
 
 Observed files:
 
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/Skill.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/Namespace.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/review/ReviewTask.java`
-- `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillJpaRepository.java`
-- `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/NamespaceMemberJpaRepository.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/Skill.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/Namespace.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/review/ReviewTask.java`
+- `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillJpaRepository.java`
+- `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/NamespaceMemberJpaRepository.java`
 
 Why this stands out:
 

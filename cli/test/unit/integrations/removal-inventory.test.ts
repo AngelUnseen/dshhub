@@ -7,7 +7,7 @@ import type { RemovalBaseline } from '../../../src/integrations/native-contract'
 import { InventoryStore } from '../../../src/stores/inventory-store'
 
 test('removal commits exactly one target, journals before writing and preserves unrelated records', async () => {
-  const home = await mkdtemp(join(tmpdir(), 'skillhub-removal-inventory-'))
+  const home = await mkdtemp(join(tmpdir(), 'dshhub-removal-inventory-'))
   try {
     const store = new InventoryStore(home)
     const root = join(home, 'skills')

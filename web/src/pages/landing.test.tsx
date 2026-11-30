@@ -84,7 +84,7 @@ describe('LandingPage', () => {
   it('renders the brand name in the hero section', () => {
     const html = renderToStaticMarkup(<LandingPage />)
 
-    expect(html).toContain('SkillHub')
+    expect(html).toContain('DSHHub')
     expect(html).toContain('landing.experience.heroTitle')
   })
 })

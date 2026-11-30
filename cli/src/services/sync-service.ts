@@ -2,7 +2,7 @@ import { assertDirectTargetOwnership } from './inventory-ownership'
 import { acquireSkillTargetLock } from './skill-target-lock'
 import { readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
-import { SkillHubClient, type NamespaceSyncItem } from '../clients/skillhub-client'
+import { DSHHubClient, type NamespaceSyncItem } from '../clients/dshhub-client'
 import { installSkill } from './install-service'
 import { diffSkillFiles, snapshotSkillDirectory } from './skill-fingerprint'
 import { InventoryStore } from '../stores/inventory-store'
@@ -57,7 +57,7 @@ export interface PushResultItem extends Omit<ExamplesPreflight, 'warnings'> {
 }
 
 export async function listAllNamespaceSkills(
-  client: SkillHubClient,
+  client: DSHHubClient,
   namespace: string
 ): Promise<NamespaceSyncItem[]> {
   const items: NamespaceSyncItem[] = []
@@ -71,7 +71,7 @@ export async function listAllNamespaceSkills(
 }
 
 export async function inspectNamespaceWorkspace(options: {
-  client: SkillHubClient
+  client: DSHHubClient
   registry: string
   namespace: string
   rootDir: string
@@ -95,7 +95,7 @@ export async function inspectNamespaceWorkspace(options: {
       continue
     }
     if (!metadata) {
-      entries.push({ ...baseEntry(remote, 'local-changed'), reason: 'directory is not managed by SkillHub' })
+      entries.push({ ...baseEntry(remote, 'local-changed'), reason: 'directory is not managed by DSHHub' })
       continue
     }
 
@@ -179,7 +179,7 @@ export async function inspectNamespaceWorkspace(options: {
 }
 
 export async function pullNamespace(options: {
-  client: SkillHubClient
+  client: DSHHubClient
   registry: string
   token: string
   namespace: string
@@ -256,7 +256,7 @@ export async function pullNamespace(options: {
         continue
       }
       const installDir = join(options.rootDir, entry.slug)
-      const backupDir = `${installDir}.skillhub-prune-${process.pid}-${Date.now()}`
+      const backupDir = `${installDir}.dshhub-prune-${process.pid}-${Date.now()}`
       let release: (() => Promise<void>) | undefined
       try {
         release = await acquireSkillTargetLock(options.rootDir, entry.slug)
@@ -299,7 +299,7 @@ export async function pullNamespace(options: {
 }
 
 export async function pushSkills(options: {
-  client: SkillHubClient
+  client: DSHHubClient
   namespace: string
   paths: string[]
   visibility: 'PUBLIC' | 'NAMESPACE_ONLY' | 'PRIVATE'
@@ -416,7 +416,7 @@ async function scanManagedSkills(
     if (!(await pathExists(metadataPath))) continue
     try {
       const metadata = JSON.parse(await readFile(metadataPath, 'utf8')) as SkillSyncMetadata
-      if (metadata.source === 'skillhub'
+      if (metadata.source === 'dshhub'
           && normalizeRegistry(metadata.registry) === normalizeRegistry(registry)
           && metadata.namespace === namespace
           && metadata.slug === entry.name) {

@@ -22,7 +22,7 @@
 ## 配置、身份与本地状态
 
 [registry-service.ts](../../../cli/src/services/registry-service.ts) 定义 registry 优先级：
-显式参数 → `SKILLHUB_REGISTRY` → config → 内置默认；token 为显式参数 → `SKILLHUB_TOKEN` → 对应 registry 的存储凭证。
+显式参数 → `DSHHUB_REGISTRY` → config → 内置默认；token 为显式参数 → `DSHHUB_TOKEN` → 对应 registry 的存储凭证。
 修改时同步子进程集成测试，不只测 resolver。不同 registry 凭证不能串用；登出只移除目标凭证，
 不删除其他 registry、配置或安装记录。配置写入保留不属于本次更新的字段。
 
@@ -38,7 +38,7 @@ CLI 行为或工具链变化运行 `make lint-cli`、`make typecheck-cli`、`mak
 CI 另做多平台和 Node 产物运行，其实际必需检查不因本地按影响选测而豁免。
 单元测试覆盖规则，子进程测试同时断言退出码、stdout/stderr、目标文件和状态记录。
 复用 [临时环境](../../../cli/test/helpers/temp-env.ts)、[进程 helper](../../../cli/test/helpers/run-cli.ts)
-及 fake registry，隔离 home/cwd/凭证/宿主 `SKILLHUB_*` 环境；清理本次资源，测试不调用真实桌面应用或发布服务。
+及 fake registry，隔离 home/cwd/凭证/宿主 `DSHHUB_*` 环境；清理本次资源，测试不调用真实桌面应用或发布服务。
 
 回归锚点：[错误输出](../../../cli/test/integration/error-output.test.ts)、
 [身份优先级](../../../cli/test/integration/auth-resolution.test.ts)、
@@ -49,7 +49,7 @@ CI 另做多平台和 Node 产物运行，其实际必需检查不因本地按�
 
 | 改动 | 现有代表用例与结果 | 容易漏掉的验证 |
 |---|---|---|
-| 未知命令的 JSON 输出 | `runCli(['foo', '--json'])`：退出码 `5`，stderr 可解析为 `{ok: false, message: 'unknown command "foo" for "skillhub"', exitCode: 5}` | 只匹配错误文字会漏掉 JSON 前混入提示或退出码被改成 `0` |
+| 未知命令的 JSON 输出 | `runCli(['foo', '--json'])`：退出码 `5`，stderr 可解析为 `{ok: false, message: 'unknown command "foo" for "dshhub"', exitCode: 5}` | 只匹配错误文字会漏掉 JSON 前混入提示或退出码被改成 `0` |
 | token 优先级 | fake registry 仅接受显式参数的假 token，环境变量放另一假值；`whoami` 应成功返回该 registry 的用户 | 只测 resolver，不能证明命令将参数传入了 resolver |
 | registry 优先级 | 两个 fake registry 使用不同用户和 token；显式 registry 胜过环境变量，环境变量胜过 config | 不同 registry 返回相同 fixture 会掩盖请求发往错误服务的问题 |
 

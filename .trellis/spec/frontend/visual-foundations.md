@@ -1,4 +1,4 @@
-# SkillHub 视觉基础
+# DSHHub 视觉基础
 
 适用于采用 React 19、Tailwind 3、现有 Radix 与 shadcn 源码体系的 UI 工作。
 主题、组件依据见[采用规则](./design-system.md)。默认使用仓库规范与现有主题；

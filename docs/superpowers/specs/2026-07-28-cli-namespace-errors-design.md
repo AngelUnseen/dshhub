@@ -71,7 +71,7 @@ download-specific fallbacks.
 - `cli/src/commands/install.ts` and `cli/src/commands/remove.ts` consume the
   resolved coordinate.
 - `cli/src/index.ts` leaves `--namespace` unset unless the caller supplies it.
-- `cli/src/clients/skillhub-client.ts` converts unsuccessful responses into
+- `cli/src/clients/dshhub-client.ts` converts unsuccessful responses into
   structured `CliError` instances.
 - `cli/src/shared/output.ts` renders `requestId` for human users; JSON output
   already serializes error details.

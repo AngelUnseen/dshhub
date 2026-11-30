@@ -1,7 +1,7 @@
 import { Bot, Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
-import { buildSkillhubCoordinate, getBaseUrl, isPortableSkillVersion } from './install-command'
+import { buildDshhubCoordinate, getBaseUrl, isPortableSkillVersion } from './install-command'
 
 interface InstallForAgentButtonProps {
   analyticsId?: string
@@ -20,7 +20,7 @@ export function buildAgentInstallPrompt(
   baseUrl: string,
   formatPrompt: FormatAgentPrompt,
 ): string {
-  const skill = buildSkillhubCoordinate(namespace, slug)
+  const skill = buildDshhubCoordinate(namespace, slug)
   const guideUrl = `${baseUrl.replace(/\/+$/, '')}/registry/skill.md`
 
   return formatPrompt(guideUrl, skill, version)

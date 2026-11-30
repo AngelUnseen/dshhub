@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { ConfigStore } from '../../../src/stores/config-store'
 
 function makeTempHome() {
-  return mkdtemp(join(tmpdir(), 'skillhub-store-test-'))
+  return mkdtemp(join(tmpdir(), 'dshhub-store-test-'))
 }
 
 describe('ConfigStore', () => {
@@ -47,7 +47,7 @@ describe('ConfigStore', () => {
     const home = await makeTempHome()
     const store = new ConfigStore(home)
     await store.write({
-      self_update_url: 'https://skillhub.example.com/version.json',
+      self_update_url: 'https://dshhub.example.com/version.json',
       auto_self_upgrade: false,
       futureField: { enabled: true }
     })
@@ -55,7 +55,7 @@ describe('ConfigStore', () => {
     await store.setRegistry('https://registry.example.com')
 
     expect(await store.read()).toEqual({
-      self_update_url: 'https://skillhub.example.com/version.json',
+      self_update_url: 'https://dshhub.example.com/version.json',
       auto_self_upgrade: false,
       futureField: { enabled: true },
       registry: 'https://registry.example.com'

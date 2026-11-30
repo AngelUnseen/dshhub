@@ -31,20 +31,20 @@ jobs:
             context: ./server
             dockerfile: ./server/Dockerfile
             platforms: linux/amd64,linux/arm64,linux/riscv64
-            image: ghcr.io/${{ github.repository_owner }}/skillhub-server
-            mirror_image: skillhub-server
+            image: ghcr.io/${{ github.repository_owner }}/dshhub-server
+            mirror_image: dshhub-server
           - name: web
             context: ./web
             dockerfile: ./web/Dockerfile
             platforms: linux/amd64,linux/arm64,linux/riscv64
-            image: ghcr.io/${{ github.repository_owner }}/skillhub-web
-            mirror_image: skillhub-web
+            image: ghcr.io/${{ github.repository_owner }}/dshhub-web
+            mirror_image: dshhub-web
           - name: scanner
             context: ./scanner
             dockerfile: ./scanner/Dockerfile
             platforms: linux/amd64,linux/arm64
-            image: ghcr.io/${{ github.repository_owner }}/skillhub-scanner
-            mirror_image: skillhub-scanner
+            image: ghcr.io/${{ github.repository_owner }}/dshhub-scanner
+            mirror_image: dshhub-scanner
 
     steps:
       - name: Check out repository

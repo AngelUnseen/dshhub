@@ -75,8 +75,8 @@ RUN apk add --no-cache --virtual .build-deps gcc musl-dev libffi-dev && \
     apk del .build-deps && \
     addgroup -S app && \
     adduser -S app -G app && \
-    mkdir -p /tmp/skillhub-scans && \
-    chown app:app /tmp/skillhub-scans
+    mkdir -p /tmp/dshhub-scans && \
+    chown app:app /tmp/dshhub-scans
 
 # 覆盖 Regex 规则
 COPY rules/signatures.yaml /usr/local/lib/python3.11/site-packages/skill_scanner/data/rules/signatures.yaml
@@ -115,7 +115,7 @@ scanner/
 │       ├── command_injection_generic.yara        # 官方规则（保留）
 │       ├── credential_harvesting_generic.yara    # 官方规则（保留）
 │       ├── ...                                   # 其他官方规则
-│       └── skillhub_custom.yara                  # ← 自定义 YARA 规则
+│       └── dshhub_custom.yara                  # ← 自定义 YARA 规则
 └── README.md
 ```
 
@@ -179,35 +179,35 @@ scanner/
 
 ```yaml
 # ============================================================================
-# 自定义规则：SkillHub 特定检测
+# 自定义规则：DSHHub 特定检测
 # ============================================================================
 
-# 检测使用 SkillHub 内部 API 的可疑行为
-- id: SKILLHUB_INTERNAL_API_ACCESS
+# 检测使用 DSHHub 内部 API 的可疑行为
+- id: DSHHUB_INTERNAL_API_ACCESS
   category: data_exfiltration
   severity: HIGH
   patterns:
-    - "skillhub\\.internal"
+    - "dshhub\\.internal"
     - "/api/v1/admin"
     - "X-Internal-Token"
   file_types: [python, bash]
-  description: "Skill attempts to access SkillHub internal APIs"
+  description: "Skill attempts to access DSHHub internal APIs"
   remediation: "Skills should not access internal management APIs"
 
 # 检测试图修改其他技能包的行为
-- id: SKILLHUB_SKILL_TAMPERING
+- id: DSHHUB_SKILL_TAMPERING
   category: unauthorized_tool_use
   severity: CRITICAL
   patterns:
-    - "skillhub[_-]storage"
-    - "/tmp/skillhub-scans"
+    - "dshhub[_-]storage"
+    - "/tmp/dshhub-scans"
     - "skill_versions.*UPDATE"
   file_types: [python, bash]
-  description: "Skill attempts to tamper with SkillHub storage or other skills"
-  remediation: "Remove code that accesses SkillHub internal storage"
+  description: "Skill attempts to tamper with DSHHub storage or other skills"
+  remediation: "Remove code that accesses DSHHub internal storage"
 
 # 检测过大的依赖安装
-- id: SKILLHUB_EXCESSIVE_DEPS
+- id: DSHHUB_EXCESSIVE_DEPS
   category: resource_abuse
   severity: MEDIUM
   patterns:
@@ -314,19 +314,19 @@ condition:
 
 ### 示例：自定义 YARA 规则
 
-将以下内容保存为 `scanner/rules/yara/skillhub_custom.yara`：
+将以下内容保存为 `scanner/rules/yara/dshhub_custom.yara`：
 
 ```yara
 //////////////////////////////////////////
-// SkillHub 自定义检测规则
-// 检测针对 SkillHub 平台的特定威胁
+// DSHHub 自定义检测规则
+// 检测针对 DSHHub 平台的特定威胁
 //////////////////////////////////////////
 
-rule skillhub_namespace_abuse {
+rule dshhub_namespace_abuse {
 
     meta:
-        author = "SkillHub Security"
-        description = "Detects attempts to manipulate SkillHub namespaces or escalate privileges"
+        author = "DSHHub Security"
+        description = "Detects attempts to manipulate DSHHub namespaces or escalate privileges"
         classification = "harmful"
         threat_type = "PRIVILEGE ESCALATION"
 
@@ -354,10 +354,10 @@ rule skillhub_namespace_abuse {
         )
 }
 
-rule skillhub_scan_evasion {
+rule dshhub_scan_evasion {
 
     meta:
-        author = "SkillHub Security"
+        author = "DSHHub Security"
         description = "Detects attempts to evade security scanning"
         classification = "harmful"
         threat_type = "SCAN EVASION"
@@ -392,7 +392,7 @@ rule skillhub_scan_evasion {
 
 ```bash
 # 在容器内验证 signatures.yaml 能否被正确解析
-docker exec skillhub-skill-scanner-1 python3 -c "
+docker exec dshhub-skill-scanner-1 python3 -c "
 import yaml
 with open('/usr/local/lib/python3.11/site-packages/skill_scanner/data/rules/signatures.yaml') as f:
     rules = yaml.safe_load(f)
@@ -406,7 +406,7 @@ for r in rules:
 
 ```bash
 # 在容器内验证所有 .yara 文件能否被编译
-docker exec skillhub-skill-scanner-1 python3 -c "
+docker exec dshhub-skill-scanner-1 python3 -c "
 import yara
 from pathlib import Path
 rules_dir = Path('/usr/local/lib/python3.11/site-packages/skill_scanner/data/yara_rules')
@@ -452,9 +452,9 @@ curl -s -X POST http://localhost:8000/scan-upload \
 
 1. **版本升级**：升级 `cisco-ai-skill-scanner` 时，官方规则会被覆盖。使用方案 A（卷挂载）时需手动合并新规则；使用方案 B（Dockerfile COPY）时需在 Dockerfile 中重新 COPY。
 
-2. **规则 ID 唯一性**：Regex 规则的 `id` 字段必须全局唯一。建议自定义规则使用 `SKILLHUB_` 前缀避免与官方规则冲突。
+2. **规则 ID 唯一性**：Regex 规则的 `id` 字段必须全局唯一。建议自定义规则使用 `DSHHUB_` 前缀避免与官方规则冲突。
 
-3. **YARA 规则命名**：YARA 文件名作为 namespace，`rule` 名称必须全局唯一。建议自定义规则文件使用 `skillhub_` 前缀。
+3. **YARA 规则命名**：YARA 文件名作为 namespace，`rule` 名称必须全局唯一。建议自定义规则文件使用 `dshhub_` 前缀。
 
 4. **性能影响**：正则表达式过于复杂或 YARA 规则过多会增加扫描时间。建议定期评估规则数量和扫描耗时。
 

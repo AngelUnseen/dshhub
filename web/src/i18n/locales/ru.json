@@ -64,8 +64,8 @@
       "downloads": "Загрузки",
       "teams": "Команды"
     },
-    "whySkillHub": {
-      "title": "Почему SkillHub",
+    "whyDSHHub": {
+      "title": "Почему DSHHub",
       "subtitle": "Частная платформа Agent-скиллов для корпоративных команд"
     },
     "badge": "Корпоративный реестр скиллов",
@@ -107,7 +107,7 @@
     "ctaTitle": "Готовы начать?",
     "ctaDescription": "Запустите локальное окружение одной командой и пройдите полный цикл управления скиллами",
     "ctaButton": "Попробовать",
-    "footerLicense": "© 2026 SkillHub. Apache License 2.0.",
+    "footerLicense": "© 2026 DSHHub. Apache License 2.0.",
     "footerDocs": "Документация",
     "footerGithub": "GitHub",
     "footerCommunity": "Сообщество",
@@ -122,23 +122,23 @@
         "cli": "CLI"
       },
       "cli": {
-        "description": "Установите SkillHub CLI локально, чтобы выполнять skillhub install для скиллов.",
+        "description": "Установите DSHHub CLI локально, чтобы выполнять dshhub install для скиллов.",
         "command": "npm i -g @astron-team/skillhub"
       },
       "agent": {
-        "description": "Отправьте промпт своему Agent, чтобы настроить SkillHub Registry",
-        "command": "Подключите SkillHub по инструкции https://www.example.com/registry/skill.md",
-        "commandTemplate": "Подключите SkillHub по инструкции {{url}}"
+        "description": "Отправьте промпт своему Agent, чтобы настроить DSHHub Registry",
+        "command": "Подключите DSHHub по инструкции https://www.example.com/registry/skill.md",
+        "commandTemplate": "Подключите DSHHub по инструкции {{url}}"
       },
       "human": {
-        "description": "Используйте SkillHub CLI для поиска и установки Skills",
+        "description": "Используйте DSHHub CLI для поиска и установки Skills",
         "command": "npx @astron-team/skillhub@latest search <keyword> --registry https://www.example.com",
         "commandTemplate": "npx @astron-team/skillhub@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
           "title": "1. Настройте переменные окружения",
-          "description": "Настройте ClawHub CLI для подключения к SkillHub"
+          "description": "Настройте ClawHub CLI для подключения к DSHHub"
         },
         "installSkills": {
           "title": "2. Установите скиллы",
@@ -186,7 +186,7 @@
         "networkBoundary": "Развёртывайте внутри организации и контролируйте данные реестра",
         "deployment": {
           "title": "Self-hosted развёртывание",
-          "description": "Запускайте SkillHub в своей инфраструктуре через Docker Compose или предоставленные Kubernetes-манифесты с локальным либо S3-совместимым хранилищем."
+          "description": "Запускайте DSHHub в своей инфраструктуре через Docker Compose или предоставленные Kubernetes-манифесты с локальным либо S3-совместимым хранилищем."
         },
         "security": {
           "title": "Проверка и ревью",
@@ -211,7 +211,7 @@
       },
       "cta": {
         "title": "Создайте реестр скиллов своей команды",
-        "description": "Изучите исходный код и руководство по развёртыванию, затем запустите SkillHub в своей среде.",
+        "description": "Изучите исходный код и руководство по развёртыванию, затем запустите DSHHub в своей среде.",
         "deploy": "Исходный код",
         "docs": "Документация"
       },
@@ -240,10 +240,10 @@
           "registryTab": "Настройка Registry",
           "discoveryTab": "Неявный поиск",
           "live": "Agent онлайн",
-          "instruction": "Прочитайте {{url}} и следуйте инструкции для настройки SkillHub Skills Registry",
+          "instruction": "Прочитайте {{url}} и следуйте инструкции для настройки DSHHub Skills Registry",
           "instructionLead": "Скопируйте инструкцию и отправьте её своему Agent",
           "instructionPrefix": "Прочитайте",
-          "instructionSuffix": "и следуйте ей для настройки SkillHub Skills Registry.",
+          "instructionSuffix": "и следуйте ей для настройки DSHHub Skills Registry.",
           "copyInstruction": "Копировать инструкцию",
           "copyErrorDescription": "Выделите и скопируйте инструкцию настройки Registry вручную.",
           "steps": {
@@ -255,7 +255,7 @@
           "discovery": {
             "intentTitle": "Определить задачу",
             "intentDescription": "Нужны погода и совет для поездки",
-            "searchTitle": "Поиск в SkillHub Registry",
+            "searchTitle": "Поиск в DSHHub Registry",
             "searchDescription": "Найден @global/weather · v1.3.0",
             "readTitle": "Прочитать инструкции",
             "readDescription": "Проверить входные данные и способ вызова"
@@ -304,12 +304,12 @@
     "quickStart": {
       "title": "Быстрый старт",
       "subtitle": "Быстрый старт",
-      "description": "Начните работу с SkillHub за несколько простых шагов",
+      "description": "Начните работу с DSHHub за несколько простых шагов",
       "tip": "💡 Совет: на странице скилла есть команды установки в один клик с переменными окружения",
       "steps": {
         "configureEnv": {
           "title": "1. Настройте переменные окружения",
-          "description": "Настройте ClawHub CLI для подключения к SkillHub"
+          "description": "Настройте ClawHub CLI для подключения к DSHHub"
         },
         "installSkills": {
           "title": "2. Установите скиллы",
@@ -391,7 +391,7 @@
     "clear": "Очистить поиск"
   },
   "login": {
-    "title": "Вход в SkillHub",
+    "title": "Вход в DSHHub",
     "subtitle": "Один аккаунт для удобной совместной работы с навыками",
     "eyebrow": "С возвращением",
     "tabEnterprise": "Вход через организацию",
@@ -402,7 +402,7 @@
     "enterpriseConfigHint": "Рабочие способы входа включает администратор.",
     "noEnterpriseMethods": "Рабочий вход пока недоступен. Используйте личный аккаунт или обратитесь к администратору.",
     "personalTitle": "Вход по паролю",
-    "personalHint": "Используйте имя пользователя и пароль SkillHub.",
+    "personalHint": "Используйте имя пользователя и пароль DSHHub.",
     "otherMethods": "Или войдите через",
     "orgLoginHint": "Для организаций с настроенным единым входом",
     "externalIdentityMethods": "Внешние источники идентификации",
@@ -424,7 +424,7 @@
     "register": "Зарегистрироваться",
     "oauthHint": "После аутентификации OAuth вы будете автоматически перенаправлены обратно на этот сайт.",
     "enterpriseSsoTitle": "Корпоративный SSO",
-    "enterpriseSsoHint": "В этом развёртывании включён слой совместимости. Если в браузере уже есть сессия {{name}}, можно попробовать сразу установить сессию SkillHub.",
+    "enterpriseSsoHint": "В этом развёртывании включён слой совместимости. Если в браузере уже есть сессия {{name}}, можно попробовать сразу установить сессию DSHHub.",
     "enterpriseSsoAutoHint": "В этом развёртывании включено автоматическое зондирование {{name}}. Если оно не сработает, продолжайте стандартными способами входа.",
     "enterpriseSsoAction": "Попробовать {{name}}",
     "enterpriseSsoSubmitting": "Пробуем {{name}}...",
@@ -1287,7 +1287,7 @@
     "suiteMembershipMore": "Показано {{shown}} из {{total}} наборов. Остальные результаты доступны через API с пагинацией.",
     "suiteMembershipUnavailable": "Сейчас недоступно",
     "installMethodClawhub": "ClawHub CLI",
-    "installMethodSkillhub": "SkillHub CLI",
+    "installMethodDshhub": "DSHHub CLI",
     "installCommandUnsafeVersion": "Номер этой версии нельзя безопасно использовать в кроссплатформенной команде. Попросите автора исправить его.",
     "download": "Скачать",
     "labelsSectionTitle": "Метки",
@@ -1498,7 +1498,7 @@
     "installForAgent": {
       "button": "Установить для агента",
       "copied": "Инструкция скопирована",
-      "prompt": "Следуйте инструкции {{guideUrl}}, чтобы подключить SkillHub и установить {{skill}} версии {{version}} из этого SkillHub."
+      "prompt": "Следуйте инструкции {{guideUrl}}, чтобы подключить DSHHub и установить {{skill}} версии {{version}} из этого DSHHub."
     }
   },
   "skillCompare": {
@@ -1908,7 +1908,7 @@
     "community": "Сообщество",
     "privacy": "Политика конфиденциальности",
     "terms": "Условия использования",
-    "copyright": "© 2026 SkillHub. Apache-2.0."
+    "copyright": "© 2026 DSHHub. Apache-2.0."
   },
   "layout": {
     "openNavigation": "Открыть меню навигации",
@@ -1921,13 +1921,13 @@
     "loginWith": "Войти через {{name}}"
   },
   "authShell": {
-    "eyebrow": "SkillHub",
+    "eyebrow": "DSHHub",
     "backHome": "На главную",
     "heroTitle": "Открывайте и сохраняйте\nнавыки вашей команды",
     "heroSubtitle": "Начните с SKILL.md.\nПревратите опыт в доступный команде навык.",
     "heroFooter": "Собирайте знания команды и раскрывайте ценность навыков",
     "shortTagline": "Навыки\nобъединяют\nкоманду",
-    "capabilities": "Возможности SkillHub",
+    "capabilities": "Возможности DSHHub",
     "discoverTitle": "Поиск навыков",
     "discoverDescription": "Находите навыки и практики, которые команда может использовать повторно.",
     "shareTitle": "Обмен знаниями",
@@ -2040,7 +2040,7 @@
     "examplesInvalid": "Формат примеров не распознан. Файл сохранится как обычный файл; публикация доступна.",
     "packagePreviewFailed": "Не удалось прочитать пакет. Проверьте SKILL.md и выберите пакет снова или повторите попытку.",
     "title": "Опубликовать скилл",
-    "subtitle": "Загрузить пакет скилла в SkillHub",
+    "subtitle": "Загрузить пакет скилла в DSHHub",
     "reviewNotice": {
       "title": "Уведомление о ревью",
       "description": "Дальнейшая обработка зависит от видимости и политики сканирования безопасности. Следующий шаг указан в результате отправки и статусе версии."
@@ -2962,7 +2962,7 @@
       },
       "noMembers": "Нет прогресса участников.",
       "cancelConfirmTitle": "Остановить создание набора?",
-      "cancelConfirmDescription": "SkillHub перестанет ждать участников и не создаст черновик набора. Уже созданные версии навыков и задачи проверки останутся и не будут отозваны.",
+      "cancelConfirmDescription": "DSHHub перестанет ждать участников и не создаст черновик набора. Уже созданные версии навыков и задачи проверки останутся и не будут отозваны.",
       "cancelConfirmAction": "Остановить создание набора",
       "cancelledTitle": "Создание набора остановлено",
       "cancelledDescription": "Задача сохранена в истории. Созданные версии навыков и проверки не отзываются и не удаляются.",
@@ -3526,15 +3526,15 @@
     "back": "К настройкам уведомлений",
     "batchState": {
       "signInTitle": "Войдите для просмотра сведений о письме",
-      "signInDescription": "Войдите в аккаунт SkillHub, получивший это письмо. После входа откроется эта страница.",
+      "signInDescription": "Войдите в аккаунт DSHHub, получивший это письмо. После входа откроется эта страница.",
       "signIn": "Войти",
       "unavailableTitle": "Сведения об этом письме недоступны",
-      "unavailableDescription": "Возможно, выполнен вход в другой аккаунт SkillHub или запись удалена. Проверьте текущий аккаунт; если он верный, обновите страницу.",
+      "unavailableDescription": "Возможно, выполнен вход в другой аккаунт DSHHub или запись удалена. Проверьте текущий аккаунт; если он верный, обновите страницу.",
       "currentAccount": "Текущий аккаунт: {{account}}",
       "switchAccount": "Выйти и сменить аккаунт",
       "switchingAccount": "Выход…",
       "switchFailed": "Не удалось выйти; аккаунт не изменён. Повторите попытку или выйдите через меню аккаунта.",
-      "accountHint": "Сведения доступны только получившему письмо аккаунту SkillHub. Даже аккаунты с одинаковой почтой не могут просматривать записи друг друга.",
+      "accountHint": "Сведения доступны только получившему письмо аккаунту DSHHub. Даже аккаунты с одинаковой почтой не могут просматривать записи друг друга.",
       "failureTitle": "Не удалось загрузить сведения о письме",
       "failureDescription": "Сервис временно недоступен. Повторите загрузку позже или проверьте аккаунт получателя в настройках уведомлений."
     },
@@ -3596,7 +3596,7 @@
     "brandTitle": "Бренд сайта",
     "brandHelp": "Используется в навигации, на главной странице, в подвале и заголовке браузера.",
     "siteName": "Название сайта",
-    "defaultHelp": "Оставьте пустым для использования имени SkillHub.",
+    "defaultHelp": "Оставьте пустым для использования имени DSHHub.",
     "logoUrl": "Логотип сайта",
     "faviconUrl": "Значок браузера",
     "assetHelp": "Перетащите изображение или выберите файл. PNG или JPEG, до 2 МБ и 1024 × 1024 пикселей. Для значка браузера используются те же форматы. Загружайте только изображения для публичного доступа: файлы доступны сразу после загрузки, до сохранения настроек.",

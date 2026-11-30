@@ -129,17 +129,17 @@ describe('whoami command', () => {
   })
 
   // ---------------------------------------------------------------------------
-  // P1 — Token priority --token > SKILLHUB_TOKEN > stored, end-to-end via
+  // P1 — Token priority --token > DSHHUB_TOKEN > stored, end-to-end via
   // whoami. Cross-checks the auth-resolution suite by verifying the wired
   // contract on this specific command.
   // ---------------------------------------------------------------------------
-  test('--token wins over SKILLHUB_TOKEN env on whoami', async () => {
+  test('--token wins over DSHHUB_TOKEN env on whoami', async () => {
     registry = await startFakeRegistry({
       token: 'sk_winner',
       user: { handle: 'winner', displayName: 'W' }
     })
     const { home } = await createTempHome()
-    const env = { HOME: home, USERPROFILE: home, SKILLHUB_TOKEN: 'sk_loser_env' }
+    const env = { HOME: home, USERPROFILE: home, DSHHUB_TOKEN: 'sk_loser_env' }
 
     const result = await runCli(
       ['whoami', '--token', 'sk_winner', '--registry', registry.url],

@@ -2,7 +2,7 @@ import { stat, readFile } from 'node:fs/promises'
 import { basename } from 'node:path'
 import { ConfigStore } from '../stores/config-store'
 import { CredentialsStore } from '../stores/credentials-store'
-import { SkillHubClient } from '../clients/skillhub-client'
+import { DSHHubClient } from '../clients/dshhub-client'
 import { resolveRegistry, resolveToken } from '../services/registry-service'
 import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
@@ -35,7 +35,7 @@ export async function publishCommand(path: string, options: PublishCommandOption
   const visibility = options.visibility ?? 'public'
 
   if (!token) {
-    throw new CliError('authentication required for publish', EXIT.auth, { next: 'run `skillhub login`' })
+    throw new CliError('authentication required for publish', EXIT.auth, { next: 'run `dshhub login`' })
   }
 
   // Create or read archive
@@ -60,7 +60,7 @@ export async function publishCommand(path: string, options: PublishCommandOption
 
   const examples = await inspectPackagedExamples(archiveBlob)
   const summary = examplesPreflightLine(examples)
-  const client = new SkillHubClient(registry, token)
+  const client = new DSHHubClient(registry, token)
 
   if (options.dryRun) {
     const validation = await client.validatePublish(namespace, archiveBlob, toServerVisibility(visibility), archiveName)

@@ -1,4 +1,4 @@
-# skillhub 部署架构与运维
+# dshhub 部署架构与运维
 
 对象存储可选部署、凭证和迁移说明见[对象存储手册](object-storage.md)。
 可选前端动作统计默认关闭。Docker／Compose 和 Helm 只填配置即可接入 Umami，
@@ -6,17 +6,17 @@
 
 ### CLI 设备授权地址
 
-`skillhub login --no-open --registry https://skills.example.com` 先按 `--token`、
-`SKILLHUB_TOKEN`、该 registry 已保存凭据的顺序解析 Token。仅在未解析到 Token 时
+`dshhub login --no-open --registry https://skills.example.com` 先按 `--token`、
+`DSHHUB_TOKEN`、该 registry 已保存凭据的顺序解析 Token。仅在未解析到 Token 时
 进入设备码授权；已解析的 Token 若验证失败，不会自动回退到设备码流程。`--no-open`
 只禁止自动打开浏览器，不会跳过 Token 解析。
 
 设备码流程中，CLI 请求 `/api/v1/auth/device/code`，用户打开返回的 `/device` 页面并登录、确认授权，
-CLI 再轮询兑换 Token。完成后用 `skillhub whoami --registry https://skills.example.com`
+CLI 再轮询兑换 Token。完成后用 `dshhub whoami --registry https://skills.example.com`
 确认登录身份；不要分享设备码、用户码或 Token。
 
 - `DEVICE_AUTH_VERIFICATION_URI` 未设置、为空或仅含空白时，服务端使用
-  `SKILLHUB_PUBLIC_BASE_URL` 加 `/device`，保留子路径并移除末尾重复斜杠。
+  `DSHHUB_PUBLIC_BASE_URL` 加 `/device`，保留子路径并移除末尾重复斜杠。
   例如 `https://skills.example.com/portal/` 对应 `https://skills.example.com/portal/device`。
 - 若公开地址也未设置，保留兼容的 `/device` 相对地址，由 CLI 按 registry 的源解析。
   正式部署、子路径部署或 Web/API 分离部署应设置正确的 Web 公开地址。
@@ -45,7 +45,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --no-deps --
 或丢失 override 中的配置。此操作只重建已有后端容器，不重新下载部署文件。
 
 首次部署仍使用完整栈的 `up -d`。若同时修改公开地址等其他服务也使用的配置，
-应一并重建相应服务。验证设备授权地址时，使用未传 `--token`、未设置 `SKILLHUB_TOKEN`，
+应一并重建相应服务。验证设备授权地址时，使用未传 `--token`、未设置 `DSHHUB_TOKEN`，
 且该 registry 没有保存凭据的 CLI 环境，再执行上述登录命令并核对返回地址；
 已有 Token 的登录成功不能证明设备授权地址已更新。不要仅凭配置文件内容判断已生效。
 
@@ -54,7 +54,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --no-deps --
 
 ## 1 运行模型
 
-按用途选择运行方式；以下重点介绍源码开发和单机交付，Kubernetes 另见[部署指南](skillhub/guide/kubernetes.md)：
+按用途选择运行方式；以下重点介绍源码开发和单机交付，Kubernetes 另见[部署指南](dshhub/guide/kubernetes.md)：
 
 - 开发环境：`make dev-all`
   - 前端和后端运行在宿主机
@@ -72,7 +72,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --no-deps --
 
 邮件是已有 Registry 的可选能力，不改变 `runtime.sh up` 的部署顺序，也不要求为邮件创建第二套 Compose 项目。业务邮件要求所用发行包含[对应改动](https://github.com/iflytek/skillhub/pull/1004)；未启用邮件时无需配置 SMTP 凭据。
 
-一键安装后记录 **Runtime dir** 和 **Lifecycle commands**。邮件配置只编辑该实例原有的 `.env.release`，权限保持 `600`，不重新复制示例覆盖原文件。默认未指定 `--home` 时，脚本使用 `${TMPDIR:-/tmp}/skillhub-runtime`；正式实例固定持久目录，后续保持同一 home、文件来源和镜像选项。运行目录没有源码 Make 校验工具，不能在该目录照抄 `make validate-release-config`。
+一键安装后记录 **Runtime dir** 和 **Lifecycle commands**。邮件配置只编辑该实例原有的 `.env.release`，权限保持 `600`，不重新复制示例覆盖原文件。默认未指定 `--home` 时，脚本使用 `${TMPDIR:-/tmp}/dshhub-runtime`；正式实例固定持久目录，后续保持同一 home、文件来源和镜像选项。运行目录没有源码 Make 校验工具，不能在该目录照抄 `make validate-release-config`。
 
 | 配置 | 所属位置 | 生效方式 |
 |---|---|---|
@@ -82,7 +82,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --no-deps --
 
 已有环境先在后台关闭业务邮件，再配置 SMTP 并重跑原 up；核对后端健康和 SMTP 配置后，在协调窗口重新启用平台邮件，再用未验邮测试账号获取验证码，或用已验邮测试账号触发新业务事件，验证即时收件、窗口摘要和邮件链接。平台关闭时不能测试通知验证码或业务邮件；重新启用期间，既有合格订阅用户的新事件也可能发信，不能把受控启用当作测试账号隔离。测试失败则再次在后台关闭，按状态排查，不盲目重试 UNKNOWN；通过后恢复测试偏好并按部署安排正常开放。SMTP 更新也影响共用连接的密码重置邮件，两类发件地址分别配置。旧空 SSL_TRUST 由修复脚本清除，明确主机例外保留；不使用空值或通配信任代替 JVM 证书验证。
 
-升级使用匹配的脚本／配置来源与镜像版本；`--ref` 不等于 `--version`。新版安装器的默认 `--aliyun` 模式下，三个核心文件来自 OSS，可选统计／Collector 配置通过代理按 `--ref`／`SKILLHUB_REF` 下载，默认 `main`。生产环境应固定已审核 tag 或提交并配套选择镜像版本，不能仅凭 Git ref 推定 OSS 核心文件版本。代理可能有缓存；基础格式检查不是来源真实性校验，使用代理须信任第三方。显式自定义来源保留原有语义。新版模板不会覆盖现存 `.env.release`，也不会覆盖入库平台策略。关闭邮件不会撤回已授权或已被 SMTP 接受的发送，不要删除队列或数据卷作为停用步骤。
+升级使用匹配的脚本／配置来源与镜像版本；`--ref` 不等于 `--version`。新版安装器的默认 `--aliyun` 模式下，三个核心文件来自 OSS，可选统计／Collector 配置通过代理按 `--ref`／`DSHHUB_REF` 下载，默认 `main`。生产环境应固定已审核 tag 或提交并配套选择镜像版本，不能仅凭 Git ref 推定 OSS 核心文件版本。代理可能有缓存；基础格式检查不是来源真实性校验，使用代理须信任第三方。显式自定义来源保留原有语义。新版模板不会覆盖现存 `.env.release`，也不会覆盖入库平台策略。关闭邮件不会撤回已授权或已被 SMTP 接受的发送，不要删除队列或数据卷作为停用步骤。
 
 完整命令、SMTP 参数、升级保留、密码轮换和故障矩阵见[一键部署邮件接入流程](notification-email.md)；仅密码重置邮件见[SMTP 配置指南](19-smtp-password-reset-email-setup.md)。
 
@@ -137,7 +137,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d --no-deps --
 - 生产环境务必修改 `BOOTSTRAP_ADMIN_PASSWORD`（`validate-release-config.sh` 会拒绝默认值）
 - 完成首次登录后立即修改管理员密码
 - 如果已有外部身份源，通常不需要启用 bootstrap admin
-- `SKILLHUB_PUBLIC_BASE_URL` 应配置为最终 HTTPS 域名，避免 OAuth / Cookie / 设备码链接异常
+- `DSHHUB_PUBLIC_BASE_URL` 应配置为最终 HTTPS 域名，避免 OAuth / Cookie / 设备码链接异常
 
 ## 4 开发环境
 
@@ -176,7 +176,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d
 
 默认访问地址：
 
-- Web UI: `SKILLHUB_PUBLIC_BASE_URL`
+- Web UI: `DSHHUB_PUBLIC_BASE_URL`
 - Backend API: `http://localhost:8080`
 
 ### 5.2 连接外部 Redis Cluster
@@ -187,7 +187,7 @@ docker compose --env-file .env.release -f compose.release.yml up -d
 ```dotenv
 SPRING_DATA_REDIS_CLUSTER_NODES=redis-0.example.com:6379,redis-1.example.com:6379,redis-2.example.com:6379
 SPRING_DATA_REDIS_CLUSTER_MAX_REDIRECTS=5
-SPRING_DATA_REDIS_USERNAME=skillhub
+SPRING_DATA_REDIS_USERNAME=dshhub
 SPRING_DATA_REDIS_PASSWORD=replace-with-secret
 SPRING_DATA_REDIS_SSL_ENABLED=true
 SPRING_DATA_REDIS_CONNECT_TIMEOUT=5s
@@ -203,7 +203,7 @@ Cluster 节点返回给客户端的所有地址必须能从 `server` 容器访�
 
 ```bash
 REDIS_CLUSTER_TEST_NODES=redis-0.example.com:6379,redis-1.example.com:6379,redis-2.example.com:6379 \
-REDIS_CLUSTER_TEST_USERNAME=skillhub \
+REDIS_CLUSTER_TEST_USERNAME=dshhub \
 REDIS_CLUSTER_TEST_PASSWORD=replace-with-secret \
 make test-redis-cluster
 ```
@@ -217,16 +217,16 @@ Sentinel 使用标准 Spring Boot 配置。数据节点和 Sentinel 可以使用
 ```dotenv
 SPRING_DATA_REDIS_SENTINEL_MASTER=mymaster
 SPRING_DATA_REDIS_SENTINEL_NODES=sentinel-0.example.com:26379,sentinel-1.example.com:26379,sentinel-2.example.com:26379
-SPRING_DATA_REDIS_USERNAME=skillhub
+SPRING_DATA_REDIS_USERNAME=dshhub
 SPRING_DATA_REDIS_PASSWORD=replace-with-data-node-secret
 SPRING_DATA_REDIS_SENTINEL_USERNAME=sentinel-user
 SPRING_DATA_REDIS_SENTINEL_PASSWORD=replace-with-sentinel-secret
-SKILLHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST=true
+DSHHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST=true
 ```
 
 Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Sentinel
 返回地址与客户端入口不一致的环境中，可以将
-`SKILLHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST` 设为 `false`。
+`DSHHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST` 设为 `false`。
 
 ### 5.4 关键文件
 
@@ -235,7 +235,7 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
   - 负责拉起 PostgreSQL、Redis、server、web
   - PostgreSQL、Redis 默认只绑定到 `127.0.0.1`
   - Web 和后端都支持运行时环境变量注入，不需要为每个环境重建镜像；S3/OSS 的
-    `SKILLHUB_STORAGE_S3_*` 变量会透传到 server
+    `DSHHUB_STORAGE_S3_*` 变量会透传到 server
 - `.env.release.example`
   - 运行时变量模板
   - 包含镜像名、镜像版本、端口、数据库凭证、外部 OSS、站点公网地址和首登管理员参数
@@ -246,7 +246,7 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
 阿里云 OSS 等不支持 AWS chunked encoding 的对象存储，需要在 `.env.release` 中设置：
 
 ```dotenv
-SKILLHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=true
+DSHHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=true
 ```
 
 该变量由 `compose.release.yml` 透传到 server；修改后需要重新创建 server 容器：
@@ -268,8 +268,8 @@ docker compose --env-file .env.release -f compose.release.yml up -d --force-recr
 
 推荐：
 
-- 默认快速启动：`SKILLHUB_VERSION=latest`
-- 团队内部试用：`SKILLHUB_VERSION=edge`
+- 默认快速启动：`DSHHUB_VERSION=latest`
+- 团队内部试用：`DSHHUB_VERSION=edge`
 - 对外演示或严格可复现环境：固定为某个 `vX.Y.Z`
 
 ## 6 GitHub Actions 发布流程
@@ -287,9 +287,9 @@ docker compose --env-file .env.release -f compose.release.yml up -d --force-recr
 2. 登录 GHCR
 3. 分别构建 `server`、`web` 与 `scanner` 的 Dockerfile
 4. 推送镜像：
-   - `ghcr.io/iflytek/skillhub-server`
-   - `ghcr.io/iflytek/skillhub-web`
-   - `ghcr.io/iflytek/skillhub-scanner`
+   - `ghcr.io/iflytek/dshhub-server`
+   - `ghcr.io/iflytek/dshhub-web`
+   - `ghcr.io/iflytek/dshhub-scanner`
 5. 写入 `edge` / `vX.Y.Z` / `latest` / `sha-*` 标签
 6. 同时发布多架构 manifest：`server` / `web` 覆盖 `linux/amd64`、`linux/arm64` 与
    `linux/riscv64`，`scanner` 覆盖 `linux/amd64`、`linux/arm64`
@@ -303,10 +303,10 @@ docker compose --env-file .env.release -f compose.release.yml up -d --force-recr
 可通过环境变量关闭全部限流，或按分类覆盖额度和时间窗口：
 
 ```bash
-SKILLHUB_RATELIMIT_ENABLED=false
-SKILLHUB_RATELIMIT_CATEGORIES_SEARCH_ANONYMOUS=100
-SKILLHUB_RATELIMIT_CATEGORIES_SEARCH_AUTHENTICATED=300
-SKILLHUB_RATELIMIT_CATEGORIES_SEARCH_WINDOW_SECONDS=60
+DSHHUB_RATELIMIT_ENABLED=false
+DSHHUB_RATELIMIT_CATEGORIES_SEARCH_ANONYMOUS=100
+DSHHUB_RATELIMIT_CATEGORIES_SEARCH_AUTHENTICATED=300
+DSHHUB_RATELIMIT_CATEGORIES_SEARCH_WINDOW_SECONDS=60
 ```
 
 支持的配置字段为 `authenticated`、`anonymous` 和 `window-seconds`。分类名称来自接口的
@@ -319,33 +319,33 @@ Docker Compose 用户需要显式传入变量，宿主机环境变量不会自�
 services:
   server:
     environment:
-      SKILLHUB_RATELIMIT_CATEGORIES_SEARCH_ANONYMOUS: "100"
-      SKILLHUB_RATELIMIT_CATEGORIES_SEARCH_AUTHENTICATED: "300"
-      SKILLHUB_RATELIMIT_CATEGORIES_SEARCH_WINDOW_SECONDS: "60"
+      DSHHUB_RATELIMIT_CATEGORIES_SEARCH_ANONYMOUS: "100"
+      DSHHUB_RATELIMIT_CATEGORIES_SEARCH_AUTHENTICATED: "300"
+      DSHHUB_RATELIMIT_CATEGORIES_SEARCH_WINDOW_SECONDS: "60"
 ```
 
 修改后重启 server 容器生效。超过额度时接口返回 HTTP `429`；该配置只调整阈值，不改变 Redis 限流算法或响应格式。
 
 前端运行时配置通过 `web/runtime-config.js.template` 注入。与认证兼容层相关的新变量如下：
 
-- `SKILLHUB_WEB_AUTH_DIRECT_ENABLED`
+- `DSHHUB_WEB_AUTH_DIRECT_ENABLED`
   - 是否在前端打开账号密码兼容接入层
   - 默认应为 `false`
-- `SKILLHUB_WEB_AUTH_DIRECT_PROVIDER`
+- `DSHHUB_WEB_AUTH_DIRECT_PROVIDER`
   - 前端调用 `/api/v1/auth/direct/login` 时使用的 provider，例如 `private-sso`
-- `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED`
+- `DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED`
   - 是否在前端打开企业 SSO 被动会话兼容入口
   - 默认应为 `false`
-- `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER`
+- `DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER`
   - 前端调用 `/api/v1/auth/session/bootstrap` 时使用的 provider，例如 `private-sso`
-- `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO`
+- `DSHHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO`
   - 是否在登录页加载后自动尝试一次 bootstrap
   - 建议私有版初期保持 `false`
 
 注意：
 
-- 前端密码兼容层打开之前，后端仍必须同步打开 `skillhub.auth.direct.enabled=true`
-- 前端开关打开之前，后端仍必须同步打开 `skillhub.auth.session-bootstrap.enabled=true`
+- 前端密码兼容层打开之前，后端仍必须同步打开 `dshhub.auth.direct.enabled=true`
+- 前端开关打开之前，后端仍必须同步打开 `dshhub.auth.session-bootstrap.enabled=true`
 - 前后端任一侧未开启，都不会破坏原有登录方式；只会使该兼容入口不可用或不显示
 
 开发环境：
@@ -358,9 +358,9 @@ services:
 - 使用 `.env.release` 管理 Compose 变量
 - 如果 GHCR 包保持私有，用户需要先 `docker login ghcr.io`
 - 推荐将敏感变量放入 CI/CD Secret 或主机上的受控 `.env.release`
-- 外部对象存储通过 `SKILLHUB_STORAGE_S3_*` 注入
-- 前端反代和运行时 API 地址通过 `SKILLHUB_API_UPSTREAM` / `SKILLHUB_WEB_API_BASE_URL` 注入
-- `SKILLHUB_TRUST_FORWARDED_PROTO` 默认保持 `false`。只有 Web 容器仅能经由可信
+- 外部对象存储通过 `DSHHUB_STORAGE_S3_*` 注入
+- 前端反代和运行时 API 地址通过 `DSHHUB_API_UPSTREAM` / `DSHHUB_WEB_API_BASE_URL` 注入
+- `DSHHUB_TRUST_FORWARDED_PROTO` 默认保持 `false`。只有 Web 容器仅能经由可信
   TLS 终止代理访问，且该代理会覆盖客户端传入的 `X-Forwarded-Proto` 时才设为
   `true`；否则客户端可伪造协议并影响 OAuth 回调、重定向和安全 Cookie 判断
 - Web 代理从收到的 `Host` 生成后端的 `Host` 和 `X-Forwarded-Host`，保留显式端口；
@@ -369,10 +369,10 @@ services:
   `proxy_set_header Host $http_host;`），不能只靠这些被覆盖的转发头补端口。
   主机名可包含内部下划线，支持 IPv4 和括号 IPv6；歧义的 Host（含逗号、空白、
   用户信息、路径或非数字端口）会被拒绝。升级 Web 镜像并重新创建 Web 容器后生效。
-- 如果通过网关部署在 `/skillhub/` 等子路径，需同时配置：
-  - `SKILLHUB_WEB_BASE_PATH=/skillhub/`
-  - `SKILLHUB_WEB_API_BASE_URL=/skillhub`
-  - `SKILLHUB_PUBLIC_BASE_URL=https://example.com/skillhub`
+- 如果通过网关部署在 `/dshhub/` 等子路径，需同时配置：
+  - `DSHHUB_WEB_BASE_PATH=/dshhub/`
+  - `DSHHUB_WEB_API_BASE_URL=/dshhub`
+  - `DSHHUB_PUBLIC_BASE_URL=https://example.com/dshhub`
   网关可以在转发到 Web 容器前将该前缀重写掉，但公网 URL 仍必须保留前缀，确保 OAuth、CLI 和 registry 链接正确。
 - 如果要开放真实登录，再补充对应 Provider 的 client id/secret：
   - GitHub：`OAUTH2_GITHUB_CLIENT_ID` / `OAUTH2_GITHUB_CLIENT_SECRET`
@@ -384,7 +384,7 @@ services:
     - `OAUTH2_FEISHU_TOKEN_URI=https://accounts.feishu.cn/oauth/v3/token`
     - `OAUTH2_FEISHU_USER_INFO_URI=https://open.feishu.cn/open-apis/authen/v1/user_info`
     - `OAUTH2_FEISHU_REDIRECT_URI=`（可选；Compose 默认根据
-      `SKILLHUB_PUBLIC_BASE_URL` 生成 `/login/oauth2/code/feishu`，Helm/K8s 未设置时由
+      `DSHHUB_PUBLIC_BASE_URL` 生成 `/login/oauth2/code/feishu`，Helm/K8s 未设置时由
       Spring 使用 `{baseUrl}`；经过特殊反向代理或本地动态端口时应显式设置完整回调 URL）
 
     Lark 国际版、私有化部署或企业网关可分别覆盖这三个完整 endpoint；历史的
@@ -395,18 +395,18 @@ services:
   - 钉钉：`OAUTH2_DINGTALK_CLIENT_ID` / `OAUTH2_DINGTALK_CLIENT_SECRET`
     （分别填应用的 AppKey 与 AppSecret）。在钉钉开发者后台登记
     `https://<公网域名>/login/oauth2/code/dingtalk`，并为用户信息接口开通所需权限。
-    同时将钉钉开发者后台的“服务器出口 IP”配置为实际运行 SkillHub 后端并调用
+    同时将钉钉开发者后台的“服务器出口 IP”配置为实际运行 DSHHub 后端并调用
     DingTalk API 的机器公网 IP；仅将回调域名或反向隧道服务器 IP 加入白名单并不能
     改变本地后端的出站 IP。使用 SSH 反向隧道做本地预览时，应临时加入本机出站 IP，
     或让后端出站流量经过已加入白名单的服务器；生产环境应只配置生产后端的固定出口 IP。
     `OAUTH2_DINGTALK_REDIRECT_URI` 可在动态端口或特殊反向代理场景显式覆盖；Compose
-    默认根据 `SKILLHUB_PUBLIC_BASE_URL` 生成回调，Helm/K8s 未设置时由 Spring 使用
+    默认根据 `DSHHUB_PUBLIC_BASE_URL` 生成回调，Helm/K8s 未设置时由 Spring 使用
     `{baseUrl}`。国际版或网关场景可覆盖 `OAUTH2_DINGTALK_AUTHORIZE_URI` 与
     `OAUTH2_DINGTALK_BASE_URI`。
 
   留空即不展示该入口，无需改配置文件。注意：飞书和钉钉的邮箱都由企业管理员导入、
   未经用户确认，因此 `emailVerified` 恒为 false；若在 `application.yml` 中把
-  `skillhub.access-policy.mode` 设为 `EMAIL_DOMAIN`，该策略会拒绝所有未验证邮箱，
+  `dshhub.access-policy.mode` 设为 `EMAIL_DOMAIN`，该策略会拒绝所有未验证邮箱，
   这两个入口的登录将一律失败。启用它们时请保留默认的 `OPEN` 或改用其他准入模式。
 
   启用飞书前，使用一个测试租户完成一次真实回调验收。不要把真实 client secret
@@ -428,8 +428,8 @@ services:
 
   3. 在登录页选择“飞书”，确认浏览器跳转到配置的授权域名；完成授权后应回到
      `/login/oauth2/code/feishu`，最终进入 `/` 或原始的 root-relative `returnTo`。
-  4. 用同一个飞书账号再次登录，确认仍绑定同一个 SkillHub 账号；再用已禁用的
-     SkillHub 账号登录，预期跳转 `/access-denied`，且不创建新 Session。
+  4. 用同一个飞书账号再次登录，确认仍绑定同一个 DSHHub 账号；再用已禁用的
+     DSHHub 账号登录，预期跳转 `/access-denied`，且不创建新 Session。
   5. 检查日志中只有 provider、HTTP 状态、错误码和阶段信息，不应出现 client secret、
      authorization code、access token、`open_id` 或上游错误文本：
 
@@ -438,7 +438,7 @@ services:
        | rg -i 'client_secret|authorization code|access[_-]?token|open_id|secret|token'
      ```
 
-  本地 mock 回调只能证明 SkillHub 与协议形状的集成，不能替代上述真实租户验收。
+  本地 mock 回调只能证明 DSHHub 与协议形状的集成，不能替代上述真实租户验收。
   没有可用飞书租户时，应将该项记录为“未验证”，不要宣称 Feishu 登录已通过。
 
   钉钉登录使用同样的验收边界，但协议配置不同：在钉钉开发者后台创建企业内部
@@ -470,7 +470,7 @@ services:
 
 ```dotenv
 # 浏览器访问地址，不带末尾斜杠
-SKILLHUB_PUBLIC_BASE_URL=https://skills.example.com
+DSHHUB_PUBLIC_BASE_URL=https://skills.example.com
 SESSION_COOKIE_SECURE=true
 
 # 钉钉企业内部 H5 微应用
@@ -495,7 +495,7 @@ curl -fsS http://127.0.0.1:8080/api/v1/auth/methods
 
 1. “钉钉登录与分享”回调 URL：与 `OAUTH2_DINGTALK_REDIRECT_URI` 完全一致。
 2. `Contact.User.Read` 个人信息读取权限，并将应用发布到当前版本。
-3. 服务器出口 IP：填写运行 SkillHub 后端并访问 `api.dingtalk.com` 的真实公网出口。
+3. 服务器出口 IP：填写运行 DSHHub 后端并访问 `api.dingtalk.com` 的真实公网出口。
 4. 测试账号必须属于应用所属组织，并在应用可用范围内。
 
 #### Helm 私有化部署
@@ -506,12 +506,12 @@ curl -fsS http://127.0.0.1:8080/api/v1/auth/methods
 apiVersion: v1
 kind: Secret
 metadata:
-  name: skillhub-production-secret
-  namespace: skillhub
+  name: dshhub-production-secret
+  namespace: dshhub
 type: Opaque
 stringData:
   bootstrap-admin-password: "<固定随机密码>"
-  skillhub-download-anon-cookie-secret: "<至少32字符随机值>"
+  dshhub-download-anon-cookie-secret: "<至少32字符随机值>"
   oauth2-dingtalk-client-id: "dingxxxxxxxx"
   oauth2-dingtalk-client-secret: "<从密钥管理系统注入>"
 ```
@@ -537,7 +537,7 @@ ingress:
   tls:
     - hosts:
         - skills.example.com
-      secretName: skillhub-tls
+      secretName: dshhub-tls
 oauth2:
   dingtalk:
     authorizeBaseUri: https://login.dingtalk.com
@@ -549,12 +549,12 @@ oauth2:
 安装或升级：
 
 ```bash
-kubectl create namespace skillhub --dry-run=client -o yaml | kubectl apply -f -
-kubectl apply -f skillhub-production-secret.yaml
-helm upgrade --install skillhub ./charts/skillhub \
-  --namespace skillhub \
+kubectl create namespace dshhub --dry-run=client -o yaml | kubectl apply -f -
+kubectl apply -f dshhub-production-secret.yaml
+helm upgrade --install dshhub ./charts/dshhub \
+  --namespace dshhub \
   -f values-production.yaml \
-  --set existingSecret=skillhub-production-secret
+  --set existingSecret=dshhub-production-secret
 ```
 
 如果使用 Chart 自己创建 Secret，也可以在受保护的 values 文件中设置
@@ -575,7 +575,7 @@ stringData:
 
 ```yaml
 env:
-  - name: SKILLHUB_PUBLIC_BASE_URL
+  - name: DSHHUB_PUBLIC_BASE_URL
     value: https://skills.example.com
   - name: OAUTH2_DINGTALK_REDIRECT_URI
     value: https://skills.example.com/login/oauth2/code/dingtalk
@@ -587,7 +587,7 @@ Kubernetes 集群节点或出口网关的公网 IP 必须加入钉钉服务器�
 
 ## 8 OIDC 登录配置
 
-SkillHub 复用 Spring Security OAuth2 Client 的 OIDC 支持。前端不需要单独
+DSHHub 复用 Spring Security OAuth2 Client 的 OIDC 支持。前端不需要单独
 配置回调页；登录页会从 `/api/v1/auth/methods` 读取后端暴露的
 `OAUTH_REDIRECT` 方法并跳转到 `/oauth2/authorization/{registrationId}`。
 
@@ -602,7 +602,7 @@ SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_AUTHORIZATION_GRANT_TYPE=authori
 SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_REDIRECT_URI={baseUrl}/login/oauth2/code/{registrationId}
 SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_SCOPE=openid,profile,email
 SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_OIDC_CLIENT_NAME=OIDC
-SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_OIDC_ISSUER_URI=https://idp.example.com/realms/skillhub
+SPRING_SECURITY_OAUTH2_CLIENT_PROVIDER_OIDC_ISSUER_URI=https://idp.example.com/realms/dshhub
 ```
 
 要接入多个 OIDC IdP，使用不同 registration id，例如 `okta`、`keycloak`，
@@ -634,9 +634,9 @@ override 或部署平台环境变量把上述 `SPRING_SECURITY_*` 变量注入 `
    - 配置公网 HTTPS 入口，确保最终访问域名已经确定
    - 打开 `80` / `443`，避免直接暴露 `5432` / `6379`
 2. 填写 `.env.release`
-   - `SKILLHUB_PUBLIC_BASE_URL` 填最终 HTTPS 域名，且不要带尾部 `/`；子路径部署时必须包含外部路径前缀
-   - `SKILLHUB_STORAGE_PROVIDER=s3`
-   - 按云厂商 OSS / S3 兼容参数填写 `SKILLHUB_STORAGE_S3_*`
+   - `DSHHUB_PUBLIC_BASE_URL` 填最终 HTTPS 域名，且不要带尾部 `/`；子路径部署时必须包含外部路径前缀
+   - `DSHHUB_STORAGE_PROVIDER=s3`
+   - 按云厂商 OSS / S3 兼容参数填写 `DSHHUB_STORAGE_S3_*`
    - 设置非默认的 `POSTGRES_PASSWORD`
    - 模板默认已开启首登管理员，务必将 `BOOTSTRAP_ADMIN_PASSWORD` 改为强密码
 3. 启动前校验
@@ -660,28 +660,28 @@ override 或部署平台环境变量把上述 `SPRING_SECURITY_*` 变量注入 `
 | 日志 | 文本或 ECS 风格 JSON，均输出到容器 stdout / stderr |
 | Trace | `none`、Micrometer + OTel SDK、或外部 Java Agent 三选一 |
 | 业务事实 | 默认关闭；生产 `runtime.sh business-logs-enable` / `business-logs-up`，本地 `make business-logs-demo-up`；[配置、实收查询、排障与停止](./business-event-logs.md) |
-| 指标 | 默认仅 health/info；`SKILLHUB_ACTUATOR_EXPOSURE_INCLUDE=health,info,metrics,prometheus` 后重建 server，使用管理员会话查询 |
+| 指标 | 默认仅 health/info；`DSHHUB_ACTUATOR_EXPOSURE_INCLUDE=health,info,metrics,prometheus` 后重建 server，使用管理员会话查询 |
 
 ### 10.1 通用配置
 
 默认配置不要求 Collector、SkyWalking 或 Elasticsearch：
 
 ```dotenv
-SKILLHUB_TRACING_MODE=none
-SKILLHUB_LOG_FORMAT=json
-SKILLHUB_SERVICE_VERSION=v0.2.15
-SKILLHUB_SERVICE_ENVIRONMENT=production
+DSHHUB_TRACING_MODE=none
+DSHHUB_LOG_FORMAT=json
+DSHHUB_SERVICE_VERSION=v0.2.15
+DSHHUB_SERVICE_ENVIRONMENT=production
 ```
 
 发布 Compose 默认使用 ECS 风格 JSON，由 Filebeat、Fluent Bit 或容器平台采集 stdout。
-本地源码开发仍可使用 `SKILLHUB_LOG_FORMAT=text`。SkillHub 不直接连接 Elasticsearch。
+本地源码开发仍可使用 `DSHHUB_LOG_FORMAT=text`。DSHHub 不直接连接 Elasticsearch。
 JSON 日志使用以下稳定字段：
 
-- `request.id`：SkillHub 请求、响应和审计关联 ID。
+- `request.id`：DSHHub 请求、响应和审计关联 ID。
 - `trace.id`、`span.id`：当前存在有效 Trace 时输出。
 - `service.name`、`service.version`、`service.environment`。
 
-`SKILLHUB_LOG_ASYNC_QUEUE_SIZE` 默认是 `1024`。JSON 日志队列是有界且非阻塞的；采集端
+`DSHHUB_LOG_ASYNC_QUEUE_SIZE` 默认是 `1024`。JSON 日志队列是有界且非阻塞的；采集端
 阻塞时允许丢弃日志以保护业务线程，数据库中的 `audit_log` 仍是审计事实来源。
 
 ### 10.2 三种 Tracing 模式
@@ -690,19 +690,19 @@ JSON 日志使用以下稳定字段：
 
 | 模式 | 适用场景 | 必需配置 |
 |------|----------|----------|
-| `none` | 不部署链路追踪 | `SKILLHUB_TRACING_MODE=none` |
+| `none` | 不部署链路追踪 | `DSHHUB_TRACING_MODE=none` |
 | `otel-sdk` | 厂商中立 OTLP/Collector | 模式、采样率；需要导出时再配置 endpoint |
 | `external-agent` | 使用 SkyWalking Agent 原生能力 | 模式、唯一的外部 Agent；不得配置 OTLP endpoint |
 
 OTel SDK 模式的最小配置：
 
 ```dotenv
-SKILLHUB_TRACING_MODE=otel-sdk
-SKILLHUB_LOG_FORMAT=json
-SKILLHUB_TRACING_SAMPLING_PROBABILITY=0.1
+DSHHUB_TRACING_MODE=otel-sdk
+DSHHUB_LOG_FORMAT=json
+DSHHUB_TRACING_SAMPLING_PROBABILITY=0.1
 MANAGEMENT_OTLP_TRACING_ENDPOINT=http://otel-collector:4318/v1/traces
-SKILLHUB_OTLP_TIMEOUT=5s
-SKILLHUB_OTLP_COMPRESSION=gzip
+DSHHUB_OTLP_TIMEOUT=5s
+DSHHUB_OTLP_COMPRESSION=gzip
 ```
 
 未设置 `MANAGEMENT_OTLP_TRACING_ENDPOINT` 时，`otel-sdk` 仍可建立进程内 Trace，但不会
@@ -712,11 +712,11 @@ endpoint 会启动失败。
 External Agent 模式的应用侧配置：
 
 ```dotenv
-SKILLHUB_TRACING_MODE=external-agent
-SKILLHUB_LOG_FORMAT=json
+DSHHUB_TRACING_MODE=external-agent
+DSHHUB_LOG_FORMAT=json
 ```
 
-部署平台还必须通过 JVM 启动参数挂载且只挂载一个 Agent。SkillHub 无法可靠识别任意
+部署平台还必须通过 JVM 启动参数挂载且只挂载一个 Agent。DSHHub 无法可靠识别任意
 Java Agent，因此上线前应检查实际 `JAVA_TOOL_OPTIONS` 或容器启动命令，确认没有同时启用
 OTel Agent、SkyWalking Agent 和应用内 `otel-sdk`。SkyWalking Agent 模式可以通过官方
 Logback Toolkit 输出 `trace.id`；`span.id` 是否可用取决于 Agent 版本。
@@ -769,7 +769,7 @@ SkyWalking 10.3 会把 OTLP Trace 转换为 Zipkin Trace，并通过 Zipkin Quer
 
 JSON 日志由采集器写入 Elasticsearch 后，在 Kibana 通过 `trace.id` 查询；同一个
 `trace.id` 可在 SkyWalking 的 Zipkin Query/Lens 或 Agent 原生查询界面中定位调用链。
-`request.id` 始终可以用于 SkillHub 内部日志和审计关联。
+`request.id` 始终可以用于 DSHHub 内部日志和审计关联。
 
 当采样率小于 `1.0` 时，日志仍是全量输出，因此部分日志虽有请求关联信息，但在
 SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
@@ -778,9 +778,9 @@ SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
 
 遇到观测后端异常时：
 
-1. 将 `SKILLHUB_TRACING_MODE` 改为 `none`。
+1. 将 `DSHHUB_TRACING_MODE` 改为 `none`。
 2. 删除 `MANAGEMENT_OTLP_TRACING_ENDPOINT`。
-3. 需要进一步降低日志开销时，将 `SKILLHUB_LOG_FORMAT` 改为 `text`。
+3. 需要进一步降低日志开销时，将 `DSHHUB_LOG_FORMAT` 改为 `text`。
 4. 滚动重启 Server。
 
 关闭 Trace 和 JSON 日志不会改变请求、数据库或异步任务的业务语义。
@@ -797,9 +797,9 @@ SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
 
 当前 `deploy/k8s` 已按分离部署建模，因此推荐：
 
-- `SKILLHUB_SECURITY_SCANNER_ENABLED=true`
-- `SKILLHUB_SECURITY_SCANNER_URL=http://skillhub-scanner:8000`
-- `SKILLHUB_SECURITY_SCANNER_MODE=upload`
+- `DSHHUB_SECURITY_SCANNER_ENABLED=true`
+- `DSHHUB_SECURITY_SCANNER_URL=http://dshhub-scanner:8000`
+- `DSHHUB_SECURITY_SCANNER_MODE=upload`
 
 相关文件：
 
@@ -813,6 +813,6 @@ SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
 
 Flyway 仍是唯一 schema 变更入口：
 
-- 路径：`server/skillhub-app/src/main/resources/db/migration/`
+- 路径：`server/dshhub-app/src/main/resources/db/migration/`
 - 命名：`V{version}__{description}.sql`
 - 启动策略：应用容器启动时自动执行迁移

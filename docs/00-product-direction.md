@@ -1,4 +1,4 @@
-# skillhub 产品定位与 MVP 范围
+# dshhub 产品定位与 MVP 范围
 
 ## 1. 定位
 
@@ -23,7 +23,7 @@
 
 ### 1.1 技能坐标体系（已冻结）
 
-skillhub 内部使用 namespace 坐标模型：`@{namespace_slug}/{skill_slug}`。
+dshhub 内部使用 namespace 坐标模型：`@{namespace_slug}/{skill_slug}`。
 
 ClawHub CLI 使用单一 slug 模型，slug 校验规则为 `[a-z0-9]([a-z0-9-]*[a-z0-9])?`，不允许 `/` 出现。
 
@@ -31,7 +31,7 @@ ClawHub CLI 使用单一 slug 模型，slug 校验规则为 `[a-z0-9]([a-z0-9-]*
 
 **映射规则：**
 
-| skillhub 坐标 | 兼容层 canonical slug | 说明 |
+| dshhub 坐标 | 兼容层 canonical slug | 说明 |
 |---|---|---|
 | `@global/my-skill` | `my-skill` | 全局空间省略前缀，直接使用 skill slug |
 | `@team-name/my-skill` | `team-name--my-skill` | 团队空间使用 `{namespace_slug}--{skill_slug}` 格式 |
@@ -47,10 +47,10 @@ ClawHub CLI 使用单一 slug 模型，slug 校验规则为 `[a-z0-9]([a-z0-9-]*
 **显示规则：**
 - Web 端始终显示完整坐标：`@global/my-skill`、`@team-name/my-skill`
 - ClawHub CLI 兼容层返回 canonical slug：`my-skill`、`team-name--my-skill`
-- skillhub 自有 CLI 支持两种格式输入，内部统一转换为 namespace 坐标
+- dshhub 自有 CLI 支持两种格式输入，内部统一转换为 namespace 坐标
 
 **Well-known 发现：**
-- skillhub 服务端提供 `/.well-known/clawhub.json`，返回 `{ "apiBase": "/api/v1" }`
+- dshhub 服务端提供 `/.well-known/clawhub.json`，返回 `{ "apiBase": "/api/v1" }`
 - ClawHub CLI 通过此机制自动发现兼容层 API 基地址
 
 ## 2. 参考项目取舍
@@ -77,7 +77,7 @@ ClawHub CLI 使用单一 slug 模型，slug 校验规则为 `[a-z0-9]([a-z0-9-]*
 - 四级目录优先级（`.agents/skills` → `~/.agents/skills` → `.claude/skills` → `~/.claude/skills`）
 - 目录名作为 lookup key（安装后目录名 = skill slug）
 - AGENTS.md `<skill>` 描述块格式兼容
-- 目标：skillhub CLI 安装的技能可被 OpenSkills/Claude 兼容客户端发现和使用
+- 目标：dshhub CLI 安装的技能可被 OpenSkills/Claude 兼容客户端发现和使用
 
 不直接继承：
 - 以 CLI 为中心的产品定位
@@ -87,7 +87,7 @@ ClawHub CLI 使用单一 slug 模型，slug 校验规则为 `[a-z0-9]([a-z0-9-]*
 
 - Hub 优先：服务端是核心，CLI 和 Agent 集成是入口能力
 - 兼容优先：兼容 `SKILL.md` 及常见目录约定
-- CLI 兼容优先：除 skillhub CLI 外，一期明确要求实现 ClawHub CLI 协议兼容层
+- CLI 兼容优先：除 dshhub CLI 外，一期明确要求实现 ClawHub CLI 协议兼容层
 - 分层优先：搜索、对象存储都必须有可替换边界
 - 开放认证：基于标准 OAuth2 协议，一期 GitHub 登录，架构支持后续扩展多 Provider
 - 审计优先：企业内部分发平台必须保留发布、下载、删除、授权等审计链路

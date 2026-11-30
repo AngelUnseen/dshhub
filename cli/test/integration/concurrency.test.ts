@@ -122,9 +122,9 @@ describe('cross-process concurrency on inventory.json', () => {
     await runCli(['login', '--registry', registry.url, '--token', 'sk_ok'], { HOME: env.home, USERPROFILE: env.home })
 
     // Plant a stale proper-lockfile directory.
-    const skillhubDir = join(env.home, '.skillhub')
-    await mkdir(skillhubDir, { recursive: true })
-    const lockPath = join(skillhubDir, 'inventory.json.lock')
+    const dshhubDir = join(env.home, '.skillhub')
+    await mkdir(dshhubDir, { recursive: true })
+    const lockPath = join(dshhubDir, 'inventory.json.lock')
     await mkdir(lockPath)
     const staleTime = new Date(Date.now() - 60_000)
     await utimes(lockPath, staleTime, staleTime)
@@ -139,7 +139,7 @@ describe('cross-process concurrency on inventory.json', () => {
     expect(result.exitCode).toBe(0)
 
     const inv = JSON.parse(
-      await readFile(join(skillhubDir, 'inventory.json'), 'utf-8')
+      await readFile(join(dshhubDir, 'inventory.json'), 'utf-8')
     ) as { records: Array<{ slug: string }> }
     expect(inv.records.find(i => i.slug === 'after-stale')).toBeDefined()
   })

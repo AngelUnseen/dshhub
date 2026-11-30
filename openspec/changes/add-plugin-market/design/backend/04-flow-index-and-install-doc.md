@@ -105,7 +105,7 @@ sequenceDiagram
 | UTF-8 JSON | `Content-Type: application/json; charset=utf-8`，字节为 `UTF_8` 编码的 `byte[]`，不经消息转换器二次编码 |
 | ≤ 128 MiB | 生成期硬上限（`maxIndexBytes = 32 MiB`），超限即构建失败并告警 |
 | `Cache-Control` + `ETag` | `public, max-age=60` + 强 ETag `"dsh-gen-{gen}"` |
-| 子路径 | 所有绝对 URL 由 `PluginPublicUrlBuilder` 用 `skillhub.public.base-url` + `SKILLHUB_WEB_BASE_PATH` 拼；索引中的 `icon` 是相对路径（`icons/{key}.svg`） |
+| 子路径 | 所有绝对 URL 由 `PluginPublicUrlBuilder` 用 `dshhub.public.base-url` + `DSHHUB_WEB_BASE_PATH` 拼；索引中的 `icon` 是相对路径（`icons/{key}.svg`） |
 | 不因登录态/审核故障 5xx | 读路径只读对象存储 + 内存缓存，不查库、不查审核队列 |
 
 ### 4.5 安装文档渲染

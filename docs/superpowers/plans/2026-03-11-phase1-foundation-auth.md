@@ -20,16 +20,16 @@
 ### 文件结构映射
 
 ```
-skillhub/
+dshhub/
 ├── server/
 │   ├── pom.xml                           # 父 POM
 │   ├── .mvn/wrapper/                     # Maven Wrapper
 │   ├── mvnw, mvnw.cmd
-│   ├── skillhub-app/
+│   ├── dshhub-app/
 │   │   ├── pom.xml
 │   │   └── src/main/
-│   │       ├── java/com/skillhub/
-│   │       │   ├── SkillhubApplication.java
+│   │       ├── java/com/dshhub/
+│   │       │   ├── DshhubApplication.java
 │   │       │   ├── config/
 │   │       │   │   ├── OpenApiConfig.java
 │   │       │   │   └── WebMvcConfig.java
@@ -42,21 +42,21 @@ skillhub/
 │   │           ├── application-local.yml
 │   │           └── db/migration/
 │   │               └── V1__init_schema.sql
-│   ├── skillhub-domain/
+│   ├── dshhub-domain/
 │   │   ├── pom.xml
-│   │   └── src/main/java/com/skillhub/domain/
-│   ├── skillhub-auth/
+│   │   └── src/main/java/com/dshhub/domain/
+│   ├── dshhub-auth/
 │   │   ├── pom.xml
-│   │   └── src/main/java/com/skillhub/auth/
-│   ├── skillhub-search/
+│   │   └── src/main/java/com/dshhub/auth/
+│   ├── dshhub-search/
 │   │   ├── pom.xml
-│   │   └── src/main/java/com/skillhub/search/
-│   ├── skillhub-storage/
+│   │   └── src/main/java/com/dshhub/search/
+│   ├── dshhub-storage/
 │   │   ├── pom.xml
-│   │   └── src/main/java/com/skillhub/storage/
-│   └── skillhub-infra/
+│   │   └── src/main/java/com/dshhub/storage/
+│   └── dshhub-infra/
 │       ├── pom.xml
-│       └── src/main/java/com/skillhub/infra/
+│       └── src/main/java/com/dshhub/infra/
 ├── docker-compose.yml
 ├── .gitignore
 └── Makefile
@@ -66,12 +66,12 @@ skillhub/
 
 **Files:**
 - Create: `server/pom.xml`
-- Create: `server/skillhub-app/pom.xml`
-- Create: `server/skillhub-domain/pom.xml`
-- Create: `server/skillhub-auth/pom.xml`
-- Create: `server/skillhub-search/pom.xml`
-- Create: `server/skillhub-storage/pom.xml`
-- Create: `server/skillhub-infra/pom.xml`
+- Create: `server/dshhub-app/pom.xml`
+- Create: `server/dshhub-domain/pom.xml`
+- Create: `server/dshhub-auth/pom.xml`
+- Create: `server/dshhub-search/pom.xml`
+- Create: `server/dshhub-storage/pom.xml`
+- Create: `server/dshhub-infra/pom.xml`
 - Create: `.gitignore`
 
 - [ ] **Step 1: 创建根 .gitignore**
@@ -125,8 +125,8 @@ mkdir -p server && cat > server/pom.xml << 'EOF'
         <relativePath/>
     </parent>
 
-    <groupId>com.skillhub</groupId>
-    <artifactId>skillhub-parent</artifactId>
+    <groupId>com.dshhub</groupId>
+    <artifactId>dshhub-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
@@ -138,40 +138,40 @@ mkdir -p server && cat > server/pom.xml << 'EOF'
     </properties>
 
     <modules>
-        <module>skillhub-app</module>
-        <module>skillhub-domain</module>
-        <module>skillhub-auth</module>
-        <module>skillhub-search</module>
-        <module>skillhub-storage</module>
-        <module>skillhub-infra</module>
+        <module>dshhub-app</module>
+        <module>dshhub-domain</module>
+        <module>dshhub-auth</module>
+        <module>dshhub-search</module>
+        <module>dshhub-storage</module>
+        <module>dshhub-infra</module>
     </modules>
 
     <dependencyManagement>
         <dependencies>
             <!-- Internal modules -->
             <dependency>
-                <groupId>com.skillhub</groupId>
-                <artifactId>skillhub-domain</artifactId>
+                <groupId>com.dshhub</groupId>
+                <artifactId>dshhub-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.skillhub</groupId>
-                <artifactId>skillhub-auth</artifactId>
+                <groupId>com.dshhub</groupId>
+                <artifactId>dshhub-auth</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.skillhub</groupId>
-                <artifactId>skillhub-search</artifactId>
+                <groupId>com.dshhub</groupId>
+                <artifactId>dshhub-search</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.skillhub</groupId>
-                <artifactId>skillhub-storage</artifactId>
+                <groupId>com.dshhub</groupId>
+                <artifactId>dshhub-storage</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.skillhub</groupId>
-                <artifactId>skillhub-infra</artifactId>
+                <groupId>com.dshhub</groupId>
+                <artifactId>dshhub-infra</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>
@@ -180,10 +180,10 @@ mkdir -p server && cat > server/pom.xml << 'EOF'
 EOF
 ```
 
-- [ ] **Step 3: 创建 skillhub-app 模块 POM**
+- [ ] **Step 3: 创建 dshhub-app 模块 POM**
 
 ```bash
-mkdir -p server/skillhub-app && cat > server/skillhub-app/pom.xml << 'EOF'
+mkdir -p server/dshhub-app && cat > server/dshhub-app/pom.xml << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -192,12 +192,12 @@ mkdir -p server/skillhub-app && cat > server/skillhub-app/pom.xml << 'EOF'
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.skillhub</groupId>
-        <artifactId>skillhub-parent</artifactId>
+        <groupId>com.dshhub</groupId>
+        <artifactId>dshhub-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>skillhub-app</artifactId>
+    <artifactId>dshhub-app</artifactId>
 
     <dependencies>
         <dependency>
@@ -214,16 +214,16 @@ mkdir -p server/skillhub-app && cat > server/skillhub-app/pom.xml << 'EOF'
             <version>2.3.0</version>
         </dependency>
         <dependency>
-            <groupId>com.skillhub</groupId>
-            <artifactId>skillhub-domain</artifactId>
+            <groupId>com.dshhub</groupId>
+            <artifactId>dshhub-domain</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.skillhub</groupId>
-            <artifactId>skillhub-auth</artifactId>
+            <groupId>com.dshhub</groupId>
+            <artifactId>dshhub-auth</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.skillhub</groupId>
-            <artifactId>skillhub-infra</artifactId>
+            <groupId>com.dshhub</groupId>
+            <artifactId>dshhub-infra</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -247,9 +247,9 @@ EOF
 - [ ] **Step 4: 创建其他模块的 POM（domain, auth, search, storage, infra）**
 
 ```bash
-# skillhub-domain
-mkdir -p server/skillhub-domain/src/main/java/com/skillhub/domain
-cat > server/skillhub-domain/pom.xml << 'EOF'
+# dshhub-domain
+mkdir -p server/dshhub-domain/src/main/java/com/dshhub/domain
+cat > server/dshhub-domain/pom.xml << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -257,17 +257,17 @@ cat > server/skillhub-domain/pom.xml << 'EOF'
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.skillhub</groupId>
-        <artifactId>skillhub-parent</artifactId>
+        <groupId>com.dshhub</groupId>
+        <artifactId>dshhub-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>skillhub-domain</artifactId>
+    <artifactId>dshhub-domain</artifactId>
 </project>
 EOF
 
-# skillhub-auth
-mkdir -p server/skillhub-auth/src/main/java/com/skillhub/auth
-cat > server/skillhub-auth/pom.xml << 'EOF'
+# dshhub-auth
+mkdir -p server/dshhub-auth/src/main/java/com/dshhub/auth
+cat > server/dshhub-auth/pom.xml << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -275,23 +275,23 @@ cat > server/skillhub-auth/pom.xml << 'EOF'
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.skillhub</groupId>
-        <artifactId>skillhub-parent</artifactId>
+        <groupId>com.dshhub</groupId>
+        <artifactId>dshhub-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>skillhub-auth</artifactId>
+    <artifactId>dshhub-auth</artifactId>
     <dependencies>
         <dependency>
-            <groupId>com.skillhub</groupId>
-            <artifactId>skillhub-domain</artifactId>
+            <groupId>com.dshhub</groupId>
+            <artifactId>dshhub-domain</artifactId>
         </dependency>
     </dependencies>
 </project>
 EOF
 
-# skillhub-search
-mkdir -p server/skillhub-search/src/main/java/com/skillhub/search
-cat > server/skillhub-search/pom.xml << 'EOF'
+# dshhub-search
+mkdir -p server/dshhub-search/src/main/java/com/dshhub/search
+cat > server/dshhub-search/pom.xml << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -299,23 +299,23 @@ cat > server/skillhub-search/pom.xml << 'EOF'
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.skillhub</groupId>
-        <artifactId>skillhub-parent</artifactId>
+        <groupId>com.dshhub</groupId>
+        <artifactId>dshhub-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>skillhub-search</artifactId>
+    <artifactId>dshhub-search</artifactId>
     <dependencies>
         <dependency>
-            <groupId>com.skillhub</groupId>
-            <artifactId>skillhub-domain</artifactId>
+            <groupId>com.dshhub</groupId>
+            <artifactId>dshhub-domain</artifactId>
         </dependency>
     </dependencies>
 </project>
 EOF
 
-# skillhub-storage
-mkdir -p server/skillhub-storage/src/main/java/com/skillhub/storage
-cat > server/skillhub-storage/pom.xml << 'EOF'
+# dshhub-storage
+mkdir -p server/dshhub-storage/src/main/java/com/dshhub/storage
+cat > server/dshhub-storage/pom.xml << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -323,17 +323,17 @@ cat > server/skillhub-storage/pom.xml << 'EOF'
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.skillhub</groupId>
-        <artifactId>skillhub-parent</artifactId>
+        <groupId>com.dshhub</groupId>
+        <artifactId>dshhub-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>skillhub-storage</artifactId>
+    <artifactId>dshhub-storage</artifactId>
 </project>
 EOF
 
-# skillhub-infra
-mkdir -p server/skillhub-infra/src/main/java/com/skillhub/infra
-cat > server/skillhub-infra/pom.xml << 'EOF'
+# dshhub-infra
+mkdir -p server/dshhub-infra/src/main/java/com/dshhub/infra
+cat > server/dshhub-infra/pom.xml << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -341,15 +341,15 @@ cat > server/skillhub-infra/pom.xml << 'EOF'
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.skillhub</groupId>
-        <artifactId>skillhub-parent</artifactId>
+        <groupId>com.dshhub</groupId>
+        <artifactId>dshhub-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>skillhub-infra</artifactId>
+    <artifactId>dshhub-infra</artifactId>
     <dependencies>
         <dependency>
-            <groupId>com.skillhub</groupId>
-            <artifactId>skillhub-domain</artifactId>
+            <groupId>com.dshhub</groupId>
+            <artifactId>dshhub-domain</artifactId>
         </dependency>
     </dependencies>
 </project>
@@ -383,17 +383,17 @@ git commit -m "feat: initialize Maven multi-module project structure
 ### Task 2: 创建 Spring Boot 应用入口和基础配置
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/skillhub/SkillhubApplication.java`
-- Create: `server/skillhub-app/src/main/resources/application.yml`
-- Create: `server/skillhub-app/src/main/resources/application-local.yml`
-- Create: `server/skillhub-app/src/test/java/com/skillhub/ApplicationContextStartsTest.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/DshhubApplication.java`
+- Create: `server/dshhub-app/src/main/resources/application.yml`
+- Create: `server/dshhub-app/src/main/resources/application-local.yml`
+- Create: `server/dshhub-app/src/test/java/com/dshhub/ApplicationContextStartsTest.java`
 
 - [ ] **Step 1: 编写失败的 ApplicationContext 启动测试**
 
 ```bash
-mkdir -p server/skillhub-app/src/test/java/com/skillhub
-cat > server/skillhub-app/src/test/java/com/skillhub/ApplicationContextStartsTest.java << 'EOF'
-package com.skillhub;
+mkdir -p server/dshhub-app/src/test/java/com/dshhub
+cat > server/dshhub-app/src/test/java/com/dshhub/ApplicationContextStartsTest.java << 'EOF'
+package com.dshhub;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -415,21 +415,21 @@ Run: `cd server && ./mvnw test -Dtest=ApplicationContextStartsTest`
 
 Expected: FAIL - "Unable to find a @SpringBootConfiguration"
 
-- [ ] **Step 3: 创建 SkillhubApplication 主类**
+- [ ] **Step 3: 创建 DshhubApplication 主类**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/java/com/skillhub
-cat > server/skillhub-app/src/main/java/com/skillhub/SkillhubApplication.java << 'EOF'
-package com.skillhub;
+mkdir -p server/dshhub-app/src/main/java/com/dshhub
+cat > server/dshhub-app/src/main/java/com/dshhub/DshhubApplication.java << 'EOF'
+package com.dshhub;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class SkillhubApplication {
+public class DshhubApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(SkillhubApplication.java, args);
+        SpringApplication.run(DshhubApplication.java, args);
     }
 }
 EOF
@@ -438,11 +438,11 @@ EOF
 - [ ] **Step 4: 创建基础配置文件**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/resources
-cat > server/skillhub-app/src/main/resources/application.yml << 'EOF'
+mkdir -p server/dshhub-app/src/main/resources
+cat > server/dshhub-app/src/main/resources/application.yml << 'EOF'
 spring:
   application:
-    name: skillhub
+    name: dshhub
   jpa:
     open-in-view: false
     hibernate:
@@ -469,12 +469,12 @@ management:
       show-details: when-authorized
 EOF
 
-cat > server/skillhub-app/src/main/resources/application-local.yml << 'EOF'
+cat > server/dshhub-app/src/main/resources/application-local.yml << 'EOF'
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/skillhub
-    username: skillhub
-    password: skillhub_dev
+    url: jdbc:postgresql://localhost:5432/dshhub
+    username: dshhub
+    password: dshhub_dev
   data:
     redis:
       host: localhost
@@ -484,7 +484,7 @@ spring:
 
 logging:
   level:
-    com.skillhub: DEBUG
+    com.dshhub: DEBUG
 EOF
 ```
 
@@ -497,10 +497,10 @@ Expected: FAIL - "Failed to configure a DataSource" (预期，因为还没有数
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/
+git add server/dshhub-app/
 git commit -m "feat: add Spring Boot application entry point and base configuration
 
-- Create SkillhubApplication main class
+- Create DshhubApplication main class
 - Add application.yml with JPA, Flyway, graceful shutdown config
 - Add application-local.yml for local development profile
 - Add ApplicationContextStartsTest (will pass after DB setup)"
@@ -521,13 +521,13 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_DB: skillhub
-      POSTGRES_USER: skillhub
-      POSTGRES_PASSWORD: skillhub_dev
+      POSTGRES_DB: dshhub
+      POSTGRES_USER: dshhub
+      POSTGRES_PASSWORD: dshhub_dev
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U skillhub"]
+      test: ["CMD-SHELL", "pg_isready -U dshhub"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -591,14 +591,14 @@ git commit -m "feat: add Docker Compose for local development dependencies
 ### Task 4: 添加 Flyway 数据库迁移和 Phase 1 核心表
 
 **Files:**
-- Create: `server/skillhub-app/src/main/resources/db/migration/V1__init_schema.sql`
-- Update: `server/skillhub-app/pom.xml` (添加 Flyway 和 PostgreSQL 驱动依赖)
+- Create: `server/dshhub-app/src/main/resources/db/migration/V1__init_schema.sql`
+- Update: `server/dshhub-app/pom.xml` (添加 Flyway 和 PostgreSQL 驱动依赖)
 
-- [ ] **Step 1: 更新 skillhub-app POM 添加数据库依赖**
+- [ ] **Step 1: 更新 dshhub-app POM 添加数据库依赖**
 
 ```bash
-# 在 skillhub-app/pom.xml 的 <dependencies> 中添加：
-cat >> server/skillhub-app/pom.xml.tmp << 'EOF'
+# 在 dshhub-app/pom.xml 的 <dependencies> 中添加：
+cat >> server/dshhub-app/pom.xml.tmp << 'EOF'
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
@@ -621,14 +621,14 @@ cat >> server/skillhub-app/pom.xml.tmp << 'EOF'
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
 EOF
-# 手动编辑 server/skillhub-app/pom.xml，在 </dependencies> 前插入上述依赖
+# 手动编辑 server/dshhub-app/pom.xml，在 </dependencies> 前插入上述依赖
 ```
 
 - [ ] **Step 2: 创建 Flyway 迁移脚本 V1__init_schema.sql**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/resources/db/migration
-cat > server/skillhub-app/src/main/resources/db/migration/V1__init_schema.sql << 'EOF'
+mkdir -p server/dshhub-app/src/main/resources/db/migration
+cat > server/dshhub-app/src/main/resources/db/migration/V1__init_schema.sql << 'EOF'
 -- Phase 1 核心表：认证与授权
 
 -- 用户账号表
@@ -798,13 +798,13 @@ EOF
 
 - [ ] **Step 3: 运行 Flyway 迁移**
 
-Run: `cd server && ./mvnw flyway:migrate -Dflyway.url=jdbc:postgresql://localhost:5432/skillhub -Dflyway.user=skillhub -Dflyway.password=skillhub_dev`
+Run: `cd server && ./mvnw flyway:migrate -Dflyway.url=jdbc:postgresql://localhost:5432/dshhub -Dflyway.user=dshhub -Dflyway.password=dshhub_dev`
 
 Expected: `Successfully applied 1 migration to schema "public"`
 
 - [ ] **Step 4: 验证表创建成功**
 
-Run: `docker compose exec postgres psql -U skillhub -d skillhub -c "\dt"`
+Run: `docker compose exec postgres psql -U dshhub -d dshhub -c "\dt"`
 
 Expected: 列出所有表（user_account, identity_binding, api_token, role, permission, role_permission, user_role_binding, namespace, namespace_member, audit_log, flyway_schema_history）
 
@@ -817,7 +817,7 @@ Expected: PASS - ApplicationContext 启动成功
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/pom.xml server/skillhub-app/src/main/resources/db/migration/
+git add server/dshhub-app/pom.xml server/dshhub-app/src/main/resources/db/migration/
 git commit -m "feat: add Flyway migration with Phase 1 core schema
 
 - Add PostgreSQL driver, Flyway, Spring Data JPA, Redis dependencies
@@ -832,17 +832,17 @@ git commit -m "feat: add Flyway migration with Phase 1 core schema
 ### Task 5: 添加 RequestId Filter 和全局异常处理
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/skillhub/filter/RequestIdFilter.java`
-- Create: `server/skillhub-app/src/main/java/com/skillhub/exception/GlobalExceptionHandler.java`
-- Create: `server/skillhub-app/src/main/java/com/skillhub/dto/ErrorResponse.java`
-- Test: `server/skillhub-app/src/test/java/com/skillhub/filter/RequestIdFilterTest.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/filter/RequestIdFilter.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/exception/GlobalExceptionHandler.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/dto/ErrorResponse.java`
+- Test: `server/dshhub-app/src/test/java/com/dshhub/filter/RequestIdFilterTest.java`
 
 - [ ] **Step 1: 编写 RequestIdFilter 测试**
 
 ```bash
-mkdir -p server/skillhub-app/src/test/java/com/skillhub/filter
-cat > server/skillhub-app/src/test/java/com/skillhub/filter/RequestIdFilterTest.java << 'EOF'
-package com.skillhub.filter;
+mkdir -p server/dshhub-app/src/test/java/com/dshhub/filter
+cat > server/dshhub-app/src/test/java/com/dshhub/filter/RequestIdFilterTest.java << 'EOF'
+package com.dshhub.filter;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -889,9 +889,9 @@ Expected: FAIL - "Expected header X-Request-Id does not exist"
 - [ ] **Step 3: 实现 RequestIdFilter**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/java/com/skillhub/filter
-cat > server/skillhub-app/src/main/java/com/skillhub/filter/RequestIdFilter.java << 'EOF'
-package com.skillhub.filter;
+mkdir -p server/dshhub-app/src/main/java/com/dshhub/filter
+cat > server/dshhub-app/src/main/java/com/dshhub/filter/RequestIdFilter.java << 'EOF'
+package com.dshhub.filter;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -943,11 +943,11 @@ Expected: PASS
 - [ ] **Step 5: 创建全局异常处理器和 DTO**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/java/com/skillhub/exception
-cat > server/skillhub-app/src/main/java/com/skillhub/exception/GlobalExceptionHandler.java << 'EOF'
-package com.skillhub.exception;
+mkdir -p server/dshhub-app/src/main/java/com/dshhub/exception
+cat > server/dshhub-app/src/main/java/com/dshhub/exception/GlobalExceptionHandler.java << 'EOF'
+package com.dshhub.exception;
 
-import com.skillhub.dto.ErrorResponse;
+import com.dshhub.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -974,9 +974,9 @@ public class GlobalExceptionHandler {
 }
 EOF
 
-mkdir -p server/skillhub-app/src/main/java/com/skillhub/dto
-cat > server/skillhub-app/src/main/java/com/skillhub/dto/ErrorResponse.java << 'EOF'
-package com.skillhub.dto;
+mkdir -p server/dshhub-app/src/main/java/com/dshhub/dto
+cat > server/dshhub-app/src/main/java/com/dshhub/dto/ErrorResponse.java << 'EOF'
+package com.dshhub.dto;
 
 public record ErrorResponse(
         int status,
@@ -989,10 +989,10 @@ EOF
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/skillhub/filter/ \
-        server/skillhub-app/src/main/java/com/skillhub/exception/ \
-        server/skillhub-app/src/main/java/com/skillhub/dto/ \
-        server/skillhub-app/src/test/java/com/skillhub/filter/
+git add server/dshhub-app/src/main/java/com/dshhub/filter/ \
+        server/dshhub-app/src/main/java/com/dshhub/exception/ \
+        server/dshhub-app/src/main/java/com/dshhub/dto/ \
+        server/dshhub-app/src/test/java/com/dshhub/filter/
 git commit -m "feat: add RequestId filter and global exception handler
 
 - Implement RequestIdFilter to generate/preserve X-Request-Id header
@@ -1005,16 +1005,16 @@ git commit -m "feat: add RequestId filter and global exception handler
 ### Task 6: 添加 OpenAPI 配置和健康检查端点
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/skillhub/config/OpenApiConfig.java`
-- Create: `server/skillhub-app/src/main/java/com/skillhub/controller/HealthController.java`
-- Test: `server/skillhub-app/src/test/java/com/skillhub/controller/HealthControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/config/OpenApiConfig.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/controller/HealthController.java`
+- Test: `server/dshhub-app/src/test/java/com/dshhub/controller/HealthControllerTest.java`
 
 - [ ] **Step 1: 编写健康检查端点测试**
 
 ```bash
-mkdir -p server/skillhub-app/src/test/java/com/skillhub/controller
-cat > server/skillhub-app/src/test/java/com/skillhub/controller/HealthControllerTest.java << 'EOF'
-package com.skillhub.controller;
+mkdir -p server/dshhub-app/src/test/java/com/dshhub/controller
+cat > server/dshhub-app/src/test/java/com/dshhub/controller/HealthControllerTest.java << 'EOF'
+package com.dshhub.controller;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -1052,9 +1052,9 @@ Expected: FAIL - 404 Not Found
 - [ ] **Step 3: 实现 HealthController**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/java/com/skillhub/controller
-cat > server/skillhub-app/src/main/java/com/skillhub/controller/HealthController.java << 'EOF'
-package com.skillhub.controller;
+mkdir -p server/dshhub-app/src/main/java/com/dshhub/controller
+cat > server/dshhub-app/src/main/java/com/dshhub/controller/HealthController.java << 'EOF'
+package com.dshhub.controller;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -1083,9 +1083,9 @@ Expected: PASS
 - [ ] **Step 5: 创建 OpenAPI 配置**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/java/com/skillhub/config
-cat > server/skillhub-app/src/main/java/com/skillhub/config/OpenApiConfig.java << 'EOF'
-package com.skillhub.config;
+mkdir -p server/dshhub-app/src/main/java/com/dshhub/config
+cat > server/dshhub-app/src/main/java/com/dshhub/config/OpenApiConfig.java << 'EOF'
+package com.dshhub.config;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
@@ -1099,10 +1099,10 @@ import java.util.List;
 public class OpenApiConfig {
 
     @Bean
-    public OpenAPI skillhubOpenAPI() {
+    public OpenAPI dshhubOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("SkillHub API")
+                        .title("DSHHub API")
                         .description("Skills Registry Platform")
                         .version("0.1.0"))
                 .servers(List.of(
@@ -1119,15 +1119,15 @@ Run: `cd server && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local` (在
 
 Run: `curl -s http://localhost:8080/v3/api-docs | jq '.info.title'`
 
-Expected: `"SkillHub API"`
+Expected: `"DSHHub API"`
 
 - [ ] **Step 7: 停止应用并 Commit**
 
 ```bash
 # Ctrl+C 停止应用
-git add server/skillhub-app/src/main/java/com/skillhub/config/ \
-        server/skillhub-app/src/main/java/com/skillhub/controller/ \
-        server/skillhub-app/src/test/java/com/skillhub/controller/
+git add server/dshhub-app/src/main/java/com/dshhub/config/ \
+        server/dshhub-app/src/main/java/com/dshhub/controller/ \
+        server/dshhub-app/src/test/java/com/dshhub/controller/
 git commit -m "feat: add OpenAPI configuration and health check endpoint
 
 - Configure Springdoc OpenAPI with API info and server URL
@@ -1231,14 +1231,14 @@ curl http://localhost:8080/actuator/health
 
 # 6. 验证 OpenAPI 文档
 curl http://localhost:8080/v3/api-docs | jq '.info.title'
-# Expected: "SkillHub API"
+# Expected: "DSHHub API"
 
 # 7. 验证 RequestId
 curl -v http://localhost:8080/api/v1/health 2>&1 | grep X-Request-Id
 # Expected: X-Request-Id header present
 
 # 8. 验证数据库表
-docker compose exec postgres psql -U skillhub -d skillhub -c "\dt"
+docker compose exec postgres psql -U dshhub -d dshhub -c "\dt"
 # Expected: 列出所有 Phase 1 表
 
 # 9. 停止服务
@@ -1255,7 +1255,7 @@ Chunk 1 产出：可启动的后端应用 + 数据库 schema + Docker Compose �
 
 ```
 server/
-├── skillhub-domain/src/main/java/com/skillhub/domain/
+├── dshhub-domain/src/main/java/com/dshhub/domain/
 │   ├── user/
 │   │   ├── UserAccount.java              # 用户实体
 │   │   ├── UserStatus.java               # 用户状态枚举
@@ -1267,7 +1267,7 @@ server/
 │       ├── NamespaceRole.java            # 命名空间角色枚举
 │       ├── NamespaceRepository.java
 │       └── NamespaceMemberRepository.java
-├── skillhub-auth/src/main/java/com/skillhub/auth/
+├── dshhub-auth/src/main/java/com/dshhub/auth/
 │   ├── entity/
 │   │   ├── IdentityBinding.java
 │   │   ├── ApiToken.java
@@ -1305,13 +1305,13 @@ server/
 │   │   └── SecurityConfig.java
 │   └── mock/
 │       └── MockAuthFilter.java
-├── skillhub-app/src/main/java/com/skillhub/
+├── dshhub-app/src/main/java/com/dshhub/
 │   ├── controller/
 │   │   └── AuthController.java
 │   └── exception/
 │       ├── GlobalExceptionHandler.java
 │       └── ErrorResponse.java
-└── skillhub-infra/src/main/java/com/skillhub/infra/
+└── dshhub-infra/src/main/java/com/dshhub/infra/
     └── jpa/
         ├── UserAccountJpaRepository.java
         ├── NamespaceJpaRepository.java
@@ -1321,21 +1321,21 @@ server/
 ### Task 8: Domain 层用户与命名空间实体
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/skillhub/domain/user/UserAccount.java`
-- Create: `server/skillhub-domain/src/main/java/com/skillhub/domain/user/UserStatus.java`
-- Create: `server/skillhub-domain/src/main/java/com/skillhub/domain/user/UserAccountRepository.java`
-- Create: `server/skillhub-domain/src/main/java/com/skillhub/domain/namespace/Namespace.java`
-- Create: `server/skillhub-domain/src/main/java/com/skillhub/domain/namespace/NamespaceStatus.java`
-- Create: `server/skillhub-domain/src/main/java/com/skillhub/domain/namespace/NamespaceMember.java`
-- Create: `server/skillhub-domain/src/main/java/com/skillhub/domain/namespace/NamespaceRole.java`
-- Create: `server/skillhub-domain/src/main/java/com/skillhub/domain/namespace/NamespaceRepository.java`
-- Create: `server/skillhub-domain/src/main/java/com/skillhub/domain/namespace/NamespaceMemberRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/dshhub/domain/user/UserAccount.java`
+- Create: `server/dshhub-domain/src/main/java/com/dshhub/domain/user/UserStatus.java`
+- Create: `server/dshhub-domain/src/main/java/com/dshhub/domain/user/UserAccountRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/dshhub/domain/namespace/Namespace.java`
+- Create: `server/dshhub-domain/src/main/java/com/dshhub/domain/namespace/NamespaceStatus.java`
+- Create: `server/dshhub-domain/src/main/java/com/dshhub/domain/namespace/NamespaceMember.java`
+- Create: `server/dshhub-domain/src/main/java/com/dshhub/domain/namespace/NamespaceRole.java`
+- Create: `server/dshhub-domain/src/main/java/com/dshhub/domain/namespace/NamespaceRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/dshhub/domain/namespace/NamespaceMemberRepository.java`
 
 - [ ] **Step 1: 创建 UserStatus 枚举**
 
 ```java
-// server/skillhub-domain/src/main/java/com/skillhub/domain/user/UserStatus.java
-package com.skillhub.domain.user;
+// server/dshhub-domain/src/main/java/com/dshhub/domain/user/UserStatus.java
+package com.dshhub.domain.user;
 
 public enum UserStatus {
     ACTIVE,
@@ -1348,8 +1348,8 @@ public enum UserStatus {
 - [ ] **Step 2: 创建 UserAccount 实体**
 
 ```java
-// server/skillhub-domain/src/main/java/com/skillhub/domain/user/UserAccount.java
-package com.skillhub.domain.user;
+// server/dshhub-domain/src/main/java/com/dshhub/domain/user/UserAccount.java
+package com.dshhub.domain.user;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1426,8 +1426,8 @@ public class UserAccount {
 - [ ] **Step 3: 创建 UserAccountRepository 接口**
 
 ```java
-// server/skillhub-domain/src/main/java/com/skillhub/domain/user/UserAccountRepository.java
-package com.skillhub.domain.user;
+// server/dshhub-domain/src/main/java/com/dshhub/domain/user/UserAccountRepository.java
+package com.dshhub.domain.user;
 
 import java.util.Optional;
 
@@ -1441,21 +1441,21 @@ public interface UserAccountRepository {
 
 ```java
 // NamespaceStatus.java
-package com.skillhub.domain.namespace;
+package com.dshhub.domain.namespace;
 
 public enum NamespaceStatus {
     ACTIVE, FROZEN, ARCHIVED
 }
 
 // NamespaceRole.java
-package com.skillhub.domain.namespace;
+package com.dshhub.domain.namespace;
 
 public enum NamespaceRole {
     OWNER, ADMIN, MEMBER
 }
 
 // Namespace.java
-package com.skillhub.domain.namespace;
+package com.dshhub.domain.namespace;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1519,7 +1519,7 @@ public class Namespace {
 }
 
 // NamespaceMember.java
-package com.skillhub.domain.namespace;
+package com.dshhub.domain.namespace;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1572,7 +1572,7 @@ public class NamespaceMember {
 
 ```java
 // NamespaceRepository.java
-package com.skillhub.domain.namespace;
+package com.dshhub.domain.namespace;
 
 import java.util.Optional;
 
@@ -1583,7 +1583,7 @@ public interface NamespaceRepository {
 }
 
 // NamespaceMemberRepository.java
-package com.skillhub.domain.namespace;
+package com.dshhub.domain.namespace;
 
 import java.util.List;
 import java.util.Optional;
@@ -1598,7 +1598,7 @@ public interface NamespaceMemberRepository {
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-domain/
+git add server/dshhub-domain/
 git commit -m "feat(domain): add UserAccount and Namespace entities with repository interfaces
 
 - UserAccount with status lifecycle (ACTIVE/PENDING/DISABLED/MERGED)
@@ -1609,18 +1609,18 @@ git commit -m "feat(domain): add UserAccount and Namespace entities with reposit
 ### Task 9: Infra 层 JPA Repository 实现
 
 **Files:**
-- Create: `server/skillhub-infra/src/main/java/com/skillhub/infra/jpa/UserAccountJpaRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/skillhub/infra/jpa/NamespaceJpaRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/skillhub/infra/jpa/NamespaceMemberJpaRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/dshhub/infra/jpa/UserAccountJpaRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/dshhub/infra/jpa/NamespaceJpaRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/dshhub/infra/jpa/NamespaceMemberJpaRepository.java`
 
 - [ ] **Step 1: 创建 UserAccountJpaRepository**
 
 ```java
-// server/skillhub-infra/src/main/java/com/skillhub/infra/jpa/UserAccountJpaRepository.java
-package com.skillhub.infra.jpa;
+// server/dshhub-infra/src/main/java/com/dshhub/infra/jpa/UserAccountJpaRepository.java
+package com.dshhub.infra.jpa;
 
-import com.skillhub.domain.user.UserAccount;
-import com.skillhub.domain.user.UserAccountRepository;
+import com.dshhub.domain.user.UserAccount;
+import com.dshhub.domain.user.UserAccountRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -1634,10 +1634,10 @@ public interface UserAccountJpaRepository
 
 ```java
 // NamespaceJpaRepository.java
-package com.skillhub.infra.jpa;
+package com.dshhub.infra.jpa;
 
-import com.skillhub.domain.namespace.Namespace;
-import com.skillhub.domain.namespace.NamespaceRepository;
+import com.dshhub.domain.namespace.Namespace;
+import com.dshhub.domain.namespace.NamespaceRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -1650,10 +1650,10 @@ public interface NamespaceJpaRepository
 }
 
 // NamespaceMemberJpaRepository.java
-package com.skillhub.infra.jpa;
+package com.dshhub.infra.jpa;
 
-import com.skillhub.domain.namespace.NamespaceMember;
-import com.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.dshhub.domain.namespace.NamespaceMember;
+import com.dshhub.domain.namespace.NamespaceMemberRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -1671,25 +1671,25 @@ public interface NamespaceMemberJpaRepository
 - [ ] **Step 3: Commit**
 
 ```bash
-git add server/skillhub-infra/
+git add server/dshhub-infra/
 git commit -m "feat(infra): add JPA repository implementations for UserAccount and Namespace"
 ```
 
 ### Task 10: Auth 模块实体与 Repository
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/entity/IdentityBinding.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/entity/ApiToken.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/entity/Role.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/entity/Permission.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/entity/RolePermission.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/entity/UserRoleBinding.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/repository/*.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/entity/IdentityBinding.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/entity/ApiToken.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/entity/Role.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/entity/Permission.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/entity/RolePermission.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/entity/UserRoleBinding.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/repository/*.java`
 
 - [ ] **Step 1: 创建 IdentityBinding 实体**
 
 ```java
-package com.skillhub.auth.entity;
+package com.dshhub.auth.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1758,7 +1758,7 @@ public class IdentityBinding {
 - [ ] **Step 2: 创建 ApiToken 实体**
 
 ```java
-package com.skillhub.auth.entity;
+package com.dshhub.auth.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1845,7 +1845,7 @@ public class ApiToken {
 
 ```java
 // Role.java
-package com.skillhub.auth.entity;
+package com.dshhub.auth.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1882,7 +1882,7 @@ public class Role {
 }
 
 // Permission.java
-package com.skillhub.auth.entity;
+package com.dshhub.auth.entity;
 
 import jakarta.persistence.*;
 
@@ -1908,7 +1908,7 @@ public class Permission {
 }
 
 // RolePermission.java
-package com.skillhub.auth.entity;
+package com.dshhub.auth.entity;
 
 import jakarta.persistence.*;
 import java.io.Serializable;
@@ -1936,7 +1936,7 @@ public class RolePermission {
 }
 
 // UserRoleBinding.java
-package com.skillhub.auth.entity;
+package com.dshhub.auth.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1978,9 +1978,9 @@ public class UserRoleBinding {
 
 ```java
 // IdentityBindingRepository.java
-package com.skillhub.auth.repository;
+package com.dshhub.auth.repository;
 
-import com.skillhub.auth.entity.IdentityBinding;
+import com.dshhub.auth.entity.IdentityBinding;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.Optional;
@@ -1991,9 +1991,9 @@ public interface IdentityBindingRepository extends JpaRepository<IdentityBinding
 }
 
 // ApiTokenRepository.java
-package com.skillhub.auth.repository;
+package com.dshhub.auth.repository;
 
-import com.skillhub.auth.entity.ApiToken;
+import com.dshhub.auth.entity.ApiToken;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.List;
@@ -2006,9 +2006,9 @@ public interface ApiTokenRepository extends JpaRepository<ApiToken, Long> {
 }
 
 // RoleRepository.java
-package com.skillhub.auth.repository;
+package com.dshhub.auth.repository;
 
-import com.skillhub.auth.entity.Role;
+import com.dshhub.auth.entity.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.Optional;
@@ -2019,9 +2019,9 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
 }
 
 // UserRoleBindingRepository.java
-package com.skillhub.auth.repository;
+package com.dshhub.auth.repository;
 
-import com.skillhub.auth.entity.UserRoleBinding;
+import com.dshhub.auth.entity.UserRoleBinding;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.List;
@@ -2035,7 +2035,7 @@ public interface UserRoleBindingRepository extends JpaRepository<UserRoleBinding
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-auth/
+git add server/dshhub-auth/
 git commit -m "feat(auth): add auth entities and JPA repositories
 
 - IdentityBinding, ApiToken, Role, Permission, RolePermission, UserRoleBinding
@@ -2045,21 +2045,21 @@ git commit -m "feat(auth): add auth entities and JPA repositories
 ### Task 10: OAuth2 Claims 提取与准入策略
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/oauth/OAuthClaims.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/oauth/OAuthClaimsExtractor.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/oauth/GitHubClaimsExtractor.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/policy/AccessDecision.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/policy/AccessPolicy.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/policy/OpenAccessPolicy.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/policy/EmailDomainAccessPolicy.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/policy/AccessPolicyFactory.java`
-- Test: `server/skillhub-auth/src/test/java/com/skillhub/auth/policy/AccessPolicyTest.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/oauth/OAuthClaims.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/oauth/OAuthClaimsExtractor.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/oauth/GitHubClaimsExtractor.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/policy/AccessDecision.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/policy/AccessPolicy.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/policy/OpenAccessPolicy.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/policy/EmailDomainAccessPolicy.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/policy/AccessPolicyFactory.java`
+- Test: `server/dshhub-auth/src/test/java/com/dshhub/auth/policy/AccessPolicyTest.java`
 
 - [ ] **Step 1: 创建 OAuthClaims record**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/oauth/OAuthClaims.java
-package com.skillhub.auth.oauth;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/oauth/OAuthClaims.java
+package com.dshhub.auth.oauth;
 
 import java.util.Map;
 
@@ -2077,7 +2077,7 @@ public record OAuthClaims(
 
 ```java
 // OAuthClaimsExtractor.java
-package com.skillhub.auth.oauth;
+package com.dshhub.auth.oauth;
 
 import org.springframework.security.oauth2.core.user.OAuth2User;
 
@@ -2089,7 +2089,7 @@ public interface OAuthClaimsExtractor {
 
 ```java
 // GitHubClaimsExtractor.java
-package com.skillhub.auth.oauth;
+package com.dshhub.auth.oauth;
 
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Component;
@@ -2120,7 +2120,7 @@ public class GitHubClaimsExtractor implements OAuthClaimsExtractor {
 
 ```java
 // AccessDecision.java
-package com.skillhub.auth.policy;
+package com.dshhub.auth.policy;
 
 public enum AccessDecision {
     ALLOW,
@@ -2131,9 +2131,9 @@ public enum AccessDecision {
 
 ```java
 // AccessPolicy.java
-package com.skillhub.auth.policy;
+package com.dshhub.auth.policy;
 
-import com.skillhub.auth.oauth.OAuthClaims;
+import com.dshhub.auth.oauth.OAuthClaims;
 
 public interface AccessPolicy {
     AccessDecision evaluate(OAuthClaims claims);
@@ -2144,9 +2144,9 @@ public interface AccessPolicy {
 
 ```java
 // OpenAccessPolicy.java
-package com.skillhub.auth.policy;
+package com.dshhub.auth.policy;
 
-import com.skillhub.auth.oauth.OAuthClaims;
+import com.dshhub.auth.oauth.OAuthClaims;
 
 public class OpenAccessPolicy implements AccessPolicy {
     @Override
@@ -2158,9 +2158,9 @@ public class OpenAccessPolicy implements AccessPolicy {
 
 ```java
 // EmailDomainAccessPolicy.java
-package com.skillhub.auth.policy;
+package com.dshhub.auth.policy;
 
-import com.skillhub.auth.oauth.OAuthClaims;
+import com.dshhub.auth.oauth.OAuthClaims;
 import java.util.Set;
 
 public class EmailDomainAccessPolicy implements AccessPolicy {
@@ -2182,9 +2182,9 @@ public class EmailDomainAccessPolicy implements AccessPolicy {
 
 ```java
 // ProviderAllowlistAccessPolicy.java
-package com.skillhub.auth.policy;
+package com.dshhub.auth.policy;
 
-import com.skillhub.auth.oauth.OAuthClaims;
+import com.dshhub.auth.oauth.OAuthClaims;
 import java.util.Set;
 
 public class ProviderAllowlistAccessPolicy implements AccessPolicy {
@@ -2204,9 +2204,9 @@ public class ProviderAllowlistAccessPolicy implements AccessPolicy {
 
 ```java
 // SubjectWhitelistAccessPolicy.java
-package com.skillhub.auth.policy;
+package com.dshhub.auth.policy;
 
-import com.skillhub.auth.oauth.OAuthClaims;
+import com.dshhub.auth.oauth.OAuthClaims;
 import java.util.Set;
 
 public class SubjectWhitelistAccessPolicy implements AccessPolicy {
@@ -2229,7 +2229,7 @@ public class SubjectWhitelistAccessPolicy implements AccessPolicy {
 
 ```java
 // AccessPolicyFactory.java
-package com.skillhub.auth.policy;
+package com.dshhub.auth.policy;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -2238,7 +2238,7 @@ import java.util.List;
 import java.util.Set;
 
 @Configuration
-@ConfigurationProperties(prefix = "skillhub.access-policy")
+@ConfigurationProperties(prefix = "dshhub.access-policy")
 public class AccessPolicyFactory {
     private String mode = "OPEN";
     private List<String> allowedEmailDomains = List.of();
@@ -2265,10 +2265,10 @@ public class AccessPolicyFactory {
 - [ ] **Step 6: 编写 AccessPolicy 单元测试**
 
 ```java
-// server/skillhub-auth/src/test/java/com/skillhub/auth/policy/AccessPolicyTest.java
-package com.skillhub.auth.policy;
+// server/dshhub-auth/src/test/java/com/dshhub/auth/policy/AccessPolicyTest.java
+package com.dshhub.auth.policy;
 
-import com.skillhub.auth.oauth.OAuthClaims;
+import com.dshhub.auth.oauth.OAuthClaims;
 import org.junit.jupiter.api.Test;
 import java.util.Map;
 import java.util.Set;
@@ -2336,14 +2336,14 @@ class AccessPolicyTest {
 
 - [ ] **Step 7: 运行测试验证**
 
-Run: `cd server && ./mvnw test -pl skillhub-auth -Dtest=AccessPolicyTest -am`
+Run: `cd server && ./mvnw test -pl dshhub-auth -Dtest=AccessPolicyTest -am`
 
 Expected: 8 tests PASS
 
 - [ ] **Step 8: Commit**
 
 ```bash
-git add server/skillhub-auth/
+git add server/dshhub-auth/
 git commit -m "feat(auth): add OAuth claims extraction and access policy
 
 - OAuthClaims record, OAuthClaimsExtractor SPI, GitHubClaimsExtractor
@@ -2355,16 +2355,16 @@ git commit -m "feat(auth): add OAuth claims extraction and access policy
 ### Task 11: IdentityBindingService + CustomOAuth2UserService
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/identity/IdentityBindingService.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/oauth/CustomOAuth2UserService.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/oauth/OAuth2LoginSuccessHandler.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/rbac/PlatformPrincipal.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/identity/IdentityBindingService.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/oauth/CustomOAuth2UserService.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/oauth/OAuth2LoginSuccessHandler.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/rbac/PlatformPrincipal.java`
 
 - [ ] **Step 1: 创建 PlatformPrincipal**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/rbac/PlatformPrincipal.java
-package com.skillhub.auth.rbac;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/rbac/PlatformPrincipal.java
+package com.dshhub.auth.rbac;
 
 import java.io.Serializable;
 import java.util.Set;
@@ -2382,18 +2382,18 @@ public record PlatformPrincipal(
 - [ ] **Step 2: 创建 IdentityBindingService**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/identity/IdentityBindingService.java
-package com.skillhub.auth.identity;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/identity/IdentityBindingService.java
+package com.dshhub.auth.identity;
 
-import com.skillhub.auth.entity.IdentityBinding;
-import com.skillhub.auth.entity.UserRoleBinding;
-import com.skillhub.auth.oauth.OAuthClaims;
-import com.skillhub.auth.rbac.PlatformPrincipal;
-import com.skillhub.auth.repository.IdentityBindingRepository;
-import com.skillhub.auth.repository.UserRoleBindingRepository;
-import com.skillhub.domain.user.UserAccount;
-import com.skillhub.domain.user.UserAccountRepository;
-import com.skillhub.domain.user.UserStatus;
+import com.dshhub.auth.entity.IdentityBinding;
+import com.dshhub.auth.entity.UserRoleBinding;
+import com.dshhub.auth.oauth.OAuthClaims;
+import com.dshhub.auth.rbac.PlatformPrincipal;
+import com.dshhub.auth.repository.IdentityBindingRepository;
+import com.dshhub.auth.repository.UserRoleBindingRepository;
+import com.dshhub.domain.user.UserAccount;
+import com.dshhub.domain.user.UserAccountRepository;
+import com.dshhub.domain.user.UserStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.Set;
@@ -2463,14 +2463,14 @@ public class IdentityBindingService {
 - [ ] **Step 3: 创建 CustomOAuth2UserService**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/oauth/CustomOAuth2UserService.java
-package com.skillhub.auth.oauth;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/oauth/CustomOAuth2UserService.java
+package com.dshhub.auth.oauth;
 
-import com.skillhub.auth.identity.IdentityBindingService;
-import com.skillhub.auth.policy.AccessDecision;
-import com.skillhub.auth.policy.AccessPolicy;
-import com.skillhub.auth.rbac.PlatformPrincipal;
-import com.skillhub.domain.user.UserStatus;
+import com.dshhub.auth.identity.IdentityBindingService;
+import com.dshhub.auth.policy.AccessDecision;
+import com.dshhub.auth.policy.AccessPolicy;
+import com.dshhub.auth.rbac.PlatformPrincipal;
+import com.dshhub.domain.user.UserStatus;
 import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
@@ -2537,10 +2537,10 @@ public class CustomOAuth2UserService implements OAuth2UserService<OAuth2UserRequ
 - [ ] **Step 4: 创建 OAuth2LoginSuccessHandler**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/oauth/OAuth2LoginSuccessHandler.java
-package com.skillhub.auth.oauth;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/oauth/OAuth2LoginSuccessHandler.java
+package com.dshhub.auth.oauth;
 
-import com.skillhub.auth.rbac.PlatformPrincipal;
+import com.dshhub.auth.rbac.PlatformPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;
@@ -2573,7 +2573,7 @@ public class OAuth2LoginSuccessHandler extends SimpleUrlAuthenticationSuccessHan
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-auth/ server/skillhub-domain/
+git add server/dshhub-auth/ server/dshhub-domain/
 git commit -m "feat(auth): add identity binding and OAuth2 user service
 
 - PlatformPrincipal session record
@@ -2585,22 +2585,22 @@ git commit -m "feat(auth): add identity binding and OAuth2 user service
 ### Task 12: API Token 签发与认证 Filter
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/token/ApiTokenService.java`
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/token/ApiTokenAuthenticationFilter.java`
-- Test: `server/skillhub-auth/src/test/java/com/skillhub/auth/token/ApiTokenServiceTest.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/token/ApiTokenService.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/token/ApiTokenAuthenticationFilter.java`
+- Test: `server/dshhub-auth/src/test/java/com/dshhub/auth/token/ApiTokenServiceTest.java`
 
 - [ ] **Step 1: 创建 ApiTokenService**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/token/ApiTokenService.java
-package com.skillhub.auth.token;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/token/ApiTokenService.java
+package com.dshhub.auth.token;
 
-import com.skillhub.auth.entity.ApiToken;
-import com.skillhub.auth.rbac.PlatformPrincipal;
-import com.skillhub.auth.repository.ApiTokenRepository;
-import com.skillhub.auth.repository.UserRoleBindingRepository;
-import com.skillhub.domain.user.UserAccount;
-import com.skillhub.domain.user.UserAccountRepository;
+import com.dshhub.auth.entity.ApiToken;
+import com.dshhub.auth.rbac.PlatformPrincipal;
+import com.dshhub.auth.repository.ApiTokenRepository;
+import com.dshhub.auth.repository.UserRoleBindingRepository;
+import com.dshhub.domain.user.UserAccount;
+import com.dshhub.domain.user.UserAccountRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
@@ -2711,10 +2711,10 @@ public class ApiTokenService {
 - [ ] **Step 2: 创建 ApiTokenAuthenticationFilter**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/token/ApiTokenAuthenticationFilter.java
-package com.skillhub.auth.token;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/token/ApiTokenAuthenticationFilter.java
+package com.dshhub.auth.token;
 
-import com.skillhub.auth.rbac.PlatformPrincipal;
+import com.dshhub.auth.rbac.PlatformPrincipal;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -2764,8 +2764,8 @@ public class ApiTokenAuthenticationFilter extends OncePerRequestFilter {
 - [ ] **Step 3: 编写 ApiTokenService 单元测试**
 
 ```java
-// server/skillhub-auth/src/test/java/com/skillhub/auth/token/ApiTokenServiceTest.java
-package com.skillhub.auth.token;
+// server/dshhub-auth/src/test/java/com/dshhub/auth/token/ApiTokenServiceTest.java
+package com.dshhub.auth.token;
 
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -2791,14 +2791,14 @@ class ApiTokenServiceTest {
 
 - [ ] **Step 4: 运行测试**
 
-Run: `cd server && ./mvnw test -pl skillhub-auth -Dtest=ApiTokenServiceTest -am`
+Run: `cd server && ./mvnw test -pl dshhub-auth -Dtest=ApiTokenServiceTest -am`
 
 Expected: 2 tests PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-auth/
+git add server/dshhub-auth/
 git commit -m "feat(auth): add API Token service and authentication filter
 
 - ApiTokenService: create, authenticate, list, revoke tokens
@@ -2810,19 +2810,19 @@ git commit -m "feat(auth): add API Token service and authentication filter
 ### Task 13: RBAC 授权服务
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/rbac/RbacService.java`
-- Test: `server/skillhub-auth/src/test/java/com/skillhub/auth/rbac/RbacServiceTest.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/rbac/RbacService.java`
+- Test: `server/dshhub-auth/src/test/java/com/dshhub/auth/rbac/RbacServiceTest.java`
 
 - [ ] **Step 1: 创建 RbacService**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/rbac/RbacService.java
-package com.skillhub.auth.rbac;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/rbac/RbacService.java
+package com.dshhub.auth.rbac;
 
-import com.skillhub.auth.repository.UserRoleBindingRepository;
-import com.skillhub.domain.namespace.NamespaceMember;
-import com.skillhub.domain.namespace.NamespaceMemberRepository;
-import com.skillhub.domain.namespace.NamespaceRole;
+import com.dshhub.auth.repository.UserRoleBindingRepository;
+import com.dshhub.domain.namespace.NamespaceMember;
+import com.dshhub.domain.namespace.NamespaceMemberRepository;
+import com.dshhub.domain.namespace.NamespaceRole;
 import org.springframework.stereotype.Service;
 import java.util.Optional;
 import java.util.Set;
@@ -2871,8 +2871,8 @@ public class RbacService {
 - [ ] **Step 2: 编写 RbacService 单元测试**
 
 ```java
-// server/skillhub-auth/src/test/java/com/skillhub/auth/rbac/RbacServiceTest.java
-package com.skillhub.auth.rbac;
+// server/dshhub-auth/src/test/java/com/dshhub/auth/rbac/RbacServiceTest.java
+package com.dshhub.auth.rbac;
 
 import org.junit.jupiter.api.Test;
 import java.util.Set;
@@ -2907,14 +2907,14 @@ class RbacServiceTest {
 
 - [ ] **Step 3: 运行测试**
 
-Run: `cd server && ./mvnw test -pl skillhub-auth -Dtest=RbacServiceTest -am`
+Run: `cd server && ./mvnw test -pl dshhub-auth -Dtest=RbacServiceTest -am`
 
 Expected: 3 tests PASS
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-auth/
+git add server/dshhub-auth/
 git commit -m "feat(auth): add RBAC authorization service
 
 - RbacService: platform role check with SUPER_ADMIN short-circuit
@@ -2925,20 +2925,20 @@ git commit -m "feat(auth): add RBAC authorization service
 ### Task 14: Spring Security 配置 + CSRF + Session
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/config/SecurityConfig.java`
-- Modify: `server/skillhub-app/src/main/resources/application.yml` (添加 OAuth2 和 Session 配置)
-- Modify: `server/skillhub-app/src/main/resources/application-local.yml` (添加 OAuth2 占位配置)
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/config/SecurityConfig.java`
+- Modify: `server/dshhub-app/src/main/resources/application.yml` (添加 OAuth2 和 Session 配置)
+- Modify: `server/dshhub-app/src/main/resources/application-local.yml` (添加 OAuth2 占位配置)
 
 - [ ] **Step 1: 创建 SecurityConfig**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/config/SecurityConfig.java
-package com.skillhub.auth.config;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/config/SecurityConfig.java
+package com.dshhub.auth.config;
 
-import com.skillhub.auth.oauth.CustomOAuth2UserService;
-import com.skillhub.auth.oauth.OAuth2LoginSuccessHandler;
-import com.skillhub.auth.token.ApiTokenAuthenticationFilter;
-import com.skillhub.auth.token.ApiTokenService;
+import com.dshhub.auth.oauth.CustomOAuth2UserService;
+import com.dshhub.auth.oauth.OAuth2LoginSuccessHandler;
+import com.dshhub.auth.token.ApiTokenAuthenticationFilter;
+import com.dshhub.auth.token.ApiTokenService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -3015,7 +3015,7 @@ public class SecurityConfig {
 
 - [ ] **Step 2: 更新 application.yml 添加 OAuth2 和 Session 配置**
 
-在 `server/skillhub-app/src/main/resources/application.yml` 追加：
+在 `server/dshhub-app/src/main/resources/application.yml` 追加：
 
 ```yaml
 # 追加到 application.yml
@@ -3023,7 +3023,7 @@ spring:
   session:
     store-type: redis
     redis:
-      namespace: skillhub:session
+      namespace: dshhub:session
   security:
     oauth2:
       client:
@@ -3036,14 +3036,14 @@ spring:
           github:
             user-info-uri: https://api.github.com/user
 
-skillhub:
+dshhub:
   access-policy:
     mode: OPEN
 ```
 
 - [ ] **Step 3: 更新 application-local.yml**
 
-在 `server/skillhub-app/src/main/resources/application-local.yml` 追加：
+在 `server/dshhub-app/src/main/resources/application-local.yml` 追加：
 
 ```yaml
 # 追加到 application-local.yml
@@ -3074,19 +3074,19 @@ git commit -m "feat(auth): add Spring Security config with OAuth2 + CSRF + Sessi
 ### Task 15: MockAuthFilter 本地开发
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/skillhub/auth/mock/MockAuthFilter.java`
+- Create: `server/dshhub-auth/src/main/java/com/dshhub/auth/mock/MockAuthFilter.java`
 
 - [ ] **Step 1: 创建 MockAuthFilter**
 
 ```java
-// server/skillhub-auth/src/main/java/com/skillhub/auth/mock/MockAuthFilter.java
-package com.skillhub.auth.mock;
+// server/dshhub-auth/src/main/java/com/dshhub/auth/mock/MockAuthFilter.java
+package com.dshhub.auth.mock;
 
-import com.skillhub.auth.rbac.PlatformPrincipal;
-import com.skillhub.auth.repository.UserRoleBindingRepository;
-import com.skillhub.domain.user.UserAccount;
-import com.skillhub.domain.user.UserAccountRepository;
-import com.skillhub.domain.user.UserStatus;
+import com.dshhub.auth.rbac.PlatformPrincipal;
+import com.dshhub.auth.repository.UserRoleBindingRepository;
+import com.dshhub.domain.user.UserAccount;
+import com.dshhub.domain.user.UserAccountRepository;
+import com.dshhub.domain.user.UserStatus;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -3148,7 +3148,7 @@ public class MockAuthFilter extends OncePerRequestFilter {
 - [ ] **Step 2: Commit**
 
 ```bash
-git add server/skillhub-auth/
+git add server/dshhub-auth/
 git commit -m "feat(auth): add MockAuthFilter for local development
 
 - Activated only under 'local' profile via @Profile
@@ -3159,16 +3159,16 @@ git commit -m "feat(auth): add MockAuthFilter for local development
 ### Task 16: AuthController + Token API
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/skillhub/controller/AuthController.java`
-- Create: `server/skillhub-app/src/main/java/com/skillhub/controller/TokenController.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/controller/AuthController.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/controller/TokenController.java`
 
 - [ ] **Step 1: 创建 AuthController**
 
 ```java
-// server/skillhub-app/src/main/java/com/skillhub/controller/AuthController.java
-package com.skillhub.controller;
+// server/dshhub-app/src/main/java/com/dshhub/controller/AuthController.java
+package com.dshhub.controller;
 
-import com.skillhub.auth.rbac.PlatformPrincipal;
+import com.dshhub.auth.rbac.PlatformPrincipal;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -3221,11 +3221,11 @@ public class AuthController {
 - [ ] **Step 2: 创建 TokenController**
 
 ```java
-// server/skillhub-app/src/main/java/com/skillhub/controller/TokenController.java
-package com.skillhub.controller;
+// server/dshhub-app/src/main/java/com/dshhub/controller/TokenController.java
+package com.dshhub.controller;
 
-import com.skillhub.auth.rbac.PlatformPrincipal;
-import com.skillhub.auth.token.ApiTokenService;
+import com.dshhub.auth.rbac.PlatformPrincipal;
+import com.dshhub.auth.token.ApiTokenService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -3288,7 +3288,7 @@ public class TokenController {
 - [ ] **Step 3: Commit**
 
 ```bash
-git add server/skillhub-app/
+git add server/dshhub-app/
 git commit -m "feat: add AuthController and TokenController
 
 - GET /api/v1/auth/me: return current user info from session
@@ -3299,14 +3299,14 @@ git commit -m "feat: add AuthController and TokenController
 ### Task 17: 全局异常处理
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/skillhub/exception/ErrorResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/skillhub/exception/GlobalExceptionHandler.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/exception/ErrorResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/dshhub/exception/GlobalExceptionHandler.java`
 
 - [ ] **Step 1: 创建 ErrorResponse**
 
 ```java
-// server/skillhub-app/src/main/java/com/skillhub/exception/ErrorResponse.java
-package com.skillhub.exception;
+// server/dshhub-app/src/main/java/com/dshhub/exception/ErrorResponse.java
+package com.dshhub.exception;
 
 import java.time.Instant;
 
@@ -3326,8 +3326,8 @@ public record ErrorResponse(
 - [ ] **Step 2: 创建 GlobalExceptionHandler**
 
 ```java
-// server/skillhub-app/src/main/java/com/skillhub/exception/GlobalExceptionHandler.java
-package com.skillhub.exception;
+// server/dshhub-app/src/main/java/com/dshhub/exception/GlobalExceptionHandler.java
+package com.dshhub.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
@@ -3365,7 +3365,7 @@ public class GlobalExceptionHandler {
 - [ ] **Step 3: Commit**
 
 ```bash
-git add server/skillhub-app/
+git add server/dshhub-app/
 git commit -m "feat: add global exception handler
 
 - ErrorResponse record with status, error, message, requestId, timestamp
@@ -3376,12 +3376,12 @@ git commit -m "feat: add global exception handler
 ### Task 18: Flyway 种子数据（RBAC 预置角色和权限）
 
 **Files:**
-- Create: `server/skillhub-app/src/main/resources/db/migration/V2__seed_rbac.sql`
+- Create: `server/dshhub-app/src/main/resources/db/migration/V2__seed_rbac.sql`
 
 - [ ] **Step 1: 创建种子数据迁移脚本**
 
 ```sql
--- server/skillhub-app/src/main/resources/db/migration/V2__seed_rbac.sql
+-- server/dshhub-app/src/main/resources/db/migration/V2__seed_rbac.sql
 
 -- 预置平台角色
 INSERT INTO role (code, name, description, is_system) VALUES
@@ -3424,17 +3424,17 @@ VALUES ('global', 'Global', '平台级公共空间', 'PUBLIC', 'ACTIVE');
 
 -- 预置种子用户（本地开发用，SUPER_ADMIN）
 INSERT INTO user_account (display_name, email, status)
-VALUES ('Admin', 'admin@skillhub.dev', 'ACTIVE');
+VALUES ('Admin', 'admin@dshhub.dev', 'ACTIVE');
 
 INSERT INTO user_role_binding (user_id, role_id)
 SELECT u.id, r.id FROM user_account u, role r
-WHERE u.email = 'admin@skillhub.dev' AND r.code = 'SUPER_ADMIN';
+WHERE u.email = 'admin@dshhub.dev' AND r.code = 'SUPER_ADMIN';
 ```
 
 - [ ] **Step 2: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/resources/db/migration/V2__seed_rbac.sql
+git add server/dshhub-app/src/main/resources/db/migration/V2__seed_rbac.sql
 git commit -m "feat: add RBAC seed data migration
 
 - Preset 4 platform roles: SUPER_ADMIN, SKILL_ADMIN, USER_ADMIN, AUDITOR
@@ -3460,7 +3460,7 @@ cd server && ./mvnw test
 
 # 4. 验证 MockAuth + /api/v1/auth/me
 curl -H "X-Mock-User-Id: 1" http://localhost:8080/api/v1/auth/me
-# Expected: {"userId":1,"displayName":"Admin","email":"admin@skillhub.dev",...}
+# Expected: {"userId":1,"displayName":"Admin","email":"admin@dshhub.dev",...}
 
 # 5. 验证未登录返回 401
 curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/api/v1/auth/me
@@ -3481,7 +3481,7 @@ curl -H "X-Mock-User-Id: 1" http://localhost:8080/api/v1/tokens
 # Expected: {"data":[...]}
 
 # 9. 验证 RBAC 种子数据
-docker compose exec postgres psql -U skillhub -d skillhub \
+docker compose exec postgres psql -U dshhub -d dshhub \
   -c "SELECT r.code, array_agg(p.code) FROM role r JOIN role_permission rp ON r.id=rp.role_id JOIN permission p ON p.id=rp.permission_id GROUP BY r.code;"
 # Expected: 4 roles with their permissions
 
@@ -3551,7 +3551,7 @@ pnpm create vite . --template react-ts
 
 ```json
 {
-  "name": "skillhub-web",
+  "name": "dshhub-web",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -3661,7 +3661,7 @@ export default defineConfig({
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SkillHub</title>
+    <title>DSHHub</title>
   </head>
   <body>
     <div id="root"></div>
@@ -3872,7 +3872,7 @@ export function Layout() {
     <div className="min-h-screen bg-background">
       <header className="border-b">
         <div className="container mx-auto flex h-14 items-center justify-between px-4">
-          <Link to="/" className="text-lg font-semibold">SkillHub</Link>
+          <Link to="/" className="text-lg font-semibold">DSHHub</Link>
           <nav className="flex items-center gap-4">
             {isLoading ? null : user ? (
               <>
@@ -3900,7 +3900,7 @@ export function Layout() {
 export function HomePage() {
   return (
     <div>
-      <h1 className="text-2xl font-bold">SkillHub</h1>
+      <h1 className="text-2xl font-bold">DSHHub</h1>
       <p className="mt-2 text-muted-foreground">技能注册中心</p>
     </div>
   )
@@ -3915,7 +3915,7 @@ export function LoginPage() {
   return (
     <div className="flex min-h-[60vh] items-center justify-center">
       <div className="w-full max-w-sm space-y-6 text-center">
-        <h1 className="text-2xl font-bold">登录 SkillHub</h1>
+        <h1 className="text-2xl font-bold">登录 DSHHub</h1>
         <LoginButton />
       </div>
     </div>
@@ -4272,13 +4272,13 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: skillhub
-      POSTGRES_USER: skillhub
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-skillhub_prod}
+      POSTGRES_DB: dshhub
+      POSTGRES_USER: dshhub
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-dshhub_prod}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U skillhub"]
+      test: ["CMD-SHELL", "pg_isready -U dshhub"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -4311,9 +4311,9 @@ services:
       dockerfile: Dockerfile
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/skillhub
-      SPRING_DATASOURCE_USERNAME: skillhub
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-skillhub_prod}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dshhub
+      SPRING_DATASOURCE_USERNAME: dshhub
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-dshhub_prod}
       SPRING_DATA_REDIS_HOST: redis
       OAUTH2_GITHUB_CLIENT_ID: ${OAUTH2_GITHUB_CLIENT_ID}
       OAUTH2_GITHUB_CLIENT_SECRET: ${OAUTH2_GITHUB_CLIENT_SECRET}
@@ -4355,7 +4355,7 @@ RUN ./mvnw package -DskipTests -B
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
-COPY --from=build /app/skillhub-app/target/*.jar app.jar
+COPY --from=build /app/dshhub-app/target/*.jar app.jar
 RUN addgroup -S app && adduser -S app -G app
 USER app
 EXPOSE 8080
@@ -4415,7 +4415,7 @@ cd web && pnpm dev
 
 # 6. 验证首页
 # 浏览器打开 http://localhost:3000
-# Expected: 显示 "SkillHub" 标题和 "登录" 链接
+# Expected: 显示 "DSHHub" 标题和 "登录" 链接
 
 # 7. 验证登录页
 # 浏览器打开 http://localhost:3000/login
@@ -4449,7 +4449,7 @@ Chunk 3 产出：可运行的前端应用 + OAuth 登录流程 + 路由守卫 + 
 |--------|---------|-----------|
 | 前后端能跑 | `make dev` + 后端启动 + `pnpm dev` 前端启动 | Task 1-7, 19-24 |
 | GitHub OAuth 登录可用 | 配置真实 GitHub OAuth App 后完整登录流程 | Task 10-11, 14, 22 |
-| AccessPolicy 准入策略生效 | 切换 `skillhub.access-policy.mode` 验证不同策略 | Task 10 |
+| AccessPolicy 准入策略生效 | 切换 `dshhub.access-policy.mode` 验证不同策略 | Task 10 |
 | `/api/v1/auth/me` 可用 | `curl` 验证已登录/未登录响应 | Task 16 |
 | Token 可用 | 创建 Token → Bearer 认证 → `/api/v1/cli/whoami` | Task 12, 16 |
 | OpenAPI spec 可访问 | `curl http://localhost:8080/v3/api-docs` | Task 6 |
@@ -4491,7 +4491,7 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/api/v1/auth/me
 
 # 5. OpenAPI
 curl -s http://localhost:8080/v3/api-docs | jq '.info.title'
-# → "SkillHub API"
+# → "DSHHub API"
 
 # 6. 前端页面
 # 浏览器 http://localhost:3000 → 首页

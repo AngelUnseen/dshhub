@@ -46,14 +46,14 @@ jobs:
           file: ${{ matrix.dockerfile }}
           platforms: linux/riscv64
           load: true
-          tags: skillhub-${{ matrix.name }}:riscv64-ci
+          tags: dshhub-${{ matrix.name }}:riscv64-ci
           cache-from: type=gha,scope=riscv64-${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=riscv64-${{ matrix.name }}
 
       - name: Verify image architecture and runtime
         shell: bash
         run: |
-          image="skillhub-${{ matrix.name }}:riscv64-ci"
+          image="dshhub-${{ matrix.name }}:riscv64-ci"
           test "$(docker image inspect "$image" --format '{{.Architecture}}')" = riscv64
           case "${{ matrix.name }}" in
             server)

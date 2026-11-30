@@ -19,8 +19,8 @@ services:
       object-storage-permissions:
         condition: service_completed_successfully
     environment:
-      RUSTFS_ACCESS_KEY: ${SKILLHUB_OBJECT_STORAGE_ROOT_USER:?Set storage administrator user}
-      RUSTFS_SECRET_KEY: ${SKILLHUB_OBJECT_STORAGE_ROOT_PASSWORD:?Set storage administrator password}
+      RUSTFS_ACCESS_KEY: ${DSHHUB_OBJECT_STORAGE_ROOT_USER:?Set storage administrator user}
+      RUSTFS_SECRET_KEY: ${DSHHUB_OBJECT_STORAGE_ROOT_PASSWORD:?Set storage administrator password}
       RUSTFS_ADDRESS: ":9000"
       RUSTFS_CONSOLE_ADDRESS: ":9001"
     ports:
@@ -37,10 +37,10 @@ services:
 
   server:
     environment:
-      SKILLHUB_STORAGE_PROVIDER: s3
-      SKILLHUB_STORAGE_S3_ENDPOINT: http://object-storage:9000
-      SKILLHUB_STORAGE_S3_FORCE_PATH_STYLE: "true"
-      SKILLHUB_STORAGE_S3_AUTO_CREATE_BUCKET: "false"
+      DSHHUB_STORAGE_PROVIDER: s3
+      DSHHUB_STORAGE_S3_ENDPOINT: http://object-storage:9000
+      DSHHUB_STORAGE_S3_FORCE_PATH_STYLE: "true"
+      DSHHUB_STORAGE_S3_AUTO_CREATE_BUCKET: "false"
     depends_on:
       object-storage:
         condition: service_healthy

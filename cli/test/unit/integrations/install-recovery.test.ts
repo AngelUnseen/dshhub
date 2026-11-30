@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zipSync } from 'fflate'
 import { lock } from 'proper-lockfile'
-import { SkillHubClient } from '../../../src/clients/skillhub-client'
+import { DSHHubClient } from '../../../src/clients/dshhub-client'
 import { cleanupCommittedInstallation, inspectInstallRecovery, reconcileCommittedInstallation } from '../../../src/integrations/install-recovery'
 import { OperationStore, operationRequestDigest } from '../../../src/integrations/operation-store'
 import { createInstallTransactionObserver } from '../../../src/integrations/transaction-journal'
@@ -19,14 +19,14 @@ const fingerprint = 'sha256:' + createHash('sha256')
   .update('.skillhub/examples.json:' + createHash('sha256').update(examples).digest('hex') + '\n')
   .update('SKILL.md:' + createHash('sha256').update(content).digest('hex') + '\n').digest('hex')
 const identity = { registry: 'https://registry.example', namespace: 'team', slug: 'writer' }
-class LocalClient extends SkillHubClient {
+class LocalClient extends DSHHubClient {
   async download(): Promise<Response> {
     return new Response(new Uint8Array(zipSync({ 'SKILL.md': new TextEncoder().encode(content), '.skillhub/examples.json': new TextEncoder().encode(examples) })).buffer)
   }
 }
 
 async function fixture(lostCommitAcknowledgment = false, replacement = false, retainBackups = false) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-recovery-inspection-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-recovery-inspection-')))
   try {
     const operations = await OperationStore.open(join(root, 'operations'))
     const inventory = new InventoryStore(join(root, 'home'))
@@ -34,7 +34,7 @@ async function fixture(lostCommitAcknowledgment = false, replacement = false, re
     const operation = (await operations.accept({ ownerId: 'session', hostInstanceId: operations.hostInstanceId,
       requestKey: randomUUID(), requestDigest: operationRequestDigest({ scope: 'both' }), mode: 'new' }, async () => ({
       kind: 'install', namespace: 'team', slug: 'writer', version: '1.0.0', targetLabel: 'Both', targetPaths: trustedTargetPaths,
-      context: { sourceIdentity: identity.registry, sourceLabel: 'SkillHub', sourceRevision: randomUUID(), hostLabel: 'Host', initiatedFrom: 'plaza' }
+      context: { sourceIdentity: identity.registry, sourceLabel: 'DSHHub', sourceRevision: randomUUID(), hostLabel: 'Host', initiatedFrom: 'plaza' }
     })))!
     await operations.update(operation.operationId, operation.ownerId, operation.revision, { ...operation.operation.status, phase: 'staging' })
     const observer = await createInstallTransactionObserver(operations, operation.operationId, operation.ownerId)

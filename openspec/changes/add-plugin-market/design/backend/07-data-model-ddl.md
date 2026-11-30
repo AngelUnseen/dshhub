@@ -26,7 +26,7 @@
 ```sql
 -- 文件：V10001__plugin_market.sql（单文件；PostgreSQL DDL 事务性，整体成功或整体回滚）
 -- ============ 1. plugin（核心实体） ============
--- DSH 插件目录实体。与 SkillHub 技能（skill/skill_version）零共享，禁止跨表复用状态机。
+-- DSH 插件目录实体。与 DSHHub 技能（skill/skill_version）零共享，禁止跨表复用状态机。
 CREATE TABLE plugin (
     id                  BIGSERIAL      PRIMARY KEY,
     namespace_id        BIGINT         NOT NULL REFERENCES namespace(id),

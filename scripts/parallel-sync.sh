@@ -20,7 +20,7 @@ Arguments:
 
 Example:
   ./scripts/parallel-sync.sh legal-pages
-  cd ../skillhub-integration-legal-pages && ./scripts/parallel-sync.sh
+  cd ../dshhub-integration-legal-pages && ./scripts/parallel-sync.sh
   ./scripts/parallel-sync.sh legal-pages agent/claude/legal-pages agent/codex/legal-pages
 
 Environment:

@@ -108,7 +108,7 @@ export async function snapshotPreparedBackup(preparation: InstallPreparation, mo
   const staged = preparation.targets[move.index]
   if (move.phase !== 'backup' || !staged || staged.skillDir !== move.from || staged.canonicalSkillDir !== move.canonicalSkillDir
     || staged.stagingDir !== move.stagingDir || move.backupDir !== move.to || dirname(move.to) !== dirname(move.from)
-    || !basename(move.to).startsWith(`${basename(move.from)}.skillhub-backup-`)) throw new Error('Unbound backup snapshot')
+    || !basename(move.to).startsWith(`${basename(move.from)}.dshhub-backup-`)) throw new Error('Unbound backup snapshot')
   const matches = preparation.before.items.flatMap(item => item.targets.map(target => ({ item, target })))
     .filter(entry => entry.target.installDir === staged.skillDir && sameInstalledSkillSource(entry.item, preparation.release))
   if (matches.length !== 1) throw new Error('Backup snapshot has ambiguous ownership')

@@ -40,7 +40,7 @@ export async function executeNativeRemoval(operations: OperationStore, inventory
     await operations.assertTargetsAvailable([target.path], input)
     if (!isDeepStrictEqual(await inspectRemovalBaseline(inventory, { ...item, version: releaseTarget.version }, target), baseline)) throw new Error('Removal baseline changed')
     const quarantine = baseline.kind === 'uninstall'
-      ? join(dirname(target.root), '.skillhub-trash', record.operationId) : null
+      ? join(dirname(target.root), '.dshhub-trash', record.operationId) : null
     const verifyRoots = async () => {
       if (await realpath(target.root) !== target.root || !(await lstat(target.root)).isDirectory()) throw new Error('Removal root changed')
       if (quarantine && (await realpath(dirname(quarantine)) !== dirname(quarantine)

@@ -17,7 +17,7 @@ labels: ['HER Hack-Astron']
 - 企业技能治理问题：{{发布、发现、审核、权限、审计、部署或兼容性痛点}}
 - 目标角色：{{技能作者 / Namespace 管理员 / 平台管理员 / Agent 使用者}}
 
-## SkillHub 赛题方向
+## DSHHub 赛题方向
 
 围绕**自托管企业 Agent Skill Registry**选择一个可验证方向：
 
@@ -58,7 +58,7 @@ labels: ['HER Hack-Astron']
 ## 提交与参与
 
 1. 先在本 Issue 对齐范围，再 Fork 并提交 PR
-2. PR 标题：`[HER Hack-Astron #期号] 作品名称 + SkillHub 改进`
+2. PR 标题：`[HER Hack-Astron #期号] 作品名称 + DSHHub 改进`
 3. PR 代码记录中女性贡献者占比须 **≥ 50%**，以 commit / `Co-authored-by:` 为准
 4. PR 附架构说明、测试命令、结果和迁移风险
 

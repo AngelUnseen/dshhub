@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import type { InstallMove, InstallPreparation, InstallTransactionObserver, InstallTransactionWarning } from './install-transaction'
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join, relative, resolve } from 'node:path'
-import { SkillHubClient } from '../clients/skillhub-client'
+import { DSHHubClient } from '../clients/dshhub-client'
 import { InventoryStore, InventoryCommitUnknownError } from '../stores/inventory-store'
 import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
@@ -19,7 +19,7 @@ import {
   type InstalledSkillIdentity
 } from './installed-skill-metadata'
 import type { AgentCandidate } from '../agents/types'
-import type { ResolveResponse } from '../clients/skillhub-client'
+import type { ResolveResponse } from '../clients/dshhub-client'
 import type { Inventory, InventoryItem } from '../stores/inventory-store'
 import { acquireSkillTargetLock, orderSkillTargetLocks } from './skill-target-lock'
 
@@ -39,7 +39,7 @@ export interface InstallOptions {
   expectedTargetFiles?: Record<string, Record<string, string>> | undefined
   allowTargetDrift?: boolean | undefined
   requireExistingTargets?: boolean | undefined
-  client?: SkillHubClient | undefined
+  client?: DSHHubClient | undefined
   /** Internal test seam for lock lifecycle failures; production uses acquireSkillTargetLock. */
   acquireTargetLock?: typeof acquireSkillTargetLock
   transactionObserver?: InstallTransactionObserver
@@ -158,7 +158,7 @@ export async function installSkill(options: InstallOptions): Promise<InstallResu
     if (await captureInstallInventory(current, identity, canonicalDirs) !== baseline) throw inventoryChangedError()
   }
   await options.transactionObserver?.beforeTargetMutation?.([...canonicalDirs])
-  const client = options.client ?? new SkillHubClient(options.registry, options.token)
+  const client = options.client ?? new DSHHubClient(options.registry, options.token)
   const resolved = options.resolved ?? await client.resolve(options.namespace, options.slug, options.version)
   const response = options.packageBytes ? new Response(options.packageBytes.slice().buffer) : resolved.downloadUrl
     ? await client.downloadFromUrl(resolved.downloadUrl)
@@ -202,7 +202,7 @@ export async function installSkill(options: InstallOptions): Promise<InstallResu
           versionId: resolved.versionId,
           fingerprint: resolved.fingerprint,
           files: snapshot.files,
-          source: options.metadataSource ?? 'skillhub',
+          source: options.metadataSource ?? 'dshhub',
           agent: target.agent,
           installedAt
         }, null, 2))
@@ -282,7 +282,7 @@ export async function installSkill(options: InstallOptions): Promise<InstallResu
               next: 'pass --force to overwrite'
             })
           }
-          const backupDir = `${item.skillDir}.skillhub-backup-${randomUUID()}`
+          const backupDir = `${item.skillDir}.dshhub-backup-${randomUUID()}`
           const move: InstallMove = { phase: 'backup', index, agent: item.target.agent,
             canonicalSkillDir: item.canonicalSkillDir, stagingDir: item.tempDir, backupDir, from: item.skillDir, to: backupDir }
           await observer?.beforeMove?.({ ...move })
@@ -466,7 +466,7 @@ async function assertReplaceableInstallation(
 ): Promise<void> {
   const metadataResult = await readInstalledSkillMetadata(metadataDir)
   if (metadataResult.status !== 'valid') {
-    throw new CliError(`cannot verify SkillHub ownership of ${inventoryInstallDir}`, EXIT.filesystem, {
+    throw new CliError(`cannot verify DSHHub ownership of ${inventoryInstallDir}`, EXIT.filesystem, {
       path: inventoryInstallDir,
       reason: metadataResult.status === 'missing' ? 'installation metadata is missing' : metadataResult.reason,
       next: 'move or remove the existing directory before installing'

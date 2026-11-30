@@ -20,7 +20,7 @@ exec "$@"
 STUB
 chmod +x "$work/repo/server/mvnw" "$work/bin/timeout"
 export PATH="$work/bin:$PATH" DIAGNOSTIC_COMMAND_LOG="$work/commands"
-export SKILLHUB_STORAGE_S3_ENDPOINT=https://storage.example.test SKILLHUB_STORAGE_S3_BUCKET=skillhub
+export DSHHUB_STORAGE_S3_ENDPOINT=https://storage.example.test DSHHUB_STORAGE_S3_BUCKET=dshhub
 fail() { echo "FAIL: $*" >&2; exit 1; }
 script="$work/repo/scripts/storage-diagnostics.sh"
 bash "$script" >"$work/output" 2>&1
@@ -30,10 +30,10 @@ for log in "$work/repo/.dev/storage-diagnostics/"*.log; do
   [[ "$(stat -c %a "$log")" == 600 ]] || fail 'Raw diagnostic log must be private'
 done
 bash "$script" --full >"$work/output" 2>&1
-grep -q -- '-Dskillhub.storage.contract.full=true' "$work/commands" || fail 'Full contract suite not enabled'
+grep -q -- '-Ddshhub.storage.contract.full=true' "$work/commands" || fail 'Full contract suite not enabled'
 grep -q '420s' "$work/commands" || fail 'Full suite deadline missing'
 if DIAGNOSTIC_EXIT_CODE=7 bash "$script" >"$work/output" 2>&1; then fail 'Test failure reported as success'; else [[ $? == 7 ]] || fail 'Exit code not preserved'; fi
 if DIAGNOSTIC_TIMEOUT=true bash "$script" >"$work/output" 2>&1; then fail 'Timeout reported as success'; else [[ $? == 124 ]] || fail 'Timeout code not preserved'; fi
 if bash "$script" --unknown >"$work/output" 2>&1; then fail 'Unknown flag accepted'; fi
-if SKILLHUB_STORAGE_S3_ENDPOINT= bash "$script" >"$work/output" 2>&1; then fail 'Missing endpoint accepted'; fi
+if DSHHUB_STORAGE_S3_ENDPOINT= bash "$script" >"$work/output" 2>&1; then fail 'Missing endpoint accepted'; fi
 echo 'Storage diagnostic timeout, privacy and exit-code tests passed'

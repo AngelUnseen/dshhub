@@ -3,11 +3,11 @@ import { toRouterPath } from './base-path'
 
 describe('toRouterPath', () => {
   it('removes the deployment base path while preserving search and hash', () => {
-    expect(toRouterPath('/skillhub/search', '?q=java', '#results', '/skillhub/')).toBe('/search?q=java#results')
+    expect(toRouterPath('/dshhub/search', '?q=java', '#results', '/dshhub/')).toBe('/search?q=java#results')
   })
 
   it('keeps root deployments and unrelated paths unchanged', () => {
     expect(toRouterPath('/search', '?q=java', '#results', '/')).toBe('/search?q=java#results')
-    expect(toRouterPath('/skillhub-admin/search', '', '', '/skillhub/')).toBe('/skillhub-admin/search')
+    expect(toRouterPath('/dshhub-admin/search', '', '', '/dshhub/')).toBe('/dshhub-admin/search')
   })
 })

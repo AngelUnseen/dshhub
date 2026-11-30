@@ -6,7 +6,7 @@
 
 ## Overview
 
-SkillHub now supports a backend-only security scanning chain around `skill-scanner`.
+DSHHub now supports a backend-only security scanning chain around `skill-scanner`.
 The Scanner image pins `cisco-ai-skill-scanner==2.1.0` and uses a glibc-based Linux runtime.
 Published images support `linux/amd64` and `linux/arm64`.
 The publish flow changes are:
@@ -26,9 +26,9 @@ Frontend is intentionally out of scope here. The frontend should fetch audit det
 Two runtime modes are supported:
 
 - `local`
-  Use `POST /scan` and pass a filesystem path. SkillHub and `skill-scanner` must mount the same
+  Use `POST /scan` and pass a filesystem path. DSHHub and `skill-scanner` must mount the same
   directory at the same path. The Scanner must also allow that root; for the standard path, set
-  `SKILL_SCANNER_ALLOWED_ROOTS=/tmp/skillhub-scans`.
+  `SKILL_SCANNER_ALLOWED_ROOTS=/tmp/dshhub-scans`.
 - `upload`
   Use `POST /scan-upload` and upload the package archive. This is the mode used by the official
   Compose and Kubernetes deployments.
@@ -43,7 +43,7 @@ Recommended usage:
 Application properties:
 
 ```yaml
-skillhub:
+dshhub:
   security:
     scanner:
       enabled: false
@@ -55,33 +55,33 @@ skillhub:
       read-timeout-ms: 900000
       retry-max-attempts: 3
     stream:
-      key: skillhub:scan:requests
-      group: skillhub-scanners
+      key: dshhub:scan:requests
+      group: dshhub-scanners
       reclaim-min-idle: PT16M
       max-unavailable-age: PT1H
 ```
 
 Important environment variables:
 
-- `SKILLHUB_SECURITY_SCANNER_ENABLED`
-- `SKILLHUB_SECURITY_SCANNER_URL`
-- `SKILLHUB_SECURITY_SCANNER_MODE`
-- `SKILLHUB_SECURITY_SCANNER_READ_TIMEOUT`
-- `SKILLHUB_SCAN_STREAM_KEY`
-- `SKILLHUB_SCAN_STREAM_GROUP`
-- `SKILLHUB_SCAN_STREAM_RECLAIM_MIN_IDLE`
-- `SKILLHUB_SECURITY_STREAM_MAX_UNAVAILABLE_AGE`
+- `DSHHUB_SECURITY_SCANNER_ENABLED`
+- `DSHHUB_SECURITY_SCANNER_URL`
+- `DSHHUB_SECURITY_SCANNER_MODE`
+- `DSHHUB_SECURITY_SCANNER_READ_TIMEOUT`
+- `DSHHUB_SCAN_STREAM_KEY`
+- `DSHHUB_SCAN_STREAM_GROUP`
+- `DSHHUB_SCAN_STREAM_RECLAIM_MIN_IDLE`
+- `DSHHUB_SECURITY_STREAM_MAX_UNAVAILABLE_AGE`
 
 Scanner-side optional environment variables:
 
 - `SKILL_SCANNER_LLM_API_KEY`
 - `SKILL_SCANNER_LLM_BASE_URL`
 - `SKILL_SCANNER_LLM_MODEL`
-- `SKILLHUB_SCANNER_MAX_CONCURRENT_SCANS` (default `1`)
-- `SKILLHUB_SCANNER_HARD_TIMEOUT_SECONDS` (default `930`)
-- `SKILLHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES` (default `110100480`, or 105 MiB)
+- `DSHHUB_SCANNER_MAX_CONCURRENT_SCANS` (default `1`)
+- `DSHHUB_SCANNER_HARD_TIMEOUT_SECONDS` (default `930`)
+- `DSHHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES` (default `110100480`, or 105 MiB)
 
-For `SKILLHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES`, prefer an integer byte value such as
+For `DSHHUB_SCANNER_MAX_UPLOAD_SIZE_BYTES`, prefer an integer byte value such as
 `110100480` (105 MiB). The scanner also accepts scientific notation when the value
 is an exact finite integer, for example `1.1010048e+08`; this accommodates Helm
 serialization. Fractional values, non-finite values and invalid text are rejected
@@ -97,12 +97,12 @@ with status `124`; Compose or Kubernetes restarts it and the Redis pending task 
 
 ## Kubernetes Notes
 
-Current repository manifests assume **separate** `skillhub-server` and `skillhub-scanner` deployments.
+Current repository manifests assume **separate** `dshhub-server` and `dshhub-scanner` deployments.
 Because these deployments do not share a writable package directory, Kubernetes should use:
 
 ```text
-SKILLHUB_SECURITY_SCANNER_MODE=upload
-SKILLHUB_SECURITY_SCANNER_URL=http://skillhub-scanner:8000
+DSHHUB_SECURITY_SCANNER_MODE=upload
+DSHHUB_SECURITY_SCANNER_URL=http://dshhub-scanner:8000
 ```
 
 Relevant manifests:
@@ -124,7 +124,7 @@ The Server and Scanner HTTP contracts must be upgraded in this order:
 4. verify `/health` and an upload-mode scan before restoring normal traffic
 
 Do not run an old Server against Scanner 2.1.0. During a mixed-version rollout in either scan mode,
-keep AI Defense disabled (`SKILLHUB_SCANNER_USE_AI_DEFENSE=false`, the default). If AI Defense must
+keep AI Defense disabled (`DSHHUB_SCANNER_USE_AI_DEFENSE=false`, the default). If AI Defense must
 remain enabled before the old Scanner is retired, configure its credential directly in the old
 Scanner environment using the variable supported by that Scanner version. Never place an AI Defense
 key in URL query parameters or request bodies.

@@ -12,18 +12,18 @@ DEV_API_URL := http://localhost:8080
 DEV_SCANNER_URL := http://localhost:8000
 STAGING_API_URL := http://localhost:8080
 STAGING_WEB_URL := http://localhost
-STAGING_SERVER_IMAGE := skillhub-server:staging
+STAGING_SERVER_IMAGE := dshhub-server:staging
 DEV_PROCESS := bash scripts/dev-process.sh
 DEV_SERVER_PREPARE := true
 DEV_SERVER_CMD := bash ../scripts/business-logs-demo.sh run-host ./scripts/run-dev-app.sh
-DEV_SERVER_SCANNER_ENV := SKILLHUB_SECURITY_SCANNER_ENABLED=true SKILLHUB_SECURITY_SCANNER_URL=$(DEV_SCANNER_URL) SKILLHUB_SECURITY_SCANNER_MODE=upload
+DEV_SERVER_SCANNER_ENV := DSHHUB_SECURITY_SCANNER_ENABLED=true DSHHUB_SECURITY_SCANNER_URL=$(DEV_SCANNER_URL) DSHHUB_SECURITY_SCANNER_MODE=upload
 BACKEND_TEST_JAVA_OPTIONS ?= -XX:+EnableDynamicAgentLoading
 # Exact validator version pinned in T01 (design §8.5); upgrades require a PR.
 PLUGIN_INDEX_VERIFY_VERSION ?= 0.2.3-alpha.3
 PARALLEL_BASE_REF ?= origin/main
 PARALLEL_WORKTREE_ROOT ?=
-DEV_COMPOSE_PROJECT_NAME ?= skillhub
-STAGING_COMPOSE_PROJECT_NAME ?= skillhub-staging
+DEV_COMPOSE_PROJECT_NAME ?= dshhub
+STAGING_COMPOSE_PROJECT_NAME ?= dshhub-staging
 DEV_COMPOSE := docker compose -p $(DEV_COMPOSE_PROJECT_NAME)
 STAGING_BASE_COMPOSE := docker compose -p $(STAGING_COMPOSE_PROJECT_NAME)
 STAGING_COMPOSE := $(STAGING_BASE_COMPOSE) -f docker-compose.yml -f docker-compose.staging.yml
@@ -221,11 +221,11 @@ build-backend: ## 构建后端
 test-backend: ## 运行后端单元测试
 	cd server && JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw test
 
-build-backend-app: ## 构建 skillhub-app 及其依赖模块
-	cd server && ./mvnw -pl skillhub-app -am clean package -DskipTests
+build-backend-app: ## 构建 dshhub-app 及其依赖模块
+	cd server && ./mvnw -pl dshhub-app -am clean package -DskipTests
 
-test-backend-app: ## 运行 skillhub-app 及其依赖模块测试
-	cd server && JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw -pl skillhub-app -am test
+test-backend-app: ## 运行 dshhub-app 及其依赖模块测试
+	cd server && JDK_JAVA_OPTIONS="$(BACKEND_TEST_JAVA_OPTIONS)" ./mvnw -pl dshhub-app -am test
 
 build: build-backend build-frontend ## 完整构建前后端
 
@@ -328,7 +328,7 @@ publish-cli-major: ## 发布 CLI（major 版本）- 本地 build+test → 推 re
 db-reset: ## 重置数据库
 	$(DEV_COMPOSE) down -v --remove-orphans
 	$(DEV_COMPOSE) up -d --wait --remove-orphans postgres
-	cd server && ./mvnw flyway:migrate -pl skillhub-app
+	cd server && ./mvnw flyway:migrate -pl dshhub-app
 
 validate-release-config: ## 校验发布环境变量文件（默认 .env.release）
 	./scripts/validate-release-config.sh .env.release
@@ -424,13 +424,13 @@ parallel-down: ## 在 integration worktree 停止联调环境
 	./scripts/parallel-down.sh
 
 docs-dev: ## 启动文档开发服务器
-	cd docs/skillhub && npm run dev
+	cd docs/dshhub && npm run dev
 
 docs-build: ## 构建文档站点
-	cd docs/skillhub && npm run build
+	cd docs/dshhub && npm run build
 
 docs-preview: ## 预览构建后的文档站点
-	cd docs/skillhub && npm run preview
+	cd docs/dshhub && npm run preview
 
 test-redis-cluster: ## 使用真实 Redis Cluster 验证 Spring Data、Session 和 Redisson Stream
 	./scripts/redis-cluster-integration-test.sh

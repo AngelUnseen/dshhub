@@ -131,7 +131,7 @@ async function ensureAcquisitionGateDirectory(gatePath: string): Promise<void> {
   }
   const details = await lstat(gatePath)
   if (!details.isDirectory() || details.isSymbolicLink()) {
-    throw new Error(`unsafe SkillHub CLI acquisition gate directory: ${gatePath}`)
+    throw new Error(`unsafe DSHHub CLI acquisition gate directory: ${gatePath}`)
   }
 }
 
@@ -228,7 +228,7 @@ async function unlinkIfPresent(path: string): Promise<void> {
 }
 
 function compromisedGateError(gatePath: string): Error {
-  return Object.assign(new Error(`SkillHub CLI acquisition gate was replaced: ${gatePath}`), {
+  return Object.assign(new Error(`DSHHub CLI acquisition gate was replaced: ${gatePath}`), {
     code: 'ECOMPROMISED'
   })
 }
@@ -242,7 +242,7 @@ export async function skillTargetLockPath(rootDir: string, slug: string): Promis
   const target = resolve(canonicalRoot, slug)
   const digest = createHash('sha256').update(target).digest('hex')
   const uid = typeof process.getuid === 'function' ? process.getuid() : 'user'
-  const lockDir = join(tmpdir(), `skillhub-cli-target-locks-${uid}`)
+  const lockDir = join(tmpdir(), `dshhub-cli-target-locks-${uid}`)
   await ensurePrivateLockDir(lockDir)
   return join(lockDir, `${digest}.lock`)
 }
@@ -260,10 +260,10 @@ export function assertPrivateLockDir(
   currentUid: number | null
 ): void {
   if (!details.isDirectory() || details.isSymbolicLink()) {
-    throw new Error(`unsafe SkillHub CLI lock directory: ${lockDir}`)
+    throw new Error(`unsafe DSHHub CLI lock directory: ${lockDir}`)
   }
   if (currentUid !== null && details.uid !== currentUid) {
-    throw new Error(`SkillHub CLI lock directory is owned by another user: ${lockDir}`)
+    throw new Error(`DSHHub CLI lock directory is owned by another user: ${lockDir}`)
   }
 }
 
@@ -286,6 +286,6 @@ function targetBusyError(rootDir: string, slug: string): CliError {
   return new CliError(`install target is busy: ${join(rootDir, slug)}`, EXIT.filesystem, {
     reason: 'TARGET_BUSY',
     path: join(rootDir, slug),
-    next: 'wait for the other SkillHub CLI process to finish and retry'
+    next: 'wait for the other DSHHub CLI process to finish and retry'
   })
 }

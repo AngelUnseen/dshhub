@@ -5,7 +5,7 @@ python3 - "$REPO_ROOT" <<'CHECK'
 import json, os, pathlib, subprocess, sys, tempfile
 root = pathlib.Path(sys.argv[1])
 key = 'SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST'
-env = {**os.environ, 'SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET': 'smtp-contract-non-production-cookie-secret'}
+env = {**os.environ, 'DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET': 'smtp-contract-non-production-cookie-secret'}
 env.pop(key, None)
 with tempfile.TemporaryDirectory() as work:
     config = pathlib.Path(work) / 'smtp.env'

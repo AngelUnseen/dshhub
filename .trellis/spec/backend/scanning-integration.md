@@ -13,26 +13,26 @@
 
 ## 应保留的行为
 
-[consumer](../../../server/skillhub-app/src/main/java/com/iflytek/skillhub/stream/ScanTaskConsumer.java)
+[consumer](../../../server/dshhub-app/src/main/java/com/iflytek/dshhub/stream/ScanTaskConsumer.java)
 存在任务锁与 pending 恢复逻辑；锁被占用时保留原投递，避免重复消费抹去唯一持久任务。
 扫描暂不可用和超过恢复窗口采用不同路径。失败已记录但确认失败后的重投递不能重复做业务失败处理。
-[outbox dispatcher](../../../server/skillhub-app/src/main/java/com/iflytek/skillhub/task/ScanTaskOutboxDispatcher.java)
+[outbox dispatcher](../../../server/dshhub-app/src/main/java/com/iflytek/dshhub/task/ScanTaskOutboxDispatcher.java)
 使用 claim、发送标记和退避；修改需要检查租约、发送与标记间失败以及多实例竞争。
 
 ## 验证锚点
 
-[消费测试](../../../server/skillhub-app/src/test/java/com/iflytek/skillhub/stream/ScanTaskConsumerTest.java)
+[消费测试](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/stream/ScanTaskConsumerTest.java)
 覆盖扫描不可用、锁占用、恢复窗口与确认失败后的重投递；
-[路径安全测试](../../../server/skillhub-app/src/test/java/com/iflytek/skillhub/stream/ScanTaskConsumerPathSafetyTest.java)
+[路径安全测试](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/stream/ScanTaskConsumerPathSafetyTest.java)
 覆盖临时路径边界；
-[outbox测试](../../../server/skillhub-app/src/test/java/com/iflytek/skillhub/task/ScanTaskOutboxDispatcherTest.java)
+[outbox测试](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/task/ScanTaskOutboxDispatcherTest.java)
 用于检查调度行为。
 这些是回归锚点，不意味着本次已运行或真实 Redis/Scanner 链路已验收。
 
 ## Python Scanner 本体
 
-修改 [skillhub_scanner_app.py](../../../scanner/skillhub_scanner_app.py) 的并发限制、取消、超时、响应脱敏或临时目录时，
-先读 [本体测试](../../../scanner/tests/test_skillhub_scanner_app.py)，不只运行 Java consumer 测试。
+修改 [dshhub_scanner_app.py](../../../scanner/dshhub_scanner_app.py) 的并发限制、取消、超时、响应脱敏或临时目录时，
+先读 [本体测试](../../../scanner/tests/test_dshhub_scanner_app.py)，不只运行 Java consumer 测试。
 
 | 场景 | 当前行为与可观察结果 | 测试名 |
 |---|---|---|

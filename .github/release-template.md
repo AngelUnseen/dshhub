@@ -1,4 +1,4 @@
-# SkillHub {{version}}
+# DSHHub {{version}}
 
 {{One-line summary of the key changes in this release}}
 

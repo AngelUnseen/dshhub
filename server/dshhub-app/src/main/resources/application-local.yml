@@ -1,0 +1,60 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: true
+  flyway:
+    enabled: true
+  datasource:
+    url: jdbc:postgresql://localhost:5432/dshhub
+    username: dshhub
+    password: dshhub_dev
+  data:
+    redis:
+      host: localhost
+      port: 6379
+  session:
+    store-type: redis
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: ${OAUTH2_GITHUB_CLIENT_ID:local-placeholder}
+            client-secret: ${OAUTH2_GITHUB_CLIENT_SECRET:local-placeholder}
+
+dshhub:
+  suite:
+    review-writes-enabled: ${DSHHUB_SUITE_REVIEW_WRITES_ENABLED:true}
+  auth:
+    mock:
+      enabled: true
+  ratelimit:
+    download:
+      anonymous-cookie-secret: ${DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET:local-dev-download-secret-32-bytes}
+  notification:
+    cleanup:
+      read-retention-days: 30
+      unread-retention-days: 90
+  security:
+    scanner:
+      enabled: ${DSHHUB_SECURITY_SCANNER_ENABLED:true}
+      base-url: ${DSHHUB_SECURITY_SCANNER_URL:http://localhost:8000}
+      mode: ${DSHHUB_SECURITY_SCANNER_MODE:upload}
+    stream:
+      reclaim-enabled: ${DSHHUB_SCAN_STREAM_RECLAIM_ENABLED:true}
+      reclaim-min-idle: ${DSHHUB_SCAN_STREAM_RECLAIM_MIN_IDLE:PT16M}
+      reclaim-batch-size: ${DSHHUB_SCAN_STREAM_RECLAIM_BATCH_SIZE:20}
+      reclaim-interval: ${DSHHUB_SCAN_STREAM_RECLAIM_INTERVAL:PT30S}
+  bootstrap:
+    admin:
+      enabled: ${BOOTSTRAP_ADMIN_ENABLED:true}
+  profile:
+    moderation:
+      machine-review: ${DSHHUB_PROFILE_MACHINE_REVIEW_ENABLED:true}
+      human-review: ${DSHHUB_PROFILE_HUMAN_REVIEW_ENABLED:true}
+
+logging:
+  level:
+    com.iflytek.dshhub: INFO
+    org.springframework.security: WARN

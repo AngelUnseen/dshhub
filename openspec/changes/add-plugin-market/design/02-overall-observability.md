@@ -58,7 +58,7 @@
 
 固定字段：`traceId`、`requestId`、`submissionId`、`pluginId`、`pluginVersionId`、`scanReportId`、`gen`、`stage`、`verdict`、`attempt`、`durationMs`、`errorCode`。
 
-禁止：`SKILLHUB_NPM_REGISTRY_TOKEN`、Git token、URL userinfo、tarball 内容、报告中未脱敏片段、Cookie。日志脱敏复用既有 `logback` 配置 + scanner 的 `_redact_supported_tokens` 语义；后端对 `error_detail` 再做一次 `userinfo` 剥离。
+禁止：`DSHHUB_NPM_REGISTRY_TOKEN`、Git token、URL userinfo、tarball 内容、报告中未脱敏片段、Cookie。日志脱敏复用既有 `logback` 配置 + scanner 的 `_redact_supported_tokens` 语义；后端对 `error_detail` 再做一次 `userinfo` 剥离。
 
 ### 12.3 告警阈值
 
@@ -76,7 +76,7 @@
 | 队列积压 | 最老 `RECEIVED` 年龄 > 15min（`max(created_at)` 差值） | P2 |
 | 代发失败率 | `plugin.publish.result{result=failure}` > 20%（5min 窗口，≥5 次） | P1 |
 | 审核通过后代发失败 | `plugin.publish.failure{stage="retry"}` ≥ 1 且该版本 `publish_attempt >= maxAttempts` | P1（附 `name@version`，需人工介入：凭据/保留策略/网络） |
-| 同一包连续代发失败 | 同一 `name` 24h 内失败 ≥ `SKILLHUB_PLUGIN_PUBLISH_ALERT_THRESHOLD` | P1（多为仓库级问题，不是单版本问题） |
+| 同一包连续代发失败 | 同一 `name` 24h 内失败 ≥ `DSHHUB_PLUGIN_PUBLISH_ALERT_THRESHOLD` | P1（多为仓库级问题，不是单版本问题） |
 | 已通过但长期未上架 | `plugin.review.approved.age` > 30min | P2（正常应在分钟级完成，超过说明队列或私服有问题） |
 | 审核期过长 | `plugin.review.pending.age` > 72h | P2（审核 SLA；此窗口内制品**不可安装**，只影响作者等待时间） |
 | 私服匿名读失效 | `plugin.registry.probe{anonymousRead="false"}` | P1（会禁用上传来源） |
@@ -91,7 +91,7 @@
 **A. 索引生成失败（指针未切换）**
 
 1. 看 `plugin_index_state.last_error` 与日志 `plugin.index.build{result=failure}` 附近的 `validate` 失败项。
-2. 常见根因：某版本 `publish_timestamp` 为 NULL、`homepage` 因 `SKILLHUB_PUBLIC_BASE_URL` 为空而无法生成、同一 `pluginKey` 冲突、`name` 重复（历史脏数据）。
+2. 常见根因：某版本 `publish_timestamp` 为 NULL、`homepage` 因 `DSHHUB_PUBLIC_BASE_URL` 为空而无法生成、同一 `pluginKey` 冲突、`name` 重复（历史脏数据）。
 3. 修复数据后 `UPDATE plugin_index_state SET dirty = TRUE, lease_until = NULL, last_error = NULL WHERE id = 1;` 触发重建。
 4. 期间 DSH 仍拿到上一版索引（可用），无需紧急操作。
 
@@ -111,14 +111,14 @@
 **D. 队列积压**
 
 1. 看 `plugin.submission.terminal{status=RECEIVED}` 年龄与 scanner 的 503 率。
-2. 若是扫描慢：检查 scanner 并发是否被技能扫描占满 → 调 `SKILLHUB_SCANNER_MAX_CONCURRENT_SCANS` 或临时只处理插件。
-3. 若是代发慢：查私服响应时间；必要时临时提高 `SKILLHUB_PLUGIN_SUBMISSION_BATCH_SIZE`（但 lease 要同步上调）。
+2. 若是扫描慢：检查 scanner 并发是否被技能扫描占满 → 调 `DSHHUB_SCANNER_MAX_CONCURRENT_SCANS` 或临时只处理插件。
+3. 若是代发慢：查私服响应时间；必要时临时提高 `DSHHUB_PLUGIN_SUBMISSION_BATCH_SIZE`（但 lease 要同步上调）。
 4. 不建议直接 `UPDATE` 状态推进——会绕过闸门。
 
 **E. 审核通过后代发卡住（版本停在 `APPROVED`）**
 
 1. 查 `plugin.review.approved.age` 与后台「已通过待发布」清单（`status='APPROVED' AND publish_attempt > 0`，按 `updated_at` 正序）。
-2. 看 `publish_error` 分类：401/403 → 凭据或权限（换 `SKILLHUB_NPM_REGISTRY_TOKEN`）；409 → 私服已有同名同版本（多半是上次实际成功但回滚了状态，先 `npm view` 确认，再决定重试或改版本号）；5xx/超时 → 私服侧，查其健康与保留策略。
+2. 看 `publish_error` 分类：401/403 → 凭据或权限（换 `DSHHUB_NPM_REGISTRY_TOKEN`）；409 → 私服已有同名同版本（多半是上次实际成功但回滚了状态，先 `npm view` 确认，再决定重试或改版本号）；5xx/超时 → 私服侧，查其健康与保留策略。
 3. 修完调用 `POST /api/v1/plugins/{ns}/{slug}/versions/{version}/publish {"action":"RETRY"}`（作者在同一页面点「重试发布」等价），**不要**直接 `UPDATE` 状态（会绕过审计与 `next_attempt_at` 计算）。
 4. 重试**不重走扫描与审核**：审核结论已固化在 `APPROVED` 上，重试只把代发重新排队。若包本身有问题，应当作新版本重新提交（走完整链路）。
 5. 私服彻底不可用时，把它当"上不了架"而不是"审核失败"对外表达：作者看到「已通过审核，等待发布」，不是「未通过」。

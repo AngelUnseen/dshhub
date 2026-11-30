@@ -2,7 +2,7 @@ import { examplesPreflightLine } from '../services/skill-examples-preflight'
 import { join, resolve } from 'node:path'
 import { ConfigStore } from '../stores/config-store'
 import { CredentialsStore } from '../stores/credentials-store'
-import { SkillHubClient, type NamespaceSyncItem } from '../clients/skillhub-client'
+import { DSHHubClient, type NamespaceSyncItem } from '../clients/dshhub-client'
 import { resolveRegistry, resolveToken } from '../services/registry-service'
 import {
   discoverSkillDirectories,
@@ -152,7 +152,7 @@ export async function syncPushCommand(path: string | undefined, options: SyncPus
 }
 
 async function resolveSyncContext(options: SyncCommonOptions): Promise<{
-  client: SkillHubClient
+  client: DSHHubClient
   registry: string
   token: string
   namespace: string
@@ -164,10 +164,10 @@ async function resolveSyncContext(options: SyncCommonOptions): Promise<{
   const registry = resolveRegistry(options, process.env, await configStore.read())
   const token = resolveToken(options, process.env, await credentialsStore.getToken(registry))
   if (!token) {
-    throw new CliError('authentication required for namespace sync', EXIT.auth, { next: 'run `skillhub login`' })
+    throw new CliError('authentication required for namespace sync', EXIT.auth, { next: 'run `dshhub login`' })
   }
   const rootDir = resolve(options.dir ?? join(process.cwd(), '.agents', 'skills'))
-  return { client: new SkillHubClient(registry, token), registry, token, namespace, rootDir }
+  return { client: new DSHHubClient(registry, token), registry, token, namespace, rootDir }
 }
 
 export function requireSyncNamespace(value: string | undefined): string {

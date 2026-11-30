@@ -1,6 +1,6 @@
 # Workflow Guidelines
 
-This layer explains how SkillHub chooses between direct edits, Trellis tasks, and OpenSpec changes.
+This layer explains how DSHHub chooses between direct edits, Trellis tasks, and OpenSpec changes.
 These shared conventions are readable without installing Trellis. Local execution tools are optional.
 Respect an existing user choice about task creation; do not repeatedly ask or silently create a task.
 

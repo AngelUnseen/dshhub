@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  SkillHub 的工程规范正文位于 .trellis/spec/，AGENTS.md 是项目入口。
+  DSHHub 的工程规范正文位于 .trellis/spec/，AGENTS.md 是项目入口。
   需求分析有实质歧义时，Agent 按 .trellis/spec/workflow/grill-with-docs.md 主动使用已安装的 grill-with-docs，无需用户点名；明确的小修跳过访谈。
   实施和验证前，读取 .trellis/spec/workflow/openspec.md，按当前阶段执行其规范读取步骤。
   根据需求和实际影响选择并读取领域与专题正文；索引、文件路径、注入标记不代表正文已送达。

@@ -76,8 +76,8 @@ describe('passive, caller-scoped analytics attributes', () => {
   it.each(['en', 'zh'])('marks copy intents in %s without resource/command/prompt values', async language => {
     mocks.language = language
     mocks.copy.mockResolvedValue(undefined)
-    render(<InstallCommand namespace="fixture" slug="private-fixture" version="1.0" analyticsId="skill.command.copy" skillhubAnalyticsId="skill.command.skillhub.select" clawhubAnalyticsId="skill.command.clawhub.select" />)
-    expect(attr(screen.getByRole('tab', { name: 'skillDetail.installMethodSkillhub' }))).toBe('skill.command.skillhub.select')
+    render(<InstallCommand namespace="fixture" slug="private-fixture" version="1.0" analyticsId="skill.command.copy" dshhubAnalyticsId="skill.command.dshhub.select" clawhubAnalyticsId="skill.command.clawhub.select" />)
+    expect(attr(screen.getByRole('tab', { name: 'skillDetail.installMethodDshhub' }))).toBe('skill.command.dshhub.select')
     expect(attr(screen.getByRole('tab', { name: 'skillDetail.installMethodClawhub' }))).toBe('skill.command.clawhub.select')
     const copy = screen.getByRole('button', { name: 'copyButton.copy' })
     expect(attr(copy)).toBe('skill.command.copy')

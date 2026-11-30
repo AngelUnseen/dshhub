@@ -21,7 +21,7 @@ When you trigger the workflow manually, it:
 7. pushes both a floating tag and an immutable tag to GHCR
 8. SSHes into the HK test machine as a dedicated deploy user
 9. calls a root-owned deployment wrapper through `sudo`
-10. updates `/opt/skillhub-runtime/.env.release` and runs `docker compose pull && docker compose up -d`
+10. updates `/opt/dshhub-runtime/.env.release` and runs `docker compose pull && docker compose up -d`
 
 The floating tag is the shared environment channel. By default it is
 `manual-test-hk`. Each run also pushes an immutable tag for traceability:
@@ -42,12 +42,12 @@ Add these repository or environment secrets before using the workflow:
 
 Optional secrets:
 
-- `TEST_RUNTIME_SSH_USER`: defaults to `skillhub-deploy`
+- `TEST_RUNTIME_SSH_USER`: defaults to `dshhub-deploy`
 - `TEST_RUNTIME_SSH_PORT`: defaults to `22`
 
 The remote machine should expose a root-owned deployment command at:
 
-- `/usr/local/bin/skillhub-test-deploy`
+- `/usr/local/bin/dshhub-test-deploy`
 
 The dedicated deploy user is expected to have passwordless sudo access to
 that command only.
@@ -66,7 +66,7 @@ The merge order matters. If PR `124` depends on `123`, list `123` first.
 
 After deployment, the workflow writes a small metadata file here:
 
-- `/opt/skillhub-runtime/manual-test-deployment.txt`
+- `/opt/dshhub-runtime/manual-test-deployment.txt`
 
 It records:
 

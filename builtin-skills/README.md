@@ -1,13 +1,13 @@
 # Built-in Skills
 
-This directory contains the reviewed source used to build SkillHub's official starter Skill
+This directory contains the reviewed source used to build DSHHub's official starter Skill
 packages. Each child of `skills/` is a complete package; generated ZIP files are release artifacts
 and are not committed.
 
 The reviewed collection contains general-purpose Skills and focused operational Skills maintained
-for SkillHub itself. Every package includes:
+for DSHHub itself. Every package includes:
 
-- a `SKILL.md` adapted for SkillHub;
+- a `SKILL.md` adapted for DSHHub;
 - `LICENSE.txt` and `NOTICE.md` with pinned upstream provenance;
 - only the scripts and references required at runtime.
 

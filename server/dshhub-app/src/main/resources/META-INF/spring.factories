@@ -1,0 +1,2 @@
+org.springframework.boot.autoconfigure.AutoConfigurationImportFilter=\
+com.iflytek.dshhub.observability.tracing.TracingModeAutoConfigurationImportFilter

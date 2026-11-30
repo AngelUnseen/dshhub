@@ -31,7 +31,7 @@ project spaces.
 
 Report conduct issues privately to
 [ifly_opensource@iflytek.com](mailto:ifly_opensource@iflytek.com) with the subject
-`SkillHub Code of Conduct report`. Do not use public issues for personal, sensitive,
+`DSHHub Code of Conduct report`. Do not use public issues for personal, sensitive,
 or confidential reports.
 
 Reports are handled under the iFLYTEK community

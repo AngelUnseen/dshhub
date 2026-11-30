@@ -1,6 +1,6 @@
 # Development Workflow
 
-This document describes the recommended workflow for developing SkillHub locally.
+This document describes the recommended workflow for developing DSHHub locally.
 
 ## Prerequisites
 
@@ -25,13 +25,13 @@ This starts:
 - Backend (Spring Boot) directly on your machine at http://localhost:8080
 - Frontend (Vite) directly on your machine at http://localhost:3000
 
-SkillHub now pins a shared Docker Compose project name for local development, so multiple git worktrees can reuse the same dependency containers instead of fighting over `5432`, `6379`, and `9000`.
+DSHHub now pins a shared Docker Compose project name for local development, so multiple git worktrees can reuse the same dependency containers instead of fighting over `5432`, `6379`, and `9000`.
 
 ### Backend restarts
 
 **Frontend:** Vite HMR is enabled by default. Save a file and the browser updates instantly.
 
-**Backend:** the local server now runs from a packaged Spring Boot jar instead of `spring-boot:run`. This avoids mixed classpaths across `skillhub-app`, `skillhub-auth`, `skillhub-domain`, and other sibling modules.
+**Backend:** the local server now runs from a packaged Spring Boot jar instead of `spring-boot:run`. This avoids mixed classpaths across `dshhub-app`, `dshhub-auth`, `dshhub-domain`, and other sibling modules.
 
 After editing backend code, restart the backend explicitly:
 
@@ -86,7 +86,7 @@ That creates dedicated Claude, Codex, and integration worktrees as sibling direc
 After the one-time setup, switch to the integration worktree for the daily merge + verification loop:
 
 ```bash
-cd ../skillhub-integration-legal-pages
+cd ../dshhub-integration-legal-pages
 make parallel-up
 ```
 
@@ -97,7 +97,7 @@ Because all worktrees share the same local dependency project, you only need one
 If you need to inspect or resolve merge conflicts before starting the app, you can still split the flow manually:
 
 ```bash
-cd ../skillhub-integration-legal-pages
+cd ../dshhub-integration-legal-pages
 make parallel-sync
 make dev-all
 ```
@@ -182,11 +182,11 @@ make pr               # push + create PR
 
 ## Documentation changes
 
-The bilingual user-facing site lives in `docs/skillhub`; architecture and operator references live directly under `docs`. Keep Chinese and English workflows aligned and update the VitePress navigation when adding pages. Verify commands against the current source, not only older guides.
+The bilingual user-facing site lives in `docs/dshhub`; architecture and operator references live directly under `docs`. Keep Chinese and English workflows aligned and update the VitePress navigation when adding pages. Verify commands against the current source, not only older guides.
 
 ```bash
 # Install site dependencies from the repository lockfile
-npm --prefix docs/skillhub ci
+npm --prefix docs/dshhub ci
 make docs-build
 make docs-preview
 ```

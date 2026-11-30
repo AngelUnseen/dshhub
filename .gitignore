@@ -96,13 +96,13 @@ CLAUDE.md
 /AGENTS.override.md
 
 # Local report-generation skill
-.agents/skills/generate-skillhub-weekly-report/
+.agents/skills/generate-dshhub-weekly-report/
 
 # User-supplied design libraries may contain internal licensed material.
 /.design_library/
 
 # Helm chart dependencies
-charts/skillhub/charts/*.tgz
+charts/dshhub/charts/*.tgz
 
 # Local config file
 .mcp.json

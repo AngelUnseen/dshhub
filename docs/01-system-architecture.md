@@ -1,4 +1,4 @@
-# skillhub 系统架构设计
+# dshhub 系统架构设计
 
 ## 1. 技术基线
 
@@ -19,12 +19,12 @@
 
 ```
 server/
-├── skillhub-app                 # 启动、配置装配、Controller 聚合
-├── skillhub-domain              # 领域模型 + 领域服务 + 应用服务
-├── skillhub-auth                # OAuth2 认证 + RBAC + 授权判定
-├── skillhub-search              # 搜索 SPI + PostgreSQL 全文实现
-├── skillhub-storage             # 对象存储抽象 + LocalFile/S3 双实现
-└── skillhub-infra               # JPA、通用工具、配置基础
+├── dshhub-app                 # 启动、配置装配、Controller 聚合
+├── dshhub-domain              # 领域模型 + 领域服务 + 应用服务
+├── dshhub-auth                # OAuth2 认证 + RBAC + 授权判定
+├── dshhub-search              # 搜索 SPI + PostgreSQL 全文实现
+├── dshhub-storage             # 对象存储抽象 + LocalFile/S3 双实现
+└── dshhub-infra               # JPA、通用工具、配置基础
 ```
 
 ## 4. 模块依赖方向（依赖倒置，禁止领域层依赖基础设施）
@@ -45,7 +45,7 @@ storage → (独立抽象)     # 纯 SPI，不依赖 domain
 
 ## 5. 各模块职责
 
-### skillhub-app
+### dshhub-app
 - Spring Boot 启动类
 - Controller 聚合：公开查询、认证后写接口、CLI API、兼容层、管理后台
 - 全局异常处理、请求日志、OpenAPI 配置
@@ -54,15 +54,15 @@ storage → (独立抽象)     # 纯 SPI，不依赖 domain
   - Controller 只负责 transport：鉴权上下文提取、请求参数绑定、响应包装
   - App Service 负责 workflow orchestration：跨 domain service 协调、分页入口、审计字段传递、调用 dedicated query repository
   - App Service 不直接承担复杂 read-model 拼装；当一个响应需要 join 多个聚合、快照字段、JSON 解析、展示态投影时，应优先抽成 query repository
-  - `skillhub-app/repository` 包中的 query repository 只服务应用层读模型，不承载领域写规则
+  - `dshhub-app/repository` 包中的 query repository 只服务应用层读模型，不承载领域写规则
 
-### skillhub-domain
+### dshhub-domain
 - 核心实体：Skill, SkillVersion, SkillFile, SkillTag, Namespace, NamespaceMember, ReviewTask, PromotionRequest, AuditLog, SkillStar, SkillRating, IdempotencyRecord
 - 领域服务：发布流程编排、审核状态机、命名空间管理、标签管理
 - 应用服务：聚焦领域规则与用例编排
 - Repository 接口定义（实现在 infra）
 
-### skillhub-auth
+### dshhub-auth
 - Spring Security OAuth2 Client 配置（一期 GitHub，可扩展多 Provider）
 - `CustomOAuth2UserService`：OAuth2 用户 → 平台用户映射
 - `IdentityBindingService`：外部身份 → 平台用户绑定
@@ -72,13 +72,13 @@ storage → (独立抽象)     # 纯 SPI，不依赖 domain
 - RBAC：角色定义、权限点、资源级授权判定
 - 用户实体：UserAccount, IdentityBinding, ApiToken, Role, Permission, UserRoleBinding
 
-### skillhub-search
+### dshhub-search
 - SPI 接口：`SearchIndexService`, `SearchQueryService`, `SearchRebuildService`
 - 一期实现：`PostgresFullTextIndexService`, `PostgresFullTextQueryService`
 - 独立搜索文档表 `skill_search_document`
 - 未来扩展点：ES / 向量检索实现
 
-### skillhub-storage
+### dshhub-storage
 - SPI 接口：`ObjectStorageService`
 - 一期实现：`LocalFileStorageService`（本地开发/零依赖）+ `S3StorageService`（集成测试/生产）
 - 文件哈希校验、打包下载
@@ -86,7 +86,7 @@ storage → (独立抽象)     # 纯 SPI，不依赖 domain
   - 正式路径：`skills/{skillId}/{versionId}/{filePath}`
   - 打包路径：`packages/{skillId}/{versionId}/bundle.zip`
 
-### skillhub-infra
+### dshhub-infra
 - Spring Data JPA Repository 实现
 - Repository 实现
 - 通用工具（ID 生成、时间、JSON 等）
@@ -112,7 +112,7 @@ web/
 ## 7. Monorepo 顶层结构
 
 ```
-skillhub/
+dshhub/
 ├── server/               # Maven 多模块 Java 后端
 │   └── Dockerfile        # 后端多阶段构建
 ├── web/                  # React 前端
@@ -179,7 +179,7 @@ skillhub/
 
 ### 11.1 Domain Repository Port
 
-- 放在 `skillhub-domain`
+- 放在 `dshhub-domain`
 - 服务于聚合读写、状态迁移、规则判断
 - 可以被 domain service 直接依赖
 - 返回值以领域对象和领域查询语义为主；当前代码里允许继续使用 Spring Data 的 `Page` / `Pageable`，但这是现阶段接受的折中，不代表所有新读模型都应继续扩大这一模式
@@ -192,7 +192,7 @@ skillhub/
 
 ### 11.2 App Query Repository
 
-- 放在 `skillhub-app/repository`
+- 放在 `dshhub-app/repository`
 - 服务于 controller / app service 需要的 read model，而不是领域写规则
 - 输入通常是领域对象列表、分页结果内容或稳定 ID 集合
 - 输出通常是 DTO、summary card、inbox item、admin list row 之类的展示态模型
@@ -211,7 +211,7 @@ skillhub/
 
 ### 11.3 App Service
 
-- 放在 `skillhub-app/service`
+- 放在 `dshhub-app/service`
 - 负责 workflow owner 语义，而不是底层数据拼接细节
 - 可以同时调用 domain service、domain repository port、app query repository
 - 应优先表达“这个入口做什么”，而不是“这个入口怎样拼 DTO”

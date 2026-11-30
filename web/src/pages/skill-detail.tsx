@@ -1427,7 +1427,7 @@ export function SkillDetailPage() {
             <InstallCommand analyticsId="skill.command.copy"
               namespace={namespace}
               slug={slug}
-              version={selectedVersionEntry.version} skillhubAnalyticsId="skill.command.skillhub.select" clawhubAnalyticsId="skill.command.clawhub.select"
+              version={selectedVersionEntry.version} dshhubAnalyticsId="skill.command.dshhub.select" clawhubAnalyticsId="skill.command.clawhub.select"
             />
           </Card>
         )}

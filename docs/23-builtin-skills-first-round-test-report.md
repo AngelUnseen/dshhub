@@ -2,7 +2,7 @@
 
 > 审计日期：2026-07-30
 > 审计对象：[内置 Skill 候选池](./22-builtin-skills-candidate-pool.md)中的 70 个候选
-> 目标：判断上游版本能否作为 SkillHub 内置 Skill 原样分发，以及哪些候选值得适配后进入下一轮
+> 目标：判断上游版本能否作为 DSHHub 内置 Skill 原样分发，以及哪些候选值得适配后进入下一轮
 
 ## 1. 结论
 
@@ -13,7 +13,7 @@
 | `include` | 3 | 功能与安全边界基本成立；补齐来源、许可证和版本元数据后可进入打包复核 |
 | `adapt` | 29 | 场景有价值，但必须先修正文案、权限、文件边界、隐私或依赖问题，再回归测试 |
 | `hold` | 16 | 依赖账号、CLI、付费 API、私有数据或特定平台，本轮无法证明可开箱即用 |
-| `reject` | 22 | 存在明确安全缺陷、质量失败、再分发限制，或与 SkillHub 场景明显不兼容 |
+| `reject` | 22 | 存在明确安全缺陷、质量失败、再分发限制，或与 DSHHub 场景明显不兼容 |
 
 最终人工风险分布为：低风险 13 个、中风险 23 个、高风险 26 个、极高风险 8 个。没有发现可以认定为恶意软件的证据，但发现了多项足以阻止内置的真实缺陷。
 
@@ -40,8 +40,8 @@
 ### 2.2 执行的检查
 
 1. **逐文件人工审查**：检查脚本、引用文件、模板、二进制、网络访问、凭据、隐私数据、外部写入、文件覆盖、动态安装和宿主绑定。
-2. **SkillHub 实际包校验**：使用项目中的 `SkillPackageValidator` 校验 70 个目录；70/70 结构通过，但 3 个包共产生 57 条扩展名警告。
-3. **静态安全扫描**：使用 Cisco AI Skill Scanner 1.0.2 的静态分析器、官方 balanced YARA 规则，以及 SkillHub 追加的正则规则。
+2. **DSHHub 实际包校验**：使用项目中的 `SkillPackageValidator` 校验 70 个目录；70/70 结构通过，但 3 个包共产生 57 条扩展名警告。
+3. **静态安全扫描**：使用 Cisco AI Skill Scanner 1.0.2 的静态分析器、官方 balanced YARA 规则，以及 DSHHub 追加的正则规则。
 4. **语法与格式检查**：覆盖 Python AST、Shell `bash -n`、JSON/YAML、XML/XSD/SVG、Office/ZIP 归档及字体解析。
 5. **任务级测试**：对无外部副作用的 Skill 做提示词任务回放、纯函数测试或本地文件测试；天气查询和视频抽帧完成了真实端到端执行。
 6. **阻断测试**：涉及真实账号、私有笔记、浏览器 Cookie、摄像头、付费 API、上传、部署、推送、删除或外部发消息的路径不执行，只做静态审查。
@@ -51,7 +51,7 @@
 ### 2.3 工具限制
 
 - 本地 Docker 扫描服务未运行，因此没有执行 LLM 行为分析和 VirusTotal 查询。
-- 项目追加的 `scanner/examples/vetter-rules/yara/skillhub_vetter.yara` 无法编译，错误为第 146 行存在未引用的 `$local_storage`。本轮保留了项目追加正则，但 YARA 使用 Cisco 官方规则。
+- 项目追加的 `scanner/examples/vetter-rules/yara/dshhub_vetter.yara` 无法编译，错误为第 146 行存在未引用的 `$local_storage`。本轮保留了项目追加正则，但 YARA 使用 Cisco 官方规则。
 - 自动扫描共给出 98 条发现，其中 53 条只是 frontmatter 缺少 `license`。原始最高严重度分布为：`CRITICAL 4 / HIGH 7 / MEDIUM 8 / INFO 43 / SAFE 8`。
 - 自动严重度不能作为最终结论：A13 的 `CRITICAL` 来自“忽略外部内容中的指令”这一防护语句；相反，B04、C07、C09、C19、D07、D10 等真实高风险行为被漏报或低估。
 
@@ -77,8 +77,8 @@
    - 多个网页、会议稿、CI 日志和研究类 Skill 没有把外部内容明确隔离为“不执行的输入数据”。
 
 5. **再分发和包兼容性**
-   - D03–D06 的许可证明确禁止复制和再分发，不能作为 SkillHub 内置包发布。
-   - B03 的 54 个 `.ttf`、C09 的 `Archive.zip`、D08 的两个 `.lobster` 文件会触发 SkillHub 扩展名警告；当前校验器只警告、不阻断。
+   - D03–D06 的许可证明确禁止复制和再分发，不能作为 DSHHub 内置包发布。
+   - B03 的 54 个 `.ttf`、C09 的 `Archive.zip`、D08 的两个 `.lobster` 文件会触发 DSHHub 扩展名警告；当前校验器只警告、不阻断。
    - 53 个 Skill 的 frontmatter 未声明 `license`。即使来源仓库有许可证，正式包仍应附带许可证、上游提交、作者、修改说明和归属信息。
 
 ## 4. 逐项测试结果
@@ -199,9 +199,9 @@
 | 检查 | 结果 |
 |---|---|
 | 目录、元数据、来源和许可证 | 15/15 通过；每包包含 `SKILL.md`、`LICENSE.txt` 和 `NOTICE.md` |
-| SkillHub 生产包校验器 | 15/15 通过，0 error、0 warning |
+| DSHHub 生产包校验器 | 15/15 通过，0 error、0 warning |
 | 确定性打包 | 连续两次构建的 15 个 ZIP 逐字节一致；符号链接输入被拒绝 |
-| 静态安全扫描 | Cisco AI Skill Scanner 1.0.2 官方 balanced YARA + SkillHub 追加正则：15/15 `SAFE`，0 finding |
+| 静态安全扫描 | Cisco AI Skill Scanner 1.0.2 官方 balanced YARA + DSHHub 追加正则：15/15 `SAFE`，0 finding |
 | `video-frames` 真实执行 | FFmpeg 合成视频抽帧成功；非法索引、冲突参数和覆盖已有输出均被拒绝 |
 | 人工内容复核 | 已检查事实保真、外部内容隔离、隐私、隐藏记忆、文件覆盖和未经授权的外部写操作 |
 
@@ -211,4 +211,4 @@
 
 本轮结论不等于所有 Agent 宿主和所有模型都已认证。未运行 LLM 行为扫描和 VirusTotal；发布
 前仍需在最终支持的宿主中用 `builtin-skills/evals.json` 的 15 个任务做一次行为回归，并在干净
-SkillHub 实例验证远程同步、下载和安装。
+DSHHub 实例验证远程同步、下载和安装。

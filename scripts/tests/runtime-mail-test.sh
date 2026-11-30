@@ -20,7 +20,7 @@ checks = []
 key = 'SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST'
 password = 'fixture$pass # "quoted" value'
 
-with tempfile.TemporaryDirectory(prefix='skillhub-runtime-mail-') as work:
+with tempfile.TemporaryDirectory(prefix='dshhub-runtime-mail-') as work:
     work = pathlib.Path(work)
     bin_dir = work / 'bin'
     bin_dir.mkdir()
@@ -40,7 +40,7 @@ server=render['services']['server']['environment']
 # Compose config serializes dollars as $$ so its output can be reused as input.
 # Decode that serialization once; the dotenv source itself is checked byte-for-byte.
 password=(server.get('SPRING_MAIL_PASSWORD') or '').replace('$$','$')
-row={'operation':operation,'smtpHost':server.get('SPRING_MAIL_HOST'),'smtpPort':server.get('SPRING_MAIL_PORT'),'smtpSsl':server.get('SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE'),'smtpTrust':server.get('SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST'),'fromAddress':server.get('SKILLHUB_NOTIFICATION_EMAIL_FROM_ADDRESS'),'mailEnabled':server.get('SKILLHUB_NOTIFICATION_EMAIL_ENABLED'),'passwordHash':hashlib.sha256(password.encode()).hexdigest()}
+row={'operation':operation,'smtpHost':server.get('SPRING_MAIL_HOST'),'smtpPort':server.get('SPRING_MAIL_PORT'),'smtpSsl':server.get('SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE'),'smtpTrust':server.get('SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_TRUST'),'fromAddress':server.get('DSHHUB_NOTIFICATION_EMAIL_FROM_ADDRESS'),'mailEnabled':server.get('DSHHUB_NOTIFICATION_EMAIL_ENABLED'),'passwordHash':hashlib.sha256(password.encode()).hexdigest()}
 with open(os.environ['DOCKER_LOG'],'a') as f:f.write(json.dumps(row)+'\\n')
 if operation==os.environ.get('DOCKER_FAIL_ON'):raise SystemExit(55)
 ''')
@@ -70,10 +70,10 @@ os.execv(os.environ['REAL_MKTEMP'], [os.environ['REAL_MKTEMP'], *sys.argv[1:]])
 ''')
     mktemp.chmod(0o755)
     env = {**os.environ, 'PATH': str(bin_dir) + os.pathsep + os.environ['PATH'],
-           'SKILLHUB_RAW_BASE': root.as_uri(), 'REAL_DOCKER': real_docker,
+           'DSHHUB_RAW_BASE': root.as_uri(), 'REAL_DOCKER': real_docker,
            'REAL_AWK': shutil.which('awk'), 'REAL_MKTEMP': shutil.which('mktemp')}
     for inherited in list(env):
-        if inherited.startswith(('SPRING_MAIL_', 'SKILLHUB_NOTIFICATION_EMAIL_', 'POSTGRES_')) or inherited in ('SKILLHUB_HOME', 'SKILLHUB_VERSION', 'SKILLHUB_PUBLIC_BASE_URL'):
+        if inherited.startswith(('SPRING_MAIL_', 'DSHHUB_NOTIFICATION_EMAIL_', 'POSTGRES_')) or inherited in ('DSHHUB_HOME', 'DSHHUB_VERSION', 'DSHHUB_PUBLIC_BASE_URL'):
             env.pop(inherited, None)
     # The test never invokes a real lifecycle operation: only real Compose config.
     def run(home, command='up', extra=None, success=True):
@@ -88,18 +88,18 @@ os.execv(os.environ['REAL_MKTEMP'], [os.environ['REAL_MKTEMP'], *sys.argv[1:]])
     def fixture(home, trust=None):
         home.mkdir(exist_ok=True)
         text = '\n'.join([
-            'SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=fixture-existing-cookie-secret-at-least-32-bytes',
+            'DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET=fixture-existing-cookie-secret-at-least-32-bytes',
             'POSTGRES_PASSWORD=fixture-database-secret',
             'SPRING_MAIL_HOST=smtp.example.test', 'SPRING_MAIL_PORT=465',
             "SPRING_MAIL_PASSWORD='" + password + "'", 'SPRING_MAIL_USERNAME=sender@example.test',
             'SPRING_MAIL_SMTP_AUTH=true', 'SPRING_MAIL_SMTP_STARTTLS_ENABLE=false',
             'SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE=true',
-            'SKILLHUB_NOTIFICATION_EMAIL_FROM_ADDRESS=sender@example.test',
-            'SKILLHUB_NOTIFICATION_EMAIL_ENABLED=false',
-            'SKILLHUB_NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES=15',
-            'SKILLHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL=https://skills.example.test/skillhub',
-            'SKILLHUB_PUBLIC_BASE_URL=https://skills.example.test/skillhub',
-            'SKILLHUB_VERSION=fixture-pinned-version',
+            'DSHHUB_NOTIFICATION_EMAIL_FROM_ADDRESS=sender@example.test',
+            'DSHHUB_NOTIFICATION_EMAIL_ENABLED=false',
+            'DSHHUB_NOTIFICATION_EMAIL_DIGEST_WINDOW_MINUTES=15',
+            'DSHHUB_NOTIFICATION_EMAIL_PUBLIC_BASE_URL=https://skills.example.test/dshhub',
+            'DSHHUB_PUBLIC_BASE_URL=https://skills.example.test/dshhub',
+            'DSHHUB_VERSION=fixture-pinned-version',
         ]) + '\n'
         if trust is not None:
             text += key + '=' + trust + '\n'

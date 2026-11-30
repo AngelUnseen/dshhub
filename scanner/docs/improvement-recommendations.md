@@ -43,7 +43,7 @@ public void checkStuckScans() {
 **配置项**：
 
 ```yaml
-skillhub:
+dshhub:
   security:
     scanner:
       stuck-scan-timeout-minutes: 10  # 超过 10 分钟自动标记失败
@@ -262,7 +262,7 @@ public class ScannerMetrics {
 ```java
 @Scheduled(cron = "0 0 2 * * ?") // 每天凌晨 2 点执行
 public void cleanupOrphanedTempFiles() {
-    Path tempDir = Paths.get("/tmp/skillhub-scans");
+    Path tempDir = Paths.get("/tmp/dshhub-scans");
     if (!Files.exists(tempDir)) {
         return;
     }
@@ -295,7 +295,7 @@ public void cleanupOrphanedTempFiles() {
 **配置项**：
 
 ```yaml
-skillhub:
+dshhub:
   security:
     scanner:
       temp-file-cleanup:

@@ -17,8 +17,8 @@ async function exists(path: string): Promise<boolean> {
 
 describe('removeLocalSkill', () => {
   test('bare slug removes all current-registry installs with the same slug across namespaces', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-remove-home-'))
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-remove-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-remove-home-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-remove-root-'))
     const globalDir = join(root, 'codex', 'demo')
     const teamDir = join(root, 'claude', 'demo')
     await mkdir(globalDir, { recursive: true })
@@ -51,8 +51,8 @@ describe('removeLocalSkill', () => {
   })
 
   test('namespace filter removes only the matching same-slug install', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-remove-home-'))
-    const root = await mkdtemp(join(tmpdir(), 'skillhub-remove-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-remove-home-'))
+    const root = await mkdtemp(join(tmpdir(), 'dshhub-remove-root-'))
     const globalDir = join(root, 'codex', 'demo')
     const teamDir = join(root, 'claude', 'demo')
     await mkdir(globalDir, { recursive: true })
@@ -90,8 +90,8 @@ describe('removeLocalSkill', () => {
   })
 
   test('does not remove a target while install or upgrade holds its lifecycle lock', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-remove-lock-home-'))
-    const rootDir = await mkdtemp(join(tmpdir(), 'skillhub-remove-lock-root-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-remove-lock-home-'))
+    const rootDir = await mkdtemp(join(tmpdir(), 'dshhub-remove-lock-root-'))
     const skillDir = join(rootDir, 'demo')
     await mkdir(skillDir, { recursive: true })
     const store = new InventoryStore(home)
@@ -122,8 +122,8 @@ describe('removeLocalSkill', () => {
   })
 
   test('legacy symlink roots use the same lifecycle lock as their real target', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-remove-alias-home-'))
-    const parent = await mkdtemp(join(tmpdir(), 'skillhub-remove-alias-parent-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-remove-alias-home-'))
+    const parent = await mkdtemp(join(tmpdir(), 'dshhub-remove-alias-parent-'))
     const realRoot = join(parent, 'real-root')
     const aliasRoot = join(parent, 'legacy-alias')
     const realSkillDir = join(realRoot, 'demo')
@@ -156,8 +156,8 @@ describe('removeLocalSkill', () => {
   })
 
   test('removes a stale inventory target when the recorded root directory is missing', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-remove-stale-home-'))
-    const parent = await mkdtemp(join(tmpdir(), 'skillhub-remove-stale-parent-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-remove-stale-home-'))
+    const parent = await mkdtemp(join(tmpdir(), 'dshhub-remove-stale-parent-'))
     const rootDir = join(parent, 'missing-root')
     const skillDir = join(rootDir, 'demo')
     const store = new InventoryStore(home)
@@ -179,7 +179,7 @@ describe('removeLocalSkill', () => {
   })
 
   test('throws on path traversal in installDir', async () => {
-    const home = await mkdtemp(join(tmpdir(), 'skillhub-remove-traversal-'))
+    const home = await mkdtemp(join(tmpdir(), 'dshhub-remove-traversal-'))
 
     const store = new InventoryStore(home)
     await mkdir(join(home, '.skillhub'), { recursive: true })

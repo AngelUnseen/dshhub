@@ -14,7 +14,7 @@ fi
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 NGINX_IMAGE="${NGINX_SMOKE_IMAGE:-nginx:1.30.7-trixie}"
-name="skillhub-base-path-smoke-$$"
+name="dshhub-base-path-smoke-$$"
 
 tmp=$(mktemp -d)
 cleanup() {
@@ -45,10 +45,10 @@ chmod +x "$entrypoint_d/20-base-path.sh" "$entrypoint_d/30-runtime-config.sh"
 if ! docker run -d --name "$name" \
     -p 127.0.0.1::80 \
     -e NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-    -e SKILLHUB_API_UPSTREAM=http://127.0.0.1:9 \
-    -e SKILLHUB_TRUST_FORWARDED_PROTO=false \
-    -e SKILLHUB_WEB_BASE_PATH=/skillhub/ \
-    -e SKILLHUB_PUBLIC_BASE_URL=https://skill.example.com/skillhub \
+    -e DSHHUB_API_UPSTREAM=http://127.0.0.1:9 \
+    -e DSHHUB_TRUST_FORWARDED_PROTO=false \
+    -e DSHHUB_WEB_BASE_PATH=/dshhub/ \
+    -e DSHHUB_PUBLIC_BASE_URL=https://skill.example.com/dshhub \
     -v "$html:/usr/share/nginx/html" \
     -v "$ROOT_DIR/web/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" \
     -v "$entrypoint_d/20-base-path.sh:/docker-entrypoint.d/20-base-path.sh:ro" \
@@ -77,14 +77,14 @@ if [ "$ready" -ne 1 ]; then
 fi
 
 # Asset under the sub-path must serve the real file, not the SPA fallback.
-asset=$(curl -fsS "$base/skillhub/assets/app.js")
+asset=$(curl -fsS "$base/dshhub/assets/app.js")
 if [ "$asset" != 'APP_JS_MARKER' ]; then
   echo "sub-path asset must serve the real file, got: $asset" >&2
   exit 1
 fi
 
 # App route under the sub-path falls back to index.html (SPA).
-index=$(curl -fsS "$base/skillhub/dashboard")
+index=$(curl -fsS "$base/dshhub/dashboard")
 if [ "$index" != 'INDEX_HTML_MARKER' ]; then
   echo "sub-path SPA route must serve index.html, got: $index" >&2
   exit 1
@@ -92,7 +92,7 @@ fi
 
 # The SPA shell must revalidate on every navigation so a deployment upgrade
 # cannot leave browsers referencing fingerprinted chunks from the old version.
-cache_control=$(curl -fsS -o /dev/null -D - "$base/skillhub/dashboard" \
+cache_control=$(curl -fsS -o /dev/null -D - "$base/dshhub/dashboard" \
   | awk 'tolower($1) == "cache-control:" { sub(/^[^:]*:[[:space:]]*/, ""); print }' \
   | tr -d '\r')
 if [ "$cache_control" != 'no-cache, must-revalidate' ]; then
@@ -101,44 +101,44 @@ if [ "$cache_control" != 'no-cache, must-revalidate' ]; then
 fi
 
 # Bare prefix redirects to the trailing-slash form.
-code=$(curl -s -o /dev/null -w '%{http_code}' "$base/skillhub")
+code=$(curl -s -o /dev/null -w '%{http_code}' "$base/dshhub")
 if [ "$code" != '301' ]; then
   echo "bare prefix must 301-redirect, got: $code" >&2
   exit 1
 fi
-location=$(curl -s -o /dev/null -D - "$base/skillhub" | awk 'tolower($1) == "location:" { print $2 }' | tr -d '\r')
-if [ "$location" != '/skillhub/' ]; then
+location=$(curl -s -o /dev/null -D - "$base/dshhub" | awk 'tolower($1) == "location:" { print $2 }' | tr -d '\r')
+if [ "$location" != '/dshhub/' ]; then
   echo "bare prefix redirect must stay relative to preserve an upstream HTTPS scheme, got: $location" >&2
   exit 1
 fi
 
 # The Agent bootstrap guide derives a configured registry from the URL used to
 # fetch it and is reachable through its single route under the configured path.
-guide=$(curl -fsS "$base/skillhub/registry/skill.md")
+guide=$(curl -fsS "$base/dshhub/registry/skill.md")
 printf '%s' "$guide" | grep -F 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' >/dev/null
 printf '%s' "$guide" | grep -F '4. `https://skill.xfyun.cn`.' >/dev/null
 printf '%s' "$guide" | grep -F 'sibling `.skillhub/metadata.json`' >/dev/null
 printf '%s' "$guide" | grep -F '  --registry <registry> \' >/dev/null
-printf '%s' "$guide" | grep -F 'skillhub install @global/skillhub-cli' >/dev/null
+printf '%s' "$guide" | grep -F 'dshhub install @global/dshhub-cli' >/dev/null
 printf '%s' "$guide" | grep -F 'npm install --global @astron-team/skillhub' >/dev/null
 printf '%s' "$guide" | grep -F 'ask before querying another registry' >/dev/null
-printf '%s' "$guide" | grep -F 'skillhub login --registry <registry>' >/dev/null
-cache_control=$(curl -sSI "$base/skillhub/registry/skill.md" | awk -F': ' 'tolower($1) == "cache-control" { print $2 }' | tr -d '\r')
+printf '%s' "$guide" | grep -F 'dshhub login --registry <registry>' >/dev/null
+cache_control=$(curl -sSI "$base/dshhub/registry/skill.md" | awk -F': ' 'tolower($1) == "cache-control" { print $2 }' | tr -d '\r')
 if [ "$cache_control" != 'no-cache' ]; then
   echo "Agent guide must be revalidated instead of cached indefinitely, got: $cache_control" >&2
   exit 1
 fi
 
 # The guide URL is the sole source of registry identity. Reject malformed Host
-# values even when SKILLHUB_PUBLIC_BASE_URL configures the surrounding UI.
+# values even when DSHHUB_PUBLIC_BASE_URL configures the surrounding UI.
 explicit_hostile_status=$(curl -sS -o "$tmp/explicit-hostile-response" -w '%{http_code}' \
-  -H 'Host: evil.example;echo_injected' "$base/skillhub/registry/skill.md")
+  -H 'Host: evil.example;echo_injected' "$base/dshhub/registry/skill.md")
 if [ "$explicit_hostile_status" != 400 ]; then
   echo "Agent guide must reject a hostile Host, got: $explicit_hostile_status" >&2
   exit 1
 fi
 
-for template_path in /registry/skill.md.template /skillhub/registry/skill.md.template; do
+for template_path in /registry/skill.md.template /dshhub/registry/skill.md.template; do
   template_status=$(curl -sS -o /dev/null -w '%{http_code}' "$base$template_path")
   if [ "$template_status" != 404 ]; then
     echo "Agent guide template must not be public at $template_path, got: $template_status" >&2
@@ -159,9 +159,9 @@ name_default="$name-default"
 docker run -d --name "$name_default" \
   -p 127.0.0.1::80 \
   -e NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-  -e SKILLHUB_API_UPSTREAM=http://127.0.0.1:9 \
-  -e SKILLHUB_TRUST_FORWARDED_PROTO=false \
-  -e SKILLHUB_WEB_BASE_PATH=/skillhub/ \
+  -e DSHHUB_API_UPSTREAM=http://127.0.0.1:9 \
+  -e DSHHUB_TRUST_FORWARDED_PROTO=false \
+  -e DSHHUB_WEB_BASE_PATH=/dshhub/ \
   -v "$default_html:/usr/share/nginx/html" \
   -v "$ROOT_DIR/web/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" \
   -v "$entrypoint_d/20-base-path.sh:/docker-entrypoint.d/20-base-path.sh:ro" \
@@ -180,16 +180,16 @@ until curl -fsS -o /dev/null "$default_base/nginx-health" 2>/dev/null; do
   fi
   sleep 1
 done
-default_guide=$(curl -fsS "$default_base/skillhub/registry/skill.md")
+default_guide=$(curl -fsS "$default_base/dshhub/registry/skill.md")
 printf '%s' "$default_guide" | grep -F 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' >/dev/null
-untrusted_https=$(curl -fsS -H 'X-Forwarded-Proto: https' "$default_base/skillhub/registry/skill.md")
+untrusted_https=$(curl -fsS -H 'X-Forwarded-Proto: https' "$default_base/dshhub/registry/skill.md")
 printf '%s' "$untrusted_https" | grep -F '4. `https://skill.xfyun.cn`.' >/dev/null
-if printf '%s' "$default_guide" | grep -F '__SKILLHUB_PUBLIC_BASE_URL__' >/dev/null; then
+if printf '%s' "$default_guide" | grep -F '__DSHHUB_PUBLIC_BASE_URL__' >/dev/null; then
   echo 'default Agent guide must not expose the runtime URL marker' >&2
   exit 1
 fi
 for hostile_host in 'evil.example;echo_injected' 'evil.example$(id)' 'evil.example&whoami'; do
-  hostile_status=$(curl -sS -o "$tmp/hostile-response" -w '%{http_code}' -H "Host: $hostile_host" "$default_base/skillhub/registry/skill.md")
+  hostile_status=$(curl -sS -o "$tmp/hostile-response" -w '%{http_code}' -H "Host: $hostile_host" "$default_base/dshhub/registry/skill.md")
   if [ "$hostile_status" != 400 ]; then
     echo "dynamic Agent guide must reject hostile Host, got $hostile_status for $hostile_host" >&2
     exit 1
@@ -212,9 +212,9 @@ name_trusted="$name-trusted"
 docker run -d --name "$name_trusted" \
   -p 127.0.0.1::80 \
   -e NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-  -e SKILLHUB_API_UPSTREAM=http://127.0.0.1:9 \
-  -e SKILLHUB_TRUST_FORWARDED_PROTO=true \
-  -e SKILLHUB_WEB_BASE_PATH=/skillhub/ \
+  -e DSHHUB_API_UPSTREAM=http://127.0.0.1:9 \
+  -e DSHHUB_TRUST_FORWARDED_PROTO=true \
+  -e DSHHUB_WEB_BASE_PATH=/dshhub/ \
   -v "$trusted_html:/usr/share/nginx/html" \
   -v "$ROOT_DIR/web/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" \
   -v "$entrypoint_d/20-base-path.sh:/docker-entrypoint.d/20-base-path.sh:ro" \
@@ -232,14 +232,14 @@ until curl -fsS -o /dev/null "$trusted_base/nginx-health" 2>/dev/null; do
   fi
   sleep 1
 done
-trusted_https=$(curl -fsS -H 'X-Forwarded-Proto: https' "$trusted_base/skillhub/registry/skill.md")
+trusted_https=$(curl -fsS -H 'X-Forwarded-Proto: https' "$trusted_base/dshhub/registry/skill.md")
 printf '%s' "$trusted_https" | grep -F 'removing the trailing `/registry/skill.md` from the URL used to fetch this guide' >/dev/null
-trusted_malformed=$(curl -fsS -H 'X-Forwarded-Proto: https,http' "$trusted_base/skillhub/registry/skill.md")
+trusted_malformed=$(curl -fsS -H 'X-Forwarded-Proto: https,http' "$trusted_base/dshhub/registry/skill.md")
 printf '%s' "$trusted_malformed" | grep -F '4. `https://skill.xfyun.cn`.' >/dev/null
 docker rm -f "$name_trusted" >/dev/null 2>&1 || true
 
 # Fixed-base image served via the bundled deploy configs: assets are baked under
-# /fixed/, a baked-base marker is present, and SKILLHUB_WEB_BASE_PATH is passed as
+# /fixed/, a baked-base marker is present, and DSHHUB_WEB_BASE_PATH is passed as
 # an empty string (as compose.release.yml / k8s do). Routing must follow the baked
 # base, not fall back to root. Reproduces the reported P1 regression.
 fixed_html="$tmp/fixed-html"
@@ -253,12 +253,12 @@ fixed_name="$name-fixed"
 docker run -d --name "$fixed_name" \
   -p 127.0.0.1::80 \
   -e NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 \
-  -e SKILLHUB_API_UPSTREAM=http://127.0.0.1:9 \
-  -e SKILLHUB_TRUST_FORWARDED_PROTO=false \
-  -e SKILLHUB_WEB_BASE_PATH= \
-  -e SKILLHUB_WEB_BAKED_BASE_PATH_FILE=/etc/skillhub/baked-base-path \
+  -e DSHHUB_API_UPSTREAM=http://127.0.0.1:9 \
+  -e DSHHUB_TRUST_FORWARDED_PROTO=false \
+  -e DSHHUB_WEB_BASE_PATH= \
+  -e DSHHUB_WEB_BAKED_BASE_PATH_FILE=/etc/dshhub/baked-base-path \
   -v "$fixed_html:/usr/share/nginx/html:ro" \
-  -v "$baked_file:/etc/skillhub/baked-base-path:ro" \
+  -v "$baked_file:/etc/dshhub/baked-base-path:ro" \
   -v "$ROOT_DIR/web/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro" \
   -v "$entrypoint_d/20-base-path.sh:/docker-entrypoint.d/20-base-path.sh:ro" \
   "$NGINX_IMAGE" >/dev/null
@@ -303,7 +303,7 @@ for files in (("compose.release.yml",), ("docker-compose.yml", "docker-compose.s
         ["docker", "compose", "--env-file", "/dev/null", *compose_files,
          "config", "--format", "json"],
         check=True, capture_output=True, text=True,
-        env={**os.environ, "SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET": "nginx-smoke-render-only"},
+        env={**os.environ, "DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET": "nginx-smoke-render-only"},
     )
     command = json.loads(rendered.stdout)["services"]["web"]["healthcheck"]["test"]
     if command[0] != "CMD":

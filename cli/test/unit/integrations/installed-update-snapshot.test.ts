@@ -7,7 +7,7 @@ import { openInstalledProjectionSnapshot } from '../../../src/integrations/insta
 
 const registry = 'https://registry.example'
 async function fixture(count: number, run: (inventory: InventoryStore, targets: { scope: 'user' | 'project'; root: string }[]) => Promise<void>) {
-  const root = await fs.realpath(await fs.mkdtemp(join(tmpdir(), 'skillhub-update-scan-')))
+  const root = await fs.realpath(await fs.mkdtemp(join(tmpdir(), 'dshhub-update-scan-')))
   try {
     const inventory = new InventoryStore(root)
     const targets = [{ scope: 'user' as const, root: join(root, 'user') }, { scope: 'project' as const, root: join(root, 'project') }]

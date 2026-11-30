@@ -8,9 +8,9 @@
 - Original skill version: not declared in the upstream `SKILL.md`
 - License: Apache-2.0; see `LICENSE.txt`
 
-## SkillHub modifications
+## DSHHub modifications
 
-SkillHub adaptation version: `1.0.0`.
+DSHHub adaptation version: `1.0.0`.
 
 - Added explicit version and normalized SPDX license metadata.
 - Removed instructions to infer preferences from human memory.

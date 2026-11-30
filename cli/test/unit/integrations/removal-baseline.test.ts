@@ -7,7 +7,7 @@ import { snapshotSkillDirectory } from '../../../src/services/skill-fingerprint'
 import type { Inventory, InventoryItem } from '../../../src/stores/inventory-store'
 
 test('removal inspects one exact target without binding unrelated targets in its baseline', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-removal-baseline-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-removal-baseline-')))
   try {
     const target = { scope: 'project' as const, root: join(root, 'project/skills') }
     const path = join(target.root, 'writer')

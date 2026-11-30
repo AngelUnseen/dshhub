@@ -3,7 +3,7 @@ name: PR Helm Chart
 on:
   pull_request:
     paths:
-      - charts/skillhub/**
+      - charts/dshhub/**
       - deploy/storage/helm-values.example.yaml
       - .github/workflows/pr-helm-chart.yml
       - .github/workflows/publish-chart.yml
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: charts/skillhub
+        working-directory: charts/dshhub
 
     steps:
       - name: Check out repository
@@ -70,7 +70,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: charts/skillhub
+        working-directory: charts/dshhub
 
     strategy:
       fail-fast: false
@@ -176,11 +176,11 @@ jobs:
           grep -Fq 'name: test-release-redis' server.yaml
           grep -Fq 'key: password' server.yaml
           grep -Fq 'key: redis-password' server.yaml
-          if grep -Fq 'test-release-skillhub-postgresql' server.yaml; then
+          if grep -Fq 'test-release-dshhub-postgresql' server.yaml; then
             echo 'ERROR: Server references a non-existent PostgreSQL service'
             exit 1
           fi
-          if grep -Fq 'test-release-skillhub-redis' server.yaml; then
+          if grep -Fq 'test-release-dshhub-redis' server.yaml; then
             echo 'ERROR: Server references a non-existent Redis service'
             exit 1
           fi
@@ -189,7 +189,7 @@ jobs:
         uses: docker://ghcr.io/yannh/kubeconform@sha256:faffaf43f95aa6425306e1ab8d6fcad72acb9049158f38e574c085ea1ec0f64e # v0.8.0
         with:
           entrypoint: '/kubeconform'
-          args: "-strict -summary -output text -schema-location default -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json charts/skillhub/rendered.yaml"
+          args: "-strict -summary -output text -schema-location default -schema-location https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json charts/dshhub/rendered.yaml"
 
   install-upgrade:
     name: Install and Upgrade Smoke (${{ matrix.scenario }})
@@ -218,10 +218,10 @@ jobs:
       - name: Create Kubernetes cluster
         uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1.14.0
         with:
-          cluster_name: skillhub-helm-smoke
+          cluster_name: dshhub-helm-smoke
           wait: 120s
 
       - name: Run install and upgrade smoke
         env:
           HELM_SMOKE_SCENARIO: ${{ matrix.scenario }}
-        run: bash charts/skillhub/tests/install-upgrade-smoke.sh
+        run: bash charts/dshhub/tests/install-upgrade-smoke.sh

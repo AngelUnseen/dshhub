@@ -111,7 +111,7 @@ jobs:
         working-directory: cli
         run: |
           node dist/index.js version
-          RUNTIME_VERSION=$(node dist/index.js version | sed -E 's/^SkillHub CLI //')
+          RUNTIME_VERSION=$(node dist/index.js version | sed -E 's/^DSHHub CLI //')
           if [ "$RUNTIME_VERSION" != "${{ steps.extract.outputs.version }}" ]; then
             echo "Version mismatch: runtime=$RUNTIME_VERSION, tag=${{ steps.extract.outputs.version }}"
             exit 1
@@ -248,14 +248,14 @@ jobs:
           VERSION="${{ needs.build-and-test.outputs.version }}"
 
           # Create tar.gz
-          tar -czf "skillhub-cli-${VERSION}.tar.gz" -C cli-release .
+          tar -czf "dshhub-cli-${VERSION}.tar.gz" -C cli-release .
 
           # Create zip
-          (cd cli-release && zip -r "../skillhub-cli-${VERSION}.zip" .)
+          (cd cli-release && zip -r "../dshhub-cli-${VERSION}.zip" .)
 
           # Generate checksums
-          sha256sum "skillhub-cli-${VERSION}.tar.gz" > "skillhub-cli-${VERSION}.tar.gz.sha256"
-          sha256sum "skillhub-cli-${VERSION}.zip" > "skillhub-cli-${VERSION}.zip.sha256"
+          sha256sum "dshhub-cli-${VERSION}.tar.gz" > "dshhub-cli-${VERSION}.tar.gz.sha256"
+          sha256sum "dshhub-cli-${VERSION}.zip" > "dshhub-cli-${VERSION}.zip.sha256"
 
       - name: Create GitHub Release
         env:
@@ -272,7 +272,7 @@ jobs:
 
           # Generate release notes
           cat > release-notes.md <<EOF
-          # SkillHub CLI ${VERSION}
+          # DSHHub CLI ${VERSION}
 
           ## Installation
 
@@ -289,7 +289,7 @@ jobs:
 
           ## Verify installation
           \`\`\`bash
-          skillhub version
+          dshhub version
           \`\`\`
 
           ## Changes
@@ -300,7 +300,7 @@ jobs:
             --latest=false \
             --title "CLI ${VERSION}" \
             --notes-file release-notes.md \
-            "skillhub-cli-${VERSION}.tar.gz" \
-            "skillhub-cli-${VERSION}.tar.gz.sha256" \
-            "skillhub-cli-${VERSION}.zip" \
-            "skillhub-cli-${VERSION}.zip.sha256"
+            "dshhub-cli-${VERSION}.tar.gz" \
+            "dshhub-cli-${VERSION}.tar.gz.sha256" \
+            "dshhub-cli-${VERSION}.zip" \
+            "dshhub-cli-${VERSION}.zip.sha256"

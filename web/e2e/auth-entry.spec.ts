@@ -12,12 +12,12 @@ test.describe('Auth Entry', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/javascript',
-        body: 'window.__SKILLHUB_RUNTIME_CONFIG__ = { authDirectEnabled: "true", authDirectProvider: "local" }',
+        body: 'window.__DSHHUB_RUNTIME_CONFIG__ = { authDirectEnabled: "true", authDirectProvider: "local" }',
       })
     })
     await page.goto('/login?returnTo=%2Fdashboard%2Ftokens')
 
-    await expect(page.getByRole('heading', { name: 'Login to SkillHub' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Login to DSHHub' })).toBeVisible()
     await expect(page.getByText(/password compatibility layer/i)).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Login' }).click()
@@ -109,7 +109,7 @@ test.describe('Auth Entry', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/javascript',
-        body: 'window.__SKILLHUB_RUNTIME_CONFIG__ = { authDirectEnabled: "true", authDirectProvider: "local" }',
+        body: 'window.__DSHHUB_RUNTIME_CONFIG__ = { authDirectEnabled: "true", authDirectProvider: "local" }',
       })
     })
     await page.route('**/api/v1/auth/direct/login', async (route) => {
@@ -142,7 +142,7 @@ test.describe('Auth Entry', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/javascript',
-        body: 'window.__SKILLHUB_RUNTIME_CONFIG__ = { authSessionBootstrapEnabled: "true", authSessionBootstrapProvider: "proxy", authSessionBootstrapAuto: "false" }',
+        body: 'window.__DSHHUB_RUNTIME_CONFIG__ = { authSessionBootstrapEnabled: "true", authSessionBootstrapProvider: "proxy", authSessionBootstrapAuto: "false" }',
       })
     })
 
@@ -150,7 +150,7 @@ test.describe('Auth Entry', () => {
       await page.setViewportSize(viewport)
       await page.goto('/login')
       await page.addStyleTag({ content: '*, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }' })
-      const title = page.getByRole('heading', { name: 'Login to SkillHub' })
+      const title = page.getByRole('heading', { name: 'Login to DSHHub' })
       const registerLink = page.getByRole('link', { name: 'Sign up now' })
       await expect(title).toBeVisible()
       await expect(registerLink).toBeVisible()
@@ -217,7 +217,7 @@ test.describe('Auth Entry', () => {
       await route.fulfill({
         status: 200,
         contentType: 'application/javascript',
-        body: 'window.__SKILLHUB_RUNTIME_CONFIG__ = { authSessionBootstrapEnabled: "true", authSessionBootstrapProvider: "proxy", authSessionBootstrapAuto: "false" }',
+        body: 'window.__DSHHUB_RUNTIME_CONFIG__ = { authSessionBootstrapEnabled: "true", authSessionBootstrapProvider: "proxy", authSessionBootstrapAuto: "false" }',
       })
     })
 
@@ -232,7 +232,7 @@ test.describe('Auth Entry', () => {
   })
 
   test('logs in to an explicit local destination on the isolated runtime', async ({ browser, page }) => {
-    test.skip(process.env.SKILLHUB_RUNTIME_E2E !== '1', 'Requires an isolated runtime with local registration enabled')
+    test.skip(process.env.DSHHUB_RUNTIME_E2E !== '1', 'Requires an isolated runtime with local registration enabled')
     test.setTimeout(90_000)
     await setUniqueClientIp(page, 'auth-entry-runtime-registration')
 

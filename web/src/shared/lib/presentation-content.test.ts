@@ -5,7 +5,7 @@ import ru from '@/i18n/locales/ru.json'
 import { describe, expect, it, vi } from 'vitest'
 import { defaultSitePresentation, presentationText } from '@/shared/hooks/use-site-presentation'
 import { PRESENTATION_CONTENT, presentationItemVisible, presentationLinkUrl } from './presentation-content'
-vi.mock('./base-path', () => ({ BASE_PATH: '/skillhub/', withBasePath: (value: string) => `/skillhub${value}` }))
+vi.mock('./base-path', () => ({ BASE_PATH: '/dshhub/', withBasePath: (value: string) => `/dshhub${value}` }))
 
 describe('presentation allowlist and safe links', () => {
   it('contains the frozen 88 text slots and defaults absent items to visible', () => {
@@ -48,7 +48,7 @@ describe('presentation allowlist and safe links', () => {
   it('resolves root-relative frontend links and rejects executable or credentialed URLs', () => {
     const value = defaultSitePresentation()
     value.links.repository = '/source'
-    expect(presentationLinkUrl(value, 'repository')).toBe('/skillhub/source')
+    expect(presentationLinkUrl(value, 'repository')).toBe('/dshhub/source')
     for (const unsafe of ['javascript:alert(1)', '//evil.test', '/\\evil.test', 'https://user:pass@host.test', 'https://team.test/\npath', 'data:text/html,test', '/../docs', '/%2e%2e/docs', '/%252e%252e/docs', '/a/../docs', '/%255c%255cevil.test']) {
       value.links.repository = unsafe
       expect(presentationLinkUrl(value, 'repository')).toBe('https://github.com/iflytek/skillhub')

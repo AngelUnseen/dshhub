@@ -156,12 +156,12 @@ CREATE INDEX idx_search_vector ON skill_search_document USING GIN (search_vector
 
 ---
 
-## 2. 对象存储模块（skillhub-storage）
+## 2. 对象存储模块（dshhub-storage）
 
 ### 2.1 SPI 接口
 
 ```java
-package com.iflytek.skillhub.storage;
+package com.iflytek.dshhub.storage;
 
 public interface ObjectStorageService {
     void putObject(String key, InputStream data, long size, String contentType);
@@ -179,10 +179,10 @@ public record ObjectMetadata(long size, String contentType, Instant lastModified
 
 | 实现类 | 激活条件 | 存储位置 |
 |--------|---------|---------|
-| `LocalFileStorageService` | `skillhub.storage.provider=local` | 本地文件系统 `${skillhub.storage.local.base-path}` |
-| `S3StorageService` | `skillhub.storage.provider=s3` | MinIO / AWS S3 |
+| `LocalFileStorageService` | `dshhub.storage.provider=local` | 本地文件系统 `${dshhub.storage.local.base-path}` |
+| `S3StorageService` | `dshhub.storage.provider=s3` | MinIO / AWS S3 |
 
-通过 `@ConditionalOnProperty(name = "skillhub.storage.provider")` 切换。
+通过 `@ConditionalOnProperty(name = "dshhub.storage.provider")` 切换。
 
 ### 2.3 LocalFileStorageService 实现要点
 
@@ -204,19 +204,19 @@ public record ObjectMetadata(long size, String contentType, Instant lastModified
 
 ```yaml
 # application.yml（默认 local）
-skillhub:
+dshhub:
   storage:
     provider: local
     local:
       base-path: ./data/storage
 
 # application-s3.yml
-skillhub:
+dshhub:
   storage:
     provider: s3
     s3:
       endpoint: http://localhost:9000
-      bucket: skillhub
+      bucket: dshhub
       access-key: minioadmin
       secret-key: minioadmin
       region: us-east-1
@@ -238,7 +238,7 @@ Phase 1 已创建 `Namespace` 和 `NamespaceMember` 实体及 JPA Repository。P
 
 > **注意：Phase 1 实体补齐** — 现有 `Namespace.java` 缺少 `type`（NamespaceType 枚举：GLOBAL/TEAM）和 `avatar_url` 字段，`NamespaceMember.java` 缺少 `updatedAt` 字段，但 V1 数据库表已包含这些列。Phase 2 实现时需先补齐这些字段，确保 JPA 实体与数据库 schema 完全对齐。新增 `NamespaceType` 枚举。
 
-#### NamespaceService（`skillhub-domain`）
+#### NamespaceService（`dshhub-domain`）
 
 ```
 createNamespace(slug, displayName, description, creatorUserId) → Namespace
@@ -260,7 +260,7 @@ changeNamespaceStatus(namespaceId, newStatus)
   - ARCHIVED：对外不可见
 ```
 
-#### NamespaceMemberService（`skillhub-domain`）
+#### NamespaceMemberService（`dshhub-domain`）
 
 ```
 addMember(namespaceId, userId, role) → NamespaceMember
@@ -403,7 +403,7 @@ validate(List<PackageEntry> entries) → ValidationResult
 配置化限制：
 
 ```yaml
-skillhub:
+dshhub:
   publish:
     max-file-size: 1MB
     max-package-size: 10MB
@@ -689,13 +689,13 @@ deleteTag(namespaceSlug, skillSlug, tagName, operatorId)
 
 ## 6. 搜索实现（PostgreSQL Full-Text）
 
-### 6.1 SPI 实现（`skillhub-search`）
+### 6.1 SPI 实现（`dshhub-search`）
 
 #### PostgresFullTextIndexService
 
 ```java
 @Service
-@ConditionalOnProperty(name = "skillhub.search.provider", havingValue = "postgres", matchIfMissing = true)
+@ConditionalOnProperty(name = "dshhub.search.provider", havingValue = "postgres", matchIfMissing = true)
 public class PostgresFullTextIndexService implements SearchIndexService {
 
     // upsert by skill_id
@@ -715,7 +715,7 @@ public class PostgresFullTextIndexService implements SearchIndexService {
 
 ```java
 @Service
-@ConditionalOnProperty(name = "skillhub.search.provider", havingValue = "postgres", matchIfMissing = true)
+@ConditionalOnProperty(name = "dshhub.search.provider", havingValue = "postgres", matchIfMissing = true)
 public class PostgresFullTextQueryService implements SearchQueryService {
 
     SearchResult search(SearchQuery query) {
@@ -770,9 +770,9 @@ public class PostgresSearchRebuildService implements SearchRebuildService {
 }
 ```
 
-### 6.2 搜索应用服务（`skillhub-app` 中的 `service.SkillSearchAppService`）
+### 6.2 搜索应用服务（`dshhub-app` 中的 `service.SkillSearchAppService`）
 
-位于 `skillhub-app` 模块（非 domain），因为它依赖 `SearchQueryService`（定义在 skillhub-search），按依赖方向 domain 不应依赖 search：
+位于 `dshhub-app` 模块（非 domain），因为它依赖 `SearchQueryService`（定义在 dshhub-search），按依赖方向 domain 不应依赖 search：
 
 ```
 searchSkills(keyword, namespaceSlug, sortBy, page, size, currentUser) → SearchResultDTO
@@ -870,7 +870,7 @@ public class SkillPublishService {
 public class SearchIndexEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     public void onSkillPublished(SkillPublishedEvent event) {
         // 加载 skill + latest version 内容
         // 构建 SkillSearchDocument
@@ -878,7 +878,7 @@ public class SearchIndexEventListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     public void onSkillStatusChanged(SkillStatusChangedEvent event) {
         if (event.newStatus() == SkillStatus.ARCHIVED) {
             searchIndexService.remove(event.skillId());
@@ -897,7 +897,7 @@ public class SearchIndexEventListener {
 public class DownloadCountEventListener {
 
     @EventListener
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     public void onSkillDownloaded(SkillDownloadedEvent event) {
         // UPDATE skill SET download_count = download_count + 1 WHERE id = ?
         // 原子 SQL，无需乐观锁
@@ -915,8 +915,8 @@ public class DownloadCountEventListener {
 @EnableAsync
 public class AsyncConfig {
 
-    @Bean("skillhubEventExecutor")
-    public TaskExecutor skillhubEventExecutor() {
+    @Bean("dshhubEventExecutor")
+    public TaskExecutor dshhubEventExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(2);
         executor.setMaxPoolSize(4);
@@ -1072,7 +1072,7 @@ Dashboard 区需登录（复用 Phase 1 路由守卫）。
   - 下载量统计
   - 命名空间标签（NamespaceBadge）
   - 标签列表（latest + 自定义标签）
-  - 安装命令（双格式：skillhub CLI + ClawHub CLI）+ CopyButton
+  - 安装命令（双格式：dshhub CLI + ClawHub CLI）+ CopyButton
   - 下载按钮
 - 匿名用户可浏览和下载 PUBLIC 技能
 

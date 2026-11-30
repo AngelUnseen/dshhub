@@ -4,7 +4,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TEMPLATE="$REPO_ROOT/web/nginx.conf.template"
 NGINX_IMAGE="${NGINX_TEST_IMAGE:-nginx:1.30.7-trixie}"
-TEST_ID="skillhub-nginx-forwarded-proto-$$"
+TEST_ID="dshhub-nginx-forwarded-proto-$$"
 NETWORK="${TEST_ID}-network"
 BACKEND="${TEST_ID}-backend"
 DEFAULT_PROXY="${TEST_ID}-default"
@@ -60,9 +60,9 @@ start_proxy() {
     --network "$NETWORK" \
     --publish 127.0.0.1::80 \
     --env "NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1" \
-    --env "SKILLHUB_API_UPSTREAM=http://$backend_name:8080" \
-    --env "SKILLHUB_TRUST_FORWARDED_PROTO=$trust_forwarded_proto" \
-    --env "SKILLHUB_WEB_BASE_PATH=$base_path" \
+    --env "DSHHUB_API_UPSTREAM=http://$backend_name:8080" \
+    --env "DSHHUB_TRUST_FORWARDED_PROTO=$trust_forwarded_proto" \
+    --env "DSHHUB_WEB_BASE_PATH=$base_path" \
     --volume "$TEMPLATE:/etc/nginx/templates/default.conf.template:ro" \
     --volume "$TMP_DIR/20-base-path.sh:/docker-entrypoint.d/20-base-path.sh:ro" \
     "$NGINX_IMAGE" >/dev/null
@@ -154,21 +154,21 @@ assert_proto "$TRUSTED_PROXY" http "https,http"
 
 SUBPATH_DEFAULT="${TEST_ID}-subpath-default"
 SUBPATH_TRUSTED="${TEST_ID}-subpath-trusted"
-start_proxy "$SUBPATH_DEFAULT" false "$BACKEND" /skillhub/
-start_proxy "$SUBPATH_TRUSTED" true "$BACKEND" /skillhub/
+start_proxy "$SUBPATH_DEFAULT" false "$BACKEND" /dshhub/
+start_proxy "$SUBPATH_TRUSTED" true "$BACKEND" /dshhub/
 
 for path in /api/origin /oauth2/origin /login/oauth2/origin /.well-known/origin; do
   for authority in skill.example.com:28086 skill.example.com skill.example.com:80 \
     skill.example.com:443 skill.example.com:8443 127.0.0.1:28086 \
-    skillhub_web:28086 '[::1]' '[2001:db8::1]:8443'; do
+    dshhub_web:28086 '[::1]' '[2001:db8::1]:8443'; do
     assert_origin "$DEFAULT_PROXY" "$authority" http '' "$path"
     assert_origin "$TRUSTED_PROXY" "$authority" https '' "$path"
-    assert_origin "$SUBPATH_DEFAULT" "$authority" http /skillhub "/skillhub$path"
-    assert_origin "$SUBPATH_TRUSTED" "$authority" https /skillhub "/skillhub$path"
+    assert_origin "$SUBPATH_DEFAULT" "$authority" http /dshhub "/dshhub$path"
+    assert_origin "$SUBPATH_TRUSTED" "$authority" https /dshhub "/dshhub$path"
   done
   assert_origin "$TRUSTED_PROXY" skill.example.com:28086 http '' "$path" http
   assert_origin "$TRUSTED_PROXY" skill.example.com:28086 http '' "$path" 'https,http'
-  assert_origin "$SUBPATH_TRUSTED" skill.example.com:28086 http /skillhub "/skillhub$path" 'invalid'
+  assert_origin "$SUBPATH_TRUSTED" skill.example.com:28086 http /dshhub "/dshhub$path" 'invalid'
   assert_origin "$DEFAULT_PROXY" '' http '' "$path" http --http1.0
 done
 for container in "$DEFAULT_PROXY" "$TRUSTED_PROXY" "$SUBPATH_DEFAULT" "$SUBPATH_TRUSTED"; do

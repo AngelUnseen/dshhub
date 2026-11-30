@@ -1,13 +1,13 @@
-# Merge into an existing valid SkillHub values file; this is not a full installation.
+# Merge into an existing valid DSHHub values file; this is not a full installation.
 # Storage is installed independently. The pre-created Secret must also contain
 # all existing application-required keys, not only these two S3 keys:
-# skillhub-storage-s3-access-key / skillhub-storage-s3-secret-key.
-existingSecret: skillhub-app-secrets
+# dshhub-storage-s3-access-key / dshhub-storage-s3-secret-key.
+existingSecret: dshhub-app-secrets
 s3:
   enabled: true
   endpoint: http://object-storage.storage.svc.cluster.local:9000
   publicEndpoint: https://storage.example.com
-  bucket: skillhub
+  bucket: dshhub
   region: us-east-1
   forcePathStyle: true
   disableChunkedEncoding: true

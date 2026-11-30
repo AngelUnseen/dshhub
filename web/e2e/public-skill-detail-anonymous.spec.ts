@@ -51,12 +51,12 @@ test.describe('Public Skill Detail Anonymous Access (Real API)', () => {
     const clawhubTarget = current.skill.namespace === 'global'
       ? current.skill.slug
       : `${current.skill.namespace}--${current.skill.slug}`
-    const skillhubCoordinate = `@${current.skill.namespace}/${current.skill.slug}`
+    const dshhubCoordinate = `@${current.skill.namespace}/${current.skill.slug}`
     const registryUrl = new URL(page.url()).origin
 
-    await expect(page.getByRole('tab', { name: 'SkillHub CLI' })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('tab', { name: 'DSHHub CLI' })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByText(
-      `npx @astron-team/skillhub@latest install ${skillhubCoordinate} --version ${current.skill.version} --registry ${registryUrl}`,
+      `npx @astron-team/skillhub@latest install ${dshhubCoordinate} --version ${current.skill.version} --registry ${registryUrl}`,
       { exact: true },
     )).toBeVisible()
     await expect(page.getByRole('button', { name: 'Copy' }).first()).toBeVisible()
@@ -65,7 +65,7 @@ test.describe('Public Skill Detail Anonymous Access (Real API)', () => {
     await page.getByTestId('install-for-agent-button').click()
     const agentPrompt = await page.evaluate(() => navigator.clipboard.readText())
     expect(agentPrompt).toContain(`${registryUrl}/registry/skill.md`)
-    expect(agentPrompt).toContain(skillhubCoordinate)
+    expect(agentPrompt).toContain(dshhubCoordinate)
     expect(agentPrompt).toContain(current.skill.version)
     expect(agentPrompt).not.toContain('explain why and stop')
     expect(agentPrompt).not.toContain('do not use another source')

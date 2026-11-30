@@ -31,7 +31,7 @@ it('only sends configured Redocly headers to matching URLs', async () => {
 })
 
 it('persists and invalidates ESLint file caches after replacing flat-cache', async () => {
-  const cwd = mkdtempSync(join(tmpdir(), 'skillhub-eslint-'))
+  const cwd = mkdtempSync(join(tmpdir(), 'dshhub-eslint-'))
   try {
     const file = join(cwd, 'example.js')
     const options = { cwd, useEslintrc: false, cache: true, cacheStrategy: 'content', cacheLocation: join(cwd, '.eslintcache'), overrideConfig: { rules: { 'no-undef': 'error' } } }

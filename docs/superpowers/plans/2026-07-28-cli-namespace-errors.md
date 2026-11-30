@@ -4,7 +4,7 @@
 
 **Goal:** Make every documented namespace coordinate reach the correct registry path and preserve public server error messages and request IDs without misclassifying all 403 responses as token-scope failures.
 
-**Architecture:** Extend the shared coordinate parser with a resolver that owns explicit namespace conflict handling, then make install/remove consume it while removing the argument parser's early `global` default. Add one response-error converter inside `SkillHubClient` so JSON endpoints and downloads share safe `msg`/`requestId` extraction while retaining status-based exit codes.
+**Architecture:** Extend the shared coordinate parser with a resolver that owns explicit namespace conflict handling, then make install/remove consume it while removing the argument parser's early `global` default. Add one response-error converter inside `DSHHubClient` so JSON endpoints and downloads share safe `msg`/`requestId` extraction while retaining status-based exit codes.
 
 **Tech Stack:** TypeScript, Bun test/build, cac, npm package tarballs.
 
@@ -40,7 +40,7 @@ Run:
 
 ```bash
 npm view @astron-team/skillhub@0.1.9 version dist.tarball dist.integrity --json
-npm pack @astron-team/skillhub@0.1.9 --pack-destination /tmp/skillhub-npm-019-issue-606 --json
+npm pack @astron-team/skillhub@0.1.9 --pack-destination /tmp/dshhub-npm-019-issue-606 --json
 ```
 
 Expected: version `0.1.9`, a tarball with `dist/index.js`, `README.md`,
@@ -51,7 +51,7 @@ Expected: version `0.1.9`, a tarball with `dist/index.js`, `README.md`,
 Run:
 
 ```bash
-tar -xOf /tmp/skillhub-npm-019-issue-606/astron-team-skillhub-0.1.9.tgz package/dist/index.js | rg 'indexOf\("--"\)|token may lack required scope'
+tar -xOf /tmp/dshhub-npm-019-issue-606/astron-team-dshhub-0.1.9.tgz package/dist/index.js | rg 'indexOf\("--"\)|token may lack required scope'
 ```
 
 Expected: both patterns are present, proving 0.1.9 includes the double-dash
@@ -113,7 +113,7 @@ coordinate passes `namespace: 'team'` and `slug: 'my-skill'`. In the integration
 test, register a `team/my-skill` fixture and execute:
 
 ```text
-skillhub install @team/my-skill --dir <temp> --registry <fake> --token sk_ok --json
+dshhub install @team/my-skill --dir <temp> --registry <fake> --token sk_ok --json
 ```
 
 Assert exit 0, JSON namespace `team`, and fake-registry resolve state
@@ -152,9 +152,9 @@ Run the same Bun test command. Expected: all focused command tests pass.
 ### Task 4: Preserve structured API errors and request IDs
 
 **Files:**
-- Modify: `cli/test/unit/clients/skillhub-client.test.ts`
+- Modify: `cli/test/unit/clients/dshhub-client.test.ts`
 - Modify: `cli/test/unit/shared/output.test.ts`
-- Modify: `cli/src/clients/skillhub-client.ts`
+- Modify: `cli/src/clients/dshhub-client.ts`
 - Modify: `cli/src/shared/output.ts`
 
 - [x] **Step 1: Add failing response and output tests**
@@ -178,7 +178,7 @@ human output assertion for `Request ID: req-403`.
 Run:
 
 ```bash
-cd cli && bun test test/unit/clients/skillhub-client.test.ts test/unit/shared/output.test.ts
+cd cli && bun test test/unit/clients/dshhub-client.test.ts test/unit/shared/output.test.ts
 ```
 
 Expected: structured messages/request IDs are discarded and human output omits
@@ -186,7 +186,7 @@ the request ID.
 
 - [x] **Step 3: Implement one safe response-error converter**
 
-Inside `SkillHubClient`, add a private method that reads non-success bodies once,
+Inside `DSHHubClient`, add a private method that reads non-success bodies once,
 parses only object-shaped JSON, accepts only non-empty string `msg` and
 `requestId`, selects status-specific fallback text and exit codes, and returns a
 `CliError`. Use it from both `handleJsonResponse` and `download`. Do not add the
@@ -213,7 +213,7 @@ Run the same focused Bun test command. Expected: all client/output tests pass.
 
 - [x] **Step 1: Add a failing help assertion**
 
-Assert `skillhub help install` includes `@team/my-skill`,
+Assert `dshhub help install` includes `@team/my-skill`,
 `team/my-skill`, and `team--my-skill` examples.
 
 - [x] **Step 2: Run the help test and verify RED**
@@ -262,8 +262,8 @@ Expected: every command exits 0 with no errors or warnings.
 Run:
 
 ```bash
-cd cli && npm pack --pack-destination /tmp/skillhub-cli-issue-606 --json
-tar -tf /tmp/skillhub-cli-issue-606/astron-team-skillhub-0.1.9.tgz
+cd cli && npm pack --pack-destination /tmp/dshhub-cli-issue-606 --json
+tar -tf /tmp/dshhub-cli-issue-606/astron-team-dshhub-0.1.9.tgz
 ```
 
 Expected: the package contains the built executable, README, changelog,

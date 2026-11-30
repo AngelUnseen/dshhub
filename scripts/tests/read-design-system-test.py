@@ -224,7 +224,7 @@ class DesignReaderTest(unittest.TestCase):
     def test_registered_snapshot_survives_source_removal_and_detects_tampering(self):
         reader = self.reader_module()
         registry = Path(self.temp.name) / 'private/design-library.json'
-        with patch.object(reader, 'REGISTRY', registry), patch.object(reader, 'DEFAULT_LIBRARY', Path(self.temp.name) / 'new-worktree/.design_library/skillhub'):
+        with patch.object(reader, 'REGISTRY', registry), patch.object(reader, 'DEFAULT_LIBRARY', Path(self.temp.name) / 'new-worktree/.design_library/dshhub'):
             result = reader.register_library(self.library)
             snapshot = Path(result['path'])
             self.assertEqual(snapshot, reader.resolve_library())

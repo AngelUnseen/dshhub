@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { lock } from 'proper-lockfile'
-import { SkillHubClient, type SuiteDetail, type SuiteInstallPlan } from '../clients/skillhub-client'
+import { DSHHubClient, type SuiteDetail, type SuiteInstallPlan } from '../clients/dshhub-client'
 import {
   InventoryStore,
   installedSuites,
@@ -32,7 +32,7 @@ export interface SuiteInstallOptions {
   targets: AgentCandidate[]
   force: boolean
   home?: string | undefined
-  client?: SkillHubClient | undefined
+  client?: DSHHubClient | undefined
   /** Internal seam used to verify atomic rollback after a filesystem commit failure. */
   renameOperation?: typeof rename | undefined
   /** Internal seam used to verify state observed immediately after target locking. */
@@ -109,12 +109,12 @@ export function suiteSource(namespace: string, slug: string, version: string): s
   return `suite:@${namespace}/${slug}@${version}`
 }
 
-export async function assertSuiteCapability(client: SkillHubClient): Promise<void> {
+export async function assertSuiteCapability(client: DSHHubClient): Promise<void> {
   const metadata = await client.serverMetadata()
   if (!metadata.capabilities?.includes(SUITE_CAPABILITY)) {
     throw new CliError('registry does not support Skill Suites', EXIT.validation, {
       capability: SUITE_CAPABILITY,
-      next: 'upgrade the SkillHub server before using suite commands'
+      next: 'upgrade the DSHHub server before using suite commands'
     })
   }
 }
@@ -124,7 +124,7 @@ export async function assertSuiteCapability(client: SkillHubClient): Promise<voi
  * before any live Skill directory is replaced; commit failures restore all captured backups.
  */
 export async function installSuite(options: SuiteInstallOptions): Promise<SuiteInstallResult> {
-  const client = options.client ?? new SkillHubClient(options.registry, options.token)
+  const client = options.client ?? new DSHHubClient(options.registry, options.token)
   const renameOperation = options.renameOperation ?? rename
   await assertSuiteCapability(client)
   // The same client key survives the single HTTP retry; the Server owns the operation ID.
@@ -142,7 +142,7 @@ export async function installSuite(options: SuiteInstallOptions): Promise<SuiteI
 
 async function installSuiteWithPlan(
   options: SuiteInstallOptions,
-  client: SkillHubClient,
+  client: DSHHubClient,
   renameOperation: typeof rename,
   plan: SuiteInstallPlan,
   expectedCurrentSuite?: InventorySuite,
@@ -160,7 +160,7 @@ async function installSuiteWithPlan(
 
 async function installSuiteTransaction(
   options: SuiteInstallOptions,
-  client: SkillHubClient,
+  client: DSHHubClient,
   renameOperation: typeof rename,
   plan: SuiteInstallPlan,
   expectedCurrentSuite?: InventorySuite,
@@ -175,7 +175,7 @@ async function installSuiteTransaction(
     assertSuiteSnapshotUnchanged(expectedCurrentSuite, previousSuite)
   }
   const source = suiteSource(plan.namespace, plan.slug, plan.version)
-  const stageHome = await mkdtemp(join(tmpdir(), 'skillhub-suite-inventory-'))
+  const stageHome = await mkdtemp(join(tmpdir(), 'dshhub-suite-inventory-'))
   const stageToken = `${process.pid}-${Date.now()}`
   const prepared: PreparedTarget[] = []
   const retired = await prepareRetiredTargets(before, previousSuite, plan, stageToken)
@@ -187,7 +187,7 @@ async function installSuiteTransaction(
     for (const member of plan.members) {
       const stagingTargets = options.targets.map((target, index) => ({
         ...target,
-        rootDir: join(resolve(target.rootDir), `.skillhub-suite-stage-${stageToken}-${index}`)
+        rootDir: join(resolve(target.rootDir), `.dshhub-suite-stage-${stageToken}-${index}`)
       }))
       await installSkill({
         registry: options.registry,
@@ -263,7 +263,7 @@ async function installSuiteTransaction(
           continue
         }
         if (item.replace) {
-          item.backupDir = `${item.installDir}.skillhub-suite-backup-${stageToken}`
+          item.backupDir = `${item.installDir}.dshhub-suite-backup-${stageToken}`
           await renameOperation(item.installDir, item.backupDir)
         }
         await renameOperation(item.stagedDir, item.installDir)
@@ -338,9 +338,9 @@ export async function checkSuite(options: {
   namespace: string
   slug: string
   home?: string | undefined
-  client?: SkillHubClient | undefined
+  client?: DSHHubClient | undefined
 }): Promise<SuiteCheckResult> {
-  const client = options.client ?? new SkillHubClient(options.registry, options.token)
+  const client = options.client ?? new DSHHubClient(options.registry, options.token)
   await assertSuiteCapability(client)
   const inventory = await new InventoryStore(options.home).read()
   const suite = findInstalledSuite(inventory, options.registry, options.namespace, options.slug)
@@ -419,7 +419,7 @@ async function removeSuiteTransaction(options: SuiteRemoveOptions): Promise<Suit
         item,
         target,
         fingerprint: member.fingerprint,
-        backupDir: `${installDir}.skillhub-suite-remove-${token}`
+        backupDir: `${installDir}.dshhub-suite-remove-${token}`
       })
     }
   }
@@ -457,7 +457,7 @@ async function removeSuiteTransaction(options: SuiteRemoveOptions): Promise<Suit
       if ((await snapshotSkillDirectory(candidate.backupDir)).fingerprint !== candidate.fingerprint) {
         throw new CliError(`Suite member changed before removal: ${candidate.target.installDir}`, EXIT.validation, {
           path: candidate.target.installDir,
-          next: 'restore the retained directory and run `skillhub suite check` before retrying'
+          next: 'restore the retained directory and run `dshhub suite check` before retrying'
         })
       }
     }
@@ -501,9 +501,9 @@ export async function planSuiteUpgrade(options: {
   namespace: string
   slug: string
   home?: string | undefined
-  client?: SkillHubClient | undefined
+  client?: DSHHubClient | undefined
 }): Promise<SuiteUpgradePlan> {
-  const client = options.client ?? new SkillHubClient(options.registry, options.token)
+  const client = options.client ?? new DSHHubClient(options.registry, options.token)
   await assertSuiteCapability(client)
   const inventory = await new InventoryStore(options.home).read()
   const current = findInstalledSuite(inventory, options.registry, options.namespace, options.slug)
@@ -548,9 +548,9 @@ export async function upgradeSuite(options: {
   slug: string
   force?: boolean | undefined
   home?: string | undefined
-  client?: SkillHubClient | undefined
+  client?: DSHHubClient | undefined
 }): Promise<{ upgrade: SuiteUpgradePlan; result?: SuiteInstallResult }> {
-  const client = options.client ?? new SkillHubClient(options.registry, options.token)
+  const client = options.client ?? new DSHHubClient(options.registry, options.token)
   const upgrade = await planSuiteUpgrade({ ...options, client })
   if (upgrade.current.version === upgrade.remote.version && upgrade.changes.length === 0) {
     return { upgrade }
@@ -581,7 +581,7 @@ function findInstalledSuite(
     candidate.registry === registry && candidate.namespace === namespace && candidate.slug === slug)
   if (!suite) {
     throw new CliError(`Suite @${namespace}/${slug} is not installed`, EXIT.validation, {
-      next: `run \`skillhub suite install @${namespace}/${slug}\``
+      next: `run \`dshhub suite install @${namespace}/${slug}\``
     })
   }
   return suite
@@ -640,7 +640,7 @@ async function preflightExistingTargets(
       if (!owner && await pathExists(installDir)) {
         throw new CliError(`unmanaged directory already exists at ${installDir}`, EXIT.validation, {
           path: installDir,
-          next: 'move the directory or import it with `skillhub doctor` before installing the Suite'
+          next: 'move the directory or import it with `dshhub doctor` before installing the Suite'
         })
       }
       if (owner && (owner.registry !== registry || owner.namespace !== member.namespace || owner.slug !== member.slug)) {
@@ -837,7 +837,7 @@ async function prepareRetiredTargets(
       retired.push({
         item,
         target,
-        backupDir: `${installDir}.skillhub-suite-retired-${token}`,
+        backupDir: `${installDir}.dshhub-suite-retired-${token}`,
         fingerprint: member.fingerprint,
         moved: false
       })
@@ -852,7 +852,7 @@ function assertSuiteSnapshotUnchanged(
 ): void {
   if (suiteSnapshot(before) === suiteSnapshot(locked)) return
   throw new CliError('installed Suite changed while waiting for target locks', EXIT.validation, {
-    next: 'run `skillhub suite check` and retry'
+    next: 'run `dshhub suite check` and retry'
   })
 }
 
@@ -884,7 +884,7 @@ async function acquireSuiteOperationLock(
   slug: string
 ): Promise<() => Promise<void>> {
   const uid = typeof process.getuid === 'function' ? process.getuid() : 'user'
-  const lockDir = join(tmpdir(), `skillhub-cli-suite-locks-${uid}`)
+  const lockDir = join(tmpdir(), `dshhub-cli-suite-locks-${uid}`)
   await ensurePrivateLockDir(lockDir)
   const digest = createHash('sha256')
     .update(`${userStateDir(home)}\0${registry}\0${namespace}\0${slug}`)
@@ -901,7 +901,7 @@ async function acquireSuiteOperationLock(
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ELOCKED') {
       throw new CliError(`Suite operation is busy: @${namespace}/${slug}`, EXIT.filesystem, {
-        next: 'wait for the other SkillHub CLI process to finish and retry'
+        next: 'wait for the other DSHHub CLI process to finish and retry'
       })
     }
     throw error

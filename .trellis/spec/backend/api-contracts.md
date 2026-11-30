@@ -21,7 +21,7 @@ token 持久化保留现有安全哈希机制，不退化为明文存储，不�
 
 ## 身份与兼容边界
 
-Session/CSRF 行为核对 [SecurityConfig](../../../server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/config/SecurityConfig.java) 与相应认证链。
+Session/CSRF 行为核对 [SecurityConfig](../../../server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/config/SecurityConfig.java) 与相应认证链。
 浏览器会话使用的 XSRF-TOKEN/X-XSRF-TOKEN 与 token/兼容接口的例外不能混为一条“所有写请求都带 CSRF”。
 Mock 身份仅按现有开发 profile 使用，不替代真实认证验收。
 命名空间 slug、二轴坐标到 ClawHub 单 slug 的解析、冲突优先级和 well-known discovery 变更时，同时检查 compat 与 CLI 消费方。

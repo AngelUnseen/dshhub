@@ -1,6 +1,6 @@
 # OpenSpec Workflow
 
-OpenSpec remains the formal workflow for large SkillHub requirements.
+OpenSpec remains the formal workflow for large DSHHub requirements.
 
 Authoritative source:
 

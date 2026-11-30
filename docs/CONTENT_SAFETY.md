@@ -4,7 +4,7 @@ Last updated: August 18, 2026
 
 ## Purpose and scope
 
-SkillHub accepts, stores, reviews, and distributes agent skill packages. Packages
+DSHHub accepts, stores, reviews, and distributes agent skill packages. Packages
 can contain instructions, scripts, documentation, examples, images, and other files
 that influence an AI agent or execute on a user's computer. Profiles, namespace
 descriptions, reviews, reports, ratings, and release notes also contain user-supplied
@@ -14,14 +14,14 @@ This document describes the project's content-safety expectations, available
 technical and governance controls, and the responsibilities of people who publish,
 review, operate, and install skills.
 
-The SkillHub maintainers do not operate or moderate every independently hosted
+The DSHHub maintainers do not operate or moderate every independently hosted
 instance. Each operator must assess its users, jurisdiction, deployment model, and
 risk; publish enforceable rules and a reporting channel; configure appropriate
 controls; and staff its own review, appeal, and emergency processes.
 
 ## Baseline rules
 
-SkillHub instances should not knowingly publish or distribute content or packages
+DSHHub instances should not knowingly publish or distribute content or packages
 that:
 
 - violate applicable law or another person's intellectual-property, privacy, or
@@ -58,7 +58,7 @@ Installers must review package contents and apply least privilege before executi
 
 ## Available technical and governance controls
 
-SkillHub includes controls that an operator can combine according to its risk:
+DSHHub includes controls that an operator can combine according to its risk:
 
 - package limits and file-type validation, including size, file-count, extension,
   and selected file-signature checks;
@@ -74,14 +74,14 @@ SkillHub includes controls that an operator can combine according to its risk:
 
 The implementation and operating guidance are documented in the
 [scanner guide](security-scanning.md),
-[review guide](skillhub/en/guide/review.md), and
+[review guide](dshhub/en/guide/review.md), and
 [security architecture](03-authentication-design.md).
 
 ## Important limitations
 
 These controls reduce risk but do not certify a package as safe or compliant:
 
-- scanner operation is configurable, and an operator can run SkillHub without an
+- scanner operation is configurable, and an operator can run DSHHub without an
   enabled scanner;
 - optional LLM-backed analysis depends on the service selected by the operator and
   can create additional privacy and reliability risks;
@@ -135,14 +135,14 @@ Before opening an instance to publishers or installers, an operator should:
 
 ## Reporting
 
-For a skill or profile visible in a SkillHub instance, use that instance's report
+For a skill or profile visible in a DSHHub instance, use that instance's report
 feature or contact the operator identified in its published policies. Include the
 package coordinate and version, the reason for concern, the time observed, and the
 minimum context needed to investigate. Do not execute a suspected malicious package
 or resend illegal, exploitative, personal, or confidential material through an
 unprotected channel.
 
-For abusive or harassing conduct on SkillHub project-managed community surfaces,
+For abusive or harassing conduct on DSHHub project-managed community surfaces,
 report privately to
 [ifly_opensource@iflytek.com](mailto:ifly_opensource@iflytek.com) under the
 [Code of Conduct](../CODE_OF_CONDUCT.md). Report upstream security vulnerabilities
@@ -166,7 +166,7 @@ An operator's documented process should:
    and safe; and
 6. provide an appeal route and use confirmed incidents to improve controls.
 
-SkillHub's review guide recommends completing routine package reviews within 24
+DSHHub's review guide recommends completing routine package reviews within 24
 hours to avoid blocking publishers. That recommendation is not a historical average
 for safety reports and is not an emergency-response guarantee. The upstream project
 does not yet have enough comparable safety reports to publish a meaningful average
@@ -189,14 +189,14 @@ while needed to protect people, systems, evidence, or legal obligations.
 
 For Code of Conduct decisions on project-managed community surfaces, send an appeal
 to [ifly_opensource@iflytek.com](mailto:ifly_opensource@iflytek.com) with the
-subject `SkillHub Code of Conduct appeal`. Include the original case reference,
+subject `DSHHub Code of Conduct appeal`. Include the original case reference,
 the outcome being challenged, and the reason for review. Appeal information must
 be limited to people who need it. Retaliation for a good-faith report or appeal
 is prohibited.
 
 ## Children and young people
 
-SkillHub is a general-purpose developer and enterprise collaboration tool, not a
+DSHHub is a general-purpose developer and enterprise collaboration tool, not a
 child-directed service. An operator that permits use by children or processes their
 data must perform an age-appropriate risk assessment, use any legally required
 parental or guardian consent, minimize collection and profiling, restrict contact

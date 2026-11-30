@@ -10,19 +10,19 @@ Default off. This is lossy analytics, NOT audit, billing, notification or instal
 
 ## Event catalog / 事件目录 (contract version 1)
 
-Every row requires `skillhub.event.name`, `skillhub.skill.id`, `skillhub.namespace.id`, `skillhub.visibility`, `skillhub.source`, `skillhub.actor.type`, `log.record.uid` and producer occurrence `Timestamp`. IDs are numeric except the local opaque human `user.id` and UUID UID. Actor type is `user` (including anonymous/unknown user requests) or `system`. A known human adds `user.id`; anonymous/unknown and system actors omit it. / 所有事件都有上述字段；主体类型为 user（含匿名或未知请求）或 system；已知人类操作者额外使用本实例不透明 `user.id`，匿名、未知及系统主体省略该字段。
+Every row requires `dshhub.event.name`, `dshhub.skill.id`, `dshhub.namespace.id`, `dshhub.visibility`, `dshhub.source`, `dshhub.actor.type`, `log.record.uid` and producer occurrence `Timestamp`. IDs are numeric except the local opaque human `user.id` and UUID UID. Actor type is `user` (including anonymous/unknown user requests) or `system`. A known human adds `user.id`; anonymous/unknown and system actors omit it. / 所有事件都有上述字段；主体类型为 user（含匿名或未知请求）或 system；已知人类操作者额外使用本实例不透明 `user.id`，匿名、未知及系统主体省略该字段。
 
 | Event | When / 时机 | Extra fields / 额外字段 | Actor and source / 操作者与来源 |
 | --- | --- | --- | --- |
-| `skill.publication.effective` | Actual transition into PUBLISHED, exported only after commit / 实际发布且事务提交 | `skillhub.version.id` | Auto-publication: submitting privileged human, `auto_publish`; internal forced publication: `system`, no `user.id`. PRIVATE confirmation: confirmer, `private_confirm`. Review/promotion approval: actual approver, `review` / `promotion`, NOT necessarily uploader or owner / 审核或提升时为实际批准人而非上传者. Team-only automatic publication: `system`, `review`, no `user.id` / 团队内自动发布为 system |
-| `skill.download.prepared` | Authorized PUBLISHED request has built its download result and updated existing counters; before stream opens/redirect / 已授权的已发布版本已构建下载结果，尚未打开流或跳转 | `skillhub.version.id` | Current authenticated local user, otherwise anonymous (`user` without `user.id`); `download` / 当前调用人，否则 user 类型且省略 ID |
-| `skill.review.approved` | Existing content-version review approved, after commit / 内容版本审核通过并提交 | `skillhub.version.id`, `skillhub.review.id`, `skillhub.review.decision_method` (`HUMAN` / `SYSTEM_AUTOMATIC`) | Human: actual reviewer, `review`. Team-only automatic publication: `system`, `review`, no `user.id` / 人工为实际审核人；团队内自动发布为 system，不导出 user.id |
-| `skill.review.rejected` | Existing content-version review rejected, after commit / 内容版本审核拒绝并提交 | `skillhub.version.id`, `skillhub.review.id` | Actual reviewer; `review`; no reason/comment / 不导出拒绝原因 |
-| `skill.promotion.approved` | Initial or update promotion approved, after commit / 首次或更新提升批准并提交 | `skillhub.promotion.id` | Actual approver; `promotion`; skill/namespace refer to SOURCE, not derived target / 技能及空间指来源而非全局目标 |
-| `skill.promotion.rejected` | Promotion rejected, after commit / 提升拒绝并提交 | `skillhub.promotion.id` | Actual reviewer; `promotion`; SOURCE scope; no reason / 来源范围，不导出原因 |
-| `skill.status.changed` | Archive/unarchive actually changes status, after commit / 归档或取消归档状态实际变化并提交 | `skillhub.status.old`, `skillhub.status.new` | Owner, namespace manager or authorized admin invoking operation; `governance` / 实际执行的所有者、空间管理者或管理员 |
-| `skill.visibility.changed` | Effective access-scope change: immediate narrowing OR approved expansion, after commit / 缩小范围立即生效，扩大范围审核通过后生效；均提交后导出 | `skillhub.visibility.old`, `skillhub.visibility.new` | Narrowing requester or expansion approver; `visibility` / 缩小时请求人，扩大时批准人 |
-| `skill.version.yanked` | Existing published-version yank, after commit / 已发布版本撤回分发并提交 | `skillhub.version.id` | Actual owner/manager/admin; `governance` / 实际执行人 |
+| `skill.publication.effective` | Actual transition into PUBLISHED, exported only after commit / 实际发布且事务提交 | `dshhub.version.id` | Auto-publication: submitting privileged human, `auto_publish`; internal forced publication: `system`, no `user.id`. PRIVATE confirmation: confirmer, `private_confirm`. Review/promotion approval: actual approver, `review` / `promotion`, NOT necessarily uploader or owner / 审核或提升时为实际批准人而非上传者. Team-only automatic publication: `system`, `review`, no `user.id` / 团队内自动发布为 system |
+| `skill.download.prepared` | Authorized PUBLISHED request has built its download result and updated existing counters; before stream opens/redirect / 已授权的已发布版本已构建下载结果，尚未打开流或跳转 | `dshhub.version.id` | Current authenticated local user, otherwise anonymous (`user` without `user.id`); `download` / 当前调用人，否则 user 类型且省略 ID |
+| `skill.review.approved` | Existing content-version review approved, after commit / 内容版本审核通过并提交 | `dshhub.version.id`, `dshhub.review.id`, `dshhub.review.decision_method` (`HUMAN` / `SYSTEM_AUTOMATIC`) | Human: actual reviewer, `review`. Team-only automatic publication: `system`, `review`, no `user.id` / 人工为实际审核人；团队内自动发布为 system，不导出 user.id |
+| `skill.review.rejected` | Existing content-version review rejected, after commit / 内容版本审核拒绝并提交 | `dshhub.version.id`, `dshhub.review.id` | Actual reviewer; `review`; no reason/comment / 不导出拒绝原因 |
+| `skill.promotion.approved` | Initial or update promotion approved, after commit / 首次或更新提升批准并提交 | `dshhub.promotion.id` | Actual approver; `promotion`; skill/namespace refer to SOURCE, not derived target / 技能及空间指来源而非全局目标 |
+| `skill.promotion.rejected` | Promotion rejected, after commit / 提升拒绝并提交 | `dshhub.promotion.id` | Actual reviewer; `promotion`; SOURCE scope; no reason / 来源范围，不导出原因 |
+| `skill.status.changed` | Archive/unarchive actually changes status, after commit / 归档或取消归档状态实际变化并提交 | `dshhub.status.old`, `dshhub.status.new` | Owner, namespace manager or authorized admin invoking operation; `governance` / 实际执行的所有者、空间管理者或管理员 |
+| `skill.visibility.changed` | Effective access-scope change: immediate narrowing OR approved expansion, after commit / 缩小范围立即生效，扩大范围审核通过后生效；均提交后导出 | `dshhub.visibility.old`, `dshhub.visibility.new` | Narrowing requester or expansion approver; `visibility` / 缩小时请求人，扩大时批准人 |
+| `skill.version.yanked` | Existing published-version yank, after commit / 已发布版本撤回分发并提交 | `dshhub.version.id` | Actual owner/manager/admin; `governance` / 实际执行人 |
 
 Publication covers all four producers: `SkillPublishService`, `SkillReviewSubmitService`, `ReviewService`, `PromotionService`. The reserved `builtin-skill-publisher` identity is classified as `system` even through the ordinary privileged auto-publication path (bootstrap verifies that it is a system account). Approval may correctly create TWO different facts: publication plus review/promotion approval. These are not duplicate records. Promotion approval's publication references the TARGET skill/version/namespace; its promotion fact references the SOURCE. Namespace filtering may therefore keep only one. / 发布覆盖四条生产路径；内置技能的保留系统身份即便走普通特权直发，也标记为 system，启动器会校验其系统账号属性；批准同时产生发布及审核/提升两个不同事实，不是重复。提升的发布事件指目标，提升决定事件指来源，空间过滤可能只保留其一。
 
@@ -38,8 +38,8 @@ Deferred: metadata/avatar review decisions without an existing decision event (e
 
 ## Representation and data boundary / 数据模型与边界
 
-- Dedicated scope `com.iflytek.skillhub.business`, instrumentation version `1`; Spring Boot 3.2.3 BOM / OTel Java 1.31.0 unchanged. `skillhub.event.name` is a documented custom attribute because 1.31 lacks `setEventName`. This is standard OTLP LogRecord transport, not a claim of implementing the latest experimental OTel Events semantic conventions. `log.record.uid` borrows the experimental uniqueness convention; contract version 1 locks its meaning here, not an unpinned global semconv schema.
-- Resource is ONLY `service.name` (existing `spring.application.name`), `service.version` (existing SkillHub setting), `deployment.environment` (existing SkillHub environment). No host/cloud/process/resource autodetection. Occurrence uses Timestamp; ObservedTimestamp is left to SDK. Body is empty.
+- Dedicated scope `com.iflytek.dshhub.business`, instrumentation version `1`; Spring Boot 3.2.3 BOM / OTel Java 1.31.0 unchanged. `dshhub.event.name` is a documented custom attribute because 1.31 lacks `setEventName`. This is standard OTLP LogRecord transport, not a claim of implementing the latest experimental OTel Events semantic conventions. `log.record.uid` borrows the experimental uniqueness convention; contract version 1 locks its meaning here, not an unpinned global semconv schema.
+- Resource is ONLY `service.name` (existing `spring.application.name`), `service.version` (existing DSHHub setting), `deployment.environment` (existing DSHHub environment). No host/cloud/process/resource autodetection. Occurrence uses Timestamp; ObservedTimestamp is left to SDK. Body is empty.
 - Only an already-valid current OTel span context is associated, including unsampled spans. No span is created and no MDC/request ID is converted into trace identity. Trace absence or sampling never filters business records; an associated unsampled trace may not be queryable.
 - The sole mapper copies explicit fixed fields, never an event/entity map. Maximum 16 attributes, 256 UTF-16 code units per string (SDK limit as defense-in-depth), three bounded Resource strings, no arbitrary arrays/maps. Unknown event types/sources are ignored. IDs of private skills and namespaces ARE included by default when this instance-level feature is enabled. Empty namespace allowlist means all namespaces. This keeps review/governance analytics interpretable without exporting names or performing enrichment queries. IDs remain linkable/personal data, NOT anonymized; restrict the allowlist, receiver access, retention and destination accordingly.
 - Never exported: skill/namespace names or slugs, package/body/metadata content, titles, summaries, rejection comments/reasons, submitter/owner identity, email/name, query terms, tokens/passwords/cookies, signed URLs, IP, UA, arbitrary request headers, request IDs, MDC or baggage. Authentication headers are transport-only, not attributes.
@@ -48,7 +48,7 @@ Deferred: metadata/avatar review decisions without an existing decision event (e
 
 ## Complete configuration / 完整配置
 
-All settings are startup-only: recreate/restart the server after changes. Property prefix is `skillhub.observability.business-logs.`. Environment suffixes below use `SKILLHUB_BUSINESS_LOGS_`. `application.yml` and release Compose explicitly map them; manual SDK builders DO NOT automatically read `OTEL_*`. / 所有配置启动时读取，需重建/重启；以下环境变量使用统一前缀，不自动读取 `OTEL_*`。
+All settings are startup-only: recreate/restart the server after changes. Property prefix is `dshhub.observability.business-logs.`. Environment suffixes below use `DSHHUB_BUSINESS_LOGS_`. `application.yml` and release Compose explicitly map them; manual SDK builders DO NOT automatically read `OTEL_*`. / 所有配置启动时读取，需重建/重启；以下环境变量使用统一前缀，不自动读取 `OTEL_*`。
 
 | Property suffix / 属性 | Env suffix / 环境变量后缀 | Default / 默认 | Meaning / 范围与含义 |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ All settings are startup-only: recreate/restart the server after changes. Proper
 | `event-allowlist` | `EVENT_ALLOWLIST` | all 9 catalog names | Comma-separated exact names; empty exports none; unknown name fails startup / 精确事件名，空为不导出，未知值启动失败 |
 | `namespace-allowlist` | `NAMESPACE_ALLOWLIST` | empty | Empty = all including private; otherwise up to 1000 positive numeric namespace IDs, comma-separated / 空为全部（含私有），否则最多 1000 个正整数 ID |
 
-Related existing Resource settings: `spring.application.name` (`skillhub`, environment `SPRING_APPLICATION_NAME`), `skillhub.observability.service-version` (`SKILLHUB_SERVICE_VERSION`, `unknown`), `skillhub.observability.service-environment` (`SKILLHUB_SERVICE_ENVIRONMENT`, `local`; release Compose `production`). These strings are bounded to 256 code units. Do not put credentials in service identity. / 沿用既有服务标识配置；不要在服务标识中放凭证。
+Related existing Resource settings: `spring.application.name` (`dshhub`, environment `SPRING_APPLICATION_NAME`), `dshhub.observability.service-version` (`DSHHUB_SERVICE_VERSION`, `unknown`), `dshhub.observability.service-environment` (`DSHHUB_SERVICE_ENVIRONMENT`, `local`; release Compose `production`). These strings are bounded to 256 code units. Do not put credentials in service identity. / 沿用既有服务标识配置；不要在服务标识中放凭证。
 
 A generic OTLP base endpoint normally appends a signal path in OTel autoconfiguration; THIS setting is Logs-specific, uses the given URL unchanged, and requires an explicit non-root path. Invalid enabled configuration fails startup without echoing endpoint/header values. Localhost/private-network receivers are valid. Destination is trusted operator configuration, not an end-user setting: use egress firewall/NetworkPolicy and DNS controls to allow only the authorized receiver and block cloud metadata, including aliases/rebinding. The managed 1.31 OkHttp sender follows redirects and exposes no redirect switch on its public Logs exporter builder: configure the receiver not to redirect and enforce destination/HTTPS restrictions at egress. Literal validation is not a complete SSRF firewall. / 本配置不是通用 base endpoint，不追加信号路径；允许自托管内网目标。1.31 发送器会跟随重定向，公开 builder 无关闭开关，接收端应禁止重定向，并配合出口/DNS/HTTPS 策略；字面量校验不能替代防火墙。
 
@@ -77,12 +77,12 @@ A generic OTLP base endpoint normally appends a signal path in OTel autoconfigur
 
 ### Retrieve and apply / 获取与应用
 
-使用包含本功能的同一版本脚本、Compose 和镜像。正式发布后同时传入 `--ref <tag> --version <tag>`，把 `REF`、`VERSION` 固定为同一发布标签。开发验证可使用 `main` / `edge`。`--version` 只选择镜像标签；`--ref`（或环境变量 `SKILLHUB_REF`，默认 `main`）独立选择文件来源。
+使用包含本功能的同一版本脚本、Compose 和镜像。正式发布后同时传入 `--ref <tag> --version <tag>`，把 `REF`、`VERSION` 固定为同一发布标签。开发验证可使用 `main` / `edge`。`--version` 只选择镜像标签；`--ref`（或环境变量 `DSHHUB_REF`，默认 `main`）独立选择文件来源。
 
 ```sh
 REF=main
 VERSION=edge
-RUNTIME_HOME="$HOME/skillhub-runtime"
+RUNTIME_HOME="$HOME/dshhub-runtime"
 curl -fsSL "https://raw.githubusercontent.com/iflytek/skillhub/$REF/scripts/runtime.sh" -o runtime.sh
 sh runtime.sh ps --home "$RUNTIME_HOME" --ref "$REF" --version "$VERSION"
 # 在仓库外编辑 $RUNTIME_HOME/.env.release：数据库、存储、管理员和公开地址。
@@ -90,7 +90,7 @@ chmod 600 "$RUNTIME_HOME/.env.release"
 sh runtime.sh up --home "$RUNTIME_HOME" --ref "$REF" --version "$VERSION"
 ```
 
-默认 `SKILLHUB_BUSINESS_LOGS_ENABLED=false`，不启动 Collector，不创建业务日志网络，也不向接收端发送请求。已部署实例升级时先拉取包含本功能的镜像，再用 `up` 重建。仅 `restart` 不读取新的 Compose 环境变量。
+默认 `DSHHUB_BUSINESS_LOGS_ENABLED=false`，不启动 Collector，不创建业务日志网络，也不向接收端发送请求。已部署实例升级时先拉取包含本功能的镜像，再用 `up` 重建。仅 `restart` 不读取新的 Compose 环境变量。
 
 已有兼容 OTLP/HTTP protobuf Logs 接收端时，在部署侧 `.env.release` 配置过滤范围与请求头，然后执行：
 
@@ -101,11 +101,11 @@ sh runtime.sh business-logs-enable --home "$RUNTIME_HOME" --ref "$REF" --version
 # sh runtime.sh business-logs-enable ... --logs-network receiver-private --logs-endpoint http://receiver:4318/v1/logs
 ```
 
-`--logs-endpoint` 是完整 Logs URL，原样使用，通常以 `/v1/logs` 结尾。已有远端接收器不需要本地 Collector。容器接收器在其自身部署中声明共享的外部网络；SkillHub 侧由小型 `compose.release.business-logs.yml` 自动接入。正常 `up` 会保留这个 overlay。每个实例使用独立网络名与项目名。
+`--logs-endpoint` 是完整 Logs URL，原样使用，通常以 `/v1/logs` 结尾。已有远端接收器不需要本地 Collector。容器接收器在其自身部署中声明共享的外部网络；DSHHub 侧由小型 `compose.release.business-logs.yml` 自动接入。正常 `up` 会保留这个 overlay。每个实例使用独立网络名与项目名。
 
-所有请求头保留在部署侧。应用的 `SKILLHUB_BUSINESS_LOGS_HEADERS` 是 URL 编码的 `name=value` 对，以逗号分隔。`+` 解码为空格；逗号、等号、百分号和字面量加号需编码。真实值不进入仓库、命令行、截图或共享日志。不要把加载了密钥的 `docker compose config` 输出到日志。跨信任边界使用 HTTPS 与接收端鉴权。私有 CA 使用部署提供的 JVM truststore；mTLS 可由本地 Collector / 代理终止。
+所有请求头保留在部署侧。应用的 `DSHHUB_BUSINESS_LOGS_HEADERS` 是 URL 编码的 `name=value` 对，以逗号分隔。`+` 解码为空格；逗号、等号、百分号和字面量加号需编码。真实值不进入仓库、命令行、截图或共享日志。不要把加载了密钥的 `docker compose config` 输出到日志。跨信任边界使用 HTTPS 与接收端鉴权。私有 CA 使用部署提供的 JVM truststore；mTLS 可由本地 Collector / 代理终止。
 
-Docker Secret 也可挂载为 `/run/secrets/skillhub.observability.business-logs.headers`，并通过部署 overlay 设置 `SPRING_CONFIG_IMPORT=optional:configtree:/run/secrets/`。同时保持 `SKILLHUB_BUSINESS_LOGS_HEADERS` 为空。Secret 文件放在仓库外。
+Docker Secret 也可挂载为 `/run/secrets/dshhub.observability.business-logs.headers`，并通过部署 overlay 设置 `SPRING_CONFIG_IMPORT=optional:configtree:/run/secrets/`。同时保持 `DSHHUB_BUSINESS_LOGS_HEADERS` 为空。Secret 文件放在仓库外。
 
 ### Optional production Collector / 可选生产 Collector
 
@@ -115,8 +115,8 @@ Docker Secret 也可挂载为 `/run/secrets/skillhub.observability.business-logs
 sh runtime.sh business-logs-up --home "$RUNTIME_HOME" --ref "$REF" --version "$VERSION"
 # 首次运行创建 business-logs/.env（0600），提示填写下游后退出，不启动半配置的 Collector。
 # 在部署侧编辑 $RUNTIME_HOME/business-logs/.env：
-# SKILLHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT=https://receiver.example.com
-# SKILLHUB_BUSINESS_LOGS_DOWNSTREAM_HEADERS='{}'
+# DSHHUB_BUSINESS_LOGS_DOWNSTREAM_ENDPOINT=https://receiver.example.com
+# DSHHUB_BUSINESS_LOGS_DOWNSTREAM_HEADERS='{}'
 # 有鉴权时把 headers 改成部署侧 JSON 对象，例如 Authorization 键；不在命令行传值。
 sh runtime.sh business-logs-up --home "$RUNTIME_HOME" --ref "$REF" --version "$VERSION"
 sh runtime.sh business-logs-ps --home "$RUNTIME_HOME" --ref "$REF" --version "$VERSION"
@@ -127,31 +127,31 @@ sh runtime.sh business-logs-ps --home "$RUNTIME_HOME" --ref "$REF" --version "$V
 更新 `.env.release` 后，重跑 `business-logs-enable` 应用地址、过滤或指标配置。更新 `business-logs/.env` 后，重跑 `business-logs-up` 应用下游配置。脚本保留已有文件中的密钥，不覆盖 `.env`。需要自定义 Collector 管道时，维护部署方自己的 Compose / 配置文件；脚本会更新下载的模板。
 
 新版安装器默认 `--aliyun` 模式下，OSS 只需同步 `runtime.sh`、`compose.release.yml`、`.env.release.example`
-三个核心文件。上述三个业务日志扩展文件改为通过 `gh-proxy.org` 按 `--ref`／`SKILLHUB_REF` 下载，
+三个核心文件。上述三个业务日志扩展文件改为通过 `gh-proxy.org` 按 `--ref`／`DSHHUB_REF` 下载，
 默认 `main`；无需额外维护提交或哈希清单。每次按需重新下载，代理可能有缓存；生产环境应固定
 已审核 tag 或提交，并设置匹配的镜像 `--version`。下载失败、空响应或明显格式错误即停止，
 保留原目标文件，不回退其他 ref。基础格式检查不是完整 YAML 校验或来源真实性校验，代理须可信。
 普通 GitHub raw 模式和显式
-`SKILLHUB_RAW_BASE` 保持原有来源语义。此改动须分发新版安装器才生效，不改写已发布旧 tag。
+`DSHHUB_RAW_BASE` 保持原有来源语义。此改动须分发新版安装器才生效，不改写已发布旧 tag。
 OSS 核心文件仍是扁平目录，不是按 Git ref 划分的版本仓库，发布方负责与镜像匹配。
 
 ### Produce, query and stop / 产生、查询与停止
 
-以超级管理员登录，发布一个新版本，或通过 `/api/v1/skills/<namespace>/<slug>/download` 下载已发布技能。没有历史补发。接收端按 `skillhub.event.name=skill.publication.effective` / `skill.download.prepared` 查询新时间窗口，查看 `skillhub.skill.id`、`skillhub.namespace.id`、`log.record.uid`。OTLP 是写入协议，没有统一的读 API；生产查询使用配置的下游系统自身的查询界面或 API。下文的本地路径提供可直接执行的 JSON 查询。
+以超级管理员登录，发布一个新版本，或通过 `/api/v1/skills/<namespace>/<slug>/download` 下载已发布技能。没有历史补发。接收端按 `dshhub.event.name=skill.publication.effective` / `skill.download.prepared` 查询新时间窗口，查看 `dshhub.skill.id`、`dshhub.namespace.id`、`log.record.uid`。OTLP 是写入协议，没有统一的读 API；生产查询使用配置的下游系统自身的查询界面或 API。下文的本地路径提供可直接执行的 JSON 查询。
 
 ```sh
 sh runtime.sh business-logs-logs --home "$RUNTIME_HOME" --ref "$REF" --version "$VERSION"
 # Ctrl-C 退出跟随日志。检查固定告警和接收端健康，不输出部署密钥。
 sh runtime.sh business-logs-disable --home "$RUNTIME_HOME" --ref "$REF" --version "$VERSION"
 sh runtime.sh business-logs-down --home "$RUNTIME_HOME" --ref "$REF" --version "$VERSION"
-# 再启动：已有 SkillHub 依赖先 up，再 business-logs-up；已有下游数据和网络保留。
+# 再启动：已有 DSHHub 依赖先 up，再 business-logs-up；已有下游数据和网络保留。
 ```
 
-`business-logs-disable` 重建 server 并关闭导出，保留已配置的私有网络连接。之后运行 `business-logs-enable` 即可恢复保存的接收端配置，无需再传网络参数。`business-logs-down` 只停止可选 Collector；单独停止它时应用仍会尝试导出。`down` 停止 SkillHub，保留数据卷。已配置业务日志接收端或可选 Collector 时，`clean` 也保留部署环境、密钥和 Collector 文件。彻底删除前先停两个项目，备份部署配置，再由运维显式删除自己创建的项目和网络。
+`business-logs-disable` 重建 server 并关闭导出，保留已配置的私有网络连接。之后运行 `business-logs-enable` 即可恢复保存的接收端配置，无需再传网络参数。`business-logs-down` 只停止可选 Collector；单独停止它时应用仍会尝试导出。`down` 停止 DSHHub，保留数据卷。已配置业务日志接收端或可选 Collector 时，`clean` 也保留部署环境、密钥和 Collector 文件。彻底删除前先停两个项目，备份部署配置，再由运维显式删除自己创建的项目和网络。
 
 ### Helm endpoint and Secret / Helm 接入
 
-复用已有接收器，不安装 Collector 子 Chart。先在目标 namespace 创建 Secret：`kubectl create secret generic business-logs-credentials --from-file=headers=/secure/otlp-headers.txt -n skillhub`。文件内容为应用使用的 URL 编码头，不是 Collector 的 JSON 格式。此文件由部署方管理。
+复用已有接收器，不安装 Collector 子 Chart。先在目标 namespace 创建 Secret：`kubectl create secret generic business-logs-credentials --from-file=headers=/secure/otlp-headers.txt -n dshhub`。文件内容为应用使用的 URL 编码头，不是 Collector 的 JSON 格式。此文件由部署方管理。
 
 ```yaml
 server:
@@ -163,16 +163,16 @@ server:
       name: business-logs-credentials
       key: headers
   extraEnv:
-    - name: SKILLHUB_BUSINESS_LOGS_NAMESPACE_ALLOWLIST
+    - name: DSHHUB_BUSINESS_LOGS_NAMESPACE_ALLOWLIST
       value: "7,12"
 ```
 
-将片段保存为部署侧 `business-logs-values.yaml`。执行 `helm upgrade --install skillhub charts/skillhub -n skillhub -f production-values.yaml -f business-logs-values.yaml`，再执行 `kubectl rollout status deployment/skillhub-server -n skillhub`。按上面的方式产生新事件并在下游查询。Secret 轮换后执行 `kubectl rollout restart deployment/skillhub-server -n skillhub`。停用时将 `enabled` 改为 `false` 后再次 upgrade；现有 Secret 和下游数据保留。其它预算、过滤和 Resource / Trace 配置使用 `server.extraEnv`，不重复内建变量。
+将片段保存为部署侧 `business-logs-values.yaml`。执行 `helm upgrade --install dshhub charts/dshhub -n dshhub -f production-values.yaml -f business-logs-values.yaml`，再执行 `kubectl rollout status deployment/dshhub-server -n dshhub`。按上面的方式产生新事件并在下游查询。Secret 轮换后执行 `kubectl rollout restart deployment/dshhub-server -n dshhub`。停用时将 `enabled` 改为 `false` 后再次 upgrade；现有 Secret 和下游数据保留。其它预算、过滤和 Resource / Trace 配置使用 `server.extraEnv`，不重复内建变量。
 
-Helm 指标查询直接连接 server Service，不经过 Web / ingress。在一个终端保持端口转发（示例 release / namespace 均为 `skillhub`，Service 端口为默认的 8080；自定义名称或端口时对应替换）：
+Helm 指标查询直接连接 server Service，不经过 Web / ingress。在一个终端保持端口转发（示例 release / namespace 均为 `dshhub`，Service 端口为默认的 8080；自定义名称或端口时对应替换）：
 
 ```sh
-kubectl port-forward -n skillhub service/skillhub-server 18080:8080
+kubectl port-forward -n dshhub service/dshhub-server 18080:8080
 ```
 
 在另一个终端设置 `BASE=http://127.0.0.1:18080`，然后执行下文“指标启用与管理员查询”的登录和查询命令，登录与指标请求都使用这个转发地址。无需添加 ingress 路由。关闭转发后，本地访问结束。
@@ -191,7 +191,7 @@ make business-logs-demo-up
 make dev-server
 ```
 
-`business-logs-demo-up` 保存本地试用标记。`make dev-server` 自动使用 `http://127.0.0.1:4318/v1/logs` 并打开业务日志；无需编辑应用源码或手工设置接收地址。后端已运行时重新启动它。需要其它端口时，对整个试用过程统一设置 `SKILLHUB_BUSINESS_LOGS_DEMO_PORT`；需要并行实例时还统一设置 `SKILLHUB_BUSINESS_LOGS_DEMO_PROJECT`、`SKILLHUB_BUSINESS_LOGS_NETWORK` 和 `BUSINESS_LOGS_DEMO_STATE_DIR`。
+`business-logs-demo-up` 保存本地试用标记。`make dev-server` 自动使用 `http://127.0.0.1:4318/v1/logs` 并打开业务日志；无需编辑应用源码或手工设置接收地址。后端已运行时重新启动它。需要其它端口时，对整个试用过程统一设置 `DSHHUB_BUSINESS_LOGS_DEMO_PORT`；需要并行实例时还统一设置 `DSHHUB_BUSINESS_LOGS_DEMO_PROJECT`、`DSHHUB_BUSINESS_LOGS_NETWORK` 和 `BUSINESS_LOGS_DEMO_STATE_DIR`。
 
 ### Containerized backend / 容器后端
 
@@ -199,8 +199,8 @@ make dev-server
 
 ```sh
 export BUSINESS_LOGS_BACKEND=container
-export BUSINESS_LOGS_BACKEND_PROJECT=skillhub-local-trial
-export BUSINESS_LOGS_BACKEND_ENV_FILE="$HOME/skillhub-local-trial/.env.release"
+export BUSINESS_LOGS_BACKEND_PROJECT=dshhub-local-trial
+export BUSINESS_LOGS_BACKEND_ENV_FILE="$HOME/dshhub-local-trial/.env.release"
 # BUSINESS_LOGS_BACKEND_PROJECT 必须与已启动实例的 COMPOSE_PROJECT_NAME 相同。
 make business-logs-demo-up
 ```
@@ -218,7 +218,7 @@ make business-logs-demo-verify
 # 默认验证 skill.download.prepared；也可指定其它已产生的事件。
 make business-logs-demo-verify BUSINESS_LOGS_EXPECT_EVENT=skill.publication.effective
 # 仅取 JSON 行进行结构化查询：
-make -s business-logs-demo-records | jq -r '.resourceLogs[].scopeLogs[].logRecords[] | (.attributes | map({key:.key,value:(.value.stringValue // .value.intValue // .value.boolValue)}) | from_entries) as $a | [$a["skillhub.event.name"], $a["skillhub.skill.id"], $a["log.record.uid"]] | @tsv'
+make -s business-logs-demo-records | jq -r '.resourceLogs[].scopeLogs[].logRecords[] | (.attributes | map({key:.key,value:(.value.stringValue // .value.intValue // .value.boolValue)}) | from_entries) as $a | [$a["dshhub.event.name"], $a["dshhub.skill.id"], $a["log.record.uid"]] | @tsv'
 make business-logs-demo-down
 ```
 
@@ -226,9 +226,9 @@ make business-logs-demo-down
 
 ### Metrics enablement and admin query / 指标启用与管理员查询
 
-默认只暴露 `health,info`。即使已有业务事件，管理员访问 metrics / prometheus 也会得到 404。Compose 在 `.env.release` 设置 `SKILLHUB_ACTUATOR_EXPOSURE_INCLUDE=health,info,metrics,prometheus`，然后通过 `business-logs-enable`（收集启用时）或正常 `up` 重建 server。Helm 使用上面的 `server.actuatorExposureInclude`。主机 Java 进程则在启动前导出同名变量。不要使用 `*`。
+默认只暴露 `health,info`。即使已有业务事件，管理员访问 metrics / prometheus 也会得到 404。Compose 在 `.env.release` 设置 `DSHHUB_ACTUATOR_EXPOSURE_INCLUDE=health,info,metrics,prometheus`，然后通过 `business-logs-enable`（收集启用时）或正常 `up` 重建 server。Helm 使用上面的 `server.actuatorExposureInclude`。主机 Java 进程则在启动前导出同名变量。不要使用 `*`。
 
-源代码验证先执行 `make build-backend`，再执行 `docker build -t skillhub-server:local -f server/Dockerfile server`，并让 runtime 的 `--server-image skillhub-server --version local --ref <对应源码ref>` 指向新镜像。正式镜像升级使用发布标签，不依赖旧镜像中的新配置。
+源代码验证先执行 `make build-backend`，再执行 `docker build -t dshhub-server:local -f server/Dockerfile server`，并让 runtime 的 `--server-image dshhub-server --version local --ref <对应源码ref>` 指向新镜像。正式镜像升级使用发布标签，不依赖旧镜像中的新配置。
 
 可复用浏览器中的超级管理员会话。命令行查询时，在仓库外准备仅本人可读的登录 JSON 文件，内容为管理员 username / password。以下命令不打印密码或 Cookie：
 
@@ -241,7 +241,7 @@ curl -fsS -c "$QUERY_DIR/cookies" "$BASE/api/v1/auth/methods" -o /dev/null
 CSRF=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$QUERY_DIR/cookies")
 curl -fsS -b "$QUERY_DIR/cookies" -c "$QUERY_DIR/cookies" -H "X-XSRF-TOKEN: $CSRF" \
   -H 'Content-Type: application/json' --data-binary @"$LOGIN_JSON" "$BASE/api/v1/auth/local/login" -o /dev/null
-curl -fsS -b "$QUERY_DIR/cookies" "$BASE/actuator/metrics/skillhub.business.logs.enqueued"
+curl -fsS -b "$QUERY_DIR/cookies" "$BASE/actuator/metrics/dshhub.business.logs.enqueued"
 curl -fsS -b "$QUERY_DIR/cookies" "$BASE/actuator/prometheus"
 rm -rf "$QUERY_DIR"
 ```
@@ -262,18 +262,18 @@ Graceful shutdown stops new admission, gives SDK drain a `shutdown-timeout` wait
 
 OTel 1.31 treats all HTTP 2xx responses as full success and does not expose `partial_success` rejected counts. `exported` means SDK/receiver ACK, NOT downstream storage confirmation. Do not replay whole partially accepted batches. Partial rejection diagnostics and durable retries belong at the receiver; this change does not upgrade the BOM. / 1.31 不读取部分拒收数量；成功指标不代表最终落库，不整批重发部分接收的数据。
 
-Micrometer names on the existing protected Actuator metrics surface (Prometheus renders dots as underscores and appends `_total` for counters, e.g. `skillhub_business_logs_enqueued_total`):
+Micrometer names on the existing protected Actuator metrics surface (Prometheus renders dots as underscores and appends `_total` for counters, e.g. `dshhub_business_logs_enqueued_total`):
 
 | Metric | Unit / 含义 |
 | --- | --- |
-| `skillhub.business.logs.enqueued` | Records admitted / 已接纳记录 |
-| `skillhub.business.logs.dropped{reason=queue_full}` | Records refused because outstanding budget is full / 满队列丢弃 |
-| `skillhub.business.logs.dropped{reason=shutdown}` | New records refused during closing / 退出时拒绝新记录 |
-| `skillhub.business.logs.errors` | Adapter mapping/admission/lifecycle exceptions and contained exporter dispatcher exceptions, swallowed / 适配器及已隔离的导出回调异常（不传播） |
-| `skillhub.business.logs.export.failures` | Batches whose SDK export fails/throws, exceeds the export budget, or is still outstanding at close / 最终失败、超时或关闭时仍未结束的批次 |
-| `skillhub.business.logs.exported` | Records in SDK-successful batches; may include receiver partial rejections / SDK 成功记录，含部分拒收盲区 |
+| `dshhub.business.logs.enqueued` | Records admitted / 已接纳记录 |
+| `dshhub.business.logs.dropped{reason=queue_full}` | Records refused because outstanding budget is full / 满队列丢弃 |
+| `dshhub.business.logs.dropped{reason=shutdown}` | New records refused during closing / 退出时拒绝新记录 |
+| `dshhub.business.logs.errors` | Adapter mapping/admission/lifecycle exceptions and contained exporter dispatcher exceptions, swallowed / 适配器及已隔离的导出回调异常（不传播） |
+| `dshhub.business.logs.export.failures` | Batches whose SDK export fails/throws, exceeds the export budget, or is still outstanding at close / 最终失败、超时或关闭时仍未结束的批次 |
+| `dshhub.business.logs.exported` | Records in SDK-successful batches; may include receiver partial rejections / SDK 成功记录，含部分拒收盲区 |
 
-No per-user/skill/namespace metric tags. Adapter diagnostics are fixed text, at most once per minute per pipeline, without exception messages, headers or event payloads: `Business Logs telemetry failed; inspect skillhub.business.logs metrics and receiver health`. Raw SDK diagnostics can echo receiver error bodies or transport exception text containing credentials; throttling or ERROR level alone is NOT safe. Shipped `logback-spring.xml` therefore installs `BusinessLogsDiagnosticsFilter`, which drops `io.opentelemetry.*` / `okhttp3.*` events (including those routed from JUL by Spring Boot) only on the business exporter's own network threads, and sets `io.opentelemetry.sdk.logs` (used only by this pipeline) to OFF. Shared exporter loggers keep their normal levels, so existing Trace export diagnostics such as `Failed to export spans ... 401` are unchanged whether business Logs are on or off. Custom logging configurations must retain the filter and the `sdk.logs` OFF rule. / 指标无高基数标签；适配器每分钟最多一次固定文字。原始 SDK 诊断可能回显凭证，ERROR 级别也不安全；默认配置只在业务 exporter 自己的网络线程上丢弃 OTel/OkHttp 诊断（含 JUL 桥接），并关闭仅本管道使用的 sdk.logs。共享 exporter 记录器级别不变，Trace 导出错误提示无论业务 Logs 开关均保持原样。自定义日志配置需保留该过滤器和 sdk.logs 规则。
+No per-user/skill/namespace metric tags. Adapter diagnostics are fixed text, at most once per minute per pipeline, without exception messages, headers or event payloads: `Business Logs telemetry failed; inspect dshhub.business.logs metrics and receiver health`. Raw SDK diagnostics can echo receiver error bodies or transport exception text containing credentials; throttling or ERROR level alone is NOT safe. Shipped `logback-spring.xml` therefore installs `BusinessLogsDiagnosticsFilter`, which drops `io.opentelemetry.*` / `okhttp3.*` events (including those routed from JUL by Spring Boot) only on the business exporter's own network threads, and sets `io.opentelemetry.sdk.logs` (used only by this pipeline) to OFF. Shared exporter loggers keep their normal levels, so existing Trace export diagnostics such as `Failed to export spans ... 401` are unchanged whether business Logs are on or off. Custom logging configurations must retain the filter and the `sdk.logs` OFF rule. / 指标无高基数标签；适配器每分钟最多一次固定文字。原始 SDK 诊断可能回显凭证，ERROR 级别也不安全；默认配置只在业务 exporter 自己的网络线程上丢弃 OTel/OkHttp 诊断（含 JUL 桥接），并关闭仅本管道使用的 sdk.logs。共享 exporter 记录器级别不变，Trace 导出错误提示无论业务 Logs 开关均保持原样。自定义日志配置需保留该过滤器和 sdk.logs 规则。
 
 Log filtering alone does not contain OTel 1.31's uncaught asynchronous callback failures (for example, an HTTP 401 with a malformed chunked body). The production business exporter is constructed in a private ThreadGroup: only its `okhttp-dispatch-*` threads' uncaught exceptions are discarded without rendering or forwarding the throwable. This increments `errors` and retains the same fixed warning; the existing completion deadline separately counts one failed batch and recovers permits. The JVM default handler is never changed. Other threads, including same-named threads outside that group and shared OkHttp housekeeping threads, delegate to their normal parent/default handler unchanged. Pipeline shutdown cancels its dispatcher executor; containment stays attached until its last callback exits, then no owned dispatcher remains. An inert group can outlive the pipeline for shared OkHttp housekeeping, but delegates those exceptions and only weakly references metrics. / 仅过滤日志不足以阻止 1.31 异步回调异常直写 stderr。业务 exporter 在私有线程组内构建，只隔离该组导出 dispatcher 的未捕获异常，计 errors 并保留固定告警；预算到期另计一批失败并恢复许可。不改 JVM 默认 handler，其它线程仍按原处理链执行。关闭时取消导出线程，隔离保留至回调退出；共享 housekeeping 可保留空闲边界组，但不受抑制且不强引用指标。
 

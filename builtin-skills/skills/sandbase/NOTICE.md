@@ -8,12 +8,12 @@
 - Original Skill version: `0.1.17`
 - License: Apache-2.0; see `LICENSE.txt`
 
-## SkillHub modifications
+## DSHHub modifications
 
-SkillHub package version: `0.1.17`.
+DSHHub package version: `0.1.17`.
 
 - Preserved the upstream `SKILL.md` instructions from the fixed revision.
-- Added only the `license: Apache-2.0` frontmatter field required by SkillHub's deterministic
+- Added only the `license: Apache-2.0` frontmatter field required by DSHHub's deterministic
   built-in package validator; no workflow instructions were changed.
 
 SandBase and its contributors do not endorse this modified distribution.

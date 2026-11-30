@@ -1,7 +1,7 @@
 # Vendored web fonts
 
 The font files in this directory are vendored from Fontsource packages and
-served by SkillHub to avoid a runtime dependency on Google Fonts.
+served by DSHHub to avoid a runtime dependency on Google Fonts.
 
 | Font | Source package | Version | License | Copyright |
 | --- | --- | --- | --- | --- |

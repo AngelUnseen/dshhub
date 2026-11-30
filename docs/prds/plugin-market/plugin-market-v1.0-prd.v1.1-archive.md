@@ -10,7 +10,7 @@
 
 ## 1. 背景与目标
 
-本站目前只托管一类资产：SkillHub 技能（`SKILL.md` 包），通过 CLI / `skillhub-dsh` 连接插件安装到 Agent 的技能根目录。DSH 自身还有另一套扩展机制——**DSH 插件**（npm 包，带 `dsh.bundle` 声明，通过 `dsh plugin --profile <p> add` 安装）。二者形态、安装入口、可获得的能力完全不同。
+本站目前只托管一类资产：DSHHub 技能（`SKILL.md` 包），通过 CLI / `dshhub-dsh` 连接插件安装到 Agent 的技能根目录。DSH 自身还有另一套扩展机制——**DSH 插件**（npm 包，带 `dsh.bundle` 声明，通过 `dsh plugin --profile <p> add` 安装）。二者形态、安装入口、可获得的能力完全不同。
 
 DSH 官方已定义**插件市场索引协议**（`format: 1` 的 JSON 索引），用户在 DSH「插件 → 实验性插件 → 自定义插件索引」中打开开关后，可在「发现」页添加索引源 URL，即可浏览并安装索引中列出的插件。本站要做的正是**成为这样一个索引源**，并承接组织内部的插件提交与治理。
 
@@ -26,7 +26,7 @@ DSH 官方已定义**插件市场索引协议**（`format: 1` 的 JSON 索引）
 ### 1.2 非目标（本期不做）
 
 - DSH 内的商店插件（在 DSH 界面里直接浏览本站目录）——需要新发布一个 dsh 插件，独立立项。
-- CLI 插件子命令（`skillhub plugin install/list`）。
+- CLI 插件子命令（`dshhub plugin install/list`）。
 - 外部热度指标采集（`github_stars`、`npm_weekly_downloads`）。
 - 私服分发量接入（私服实现未定）。
 - 插件评分、评论、场景包（Scene Packs）、插件与技能互推。
@@ -40,7 +40,7 @@ DSH 官方已定义**插件市场索引协议**（`format: 1` 的 JSON 索引）
 | 术语 | 定义 | 易混点 |
 |---|---|---|
 | **DSH 插件** | 以 npm 包形态分发、声明 `dsh.bundle`、由 `dsh plugin add` 安装的扩展 | 不是技能，不含 `SKILL.md` 入口约定 |
-| **SkillHub 技能** | `SKILL.md` 技能包，通过 CLI 装入 `.dsh/skills` 等技能根 | 与插件是两套资产，互不复用表 |
+| **DSHHub 技能** | `SKILL.md` 技能包，通过 CLI 装入 `.dsh/skills` 等技能根 | 与插件是两套资产，互不复用表 |
 | **插件市场** | 本站 `/plugins` 门户页 | 与 `/search`（技能市场）并列 |
 | **索引源** | 索引文件的 URL，由用户加入 DSH「发现 → 添加索引源」，属于当前 profile | 不是 npm registry 地址 |
 | **索引文件** | 符合官方 `format: 1` 的 JSON，本文固定路径 `/dsh/index.json` | 全站只有一份，不按分类拆分 |
@@ -53,7 +53,7 @@ DSH 官方已定义**插件市场索引协议**（`format: 1` 的 JSON 索引）
 | **扫描指纹** | 报告里的 `ackFingerprint`，内容一变就变 | 本站只用于漂移对比，不生成 `trust-ack.json` |
 | **商店插件** | 在 DSH 内复现插件市场界面的插件（非本期） | 市场页只做索引源与列表，不依赖它 |
 
-> 术语沿用 `../../../CONTEXT.md`：不得把"SkillHub 技能"统称为"DSH 插件"，不得用"接入 DSH"同时指代插件托管与技能消费。
+> 术语沿用 `../../../CONTEXT.md`：不得把"DSHHub 技能"统称为"DSH 插件"，不得用"接入 DSH"同时指代插件托管与技能消费。
 
 ---
 
@@ -142,7 +142,7 @@ DSH 官方已定义**插件市场索引协议**（`format: 1` 的 JSON 索引）
 - 提示：索引源属于当前 profile；`http:` 索引可被网络路径上的他人篡改，生产必须用 `https:`
 - 状态：加载中骨架 / 加载失败显示"索引暂不可用"并保留地址可复制 / 索引为空时显示"暂无已上架插件"
 
-> 地址一律由后端按 `SKILLHUB_PUBLIC_BASE_URL` + `SKILLHUB_WEB_BASE_PATH` 生成，前端不硬编码；子路径部署时不得丢前缀。
+> 地址一律由后端按 `DSHHUB_PUBLIC_BASE_URL` + `DSHHUB_WEB_BASE_PATH` 生成，前端不硬编码；子路径部署时不得丢前缀。
 
 ### 4.2 模块二：插件市场展示内容
 
@@ -336,7 +336,7 @@ POST /scan-plugin-upload      multipart: package=<规范化 tarball>, name, vers
 → 4xx/5xx  { error }          # 解包失败、超限、超时、扫描器异常
 ```
 
-理由：`../../../scanner` 已有并发闸（`SKILLHUB_SCANNER_MAX_CONCURRENT_SCANS`）、硬超时、upload 模式与内网 only 部署，全部可复用，不必为插件再起一个服务。若后续需要独立扩缩容，仅拆部署，不改后端适配器接口。
+理由：`../../../scanner` 已有并发闸（`DSHHUB_SCANNER_MAX_CONCURRENT_SCANS`）、硬超时、upload 模式与内网 only 部署，全部可复用，不必为插件再起一个服务。若后续需要独立扩缩容，仅拆部署，不改后端适配器接口。
 
 **不在生产站点容器内运行扫描**（JVM 镜像不带 Node，也不该带）。扫描器容器约束：
 
@@ -430,7 +430,7 @@ POST /scan-plugin-upload      multipart: package=<规范化 tarball>, name, vers
 | 编码 | UTF-8 JSON | 官方要求 |
 | 大小 | ≤ 128 MiB（本期实际远小于） | 官方默认上限 |
 | 缓存 | `Cache-Control: public, max-age=60` + `ETag` | 降低反复拉取 |
-| 子路径部署 | 完整包含 `SKILLHUB_WEB_BASE_PATH` | 否则图标与详情链接全错 |
+| 子路径部署 | 完整包含 `DSHHUB_WEB_BASE_PATH` | 否则图标与详情链接全错 |
 
 部署需新增一条直连后端的路由前缀 `^~ /dsh/`（`index.json`、`icons/`、`install/`），不得被 SPA 的 `index.html` fallback 吞掉。
 
@@ -708,10 +708,10 @@ id 用 ASCII 是为了 JSON 可读性与后续排序键扩展；页面展示走 
 
 | 层 | 位置 | 内容 |
 |---|---|---|
-| domain | `skillhub-domain`：`domain/plugin` | `Plugin`、`PluginVersion`、`PluginCategory` 枚举、仓储接口、`PluginIndexAssembler`（纯业务拼装）、`PluginPackageInspector`（package.json 解析与校验）、`PluginScanVerdict` 枚举与裁决规则（纯函数，不做 IO） |
-| 应用服务 | `skillhub-app`：`application/plugin` | `PluginSubmissionService`（四来源编排，扫描在代发之前）、`PluginIndexService`（重建与原子替换）、`PluginQueryService`、`PluginScanService`（裁决 → 放行/重扫编排）、`PluginScanBackfillTask`（升级后批量重扫） |
-| 控制器 | `skillhub-app`：`controller/plugin` | `PluginController`、`PluginIndexController`（`/dsh/**`，`text/markdown` / `application/json`）、`PluginSubmissionController`、`PluginSecurityScanController`（摘要/完整报告/重扫/放行） |
-| 适配器 | `skillhub-infra`：`plugin` | `NpmRegistryPublishAdapter`（接口 + HTTP 实现，配置 `registry`+`token`）、`GitSourceResolver`（https + 只读 token）、`PluginIconStore`（复用 `skillhub-storage`）、`PluginTrustScanAdapter`（调 scanner `/scan-plugin-upload`，超时/重试/降级语义封在适配器内，不泄漏到应用层） |
+| domain | `dshhub-domain`：`domain/plugin` | `Plugin`、`PluginVersion`、`PluginCategory` 枚举、仓储接口、`PluginIndexAssembler`（纯业务拼装）、`PluginPackageInspector`（package.json 解析与校验）、`PluginScanVerdict` 枚举与裁决规则（纯函数，不做 IO） |
+| 应用服务 | `dshhub-app`：`application/plugin` | `PluginSubmissionService`（四来源编排，扫描在代发之前）、`PluginIndexService`（重建与原子替换）、`PluginQueryService`、`PluginScanService`（裁决 → 放行/重扫编排）、`PluginScanBackfillTask`（升级后批量重扫） |
+| 控制器 | `dshhub-app`：`controller/plugin` | `PluginController`、`PluginIndexController`（`/dsh/**`，`text/markdown` / `application/json`）、`PluginSubmissionController`、`PluginSecurityScanController`（摘要/完整报告/重扫/放行） |
+| 适配器 | `dshhub-infra`：`plugin` | `NpmRegistryPublishAdapter`（接口 + HTTP 实现，配置 `registry`+`token`）、`GitSourceResolver`（https + 只读 token）、`PluginIconStore`（复用 `dshhub-storage`）、`PluginTrustScanAdapter`（调 scanner `/scan-plugin-upload`，超时/重试/降级语义封在适配器内，不泄漏到应用层） |
 | 扫描服务 | `../../../scanner` | 新增 `POST /scan-plugin-upload`（解包 → spawn Node CLI → 透传 `AuditResponse`）；镜像加 Node 22 + 精确锁定的 `dsh-trust-check`，org 内自带镜像源与校验和 |
 | 搜索 | 复用 PG 全文检索 | `plugin.search_vector` 生成列 + GIN，不改搜索 SPI |
 

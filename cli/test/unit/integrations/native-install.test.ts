@@ -10,7 +10,7 @@ import { OperationStore, operationRequestDigest } from '../../../src/integration
 import type { NativeInstallExecution } from '../../../src/integrations/native-contract'
 
 async function fixture(downloadFailure = false) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-native-execution-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-native-execution-')))
   const content = '# Native fixture'
   const examples = '{invalid but preserved versioned examples}'
   const fingerprint = 'sha256:' + createHash('sha256')

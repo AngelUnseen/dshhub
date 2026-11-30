@@ -4,7 +4,7 @@
 
 **Goal:** 扩展认证体系（本地密码登录 + 多账号合并）、完善治理（技能隐藏/撤回 + 审计日志查询）、提升可观测性（Prometheus）、优化性能（索引 + 预签名 URL + 前端代码分割）、加固安全、实现 Docker 一键启动和 K8s 部署，建立开源项目基础设施。
 
-**Architecture:** 后端沿用 Spring Boot 3.x 分层架构（skillhub-auth / skillhub-domain / skillhub-app / skillhub-infra / skillhub-storage / skillhub-search），前端沿用 React 19 + TanStack Router + TanStack Query。新增本地认证独立于 OAuth 体系，通过 `local_credential` 表存在性判断认证来源。4 个 Chunk 渐进交付。
+**Architecture:** 后端沿用 Spring Boot 3.x 分层架构（dshhub-auth / dshhub-domain / dshhub-app / dshhub-infra / dshhub-storage / dshhub-search），前端沿用 React 19 + TanStack Router + TanStack Query。新增本地认证独立于 OAuth 体系，通过 `local_credential` 表存在性判断认证来源。4 个 Chunk 渐进交付。
 
 **身份主键约束：** 用户身份主键全链路统一使用 `string`。本计划里所有 `userId`、`primaryUserId`、`secondaryUserId`、`hiddenBy`、`yankedBy`、`actorUserId` 等用户标识字段均按字符串实现；历史 `Long` / `BIGINT` 描述不再有效。
 
@@ -19,36 +19,36 @@
 ### Chunk 1: 本地认证 + 多账号合并
 
 **New files (backend):**
-- `server/skillhub-app/src/main/resources/db/migration/V4__phase4_auth_governance.sql` — Flyway 迁移
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/LocalCredential.java` — 本地凭证实体
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/LocalCredentialRepository.java` — 凭证仓储接口
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/PasswordPolicyValidator.java` — 密码策略校验
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/LocalAuthService.java` — 本地认证服务
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/merge/AccountMergeRequest.java` — 合并请求实体
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/merge/AccountMergeRequestRepository.java` — 合并仓储接口
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/merge/AccountMergeService.java` — 合并服务
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/LocalAuthController.java` — 本地认证 Controller
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/AccountMergeController.java` — 合并 Controller
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/LocalRegisterRequest.java` — 注册请求 DTO
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/LocalLoginRequest.java` — 登录请求 DTO
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ChangePasswordRequest.java` — 修改密码 DTO
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MergeInitiateRequest.java` — 发起合并 DTO
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MergeVerifyRequest.java` — 验证合并 DTO
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/config/SeedDataRunner.java` — 种子数据初始化
-- `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/LocalCredentialJpaRepository.java` — JPA 实现
-- `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/AccountMergeRequestJpaRepository.java` — JPA 实现
+- `server/dshhub-app/src/main/resources/db/migration/V4__phase4_auth_governance.sql` — Flyway 迁移
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/LocalCredential.java` — 本地凭证实体
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/LocalCredentialRepository.java` — 凭证仓储接口
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/PasswordPolicyValidator.java` — 密码策略校验
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/LocalAuthService.java` — 本地认证服务
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/merge/AccountMergeRequest.java` — 合并请求实体
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/merge/AccountMergeRequestRepository.java` — 合并仓储接口
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/merge/AccountMergeService.java` — 合并服务
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/LocalAuthController.java` — 本地认证 Controller
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/AccountMergeController.java` — 合并 Controller
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/LocalRegisterRequest.java` — 注册请求 DTO
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/LocalLoginRequest.java` — 登录请求 DTO
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ChangePasswordRequest.java` — 修改密码 DTO
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MergeInitiateRequest.java` — 发起合并 DTO
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MergeVerifyRequest.java` — 验证合并 DTO
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/config/SeedDataRunner.java` — 种子数据初始化
+- `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/LocalCredentialJpaRepository.java` — JPA 实现
+- `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/AccountMergeRequestJpaRepository.java` — JPA 实现
 
 **New files (backend tests):**
-- `server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/local/PasswordPolicyValidatorTest.java`
-- `server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/local/LocalAuthServiceTest.java`
-- `server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/merge/AccountMergeServiceTest.java`
-- `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/LocalAuthControllerTest.java`
-- `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/AccountMergeControllerTest.java`
+- `server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/local/PasswordPolicyValidatorTest.java`
+- `server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/local/LocalAuthServiceTest.java`
+- `server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/merge/AccountMergeServiceTest.java`
+- `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/LocalAuthControllerTest.java`
+- `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/AccountMergeControllerTest.java`
 
 **Modified files (backend):**
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/config/SecurityConfig.java` — 添加本地认证端点 permitAll + BCrypt Bean
-- `server/skillhub-app/src/main/resources/messages.properties` — 新增 i18n 消息
-- `server/skillhub-app/src/main/resources/messages_zh.properties` — 新增中文消息
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/config/SecurityConfig.java` — 添加本地认证端点 permitAll + BCrypt Bean
+- `server/dshhub-app/src/main/resources/messages.properties` — 新增 i18n 消息
+- `server/dshhub-app/src/main/resources/messages_zh.properties` — 新增中文消息
 
 **New files (frontend):**
 - `web/src/pages/register.tsx` — 注册页
@@ -64,25 +64,25 @@
 ### Chunk 2: 技能治理 + 审计日志 + 可观测性
 
 **New files (backend):**
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceService.java` — 治理服务
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLog.java` — 审计日志实体（如不存在）
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLogRepository.java` — 审计日志仓储
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLogQueryService.java` — 审计日志查询
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/admin/AdminSkillController.java` — 技能治理 Controller
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/admin/AuditLogController.java` — 审计日志 Controller
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/config/MetricsConfig.java` — Prometheus 指标配置
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillGovernanceService.java` — 治理服务
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLog.java` — 审计日志实体（如不存在）
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLogRepository.java` — 审计日志仓储
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLogQueryService.java` — 审计日志查询
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/admin/AdminSkillController.java` — 技能治理 Controller
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/admin/AuditLogController.java` — 审计日志 Controller
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/config/MetricsConfig.java` — Prometheus 指标配置
 
 **New files (backend tests):**
-- `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceServiceTest.java`
-- `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/audit/AuditLogQueryServiceTest.java`
-- `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/admin/AdminSkillControllerTest.java`
-- `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/admin/AuditLogControllerTest.java`
+- `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillGovernanceServiceTest.java`
+- `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/audit/AuditLogQueryServiceTest.java`
+- `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/admin/AdminSkillControllerTest.java`
+- `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/admin/AuditLogControllerTest.java`
 
 **Modified files (backend):**
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/Skill.java` — 添加 hidden/hiddenAt/hiddenBy 字段
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersion.java` — 添加 yankedAt/yankedBy/yankReason 字段
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersionStatus.java` — 添加 YANKED 枚举值
-- `server/skillhub-app/src/main/resources/application.yml` — Actuator + Prometheus 配置
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/Skill.java` — 添加 hidden/hiddenAt/hiddenBy 字段
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersion.java` — 添加 yankedAt/yankedBy/yankReason 字段
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersionStatus.java` — 添加 YANKED 枚举值
+- `server/dshhub-app/src/main/resources/application.yml` — Actuator + Prometheus 配置
 
 **New files (frontend):**
 - `web/src/pages/admin/audit-logs.tsx` — 审计日志页
@@ -92,15 +92,15 @@
 ### Chunk 3: 性能优化 + 安全加固
 
 **Modified files (backend):**
-- `server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/ObjectStorageService.java` — 添加 generatePresignedUrl 方法
-- `server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/S3StorageService.java` — 实现预签名 URL
-- `server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/LocalFileStorageService.java` — 返回 null（降级）
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillController.java` — 下载 302 重定向
-- `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/config/SecurityConfig.java` — 安全响应头
-- `server/skillhub-app/src/main/resources/application.yml` — Session Cookie 安全配置
+- `server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/ObjectStorageService.java` — 添加 generatePresignedUrl 方法
+- `server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/S3StorageService.java` — 实现预签名 URL
+- `server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/LocalFileStorageService.java` — 返回 null（降级）
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillController.java` — 下载 302 重定向
+- `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/config/SecurityConfig.java` — 安全响应头
+- `server/dshhub-app/src/main/resources/application.yml` — Session Cookie 安全配置
 
 **New files (backend tests):**
-- `server/skillhub-storage/src/test/java/com/iflytek/skillhub/storage/S3StorageServicePresignedUrlTest.java`
+- `server/dshhub-storage/src/test/java/com/iflytek/dshhub/storage/S3StorageServicePresignedUrlTest.java`
 
 **Modified files (frontend):**
 - `web/src/app/router.tsx` — lazy routes 改造
@@ -135,7 +135,7 @@
 ### Task 1.1: Flyway 迁移 — local_credential + account_merge_request
 
 **Files:**
-- Create: `server/skillhub-app/src/main/resources/db/migration/V4__phase4_auth_governance.sql`
+- Create: `server/dshhub-app/src/main/resources/db/migration/V4__phase4_auth_governance.sql`
 
 - [ ] **Step 1: 编写迁移脚本**
 
@@ -174,26 +174,26 @@ CREATE INDEX idx_merge_token_pending ON account_merge_request(verification_token
 
 - [ ] **Step 2: 验证迁移**
 
-Run: `cd server && mvn flyway:migrate -pl skillhub-app`
+Run: `cd server && mvn flyway:migrate -pl dshhub-app`
 Expected: 迁移成功，V4 脚本执行无错误
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/resources/db/migration/V4__phase4_auth_governance.sql
+git add server/dshhub-app/src/main/resources/db/migration/V4__phase4_auth_governance.sql
 git commit -m "feat(db): add V4 migration for local_credential and account_merge_request"
 ```
 
 ### Task 1.2: PasswordPolicyValidator — 密码策略校验
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/PasswordPolicyValidator.java`
-- Test: `server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/local/PasswordPolicyValidatorTest.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/PasswordPolicyValidator.java`
+- Test: `server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/local/PasswordPolicyValidatorTest.java`
 
 - [ ] **Step 1: 编写失败测试**
 
 ```java
-package com.iflytek.skillhub.auth.local;
+package com.iflytek.dshhub.auth.local;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -238,13 +238,13 @@ class PasswordPolicyValidatorTest {
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && mvn test -pl skillhub-auth -Dtest=PasswordPolicyValidatorTest -Dsurefire.failIfNoSpecifiedTests=false`
+Run: `cd server && mvn test -pl dshhub-auth -Dtest=PasswordPolicyValidatorTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL — 类不存在
 
 - [ ] **Step 3: 实现 PasswordPolicyValidator**
 
 ```java
-package com.iflytek.skillhub.auth.local;
+package com.iflytek.dshhub.auth.local;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -279,28 +279,28 @@ public class PasswordPolicyValidator {
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd server && mvn test -pl skillhub-auth -Dtest=PasswordPolicyValidatorTest`
+Run: `cd server && mvn test -pl dshhub-auth -Dtest=PasswordPolicyValidatorTest`
 Expected: ALL PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/PasswordPolicyValidator.java \
-       server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/local/PasswordPolicyValidatorTest.java
+git add server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/PasswordPolicyValidator.java \
+       server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/local/PasswordPolicyValidatorTest.java
 git commit -m "feat(auth): add PasswordPolicyValidator with TDD"
 ```
 
 ### Task 1.3: LocalCredential 实体 + Repository
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/LocalCredential.java`
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/LocalCredentialRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/LocalCredentialJpaRepository.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/LocalCredential.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/LocalCredentialRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/LocalCredentialJpaRepository.java`
 
 - [ ] **Step 1: 创建 LocalCredential 实体**
 
 ```java
-package com.iflytek.skillhub.auth.local;
+package com.iflytek.dshhub.auth.local;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -386,7 +386,7 @@ public class LocalCredential {
 - [ ] **Step 2: 创建 Repository 接口**
 
 ```java
-package com.iflytek.skillhub.auth.local;
+package com.iflytek.dshhub.auth.local;
 
 import java.util.Optional;
 
@@ -401,10 +401,10 @@ public interface LocalCredentialRepository {
 - [ ] **Step 3: 创建 JPA 实现**
 
 ```java
-package com.iflytek.skillhub.infra.jpa;
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.auth.local.LocalCredential;
-import com.iflytek.skillhub.auth.local.LocalCredentialRepository;
+import com.iflytek.dshhub.auth.local.LocalCredential;
+import com.iflytek.dshhub.auth.local.LocalCredentialRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.Optional;
@@ -419,31 +419,31 @@ public interface LocalCredentialJpaRepository extends JpaRepository<LocalCredent
 
 - [ ] **Step 4: 编译验证**
 
-Run: `cd server && mvn compile -pl skillhub-auth,skillhub-infra`
+Run: `cd server && mvn compile -pl dshhub-auth,dshhub-infra`
 Expected: BUILD SUCCESS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/LocalCredential.java \
-       server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/LocalCredentialRepository.java \
-       server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/LocalCredentialJpaRepository.java
+git add server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/LocalCredential.java \
+       server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/LocalCredentialRepository.java \
+       server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/LocalCredentialJpaRepository.java
 git commit -m "feat(auth): add LocalCredential entity and repository"
 ```
 
 ### Task 1.4: LocalAuthService — 注册/登录/改密
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/LocalAuthService.java`
-- Test: `server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/local/LocalAuthServiceTest.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/LocalAuthService.java`
+- Test: `server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/local/LocalAuthServiceTest.java`
 
 - [ ] **Step 1: 编写注册测试**
 
 ```java
-package com.iflytek.skillhub.auth.local;
+package com.iflytek.dshhub.auth.local;
 
-import com.iflytek.skillhub.domain.user.UserAccount;
-import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import com.iflytek.dshhub.domain.user.UserAccount;
+import com.iflytek.dshhub.domain.user.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -498,17 +498,17 @@ class LocalAuthServiceTest {
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && mvn test -pl skillhub-auth -Dtest=LocalAuthServiceTest`
+Run: `cd server && mvn test -pl dshhub-auth -Dtest=LocalAuthServiceTest`
 Expected: FAIL — LocalAuthService 不存在
 
 - [ ] **Step 3: 实现 LocalAuthService**
 
 ```java
-package com.iflytek.skillhub.auth.local;
+package com.iflytek.dshhub.auth.local;
 
-import com.iflytek.skillhub.domain.user.UserAccount;
-import com.iflytek.skillhub.domain.user.UserAccountRepository;
-import com.iflytek.skillhub.domain.user.UserStatus;
+import com.iflytek.dshhub.domain.user.UserAccount;
+import com.iflytek.dshhub.domain.user.UserAccountRepository;
+import com.iflytek.dshhub.domain.user.UserStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
@@ -636,28 +636,28 @@ void login_lockedAccount_throws() {
 
 - [ ] **Step 5: 运行全部测试**
 
-Run: `cd server && mvn test -pl skillhub-auth -Dtest=LocalAuthServiceTest`
+Run: `cd server && mvn test -pl dshhub-auth -Dtest=LocalAuthServiceTest`
 Expected: ALL PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/local/LocalAuthService.java \
-       server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/local/LocalAuthServiceTest.java
+git add server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/local/LocalAuthService.java \
+       server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/local/LocalAuthServiceTest.java
 git commit -m "feat(auth): add LocalAuthService with register/login/changePassword"
 ```
 
 ### Task 1.5: DTO 类 — 请求/响应对象
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/LocalRegisterRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/LocalLoginRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ChangePasswordRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/LocalRegisterRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/LocalLoginRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ChangePasswordRequest.java`
 
 - [ ] **Step 1: 创建 LocalRegisterRequest**
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -678,7 +678,7 @@ public record LocalRegisterRequest(
 - [ ] **Step 2: 创建 LocalLoginRequest**
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
@@ -691,7 +691,7 @@ public record LocalLoginRequest(
 - [ ] **Step 3: 创建 ChangePasswordRequest**
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -704,34 +704,34 @@ public record ChangePasswordRequest(
 
 - [ ] **Step 4: 编译验证**
 
-Run: `cd server && mvn compile -pl skillhub-app`
+Run: `cd server && mvn compile -pl dshhub-app`
 Expected: BUILD SUCCESS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/LocalRegisterRequest.java \
-       server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/LocalLoginRequest.java \
-       server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ChangePasswordRequest.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/LocalRegisterRequest.java \
+       server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/LocalLoginRequest.java \
+       server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ChangePasswordRequest.java
 git commit -m "feat(auth): add local auth request DTOs"
 ```
 
 ### Task 1.6: LocalAuthController — 本地认证端点
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/LocalAuthController.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/LocalAuthControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/LocalAuthController.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/LocalAuthControllerTest.java`
 
 - [ ] **Step 1: 编写 Controller 测试**
 
 ```java
-package com.iflytek.skillhub.controller;
+package com.iflytek.dshhub.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.iflytek.skillhub.auth.local.LocalAuthService;
-import com.iflytek.skillhub.domain.user.UserAccount;
-import com.iflytek.skillhub.dto.LocalRegisterRequest;
-import com.iflytek.skillhub.dto.LocalLoginRequest;
+import com.iflytek.dshhub.auth.local.LocalAuthService;
+import com.iflytek.dshhub.domain.user.UserAccount;
+import com.iflytek.dshhub.dto.LocalRegisterRequest;
+import com.iflytek.dshhub.dto.LocalLoginRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -800,19 +800,19 @@ class LocalAuthControllerTest {
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=LocalAuthControllerTest -Dsurefire.failIfNoSpecifiedTests=false`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=LocalAuthControllerTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL — LocalAuthController 不存在
 
 - [ ] **Step 3: 实现 LocalAuthController**
 
 ```java
-package com.iflytek.skillhub.controller;
+package com.iflytek.dshhub.controller;
 
-import com.iflytek.skillhub.auth.local.LocalAuthService;
-import com.iflytek.skillhub.dto.ChangePasswordRequest;
-import com.iflytek.skillhub.dto.LocalLoginRequest;
-import com.iflytek.skillhub.dto.LocalRegisterRequest;
-import com.iflytek.skillhub.domain.user.UserAccount;
+import com.iflytek.dshhub.auth.local.LocalAuthService;
+import com.iflytek.dshhub.dto.ChangePasswordRequest;
+import com.iflytek.dshhub.dto.LocalLoginRequest;
+import com.iflytek.dshhub.dto.LocalRegisterRequest;
+import com.iflytek.dshhub.domain.user.UserAccount;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -884,7 +884,7 @@ public class LocalAuthController {
 
 - [ ] **Step 4: 修改 SecurityConfig — 添加本地认证端点 permitAll + BCrypt Bean**
 
-在 `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/config/SecurityConfig.java` 中：
+在 `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/config/SecurityConfig.java` 中：
 
 1. 添加 import：
 ```java
@@ -915,29 +915,29 @@ public PasswordEncoder passwordEncoder() {
 
 - [ ] **Step 5: 运行测试**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=LocalAuthControllerTest`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=LocalAuthControllerTest`
 Expected: ALL PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/LocalAuthController.java \
-       server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/LocalAuthControllerTest.java \
-       server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/config/SecurityConfig.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/LocalAuthController.java \
+       server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/LocalAuthControllerTest.java \
+       server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/config/SecurityConfig.java
 git commit -m "feat(auth): add LocalAuthController + SecurityConfig local auth endpoints"
 ```
 
 ### Task 1.7: AccountMergeRequest 实体 + Repository
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/merge/AccountMergeRequest.java`
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/merge/AccountMergeRequestRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/AccountMergeRequestJpaRepository.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/merge/AccountMergeRequest.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/merge/AccountMergeRequestRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/AccountMergeRequestJpaRepository.java`
 
 - [ ] **Step 1: 创建 AccountMergeRequest 实体**
 
 ```java
-package com.iflytek.skillhub.auth.merge;
+package com.iflytek.dshhub.auth.merge;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1020,7 +1020,7 @@ public class AccountMergeRequest {
 - [ ] **Step 2: 创建 Repository 接口**
 
 ```java
-package com.iflytek.skillhub.auth.merge;
+package com.iflytek.dshhub.auth.merge;
 
 import java.util.List;
 import java.util.Optional;
@@ -1036,10 +1036,10 @@ public interface AccountMergeRequestRepository {
 - [ ] **Step 3: 创建 JPA 实现**
 
 ```java
-package com.iflytek.skillhub.infra.jpa;
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.auth.merge.AccountMergeRequest;
-import com.iflytek.skillhub.auth.merge.AccountMergeRequestRepository;
+import com.iflytek.dshhub.auth.merge.AccountMergeRequest;
+import com.iflytek.dshhub.auth.merge.AccountMergeRequestRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.util.List;
@@ -1055,32 +1055,32 @@ public interface AccountMergeRequestJpaRepository
 
 - [ ] **Step 4: 编译验证**
 
-Run: `cd server && mvn compile -pl skillhub-auth,skillhub-infra`
+Run: `cd server && mvn compile -pl dshhub-auth,dshhub-infra`
 Expected: BUILD SUCCESS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/merge/AccountMergeRequest.java \
-       server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/merge/AccountMergeRequestRepository.java \
-       server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/AccountMergeRequestJpaRepository.java
+git add server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/merge/AccountMergeRequest.java \
+       server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/merge/AccountMergeRequestRepository.java \
+       server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/AccountMergeRequestJpaRepository.java
 git commit -m "feat(auth): add AccountMergeRequest entity and repository"
 ```
 
 ### Task 1.8: AccountMergeService — 合并服务
 
 **Files:**
-- Create: `server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/merge/AccountMergeService.java`
-- Test: `server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/merge/AccountMergeServiceTest.java`
+- Create: `server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/merge/AccountMergeService.java`
+- Test: `server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/merge/AccountMergeServiceTest.java`
 
 - [ ] **Step 1: 编写测试 — 发起合并**
 
 ```java
-package com.iflytek.skillhub.auth.merge;
+package com.iflytek.dshhub.auth.merge;
 
-import com.iflytek.skillhub.auth.local.LocalCredentialRepository;
-import com.iflytek.skillhub.domain.user.UserAccount;
-import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import com.iflytek.dshhub.auth.local.LocalCredentialRepository;
+import com.iflytek.dshhub.domain.user.UserAccount;
+import com.iflytek.dshhub.domain.user.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -1139,17 +1139,17 @@ class AccountMergeServiceTest {
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && mvn test -pl skillhub-auth -Dtest=AccountMergeServiceTest -Dsurefire.failIfNoSpecifiedTests=false`
+Run: `cd server && mvn test -pl dshhub-auth -Dtest=AccountMergeServiceTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL — AccountMergeService 不存在
 
 - [ ] **Step 3: 实现 AccountMergeService**
 
 ```java
-package com.iflytek.skillhub.auth.merge;
+package com.iflytek.dshhub.auth.merge;
 
-import com.iflytek.skillhub.auth.local.LocalCredentialRepository;
-import com.iflytek.skillhub.domain.user.UserAccountRepository;
-import com.iflytek.skillhub.domain.user.UserStatus;
+import com.iflytek.dshhub.auth.local.LocalCredentialRepository;
+import com.iflytek.dshhub.domain.user.UserAccountRepository;
+import com.iflytek.dshhub.domain.user.UserStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
@@ -1247,30 +1247,30 @@ public class AccountMergeService {
 
 - [ ] **Step 4: 运行测试**
 
-Run: `cd server && mvn test -pl skillhub-auth -Dtest=AccountMergeServiceTest`
+Run: `cd server && mvn test -pl dshhub-auth -Dtest=AccountMergeServiceTest`
 Expected: ALL PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-auth/src/main/java/com/iflytek/skillhub/auth/merge/AccountMergeService.java \
-       server/skillhub-auth/src/test/java/com/iflytek/skillhub/auth/merge/AccountMergeServiceTest.java
+git add server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/merge/AccountMergeService.java \
+       server/dshhub-auth/src/test/java/com/iflytek/dshhub/auth/merge/AccountMergeServiceTest.java
 git commit -m "feat(auth): add AccountMergeService with initiate/verify/confirm/cancel"
 ```
 
 ### Task 1.9: AccountMergeController + 合并 DTO
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MergeInitiateRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MergeVerifyRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/AccountMergeController.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/AccountMergeControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MergeInitiateRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MergeVerifyRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/AccountMergeController.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/AccountMergeControllerTest.java`
 
 - [ ] **Step 1: 创建合并 DTO**
 
 ```java
 // MergeInitiateRequest.java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 import jakarta.validation.constraints.NotNull;
 
@@ -1281,7 +1281,7 @@ public record MergeInitiateRequest(
 
 ```java
 // MergeVerifyRequest.java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
@@ -1293,12 +1293,12 @@ public record MergeVerifyRequest(
 - [ ] **Step 2: 编写 Controller 测试**
 
 ```java
-package com.iflytek.skillhub.controller;
+package com.iflytek.dshhub.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.iflytek.skillhub.auth.merge.AccountMergeRequest;
-import com.iflytek.skillhub.auth.merge.AccountMergeService;
-import com.iflytek.skillhub.dto.MergeInitiateRequest;
+import com.iflytek.dshhub.auth.merge.AccountMergeRequest;
+import com.iflytek.dshhub.auth.merge.AccountMergeService;
+import com.iflytek.dshhub.dto.MergeInitiateRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -1343,17 +1343,17 @@ class AccountMergeControllerTest {
 
 - [ ] **Step 3: 运行测试确认失败**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=AccountMergeControllerTest -Dsurefire.failIfNoSpecifiedTests=false`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=AccountMergeControllerTest -Dsurefire.failIfNoSpecifiedTests=false`
 Expected: FAIL — AccountMergeController 不存在
 
 - [ ] **Step 4: 实现 AccountMergeController**
 
 ```java
-package com.iflytek.skillhub.controller;
+package com.iflytek.dshhub.controller;
 
-import com.iflytek.skillhub.auth.merge.AccountMergeService;
-import com.iflytek.skillhub.dto.MergeInitiateRequest;
-import com.iflytek.skillhub.dto.MergeVerifyRequest;
+import com.iflytek.dshhub.auth.merge.AccountMergeService;
+import com.iflytek.dshhub.dto.MergeInitiateRequest;
+import com.iflytek.dshhub.dto.MergeVerifyRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -1432,16 +1432,16 @@ public class AccountMergeController {
 
 - [ ] **Step 5: 运行测试**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=AccountMergeControllerTest`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=AccountMergeControllerTest`
 Expected: ALL PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MergeInitiateRequest.java \
-       server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MergeVerifyRequest.java \
-       server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/AccountMergeController.java \
-       server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/AccountMergeControllerTest.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MergeInitiateRequest.java \
+       server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MergeVerifyRequest.java \
+       server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/AccountMergeController.java \
+       server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/AccountMergeControllerTest.java
 git commit -m "feat(auth): add AccountMergeController with initiate/verify/confirm/cancel"
 ```
 
@@ -1450,17 +1450,17 @@ git commit -m "feat(auth): add AccountMergeController with initiate/verify/confi
 ### Task 1.10: SeedDataRunner — Docker 环境种子数据
 
 **文件:**
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/config/SeedDataRunner.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/config/SeedDataRunner.java`
 
 **步骤:**
 
 - [ ] **Step 1: 实现 SeedDataRunner**
 
 ```java
-package com.iflytek.skillhub.config;
+package com.iflytek.dshhub.config;
 
-import com.iflytek.skillhub.domain.user.UserAccount;
-import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import com.iflytek.dshhub.domain.user.UserAccount;
+import com.iflytek.dshhub.domain.user.UserAccountRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -1516,21 +1516,21 @@ spring:
     activate:
       on-profile: docker
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:skillhub}
-    username: ${DB_USER:skillhub}
-    password: ${DB_PASS:skillhub}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:dshhub}
+    username: ${DB_USER:dshhub}
+    password: ${DB_PASS:dshhub}
 ```
 
 - [ ] **Step 3: 验证编译通过**
 
-Run: `cd server && mvn compile -pl skillhub-app`
+Run: `cd server && mvn compile -pl dshhub-app`
 Expected: BUILD SUCCESS
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/config/SeedDataRunner.java \
-       server/skillhub-app/src/main/resources/application.yml
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/config/SeedDataRunner.java \
+       server/dshhub-app/src/main/resources/application.yml
 git commit -m "feat(ops): add SeedDataRunner for docker profile with admin/demo users"
 ```
 
@@ -1541,17 +1541,17 @@ git commit -m "feat(ops): add SeedDataRunner for docker profile with admin/demo 
 ### Task 2.1: AuditLog Entity + Repository
 
 **文件:**
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLog.java`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditLogRepository.java`
-- `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/AuditLogJpaRepository.java`
-- `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/audit/AuditLogTest.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLog.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLogRepository.java`
+- `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/AuditLogJpaRepository.java`
+- `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/audit/AuditLogTest.java`
 
 **步骤:**
 
 - [ ] **Step 1: 写失败测试**
 
 ```java
-package com.iflytek.skillhub.domain.audit;
+package com.iflytek.dshhub.domain.audit;
 
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
@@ -1581,13 +1581,13 @@ class AuditLogTest {
 
 - [ ] **Step 2: 验证测试失败**
 
-Run: `cd server && mvn test -pl skillhub-domain -Dtest=AuditLogTest`
+Run: `cd server && mvn test -pl dshhub-domain -Dtest=AuditLogTest`
 Expected: COMPILATION FAILURE
 
 - [ ] **Step 3: 实现 AuditLog Entity**
 
 ```java
-package com.iflytek.skillhub.domain.audit;
+package com.iflytek.dshhub.domain.audit;
 
 import jakarta.persistence.*;
 import java.time.Instant;
@@ -1635,7 +1635,7 @@ public class AuditLog {
 - [ ] **Step 4: 实现 Repository**
 
 ```java
-package com.iflytek.skillhub.domain.audit;
+package com.iflytek.dshhub.domain.audit;
 
 import java.time.Instant;
 import java.util.List;
@@ -1650,10 +1650,10 @@ public interface AuditLogRepository {
 
 JPA 实现:
 ```java
-package com.iflytek.skillhub.infra.jpa;
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.audit.AuditLog;
-import com.iflytek.skillhub.domain.audit.AuditLogRepository;
+import com.iflytek.dshhub.domain.audit.AuditLog;
+import com.iflytek.dshhub.domain.audit.AuditLogRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 import java.time.Instant;
@@ -1670,15 +1670,15 @@ public interface AuditLogJpaRepository
 
 - [ ] **Step 5: 运行测试**
 
-Run: `cd server && mvn test -pl skillhub-domain -Dtest=AuditLogTest`
+Run: `cd server && mvn test -pl dshhub-domain -Dtest=AuditLogTest`
 Expected: ALL PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/ \
-       server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/AuditLogJpaRepository.java \
-       server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/audit/AuditLogTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/ \
+       server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/AuditLogJpaRepository.java \
+       server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/audit/AuditLogTest.java
 git commit -m "feat(audit): add AuditLog entity and repository"
 ```
 
@@ -1687,15 +1687,15 @@ git commit -m "feat(audit): add AuditLog entity and repository"
 ### Task 2.2: AuditService + 关键操作埋点
 
 **文件:**
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditService.java`
-- `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/audit/AuditServiceTest.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditService.java`
+- `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/audit/AuditServiceTest.java`
 
 **步骤:**
 
 - [ ] **Step 1: 写失败测试**
 
 ```java
-package com.iflytek.skillhub.domain.audit;
+package com.iflytek.dshhub.domain.audit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1733,13 +1733,13 @@ class AuditServiceTest {
 
 - [ ] **Step 2: 验证测试失败**
 
-Run: `cd server && mvn test -pl skillhub-domain -Dtest=AuditServiceTest`
+Run: `cd server && mvn test -pl dshhub-domain -Dtest=AuditServiceTest`
 Expected: COMPILATION FAILURE
 
 - [ ] **Step 3: 实现 AuditService**
 
 ```java
-package com.iflytek.skillhub.domain.audit;
+package com.iflytek.dshhub.domain.audit;
 
 import org.springframework.stereotype.Service;
 
@@ -1761,7 +1761,7 @@ public class AuditService {
 
 - [ ] **Step 4: 运行测试**
 
-Run: `cd server && mvn test -pl skillhub-domain -Dtest=AuditServiceTest`
+Run: `cd server && mvn test -pl dshhub-domain -Dtest=AuditServiceTest`
 Expected: ALL PASS
 
 - [ ] **Step 5: 在关键 Controller 中埋点**
@@ -1775,8 +1775,8 @@ Expected: ALL PASS
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/audit/AuditService.java \
-       server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/audit/AuditServiceTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditService.java \
+       server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/audit/AuditServiceTest.java
 git commit -m "feat(audit): add AuditService and embed audit logging in key operations"
 ```
 
@@ -1785,7 +1785,7 @@ git commit -m "feat(audit): add AuditService and embed audit logging in key oper
 ### Task 2.3: Flyway V4 — audit_log + skill_deprecation 表
 
 **文件:**
-- `server/skillhub-app/src/main/resources/db/migration/V4__phase4_audit_governance.sql`
+- `server/dshhub-app/src/main/resources/db/migration/V4__phase4_audit_governance.sql`
 
 **步骤:**
 
@@ -1836,13 +1836,13 @@ ALTER TABLE user_account ADD COLUMN IF NOT EXISTS merged_to_user_id VARCHAR(36);
 
 - [ ] **Step 2: 验证迁移**
 
-Run: `cd server && mvn flyway:migrate -pl skillhub-app -Dflyway.configFiles=src/main/resources/application.yml`
+Run: `cd server && mvn flyway:migrate -pl dshhub-app -Dflyway.configFiles=src/main/resources/application.yml`
 或在应用启动时自动执行。
 
 - [ ] **Step 3: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/resources/db/migration/V4__phase4_audit_governance.sql
+git add server/dshhub-app/src/main/resources/db/migration/V4__phase4_audit_governance.sql
 git commit -m "feat(db): add V4 migration for audit_log, skill deprecation, account merge"
 ```
 
@@ -1851,20 +1851,20 @@ git commit -m "feat(db): add V4 migration for audit_log, skill deprecation, acco
 ### Task 2.4: Skill 废弃 (Deprecation) 功能
 
 **文件:**
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceService.java`
-- `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceServiceTest.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillGovernanceController.java`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillGovernanceService.java`
+- `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillGovernanceServiceTest.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillGovernanceController.java`
 
 **步骤:**
 
 - [ ] **Step 1: 写失败测试**
 
 ```java
-package com.iflytek.skillhub.domain.skill.service;
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.skill.Skill;
-import com.iflytek.skillhub.domain.skill.SkillRepository;
-import com.iflytek.skillhub.domain.audit.AuditService;
+import com.iflytek.dshhub.domain.skill.Skill;
+import com.iflytek.dshhub.domain.skill.SkillRepository;
+import com.iflytek.dshhub.domain.audit.AuditService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import java.util.Optional;
@@ -1917,7 +1917,7 @@ class SkillGovernanceServiceTest {
 
 - [ ] **Step 2: 验证测试失败**
 
-Run: `cd server && mvn test -pl skillhub-domain -Dtest=SkillGovernanceServiceTest`
+Run: `cd server && mvn test -pl dshhub-domain -Dtest=SkillGovernanceServiceTest`
 Expected: COMPILATION FAILURE
 
 - [ ] **Step 3: 在 Skill Entity 中添加废弃方法**
@@ -1950,11 +1950,11 @@ public String getDeprecationReason() { return deprecationReason; }
 - [ ] **Step 4: 实现 SkillGovernanceService**
 
 ```java
-package com.iflytek.skillhub.domain.skill.service;
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.audit.AuditService;
-import com.iflytek.skillhub.domain.skill.Skill;
-import com.iflytek.skillhub.domain.skill.SkillRepository;
+import com.iflytek.dshhub.domain.audit.AuditService;
+import com.iflytek.dshhub.domain.skill.Skill;
+import com.iflytek.dshhub.domain.skill.SkillRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -1991,15 +1991,15 @@ public class SkillGovernanceService {
 
 - [ ] **Step 5: 运行测试**
 
-Run: `cd server && mvn test -pl skillhub-domain -Dtest=SkillGovernanceServiceTest`
+Run: `cd server && mvn test -pl dshhub-domain -Dtest=SkillGovernanceServiceTest`
 Expected: ALL PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/Skill.java \
-       server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceService.java \
-       server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillGovernanceServiceTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/Skill.java \
+       server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillGovernanceService.java \
+       server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillGovernanceServiceTest.java
 git commit -m "feat(governance): add skill deprecation/undeprecation with audit logging"
 ```
 
@@ -2008,15 +2008,15 @@ git commit -m "feat(governance): add skill deprecation/undeprecation with audit 
 ### Task 2.5: Prometheus 指标 + Actuator 配置
 
 **文件:**
-- `server/skillhub-app/pom.xml` (添加 micrometer 依赖)
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/metrics/SkillHubMetrics.java`
-- `server/skillhub-app/src/main/resources/application.yml` (actuator 配置)
+- `server/dshhub-app/pom.xml` (添加 micrometer 依赖)
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/metrics/DSHHubMetrics.java`
+- `server/dshhub-app/src/main/resources/application.yml` (actuator 配置)
 
 **步骤:**
 
 - [ ] **Step 1: 添加 Maven 依赖**
 
-在 `skillhub-app/pom.xml` 的 `<dependencies>` 中添加:
+在 `dshhub-app/pom.xml` 的 `<dependencies>` 中添加:
 ```xml
 <dependency>
     <groupId>org.springframework.boot</groupId>
@@ -2042,37 +2042,37 @@ management:
       show-details: when-authorized
   metrics:
     tags:
-      application: skillhub
+      application: dshhub
 ```
 
 - [ ] **Step 3: 实现自定义指标**
 
 ```java
-package com.iflytek.skillhub.metrics;
+package com.iflytek.dshhub.metrics;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.stereotype.Component;
 
 @Component
-public class SkillHubMetrics {
+public class DSHHubMetrics {
 
     private final Counter skillPublishCounter;
     private final Counter userRegisterCounter;
     private final Counter loginSuccessCounter;
     private final Counter loginFailureCounter;
 
-    public SkillHubMetrics(MeterRegistry registry) {
-        this.skillPublishCounter = Counter.builder("skillhub.skill.publish")
+    public DSHHubMetrics(MeterRegistry registry) {
+        this.skillPublishCounter = Counter.builder("dshhub.skill.publish")
                 .description("Number of skill publications")
                 .register(registry);
-        this.userRegisterCounter = Counter.builder("skillhub.user.register")
+        this.userRegisterCounter = Counter.builder("dshhub.user.register")
                 .description("Number of user registrations")
                 .register(registry);
-        this.loginSuccessCounter = Counter.builder("skillhub.auth.login.success")
+        this.loginSuccessCounter = Counter.builder("dshhub.auth.login.success")
                 .description("Successful logins")
                 .register(registry);
-        this.loginFailureCounter = Counter.builder("skillhub.auth.login.failure")
+        this.loginFailureCounter = Counter.builder("dshhub.auth.login.failure")
                 .description("Failed logins")
                 .register(registry);
     }
@@ -2092,14 +2092,14 @@ public class SkillHubMetrics {
 - [ ] **Step 5: 验证 Actuator 端点**
 
 启动应用后访问: `GET /actuator/prometheus`
-Expected: 返回 Prometheus 格式的指标数据，包含 `skillhub_skill_publish_total` 等。
+Expected: 返回 Prometheus 格式的指标数据，包含 `dshhub_skill_publish_total` 等。
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/pom.xml \
-       server/skillhub-app/src/main/java/com/iflytek/skillhub/metrics/SkillHubMetrics.java \
-       server/skillhub-app/src/main/resources/application.yml
+git add server/dshhub-app/pom.xml \
+       server/dshhub-app/src/main/java/com/iflytek/dshhub/metrics/DSHHubMetrics.java \
+       server/dshhub-app/src/main/resources/application.yml
 git commit -m "feat(ops): add Prometheus metrics with Actuator and custom counters"
 ```
 
@@ -2108,15 +2108,15 @@ git commit -m "feat(ops): add Prometheus metrics with Actuator and custom counte
 ### Task 2.6: SkillGovernanceController REST API
 
 **文件:**
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillGovernanceController.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/DeprecateRequest.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillGovernanceController.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/DeprecateRequest.java`
 
 **步骤:**
 
 - [ ] **Step 1: 实现 DTO**
 
 ```java
-package com.iflytek.skillhub.dto;
+package com.iflytek.dshhub.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -2129,11 +2129,11 @@ public record DeprecateRequest(
 - [ ] **Step 2: 实现 Controller**
 
 ```java
-package com.iflytek.skillhub.controller.portal;
+package com.iflytek.dshhub.controller.portal;
 
-import com.iflytek.skillhub.controller.BaseApiController;
-import com.iflytek.skillhub.dto.DeprecateRequest;
-import com.iflytek.skillhub.domain.skill.service.SkillGovernanceService;
+import com.iflytek.dshhub.controller.BaseApiController;
+import com.iflytek.dshhub.dto.DeprecateRequest;
+import com.iflytek.dshhub.domain.skill.service.SkillGovernanceService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -2173,14 +2173,14 @@ public class SkillGovernanceController extends BaseApiController {
 
 - [ ] **Step 3: 验证编译**
 
-Run: `cd server && mvn compile -pl skillhub-app`
+Run: `cd server && mvn compile -pl dshhub-app`
 Expected: BUILD SUCCESS
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/DeprecateRequest.java \
-       server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillGovernanceController.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/DeprecateRequest.java \
+       server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillGovernanceController.java
 git commit -m "feat(governance): add SkillGovernanceController with deprecate/undeprecate endpoints"
 ```
 
@@ -2191,15 +2191,15 @@ git commit -m "feat(governance): add SkillGovernanceController with deprecate/un
 ### Task 3.1: HTTP 缓存头 + ETag 支持
 
 **文件:**
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/filter/CacheControlFilter.java`
-- `server/skillhub-app/src/test/java/com/iflytek/skillhub/filter/CacheControlFilterTest.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/filter/CacheControlFilter.java`
+- `server/dshhub-app/src/test/java/com/iflytek/dshhub/filter/CacheControlFilterTest.java`
 
 **步骤:**
 
 - [ ] **Step 1: 写失败测试**
 
 ```java
-package com.iflytek.skillhub.filter;
+package com.iflytek.dshhub.filter;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
@@ -2239,13 +2239,13 @@ class CacheControlFilterTest {
 
 - [ ] **Step 2: 验证测试失败**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=CacheControlFilterTest`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=CacheControlFilterTest`
 Expected: COMPILATION FAILURE
 
 - [ ] **Step 3: 实现 CacheControlFilter**
 
 ```java
-package com.iflytek.skillhub.filter;
+package com.iflytek.dshhub.filter;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -2277,14 +2277,14 @@ public class CacheControlFilter extends OncePerRequestFilter {
 
 - [ ] **Step 4: 运行测试**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=CacheControlFilterTest`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=CacheControlFilterTest`
 Expected: ALL PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/filter/CacheControlFilter.java \
-       server/skillhub-app/src/test/java/com/iflytek/skillhub/filter/CacheControlFilterTest.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/filter/CacheControlFilter.java \
+       server/dshhub-app/src/test/java/com/iflytek/dshhub/filter/CacheControlFilterTest.java
 git commit -m "feat(perf): add CacheControlFilter with immutable download caching"
 ```
 
@@ -2293,16 +2293,16 @@ git commit -m "feat(perf): add CacheControlFilter with immutable download cachin
 ### Task 3.2: CORS 配置 + Security Headers
 
 **文件:**
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/config/CorsConfig.java`
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/filter/SecurityHeadersFilter.java`
-- `server/skillhub-app/src/test/java/com/iflytek/skillhub/filter/SecurityHeadersFilterTest.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/config/CorsConfig.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/filter/SecurityHeadersFilter.java`
+- `server/dshhub-app/src/test/java/com/iflytek/dshhub/filter/SecurityHeadersFilterTest.java`
 
 **步骤:**
 
 - [ ] **Step 1: 写失败测试**
 
 ```java
-package com.iflytek.skillhub.filter;
+package com.iflytek.dshhub.filter;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
@@ -2330,13 +2330,13 @@ class SecurityHeadersFilterTest {
 
 - [ ] **Step 2: 验证测试失败**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=SecurityHeadersFilterTest`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=SecurityHeadersFilterTest`
 Expected: COMPILATION FAILURE
 
 - [ ] **Step 3: 实现 SecurityHeadersFilter**
 
 ```java
-package com.iflytek.skillhub.filter;
+package com.iflytek.dshhub.filter;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -2366,7 +2366,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
 - [ ] **Step 4: 实现 CorsConfig**
 
 ```java
-package com.iflytek.skillhub.config;
+package com.iflytek.dshhub.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -2379,7 +2379,7 @@ import java.util.List;
 @Configuration
 public class CorsConfig {
 
-    @Value("${skillhub.cors.allowed-origins:http://localhost:5173}")
+    @Value("${dshhub.cors.allowed-origins:http://localhost:5173}")
     private String allowedOrigins;
 
     @Bean
@@ -2399,15 +2399,15 @@ public class CorsConfig {
 
 - [ ] **Step 5: 运行测试**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=SecurityHeadersFilterTest`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=SecurityHeadersFilterTest`
 Expected: ALL PASS
 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/config/CorsConfig.java \
-       server/skillhub-app/src/main/java/com/iflytek/skillhub/filter/SecurityHeadersFilter.java \
-       server/skillhub-app/src/test/java/com/iflytek/skillhub/filter/SecurityHeadersFilterTest.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/config/CorsConfig.java \
+       server/dshhub-app/src/main/java/com/iflytek/dshhub/filter/SecurityHeadersFilter.java \
+       server/dshhub-app/src/test/java/com/iflytek/dshhub/filter/SecurityHeadersFilterTest.java
 git commit -m "feat(security): add CORS config and security response headers"
 ```
 
@@ -2416,15 +2416,15 @@ git commit -m "feat(security): add CORS config and security response headers"
 ### Task 3.3: Redis RateLimiter 增强 + 配置外部化
 
 **文件:**
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit/RateLimitConfig.java`
-- `server/skillhub-app/src/main/resources/application.yml` (rate limit 配置)
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit/RateLimitConfig.java`
+- `server/dshhub-app/src/main/resources/application.yml` (rate limit 配置)
 
 **步骤:**
 
 - [ ] **Step 1: 实现 RateLimitConfig**
 
 ```java
-package com.iflytek.skillhub.ratelimit;
+package com.iflytek.dshhub.ratelimit;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -2432,7 +2432,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 @Configuration
-@ConfigurationProperties(prefix = "skillhub.rate-limit")
+@ConfigurationProperties(prefix = "dshhub.rate-limit")
 public class RateLimitConfig {
 
     private int defaultMaxRequests = 60;
@@ -2465,7 +2465,7 @@ public class RateLimitConfig {
 
 在 `application.yml` 中添加:
 ```yaml
-skillhub:
+dshhub:
   rate-limit:
     default-max-requests: 60
     default-window-seconds: 60
@@ -2477,14 +2477,14 @@ skillhub:
 
 - [ ] **Step 3: 验证编译**
 
-Run: `cd server && mvn compile -pl skillhub-app`
+Run: `cd server && mvn compile -pl dshhub-app`
 Expected: BUILD SUCCESS
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit/RateLimitConfig.java \
-       server/skillhub-app/src/main/resources/application.yml
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit/RateLimitConfig.java \
+       server/dshhub-app/src/main/resources/application.yml
 git commit -m "feat(ops): externalize rate limit config with Redis/InMemory fallback"
 ```
 
@@ -2493,15 +2493,15 @@ git commit -m "feat(ops): externalize rate limit config with Redis/InMemory fall
 ### Task 3.4: 请求参数校验 + 全局异常处理增强
 
 **文件:**
-- `server/skillhub-app/src/main/java/com/iflytek/skillhub/exception/GlobalExceptionHandler.java` (增强)
-- `server/skillhub-app/src/test/java/com/iflytek/skillhub/exception/GlobalExceptionHandlerTest.java`
+- `server/dshhub-app/src/main/java/com/iflytek/dshhub/exception/GlobalExceptionHandler.java` (增强)
+- `server/dshhub-app/src/test/java/com/iflytek/dshhub/exception/GlobalExceptionHandlerTest.java`
 
 **步骤:**
 
 - [ ] **Step 1: 写失败测试**
 
 ```java
-package com.iflytek.skillhub.exception;
+package com.iflytek.dshhub.exception;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
@@ -2534,14 +2534,14 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void shouldHandleDomainBadRequest() {
-        var ex = new com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException("bad");
+        var ex = new com.iflytek.dshhub.domain.shared.exception.DomainBadRequestException("bad");
         ResponseEntity<Map<String, Object>> resp = handler.handleDomainBadRequest(ex);
         assertThat(resp.getStatusCode().value()).isEqualTo(400);
     }
 
     @Test
     void shouldHandleDomainForbidden() {
-        var ex = new com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException("forbidden");
+        var ex = new com.iflytek.dshhub.domain.shared.exception.DomainForbiddenException("forbidden");
         ResponseEntity<Map<String, Object>> resp = handler.handleDomainForbidden(ex);
         assertThat(resp.getStatusCode().value()).isEqualTo(403);
     }
@@ -2550,7 +2550,7 @@ class GlobalExceptionHandlerTest {
 
 - [ ] **Step 2: 验证测试失败**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=GlobalExceptionHandlerTest`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=GlobalExceptionHandlerTest`
 Expected: COMPILATION FAILURE (新方法不存在)
 
 - [ ] **Step 3: 增强 GlobalExceptionHandler**
@@ -2588,14 +2588,14 @@ public ResponseEntity<Map<String, Object>> handleGeneric(Exception ex) {
 
 - [ ] **Step 4: 运行测试**
 
-Run: `cd server && mvn test -pl skillhub-app -Dtest=GlobalExceptionHandlerTest`
+Run: `cd server && mvn test -pl dshhub-app -Dtest=GlobalExceptionHandlerTest`
 Expected: ALL PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/exception/GlobalExceptionHandler.java \
-       server/skillhub-app/src/test/java/com/iflytek/skillhub/exception/GlobalExceptionHandlerTest.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/exception/GlobalExceptionHandler.java \
+       server/dshhub-app/src/test/java/com/iflytek/dshhub/exception/GlobalExceptionHandlerTest.java
 git commit -m "feat(security): enhance GlobalExceptionHandler with validation and domain errors"
 ```
 
@@ -2604,8 +2604,8 @@ git commit -m "feat(security): enhance GlobalExceptionHandler with validation an
 ### Task 3.5: 数据库查询优化 — 索引 + 分页
 
 **文件:**
-- `server/skillhub-app/src/main/resources/db/migration/V5__performance_indexes.sql`
-- `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillRepository.java` (增加分页方法)
+- `server/dshhub-app/src/main/resources/db/migration/V5__performance_indexes.sql`
+- `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillRepository.java` (增加分页方法)
 
 **步骤:**
 
@@ -2649,14 +2649,14 @@ Page<Skill> findByDeprecatedFalse(Pageable pageable);
 
 - [ ] **Step 3: 验证迁移**
 
-Run: `cd server && mvn compile -pl skillhub-app`
+Run: `cd server && mvn compile -pl dshhub-app`
 Expected: BUILD SUCCESS
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/resources/db/migration/V5__performance_indexes.sql \
-       server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillRepository.java
+git add server/dshhub-app/src/main/resources/db/migration/V5__performance_indexes.sql \
+       server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillRepository.java
 git commit -m "feat(perf): add database indexes and pagination support"
 ```
 
@@ -2678,11 +2678,11 @@ git commit -m "feat(perf): add database indexes and pagination support"
 FROM maven:3.9-eclipse-temurin-21-alpine AS build
 WORKDIR /app
 COPY pom.xml .
-COPY skillhub-domain/pom.xml skillhub-domain/
-COPY skillhub-auth/pom.xml skillhub-auth/
-COPY skillhub-search/pom.xml skillhub-search/
-COPY skillhub-infra/pom.xml skillhub-infra/
-COPY skillhub-app/pom.xml skillhub-app/
+COPY dshhub-domain/pom.xml dshhub-domain/
+COPY dshhub-auth/pom.xml dshhub-auth/
+COPY dshhub-search/pom.xml dshhub-search/
+COPY dshhub-infra/pom.xml dshhub-infra/
+COPY dshhub-app/pom.xml dshhub-app/
 RUN mvn dependency:go-offline -B
 
 COPY . .
@@ -2693,7 +2693,7 @@ FROM eclipse-temurin:21-jre-alpine
 RUN addgroup -S app && adduser -S app -G app
 WORKDIR /app
 
-COPY --from=build /app/skillhub-app/target/skillhub-app-*.jar app.jar
+COPY --from=build /app/dshhub-app/target/dshhub-app-*.jar app.jar
 
 RUN chown -R app:app /app
 USER app
@@ -2716,7 +2716,7 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 
 - [ ] **Step 3: 验证构建**
 
-Run: `cd server && docker build -t skillhub-server:dev .`
+Run: `cd server && docker build -t dshhub-server:dev .`
 Expected: 构建成功
 
 - [ ] **Step 4: Commit**
@@ -2787,7 +2787,7 @@ HEALTHCHECK --interval=30s --timeout=3s \
 
 - [ ] **Step 3: 验证构建**
 
-Run: `cd web && docker build -t skillhub-web:dev .`
+Run: `cd web && docker build -t dshhub-web:dev .`
 Expected: 构建成功
 
 - [ ] **Step 4: Commit**
@@ -2815,15 +2815,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: skillhub
-      POSTGRES_USER: skillhub
-      POSTGRES_PASSWORD: skillhub
+      POSTGRES_DB: dshhub
+      POSTGRES_USER: dshhub
+      POSTGRES_PASSWORD: dshhub
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U skillhub"]
+      test: ["CMD-SHELL", "pg_isready -U dshhub"]
       interval: 5s
       timeout: 3s
       retries: 5
@@ -2844,9 +2844,9 @@ services:
       SPRING_PROFILES_ACTIVE: docker
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: skillhub
-      DB_USER: skillhub
-      DB_PASS: skillhub
+      DB_NAME: dshhub
+      DB_USER: dshhub
+      DB_PASS: dshhub
       SPRING_DATA_REDIS_HOST: redis
     ports:
       - "8080:8080"
@@ -2932,7 +2932,7 @@ db-reset: ## 重置数据库
 	docker compose up -d postgres
 	@echo "Waiting for postgres..."
 	@sleep 3
-	cd server && mvn flyway:migrate -pl skillhub-app
+	cd server && mvn flyway:migrate -pl dshhub-app
 ```
 
 - [ ] **Step 2: 验证**
@@ -2959,7 +2959,7 @@ git commit -m "feat(ops): add Makefile with dev/up/down/test/build commands"
 - [ ] **Step 1: 创建 README.md**
 
 ```markdown
-# SkillHub
+# DSHHub
 
 AI Skill 共享平台 — 发布、发现、管理 AI 技能包。
 
@@ -3004,13 +3004,13 @@ cd web && npm run dev
 ## 项目结构
 
 ```
-skillhub/
+dshhub/
 ├── server/                 # Spring Boot 后端
-│   ├── skillhub-app/       # 应用层 (Controller, DTO, Config)
-│   ├── skillhub-domain/    # 领域层 (Entity, Service, Repository)
-│   ├── skillhub-auth/      # 认证授权模块
-│   ├── skillhub-search/    # 搜索模块
-│   └── skillhub-infra/     # 基础设施层 (JPA 实现)
+│   ├── dshhub-app/       # 应用层 (Controller, DTO, Config)
+│   ├── dshhub-domain/    # 领域层 (Entity, Service, Repository)
+│   ├── dshhub-auth/      # 认证授权模块
+│   ├── dshhub-search/    # 搜索模块
+│   └── dshhub-infra/     # 基础设施层 (JPA 实现)
 ├── web/                    # React 前端
 ├── docker-compose.yml      # 一键部署
 └── Makefile                # 常用命令
@@ -3062,7 +3062,7 @@ global:
   scrape_interval: 15s
 
 scrape_configs:
-  - job_name: 'skillhub-server'
+  - job_name: 'dshhub-server'
     metrics_path: '/actuator/prometheus'
     static_configs:
       - targets: ['server:8080']
@@ -3141,7 +3141,7 @@ check() {
     fi
 }
 
-echo "=== SkillHub Smoke Test ==="
+echo "=== DSHHub Smoke Test ==="
 echo "Target: $BASE_URL"
 echo ""
 

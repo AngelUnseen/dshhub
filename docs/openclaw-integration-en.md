@@ -1,11 +1,11 @@
 # OpenClaw Integration Guide
 
-This document explains how to configure the ClawHub CLI to connect to a private SkillHub registry for search, inspection, and installation. Use the first-party SkillHub CLI for publishing.
+This document explains how to configure the ClawHub CLI to connect to a private DSHHub registry for search, inspection, and installation. Use the first-party DSHHub CLI for publishing.
 > Not only applicable to Openclaw, but also compatible with other CLI Coding Agents (Claude Code, OpenCode, Qcoder, etc.) or Agent assistants (Nanobot, CoPaw, etc.) by specifying the installation directory.
 
 ## Overview
 
-SkillHub provides a ClawHub-compatible API for common read and install flows. With simple configuration, you can:
+DSHHub provides a ClawHub-compatible API for common read and install flows. With simple configuration, you can:
 
 - 🔍 Search for private skills within your organization
 - 📥 Download and install skill packages
@@ -13,20 +13,20 @@ SkillHub provides a ClawHub-compatible API for common read and install flows. Wi
 
 Current compatibility boundaries:
 
-- ClawHub CLI `0.23.3` uses `/api/v1/whoami`, which matches the SkillHub compatibility API.
-- ClawHub publishing depends on upload-ticket endpoints that SkillHub does not implement, so `clawhub publish` and `clawhub sync` are not supported.
+- ClawHub CLI `0.23.3` uses `/api/v1/whoami`, which matches the DSHHub compatibility API.
+- ClawHub publishing depends on upload-ticket endpoints that DSHHub does not implement, so `clawhub publish` and `clawhub sync` are not supported.
 - ClawHub CLI `0.23.3` does not reliably prioritize the private Registry saved during `login`; site discovery or the default can select another target. Set `CLAWHUB_REGISTRY` in each shell session or pass `--registry` explicitly.
-- Canonical slugs use `--` between namespace and skill. SkillHub rejects new namespace or skill slugs containing consecutive `--`, keeping new coordinates unambiguous. Rename invalid legacy or externally imported coordinates before using the ClawHub CLI.
+- Canonical slugs use `--` between namespace and skill. DSHHub rejects new namespace or skill slugs containing consecutive `--`, keeping new coordinates unambiguous. Rename invalid legacy or externally imported coordinates before using the ClawHub CLI.
 
 ## Quick Start
 
 ### 1. Configure Registry URL
 
-Set the SkillHub registry address for the current shell session:
+Set the DSHHub registry address for the current shell session:
 
 ```bash
 # Do not depend on the registry resolution order of the login configuration
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+export CLAWHUB_REGISTRY=https://dshhub.your-company.com
 ```
 
 ### 2. Authentication (Optional)
@@ -54,7 +54,7 @@ npx clawhub --help
 
 #### Obtaining an API Token
 
-1. Log in to SkillHub Web UI
+1. Log in to DSHHub Web UI
 2. Navigate to **Settings → API Tokens**
 3. Click **Create New Token**
 4. Choose a name and the Read-only downloads preset; use Candidate submission for uploads
@@ -113,13 +113,13 @@ npx clawhub uninstall --help
 npx clawhub list --help
 ```
 
-### 5. Publish with the SkillHub CLI
+### 5. Publish with the DSHHub CLI
 
-The ClawHub CLI `0.23.3` publishing protocol is not compatible with SkillHub. Use the first-party SkillHub CLI:
+The ClawHub CLI `0.23.3` publishing protocol is not compatible with DSHHub. Use the first-party DSHHub CLI:
 
 ```bash
-export SKILLHUB_REGISTRY=https://skillhub.your-company.com
-export SKILLHUB_TOKEN=YOUR_API_TOKEN
+export DSHHUB_REGISTRY=https://dshhub.your-company.com
+export DSHHUB_TOKEN=YOUR_API_TOKEN
 npx @astron-team/skillhub@latest publish ./my-skill --namespace global
 npx @astron-team/skillhub@latest publish ./my-skill --namespace my-space
 ```
@@ -130,7 +130,7 @@ Notes:
 - Existing `skill:publish` tokens expand to submission, private publication and management.
   They show a legacy marker, not extra deletion rights.
 - SUPER_ADMIN token PRIVATE uploads no longer auto-publish; sessions retain their behavior, while tokens require explicit confirmation.
-- `clawhub login` and the SkillHub CLI do not share credentials; set `SKILLHUB_TOKEN` separately for the first-party CLI.
+- `clawhub login` and the DSHHub CLI do not share credentials; set `DSHHUB_TOKEN` separately for the first-party CLI.
 - The first-party CLI uses a separate namespace option, but it still follows the server's slug validation rules.
 
 ### Capabilities and logging in again
@@ -138,8 +138,8 @@ Notes:
 First-party device-code and browser-callback login issue only `skill:read + skill:submit`.
 Existing legacy tokens keep their route authorization. After logging in again, remote removal
 requires explicit authorization: create a Custom token with `skill:delete` in Web, then run
-`skillhub login --token <token>`. The CLI never automatically reissues a broader token.
-Local uninstall does not require remote delete authority. `skillhub whoami` displays capabilities,
+`dshhub login --token <token>`. The CLI never automatically reissues a broader token.
+Local uninstall does not require remote delete authority. `dshhub whoami` displays capabilities,
 legacy compatibility and expiration without requiring `token:manage`.
 Account and namespace administrator roles cannot expand a token's capabilities.
 
@@ -149,7 +149,7 @@ release will narrow omitted scopes to read only.
 
 ## API Endpoints
 
-SkillHub compatibility layer provides the following endpoints:
+DSHHub compatibility layer provides the following endpoints:
 
 | Endpoint | Method | Description | Auth Required |
 |----------|--------|-------------|---------------|
@@ -174,7 +174,7 @@ Notes:
 
 ## Skill Visibility Levels
 
-SkillHub supports three visibility levels with the following download permission rules:
+DSHHub supports three visibility levels with the following download permission rules:
 
 ### PUBLIC
 - ✅ Anyone can search and view
@@ -198,16 +198,16 @@ SkillHub supports three visibility levels with the following download permission
 
 ## Canonical Slug Mapping
 
-SkillHub internally uses `@{namespace}/{skill}` format, but the compatibility layer automatically converts to ClawHub-style canonical slugs:
+DSHHub internally uses `@{namespace}/{skill}` format, but the compatibility layer automatically converts to ClawHub-style canonical slugs:
 
-| SkillHub Internal | Canonical Slug | Description |
+| DSHHub Internal | Canonical Slug | Description |
 |-------------------|----------------|-------------|
 | `@global/my-skill` | `my-skill` | Global namespace skill |
 | `@my-team/my-skill` | `my-team--my-skill` | Team namespace skill |
 
-OpenClaw CLI uses canonical slug format, and SkillHub handles the conversion automatically.
+OpenClaw CLI uses canonical slug format, and DSHHub handles the conversion automatically.
 
-The canonical format has no escaping rule, so SkillHub rejects new namespace or skill slugs containing consecutive `--`. If legacy or externally imported data bypassed that validation, rename the coordinate first; the first-party CLI does not bypass server-side slug validation.
+The canonical format has no escaping rule, so DSHHub rejects new namespace or skill slugs containing consecutive `--`. If legacy or externally imported data bypassed that validation, rename the coordinate first; the first-party CLI does not bypass server-side slug validation.
 
 ## Configuration Examples
 
@@ -217,7 +217,7 @@ ClawHub CLI is configured via environment variables:
 
 ```bash
 # Registry configuration
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+export CLAWHUB_REGISTRY=https://dshhub.your-company.com
 
 # Authenticate once if needed
 clawhub login --token sk_your_api_token_here
@@ -227,7 +227,7 @@ clawhub login --token sk_your_api_token_here
 
 ```bash
 # Registry configuration
-export CLAWHUB_REGISTRY=https://skillhub.your-company.com
+export CLAWHUB_REGISTRY=https://dshhub.your-company.com
 
 # Optionally log in before running authenticated commands
 clawhub login --token sk_your_api_token_here
@@ -258,7 +258,7 @@ Solution:
 clawhub login --token YOUR_NEW_TOKEN
 
 # Test connection
-curl https://skillhub.your-company.com/api/v1/whoami \
+curl https://dshhub.your-company.com/api/v1/whoami \
   -H "Authorization: Bearer YOUR_NEW_TOKEN"
 ```
 
@@ -273,7 +273,7 @@ npx clawhub search ""
 
 ### Q: Why does publishing with the ClawHub CLI fail?
 
-ClawHub CLI `0.23.3` uses an upload-ticket protocol outside SkillHub's compatibility scope. This failure does not mean that the API Token was revoked; use the first-party SkillHub CLI instead.
+ClawHub CLI `0.23.3` uses an upload-ticket protocol outside DSHHub's compatibility scope. This failure does not mean that the API Token was revoked; use the first-party DSHHub CLI instead.
 
 If the first-party CLI reports insufficient permission:
 
@@ -283,7 +283,7 @@ If the first-party CLI reports insufficient permission:
 
 ### Q: Which OpenClaw versions are supported?
 
-SkillHub compatibility layer is designed to work with tools using ClawHub CLI. ClawHub CLI is distributed via npm:
+DSHHub compatibility layer is designed to work with tools using ClawHub CLI. ClawHub CLI is distributed via npm:
 
 ```bash
 # Install ClawHub CLI
@@ -352,7 +352,7 @@ If you encounter compatibility issues, please file an issue.
    - Never hardcode tokens in code
    - Use environment variables or secret management tools
 3. **Least Privilege**: Assign minimum required permissions to tokens
-4. **Audit Logs**: Regularly review SkillHub audit logs
+4. **Audit Logs**: Regularly review DSHHub audit logs
 
 ## Troubleshooting
 
@@ -370,16 +370,16 @@ npx clawhub --verbose install my-skill
 
 ```bash
 # Test registry connection
-curl https://skillhub.your-company.com/api/v1/whoami \
+curl https://dshhub.your-company.com/api/v1/whoami \
   -H "Authorization: Bearer YOUR_TOKEN"
 
 # Test search
-curl "https://skillhub.your-company.com/api/v1/search?q=test"
+curl "https://dshhub.your-company.com/api/v1/search?q=test"
 ```
 
 ## Further Reading
 
-- [SkillHub API Design](./06-api-design.md)
+- [DSHHub API Design](./06-api-design.md)
 - [Skill Protocol Specification](./07-skill-protocol.md)
 - [Authentication & Authorization](./03-authentication-design.md)
 - [Deployment Guide](./09-deployment.md)

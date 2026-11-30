@@ -30,25 +30,25 @@ write_env() {
   local secret="${2:-}"
   local include_secret="${3:-yes}"
   cat >"$file" <<EOF
-SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com
-POSTGRES_DB=skillhub
-POSTGRES_USER=skillhub
+DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com
+POSTGRES_DB=dshhub
+POSTGRES_USER=dshhub
 POSTGRES_PASSWORD=strong-postgres-password
 SESSION_COOKIE_SECURE=true
 BOOTSTRAP_ADMIN_ENABLED=false
-SKILLHUB_TRUST_FORWARDED_PROTO=false
-SKILLHUB_BUILTIN_SKILLS_ENABLED=true
-SKILLHUB_STORAGE_PROVIDER=s3
-SKILLHUB_STORAGE_S3_ENDPOINT=https://storage.example.com
-SKILLHUB_STORAGE_S3_BUCKET=skillhub
-SKILLHUB_STORAGE_S3_ACCESS_KEY=release-access-key
-SKILLHUB_STORAGE_S3_SECRET_KEY=release-secret-key
-SKILLHUB_STORAGE_S3_REGION=us-east-1
-SKILLHUB_STORAGE_S3_FORCE_PATH_STYLE=false
-SKILLHUB_STORAGE_S3_AUTO_CREATE_BUCKET=false
+DSHHUB_TRUST_FORWARDED_PROTO=false
+DSHHUB_BUILTIN_SKILLS_ENABLED=true
+DSHHUB_STORAGE_PROVIDER=s3
+DSHHUB_STORAGE_S3_ENDPOINT=https://storage.example.com
+DSHHUB_STORAGE_S3_BUCKET=dshhub
+DSHHUB_STORAGE_S3_ACCESS_KEY=release-access-key
+DSHHUB_STORAGE_S3_SECRET_KEY=release-secret-key
+DSHHUB_STORAGE_S3_REGION=us-east-1
+DSHHUB_STORAGE_S3_FORCE_PATH_STYLE=false
+DSHHUB_STORAGE_S3_AUTO_CREATE_BUCKET=false
 EOF
   if [[ "$include_secret" == "yes" ]]; then
-    printf 'SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=%s\n' "$secret" >>"$file"
+    printf 'DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET=%s\n' "$secret" >>"$file"
   fi
 }
 
@@ -68,39 +68,39 @@ tmp="$(new_tmp)"
 
 valid_env="$tmp/valid.env"
 write_env "$valid_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' "SKILLHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=true" >>"$valid_env"
+printf '%s\n' "DSHHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=true" >>"$valid_env"
 "$SCRIPT" "$valid_env" >/dev/null
 
 # The S3 client supports the default credential chain when both static keys are absent.
 iam_env="$tmp/iam.env"
 write_env "$iam_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' 'SKILLHUB_STORAGE_S3_ACCESS_KEY=' 'SKILLHUB_STORAGE_S3_SECRET_KEY=' >>"$iam_env"
+printf '%s\n' 'DSHHUB_STORAGE_S3_ACCESS_KEY=' 'DSHHUB_STORAGE_S3_SECRET_KEY=' >>"$iam_env"
 "$SCRIPT" "$iam_env" >/dev/null
 
 partial_s3_key_env="$tmp/partial-s3-key.env"
 write_env "$partial_s3_key_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' 'SKILLHUB_STORAGE_S3_SECRET_KEY=' >>"$partial_s3_key_env"
-expect_fail "$partial_s3_key_env" "SKILLHUB_STORAGE_S3_SECRET_KEY is required"
+printf '%s\n' 'DSHHUB_STORAGE_S3_SECRET_KEY=' >>"$partial_s3_key_env"
+expect_fail "$partial_s3_key_env" "DSHHUB_STORAGE_S3_SECRET_KEY is required"
 
 partial_s3_secret_env="$tmp/partial-s3-secret.env"
 write_env "$partial_s3_secret_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' 'SKILLHUB_STORAGE_S3_ACCESS_KEY=' >>"$partial_s3_secret_env"
-expect_fail "$partial_s3_secret_env" "SKILLHUB_STORAGE_S3_ACCESS_KEY is required"
+printf '%s\n' 'DSHHUB_STORAGE_S3_ACCESS_KEY=' >>"$partial_s3_secret_env"
+expect_fail "$partial_s3_secret_env" "DSHHUB_STORAGE_S3_ACCESS_KEY is required"
 
 compose_default_redirect="$tmp/compose-default-redirect.txt"
-SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
-SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com \
+DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
+DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com \
   docker compose -f "$REPO_ROOT/compose.release.yml" config \
   | grep -A1 'OAUTH2_FEISHU_REDIRECT_URI:' >"$compose_default_redirect"
-grep -Fq 'https://skillhub.example.com/login/oauth2/code/feishu' "$compose_default_redirect" \
-  || fail "compose must derive the default Feishu redirect URI from SKILLHUB_PUBLIC_BASE_URL"
+grep -Fq 'https://dshhub.example.com/login/oauth2/code/feishu' "$compose_default_redirect" \
+  || fail "compose must derive the default Feishu redirect URI from DSHHUB_PUBLIC_BASE_URL"
 
 # Preserve empty device overrides so the backend derives /device from the public
 # URL, including a deployment sub-path, rather than forcing a root-level route.
 for device_override in '' ' ' 'https://login.example.com/custom/device'; do
   DEVICE_AUTH_VERIFICATION_URI="$device_override" \
-  SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
-  SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com/portal \
+  DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum \
+  DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com/portal \
     docker compose -f "$REPO_ROOT/compose.release.yml" config --format json \
     >"$tmp/compose-device.json"
   python3 - "$tmp/compose-device.json" "$device_override" <<'PY'
@@ -109,7 +109,7 @@ import sys
 with open(sys.argv[1]) as source:
     environment = json.load(source)["services"]["server"]["environment"]
 assert environment["DEVICE_AUTH_VERIFICATION_URI"] == sys.argv[2]
-assert environment["SKILLHUB_PUBLIC_BASE_URL"] == "https://skillhub.example.com/portal"
+assert environment["DSHHUB_PUBLIC_BASE_URL"] == "https://dshhub.example.com/portal"
 PY
 done
 
@@ -153,7 +153,7 @@ expect_fail "$invalid_feishu_endpoint_env" "OAUTH2_FEISHU_TOKEN_URI must not con
 
 invalid_feishu_redirect_env="$tmp/invalid-feishu-redirect.env"
 write_env "$invalid_feishu_redirect_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' "OAUTH2_FEISHU_REDIRECT_URI=https://skillhub.example.com/login/oauth2/code/feishu?bad=1" >>"$invalid_feishu_redirect_env"
+printf '%s\n' "OAUTH2_FEISHU_REDIRECT_URI=https://dshhub.example.com/login/oauth2/code/feishu?bad=1" >>"$invalid_feishu_redirect_env"
 expect_fail "$invalid_feishu_redirect_env" "OAUTH2_FEISHU_REDIRECT_URI must not contain a query"
 
 valid_dingtalk_env="$tmp/valid-dingtalk.env"
@@ -163,7 +163,7 @@ OAUTH2_DINGTALK_CLIENT_ID=ding-test
 OAUTH2_DINGTALK_CLIENT_SECRET=dingtalk-test-secret
 OAUTH2_DINGTALK_AUTHORIZE_URI=https://login.dingtalk.com
 OAUTH2_DINGTALK_BASE_URI=https://api.dingtalk.com
-OAUTH2_DINGTALK_REDIRECT_URI=https://skillhub.example.com/login/oauth2/code/dingtalk
+OAUTH2_DINGTALK_REDIRECT_URI=https://dshhub.example.com/login/oauth2/code/dingtalk
 EOF
 "$SCRIPT" "$valid_dingtalk_env" >/dev/null
 
@@ -174,25 +174,25 @@ expect_fail "$invalid_dingtalk_base_env" "OAUTH2_DINGTALK_BASE_URI must not have
 
 invalid_dingtalk_redirect_env="$tmp/invalid-dingtalk-redirect.env"
 write_env "$invalid_dingtalk_redirect_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' "OAUTH2_DINGTALK_REDIRECT_URI=https://skillhub.example.com/callback?bad=1" >>"$invalid_dingtalk_redirect_env"
+printf '%s\n' "OAUTH2_DINGTALK_REDIRECT_URI=https://dshhub.example.com/callback?bad=1" >>"$invalid_dingtalk_redirect_env"
 expect_fail "$invalid_dingtalk_redirect_env" "OAUTH2_DINGTALK_REDIRECT_URI must not contain a query"
 
 disabled_builtin_skills_env="$tmp/disabled-builtin-skills.env"
 write_env "$disabled_builtin_skills_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' "SKILLHUB_BUILTIN_SKILLS_ENABLED=false" >>"$disabled_builtin_skills_env"
+printf '%s\n' "DSHHUB_BUILTIN_SKILLS_ENABLED=false" >>"$disabled_builtin_skills_env"
 "$SCRIPT" "$disabled_builtin_skills_env" >/dev/null
 
 relative_api_base_env="$tmp/relative-api-base.env"
 write_env "$relative_api_base_env" "release-download-secret-32-bytes-minimum"
-printf 'SKILLHUB_WEB_API_BASE_URL=/skillhub\n' >>"$relative_api_base_env"
+printf 'DSHHUB_WEB_API_BASE_URL=/dshhub\n' >>"$relative_api_base_env"
 "$SCRIPT" "$relative_api_base_env" >/dev/null
 
 sub_path_env="$tmp/sub-path.env"
 write_env "$sub_path_env" "release-download-secret-32-bytes-minimum"
 printf '%s\n' \
-  'SKILLHUB_WEB_BASE_PATH=/skillhub/' \
-  'SKILLHUB_WEB_API_BASE_URL=/skillhub' \
-  'SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com/skillhub' \
+  'DSHHUB_WEB_BASE_PATH=/dshhub/' \
+  'DSHHUB_WEB_API_BASE_URL=/dshhub' \
+  'DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com/dshhub' \
   >"$tmp/sub-path-overrides"
 cat "$tmp/sub-path-overrides" >>"$sub_path_env"
 "$SCRIPT" "$sub_path_env" >/dev/null
@@ -200,34 +200,34 @@ cat "$tmp/sub-path-overrides" >>"$sub_path_env"
 missing_public_sub_path_env="$tmp/missing-public-sub-path.env"
 write_env "$missing_public_sub_path_env" "release-download-secret-32-bytes-minimum"
 printf '%s\n' \
-  'SKILLHUB_WEB_BASE_PATH=/skillhub/' \
-  'SKILLHUB_WEB_API_BASE_URL=/skillhub' \
+  'DSHHUB_WEB_BASE_PATH=/dshhub/' \
+  'DSHHUB_WEB_API_BASE_URL=/dshhub' \
   >>"$missing_public_sub_path_env"
-expect_fail "$missing_public_sub_path_env" "SKILLHUB_PUBLIC_BASE_URL path"
+expect_fail "$missing_public_sub_path_env" "DSHHUB_PUBLIC_BASE_URL path"
 
 # A public URL that merely ends with the base path but serves it under a different path
-# (/other/skillhub) must be rejected: suffix match is not enough, the path must be exact.
+# (/other/dshhub) must be rejected: suffix match is not enough, the path must be exact.
 wrong_public_path_env="$tmp/wrong-public-path.env"
 write_env "$wrong_public_path_env" "release-download-secret-32-bytes-minimum"
 printf '%s\n' \
-  'SKILLHUB_WEB_BASE_PATH=/skillhub/' \
-  'SKILLHUB_WEB_API_BASE_URL=/skillhub' \
-  'SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com/other/skillhub' \
+  'DSHHUB_WEB_BASE_PATH=/dshhub/' \
+  'DSHHUB_WEB_API_BASE_URL=/dshhub' \
+  'DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com/other/dshhub' \
   >>"$wrong_public_path_env"
-expect_fail "$wrong_public_path_env" "must equal SKILLHUB_WEB_BASE_PATH without its trailing slash"
+expect_fail "$wrong_public_path_env" "must equal DSHHUB_WEB_BASE_PATH without its trailing slash"
 
-# A query or fragment in SKILLHUB_PUBLIC_BASE_URL corrupts concatenated URLs
-# (e.g. ${SKILLHUB_PUBLIC_BASE_URL}/cli/auth). Reject it independently of the
-# base path, so even a root deployment (no SKILLHUB_WEB_BASE_PATH) is covered.
+# A query or fragment in DSHHUB_PUBLIC_BASE_URL corrupts concatenated URLs
+# (e.g. ${DSHHUB_PUBLIC_BASE_URL}/cli/auth). Reject it independently of the
+# base path, so even a root deployment (no DSHHUB_WEB_BASE_PATH) is covered.
 public_query_env="$tmp/public-query.env"
 write_env "$public_query_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' 'SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com/skillhub?ref=1' \
+printf '%s\n' 'DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com/dshhub?ref=1' \
   >>"$public_query_env"
 expect_fail "$public_query_env" "must not contain a query"
 
 public_fragment_env="$tmp/public-fragment.env"
 write_env "$public_fragment_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' 'SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com#frag' \
+printf '%s\n' 'DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com#frag' \
   >>"$public_fragment_env"
 expect_fail "$public_fragment_env" "must not contain a query"
 
@@ -235,66 +235,66 @@ expect_fail "$public_fragment_env" "must not contain a query"
 # into an invalid URL like https:///cli/auth. Must be rejected.
 public_no_host_env="$tmp/public-no-host.env"
 write_env "$public_no_host_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' 'SKILLHUB_PUBLIC_BASE_URL=https://' >>"$public_no_host_env"
+printf '%s\n' 'DSHHUB_PUBLIC_BASE_URL=https://' >>"$public_no_host_env"
 expect_fail "$public_no_host_env" "must include a host"
 
 # Base path format must be rejected here, matching the runtime entrypoint check,
 # rather than passing config validation and only failing at container start.
 dot_segment_base_env="$tmp/dot-segment-base.env"
 write_env "$dot_segment_base_env" "release-download-secret-32-bytes-minimum"
-printf 'SKILLHUB_WEB_BASE_PATH=/foo/../bar/\n' >>"$dot_segment_base_env"
+printf 'DSHHUB_WEB_BASE_PATH=/foo/../bar/\n' >>"$dot_segment_base_env"
 expect_fail "$dot_segment_base_env" "must not contain '.' or '..' path segments"
 
 double_slash_base_env="$tmp/double-slash-base.env"
 write_env "$double_slash_base_env" "release-download-secret-32-bytes-minimum"
-printf 'SKILLHUB_WEB_BASE_PATH=/foo//bar/\n' >>"$double_slash_base_env"
-expect_fail "$double_slash_base_env" "SKILLHUB_WEB_BASE_PATH contains unsupported characters"
+printf 'DSHHUB_WEB_BASE_PATH=/foo//bar/\n' >>"$double_slash_base_env"
+expect_fail "$double_slash_base_env" "DSHHUB_WEB_BASE_PATH contains unsupported characters"
 
 missing_trailing_base_env="$tmp/missing-trailing-base.env"
 write_env "$missing_trailing_base_env" "release-download-secret-32-bytes-minimum"
-printf 'SKILLHUB_WEB_BASE_PATH=/skillhub\n' >>"$missing_trailing_base_env"
+printf 'DSHHUB_WEB_BASE_PATH=/dshhub\n' >>"$missing_trailing_base_env"
 expect_fail "$missing_trailing_base_env" "must be '/' or start and end with '/'"
 
 # A base path whose first segment collides with a server Nginx location (/api/,
 # /oauth2/, ...) must be rejected: it would shadow the real route and break the app.
-for reserved in /api/ /oauth2/ /login/ /assets/ /registry/ /nginx-health/ /.well-known/ /runtime-config.js/ /api/nested/ /_skillhub-analytics/ /_skillhub-analytics/nested/; do
+for reserved in /api/ /oauth2/ /login/ /assets/ /registry/ /nginx-health/ /.well-known/ /runtime-config.js/ /api/nested/ /_dshhub-analytics/ /_dshhub-analytics/nested/; do
   reserved_base_env="$tmp/reserved-base.env"
   write_env "$reserved_base_env" "release-download-secret-32-bytes-minimum"
-  printf 'SKILLHUB_WEB_BASE_PATH=%s\n' "$reserved" >>"$reserved_base_env"
-  expect_fail "$reserved_base_env" "reserved by the SkillHub server"
+  printf 'DSHHUB_WEB_BASE_PATH=%s\n' "$reserved" >>"$reserved_base_env"
+  expect_fail "$reserved_base_env" "reserved by the DSHHub server"
 done
 
 # A same-origin API base that disagrees with the web base path routes to the wrong prefix.
 mismatch_api_base_env="$tmp/mismatch-api-base.env"
 write_env "$mismatch_api_base_env" "release-download-secret-32-bytes-minimum"
 printf '%s\n' \
-  'SKILLHUB_WEB_BASE_PATH=/skillhub/' \
-  'SKILLHUB_WEB_API_BASE_URL=/other' \
-  'SKILLHUB_PUBLIC_BASE_URL=https://skillhub.example.com/skillhub' \
+  'DSHHUB_WEB_BASE_PATH=/dshhub/' \
+  'DSHHUB_WEB_API_BASE_URL=/other' \
+  'DSHHUB_PUBLIC_BASE_URL=https://dshhub.example.com/dshhub' \
   >>"$mismatch_api_base_env"
-expect_fail "$mismatch_api_base_env" "must equal SKILLHUB_WEB_BASE_PATH without its trailing slash"
+expect_fail "$mismatch_api_base_env" "must equal DSHHUB_WEB_BASE_PATH without its trailing slash"
 
 missing_env="$tmp/missing.env"
 write_env "$missing_env" "" no
-expect_fail "$missing_env" "SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET is required"
+expect_fail "$missing_env" "DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET is required"
 
 placeholder_env="$tmp/placeholder.env"
 write_env "$placeholder_env" "change-me-in-production"
-expect_fail "$placeholder_env" "SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET still uses placeholder/default value"
+expect_fail "$placeholder_env" "DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET still uses placeholder/default value"
 
 short_env="$tmp/short.env"
 write_env "$short_env" "too-short"
-expect_fail "$short_env" "SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET must be at least 32 characters"
+expect_fail "$short_env" "DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET must be at least 32 characters"
 
 invalid_forwarded_proto_env="$tmp/invalid-forwarded-proto.env"
 write_env "$invalid_forwarded_proto_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' "SKILLHUB_TRUST_FORWARDED_PROTO=yes" >>"$invalid_forwarded_proto_env"
-expect_fail "$invalid_forwarded_proto_env" "SKILLHUB_TRUST_FORWARDED_PROTO must be true or false"
+printf '%s\n' "DSHHUB_TRUST_FORWARDED_PROTO=yes" >>"$invalid_forwarded_proto_env"
+expect_fail "$invalid_forwarded_proto_env" "DSHHUB_TRUST_FORWARDED_PROTO must be true or false"
 
 invalid_builtin_skills_env="$tmp/invalid-builtin-skills.env"
 write_env "$invalid_builtin_skills_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' "SKILLHUB_BUILTIN_SKILLS_ENABLED=yes" >>"$invalid_builtin_skills_env"
-expect_fail "$invalid_builtin_skills_env" "SKILLHUB_BUILTIN_SKILLS_ENABLED must be true or false"
+printf '%s\n' "DSHHUB_BUILTIN_SKILLS_ENABLED=yes" >>"$invalid_builtin_skills_env"
+expect_fail "$invalid_builtin_skills_env" "DSHHUB_BUILTIN_SKILLS_ENABLED must be true or false"
 
 valid_redis_cluster_env="$tmp/valid-redis-cluster.env"
 write_env "$valid_redis_cluster_env" "release-download-secret-32-bytes-minimum"
@@ -333,7 +333,7 @@ write_env "$valid_redis_sentinel_env" "release-download-secret-32-bytes-minimum"
 cat >>"$valid_redis_sentinel_env" <<'EOF'
 SPRING_DATA_REDIS_SENTINEL_MASTER=mymaster
 SPRING_DATA_REDIS_SENTINEL_NODES=sentinel-a.example.com:26379,sentinel-b.example.com:26379
-SKILLHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST=false
+DSHHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST=false
 EOF
 "$SCRIPT" "$valid_redis_sentinel_env" >/dev/null
 
@@ -357,8 +357,8 @@ expect_fail "$invalid_redis_sentinel_port_env" "SPRING_DATA_REDIS_SENTINEL_NODES
 
 invalid_redis_sentinel_check_env="$tmp/invalid-redis-sentinel-check.env"
 write_env "$invalid_redis_sentinel_check_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' "SKILLHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST=yes" >>"$invalid_redis_sentinel_check_env"
-expect_fail "$invalid_redis_sentinel_check_env" "SKILLHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST must be true or false"
+printf '%s\n' "DSHHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST=yes" >>"$invalid_redis_sentinel_check_env"
+expect_fail "$invalid_redis_sentinel_check_env" "DSHHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST must be true or false"
 
 # An OAuth client id without its secret (or vice versa) leaves the provider half-configured:
 # the login button renders but the exchange fails. Checked for every supported provider.
@@ -386,8 +386,8 @@ EOF
 draft_env="$tmp/draft.env"
 while IFS= read -r line || [[ -n "$line" ]]; do
   case "$line" in
-    SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=*)
-      printf '%s\n' "SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum"
+    DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET=*)
+      printf '%s\n' "DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET=release-download-secret-32-bytes-minimum"
       ;;
     *)
       printf '%s\n' "$line"
@@ -398,7 +398,7 @@ expect_fail "$draft_env" "POSTGRES_PASSWORD"
 
 invalid_chunked_env="$tmp/invalid-chunked.env"
 write_env "$invalid_chunked_env" "release-download-secret-32-bytes-minimum"
-printf '%s\n' 'SKILLHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=perhaps' >>"$invalid_chunked_env"
-expect_fail "$invalid_chunked_env" "SKILLHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING"
+printf '%s\n' 'DSHHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=perhaps' >>"$invalid_chunked_env"
+expect_fail "$invalid_chunked_env" "DSHHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING"
 
 echo "validate-release-config-test passed"

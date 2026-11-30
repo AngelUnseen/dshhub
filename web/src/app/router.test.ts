@@ -62,7 +62,7 @@ describe('router', () => {
     expect(join?.options?.beforeLoad).toBeDefined()
 
     await expect(join!.options!.beforeLoad!({
-      location: { pathname: '/skillhub/join', searchStr: '?x=1', hash: '#invitation-token' },
+      location: { pathname: '/dshhub/join', searchStr: '?x=1', hash: '#invitation-token' },
     })).rejects.toSatisfy((error: unknown) => {
       expect(isRedirect(error)).toBe(true)
       if (!isRedirect(error)) return false

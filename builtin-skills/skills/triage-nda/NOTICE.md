@@ -8,9 +8,9 @@
 - Original skill version: not declared in the upstream `SKILL.md`
 - License: Apache-2.0; see `LICENSE.txt`, copied from `legal/LICENSE` at the fixed revision
 
-## SkillHub modifications
+## DSHHub modifications
 
-SkillHub adaptation version: `1.0.0`.
+DSHHub adaptation version: `1.0.0`.
 
 - Added explicit version, normalized SPDX license metadata, and a `compatibility` statement.
 - Removed the Claude Code specific `argument-hint`, `@$1` argument expansion, and `/triage-nda`

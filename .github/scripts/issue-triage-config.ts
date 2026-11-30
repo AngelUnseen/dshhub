@@ -1,7 +1,7 @@
 import { GitHubLabelDefinition } from "./github.ts";
 import { IssueRoute, RiskLevel } from "./issue-triage-types.ts";
 
-export const TRIAGE_COMMENT_MARKER = "<!-- skillhub-issue-triage-state:";
+export const TRIAGE_COMMENT_MARKER = "<!-- dshhub-issue-triage-state:";
 export const TRIAGE_MANUAL_OVERRIDE_LABEL = "triage-manual";
 
 export const MANAGED_LABEL_PREFIXES = [

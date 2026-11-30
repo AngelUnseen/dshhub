@@ -25,10 +25,10 @@
 
 ```
 server/
-├── skillhub-app/
+├── dshhub-app/
 │   └── src/
 │       ├── main/
-│       │   ├── java/com/iflytek/skillhub/
+│       │   ├── java/com/iflytek/dshhub/
 │       │   │   ├── config/
 │       │   │   │   ├── AsyncConfig.java                    # 异步线程池配置
 │       │   │   │   └── WebMvcRateLimitConfig.java          # 限流拦截器注册
@@ -67,7 +67,7 @@ server/
 │       │       ├── ratelimit.lua                           # Redis 滑动窗口 Lua 脚本
 │       │       ├── application.yml                         # 更新：新增 storage/search/publish 配置
 │       │       └── application-local.yml                   # 更新：新增 local storage 配置
-│       └── test/java/com/iflytek/skillhub/
+│       └── test/java/com/iflytek/dshhub/
 │           ├── controller/
 │           │   ├── NamespaceControllerTest.java
 │           │   ├── SkillControllerTest.java
@@ -75,9 +75,9 @@ server/
 │           │   └── SkillSearchControllerTest.java
 │           └── ratelimit/
 │               └── RateLimitInterceptorTest.java
-├── skillhub-domain/
+├── dshhub-domain/
 │   └── src/
-│       ├── main/java/com/iflytek/skillhub/domain/
+│       ├── main/java/com/iflytek/dshhub/domain/
 │       │   ├── namespace/
 │       │   │   ├── Namespace.java                          # 修改：补齐 type/avatarUrl
 │       │   │   ├── NamespaceMember.java                    # 修改：补齐 updatedAt
@@ -117,7 +117,7 @@ server/
 │       │       ├── SkillPublishedEvent.java                # 新增
 │       │       ├── SkillDownloadedEvent.java               # 新增
 │       │       └── SkillStatusChangedEvent.java            # 新增
-│       └── test/java/com/iflytek/skillhub/domain/
+│       └── test/java/com/iflytek/dshhub/domain/
 │           ├── namespace/
 │           │   ├── SlugValidatorTest.java
 │           │   ├── NamespaceServiceTest.java
@@ -133,21 +133,21 @@ server/
 │                   ├── SkillQueryServiceTest.java
 │                   ├── SkillDownloadServiceTest.java
 │                   └── SkillTagServiceTest.java
-├── skillhub-storage/
+├── dshhub-storage/
 │   └── src/
-│       ├── main/java/com/iflytek/skillhub/storage/
+│       ├── main/java/com/iflytek/dshhub/storage/
 │       │   ├── ObjectStorageService.java                   # 新增 SPI 接口
 │       │   ├── ObjectMetadata.java                         # 新增 record
 │       │   ├── StorageProperties.java                      # 新增配置属性
 │       │   ├── LocalFileStorageService.java                # 新增
 │       │   ├── S3StorageService.java                       # 新增
 │       │   └── S3StorageProperties.java                    # 新增配置属性
-│       └── test/java/com/iflytek/skillhub/storage/
+│       └── test/java/com/iflytek/dshhub/storage/
 │           ├── LocalFileStorageServiceTest.java
 │           └── S3StorageServiceTest.java
-├── skillhub-search/
+├── dshhub-search/
 │   └── src/
-│       ├── main/java/com/iflytek/skillhub/search/
+│       ├── main/java/com/iflytek/dshhub/search/
 │       │   ├── SearchIndexService.java                     # 新增 SPI 接口
 │       │   ├── SearchQueryService.java                     # 新增 SPI 接口
 │       │   ├── SearchRebuildService.java                   # 新增 SPI 接口
@@ -162,12 +162,12 @@ server/
 │       │   └── event/
 │       │       ├── SearchIndexEventListener.java           # 新增
 │       │       └── DownloadCountEventListener.java         # 新增
-│       └── test/java/com/iflytek/skillhub/search/
+│       └── test/java/com/iflytek/dshhub/search/
 │           └── postgres/
 │               ├── PostgresFullTextIndexServiceTest.java
 │               └── PostgresFullTextQueryServiceTest.java
-├── skillhub-infra/
-│   └── src/main/java/com/iflytek/skillhub/infra/jpa/
+├── dshhub-infra/
+│   └── src/main/java/com/iflytek/dshhub/infra/jpa/
 │       ├── SkillJpaRepository.java                         # 新增
 │       ├── SkillVersionJpaRepository.java                  # 新增
 │       ├── SkillFileJpaRepository.java                     # 新增
@@ -179,7 +179,7 @@ server/
 ### Task 1: 数据库迁移 — Phase 2 表结构
 
 **Files:**
-- Create: `server/skillhub-app/src/main/resources/db/migration/V2__phase2_skill_tables.sql`
+- Create: `server/dshhub-app/src/main/resources/db/migration/V2__phase2_skill_tables.sql`
 
 - [ ] **Step 1: 创建 V2 迁移脚本**
 
@@ -297,14 +297,14 @@ Expected: Flyway 输出 `Successfully applied 1 migration`，应用启动后 Ctr
 
 - [ ] **Step 3: 验证表创建**
 
-Run: `docker compose exec postgres psql -U skillhub -d skillhub -c "\dt skill*"`
+Run: `docker compose exec postgres psql -U dshhub -d dshhub -c "\dt skill*"`
 
 Expected: 列出 skill, skill_version, skill_file, skill_tag, skill_search_document 五张表
 
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/resources/db/migration/V2__phase2_skill_tables.sql
+git add server/dshhub-app/src/main/resources/db/migration/V2__phase2_skill_tables.sql
 git commit -m "feat(db): add Phase 2 skill tables migration
 
 - Add skill, skill_version, skill_file, skill_tag tables
@@ -315,19 +315,19 @@ git commit -m "feat(db): add Phase 2 skill tables migration
 ### Task 2: Phase 1 实体补齐 — Namespace 和 NamespaceMember
 
 **Files:**
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/Namespace.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceMember.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceType.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceRepository.java`
-- Modify: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberRepository.java`
-- Modify: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/NamespaceJpaRepository.java`
-- Modify: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/NamespaceMemberJpaRepository.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/Namespace.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceMember.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceType.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceRepository.java`
+- Modify: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberRepository.java`
+- Modify: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/NamespaceJpaRepository.java`
+- Modify: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/NamespaceMemberJpaRepository.java`
 
 - [ ] **Step 1: 创建 NamespaceType 枚举**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceType.java << 'EOF'
-package com.iflytek.skillhub.domain.namespace;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceType.java << 'EOF'
+package com.iflytek.dshhub.domain.namespace;
 
 public enum NamespaceType {
     GLOBAL,
@@ -421,7 +421,7 @@ void deleteByNamespaceIdAndUserId(Long namespaceId, String userId);
 ```java
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
+import com.iflytek.dshhub.domain.namespace.NamespaceStatus;
 
 Page<Namespace> findByStatus(NamespaceStatus status, Pageable pageable);
 ```
@@ -447,8 +447,8 @@ Expected: BUILD SUCCESS
 - [ ] **Step 9: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/ \
-        server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/ \
+        server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/
 git commit -m "feat(domain): complete Phase 1 entity fields for Namespace and NamespaceMember
 
 - Add NamespaceType enum (GLOBAL/TEAM)
@@ -462,15 +462,15 @@ git commit -m "feat(domain): complete Phase 1 entity fields for Namespace and Na
 ### Task 3: SlugValidator — Slug 格式校验器
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/SlugValidator.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/SlugValidatorTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/SlugValidator.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/SlugValidatorTest.java`
 
 - [ ] **Step 1: 编写 SlugValidator 测试**
 
 ```bash
-mkdir -p server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/SlugValidatorTest.java << 'EOF'
-package com.iflytek.skillhub.domain.namespace;
+mkdir -p server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/SlugValidatorTest.java << 'EOF'
+package com.iflytek.dshhub.domain.namespace;
 
 import org.junit.jupiter.api.Test;
 
@@ -549,8 +549,8 @@ Expected: FAIL - SlugValidator class not found
 - [ ] **Step 3: 实现 SlugValidator**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/SlugValidator.java << 'EOF'
-package com.iflytek.skillhub.domain.namespace;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/SlugValidator.java << 'EOF'
+package com.iflytek.dshhub.domain.namespace;
 
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -604,8 +604,8 @@ Expected: PASS - All tests pass
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/SlugValidator.java \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/SlugValidatorTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/SlugValidator.java \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/SlugValidatorTest.java
 git commit -m "feat(domain): add SlugValidator with comprehensive validation rules
 
 - Validate slug length (2-64 characters)
@@ -618,15 +618,15 @@ git commit -m "feat(domain): add SlugValidator with comprehensive validation rul
 ### Task 4: Object Storage SPI + Configuration
 
 **Files:**
-- Modify: `server/skillhub-storage/pom.xml`
-- Create: `server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/ObjectStorageService.java`
-- Create: `server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/ObjectMetadata.java`
-- Create: `server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/StorageProperties.java`
+- Modify: `server/dshhub-storage/pom.xml`
+- Create: `server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/ObjectStorageService.java`
+- Create: `server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/ObjectMetadata.java`
+- Create: `server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/StorageProperties.java`
 
-- [ ] **Step 1: 添加 SnakeYAML 和 AWS SDK 依赖到 skillhub-storage/pom.xml**
+- [ ] **Step 1: 添加 SnakeYAML 和 AWS SDK 依赖到 dshhub-storage/pom.xml**
 
 ```bash
-cat > server/skillhub-storage/pom.xml << 'EOF'
+cat > server/dshhub-storage/pom.xml << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -634,11 +634,11 @@ cat > server/skillhub-storage/pom.xml << 'EOF'
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.iflytek.skillhub</groupId>
-        <artifactId>skillhub-parent</artifactId>
+        <groupId>com.iflytek.dshhub</groupId>
+        <artifactId>dshhub-parent</artifactId>
         <version>0.1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>skillhub-storage</artifactId>
+    <artifactId>dshhub-storage</artifactId>
 
     <dependencies>
         <dependency>
@@ -667,9 +667,9 @@ EOF
 - [ ] **Step 2: 创建 ObjectStorageService SPI 接口**
 
 ```bash
-mkdir -p server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage
-cat > server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/ObjectStorageService.java << 'EOF'
-package com.iflytek.skillhub.storage;
+mkdir -p server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage
+cat > server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/ObjectStorageService.java << 'EOF'
+package com.iflytek.dshhub.storage;
 
 import java.io.InputStream;
 import java.util.List;
@@ -724,8 +724,8 @@ EOF
 - [ ] **Step 3: 创建 ObjectMetadata record**
 
 ```bash
-cat > server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/ObjectMetadata.java << 'EOF'
-package com.iflytek.skillhub.storage;
+cat > server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/ObjectMetadata.java << 'EOF'
+package com.iflytek.dshhub.storage;
 
 import java.time.Instant;
 
@@ -740,14 +740,14 @@ EOF
 - [ ] **Step 4: 创建 StorageProperties 配置类**
 
 ```bash
-cat > server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/StorageProperties.java << 'EOF'
-package com.iflytek.skillhub.storage;
+cat > server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/StorageProperties.java << 'EOF'
+package com.iflytek.dshhub.storage;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConfigurationProperties(prefix = "skillhub.storage")
+@ConfigurationProperties(prefix = "dshhub.storage")
 public class StorageProperties {
 
     private String provider = "local";
@@ -793,8 +793,8 @@ Expected: BUILD SUCCESS
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-storage/pom.xml \
-        server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/
+git add server/dshhub-storage/pom.xml \
+        server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/
 git commit -m "feat(storage): add object storage SPI and configuration
 
 - Add ObjectStorageService interface with put/get/delete/exists/getMetadata methods
@@ -806,15 +806,15 @@ git commit -m "feat(storage): add object storage SPI and configuration
 ### Task 5: LocalFileStorageService — 本地文件存储实现
 
 **Files:**
-- Create: `server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/LocalFileStorageService.java`
-- Test: `server/skillhub-storage/src/test/java/com/iflytek/skillhub/storage/LocalFileStorageServiceTest.java`
+- Create: `server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/LocalFileStorageService.java`
+- Test: `server/dshhub-storage/src/test/java/com/iflytek/dshhub/storage/LocalFileStorageServiceTest.java`
 
 - [ ] **Step 1: 编写 LocalFileStorageService 测试**
 
 ```bash
-mkdir -p server/skillhub-storage/src/test/java/com/iflytek/skillhub/storage
-cat > server/skillhub-storage/src/test/java/com/iflytek/skillhub/storage/LocalFileStorageServiceTest.java << 'EOF'
-package com.iflytek.skillhub.storage;
+mkdir -p server/dshhub-storage/src/test/java/com/iflytek/dshhub/storage
+cat > server/dshhub-storage/src/test/java/com/iflytek/dshhub/storage/LocalFileStorageServiceTest.java << 'EOF'
+package com.iflytek.dshhub.storage;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -902,15 +902,15 @@ EOF
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && ./mvnw test -pl skillhub-storage -Dtest=LocalFileStorageServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-storage -Dtest=LocalFileStorageServiceTest`
 
 Expected: FAIL - LocalFileStorageService class not found
 
 - [ ] **Step 3: 实现 LocalFileStorageService**
 
 ```bash
-cat > server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/LocalFileStorageService.java << 'EOF'
-package com.iflytek.skillhub.storage;
+cat > server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/LocalFileStorageService.java << 'EOF'
+package com.iflytek.dshhub.storage;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -922,7 +922,7 @@ import java.time.Instant;
 import java.util.List;
 
 @Service
-@ConditionalOnProperty(name = "skillhub.storage.provider", havingValue = "local", matchIfMissing = true)
+@ConditionalOnProperty(name = "dshhub.storage.provider", havingValue = "local", matchIfMissing = true)
 public class LocalFileStorageService implements ObjectStorageService {
 
     private final Path basePath;
@@ -998,15 +998,15 @@ EOF
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd server && ./mvnw test -pl skillhub-storage -Dtest=LocalFileStorageServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-storage -Dtest=LocalFileStorageServiceTest`
 
 Expected: PASS - All tests pass
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/LocalFileStorageService.java \
-        server/skillhub-storage/src/test/java/com/iflytek/skillhub/storage/LocalFileStorageServiceTest.java
+git add server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/LocalFileStorageService.java \
+        server/dshhub-storage/src/test/java/com/iflytek/dshhub/storage/LocalFileStorageServiceTest.java
 git commit -m "feat(storage): implement LocalFileStorageService with atomic write
 
 - Implement local file system storage using java.nio.file
@@ -1018,24 +1018,24 @@ git commit -m "feat(storage): implement LocalFileStorageService with atomic writ
 ### Task 6: S3StorageService — AWS S3 存储实现
 
 **Files:**
-- Create: `server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/S3StorageProperties.java`
-- Create: `server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/S3StorageService.java`
+- Create: `server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/S3StorageProperties.java`
+- Create: `server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/S3StorageService.java`
 
 - [ ] **Step 1: 创建 S3StorageProperties 配置类**
 
 ```bash
-cat > server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/S3StorageProperties.java << 'EOF'
-package com.iflytek.skillhub.storage;
+cat > server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/S3StorageProperties.java << 'EOF'
+package com.iflytek.dshhub.storage;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConfigurationProperties(prefix = "skillhub.storage.s3")
+@ConfigurationProperties(prefix = "dshhub.storage.s3")
 public class S3StorageProperties {
 
     private String endpoint;
-    private String bucket = "skillhub";
+    private String bucket = "dshhub";
     private String accessKey;
     private String secretKey;
     private String region = "us-east-1";
@@ -1057,8 +1057,8 @@ EOF
 - [ ] **Step 2: 实现 S3StorageService**
 
 ```bash
-cat > server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/S3StorageService.java << 'EOF'
-package com.iflytek.skillhub.storage;
+cat > server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/S3StorageService.java << 'EOF'
+package com.iflytek.dshhub.storage;
 
 import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
@@ -1077,7 +1077,7 @@ import java.net.URI;
 import java.util.List;
 
 @Service
-@ConditionalOnProperty(name = "skillhub.storage.provider", havingValue = "s3")
+@ConditionalOnProperty(name = "dshhub.storage.provider", havingValue = "s3")
 public class S3StorageService implements ObjectStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(S3StorageService.class);
@@ -1202,39 +1202,39 @@ Expected: BUILD SUCCESS
 - [ ] **Step 4: Commit**
 
 ```bash
-git add server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/S3StorageProperties.java \
-        server/skillhub-storage/src/main/java/com/iflytek/skillhub/storage/S3StorageService.java
+git add server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/S3StorageProperties.java \
+        server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/S3StorageService.java
 git commit -m "feat(storage): implement S3StorageService with auto-create bucket
 
 - Add S3StorageProperties for endpoint/bucket/credentials configuration
 - Implement S3StorageService using AWS SDK v2 S3Client
 - Auto-create bucket on startup if not exists
 - Support path-style access for MinIO compatibility
-- Activated via skillhub.storage.provider=s3"
+- Activated via dshhub.storage.provider=s3"
 ```
 
 ### Task 7: Skill Domain Entities — 技能实体和枚举
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillStatus.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersionStatus.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVisibility.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/Skill.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersion.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillFile.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillTag.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillRepository.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersionRepository.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillFileRepository.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillTagRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillStatus.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersionStatus.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVisibility.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/Skill.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersion.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillFile.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillTag.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersionRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillFileRepository.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillTagRepository.java`
 
 - [ ] **Step 1: 创建枚举类型**
 
 ```bash
-mkdir -p server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill
+mkdir -p server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillStatus.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillStatus.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 public enum SkillStatus {
     ACTIVE,
@@ -1243,8 +1243,8 @@ public enum SkillStatus {
 }
 EOF
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersionStatus.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersionStatus.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 public enum SkillVersionStatus {
     DRAFT,
@@ -1254,8 +1254,8 @@ public enum SkillVersionStatus {
 }
 EOF
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVisibility.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVisibility.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 public enum SkillVisibility {
     PUBLIC,
@@ -1268,8 +1268,8 @@ EOF
 - [ ] **Step 2: 创建 Skill 实体**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/Skill.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/Skill.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
@@ -1390,8 +1390,8 @@ EOF
 - [ ] **Step 3: 创建 SkillVersion 实体**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersion.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersion.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1478,8 +1478,8 @@ EOF
 - [ ] **Step 4: 创建 SkillFile 实体**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillFile.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillFile.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1545,8 +1545,8 @@ EOF
 - [ ] **Step 5: 创建 SkillTag 实体**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillTag.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillTag.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -1613,8 +1613,8 @@ EOF
 - [ ] **Step 6: 创建 Repository 接口**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillRepository.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillRepository.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -1632,8 +1632,8 @@ public interface SkillRepository {
 }
 EOF
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillVersionRepository.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillVersionRepository.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -1648,8 +1648,8 @@ public interface SkillVersionRepository {
 }
 EOF
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillFileRepository.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillFileRepository.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 import java.util.List;
 
@@ -1661,8 +1661,8 @@ public interface SkillFileRepository {
 }
 EOF
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/SkillTagRepository.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/SkillTagRepository.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
 import java.util.List;
 import java.util.Optional;
@@ -1685,7 +1685,7 @@ Expected: BUILD SUCCESS
 - [ ] **Step 8: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/
 git commit -m "feat(domain): add Skill domain entities and repository interfaces
 
 - Add SkillStatus, SkillVersionStatus, SkillVisibility enums
@@ -1699,20 +1699,20 @@ git commit -m "feat(domain): add Skill domain entities and repository interfaces
 ### Task 8: Skill JPA Repository Implementations
 
 **Files:**
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillJpaRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillVersionJpaRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillFileJpaRepository.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillTagJpaRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillJpaRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillVersionJpaRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillFileJpaRepository.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillTagJpaRepository.java`
 
 - [ ] **Step 1: 创建 SkillJpaRepository**
 
 ```bash
-cat > server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillJpaRepository.java << 'EOF'
-package com.iflytek.skillhub.infra.jpa;
+cat > server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillJpaRepository.java << 'EOF'
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.skill.Skill;
-import com.iflytek.skillhub.domain.skill.SkillRepository;
-import com.iflytek.skillhub.domain.skill.SkillStatus;
+import com.iflytek.dshhub.domain.skill.Skill;
+import com.iflytek.dshhub.domain.skill.SkillRepository;
+import com.iflytek.dshhub.domain.skill.SkillStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -1743,12 +1743,12 @@ EOF
 - [ ] **Step 2: 创建 SkillVersionJpaRepository**
 
 ```bash
-cat > server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillVersionJpaRepository.java << 'EOF'
-package com.iflytek.skillhub.infra.jpa;
+cat > server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillVersionJpaRepository.java << 'EOF'
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.skill.SkillVersion;
-import com.iflytek.skillhub.domain.skill.SkillVersionRepository;
-import com.iflytek.skillhub.domain.skill.SkillVersionStatus;
+import com.iflytek.dshhub.domain.skill.SkillVersion;
+import com.iflytek.dshhub.domain.skill.SkillVersionRepository;
+import com.iflytek.dshhub.domain.skill.SkillVersionStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -1769,11 +1769,11 @@ EOF
 - [ ] **Step 3: 创建 SkillFileJpaRepository**
 
 ```bash
-cat > server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillFileJpaRepository.java << 'EOF'
-package com.iflytek.skillhub.infra.jpa;
+cat > server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillFileJpaRepository.java << 'EOF'
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.skill.SkillFile;
-import com.iflytek.skillhub.domain.skill.SkillFileRepository;
+import com.iflytek.dshhub.domain.skill.SkillFile;
+import com.iflytek.dshhub.domain.skill.SkillFileRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -1792,11 +1792,11 @@ EOF
 - [ ] **Step 4: 创建 SkillTagJpaRepository**
 
 ```bash
-cat > server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillTagJpaRepository.java << 'EOF'
-package com.iflytek.skillhub.infra.jpa;
+cat > server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillTagJpaRepository.java << 'EOF'
+package com.iflytek.dshhub.infra.jpa;
 
-import com.iflytek.skillhub.domain.skill.SkillTag;
-import com.iflytek.skillhub.domain.skill.SkillTagRepository;
+import com.iflytek.dshhub.domain.skill.SkillTag;
+import com.iflytek.dshhub.domain.skill.SkillTagRepository;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -1822,7 +1822,7 @@ Expected: BUILD SUCCESS
 - [ ] **Step 6: Commit**
 
 ```bash
-git add server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/Skill*.java
+git add server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/Skill*.java
 git commit -m "feat(infra): add JPA repository implementations for Skill entities
 
 - Add SkillJpaRepository with incrementDownloadCount custom query
@@ -1835,16 +1835,16 @@ git commit -m "feat(infra): add JPA repository implementations for Skill entitie
 ### Task 9: SkillMetadataParser — SKILL.md Frontmatter 解析器
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/metadata/SkillMetadata.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/metadata/SkillMetadataParser.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/metadata/SkillMetadataParserTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/metadata/SkillMetadata.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/metadata/SkillMetadataParser.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/metadata/SkillMetadataParserTest.java`
 
 - [ ] **Step 1: 创建 SkillMetadata record**
 
 ```bash
-mkdir -p server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/metadata
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/metadata/SkillMetadata.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.metadata;
+mkdir -p server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/metadata
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/metadata/SkillMetadata.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.metadata;
 
 import java.util.Map;
 
@@ -1861,9 +1861,9 @@ EOF
 - [ ] **Step 2: 编写 SkillMetadataParser 测试**
 
 ```bash
-mkdir -p server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/metadata
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/metadata/SkillMetadataParserTest.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.metadata;
+mkdir -p server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/metadata
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/metadata/SkillMetadataParserTest.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.metadata;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -1981,13 +1981,13 @@ EOF
 
 - [ ] **Step 3: 运行测试确认失败**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillMetadataParserTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillMetadataParserTest`
 
 Expected: FAIL - SkillMetadataParser class not found
 
-- [ ] **Step 4: 确认 SnakeYAML 依赖在 skillhub-domain/pom.xml 中**
+- [ ] **Step 4: 确认 SnakeYAML 依赖在 dshhub-domain/pom.xml 中**
 
-在 `server/skillhub-domain/pom.xml` 中添加 SnakeYAML 依赖（如果尚未存在）：
+在 `server/dshhub-domain/pom.xml` 中添加 SnakeYAML 依赖（如果尚未存在）：
 
 ```xml
 <dependency>
@@ -1999,8 +1999,8 @@ Expected: FAIL - SkillMetadataParser class not found
 - [ ] **Step 5: 实现 SkillMetadataParser**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/metadata/SkillMetadataParser.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.metadata;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/metadata/SkillMetadataParser.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.metadata;
 
 import org.yaml.snakeyaml.Yaml;
 
@@ -2074,16 +2074,16 @@ EOF
 
 - [ ] **Step 6: 运行测试确认通过**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillMetadataParserTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillMetadataParserTest`
 
 Expected: PASS - All tests pass
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/metadata/ \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/metadata/ \
-        server/skillhub-domain/pom.xml
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/metadata/ \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/metadata/ \
+        server/dshhub-domain/pom.xml
 git commit -m "feat(domain): add SkillMetadataParser for SKILL.md frontmatter parsing
 
 - Add SkillMetadata record with name/description/version/body/frontmatter
@@ -2096,20 +2096,20 @@ git commit -m "feat(domain): add SkillMetadataParser for SKILL.md frontmatter pa
 ### Task 10: SkillPackageValidator + PrePublishValidator — 技能包校验
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/PackageEntry.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/ValidationResult.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/SkillPackageValidator.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/PrePublishValidator.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/NoOpPrePublishValidator.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/validation/SkillPackageValidatorTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/PackageEntry.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/ValidationResult.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/SkillPackageValidator.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/PrePublishValidator.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/NoOpPrePublishValidator.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/validation/SkillPackageValidatorTest.java`
 
 - [ ] **Step 1: 创建 PackageEntry record 和 ValidationResult record**
 
 ```bash
-mkdir -p server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation
+mkdir -p server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/PackageEntry.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.validation;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/PackageEntry.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.validation;
 
 public record PackageEntry(
         String path,
@@ -2119,8 +2119,8 @@ public record PackageEntry(
 ) {}
 EOF
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/ValidationResult.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.validation;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/ValidationResult.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.validation;
 
 import java.util.List;
 
@@ -2144,10 +2144,10 @@ EOF
 - [ ] **Step 2: 创建 PrePublishValidator 接口和 NoOpPrePublishValidator**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/PrePublishValidator.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.validation;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/PrePublishValidator.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.validation;
 
-import com.iflytek.skillhub.domain.skill.metadata.SkillMetadata;
+import com.iflytek.dshhub.domain.skill.metadata.SkillMetadata;
 
 import java.util.List;
 
@@ -2164,8 +2164,8 @@ public interface PrePublishValidator {
 }
 EOF
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/NoOpPrePublishValidator.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.validation;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/NoOpPrePublishValidator.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.validation;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.stereotype.Component;
@@ -2185,9 +2185,9 @@ EOF
 - [ ] **Step 3: 编写 SkillPackageValidator 测试**
 
 ```bash
-mkdir -p server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/validation
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/validation/SkillPackageValidatorTest.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.validation;
+mkdir -p server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/validation
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/validation/SkillPackageValidatorTest.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.validation;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -2294,17 +2294,17 @@ EOF
 
 - [ ] **Step 4: 运行测试确认失败**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillPackageValidatorTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillPackageValidatorTest`
 
 Expected: FAIL - SkillPackageValidator class not found
 
 - [ ] **Step 5: 实现 SkillPackageValidator**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/SkillPackageValidator.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.validation;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/SkillPackageValidator.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.validation;
 
-import com.iflytek.skillhub.domain.skill.metadata.SkillMetadataParser;
+import com.iflytek.dshhub.domain.skill.metadata.SkillMetadataParser;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -2398,15 +2398,15 @@ EOF
 
 - [ ] **Step 6: 运行测试确认通过**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillPackageValidatorTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillPackageValidatorTest`
 
 Expected: PASS - All tests pass
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/validation/ \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/validation/
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/ \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/validation/
 git commit -m "feat(domain): add SkillPackageValidator and PrePublishValidator
 
 - Add PackageEntry record for zip entry representation
@@ -2425,17 +2425,17 @@ git commit -m "feat(domain): add SkillPackageValidator and PrePublishValidator
 ### Task 11: VisibilityChecker — 可见性检查器
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/VisibilityChecker.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/VisibilityCheckerTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/VisibilityChecker.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/VisibilityCheckerTest.java`
 
 - [ ] **Step 1: 编写 VisibilityChecker 测试**
 
 ```bash
-mkdir -p server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/VisibilityCheckerTest.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+mkdir -p server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/VisibilityCheckerTest.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
-import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.namespace.NamespaceRole;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -2516,17 +2516,17 @@ EOF
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=VisibilityCheckerTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=VisibilityCheckerTest`
 
 Expected: FAIL - VisibilityChecker class not found
 
 - [ ] **Step 3: 实现 VisibilityChecker**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/VisibilityChecker.java << 'EOF'
-package com.iflytek.skillhub.domain.skill;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/VisibilityChecker.java << 'EOF'
+package com.iflytek.dshhub.domain.skill;
 
-import com.iflytek.skillhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.namespace.NamespaceRole;
 
 import java.util.Map;
 
@@ -2555,15 +2555,15 @@ EOF
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=VisibilityCheckerTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=VisibilityCheckerTest`
 
 Expected: PASS - All tests pass
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/VisibilityChecker.java \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/VisibilityCheckerTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/VisibilityChecker.java \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/VisibilityCheckerTest.java
 git commit -m "feat(domain): add VisibilityChecker for skill access control
 
 - PUBLIC: accessible by anyone including anonymous
@@ -2575,16 +2575,16 @@ git commit -m "feat(domain): add VisibilityChecker for skill access control
 ### Task 12: NamespaceService + NamespaceMemberService — 命名空间领域服务
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceService.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberService.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceServiceTest.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberServiceTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceService.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberService.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceServiceTest.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberServiceTest.java`
 
 - [ ] **Step 1: 编写 NamespaceService 测试**
 
 ```bash
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceServiceTest.java << 'EOF'
-package com.iflytek.skillhub.domain.namespace;
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceServiceTest.java << 'EOF'
+package com.iflytek.dshhub.domain.namespace;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -2680,8 +2680,8 @@ EOF
 - [ ] **Step 2: 编写 NamespaceMemberService 测试**
 
 ```bash
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberServiceTest.java << 'EOF'
-package com.iflytek.skillhub.domain.namespace;
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberServiceTest.java << 'EOF'
+package com.iflytek.dshhub.domain.namespace;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -2805,15 +2805,15 @@ EOF
 
 - [ ] **Step 3: 运行测试确认失败**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest="NamespaceServiceTest,NamespaceMemberServiceTest"`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest="NamespaceServiceTest,NamespaceMemberServiceTest"`
 
 Expected: FAIL - NamespaceService/NamespaceMemberService class not found
 
 - [ ] **Step 4: 实现 NamespaceService**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceService.java << 'EOF'
-package com.iflytek.skillhub.domain.namespace;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceService.java << 'EOF'
+package com.iflytek.dshhub.domain.namespace;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -2878,8 +2878,8 @@ EOF
 - [ ] **Step 5: 实现 NamespaceMemberService**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberService.java << 'EOF'
-package com.iflytek.skillhub.domain.namespace;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberService.java << 'EOF'
+package com.iflytek.dshhub.domain.namespace;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -2955,17 +2955,17 @@ EOF
 
 - [ ] **Step 6: 运行测试确认通过**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest="NamespaceServiceTest,NamespaceMemberServiceTest"`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest="NamespaceServiceTest,NamespaceMemberServiceTest"`
 
 Expected: PASS - All tests pass
 
 - [ ] **Step 7: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceService.java \
-        server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberService.java \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceServiceTest.java \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberServiceTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceService.java \
+        server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberService.java \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceServiceTest.java \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberServiceTest.java
 git commit -m "feat(domain): add NamespaceService and NamespaceMemberService
 
 - NamespaceService: create (with slug validation + auto OWNER), update, getBySlug
@@ -2978,20 +2978,20 @@ git commit -m "feat(domain): add NamespaceService and NamespaceMemberService
 ### Task 13: NamespaceController + 成员管理 API
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/NamespaceRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/NamespaceResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MemberRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MemberResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/NamespaceController.java`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/controller/NamespaceControllerTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/NamespaceRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/NamespaceResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MemberRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MemberResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/NamespaceController.java`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/controller/NamespaceControllerTest.java`
 
 - [ ] **Step 1: 创建 DTO 类**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/java/com/iflytek/skillhub/dto
+mkdir -p server/dshhub-app/src/main/java/com/iflytek/dshhub/dto
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/NamespaceRequest.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/NamespaceRequest.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -3003,10 +3003,10 @@ public record NamespaceRequest(
 ) {}
 EOF
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/NamespaceResponse.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/NamespaceResponse.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
-import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.Namespace;
 
 import java.time.LocalDateTime;
 
@@ -3030,8 +3030,8 @@ public record NamespaceResponse(
 }
 EOF
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MemberRequest.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MemberRequest.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -3042,10 +3042,10 @@ public record MemberRequest(
 ) {}
 EOF
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/MemberResponse.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/MemberResponse.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
-import com.iflytek.skillhub.domain.namespace.NamespaceMember;
+import com.iflytek.dshhub.domain.namespace.NamespaceMember;
 
 import java.time.LocalDateTime;
 
@@ -3069,11 +3069,11 @@ EOF
 - [ ] **Step 2: 创建 NamespaceController**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/NamespaceController.java << 'EOF'
-package com.iflytek.skillhub.controller.portal;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/NamespaceController.java << 'EOF'
+package com.iflytek.dshhub.controller.portal;
 
-import com.iflytek.skillhub.domain.namespace.*;
-import com.iflytek.skillhub.dto.*;
+import com.iflytek.dshhub.domain.namespace.*;
+import com.iflytek.dshhub.dto.*;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -3219,9 +3219,9 @@ Expected: BUILD SUCCESS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ \
-        server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/NamespaceController.java \
-        server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/namespace/NamespaceMemberService.java
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ \
+        server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/NamespaceController.java \
+        server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/namespace/NamespaceMemberService.java
 git commit -m "feat(api): add NamespaceController with CRUD and member management
 
 - Add NamespaceRequest/Response, MemberRequest/Response DTOs
@@ -3233,31 +3233,31 @@ git commit -m "feat(api): add NamespaceController with CRUD and member managemen
 ### Task 14: Domain Events — 领域事件定义
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/SkillPublishedEvent.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/SkillDownloadedEvent.java`
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/SkillStatusChangedEvent.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/SkillPublishedEvent.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/SkillDownloadedEvent.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/SkillStatusChangedEvent.java`
 
 - [ ] **Step 1: 创建领域事件 record**
 
 ```bash
-mkdir -p server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event
+mkdir -p server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/SkillPublishedEvent.java << 'EOF'
-package com.iflytek.skillhub.domain.event;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/SkillPublishedEvent.java << 'EOF'
+package com.iflytek.dshhub.domain.event;
 
 public record SkillPublishedEvent(Long skillId, Long versionId, String publisherId) {}
 EOF
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/SkillDownloadedEvent.java << 'EOF'
-package com.iflytek.skillhub.domain.event;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/SkillDownloadedEvent.java << 'EOF'
+package com.iflytek.dshhub.domain.event;
 
 public record SkillDownloadedEvent(Long skillId, Long versionId) {}
 EOF
 
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/SkillStatusChangedEvent.java << 'EOF'
-package com.iflytek.skillhub.domain.event;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/SkillStatusChangedEvent.java << 'EOF'
+package com.iflytek.dshhub.domain.event;
 
-import com.iflytek.skillhub.domain.skill.SkillStatus;
+import com.iflytek.dshhub.domain.skill.SkillStatus;
 
 public record SkillStatusChangedEvent(Long skillId, SkillStatus oldStatus, SkillStatus newStatus) {}
 EOF
@@ -3272,7 +3272,7 @@ Expected: BUILD SUCCESS
 - [ ] **Step 3: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/event/
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/event/
 git commit -m "feat(domain): add domain event records
 
 - SkillPublishedEvent: triggered after skill version published
@@ -3283,24 +3283,24 @@ git commit -m "feat(domain): add domain event records
 ### Task 15: SkillPublishService — 技能发布服务
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillPublishServiceTest.java`
 
 - [ ] **Step 1: 编写 SkillPublishService 测试**
 
 ```bash
-mkdir -p server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceTest.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.service;
+mkdir -p server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillPublishServiceTest.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.namespace.*;
-import com.iflytek.skillhub.domain.skill.*;
-import com.iflytek.skillhub.domain.skill.metadata.SkillMetadataParser;
-import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
-import com.iflytek.skillhub.domain.skill.validation.SkillPackageValidator;
-import com.iflytek.skillhub.domain.skill.validation.PrePublishValidator;
-import com.iflytek.skillhub.domain.skill.validation.ValidationResult;
-import com.iflytek.skillhub.storage.ObjectStorageService;
+import com.iflytek.dshhub.domain.namespace.*;
+import com.iflytek.dshhub.domain.skill.*;
+import com.iflytek.dshhub.domain.skill.metadata.SkillMetadataParser;
+import com.iflytek.dshhub.domain.skill.validation.PackageEntry;
+import com.iflytek.dshhub.domain.skill.validation.SkillPackageValidator;
+import com.iflytek.dshhub.domain.skill.validation.PrePublishValidator;
+import com.iflytek.dshhub.domain.skill.validation.ValidationResult;
+import com.iflytek.dshhub.storage.ObjectStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -3413,24 +3413,24 @@ EOF
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillPublishServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillPublishServiceTest`
 
 Expected: FAIL - SkillPublishService class not found
 
 - [ ] **Step 3: 实现 SkillPublishService**
 
 ```bash
-mkdir -p server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java << 'JAVAEOF'
-package com.iflytek.skillhub.domain.skill.service;
+mkdir -p server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java << 'JAVAEOF'
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
-import com.iflytek.skillhub.domain.namespace.*;
-import com.iflytek.skillhub.domain.skill.*;
-import com.iflytek.skillhub.domain.skill.metadata.SkillMetadata;
-import com.iflytek.skillhub.domain.skill.metadata.SkillMetadataParser;
-import com.iflytek.skillhub.domain.skill.validation.*;
-import com.iflytek.skillhub.storage.ObjectStorageService;
+import com.iflytek.dshhub.domain.event.SkillPublishedEvent;
+import com.iflytek.dshhub.domain.namespace.*;
+import com.iflytek.dshhub.domain.skill.*;
+import com.iflytek.dshhub.domain.skill.metadata.SkillMetadata;
+import com.iflytek.dshhub.domain.skill.metadata.SkillMetadataParser;
+import com.iflytek.dshhub.domain.skill.validation.*;
+import com.iflytek.dshhub.storage.ObjectStorageService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -3485,7 +3485,7 @@ JAVAEOF
 在同一文件末尾追加 `publishFromEntries` 方法（使用 `cat >>` 追加）：
 
 ```bash
-cat >> server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java << 'JAVAEOF'
+cat >> server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java << 'JAVAEOF'
 
     @Transactional
     public SkillVersion publishFromEntries(String namespaceSlug,
@@ -3598,15 +3598,15 @@ JAVAEOF
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillPublishServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillPublishServiceTest`
 
 Expected: PASS - All tests pass
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillPublishService.java \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillPublishServiceTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillPublishService.java \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillPublishServiceTest.java
 git commit -m "feat(domain): add SkillPublishService with full publish flow
 
 - Namespace lookup + membership check
@@ -3622,18 +3622,18 @@ git commit -m "feat(domain): add SkillPublishService with full publish flow
 ### Task 16: SkillQueryService — 技能查询服务
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillQueryService.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillQueryServiceTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillQueryService.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillQueryServiceTest.java`
 
 - [ ] **Step 1: 编写 SkillQueryService 测试**
 
 ```bash
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillQueryServiceTest.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.service;
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillQueryServiceTest.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.namespace.*;
-import com.iflytek.skillhub.domain.skill.*;
-import com.iflytek.skillhub.storage.ObjectStorageService;
+import com.iflytek.dshhub.domain.namespace.*;
+import com.iflytek.dshhub.domain.skill.*;
+import com.iflytek.dshhub.storage.ObjectStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -3749,19 +3749,19 @@ EOF
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillQueryServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillQueryServiceTest`
 
 Expected: FAIL - SkillQueryService class not found
 
 - [ ] **Step 3: 实现 SkillQueryService**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillQueryService.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.service;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillQueryService.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.namespace.*;
-import com.iflytek.skillhub.domain.skill.*;
-import com.iflytek.skillhub.storage.ObjectStorageService;
+import com.iflytek.dshhub.domain.namespace.*;
+import com.iflytek.dshhub.domain.skill.*;
+import com.iflytek.dshhub.storage.ObjectStorageService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -3875,15 +3875,15 @@ EOF
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillQueryServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillQueryServiceTest`
 
 Expected: PASS - All tests pass
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillQueryService.java \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillQueryServiceTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillQueryService.java \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillQueryServiceTest.java
 git commit -m "feat(domain): add SkillQueryService for skill detail/list/files/versions
 
 - getSkillDetail with visibility check
@@ -3897,18 +3897,18 @@ git commit -m "feat(domain): add SkillQueryService for skill detail/list/files/v
 ### Task 17: SkillDownloadService — 技能下载服务
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillDownloadService.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillDownloadServiceTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillDownloadService.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillDownloadServiceTest.java`
 
 - [ ] **Step 1: 编写 SkillDownloadService 测试**
 
 ```bash
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillDownloadServiceTest.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.service;
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillDownloadServiceTest.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.namespace.*;
-import com.iflytek.skillhub.domain.skill.*;
-import com.iflytek.skillhub.storage.ObjectStorageService;
+import com.iflytek.dshhub.domain.namespace.*;
+import com.iflytek.dshhub.domain.skill.*;
+import com.iflytek.dshhub.storage.ObjectStorageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -3996,20 +3996,20 @@ EOF
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillDownloadServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillDownloadServiceTest`
 
 Expected: FAIL - SkillDownloadService class not found
 
 - [ ] **Step 3: 实现 SkillDownloadService**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillDownloadService.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.service;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillDownloadService.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.event.SkillDownloadedEvent;
-import com.iflytek.skillhub.domain.namespace.*;
-import com.iflytek.skillhub.domain.skill.*;
-import com.iflytek.skillhub.storage.ObjectStorageService;
+import com.iflytek.dshhub.domain.event.SkillDownloadedEvent;
+import com.iflytek.dshhub.domain.namespace.*;
+import com.iflytek.dshhub.domain.skill.*;
+import com.iflytek.dshhub.storage.ObjectStorageService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
@@ -4108,15 +4108,15 @@ EOF
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillDownloadServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillDownloadServiceTest`
 
 Expected: PASS - All tests pass
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillDownloadService.java \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillDownloadServiceTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillDownloadService.java \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillDownloadServiceTest.java
 git commit -m "feat(domain): add SkillDownloadService with latest/version/tag download
 
 - downloadLatest: get bundle.zip for latest published version
@@ -4130,17 +4130,17 @@ git commit -m "feat(domain): add SkillDownloadService with latest/version/tag do
 ### Task 18: SkillTagService — 标签管理服务
 
 **Files:**
-- Create: `server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillTagService.java`
-- Test: `server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillTagServiceTest.java`
+- Create: `server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillTagService.java`
+- Test: `server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillTagServiceTest.java`
 
 - [ ] **Step 1: 编写 SkillTagService 测试**
 
 ```bash
-cat > server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillTagServiceTest.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.service;
+cat > server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillTagServiceTest.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.namespace.*;
-import com.iflytek.skillhub.domain.skill.*;
+import com.iflytek.dshhub.domain.namespace.*;
+import com.iflytek.dshhub.domain.skill.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -4245,18 +4245,18 @@ EOF
 
 - [ ] **Step 2: 运行测试确认失败**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillTagServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillTagServiceTest`
 
 Expected: FAIL - SkillTagService class not found
 
 - [ ] **Step 3: 实现 SkillTagService**
 
 ```bash
-cat > server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillTagService.java << 'EOF'
-package com.iflytek.skillhub.domain.skill.service;
+cat > server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillTagService.java << 'EOF'
+package com.iflytek.dshhub.domain.skill.service;
 
-import com.iflytek.skillhub.domain.namespace.*;
-import com.iflytek.skillhub.domain.skill.*;
+import com.iflytek.dshhub.domain.namespace.*;
+import com.iflytek.dshhub.domain.skill.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -4340,15 +4340,15 @@ EOF
 
 - [ ] **Step 4: 运行测试确认通过**
 
-Run: `cd server && ./mvnw test -pl skillhub-domain -Dtest=SkillTagServiceTest`
+Run: `cd server && ./mvnw test -pl dshhub-domain -Dtest=SkillTagServiceTest`
 
 Expected: PASS - All tests pass
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/service/SkillTagService.java \
-        server/skillhub-domain/src/test/java/com/iflytek/skillhub/domain/skill/service/SkillTagServiceTest.java
+git add server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/service/SkillTagService.java \
+        server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/skill/service/SkillTagServiceTest.java
 git commit -m "feat(domain): add SkillTagService for tag CRUD
 
 - listTags: return all custom tags for a skill
@@ -4362,24 +4362,24 @@ git commit -m "feat(domain): add SkillTagService for tag CRUD
 ### Task 19: Skill Controllers — 发布/查询/下载/标签 API
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/PublishRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/PublishResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/SkillDetailResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/SkillSummaryResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/SkillVersionResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/SkillFileResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/TagRequest.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/TagResponse.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/cli/CliPublishController.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillPublishController.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillController.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillTagController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/PublishRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/PublishResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/SkillDetailResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/SkillSummaryResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/SkillVersionResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/SkillFileResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/TagRequest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/TagResponse.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/cli/CliPublishController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillPublishController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillController.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillTagController.java`
 
 - [ ] **Step 1: 创建 Skill 相关 DTO**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/PublishResponse.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/PublishResponse.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
 public record PublishResponse(
         Long skillId, String namespace, String slug,
@@ -4388,8 +4388,8 @@ public record PublishResponse(
 ) {}
 EOF
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/SkillDetailResponse.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/SkillDetailResponse.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
 public record SkillDetailResponse(
         Long id, String slug, String displayName, String summary,
@@ -4398,8 +4398,8 @@ public record SkillDetailResponse(
 ) {}
 EOF
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/SkillSummaryResponse.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/SkillSummaryResponse.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
 public record SkillSummaryResponse(
         Long id, String slug, String displayName, String summary,
@@ -4407,8 +4407,8 @@ public record SkillSummaryResponse(
 ) {}
 EOF
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/SkillVersionResponse.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/SkillVersionResponse.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
 import java.time.LocalDateTime;
 
@@ -4418,8 +4418,8 @@ public record SkillVersionResponse(
 ) {}
 EOF
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/SkillFileResponse.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/SkillFileResponse.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
 public record SkillFileResponse(
         Long id, String filePath, long fileSize,
@@ -4427,8 +4427,8 @@ public record SkillFileResponse(
 ) {}
 EOF
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/TagRequest.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/TagRequest.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
@@ -4438,10 +4438,10 @@ public record TagRequest(
 ) {}
 EOF
 
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/TagResponse.java << 'EOF'
-package com.iflytek.skillhub.dto;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/TagResponse.java << 'EOF'
+package com.iflytek.dshhub.dto;
 
-import com.iflytek.skillhub.domain.skill.SkillTag;
+import com.iflytek.dshhub.domain.skill.SkillTag;
 
 import java.time.LocalDateTime;
 
@@ -4459,15 +4459,15 @@ EOF
 - [ ] **Step 2: 创建 CliPublishController**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/cli
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/cli/CliPublishController.java << 'EOF'
-package com.iflytek.skillhub.controller.cli;
+mkdir -p server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/cli
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/cli/CliPublishController.java << 'EOF'
+package com.iflytek.dshhub.controller.cli;
 
-import com.iflytek.skillhub.domain.skill.SkillVersion;
-import com.iflytek.skillhub.domain.skill.SkillVisibility;
-import com.iflytek.skillhub.domain.skill.service.SkillPublishService;
-import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
-import com.iflytek.skillhub.dto.PublishResponse;
+import com.iflytek.dshhub.domain.skill.SkillVersion;
+import com.iflytek.dshhub.domain.skill.SkillVisibility;
+import com.iflytek.dshhub.domain.skill.service.SkillPublishService;
+import com.iflytek.dshhub.domain.skill.validation.PackageEntry;
+import com.iflytek.dshhub.dto.PublishResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -4530,14 +4530,14 @@ EOF
 - [ ] **Step 3: 创建 SkillPublishController（Web 端发布）**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillPublishController.java << 'EOF'
-package com.iflytek.skillhub.controller.portal;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillPublishController.java << 'EOF'
+package com.iflytek.dshhub.controller.portal;
 
-import com.iflytek.skillhub.domain.skill.SkillVersion;
-import com.iflytek.skillhub.domain.skill.SkillVisibility;
-import com.iflytek.skillhub.domain.skill.service.SkillPublishService;
-import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
-import com.iflytek.skillhub.dto.PublishResponse;
+import com.iflytek.dshhub.domain.skill.SkillVersion;
+import com.iflytek.dshhub.domain.skill.SkillVisibility;
+import com.iflytek.dshhub.domain.skill.service.SkillPublishService;
+import com.iflytek.dshhub.domain.skill.validation.PackageEntry;
+import com.iflytek.dshhub.dto.PublishResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -4600,15 +4600,15 @@ EOF
 - [ ] **Step 4: 创建 SkillController（公开查询/下载 API）**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillController.java << 'EOF'
-package com.iflytek.skillhub.controller.portal;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillController.java << 'EOF'
+package com.iflytek.dshhub.controller.portal;
 
-import com.iflytek.skillhub.domain.skill.SkillFile;
-import com.iflytek.skillhub.domain.skill.SkillVersion;
-import com.iflytek.skillhub.domain.skill.service.SkillDownloadService;
-import com.iflytek.skillhub.domain.skill.service.SkillQueryService;
-import com.iflytek.skillhub.dto.SkillFileResponse;
-import com.iflytek.skillhub.dto.SkillVersionResponse;
+import com.iflytek.dshhub.domain.skill.SkillFile;
+import com.iflytek.dshhub.domain.skill.SkillVersion;
+import com.iflytek.dshhub.domain.skill.service.SkillDownloadService;
+import com.iflytek.dshhub.domain.skill.service.SkillQueryService;
+import com.iflytek.dshhub.dto.SkillFileResponse;
+import com.iflytek.dshhub.dto.SkillVersionResponse;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -4721,13 +4721,13 @@ EOF
 - [ ] **Step 5: 创建 SkillTagController**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillTagController.java << 'EOF'
-package com.iflytek.skillhub.controller.portal;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillTagController.java << 'EOF'
+package com.iflytek.dshhub.controller.portal;
 
-import com.iflytek.skillhub.domain.skill.SkillTag;
-import com.iflytek.skillhub.domain.skill.service.SkillTagService;
-import com.iflytek.skillhub.dto.TagRequest;
-import com.iflytek.skillhub.dto.TagResponse;
+import com.iflytek.dshhub.domain.skill.SkillTag;
+import com.iflytek.dshhub.domain.skill.service.SkillTagService;
+import com.iflytek.dshhub.dto.TagRequest;
+import com.iflytek.dshhub.dto.TagResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -4789,8 +4789,8 @@ Expected: BUILD SUCCESS
 - [ ] **Step 7: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/dto/ \
-        server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/dto/ \
+        server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/
 git commit -m "feat(api): add Skill controllers for publish/query/download/tag
 
 - CliPublishController: POST /api/v1/cli/publish (multipart zip)
@@ -4804,25 +4804,25 @@ git commit -m "feat(api): add Skill controllers for publish/query/download/tag
 ### Task 20: Search SPI + PostgreSQL Full-Text 实现
 
 **Files:**
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchIndexService.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchQueryService.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchRebuildService.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchQuery.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchVisibilityScope.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchResult.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SkillSearchDocument.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/postgres/PostgresFullTextIndexService.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/postgres/PostgresFullTextQueryService.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/postgres/PostgresSearchRebuildService.java`
-- Create: `server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillSearchDocumentJpaRepository.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchIndexService.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchQueryService.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchRebuildService.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchQuery.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchVisibilityScope.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchResult.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SkillSearchDocument.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/postgres/PostgresFullTextIndexService.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/postgres/PostgresFullTextQueryService.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/postgres/PostgresSearchRebuildService.java`
+- Create: `server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillSearchDocumentJpaRepository.java`
 
 - [ ] **Step 1: 创建 Search SPI 接口和 record**
 
 ```bash
-mkdir -p server/skillhub-search/src/main/java/com/iflytek/skillhub/search
+mkdir -p server/dshhub-search/src/main/java/com/iflytek/dshhub/search
 
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SkillSearchDocument.java << 'EOF'
-package com.iflytek.skillhub.search;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SkillSearchDocument.java << 'EOF'
+package com.iflytek.dshhub.search;
 
 public record SkillSearchDocument(
         Long skillId, Long namespaceId, String namespaceSlug,
@@ -4832,8 +4832,8 @@ public record SkillSearchDocument(
 ) {}
 EOF
 
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchQuery.java << 'EOF'
-package com.iflytek.skillhub.search;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchQuery.java << 'EOF'
+package com.iflytek.dshhub.search;
 
 public record SearchQuery(
         String keyword, Long namespaceId,
@@ -4842,8 +4842,8 @@ public record SearchQuery(
 ) {}
 EOF
 
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchVisibilityScope.java << 'EOF'
-package com.iflytek.skillhub.search;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchVisibilityScope.java << 'EOF'
+package com.iflytek.dshhub.search;
 
 import java.util.Set;
 
@@ -4858,8 +4858,8 @@ public record SearchVisibilityScope(
 }
 EOF
 
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchResult.java << 'EOF'
-package com.iflytek.skillhub.search;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchResult.java << 'EOF'
+package com.iflytek.dshhub.search;
 
 import java.util.List;
 
@@ -4868,8 +4868,8 @@ public record SearchResult(
 ) {}
 EOF
 
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchIndexService.java << 'EOF'
-package com.iflytek.skillhub.search;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchIndexService.java << 'EOF'
+package com.iflytek.dshhub.search;
 
 import java.util.List;
 
@@ -4880,16 +4880,16 @@ public interface SearchIndexService {
 }
 EOF
 
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchQueryService.java << 'EOF'
-package com.iflytek.skillhub.search;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchQueryService.java << 'EOF'
+package com.iflytek.dshhub.search;
 
 public interface SearchQueryService {
     SearchResult search(SearchQuery query);
 }
 EOF
 
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/SearchRebuildService.java << 'EOF'
-package com.iflytek.skillhub.search;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchRebuildService.java << 'EOF'
+package com.iflytek.dshhub.search;
 
 public interface SearchRebuildService {
     void rebuildAll();
@@ -4902,8 +4902,8 @@ EOF
 - [ ] **Step 2: 创建 SkillSearchDocumentEntity JPA 实体**
 
 ```bash
-cat > server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillSearchDocumentEntity.java << 'EOF'
-package com.iflytek.skillhub.infra.jpa;
+cat > server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillSearchDocumentEntity.java << 'EOF'
+package com.iflytek.dshhub.infra.jpa;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
@@ -4978,8 +4978,8 @@ public class SkillSearchDocumentEntity {
 }
 EOF
 
-cat > server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillSearchDocumentJpaRepository.java << 'EOF'
-package com.iflytek.skillhub.infra.jpa;
+cat > server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillSearchDocumentJpaRepository.java << 'EOF'
+package com.iflytek.dshhub.infra.jpa;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -4997,14 +4997,14 @@ EOF
 - [ ] **Step 3: 实现 PostgresFullTextIndexService**
 
 ```bash
-mkdir -p server/skillhub-search/src/main/java/com/iflytek/skillhub/search/postgres
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/postgres/PostgresFullTextIndexService.java << 'EOF'
-package com.iflytek.skillhub.search.postgres;
+mkdir -p server/dshhub-search/src/main/java/com/iflytek/dshhub/search/postgres
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/postgres/PostgresFullTextIndexService.java << 'EOF'
+package com.iflytek.dshhub.search.postgres;
 
-import com.iflytek.skillhub.infra.jpa.SkillSearchDocumentEntity;
-import com.iflytek.skillhub.infra.jpa.SkillSearchDocumentJpaRepository;
-import com.iflytek.skillhub.search.SearchIndexService;
-import com.iflytek.skillhub.search.SkillSearchDocument;
+import com.iflytek.dshhub.infra.jpa.SkillSearchDocumentEntity;
+import com.iflytek.dshhub.infra.jpa.SkillSearchDocumentJpaRepository;
+import com.iflytek.dshhub.search.SearchIndexService;
+import com.iflytek.dshhub.search.SkillSearchDocument;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -5012,7 +5012,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
-@ConditionalOnProperty(name = "skillhub.search.provider", havingValue = "postgres", matchIfMissing = true)
+@ConditionalOnProperty(name = "dshhub.search.provider", havingValue = "postgres", matchIfMissing = true)
 public class PostgresFullTextIndexService implements SearchIndexService {
 
     private final SkillSearchDocumentJpaRepository repository;
@@ -5061,10 +5061,10 @@ EOF
 - [ ] **Step 4: 实现 PostgresFullTextQueryService**
 
 ```bash
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/postgres/PostgresFullTextQueryService.java << 'EOF'
-package com.iflytek.skillhub.search.postgres;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/postgres/PostgresFullTextQueryService.java << 'EOF'
+package com.iflytek.dshhub.search.postgres;
 
-import com.iflytek.skillhub.search.*;
+import com.iflytek.dshhub.search.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -5074,7 +5074,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
-@ConditionalOnProperty(name = "skillhub.search.provider", havingValue = "postgres", matchIfMissing = true)
+@ConditionalOnProperty(name = "dshhub.search.provider", havingValue = "postgres", matchIfMissing = true)
 public class PostgresFullTextQueryService implements SearchQueryService {
 
     private final EntityManager entityManager;
@@ -5191,15 +5191,15 @@ EOF
 - [ ] **Step 5: 实现 PostgresSearchRebuildService**
 
 ```bash
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/postgres/PostgresSearchRebuildService.java << 'EOF'
-package com.iflytek.skillhub.search.postgres;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/postgres/PostgresSearchRebuildService.java << 'EOF'
+package com.iflytek.dshhub.search.postgres;
 
-import com.iflytek.skillhub.domain.namespace.Namespace;
-import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
-import com.iflytek.skillhub.domain.skill.*;
-import com.iflytek.skillhub.search.SearchIndexService;
-import com.iflytek.skillhub.search.SearchRebuildService;
-import com.iflytek.skillhub.search.SkillSearchDocument;
+import com.iflytek.dshhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.skill.*;
+import com.iflytek.dshhub.search.SearchIndexService;
+import com.iflytek.dshhub.search.SearchRebuildService;
+import com.iflytek.dshhub.search.SkillSearchDocument;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -5283,15 +5283,15 @@ EOF
 - [ ] **Step 6: 创建 SkillSearchAppService + SearchController**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SkillSearchAppService.java << 'EOF'
-package com.iflytek.skillhub.service;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/service/SkillSearchAppService.java << 'EOF'
+package com.iflytek.dshhub.service;
 
-import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
-import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
-import com.iflytek.skillhub.domain.namespace.NamespaceRole;
-import com.iflytek.skillhub.domain.skill.Skill;
-import com.iflytek.skillhub.domain.skill.SkillRepository;
-import com.iflytek.skillhub.search.*;
+import com.iflytek.dshhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.skill.Skill;
+import com.iflytek.dshhub.domain.skill.SkillRepository;
+import com.iflytek.dshhub.search.*;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -5371,10 +5371,10 @@ EOF
 ```
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillSearchController.java << 'EOF'
-package com.iflytek.skillhub.controller.portal;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillSearchController.java << 'EOF'
+package com.iflytek.dshhub.controller.portal;
 
-import com.iflytek.skillhub.service.SkillSearchAppService;
+import com.iflytek.dshhub.service.SkillSearchAppService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -5420,10 +5420,10 @@ Expected: BUILD SUCCESS
 - [ ] **Step 8: Commit**
 
 ```bash
-git add server/skillhub-search/src/main/java/com/iflytek/skillhub/search/ \
-        server/skillhub-infra/src/main/java/com/iflytek/skillhub/infra/jpa/SkillSearchDocument*.java \
-        server/skillhub-app/src/main/java/com/iflytek/skillhub/service/SkillSearchAppService.java \
-        server/skillhub-app/src/main/java/com/iflytek/skillhub/controller/portal/SkillSearchController.java
+git add server/dshhub-search/src/main/java/com/iflytek/dshhub/search/ \
+        server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/SkillSearchDocument*.java \
+        server/dshhub-app/src/main/java/com/iflytek/dshhub/service/SkillSearchAppService.java \
+        server/dshhub-app/src/main/java/com/iflytek/dshhub/controller/portal/SkillSearchController.java
 git commit -m "feat(search): add PostgreSQL full-text search implementation
 
 - Add Search SPI: SearchIndexService, SearchQueryService, SearchRebuildService
@@ -5439,15 +5439,15 @@ git commit -m "feat(search): add PostgreSQL full-text search implementation
 ### Task 21: 异步事件监听器 + AsyncConfig
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/config/AsyncConfig.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/event/SearchIndexEventListener.java`
-- Create: `server/skillhub-search/src/main/java/com/iflytek/skillhub/search/event/DownloadCountEventListener.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/config/AsyncConfig.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/event/SearchIndexEventListener.java`
+- Create: `server/dshhub-search/src/main/java/com/iflytek/dshhub/search/event/DownloadCountEventListener.java`
 
 - [ ] **Step 1: 创建 AsyncConfig**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/config/AsyncConfig.java << 'EOF'
-package com.iflytek.skillhub.config;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/config/AsyncConfig.java << 'EOF'
+package com.iflytek.dshhub.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -5461,8 +5461,8 @@ import java.util.concurrent.ThreadPoolExecutor;
 @EnableAsync
 public class AsyncConfig {
 
-    @Bean("skillhubEventExecutor")
-    public TaskExecutor skillhubEventExecutor() {
+    @Bean("dshhubEventExecutor")
+    public TaskExecutor dshhubEventExecutor() {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
         executor.setCorePoolSize(2);
         executor.setMaxPoolSize(4);
@@ -5481,15 +5481,15 @@ EOF
 - [ ] **Step 2: 创建 SearchIndexEventListener**
 
 ```bash
-mkdir -p server/skillhub-search/src/main/java/com/iflytek/skillhub/search/event
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/event/SearchIndexEventListener.java << 'EOF'
-package com.iflytek.skillhub.search.event;
+mkdir -p server/dshhub-search/src/main/java/com/iflytek/dshhub/search/event
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/event/SearchIndexEventListener.java << 'EOF'
+package com.iflytek.dshhub.search.event;
 
-import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
-import com.iflytek.skillhub.domain.event.SkillStatusChangedEvent;
-import com.iflytek.skillhub.domain.skill.SkillStatus;
-import com.iflytek.skillhub.search.SearchIndexService;
-import com.iflytek.skillhub.search.SearchRebuildService;
+import com.iflytek.dshhub.domain.event.SkillPublishedEvent;
+import com.iflytek.dshhub.domain.event.SkillStatusChangedEvent;
+import com.iflytek.dshhub.domain.skill.SkillStatus;
+import com.iflytek.dshhub.search.SearchIndexService;
+import com.iflytek.dshhub.search.SearchRebuildService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -5512,14 +5512,14 @@ public class SearchIndexEventListener {
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     public void onSkillPublished(SkillPublishedEvent event) {
         log.info("Indexing skill {} after publish", event.skillId());
         rebuildService.rebuildBySkill(event.skillId());
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     public void onSkillStatusChanged(SkillStatusChangedEvent event) {
         if (event.newStatus() == SkillStatus.ARCHIVED) {
             log.info("Removing skill {} from search index", event.skillId());
@@ -5536,11 +5536,11 @@ EOF
 - [ ] **Step 3: 创建 DownloadCountEventListener**
 
 ```bash
-cat > server/skillhub-search/src/main/java/com/iflytek/skillhub/search/event/DownloadCountEventListener.java << 'EOF'
-package com.iflytek.skillhub.search.event;
+cat > server/dshhub-search/src/main/java/com/iflytek/dshhub/search/event/DownloadCountEventListener.java << 'EOF'
+package com.iflytek.dshhub.search.event;
 
-import com.iflytek.skillhub.domain.event.SkillDownloadedEvent;
-import com.iflytek.skillhub.domain.skill.SkillRepository;
+import com.iflytek.dshhub.domain.event.SkillDownloadedEvent;
+import com.iflytek.dshhub.domain.skill.SkillRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.event.EventListener;
@@ -5559,7 +5559,7 @@ public class DownloadCountEventListener {
     }
 
     @EventListener
-    @Async("skillhubEventExecutor")
+    @Async("dshhubEventExecutor")
     public void onSkillDownloaded(SkillDownloadedEvent event) {
         log.debug("Incrementing download count for skill {}", event.skillId());
         skillRepository.incrementDownloadCount(event.skillId());
@@ -5577,11 +5577,11 @@ Expected: BUILD SUCCESS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/config/AsyncConfig.java \
-        server/skillhub-search/src/main/java/com/iflytek/skillhub/search/event/
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/config/AsyncConfig.java \
+        server/dshhub-search/src/main/java/com/iflytek/dshhub/search/event/
 git commit -m "feat(event): add async event listeners and thread pool config
 
-- AsyncConfig: skillhubEventExecutor (core=2, max=4, queue=100, CallerRunsPolicy)
+- AsyncConfig: dshhubEventExecutor (core=2, max=4, queue=100, CallerRunsPolicy)
 - SearchIndexEventListener: index on publish, remove on archive
 - DownloadCountEventListener: increment download_count on download
 - Use @TransactionalEventListener for search, @EventListener for download count"
@@ -5590,19 +5590,19 @@ git commit -m "feat(event): add async event listeners and thread pool config
 ### Task 22: 应用层精细限流 — Redis 滑动窗口
 
 **Files:**
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit/RateLimit.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit/SlidingWindowRateLimiter.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit/RateLimitInterceptor.java`
-- Create: `server/skillhub-app/src/main/java/com/iflytek/skillhub/config/WebMvcRateLimitConfig.java`
-- Create: `server/skillhub-app/src/main/resources/ratelimit.lua`
-- Test: `server/skillhub-app/src/test/java/com/iflytek/skillhub/ratelimit/RateLimitInterceptorTest.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit/RateLimit.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit/SlidingWindowRateLimiter.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit/RateLimitInterceptor.java`
+- Create: `server/dshhub-app/src/main/java/com/iflytek/dshhub/config/WebMvcRateLimitConfig.java`
+- Create: `server/dshhub-app/src/main/resources/ratelimit.lua`
+- Test: `server/dshhub-app/src/test/java/com/iflytek/dshhub/ratelimit/RateLimitInterceptorTest.java`
 
 - [ ] **Step 1: 创建 RateLimit 注解**
 
 ```bash
-mkdir -p server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit/RateLimit.java << 'EOF'
-package com.iflytek.skillhub.ratelimit;
+mkdir -p server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit/RateLimit.java << 'EOF'
+package com.iflytek.dshhub.ratelimit;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -5623,7 +5623,7 @@ EOF
 - [ ] **Step 2: 创建 Redis Lua 脚本**
 
 ```bash
-cat > server/skillhub-app/src/main/resources/ratelimit.lua << 'EOF'
+cat > server/dshhub-app/src/main/resources/ratelimit.lua << 'EOF'
 -- Sliding window rate limiter
 -- KEYS[1] = rate limit key
 -- ARGV[1] = window size in milliseconds
@@ -5656,8 +5656,8 @@ EOF
 - [ ] **Step 3: 创建 SlidingWindowRateLimiter**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit/SlidingWindowRateLimiter.java << 'EOF'
-package com.iflytek.skillhub.ratelimit;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit/SlidingWindowRateLimiter.java << 'EOF'
+package com.iflytek.dshhub.ratelimit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -5707,8 +5707,8 @@ EOF
 - [ ] **Step 4: 创建 RateLimitInterceptor**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit/RateLimitInterceptor.java << 'EOF'
-package com.iflytek.skillhub.ratelimit;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit/RateLimitInterceptor.java << 'EOF'
+package com.iflytek.dshhub.ratelimit;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -5773,10 +5773,10 @@ EOF
 - [ ] **Step 5: 创建 WebMvcRateLimitConfig**
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/config/WebMvcRateLimitConfig.java << 'EOF'
-package com.iflytek.skillhub.config;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/config/WebMvcRateLimitConfig.java << 'EOF'
+package com.iflytek.dshhub.config;
 
-import com.iflytek.skillhub.ratelimit.RateLimitInterceptor;
+import com.iflytek.dshhub.ratelimit.RateLimitInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -5825,9 +5825,9 @@ Expected: BUILD SUCCESS
 - [ ] **Step 8: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/java/com/iflytek/skillhub/ratelimit/ \
-        server/skillhub-app/src/main/java/com/iflytek/skillhub/config/WebMvcRateLimitConfig.java \
-        server/skillhub-app/src/main/resources/ratelimit.lua
+git add server/dshhub-app/src/main/java/com/iflytek/dshhub/ratelimit/ \
+        server/dshhub-app/src/main/java/com/iflytek/dshhub/config/WebMvcRateLimitConfig.java \
+        server/dshhub-app/src/main/resources/ratelimit.lua
 git commit -m "feat(ratelimit): add Redis sliding window rate limiting
 
 - Add @RateLimit annotation with category/authenticated/anonymous/windowSeconds
@@ -5841,8 +5841,8 @@ git commit -m "feat(ratelimit): add Redis sliding window rate limiting
 ### Task 23: 应用配置更新 + SkillPackageValidator Bean 注册
 
 **Files:**
-- Modify: `server/skillhub-app/src/main/resources/application.yml`
-- Modify: `server/skillhub-app/src/main/resources/application-local.yml`
+- Modify: `server/dshhub-app/src/main/resources/application.yml`
+- Modify: `server/dshhub-app/src/main/resources/application-local.yml`
 
 - [ ] **Step 1: 更新 application.yml 添加 Phase 2 配置**
 
@@ -5850,7 +5850,7 @@ git commit -m "feat(ratelimit): add Redis sliding window rate limiting
 
 ```yaml
 # Phase 2 配置
-skillhub:
+dshhub:
   storage:
     provider: local
     local:
@@ -5874,14 +5874,14 @@ spring:
 在 `application-local.yml` 中追加：
 
 ```yaml
-skillhub:
+dshhub:
   storage:
     provider: local
     local:
       base-path: ./data/storage
     s3:
       endpoint: http://localhost:9000
-      bucket: skillhub
+      bucket: dshhub
       access-key: minioadmin
       secret-key: minioadmin
       region: us-east-1
@@ -5892,12 +5892,12 @@ skillhub:
 创建配置类：
 
 ```bash
-cat > server/skillhub-app/src/main/java/com/iflytek/skillhub/config/DomainBeanConfig.java << 'EOF'
-package com.iflytek.skillhub.config;
+cat > server/dshhub-app/src/main/java/com/iflytek/dshhub/config/DomainBeanConfig.java << 'EOF'
+package com.iflytek.dshhub.config;
 
-import com.iflytek.skillhub.domain.skill.VisibilityChecker;
-import com.iflytek.skillhub.domain.skill.validation.SkillPackageValidator;
-import com.iflytek.skillhub.domain.skill.metadata.SkillMetadataParser;
+import com.iflytek.dshhub.domain.skill.VisibilityChecker;
+import com.iflytek.dshhub.domain.skill.validation.SkillPackageValidator;
+import com.iflytek.dshhub.domain.skill.metadata.SkillMetadataParser;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -5931,9 +5931,9 @@ Expected: BUILD SUCCESS
 - [ ] **Step 5: Commit**
 
 ```bash
-git add server/skillhub-app/src/main/resources/application.yml \
-        server/skillhub-app/src/main/resources/application-local.yml \
-        server/skillhub-app/src/main/java/com/iflytek/skillhub/config/DomainBeanConfig.java
+git add server/dshhub-app/src/main/resources/application.yml \
+        server/dshhub-app/src/main/resources/application-local.yml \
+        server/dshhub-app/src/main/java/com/iflytek/dshhub/config/DomainBeanConfig.java
 git commit -m "feat(config): add Phase 2 application configuration
 
 - Add storage provider config (local default, S3 optional)
@@ -5995,7 +5995,7 @@ cd server && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local &
 sleep 15
 
 # 4. 验证 Phase 2 数据库迁移
-docker compose exec postgres psql -U skillhub -d skillhub -c "\dt skill*"
+docker compose exec postgres psql -U dshhub -d dshhub -c "\dt skill*"
 # Expected: 列出 skill, skill_version, skill_file, skill_tag, skill_search_document 五张表
 
 # 5. 验证命名空间 CRUD（创建命名空间）
@@ -6826,7 +6826,7 @@ export default function HomePage() {
   return (
     <div className="max-w-6xl mx-auto px-4">
       <section className="py-16 text-center">
-        <h1 className="text-4xl font-bold mb-3">SkillHub</h1>
+        <h1 className="text-4xl font-bold mb-3">DSHHub</h1>
         <p className="text-lg text-muted-foreground mb-8">发现、分享和管理 AI 技能</p>
         <SearchBar className="max-w-xl mx-auto" />
       </section>

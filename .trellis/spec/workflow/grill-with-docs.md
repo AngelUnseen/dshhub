@@ -40,9 +40,9 @@ If these skills are unavailable, clarify directly: identify the concrete user ou
 affected actors and systems, success/failure cases, constraints and unresolved trade-offs. Ask only questions
 whose answers materially change the work. Summarize decisions and select task size using the development flow.
 
-## SkillHub Documentation Policy
+## DSHHub Documentation Policy
 
-- Do not create `CONTEXT.md` just to satisfy a process. Create it only when a SkillHub-specific term
+- Do not create `CONTEXT.md` just to satisfy a process. Create it only when a DSHHub-specific term
   is resolved and worth reusing.
 - Do not create `docs/adr/` just to record a normal implementation choice. ADRs require a real,
   costly trade-off.

@@ -2,7 +2,7 @@
 
 ## 定位
 
-Skill Suite 是一个有独立身份和版本的 Skill 集合。它只引用当前 SkillHub 中已经发布的精确
+Skill Suite 是一个有独立身份和版本的 Skill 集合。它只引用当前 DSHHub 中已经发布的精确
 SkillVersion，不复制 Skill 文件，也不替成员重新执行扫描或审核。
 
 Skill 与 Suite 的完整身份都包含资源类型，因此下列两个资源可以同时存在：
@@ -12,8 +12,8 @@ SKILL @global/marketing
 SUITE @global/marketing
 ```
 
-原有 `skillhub install @global/marketing` 始终安装 Skill；Suite 必须使用
-`skillhub suite install @global/marketing`，不会根据名称猜测类型。
+原有 `dshhub install @global/marketing` 始终安装 Skill；Suite 必须使用
+`dshhub suite install @global/marketing`，不会根据名称猜测类型。
 
 ## 版本和生命周期
 
@@ -58,7 +58,7 @@ SuiteVersion 仍为 PUBLISHED，但安装计划会整体失败。硬删除只清
 `suite.yaml` 是可移植的 Suite 创作格式，不是上传到 Agent 的多 Skill ZIP：
 
 ```yaml
-apiVersion: skillhub.iflytek.com/v1alpha1
+apiVersion: dshhub.iflytek.com/v1alpha1
 kind: SkillSuite
 metadata:
   namespace: global
@@ -81,11 +81,11 @@ spec:
 ## CLI 安装生命周期
 
 ```bash
-skillhub suite install @global/superpowers --version 1.0.0
-skillhub suite check @global/superpowers
-skillhub suite upgrade @global/superpowers --check
-skillhub suite upgrade @global/superpowers
-skillhub suite remove @global/superpowers
+dshhub suite install @global/superpowers --version 1.0.0
+dshhub suite check @global/superpowers
+dshhub suite upgrade @global/superpowers --check
+dshhub suite upgrade @global/superpowers
+dshhub suite remove @global/superpowers
 ```
 
 安装、升级和卸载先获取当前 Suite 的本地操作锁，避免两个 CLI 进程基于同一份旧 inventory 并发
@@ -139,13 +139,13 @@ Skill 的最新已发布 SuiteVersion，区分 Entry 和普通成员，并链接
 其他部署方式默认保持关闭。全新安装、单实例升级或停机升级可直接设置：
 
 ```bash
-SKILLHUB_SUITE_REVIEW_WRITES_ENABLED=true
+DSHHUB_SUITE_REVIEW_WRITES_ENABLED=true
 ```
 
 旧版与新版 Server 会同时运行的滚动升级，应在发布新版前保持：
 
 ```bash
-SKILLHUB_SUITE_REVIEW_WRITES_ENABLED=false
+DSHHUB_SUITE_REVIEW_WRITES_ENABLED=false
 ```
 
 用该配置完成所有 Server 实例升级；确认不再有旧版实例后，将其改为 `true` 并再次滚动重启。开关关闭

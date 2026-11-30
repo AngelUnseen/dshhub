@@ -29,9 +29,9 @@ jobs:
         with:
           context: scanner
           platforms: linux/${{ matrix.arch }}
-          tags: skillhub-scanner-contract:${{ matrix.arch }}-${{ github.sha }}
+          tags: dshhub-scanner-contract:${{ matrix.arch }}-${{ github.sha }}
           load: true
       - name: Run scanner contract
         env:
-          SCANNER_IMAGE: skillhub-scanner-contract:${{ matrix.arch }}-${{ github.sha }}
+          SCANNER_IMAGE: dshhub-scanner-contract:${{ matrix.arch }}-${{ github.sha }}
         run: bash scripts/tests/scanner-2-1-contract-test.sh

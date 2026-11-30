@@ -191,10 +191,10 @@ async function scanMetadata(cwd: string, skipped: DoctorResult['skipped']): Prom
           continue
         }
       }
-      const skillhubDir = join(slugPath, '.skillhub')
+      const dshhubDir = join(slugPath, '.skillhub')
       try {
-        const skillhubSt = await lstat(skillhubDir)
-        if (skillhubSt.isSymbolicLink() || !skillhubSt.isDirectory()) {
+        const dshhubSt = await lstat(dshhubDir)
+        if (dshhubSt.isSymbolicLink() || !dshhubSt.isDirectory()) {
           skipped.push({ path: slugPath, reason: '.skillhub is not a regular directory' })
           continue
         }
@@ -202,7 +202,7 @@ async function scanMetadata(cwd: string, skipped: DoctorResult['skipped']): Prom
         skipped.push({ path: slugPath, reason: 'no .skillhub directory' })
         continue
       }
-      const metadataPath = join(skillhubDir, 'metadata.json')
+      const metadataPath = join(dshhubDir, 'metadata.json')
       try {
         const content = await readFile(metadataPath, 'utf-8')
         const metadata = JSON.parse(content) as MetadataJson

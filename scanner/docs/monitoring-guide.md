@@ -55,10 +55,10 @@ ORDER BY updated_at ASC;
 
 ```bash
 # 查看 scan 队列的消息堆积情况
-redis-cli XPENDING skillhub:scan:requests skillhub-scanners
+redis-cli XPENDING dshhub:scan:requests dshhub-scanners
 
 # 查看队列长度
-redis-cli XLEN skillhub:scan:requests
+redis-cli XLEN dshhub:scan:requests
 ```
 
 **告警阈值**：
@@ -69,10 +69,10 @@ redis-cli XLEN skillhub:scan:requests
 
 ```bash
 # 查看消费者组信息
-redis-cli XINFO GROUPS skillhub:scan:requests
+redis-cli XINFO GROUPS dshhub:scan:requests
 
 # 查看消费者信息
-redis-cli XINFO CONSUMERS skillhub:scan:requests skillhub-scanners
+redis-cli XINFO CONSUMERS dshhub:scan:requests dshhub-scanners
 ```
 
 **检查项**：
@@ -85,7 +85,7 @@ redis-cli XINFO CONSUMERS skillhub:scan:requests skillhub-scanners
 
 ```bash
 # 检查临时文件目录大小
-du -sh /tmp/skillhub-scans/
+du -sh /tmp/dshhub-scans/
 
 # 检查 /tmp 分区剩余空间
 df -h /tmp
@@ -99,10 +99,10 @@ df -h /tmp
 
 ```bash
 # 查找超过 1 小时的临时文件（可能是孤儿文件）
-find /tmp/skillhub-scans/ -type f -mmin +60
+find /tmp/dshhub-scans/ -type f -mmin +60
 
 # 清理孤儿文件（谨慎操作）
-find /tmp/skillhub-scans/ -type f -mmin +60 -delete
+find /tmp/dshhub-scans/ -type f -mmin +60 -delete
 ```
 
 ### 4. Scanner 服务健康检查
@@ -171,7 +171,7 @@ groups:
 
       # 版本卡在 SCANNING 状态
       - alert: ScanStuckTooLong
-        expr: skillhub_scanning_versions{status="SCANNING"} > 0
+        expr: dshhub_scanning_versions{status="SCANNING"} > 0
         for: 10m
         labels:
           severity: critical
@@ -191,7 +191,7 @@ groups:
 
       # Redis Stream 消息堆积
       - alert: ScanQueueBacklog
-        expr: redis_stream_length{stream="skillhub:scan:requests"} > 100
+        expr: redis_stream_length{stream="dshhub:scan:requests"} > 100
         for: 5m
         labels:
           severity: warning
@@ -212,17 +212,17 @@ groups:
 
 1. 检查 Redis Stream 消费者是否在线
 ```bash
-redis-cli XINFO CONSUMERS skillhub:scan:requests skillhub-scanners
+redis-cli XINFO CONSUMERS dshhub:scan:requests dshhub-scanners
 ```
 
 2. 检查是否有对应的消息
 ```bash
-redis-cli XPENDING skillhub:scan:requests skillhub-scanners
+redis-cli XPENDING dshhub:scan:requests dshhub-scanners
 ```
 
 3. 检查应用日志
 ```bash
-kubectl logs -l app=skillhub-backend --tail=100 | grep "versionId=<VERSION_ID>"
+kubectl logs -l app=dshhub-backend --tail=100 | grep "versionId=<VERSION_ID>"
 ```
 
 **解决方案**：
@@ -290,27 +290,27 @@ curl -v http://localhost:8000/health
 1. 检查磁盘使用情况
 ```bash
 df -h /tmp
-du -sh /tmp/skillhub-scans/
+du -sh /tmp/dshhub-scans/
 ```
 
 2. 查找大文件
 ```bash
-find /tmp/skillhub-scans/ -type f -size +100M -exec ls -lh {} \;
+find /tmp/dshhub-scans/ -type f -size +100M -exec ls -lh {} \;
 ```
 
 3. 查找孤儿文件
 ```bash
-find /tmp/skillhub-scans/ -type f -mmin +60
+find /tmp/dshhub-scans/ -type f -mmin +60
 ```
 
 **解决方案**：
 
 ```bash
 # 清理超过 1 小时的临时文件
-find /tmp/skillhub-scans/ -type f -mmin +60 -delete
+find /tmp/dshhub-scans/ -type f -mmin +60 -delete
 
 # 清理空目录
-find /tmp/skillhub-scans/ -type d -empty -delete
+find /tmp/dshhub-scans/ -type d -empty -delete
 ```
 
 ### 问题 4：Redis Stream 消息堆积
@@ -323,17 +323,17 @@ find /tmp/skillhub-scans/ -type d -empty -delete
 
 1. 检查队列长度
 ```bash
-redis-cli XLEN skillhub:scan:requests
+redis-cli XLEN dshhub:scan:requests
 ```
 
 2. 检查消费者数量和状态
 ```bash
-redis-cli XINFO CONSUMERS skillhub:scan:requests skillhub-scanners
+redis-cli XINFO CONSUMERS dshhub:scan:requests dshhub-scanners
 ```
 
 3. 检查应用实例数量
 ```bash
-kubectl get pods -l app=skillhub-backend
+kubectl get pods -l app=dshhub-backend
 ```
 
 **解决方案**：

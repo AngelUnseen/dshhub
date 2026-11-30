@@ -4,37 +4,37 @@
 
 ## 1. 背景
 
-Issue #556 提出的方向是让 SkillHub 支持“可标准映射、可审计引用”的技能元数据。它参考了两个不同类型的开源仓库：
+Issue #556 提出的方向是让 DSHHub 支持“可标准映射、可审计引用”的技能元数据。它参考了两个不同类型的开源仓库：
 
 - `mukul975/Anthropic-Cybersecurity-Skills`：大量 `SKILL.md` 在 frontmatter 中声明 MITRE ATT&CK、NIST CSF 等标准映射，并通过 `references/standards.md` 等文件补充证据。
 - `calesthio/OpenMontage`：通过 pipeline manifest、artifact schema、checkpoint 和 review gate 证明垂直工作流的可恢复、可审核和可追踪。
 
-这两个仓库给 SkillHub 的启发不同：
+这两个仓库给 DSHHub 的启发不同：
 
 - 标准映射应该进入 skill 协议和版本事实，而不是只作为 UI 标签。
-- 运行时 trace 应由执行方记录，SkillHub 不应承担 Agent Runtime 的执行事实。
+- 运行时 trace 应由执行方记录，DSHHub 不应承担 Agent Runtime 的执行事实。
 
-需要注意：`compliance` 不是当前已经被广泛应用的 `SKILL.md` 标准字段。SkillHub 现有协议文档已经约定 `x-astron-*` 作为平台私有扩展命名空间。因此第一阶段应使用 `x-astron-compliance`，先解决 SkillHub 自己的治理和审计需求；未来如果 OpenSkills / Agent Skills 生态形成公开字段，再通过兼容读取 `compliance` 或迁移工具对齐。
+需要注意：`compliance` 不是当前已经被广泛应用的 `SKILL.md` 标准字段。DSHHub 现有协议文档已经约定 `x-astron-*` 作为平台私有扩展命名空间。因此第一阶段应使用 `x-astron-compliance`，先解决 DSHHub 自己的治理和审计需求；未来如果 OpenSkills / Agent Skills 生态形成公开字段，再通过兼容读取 `compliance` 或迁移工具对齐。
 
 因此本方案采用职责分离：
 
-> SkillHub 负责“这个技能版本声明了什么合规能力”；Agent Runtime 负责“这次执行实际用了哪个技能版本”。两者通过 `skillVersionId + complianceSnapshotDigest` 关联。
+> DSHHub 负责“这个技能版本声明了什么合规能力”；Agent Runtime 负责“这次执行实际用了哪个技能版本”。两者通过 `skillVersionId + complianceSnapshotDigest` 关联。
 
-这里的 compliance 是作者随技能包提交的声明型元数据。SkillHub 第一阶段只验证字段结构、取值格式、
+这里的 compliance 是作者随技能包提交的声明型元数据。DSHHub 第一阶段只验证字段结构、取值格式、
 包内证据文件是否存在、外部证据 URL 是否是合法 HTTP(S) URL，并生成不可变快照摘要；它不验证外部标准内容是否真实适用，
 也不代表第三方审计、认证通过或平台背书。
 
 ## 2. 职责边界
 
-### 2.1 SkillHub 职责
+### 2.1 DSHHub 职责
 
-SkillHub 是技能注册中心和元数据权威源，负责：
+DSHHub 是技能注册中心和元数据权威源，负责：
 
 - 解析 `SKILL.md` frontmatter 中的 `x-astron-compliance` 字段。
 - 发布时校验 compliance 元数据和证据引用。
 - 将规范化结果固化为技能版本级 snapshot。
 - 在已有技能详情、版本详情、审核和搜索能力中投影 compliance 信息。
-- 记录 SkillHub 内部发生的发布、审核、compliance 变更审计。
+- 记录 DSHHub 内部发生的发布、审核、compliance 变更审计。
 - 为未来 Agent Runtime 引用提供稳定的 `skillVersionId` 和 `complianceSnapshotDigest`。
 
 ### 2.2 Agent Runtime 职责
@@ -46,7 +46,7 @@ Agent Runtime，例如 Astron、Claude Code、Codex、OpenClaw 或其他执行�
 - 记录本次执行使用的 skill coordinate、skill version、`skillVersionId` 和 `complianceSnapshotDigest`。
 - 记录运行时输入输出摘要、审批 gate、执行结果、错误和运行时策略。
 
-SkillHub 不记录 Agent 每次执行，也不实现 Agent execution trace。
+DSHHub 不记录 Agent 每次执行，也不实现 Agent execution trace。
 
 ## 3. 非目标
 
@@ -61,7 +61,7 @@ SkillHub 不记录 Agent 每次执行，也不实现 Agent execution trace。
 
 ## 4. 协议草案
 
-建议在 `SKILL.md` frontmatter 中先支持 SkillHub/Astron 私有扩展字段 `x-astron-compliance`：
+建议在 `SKILL.md` frontmatter 中先支持 DSHHub/Astron 私有扩展字段 `x-astron-compliance`：
 
 ```yaml
 ---
@@ -102,7 +102,7 @@ x-astron-compliance:
 
 ## 5. 版本级 Snapshot
 
-发布时，SkillHub 将 compliance 规范化为版本级 snapshot，并写入版本元数据。
+发布时，DSHHub 将 compliance 规范化为版本级 snapshot，并写入版本元数据。
 
 第一阶段优先复用：
 
@@ -158,7 +158,7 @@ skill_version.parsed_metadata_json
 建议新增位置：
 
 ```text
-server/skillhub-domain/src/main/java/com/iflytek/skillhub/domain/skill/metadata/
+server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/metadata/
 ```
 
 候选对象：
@@ -276,7 +276,7 @@ GET /api/skill-versions/{skillVersionId}/compliance
 
 ### Phase 6：审核和审计
 
-目标：只记录 SkillHub 自己发生的事实。
+目标：只记录 DSHHub 自己发生的事实。
 
 审核展示：
 
@@ -313,7 +313,7 @@ GET /api/skill-versions/{skillVersionId}/compliance
 
 文档必须明确：
 
-> SkillHub 只提供版本级 compliance snapshot。运行时 trace 由 Agent Runtime 记录，并可引用 SkillHub 的 `skillVersionId` 和 `complianceSnapshotDigest`。
+> DSHHub 只提供版本级 compliance snapshot。运行时 trace 由 Agent Runtime 记录，并可引用 DSHHub 的 `skillVersionId` 和 `complianceSnapshotDigest`。
 
 ### Phase 8：测试
 
@@ -400,8 +400,8 @@ GET /api/skill-versions/{skillVersionId}/compliance
 
 ## 8. 最终架构原则
 
-1. SkillHub 不执行技能，因此不记录执行 trace。
-2. SkillHub 是 skill metadata 和 version snapshot 的权威源。
+1. DSHHub 不执行技能，因此不记录执行 trace。
+2. DSHHub 是 skill metadata 和 version snapshot 的权威源。
 3. Agent Runtime 是 execution trace 的权威源。
 4. 合规审计通过 `skillVersionId + complianceSnapshotDigest` 把两边事实关联起来。
 5. 第一阶段不发布猜测性 API；先通过已有详情和版本投影满足内部使用。

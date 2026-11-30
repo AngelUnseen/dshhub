@@ -10,7 +10,7 @@ afterEach(() => {
 })
 
 describe('search command', () => {
-  test('--token sends bearer auth and takes priority over SKILLHUB_TOKEN', async () => {
+  test('--token sends bearer auth and takes priority over DSHHUB_TOKEN', async () => {
     let capturedAuth = ''
     const server = Bun.serve({
       port: 0,
@@ -34,7 +34,7 @@ describe('search command', () => {
     try {
       const result = await runCli(
         ['search', 'pdf', '--registry', `http://localhost:${server.port}`, '--token', 'sk_ok'],
-        { SKILLHUB_TOKEN: 'sk_bad' }
+        { DSHHUB_TOKEN: 'sk_bad' }
       )
 
       expect(result.exitCode).toBe(0)
@@ -107,7 +107,7 @@ describe('search command', () => {
       expect(parsed.exitCode).toBe(2)
       expect(parsed.details.registry).toBe(registryUrl)
       expect(typeof parsed.details.next).toBe('string')
-      expect(parsed.details.next).toContain('skillhub login')
+      expect(parsed.details.next).toContain('dshhub login')
     } finally {
       server.stop()
     }

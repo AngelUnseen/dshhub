@@ -1,6 +1,6 @@
 # Cue Omni Reader setup
 
-The SkillHub-reviewed Bridge is `@cueai/omni-reader-mcp@1.8.0` and requires Node.js 20.12 or newer.
+The DSHHub-reviewed Bridge is `@cueai/omni-reader-mcp@1.8.0` and requires Node.js 20.12 or newer.
 It uses `CUE_API_KEY`, obtained by the user from <https://cuecue.cn/hub/api-key> and configured only
 through the Agent's secure environment or local secret facility.
 
@@ -46,7 +46,7 @@ server so it receives the configuration, then verify `parse`, `get_parse_status`
 authorized local-file parse proves the data path end to end.
 
 Do not run `doctor --silent-check`, query npm `latest`, or upgrade automatically. Bridge upgrades
-must be reviewed and released as a new SkillHub package.
+must be reviewed and released as a new DSHHub package.
 
 To remove only a trusted managed entry after explicit approval:
 

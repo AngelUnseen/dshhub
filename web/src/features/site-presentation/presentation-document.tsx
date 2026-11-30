@@ -6,7 +6,7 @@ import { withBasePath } from '@/shared/lib/base-path'
 export function PresentationDocument() {
   const { settings } = useSitePresentation()
   useEffect(() => {
-    document.title = settings.siteName || 'SkillHub'
+    document.title = settings.siteName || 'DSHHub'
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     if (!icon) return
     icon.href = presentationAssetUrl(settings.faviconUrl) ?? withBasePath('/favicon.svg')

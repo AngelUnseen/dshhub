@@ -96,6 +96,6 @@ Discard is not cancellation.
   unavailable, not that the account or text parsing is disabled.
 - `UNSUPPORTED_DETAIL` is final for the requested representation. Do not retry unchanged.
 - `BRIDGE_UPGRADE_REQUIRED` means the reviewed Bridge no longer satisfies server admission. Stop
-  and report that a new reviewed SkillHub package is required; do not install npm `latest`.
+  and report that a new reviewed DSHHub package is required; do not install npm `latest`.
 - A tool-level error is not proof that the MCP connection is broken. Preserve authentication,
   parser, retryability, operation, billing, and cleanup facts exactly as returned.

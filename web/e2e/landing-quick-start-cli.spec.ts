@@ -24,8 +24,8 @@ test.describe('Landing access methods (Real API)', () => {
     await expect(webMode).toHaveAttribute('aria-pressed', 'false')
 
     await expect(page.getByText('npx -y @astron-team/skillhub@0.1.12 --version', { exact: true })).toBeVisible()
-    await expect(page.getByText(/npx -y @astron-team\/skillhub@0\.1\.12 search weather/)).toBeVisible()
-    await expect(page.getByText(/npx -y @astron-team\/skillhub@0\.1\.12 install @global\/weather/)).toBeVisible()
+    await expect(page.getByText(/npx -y @astron-team\/dshhub@0\.1\.12 search weather/)).toBeVisible()
+    await expect(page.getByText(/npx -y @astron-team\/dshhub@0\.1\.12 install @global\/weather/)).toBeVisible()
     await expect(page.getByRole('link', { name: 'CLI docs' })).toHaveAttribute(
       'href',
       'https://github.com/iflytek/skillhub/tree/main/cli',
@@ -47,17 +47,17 @@ test.describe('Landing access methods (Real API)', () => {
 
     await discoveryTab.click()
     await expect(discoveryTab).toHaveAttribute('aria-selected', 'true')
-    await expect(page.getByText('Search SkillHub Registry')).toBeVisible()
+    await expect(page.getByText('Search DSHHub Registry')).toBeVisible()
     await expect(page.getByText('Match @global/weather · v1.3.0')).toBeVisible()
 
     const guideResponse = await page.request.get('/registry/skill.md')
     expect(guideResponse.status()).toBe(200)
     const guide = await guideResponse.text()
-    expect(guide).toContain('name: skillhub-cli')
+    expect(guide).toContain('name: dshhub-cli')
     expect(guide).toContain(
       'removing the trailing `/registry/skill.md` from the URL used to fetch this guide',
     )
-    expect(guide).not.toContain('${SKILLHUB_PUBLIC_BASE_URL}')
+    expect(guide).not.toContain('${DSHHUB_PUBLIC_BASE_URL}')
     expect(guideResponse.headers()['cache-control']).toContain('no-cache')
     const extensionHostResponse = await page.request.get('/registry/skill.md', {
       headers: { Host: 'chrome-extension:evil;echo_injected' },

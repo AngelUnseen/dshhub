@@ -1,6 +1,6 @@
-# SkillHub CLI
+# DSHHub CLI
 
-SkillHub CLI is the official command-line tool for SkillHub, designed for searching, installing, managing, and publishing Agent skill packages.
+DSHHub CLI is the official command-line tool for DSHHub, designed for searching, installing, managing, and publishing Agent skill packages.
 
 ## 📦 Installation
 
@@ -19,22 +19,22 @@ bun add -g @astron-team/skillhub
 
 ```bash
 # Log in interactively with OAuth Device Flow
-skillhub login
+dshhub login
 
 # Search skills
-skillhub search pdf
+dshhub search pdf
 
 # Install skill to Agent directory
-skillhub install pdf-parser --agent codex
+dshhub install pdf-parser --agent codex
 
 # List installed skills
-skillhub list
+dshhub list
 
 # Publish skill
-skillhub publish ./my-skill --namespace myspace
+dshhub publish ./my-skill --namespace myspace
 
 # Synchronize a team workspace
-skillhub sync pull --namespace myspace
+dshhub sync pull --namespace myspace
 ```
 
 ## Presentation metadata for published packages
@@ -56,54 +56,54 @@ metadata:
 The active registry is resolved in the following priority order:
 
 1. `--registry <url>` command-line argument
-2. `SKILLHUB_REGISTRY` environment variable
+2. `DSHHUB_REGISTRY` environment variable
 3. `registry` in `~/.skillhub/config.json`
 4. Default value `https://skill.xfyun.cn`
 
 ```bash
 # Temporarily use another registry
-skillhub search pdf --registry https://skillhub.example.com
+dshhub search pdf --registry https://dshhub.example.com
 
 # Set via environment variable (Linux/macOS)
-export SKILLHUB_REGISTRY=https://skillhub.example.com
+export DSHHUB_REGISTRY=https://dshhub.example.com
 ```
 
 **Windows PowerShell:**
 
 ```powershell
-$env:SKILLHUB_REGISTRY="https://skillhub.example.com"
+$env:DSHHUB_REGISTRY="https://dshhub.example.com"
 ```
 
 **Windows CMD:**
 
 ```cmd
-set SKILLHUB_REGISTRY=https://skillhub.example.com
+set DSHHUB_REGISTRY=https://dshhub.example.com
 ```
 
 For registries mounted below a URL prefix, include it in `--registry` (for example,
-`https://skillhub.example.com/skillhub`). Installation and namespace synchronization
+`https://dshhub.example.com/dshhub`). Installation and namespace synchronization
 retain that prefix when following application-relative download URLs.
 
 ## 🔐 Authentication
 
-`skillhub login` uses OAuth Device Flow only when no API token is resolved from arguments, environment variables, or saved credentials for the selected registry. An invalid resolved token does not automatically fall back to Device Flow. Token resolution priority for
+`dshhub login` uses OAuth Device Flow only when no API token is resolved from arguments, environment variables, or saved credentials for the selected registry. An invalid resolved token does not automatically fall back to Device Flow. Token resolution priority for
 explicit token-based login and all other authenticated commands is:
 
 1. `--token <token>` command-line argument
-2. `SKILLHUB_TOKEN` environment variable
+2. `DSHHUB_TOKEN` environment variable
 3. Token stored in `~/.skillhub/credentials.json` (per registry)
 
 ### Login
 
 ```bash
 # Interactive login: opens the registry's verification page and displays a user code
-skillhub login
+dshhub login
 
 # Interactive login on a remote/headless terminal
-skillhub login --no-open --registry https://skillhub.example.com
+dshhub login --no-open --registry https://dshhub.example.com
 
 # Non-interactive login with an API token
-skillhub login --token sk_xxx --registry https://skillhub.example.com
+dshhub login --token sk_xxx --registry https://dshhub.example.com
 ```
 
 During interactive login, complete authentication in the browser and enter the displayed user code.
@@ -120,34 +120,34 @@ Explicit private confirmation needs `skill:publish-private`; management needs `s
 Account or namespace roles do not broaden token capabilities.
 
 After logging in again, remote removal needs an explicitly authorized `skill:delete` token.
-Create it using the Web Custom preset, then run `skillhub login --token <token>`.
+Create it using the Web Custom preset, then run `dshhub login --token <token>`.
 The CLI reports this next step for missing-delete errors and never reissues a broader token.
 Existing legacy tokens retain their stored scopes and route authorization until replaced.
 `whoami` shows effective capabilities, legacy compatibility and expiration; older servers remain supported.
 
-Both files are updated non-destructively: SkillHub CLI changes only its own `tokens` and `registry`
+Both files are updated non-destructively: DSHHub CLI changes only its own `tokens` and `registry`
 fields and preserves unknown fields written by other compatible tools. This allows tools that share
 the `~/.skillhub` directory to keep independently named state in the same JSON documents.
 
 ### Check Current Identity
 
 ```bash
-skillhub whoami
+dshhub whoami
 
 # Check specific registry
-skillhub whoami --registry https://skillhub.example.com
+dshhub whoami --registry https://dshhub.example.com
 
 # Temporarily use different token
-skillhub whoami --token sk_other
+dshhub whoami --token sk_other
 ```
 
 ### Logout
 
 ```bash
-skillhub logout
+dshhub logout
 
 # Logout from specific registry
-skillhub logout --registry https://skillhub.example.com
+dshhub logout --registry https://dshhub.example.com
 ```
 
 Logout only removes the token for the specified registry, preserving registry configuration and installation records.
@@ -156,16 +156,16 @@ Logout only removes the token for the specified registry, preserving registry co
 
 ```bash
 # Keyword search
-skillhub search pdf
+dshhub search pdf
 
 # Search with a one-off token
-skillhub search pdf --token sk_xxx
+dshhub search pdf --token sk_xxx
 
 # List all skills (empty query)
-skillhub search "" --limit 50
+dshhub search "" --limit 50
 
 # JSON output
-skillhub search pdf --json
+dshhub search pdf --json
 ```
 
 Output format: `namespace/slug  version  summary`
@@ -188,43 +188,43 @@ conflicting value is rejected instead of silently overriding the coordinate.
 
 ```bash
 # Install to auto-detected Agent directory
-skillhub install pdf-parser
+dshhub install pdf-parser
 
 # Equivalent namespaced coordinates
-skillhub install team/my-skill
-skillhub install @team/my-skill
-skillhub install team--my-skill
+dshhub install team/my-skill
+dshhub install @team/my-skill
+dshhub install team--my-skill
 
 # Choose install scope explicitly
-skillhub install pdf-parser --scope user
-skillhub install pdf-parser --scope project --agent codex
+dshhub install pdf-parser --scope user
+dshhub install pdf-parser --scope project --agent codex
 
 # Specify namespace for a bare slug (default: global)
-skillhub install pdf-parser --namespace myspace
+dshhub install pdf-parser --namespace myspace
 
 # Specify version
-skillhub install pdf-parser --version 1.2.0
+dshhub install pdf-parser --version 1.2.0
 
 # Install to specific Agent
-skillhub install pdf-parser --agent codex
+dshhub install pdf-parser --agent codex
 
 # Install to AStudio's fixed user-level directory
-skillhub install pdf-parser --agent astudio
+dshhub install pdf-parser --agent astudio
 
 # Install to Pi's user-level directory (use --scope project for the project directory)
-skillhub install pdf-parser --agent pi
+dshhub install pdf-parser --agent pi
 
 # Install to DeepSeek Harness (use --scope project from the repository root for project skills)
-skillhub install pdf-parser --agent dsh
+dshhub install pdf-parser --agent dsh
 
 # Install to multiple Agents
-skillhub install pdf-parser --agent codex --agent claude-code
+dshhub install pdf-parser --agent codex --agent claude-code
 
 # Install to custom directory
-skillhub install pdf-parser --dir ~/.claude/skills
+dshhub install pdf-parser --dir ~/.claude/skills
 
-# Reinstall a SkillHub-managed installation from the same source
-skillhub install pdf-parser --force
+# Reinstall a DSHHub-managed installation from the same source
+dshhub install pdf-parser --force
 ```
 
 ### Install Target Resolution
@@ -271,7 +271,7 @@ Most Agents have both project-level and user-level skills directories. Use `--sc
 
 For a custom path or an unsupported Agent directory, use `--dir` to specify the installation path. In interactive user scope, the `generic` target is offered alongside detected Agent targets. AStudio appears in that selector when `~/.acode/skills/` exists. When `--scope user|project` finds no matching agent directory, the CLI falls back to the `_fallback_` row above.
 
-DeepSeek Harness resolves project skills from the nearest Git repository root, while SkillHub CLI uses the current directory for project-scoped profiles. Run `--scope project --agent dsh` from the repository root. If `DSH_HOME` overrides the default `~/.dsh`, install with `--dir "$DSH_HOME/skills"`.
+DeepSeek Harness resolves project skills from the nearest Git repository root, while DSHHub CLI uses the current directory for project-scoped profiles. Run `--scope project --agent dsh` from the repository root. If `DSH_HOME` overrides the default `~/.dsh`, install with `--dir "$DSH_HOME/skills"`.
 
 ### File Structure After Installation
 
@@ -294,7 +294,7 @@ DeepSeek Harness resolves project skills from the nearest Git repository root, w
   "versionId": 123,
   "fingerprint": "sha256:...",
   "files": { "SKILL.md": "sha256..." },
-  "source": "skillhub",
+  "source": "dshhub",
   "agent": "codex",
   "installedAt": "2026-04-28T06:00:00.000Z"
 }
@@ -305,19 +305,19 @@ the published ZIP and is excluded when a managed directory is published again.
 
 ## ⬆️ Upgrade Installed Skills
 
-`upgrade` only operates on explicitly selected, SkillHub-managed local installations. It never
+`upgrade` only operates on explicitly selected, DSHHub-managed local installations. It never
 installs a missing Skill and has no implicit upgrade-all mode.
 
 ```bash
 # Preview without changing files
-skillhub upgrade @global/skillhub-cli --check
+dshhub upgrade @global/dshhub-cli --check
 
 # Upgrade one or a bounded list of installed Skills
-skillhub upgrade @global/skillhub-cli
-skillhub upgrade @team/code-review @team/java-guide
+dshhub upgrade @global/dshhub-cli
+dshhub upgrade @team/code-review @team/java-guide
 
 # Machine-readable plan
-skillhub upgrade @team/code-review --check --json
+dshhub upgrade @team/code-review --check --json
 ```
 
 The source identity is `registry + namespace + slug`. `--force` may replace local changes only when
@@ -337,21 +337,21 @@ must be reinstalled before upgrade because its original working directory cannot
 
 ### Find Outdated Skills
 
-`outdated` is read-only discovery. It checks every SkillHub-managed installation that `list` shows
+`outdated` is read-only discovery. It checks every DSHHub-managed installation that `list` shows
 for the effective registry, asks that registry for the current version, and prints the installations
 with a newer version. It never downloads packages, writes files or upgrades anything; applying an
-update stays an explicit `skillhub upgrade <coordinate>`.
+update stays an explicit `dshhub upgrade <coordinate>`.
 
 ```bash
 # Installations with newer versions in the effective registry
-skillhub outdated
+dshhub outdated
 
 # Narrow the check like list/upgrade
-skillhub outdated --namespace team --agent codex
-skillhub outdated --dir ./.agents/skills --registry https://skillhub.example.com
+dshhub outdated --namespace team --agent codex
+dshhub outdated --dir ./.agents/skills --registry https://dshhub.example.com
 
 # Machine-readable report, e.g. for an Agent session hook
-skillhub outdated --json
+dshhub outdated --json
 ```
 
 Example output:
@@ -360,7 +360,7 @@ Example output:
 Outdated: 2 with newer versions, 0 unknown, 0 failed, 3 checked
 patch      @team/code-review 1.0.0 -> 1.0.1  codex  /work/repo/.agents/skills/code-review [local changes: 1 file]
 major      @global/example-skill 1.4.2 -> 2.0.0  claude  /home/user/.claude/skills/example-skill
-Run "skillhub upgrade <coordinate> --check" to review an upgrade; nothing was changed.
+Run "dshhub upgrade <coordinate> --check" to review an upgrade; nothing was changed.
 ```
 
 `change` compares the installed and registry versions with semver:
@@ -388,12 +388,12 @@ JSON shape (`--json`):
 ```json
 {
   "ok": true,
-  "registry": "https://skillhub.example.com",
+  "registry": "https://dshhub.example.com",
   "summary": { "checked": 3, "outdated": 2, "unknown": 0, "failed": 0 },
   "items": [
     {
       "coordinate": "@team/code-review",
-      "registry": "https://skillhub.example.com",
+      "registry": "https://dshhub.example.com",
       "agent": "codex",
       "installDir": "/work/repo/.agents/skills/code-review",
       "currentVersion": "1.0.0",
@@ -418,27 +418,27 @@ Use namespace synchronization to maintain explicitly selected skills from one te
 
 ```bash
 # Interactively select new or updated skills in a TTY
-skillhub sync pull --namespace team-a
+dshhub sync pull --namespace team-a
 
 # Non-interactive/CI pull: repeat --skill for every explicit target
-skillhub sync pull --namespace team-a --skill code-review --skill java-guide
+dshhub sync pull --namespace team-a --skill code-review --skill java-guide
 
 # Use an explicit workspace directory and target
-skillhub sync pull --namespace team-a --skill code-review --dir ./.claude/skills
+dshhub sync pull --namespace team-a --skill code-review --dir ./.claude/skills
 
 # Check without downloading
-skillhub sync pull --namespace team-a --check
+dshhub sync pull --namespace team-a --check
 
 # Show local edits and remote updates
-skillhub sync status --namespace team-a --json
-skillhub sync diff --namespace team-a
+dshhub sync status --namespace team-a --json
+dshhub sync diff --namespace team-a
 
 # Remove only an explicitly selected, unchanged managed skill that no longer exists remotely
-skillhub sync pull --namespace team-a --skill retired-guide --prune
+dshhub sync pull --namespace team-a --skill retired-guide --prune
 
 # Validate and upload every local skill for review
-skillhub sync push --all --namespace team-a --dry-run
-skillhub sync push --all --namespace team-a --submit-review
+dshhub sync push --all --namespace team-a --dry-run
+dshhub sync push --all --namespace team-a --submit-review
 ```
 
 The default workspace is `<cwd>/.agents/skills`. In an interactive TTY, pull presents a multi-select list; an empty
@@ -452,7 +452,7 @@ Sync compares both the published version and package fingerprint. An exact match
 while a newer version is `update-available` even when its content is unchanged. An older remote
 version, an unorderable version pair, or changed remote content without a version bump is `blocked`.
 `--force` cannot bypass these release-safety checks; verify the release and use an explicit
-`skillhub install` when replacement is intentional.
+`dshhub install` when replacement is intentional.
 
 Workspace push is non-overwriting: an existing namespace/slug/version is reported as a conflict, including versions that are still uploaded or pending review. Other skills in the same `--all` run continue processing.
 
@@ -460,15 +460,15 @@ Namespace sync writes `.skillhub/namespace-sync.json` in the workspace and per-s
 
 ## Using installed skills and Suites
 
-Installation downloads Skill files; it does not execute a task. Open the target project in your Agent, verify it discovers `SKILL.md`, configure the documented dependencies, and ask it to use the Skill. See the [Suite usage guide](../docs/skillhub/en/guide/skill-suites.md).
+Installation downloads Skill files; it does not execute a task. Open the target project in your Agent, verify it discovers `SKILL.md`, configure the documented dependencies, and ask it to use the Skill. See the [Suite usage guide](../docs/dshhub/en/guide/skill-suites.md).
 
 ```bash
 # Replace with a real Suite coordinate
-skillhub suite install @team/example-suite --scope project --agent codex
-skillhub suite check @team/example-suite
-skillhub suite upgrade @team/example-suite --check
-skillhub suite upgrade @team/example-suite
-skillhub suite remove @team/example-suite
+dshhub suite install @team/example-suite --scope project --agent codex
+dshhub suite check @team/example-suite
+dshhub suite upgrade @team/example-suite --check
+dshhub suite upgrade @team/example-suite
+dshhub suite remove @team/example-suite
 ```
 
 ## 📋 Local Management
@@ -477,46 +477,46 @@ skillhub suite remove @team/example-suite
 
 ```bash
 # List all installed skills
-skillhub list
+dshhub list
 
 # Filter by Agent
-skillhub list --agent codex
+dshhub list --agent codex
 
 # Filter by multiple Agents
-skillhub list --agent codex --agent claude-code
+dshhub list --agent codex --agent claude-code
 
 # Filter by directory
-skillhub list --dir ~/.codex/skills
+dshhub list --dir ~/.codex/skills
 
 # JSON output
-skillhub list --json
+dshhub list --json
 ```
 
 ### Remove Skills
 
 ```bash
 # A bare slug removes matching local installations across namespaces
-skillhub remove pdf-parser
+dshhub remove pdf-parser
 
 # A namespaced coordinate removes only that namespace
-skillhub remove myspace/pdf-parser
-skillhub remove @myspace/pdf-parser
-skillhub remove myspace--pdf-parser
+dshhub remove myspace/pdf-parser
+dshhub remove @myspace/pdf-parser
+dshhub remove myspace--pdf-parser
 
 # Equivalent precise local removal with an explicit namespace
-skillhub remove pdf-parser --namespace myspace
+dshhub remove pdf-parser --namespace myspace
 
 # Remove only specific Agent's installation
-skillhub remove pdf-parser --agent codex
+dshhub remove pdf-parser --agent codex
 
 # Remove all targets (skip interactive confirmation)
-skillhub remove pdf-parser --all
+dshhub remove pdf-parser --all
 
 # Remove remote skill (requires authentication, prompts for confirmation)
-skillhub remove pdf-parser --remote --namespace myspace
+dshhub remove pdf-parser --remote --namespace myspace
 
 # Skip remote deletion confirmation
-skillhub remove pdf-parser --remote --hard --namespace myspace
+dshhub remove pdf-parser --remote --hard --namespace myspace
 ```
 
 > Parameter exclusivity rules:
@@ -527,7 +527,7 @@ skillhub remove pdf-parser --remote --hard --namespace myspace
 ### Rebuild Local Inventory
 
 ```bash
-skillhub doctor
+dshhub doctor
 ```
 
 `doctor` performs the following operations:
@@ -543,13 +543,13 @@ Versions are tracked per target. Doctor reports recovery problems; it does not d
 
 ```bash
 # Publish directory (auto-packaged as zip)
-skillhub publish ./my-skill --namespace myspace
+dshhub publish ./my-skill --namespace myspace
 
 # Publish existing zip file
-skillhub publish ./my-skill.zip --namespace myspace
+dshhub publish ./my-skill.zip --namespace myspace
 
 # Specify visibility
-skillhub publish ./my-skill --namespace myspace --visibility private
+dshhub publish ./my-skill --namespace myspace --visibility private
 ```
 
 Visibility options:
@@ -565,10 +565,10 @@ skill is finally published. Check the Web page for the final publish or review s
 
 ```bash
 # Check for new version
-skillhub update --check
+dshhub update --check
 
 # Execute update
-skillhub update
+dshhub update
 ```
 
 Update mechanism:
@@ -581,8 +581,8 @@ Update mechanism:
 
 | Variable | Description | Priority |
 |----------|-------------|----------|
-| `SKILLHUB_REGISTRY` | Default registry URL | Lower than `--registry` parameter |
-| `SKILLHUB_TOKEN` | API token | Lower than `--token` parameter, higher than stored token |
+| `DSHHUB_REGISTRY` | Default registry URL | Lower than `--registry` parameter |
+| `DSHHUB_TOKEN` | API token | Lower than `--token` parameter, higher than stored token |
 
 ## 📂 Local File Structure
 
@@ -597,23 +597,23 @@ Update mechanism:
 
 | Command | Description |
 |---------|-------------|
-| `skillhub help [command]` | Display help information |
-| `skillhub version [--json]`, `skillhub --version`, `skillhub -v` | Display CLI version |
-| `skillhub login [--no-open] [--token <token>] [--registry <url>] [--json]` | Log in with OAuth Device Flow or an API token |
-| `skillhub logout [--registry <url>] [--json]` | Remove token for specified registry |
-| `skillhub whoami [--registry <url>] [--token <token>] [--json]` | Validate current token and display user information |
-| `skillhub search [query] [--registry <url>] [--token <token>] [--limit <n>] [--json]` | Search published skills |
-| `skillhub install <coordinate> [--scope <user\|project>] [--namespace <slug>] [--version <v>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]` | Install a skill |
-| `skillhub upgrade <coordinate...> [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--check] [--force] [--json]` | Upgrade explicitly selected installed skills |
-| `skillhub outdated [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--json]` | List installed skills with newer registry versions (read-only) |
-| `skillhub list [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | List installed skills |
-| `skillhub remove <coordinate> [--agent <profile>] [--all] [--remote] [--hard] [--namespace <slug>] [--registry <url>] [--token <token>] [--json]` | Remove a skill |
-| `skillhub doctor [--json]` | Scan project metadata and merge into inventory, preserving entries outside the scan |
-| `skillhub publish <path> [--namespace <slug>] [--visibility <v>] [--registry <url>] [--token <token>] [--json]` | Publish a skill |
-| `skillhub sync pull --namespace <slug> [--skill <slug>]... [options]` | Pull explicitly selected skills from a non-global namespace |
-| `skillhub sync <status\|diff\|push> --namespace <slug> [options]` | Inspect or push a non-global namespace workspace |
-| `skillhub suite <install\|check\|upgrade\|remove> <coordinate> [options]` | Manage a pinned Skill Suite installation |
-| `skillhub update [--check] [--json]` | Check or execute CLI self-update |
+| `dshhub help [command]` | Display help information |
+| `dshhub version [--json]`, `dshhub --version`, `dshhub -v` | Display CLI version |
+| `dshhub login [--no-open] [--token <token>] [--registry <url>] [--json]` | Log in with OAuth Device Flow or an API token |
+| `dshhub logout [--registry <url>] [--json]` | Remove token for specified registry |
+| `dshhub whoami [--registry <url>] [--token <token>] [--json]` | Validate current token and display user information |
+| `dshhub search [query] [--registry <url>] [--token <token>] [--limit <n>] [--json]` | Search published skills |
+| `dshhub install <coordinate> [--scope <user\|project>] [--namespace <slug>] [--version <v>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]` | Install a skill |
+| `dshhub upgrade <coordinate...> [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--check] [--force] [--json]` | Upgrade explicitly selected installed skills |
+| `dshhub outdated [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--json]` | List installed skills with newer registry versions (read-only) |
+| `dshhub list [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | List installed skills |
+| `dshhub remove <coordinate> [--agent <profile>] [--all] [--remote] [--hard] [--namespace <slug>] [--registry <url>] [--token <token>] [--json]` | Remove a skill |
+| `dshhub doctor [--json]` | Scan project metadata and merge into inventory, preserving entries outside the scan |
+| `dshhub publish <path> [--namespace <slug>] [--visibility <v>] [--registry <url>] [--token <token>] [--json]` | Publish a skill |
+| `dshhub sync pull --namespace <slug> [--skill <slug>]... [options]` | Pull explicitly selected skills from a non-global namespace |
+| `dshhub sync <status\|diff\|push> --namespace <slug> [options]` | Inspect or push a non-global namespace workspace |
+| `dshhub suite <install\|check\|upgrade\|remove> <coordinate> [options]` | Manage a pinned Skill Suite installation |
+| `dshhub update [--check] [--json]` | Check or execute CLI self-update |
 
 ### Choosing commands and preserving compatibility
 
@@ -649,13 +649,13 @@ No automatic command substitution or new aliases are introduced.
 
 ```bash
 # Verify token validity
-skillhub whoami
+dshhub whoami
 
 # Re-login interactively
-skillhub login
+dshhub login
 
 # Or use a token for non-interactive automation
-skillhub login --token sk_xxx
+dshhub login --token sk_xxx
 ```
 
 For structured registry failures, the CLI prints the server's public `msg` and
@@ -670,18 +670,18 @@ request ID when asking a registry operator to investigate.
 curl 'https://skill.xfyun.cn/api/cli/v1/skills/search?q=test&limit=1'
 
 # Use alternative registry
-skillhub search test --registry https://skillhub.example.com
+dshhub search test --registry https://dshhub.example.com
 ```
 
 ### Installation Directory Conflict
 
 ```bash
 # Use --force to overwrite
-skillhub install pdf-parser --force # same SkillHub source only
+dshhub install pdf-parser --force # same DSHHub source only
 
 # Or remove first then install
-skillhub remove pdf-parser
-skillhub install pdf-parser
+dshhub remove pdf-parser
+dshhub install pdf-parser
 ```
 
 `--force` does not bypass source ownership. Move or explicitly remove an unmanaged or different-source
@@ -691,12 +691,12 @@ directory before installing another Skill with the same visible slug.
 
 ```bash
 # Rebuild inventory
-skillhub doctor
+dshhub doctor
 ```
 
 ## 📚 Documentation
 
-- [SkillHub Homepage](https://skill.xfyun.cn)
+- [DSHHub Homepage](https://skill.xfyun.cn)
 - [GitHub Repository](https://github.com/iflytek/skillhub)
 - [CLI Documentation](https://github.com/iflytek/skillhub/blob/main/docs/skillhub/en/guide/cli.md)
 - [Issue Tracker](https://github.com/iflytek/skillhub/issues)

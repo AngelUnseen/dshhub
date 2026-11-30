@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: SkillHub CLI Authentication API
+  title: DSHHub CLI Authentication API
   version: 1.0.0
   description: >-
     Authentication contract for CLI identity and public skill reads. A valid
@@ -156,8 +156,8 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      bearerFormat: SkillHub API token
-      description: API token issued by SkillHub. A valid token overrides Web Session; invalid lifecycle states all return the same 401 response without Session fallback.
+      bearerFormat: DSHHub API token
+      description: API token issued by DSHHub. A valid token overrides Web Session; invalid lifecycle states all return the same 401 response without Session fallback.
     sessionAuth:
       type: apiKey
       in: cookie

@@ -3,14 +3,14 @@ import { canOpenBrowser, openExternalUrl } from '../../../src/platform/browser'
 
 describe('openExternalUrl', () => {
   test.each([
-    ['darwin', 'open', ['https://skillhub.example.com/device']],
-    ['linux', 'xdg-open', ['https://skillhub.example.com/device']],
-    ['win32', 'rundll32', ['url.dll,FileProtocolHandler', 'https://skillhub.example.com/device']]
+    ['darwin', 'open', ['https://dshhub.example.com/device']],
+    ['linux', 'xdg-open', ['https://dshhub.example.com/device']],
+    ['win32', 'rundll32', ['url.dll,FileProtocolHandler', 'https://dshhub.example.com/device']]
   ] as const)('uses the platform launcher on %s', (platform, command, args) => {
     const launch = mock(() => true)
 
     const env = platform === 'linux' ? { DISPLAY: ':0' } : {}
-    expect(openExternalUrl('https://skillhub.example.com/device', { platform, launch, env })).toBe(true)
+    expect(openExternalUrl('https://dshhub.example.com/device', { platform, launch, env })).toBe(true)
     expect(launch).toHaveBeenCalledWith(command, [...args])
   })
 
@@ -24,7 +24,7 @@ describe('openExternalUrl', () => {
   test('falls back cleanly when the browser launcher is unavailable', () => {
     const launch = mock(() => false)
 
-    expect(openExternalUrl('https://skillhub.example.com/device', { platform: 'linux', launch, env: { DISPLAY: ':0' } })).toBe(false)
+    expect(openExternalUrl('https://dshhub.example.com/device', { platform: 'linux', launch, env: { DISPLAY: ':0' } })).toBe(false)
   })
 
   test.each([
@@ -35,7 +35,7 @@ describe('openExternalUrl', () => {
   ])('does not launch in %s environments', (_name, env) => {
     const launch = mock(() => true)
 
-    expect(openExternalUrl('https://skillhub.example.com/device', { platform: 'linux', launch, env })).toBe(false)
+    expect(openExternalUrl('https://dshhub.example.com/device', { platform: 'linux', launch, env })).toBe(false)
     expect(launch).not.toHaveBeenCalled()
   })
 
@@ -47,7 +47,7 @@ describe('openExternalUrl', () => {
   test('rejects unsupported platforms without launching a process', () => {
     const launch = mock(() => true)
 
-    expect(openExternalUrl('https://skillhub.example.com/device', {
+    expect(openExternalUrl('https://dshhub.example.com/device', {
       platform: 'freebsd',
       launch,
       env: {}
@@ -58,12 +58,12 @@ describe('openExternalUrl', () => {
   test('contains a synchronous launcher failure', () => {
     const launch = mock(() => { throw new Error('launcher unavailable') })
 
-    expect(() => openExternalUrl('https://skillhub.example.com/device', {
+    expect(() => openExternalUrl('https://dshhub.example.com/device', {
       platform: 'darwin',
       launch,
       env: {}
     })).not.toThrow()
-    expect(openExternalUrl('https://skillhub.example.com/device', {
+    expect(openExternalUrl('https://dshhub.example.com/device', {
       platform: 'darwin',
       launch,
       env: {}

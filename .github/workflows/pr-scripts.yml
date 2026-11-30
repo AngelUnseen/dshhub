@@ -21,9 +21,9 @@ on:
       - 'deploy/runtime-mirror-images.txt'
       - 'deploy/k8s/base/configmap.yaml'
       - 'deploy/k8s/base/scanner-deployment.yaml'
-      - 'charts/skillhub/values.yaml'
-      - 'charts/skillhub/values.schema.json'
-      - 'charts/skillhub/templates/scanner-deployment.yaml'
+      - 'charts/dshhub/values.yaml'
+      - 'charts/dshhub/values.schema.json'
+      - 'charts/dshhub/templates/scanner-deployment.yaml'
       - 'server/Dockerfile'
       - 'Makefile'
       - 'web/Dockerfile'
@@ -71,7 +71,7 @@ jobs:
       - uses: azure/setup-helm@v4
         with:
           version: v3.19.0
-      - run: helm dependency build charts/skillhub
+      - run: helm dependency build charts/dshhub
       - run: python3 scripts/tests/test_business_logs_config.py
       - run: bash scripts/tests/validate-release-config-test.sh
       - run: bash scripts/tests/storage-compose-test.sh

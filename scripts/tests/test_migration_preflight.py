@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("preflight", ROOT / "scripts/migration-preflight.py")
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
-PREFIX = "server/skillhub-app/src/main/resources/db/migration/"
+PREFIX = "server/dshhub-app/src/main/resources/db/migration/"
 
 
 class PreflightTest(unittest.TestCase):
