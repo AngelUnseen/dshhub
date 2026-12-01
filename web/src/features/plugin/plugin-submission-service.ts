@@ -35,8 +35,8 @@ export interface PluginSubmitRequest {
   sourceType: PluginSubmissionSourceType
   /** npm 来源的包名（可 scoped）。 */
   packageName?: string
-  /** git 来源的仓库地址。 */
-  repositoryUrl?: string
+  /** git 来源的仓库地址；HTTP 契约字段名固定为 `url`（design backend/11）。 */
+  url?: string
   /** zip / folder 来源的包文件。 */
   packageFile?: File
 }
@@ -135,7 +135,7 @@ export async function submitPlugin(request: PluginSubmitRequest): Promise<Plugin
     })
   }
 
-  // JSON 来源：只有包名或仓库地址，绝不带 version/path/ref/tag（服务端会 400）。
+  // JSON 来源：只有包名或 url，绝不带 version/path/ref/tag（服务端会 400）。
   const body: Record<string, string> = {
     namespace: request.namespace,
     visibility: request.visibility,
@@ -144,8 +144,8 @@ export async function submitPlugin(request: PluginSubmitRequest): Promise<Plugin
   if (request.packageName) {
     body.packageName = request.packageName
   }
-  if (request.repositoryUrl) {
-    body.repositoryUrl = request.repositoryUrl
+  if (request.url) {
+    body.url = request.url
   }
   return fetchJson<PluginSubmissionAccepted>('/api/v1/plugins/submissions', {
     method: 'POST',

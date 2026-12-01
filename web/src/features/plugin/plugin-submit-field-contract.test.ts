@@ -15,18 +15,18 @@ const locale = (name: string): string =>
   readFileSync(`src/i18n/locales/${name}.json`, 'utf8')
 
 describe('regression guard 8 (activation: T04 / T14): git form has one input only', () => {
-  it('freezes the allowed field set to repositoryUrl', () => {
-    expect([...PLUGIN_GIT_ALLOWED_INPUT_FIELDS]).toEqual(['repositoryUrl'])
+  it('freezes the allowed HTTP payload field set to url', () => {
+    expect([...PLUGIN_GIT_ALLOWED_INPUT_FIELDS]).toEqual(['url'])
     expect(PLUGIN_GIT_ALLOWED_INPUT_FIELDS).toHaveLength(1)
     expect(PLUGIN_GIT_FIELD_ERROR_CODE).toBe('PLUGIN_GIT_FIELD_NOT_SUPPORTED')
   })
 
   it('rejects path/ref/tag/commit/credentials when a caller bypasses the form', () => {
     for (const field of PLUGIN_GIT_FORBIDDEN_PAYLOAD_FIELDS) {
-      expect(findUnsupportedSubmissionFields('git', { repositoryUrl: 'git@example.test/a.git', [field]: 'x' }))
+      expect(findUnsupportedSubmissionFields('git', { url: 'git@example.test/a.git', [field]: 'x' }))
         .toEqual([field])
     }
-    expect(findUnsupportedSubmissionFields('git', { repositoryUrl: 'git@example.test/a.git' })).toEqual([])
+    expect(findUnsupportedSubmissionFields('git', { url: 'git@example.test/a.git' })).toEqual([])
   })
 })
 

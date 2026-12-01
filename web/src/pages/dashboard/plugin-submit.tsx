@@ -94,7 +94,8 @@ export function PluginSubmitPage() {
     visibility,
     sourceType,
     ...(sourceType === 'npm' ? { packageName: packageName.trim() } : {}),
-    ...(sourceType === 'git' ? { repositoryUrl: repositoryUrl.trim() } : {}),
+    // UI 局部变量叫 repositoryUrl，HTTP 契约字段是 url。
+    ...(sourceType === 'git' ? { url: repositoryUrl.trim() } : {}),
     ...(sourceType === 'zip' || sourceType === 'folder' ? { packageFile: packageFile ?? undefined } : {}),
   }
 

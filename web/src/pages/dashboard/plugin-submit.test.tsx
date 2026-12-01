@@ -130,6 +130,27 @@ describe('T05 / S25 two-step submission', () => {
     expect(body).not.toHaveProperty('labels')
   })
 
+  it('sends git source as url in the HTTP contract, never as repositoryUrl', async () => {
+    mount()
+    await waitForReady(() => expect(screen.getByRole('option', { name: 'team-a' })).toBeTruthy())
+    fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
+    fireEvent.change(screen.getByLabelText('plugin.submit.source.git.url'), {
+      target: { value: 'git@example.test/group/plugin.git' },
+    })
+
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    expect(screen.getByTestId('plugin-confirm-dialog')).toBeTruthy()
+    expect(submissionPosts()).toHaveLength(0)
+
+    fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
+    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.RECEIVED')).toBeTruthy())
+    expect(submissionPosts()).toHaveLength(1)
+    const body = JSON.parse(String(submissionPosts()[0][1]?.body)) as Record<string, unknown>
+    expect(body.url).toBe('git@example.test/group/plugin.git')
+    expect(body).not.toHaveProperty('repositoryUrl')
+    expect(body.sourceType).toBe('git')
+  })
+
   it('abandons the confirmation without mutation or inFlight invalidation', async () => {
     const { invalidate } = mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: 'team-a' })).toBeTruthy())

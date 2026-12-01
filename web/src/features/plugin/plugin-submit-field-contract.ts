@@ -5,7 +5,8 @@
  * 后续任务直接引用这些常量，不得再维护第二份清单。
  */
 
-export const PLUGIN_GIT_ALLOWED_INPUT_FIELDS = ['repositoryUrl'] as const
+/** Git 提交载荷唯一允许的仓库地址字段：HTTP 契约用 `url`，domain 内部仍叫 repositoryUrl。 */
+export const PLUGIN_GIT_ALLOWED_INPUT_FIELDS = ['url'] as const
 export const PLUGIN_NPM_ALLOWED_INPUT_FIELDS = ['packageName'] as const
 
 /** Git v1 只支持 SSH、包位于仓库根目录；不允许子目录或 ref/tag/commit 选择。 */
