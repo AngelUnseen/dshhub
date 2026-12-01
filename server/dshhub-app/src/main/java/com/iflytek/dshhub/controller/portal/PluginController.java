@@ -4,20 +4,20 @@ import com.iflytek.dshhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.dshhub.controller.BaseApiController;
 import com.iflytek.dshhub.domain.namespace.NamespaceRole;
 import com.iflytek.dshhub.domain.plugin.PluginPublicUrlBuilder;
-import com.iflytek.dshhub.domain.plugin.PluginVisibilityActor;
+import com.iflytek.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.dshhub.dto.ApiResponse;
 import com.iflytek.dshhub.dto.ApiResponseFactory;
 import com.iflytek.dshhub.dto.PluginDetailResponse;
 import com.iflytek.dshhub.dto.PluginMarketInfoResponse;
+import com.iflytek.dshhub.dto.PluginPage;
 import com.iflytek.dshhub.dto.PluginVersionSummaryResponse;
+import com.iflytek.dshhub.repository.PluginPageQueryRepository;
 import com.iflytek.dshhub.service.plugin.PluginIndexService;
 import com.iflytek.dshhub.service.plugin.PluginQueryService;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -49,18 +50,50 @@ public class PluginController extends BaseApiController {
 
     private final PluginQueryService queryService;
     private final PluginIndexService indexService;
+    private final PluginPageQueryRepository pageQueryRepository;
     private final PluginPublicUrlBuilder urls;
     private final ApiResponseFactory responseFactory;
 
     public PluginController(PluginQueryService queryService,
                             PluginIndexService indexService,
+                            PluginPageQueryRepository pageQueryRepository,
                             PluginPublicUrlBuilder urls,
                             ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.queryService = queryService;
         this.indexService = indexService;
+        this.pageQueryRepository = pageQueryRepository;
         this.urls = urls;
         this.responseFactory = responseFactory;
+    }
+
+    /**
+     * 市场插件列表（匿名可读；{@code design §7.1}）。
+     *
+     * <p>四条口径：
+     * <ol>
+     *   <li>只列"公开空间 + {@code PUBLIC}"的插件：判定由
+     *       {@link PluginPageQueryRepository} 走可见性策略，查询里不拼可见性条件；</li>
+     *   <li>卡片可显示 {@code promptCopyCount}，<b>不</b>下发浏览数与任何裁决字段；</li>
+     *   <li>{@code sort} 未知取值直接 400：静默降级成 {@code newest} 会让前端"排序点了没反应"
+     *       却查不出原因；{@code page}/{@code size} 则截断（上限 48），因为越界分页没有语义歧义；</li>
+     *   <li><b>没有 {@code label} 参数</b>：标签体系在 T08（与技能市场同一套词表），
+     *       现在加会先造出第二套词表。</li>
+     * </ol>
+     */
+    @GetMapping
+    public ResponseEntity<ApiResponse<PluginPage>> market(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String sort,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        PluginPageQueryRepository.MarketSort parsedSort = PluginPageQueryRepository.MarketSort
+                .parse(sort)
+                .orElseThrow(() -> new DomainBadRequestException("error.badRequest"));
+        PluginPage result = pageQueryRepository.loadMarketPage(q, parsedSort,
+                page == null ? 0 : page, size == null ? PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE : size);
+        // 计数会随复制变化：缓存一分钟就会出现"卡片 128、详情 131"（三处同源的要求）。
+        return withNoStore(ok("response.success.read", result));
     }
 
     /**
@@ -90,7 +123,7 @@ public class PluginController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
         PluginQueryService.Lookup<PluginDetailResponse> lookup =
-                queryService.detail(namespace, slug, actor(principal, roles));
+                queryService.detail(namespace, slug, PluginActorProjections.actor(principal, roles));
         if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
             throw new DomainForbiddenException("error.forbidden");
         }
@@ -108,7 +141,7 @@ public class PluginController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
         PluginQueryService.Lookup<List<PluginVersionSummaryResponse>> lookup =
-                queryService.versionList(namespace, slug, actor(principal, roles));
+                queryService.versionList(namespace, slug, PluginActorProjections.actor(principal, roles));
         if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
             throw new DomainForbiddenException("error.forbidden");
         }
@@ -128,28 +161,5 @@ public class PluginController extends BaseApiController {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
                 .body(body);
-    }
-
-    /**
-     * 由安全链投影的命名空间角色构造只读调用方投影。
-     *
-     * <p>匿名即可见"公开空间 + {@code PUBLIC}"；成员身份与治理身份分开传入，
-     * 与 {@code PluginVisibilityPolicy} 的判定表逐行对应。
-     */
-    private PluginVisibilityActor actor(PlatformPrincipal principal, Map<Long, NamespaceRole> roles) {
-        if (principal == null) {
-            return PluginVisibilityActor.anonymous();
-        }
-        Map<Long, NamespaceRole> safeRoles = roles == null ? Map.of() : roles;
-        Set<Long> memberIds = new HashSet<>(safeRoles.keySet());
-        Set<Long> adminIds = new HashSet<>();
-        safeRoles.forEach((namespaceId, role) -> {
-            if (role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN) {
-                adminIds.add(namespaceId);
-            }
-        });
-        boolean superAdmin = principal.platformRoles() != null
-                && principal.platformRoles().contains("SUPER_ADMIN");
-        return PluginVisibilityActor.of(principal.userId(), memberIds, adminIds, superAdmin);
     }
 }

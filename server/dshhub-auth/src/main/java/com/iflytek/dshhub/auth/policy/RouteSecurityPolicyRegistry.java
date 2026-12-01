@@ -51,10 +51,23 @@ public class RouteSecurityPolicyRegistry {
             // /api/v1/plugins/*/* 兜成匿名。注册表首个命中生效，所以"声明在通配之前"就是全部防线。
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/scan-reports/**"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/reports/**"),
+            // 「我的插件」：需登录，且只回当前用户自己的记录（按 plugin.created_by 过滤）。
+            // 显式声明而不是吃默认兜底，是为了让"这条端点需要登录"成为可读的契约，
+            // 并在 token 侧登记为 session-only（插件面 v1 不对 API token 开放）。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/dashboard/plugins"),
             // 市场运行时信息与插件详情/版本列表（design §7.1 `security: []`）。
+            // 单段的市场列表单独一条：`/api/v1/plugins/*/*` 是两段通配，匹配不到 `/api/v1/plugins`
+            // （Ant 里 `*` 至少要吃一段），漏了这一条，市场页就会落到 "未声明 ⇒ authenticated" 的兜底上，
+            // 表现是"没登录看不到市场"——而它是匿名页。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/market"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*/versions"),
+            // 扫描摘要（v2.20 ② 只回 scanStatus、无任何披露）。五段路径既不吃两段通配也不吃
+            // `*/*/versions`，因此必须显式声明；声明在通配之后也安全（无重叠模式），
+            // 但与其兄弟条目放在一起更容易看出"插件面的匿名读取一共就这几条"。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET,
+                    "/api/v1/plugins/*/*/versions/*/security-scan"),
             RouteAuthorizationPolicy.roles(null, "/actuator/prometheus", "SUPER_ADMIN", "AUDITOR"),
             RouteAuthorizationPolicy.roles(null, "/actuator/metrics", "SUPER_ADMIN"),
             RouteAuthorizationPolicy.roles(null, "/actuator/metrics/**", "SUPER_ADMIN"),
@@ -383,8 +396,11 @@ public class RouteSecurityPolicyRegistry {
             // 逐条列出（与授权表里的插件条目一一对应）：门禁测试用 routeKey 精确匹配，
             // 只有 "GET <pattern>" 这种精确键才能被它识别为"已登记"。
             "GET /api/v1/plugins/market",
+            "GET /api/v1/plugins",
             "GET /api/v1/plugins/*/*",
             "GET /api/v1/plugins/*/*/versions",
+            "GET /api/v1/plugins/*/*/versions/*/security-scan",
+            "GET /api/v1/dashboard/plugins",
             "GET /api/v1/plugins/submit-capabilities",
             "GET /api/v1/plugins/scan-reports/**",
             "GET /api/v1/plugins/reports/**",

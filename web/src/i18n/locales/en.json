@@ -4147,10 +4147,24 @@
       "unknown": "The operation did not complete; please retry later or contact an administrator"
     },
     "visibility": {
+      "status": {
+        "listed": "Listed",
+        "namespaceOnly": "Namespace Only",
+        "private": "Private",
+        "spacePrivate": "Approved (space only)"
+      },
+      "notice": {
+        "namespaceOnly": "This plugin is visible to its namespace only, does not appear in the public index, and namespace members can view it on this site",
+        "private": "This plugin is private, visible only to its author, and does not appear in the public index",
+        "spacePrivate": "This plugin belongs to a private space and does not appear in the public index"
+      },
       "formHint": {
         "public": "Included in the index when the space is public and discoverable in DSH",
         "namespaceOnly": "Not in the index: only namespace members can see it on this site",
         "private": "Not in the index: only the author can see it"
+      },
+      "indexStatus": {
+        "notPublic": "Not included: the visibility scope is not public"
       }
     }
   }

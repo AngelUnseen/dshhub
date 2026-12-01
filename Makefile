@@ -300,7 +300,7 @@ plugin-index-fixture: ## 在本地对象存储里生成一份契约形状的插�
 	PLUGIN_INDEX_STORAGE_DIR="$${PLUGIN_INDEX_STORAGE_DIR:-$${DSHHUB_STORAGE_LOCAL_BASE_PATH:-./.data/storage}}" \
 		bash scripts/plugin-index-fixture.sh
 
-web-lint-gate: ## S20/S22 静态门禁（错误文案禁止 message 分支、内部动作措辞）
+web-lint-gate: ## S20/S22/S26 静态门禁（错误文案禁止 message 分支、内部动作措辞、用户侧披露全撤）
 	python3 scripts/check-plugin-web-lint-gate.py
 
 # CLI 相关目标

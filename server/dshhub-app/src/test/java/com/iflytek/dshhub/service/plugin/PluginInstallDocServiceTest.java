@@ -140,6 +140,34 @@ class PluginInstallDocServiceTest {
     }
 
     @Test
+    @DisplayName("S26 ③（v2.20 ②）：安装文档不含任何披露词——四裁决表述 / 能力中文短语 / 免责说明 / 工具版本 / 证据坐标")
+    void renderInstallDocCarriesNoDisclosureWording() {
+        givenTarget(DshIndexSource.npm("https://registry.npmjs.org"));
+
+        String markdown = service.renderInstallDoc("team-a", "hello", "1.1.0").orElseThrow();
+
+        // PRD §7.2 的四种裁决表述只在治理侧使用，安装文档一个都不能出现。
+        assertThat(markdown)
+                .doesNotContain("未检出风险信号")
+                .doesNotContain("需确认")
+                .doesNotContain("有红线")
+                .doesNotContain("扫描失败");
+        // 能力 / 红线一律用工具冻结的中文短语；这些短语出现在用户侧就等于披露。
+        assertThat(markdown)
+                .doesNotContain("会执行系统命令")
+                .doesNotContain("会读取本机文件")
+                .doesNotContain("会访问网络")
+                .doesNotContain("安装时会执行脚本");
+        // 免责说明与扫描器版本/时间属于工具自知局限，只在治理侧报告里。
+        assertThat(markdown)
+                .doesNotContain("工具已知局限")
+                .doesNotContain("免责")
+                .doesNotContain("dsh-trust-check");
+        // 证据坐标（文件:行号）绝不出现在安装文档里。
+        assertThat(markdown).doesNotContainPattern("[\\w./-]+\\.(js|ts|json|cjs|mjs):\\d+");
+    }
+
+    @Test
     @DisplayName("enginesDsh 缺失时该行整条省略（不写空约束）")
     void renderInstallDocOmitsTheEnginesLineWhenAbsent() {
         givenTarget(DshIndexSource.npm("https://registry.npmjs.org"), null);

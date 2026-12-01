@@ -183,6 +183,32 @@ class PluginQueryServiceTest {
     }
 
     @Test
+    @DisplayName("S26 ②：版本列表每行只暴露六个只读字段，来源只有 npm/git，无裁决徽标与主机名")
+    void versionSummariesExposeNoBadgeOrHostAddress() throws Exception {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+
+        List<PluginVersionSummaryResponse> summaries = service.versionList("team-a", "hello",
+                PluginVisibilityActor.anonymous()).value();
+
+        com.fasterxml.jackson.databind.ObjectMapper mapper =
+                new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
+        for (PluginVersionSummaryResponse summary : summaries) {
+            com.fasterxml.jackson.databind.JsonNode json =
+                    mapper.readTree(mapper.writeValueAsString(summary));
+            java.util.Set<String> keys = new java.util.HashSet<>();
+            json.fieldNames().forEachRemaining(keys::add);
+            assertThat(keys).containsExactlyInAnyOrder("version", "publishTimestamp", "enginesDsh",
+                    "sourceType", "yanked", "latest");
+            // 反例清单：裁决徽标、扫描器版本、registry/仓库主机地址都不能出现在这一行里。
+            assertThat(keys).doesNotContain("verdict", "latestScanVerdict", "toolVersion",
+                    "scannedAt", "registry", "gitUrl", "repositoryUrl", "installPrompt");
+        }
+        // 来源列只有两种取值（或 YANKED 时的 null）：绝不写 registry 域名或仓库主机。
+        assertThat(summaries).extracting(PluginVersionSummaryResponse::sourceType)
+                .allMatch(sourceType -> sourceType == null || "npm".equals(sourceType) || "git".equals(sourceType));
+    }
+
+    @Test
     @DisplayName("版本列表与详情页的 versions[] 同源同形状")
     void versionListMatchesTheDetailPayload() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);

@@ -23,6 +23,29 @@ function loadKeys(locale: Locale): Set<string> {
   return flattenKeys(JSON.parse(content) as unknown)
 }
 
+function loadBundle(locale: Locale): Record<string, unknown> {
+  return JSON.parse(readFileSync(`src/i18n/locales/${locale}.json`, 'utf8')) as Record<string, unknown>
+}
+
+/** 按点分路径取原始文案；缺键返回 undefined（用于断言"存在且非空"，而不只是"键名在集合里"）。 */
+function readPath(bundle: Record<string, unknown>, key: string): unknown {
+  return key.split('.').reduce<unknown>((node, segment) => {
+    if (node && typeof node === 'object' && segment in (node as Record<string, unknown>)) {
+      return (node as Record<string, unknown>)[segment]
+    }
+    return undefined
+  }, bundle)
+}
+
+/** design/frontend/04-i18n-keys.md 逐键规定的用户可见可见性文案（§8.4 三档终态 + 空间私有）。 */
+const VISIBILITY_STATUS_KEYS = ['listed', 'namespaceOnly', 'private', 'spacePrivate'] as const
+const VISIBILITY_NOTICE_KEYS = ['namespaceOnly', 'private', 'spacePrivate'] as const
+const VISIBILITY_REQUIRED_KEYS = [
+  ...VISIBILITY_STATUS_KEYS.map((key) => `plugin.visibility.status.${key}`),
+  ...VISIBILITY_NOTICE_KEYS.map((key) => `plugin.visibility.notice.${key}`),
+  'plugin.visibility.indexStatus.notPublic',
+] as const
+
 const bundles = Object.fromEntries(LOCALES.map((locale) => [locale, loadKeys(locale)])) as Record<Locale, Set<string>>
 
 describe('T01 i18n snapshot: plugin.* namespace is four-language even', () => {
@@ -81,6 +104,21 @@ describe('T01 i18n snapshot: plugin.* namespace is four-language even', () => {
       for (const locale of LOCALES) {
         expect(bundles[locale].has(key), `${locale} missing ${key}`).toBe(true)
       }
+    }
+  })
+
+  it('carries the eight user-visible plugin.visibility.* keys as non-empty text in all four languages', () => {
+    for (const locale of LOCALES) {
+      const bundle = loadBundle(locale)
+      for (const key of VISIBILITY_REQUIRED_KEYS) {
+        const value = readPath(bundle, key)
+        expect(typeof value, `${locale} missing ${key}`).toBe('string')
+        expect((value as string).trim().length, `${locale} has an empty ${key}`).toBeGreaterThan(0)
+      }
+      // 四档状态文案必须互不相同：复制粘贴四份一样的会让「已上架 / 仅命名空间 / 私有 /
+      // 已通过（仅空间内可见）」失去区分度，用户根本判断不出自己的插件在哪一档（PRD §8.4）。
+      const labels = VISIBILITY_STATUS_KEYS.map((key) => readPath(bundle, `plugin.visibility.status.${key}`))
+      expect(new Set(labels).size, `${locale} plugin.visibility.status.* must be four distinct labels`).toBe(4)
     }
   })
 

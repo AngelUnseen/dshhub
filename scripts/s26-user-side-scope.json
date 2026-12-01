@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "description": "S26 用户侧扫描面的唯一真源。scripts/check-plugin-web-lint-gate.py 与 web/src/features/plugin/s26-user-side-disclosure.test.ts 都读这一份文件：规则数据只有一处，改这里两侧同时生效，不存在'A 侧改了 B 侧没改'的分叉。判别逻辑两侧各自只有十来行（按 suffix 递归列文件 -> 去测试文件 -> 去豁免前缀），输入完全相同故结果必然相同。",
+  "suffixes": [
+    ".ts",
+    ".tsx"
+  ],
+  "testSuffixes": [
+    ".test.ts",
+    ".test.tsx",
+    ".spec.ts",
+    ".spec.tsx"
+  ],
+  "userSide": {
+    "description": "默认兜底全域、治理侧窄豁免。绝不能退回'页面白名单'：T07 首版只列了 pages/plugins.tsx 与 pages/plugin-detail.tsx，结果 pages/dashboard/my-plugins.tsx 整页、shared/components 下的中转组件全部逃逸（QA 探针 ①②）。",
+    "roots": [
+      {
+        "path": "web/src/pages",
+        "reason": "所有路由入口默认算用户侧。T09 的 pages/plugins.tsx、pages/plugin-detail.tsx 与 T11 的 pages/dashboard/my-plugins.tsx 都在这里：只按已知文件名举例就会让后建页面整页逃逸。"
+      },
+      {
+        "path": "web/src/shared/components",
+        "reason": "共享组件被页面 import 后即渲染在用户侧。QA 探针 ① 用 shared/components/scan-note.tsx 中转 plugin.scan.verdict.clear，页面只写 import —— 只扫页面必然漏。"
+      },
+      {
+        "path": "web/src/features/plugin",
+        "reason": "插件侧功能组件直接被页面挂载，v2.20 ② 撤销披露后这里是第一现场（市场卡片、安装提示词、提交弹性表单）。"
+      }
+    ],
+    "exemptions": [
+      {
+        "path": "web/src/pages/admin",
+        "reason": "平台管理后台（用户 / 空间 / 系统配置）：治理侧入口，不属于用户视角。"
+      },
+      {
+        "path": "web/src/features/plugin/scan",
+        "reason": "design/frontend/02 §features/plugin/scan 规定四类披露组件的唯一合法产地就在这里（verdict-meta / capability-labels / red-line-labels / security-disclosure）。被禁止的是'用户侧页面引用它们'，不是'它们存在'；不豁免这条，T11 建治理侧组件时门禁会自己打自己。文件尚未落地（T11），此条今天不放宽任何东西。",
+        "expectedFrom": "T11"
+      },
+      {
+        "path": "web/src/features/plugin/review-fields.tsx",
+        "reason": "审核页插件专属字段块（design 02 §PluginReviewFields）：治理侧要读 sha512 / 扫描指纹 / 报告时间与工具版本，必然引用 verdict-meta 与 security-disclosure。文件尚未落地（T11），此条今天不放宽任何东西。",
+        "expectedFrom": "T11"
+      },
+      {
+        "path": "web/src/features/plugin/review-files.tsx",
+        "reason": "审核页包内文件浏览（design 02 §PluginFileBrowser）：治理侧只读浏览暂存包，与用户侧详情页的 README 区无关。文件尚未落地（T11），此条今天不放宽任何东西。",
+        "expectedFrom": "T11"
+      },
+      {
+        "path": "web/src/features/plugin/plugin-contracts.ts",
+        "lineExempt": {
+          "match": "export const PLUGIN_GOVERNANCE_ONLY_I18N_PREFIX = 'plugin.scan.'",
+          "reason": "只放行这一条声明本身：治理侧专用前缀常量的字面量必然含 plugin.scan.，不放行这条声明，规则自己就没法被引用。"
+        },
+        "reason": "行级豁免（不是文件级）：契约文件只允许出现上面 match 精确匹配的那一条声明；该文件其余任何 plugin.scan. / 四类披露组件名 / viewCount 出现照红。整文件豁免是洗白通道——QA 实测往里塞 export const QA_LEAKED_VERDICT_KEY = 'plugin.scan.verdict.clear' 双防线全绿。"
+      }
+    ]
+  },
+  "endorsement": {
+    "description": "PRD §11 验收 23 的'安全背书措辞'只针对插件资产，因此扫描面收窄到插件自身的界面：features/plugin 全部非测试文件 + pages 下以 plugin 开头的页面。不能跟着上面兜底全域，否则 pages/privacy.tsx（10 处）与 pages/terms.tsx（8 处）合法的'安全措施 / 账号与访问安全 / 信息安全要求'会天天红，等于逼人放宽正则而不是修文案。注意 S20（代发/内部源/私服/推送/internal registry）不适用本节：它维持自己的扫描面（features/plugin + 四语言 locales + 安装文档模板），不走 user-side scope。",
+    "roots": [
+      {
+        "path": "web/src/features/plugin",
+        "basenamePrefix": ""
+      },
+      {
+        "path": "web/src/pages",
+        "basenamePrefix": "plugin"
+      }
+    ]
+  }
+}

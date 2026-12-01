@@ -121,4 +121,49 @@ class IndexDocumentWriterTest {
                 List.of(), List.of());
         assertThat(writer.write(document)).isEqualTo(writer.write(document));
     }
+
+    @Test
+    @DisplayName("S26 ③（v2.20 ②）：索引字节里不含任何披露键（官方协议没有这些字段，多写会让整份索引被拒）")
+    void indexBytesCarryNoDisclosureKeys() {
+        DshIndexDocument document = new DshIndexDocument(
+                PluginMarketContract.PLUGIN_INDEX_FORMAT,
+                LocalizedText.of("示例站 插件市场", "Example Plugin Market", null, null),
+                LocalizedText.of("一句话介绍", "One-liner", null, null),
+                List.of(new DshIndexCategory("devtools", LocalizedText.of("开发工具", "Devtools", null, null))),
+                List.of(new DshIndexPlugin(
+                        "0123456789abcdef",
+                        "@team/bar",
+                        LocalizedText.of("条形", "Bar", null, null),
+                        LocalizedText.of("简介", "Summary", null, null),
+                        "icons/0123456789abcdef.svg",
+                        "作者",
+                        "https://hub.example.com/plugins/team/bar",
+                        "https://git.example.com/team/bar.git",
+                        "devtools",
+                        List.of(new DshIndexVersion("1.2.3", 1_800_000_000L, ">=1.0.0",
+                                DshIndexSource.npm("https://npm.example.com"))))));
+
+        String json = new String(writer.write(document), StandardCharsets.UTF_8);
+        String lower = json.toLowerCase();
+
+        // 裁决 / 能力 / 红线 / 证据 / 摘要 / 扫描器版本 / 免责：一个都不能被序列化出来。
+        assertThat(lower)
+                .doesNotContain("verdict")
+                .doesNotContain("capabilit")
+                .doesNotContain("redline")
+                .doesNotContain("red_line")
+                .doesNotContain("evidence")
+                .doesNotContain("toolversion")
+                .doesNotContain("scannedat")
+                .doesNotContain("disclaimer")
+                .doesNotContain("snippet");
+        // 中文披露词同样不得进入字节（白名单 writer 保证结构上不可能，这里钉住行为）。
+        assertThat(json)
+                .doesNotContain("未检出")
+                .doesNotContain("需确认")
+                .doesNotContain("有红线")
+                .doesNotContain("免责");
+        // 浏览数也不属于索引字段（PRD §10：view 只落库）。
+        assertThat(lower).doesNotContain("viewcount");
+    }
 }

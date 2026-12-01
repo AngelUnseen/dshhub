@@ -136,6 +136,57 @@ public class PluginScanReport {
         return verdict == null ? null : PluginScanVerdict.fromDbValue(verdict);
     }
 
+    /**
+     * 能力清单的原始 JSON（scanner 协议原文）。
+     *
+     * <p>刻意只给只读访问器、不给 setter：这些列只由扫描链路写入，
+     * 若在别处再开写入口径，就会出现"证据被业务代码改写"的情况，
+     * 而治理侧报告与审计指纹必须逐字对应仓库里那份字节（§9.6）。
+     */
+    public String getCapabilities() {
+        return capabilities;
+    }
+
+    /** 红线 code 清单的原始 JSON；只读，理由同 {@link #getCapabilities()}。 */
+    public String getRedLineCodes() {
+        return redLineCodes;
+    }
+
+    /** 摘要 JSON；只读，理由同 {@link #getCapabilities()}。 */
+    public String getSummary() {
+        return summary;
+    }
+
+    /** 完整报告 JSON；可能为 {@code null}（扫描失败时没有可解析的报告）。 */
+    public String getReport() {
+        return report;
+    }
+
+    /** 报告是否因体积上限被截断；截断标记必须原样透出，不能悄悄当成完整报告。 */
+    public boolean isReportTruncated() {
+        return reportTruncated;
+    }
+
+    /** 扫描器版本；只在治理侧展示（用户侧全撤，v2.20 ②）。 */
+    public String getToolVersion() {
+        return toolVersion;
+    }
+
+    /** 报告 schema 版本；治理侧据此判断能否解析。 */
+    public int getSchemaVersion() {
+        return schemaVersion;
+    }
+
+    /** 扫描耗时（毫秒）；可能为 {@code null}。 */
+    public Integer getDurationMs() {
+        return durationMs;
+    }
+
+    /** 失败原因（已脱敏）；成功尝试为 {@code null}。 */
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
     public String getFingerprint() {
         return fingerprint;
     }

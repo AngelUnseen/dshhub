@@ -571,7 +571,8 @@ class RouteSecurityPolicyRegistryTest {
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("POST", "/api/v1/plugins/team/foo/stats"));
 
-        // 只有这 4 条（+ /dsh/**）是匿名的，多一条都不行。
+        // 下面枚举的几条（+ /dsh/** 前缀）是匿名的；多一条都要在这里显式加断言，
+        // 匿名面每扩一条都是一次"证据/治理数据是否会被匿名读到"的复核机会。
         for (String anonymous : List.of(
                 "/dsh/index.json",
                 "/dsh/install/index.md",
@@ -628,6 +629,36 @@ class RouteSecurityPolicyRegistryTest {
         assertTrue(pluginTokenPolicies.isEmpty(),
                 "plugin market reads are session/anonymous only in v1; unexpected token policies: "
                         + pluginTokenPolicies);
+    }
+
+    @Test
+    void pluginScanSummaryAndMarketListAreAnonymousWhileDashboardStaysSessionOnly() {
+        // 市场列表是「单段」路径：两段通配 `/api/v1/plugins/*/*` 匹配不到它，
+        // 漏了这条声明就会落到 "未声明 ⇒ AUTHENTICATED" 的兜底上，表现是"未登录打不开市场"。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/v1/plugins"));
+        // 扫描摘要是五段路径，既不吃两段通配也不吃 `*/*/versions`，必须显式声明。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/v1/plugins/team/foo/versions/1.0.0/security-scan"));
+        // 治理侧完整报告与「我的插件」都必须登录。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                registry.accessLevel("GET", "/api/v1/plugins/scan-reports/42"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                registry.accessLevel("GET", "/api/v1/dashboard/plugins"));
+        // 三条都不对 API token 开放：插件面 v1 一律 session / 匿名口径。
+        for (String route : List.of(
+                "/api/v1/plugins",
+                "/api/v1/plugins/team/foo/versions/1.0.0/security-scan",
+                "/api/v1/dashboard/plugins")) {
+            assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
+            assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);
+        }
+        // 顺序钉子：单段列表声明在两段通配之前，避免将来引入 `/**` 时把它先兜走。
+        assertTrue(indexOf(HttpMethod.GET, "/api/v1/plugins")
+                < indexOf(HttpMethod.GET, "/api/v1/plugins/*/*"));
+        // 写操作仍旧不被 GET 通配命中（别哪天顺手把 permitAll 改成 ANY）。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                registry.accessLevel("PUT", "/api/v1/plugins/team/foo/versions/1.0.0/security-scan"));
     }
 
     private void assertReservedPrecedes(int wildcard, HttpMethod method, String pattern) {

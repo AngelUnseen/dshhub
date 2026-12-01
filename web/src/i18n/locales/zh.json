@@ -4145,10 +4145,24 @@
       "unknown": "操作未完成，请稍后重试或联系管理员"
     },
     "visibility": {
+      "status": {
+        "listed": "已上架",
+        "namespaceOnly": "仅命名空间",
+        "private": "私有",
+        "spacePrivate": "已通过（仅空间内可见）"
+      },
+      "notice": {
+        "namespaceOnly": "该插件可见范围为仅命名空间，不会出现在公共索引中，空间成员可在站内查看",
+        "private": "该插件可见范围为私有，仅作者本人可见，不会出现在公共索引中",
+        "spacePrivate": "该插件所属空间为私有，不会出现在公共索引中"
+      },
       "formHint": {
         "public": "空间公开时进入索引源，DSH「发现」页可搜到",
         "namespaceOnly": "不会进入索引源：DSH 搜不到，仅该命名空间成员在站内可见",
         "private": "不会进入索引源：DSH 搜不到，仅作者本人可见"
+      },
+      "indexStatus": {
+        "notPublic": "未收录：可见范围非公开"
       }
     }
   }
