@@ -111,7 +111,14 @@ class NotificationEmailSchedulingIsolationTest {
             assertThat(cleanupStarted.await(5, TimeUnit.SECONDS)).isTrue();
             ordinary.observe.set(true);
             assertThat(ordinary.tickDuringEmail.await(3, TimeUnit.SECONDS)).isTrue();
-            assertThat(ordinary.thread.get()).isEqualTo("authoring-validation-timeout");
+            // T03 起 SchedulingConfig 显式声明了默认调度池（SchedulingConfig.DEFAULT_SCHEDULER_BEAN_NAME，
+            // 线程名前缀取 spring.task.scheduling.thread-name-prefix，默认 "scheduling-"）：未指定
+            // scheduler 的 @Scheduled 不再借用 authoring timer，普通定时任务应落在默认池。
+            // 本测试守的是隔离语义——邮件派发不阻塞普通定时任务、不重复派发、关闭时等待当前尝试——
+            // 而不是某个具体线程名；authoring 通道由紧随其后的 timer 断言单独守住。
+            assertThat(ordinary.thread.get())
+                    .as("ordinary @Scheduled work runs on the application default task scheduler")
+                    .startsWith("scheduling-");
             assertThat(authoringTimer.schedule(() -> Thread.currentThread().getName(), 0, TimeUnit.MILLISECONDS)
                                .get(3, TimeUnit.SECONDS))
                     .isEqualTo("authoring-validation-timeout");

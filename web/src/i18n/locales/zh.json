@@ -3994,6 +3994,14 @@
         "git": {
           "commitHint": "提交号"
         }
+      },
+      "capability": {
+        "disabled": {
+          "publishDisabled": "插件提交暂时关闭，请稍后再试",
+          "reviewNotReady": "审核将在治理阶段开放",
+          "spaceNotEnabled": "该空间尚未开放插件提交",
+          "unknown": "当前暂不可提交插件，请稍后再试"
+        }
       }
     },
     "error": {
@@ -4002,7 +4010,11 @@
       "packageNameMismatch": "包名或版本与声明不一致",
       "reportDetailsRequired": "选择“其他”时请填写详情",
       "visibilityInvalid": "请选择可见范围（公开 / 仅命名空间 / 私有）",
-      "versionExists": "该版本已存在",
+      "versionExists": {
+        "title": "该版本已存在",
+        "hint": "该版本已存在，请先在仓库中升级版本号再提交",
+        "npmHint": "该版本已存在，请先在上游 npm 发布新版本后重新提交"
+      },
       "packageNameTaken": "已被 {{namespace}} 空间收录",
       "packageNameReserved": "该包名已被下架，名额未释放",
       "packageNameBlocked": "该包名已被限制，请联系管理员",

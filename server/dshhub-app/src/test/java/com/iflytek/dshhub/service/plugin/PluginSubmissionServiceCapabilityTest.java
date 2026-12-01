@@ -1,0 +1,260 @@
+package com.iflytek.dshhub.service.plugin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.iflytek.dshhub.domain.audit.AuditLogService;
+import com.iflytek.dshhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.namespace.NamespaceStatus;
+import com.iflytek.dshhub.domain.namespace.NamespaceType;
+import com.iflytek.dshhub.domain.plugin.ArchiveLimits;
+import com.iflytek.dshhub.domain.plugin.NpmRegistryPort;
+import com.iflytek.dshhub.domain.plugin.PluginApiException;
+import com.iflytek.dshhub.domain.plugin.PluginPackageInspector;
+import com.iflytek.dshhub.domain.plugin.PluginRepository;
+import com.iflytek.dshhub.domain.plugin.PluginSubmissionRepository;
+import com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig;
+import com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityRules;
+import com.iflytek.dshhub.domain.plugin.PluginVersionRepository;
+import com.iflytek.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.dshhub.dto.PluginSubmitCapabilitiesResponse;
+import com.iflytek.dshhub.infra.plugin.archive.NpmTarballNormalizer;
+import com.iflytek.dshhub.infra.plugin.archive.SafeZipExtractor;
+import com.iflytek.dshhub.observability.RequestIdAccessor;
+import com.iflytek.dshhub.storage.ObjectStorageService;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+/**
+ * T04：提交能力开关的「同一判定」双表面断言。
+ *
+ * <p>同一份规则必须同时决定两件事，任何一侧漂移都是缺陷：
+ * <ul>
+ *   <li>{@code GET /submit-capabilities}（入口置灰）——{@link PluginSubmissionService#resolveCapability}；</li>
+ *   <li>{@code POST /submissions}（绕过 UI 直连）——{@code accept()} 的第一段校验。</li>
+ * </ul>
+ * 因此这里对每个场景成对断言：能力接口说不可用 ⟺ 接口必须 403 且 {@code details.reasonCode} 一致；
+ * 能力接口说可用 ⟺ 接口不得因能力原因 403（继续走到可见范围校验，证明闸门已放行）。
+ */
+class PluginSubmissionServiceCapabilityTest {
+
+    private static final long NAMESPACE_ID = 42L;
+    private static final String SLUG = "team-alpha";
+
+    @Test
+    @DisplayName("global off: capability says publishDisabled and POST is 403 with the same reasonCode")
+    void globalOffBlocksBothSurfaces() {
+        PluginSubmissionService service = serviceWith(new PluginSubmitCapabilityConfig(false, true),
+                NamespaceType.GLOBAL, NamespaceStatus.ACTIVE);
+
+        PluginSubmitCapabilitiesResponse capability = service.resolveCapability(Map.of(NAMESPACE_ID,
+                NamespaceRole.OWNER));
+        assertThat(capability.available()).isFalse();
+        assertThat(capability.reasonCode()).isEqualTo(PluginSubmitCapabilityRules.REASON_PUBLISH_DISABLED);
+        assertThat(capability.namespaces()).hasSize(1);
+        assertThat(capability.namespaces().get(0).reasonCode())
+                .isEqualTo(PluginSubmitCapabilityRules.REASON_PUBLISH_DISABLED);
+
+        PluginApiException error = acceptAndCatch(service);
+        assertThat(error.errorCode()).isEqualTo("PLUGIN_AUTH_PUBLISH_DISABLED");
+        assertThat(error.statusCode()).isEqualTo(403);
+        assertThat(error.details()).containsEntry("reasonCode", "publishDisabled")
+                .containsEntry("guidance", "CONTACT_ADMIN");
+    }
+
+    @Test
+    @DisplayName("team space before P1: capability says reviewNotReady and POST is 403 with the same reasonCode")
+    void teamNotReadyBlocksBothSurfaces() {
+        PluginSubmissionService service = serviceWith(new PluginSubmitCapabilityConfig(true, false),
+                NamespaceType.TEAM, NamespaceStatus.ACTIVE);
+
+        PluginSubmitCapabilitiesResponse capability = service.resolveCapability(Map.of(NAMESPACE_ID,
+                NamespaceRole.OWNER));
+        assertThat(capability.available()).isFalse();
+        assertThat(capability.reasonCode()).isEqualTo(PluginSubmitCapabilityRules.REASON_REVIEW_NOT_READY);
+
+        PluginApiException error = acceptAndCatch(service);
+        assertThat(error.errorCode()).isEqualTo("PLUGIN_AUTH_REVIEW_NOT_READY");
+        assertThat(error.statusCode()).isEqualTo(403);
+        assertThat(error.details()).containsEntry("reasonCode", "reviewNotReady");
+    }
+
+    @Test
+    @DisplayName("frozen namespace: spaceNotEnabled on the capability surface, 400 namespace guard on POST")
+    void frozenNamespaceBlocksBothSurfaces() {
+        PluginSubmissionService service = serviceWith(new PluginSubmitCapabilityConfig(true, true),
+                NamespaceType.GLOBAL, NamespaceStatus.FROZEN);
+
+        PluginSubmitCapabilitiesResponse capability = service.resolveCapability(Map.of(NAMESPACE_ID,
+                NamespaceRole.OWNER));
+        assertThat(capability.available()).isFalse();
+        assertThat(capability.reasonCode()).isEqualTo(PluginSubmitCapabilityRules.REASON_SPACE_NOT_ENABLED);
+
+        // 直连拒绝复用既有命名空间生命周期守卫（与 SkillPublishService#assertNamespaceWritable 同一套
+        // 消息码）：冻结空间是「400 + 命名空间语义」，不为它在插件码表里另造一个码。
+        DomainBadRequestException error = catchThrowableOfType(() -> service.accept(
+                PluginSubmissionCommand.json(SLUG, null, "npm", Map.of("packageName", "demo")),
+                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null), DomainBadRequestException.class);
+
+        assertThat(error).as("accept() must be stopped by the namespace lifecycle guard").isNotNull();
+        assertThat(error.messageCode()).isEqualTo("error.namespace.frozen");
+        assertThat(error.messageArgs()).containsExactly(SLUG);
+        assertThat(error.statusCode()).isEqualTo(400);
+        // 绝不能被当成「可以提交」放过。
+        assertThat(error).isNotInstanceOf(PluginApiException.class);
+    }
+
+    @Test
+    @DisplayName("archived namespace: same lifecycle guard, archived message code")
+    void archivedNamespaceUsesTheLifecycleGuard() {
+        PluginSubmissionService service = serviceWith(new PluginSubmitCapabilityConfig(true, true),
+                NamespaceType.TEAM, NamespaceStatus.ARCHIVED);
+
+        assertThat(service.resolveCapability(Map.of(NAMESPACE_ID, NamespaceRole.OWNER)).reasonCode())
+                .isEqualTo(PluginSubmitCapabilityRules.REASON_SPACE_NOT_ENABLED);
+
+        DomainBadRequestException error = catchThrowableOfType(() -> service.accept(
+                PluginSubmissionCommand.json(SLUG, null, "npm", Map.of("packageName", "demo")),
+                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null), DomainBadRequestException.class);
+
+        assertThat(error).isNotNull();
+        assertThat(error.messageCode()).isEqualTo("error.namespace.archived");
+        assertThat(error.messageArgs()).containsExactly(SLUG);
+    }
+
+    @Test
+    @DisplayName("enabled space: the gate must let the request through to the visibility check")
+    void enabledSpaceDoesNotReturn403() {
+        PluginSubmissionService service = serviceWith(new PluginSubmitCapabilityConfig(true, true),
+                NamespaceType.TEAM, NamespaceStatus.ACTIVE);
+
+        PluginSubmitCapabilitiesResponse capability = service.resolveCapability(Map.of(NAMESPACE_ID,
+                NamespaceRole.OWNER));
+        assertThat(capability.available()).isTrue();
+        assertThat(capability.reasonCode()).isNull();
+
+        // visibility 传空：若能力闸门误拦会得到 403，这里必须是 400 可见范围错误。
+        PluginApiException error = acceptAndCatch(service);
+        assertThat(error.errorCode()).isEqualTo("PLUGIN_VALIDATION_VISIBILITY_INVALID");
+        assertThat(error.statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("mixed spaces: one usable personal space makes the top level available")
+    void mixedSpacesUsePerSpaceVerdicts() {
+        Namespace personal = namespace(NamespaceType.GLOBAL, NamespaceStatus.ACTIVE, "me");
+        Namespace team = namespace(NamespaceType.TEAM, NamespaceStatus.ACTIVE, SLUG);
+        NamespaceRepository namespaces = mock(NamespaceRepository.class);
+        when(namespaces.findByIdIn(Mockito.anyList())).thenReturn(List.of(team, personal));
+        when(namespaces.findBySlug(anyString())).thenReturn(Optional.empty());
+
+        PluginSubmissionService service = service(new PluginSubmitCapabilityConfig(true, false), namespaces);
+
+        PluginSubmitCapabilitiesResponse capability = service.resolveCapability(Map.of(1L, NamespaceRole.OWNER,
+                2L, NamespaceRole.MEMBER));
+        assertThat(capability.available()).isTrue();
+        assertThat(capability.reasonCode()).isNull();
+        assertThat(capability.namespaces()).extracting(
+                        PluginSubmitCapabilitiesResponse.NamespaceCapability::namespace)
+                .containsExactly("me", SLUG);
+        assertThat(capability.namespaces()).extracting(
+                        PluginSubmitCapabilitiesResponse.NamespaceCapability::kind)
+                .containsExactly(PluginSubmitCapabilityRules.KIND_PERSONAL,
+                        PluginSubmitCapabilityRules.KIND_TEAM);
+        assertThat(capability.namespaces()).extracting(
+                        PluginSubmitCapabilitiesResponse.NamespaceCapability::available)
+                .containsExactly(true, false);
+        assertThat(capability.namespaces()).extracting(
+                        PluginSubmitCapabilitiesResponse.NamespaceCapability::reasonCode)
+                .containsExactly(null, PluginSubmitCapabilityRules.REASON_REVIEW_NOT_READY);
+    }
+
+    @Test
+    @DisplayName("no space at all is fail-closed: unavailable with spaceNotEnabled")
+    void noNamespaceIsFailClosed() {
+        NamespaceRepository namespaces = mock(NamespaceRepository.class);
+        PluginSubmissionService service = service(new PluginSubmitCapabilityConfig(true, true), namespaces);
+
+        PluginSubmitCapabilitiesResponse capability = service.resolveCapability(Map.of());
+        assertThat(capability.available()).isFalse();
+        assertThat(capability.reasonCode()).isEqualTo(PluginSubmitCapabilityRules.REASON_SPACE_NOT_ENABLED);
+        assertThat(capability.namespaces()).isEmpty();
+
+        assertThat(service.resolveCapability(null).available()).isFalse();
+    }
+
+    @Test
+    @DisplayName("top level reason keeps the global switch ahead of the team flag")
+    void topLevelReasonPriority() {
+        Namespace team = namespace(NamespaceType.TEAM, NamespaceStatus.ACTIVE, SLUG);
+        NamespaceRepository namespaces = mock(NamespaceRepository.class);
+        when(namespaces.findByIdIn(Mockito.anyList())).thenReturn(List.of(team));
+        PluginSubmissionService service = service(new PluginSubmitCapabilityConfig(false, false), namespaces);
+
+        PluginSubmitCapabilitiesResponse capability = service.resolveCapability(Map.of(NAMESPACE_ID,
+                NamespaceRole.OWNER));
+        assertThat(capability.reasonCode())
+                .isEqualTo(PluginSubmitCapabilityRules.REASON_PUBLISH_DISABLED)
+                .isNotEqualTo(PluginSubmitCapabilityRules.REASON_REVIEW_NOT_READY);
+    }
+
+    private PluginApiException acceptAndCatch(PluginSubmissionService service) {
+        PluginApiException error = catchThrowableOfType(() -> service.accept(
+                PluginSubmissionCommand.json(SLUG, null, "npm", Map.of("packageName", "demo")),
+                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null), PluginApiException.class);
+        assertThat(error).as("accept() must fail with a PluginApiException").isNotNull();
+        return error;
+    }
+
+    private PluginSubmissionService serviceWith(PluginSubmitCapabilityConfig config,
+                                                NamespaceType type,
+                                                NamespaceStatus status) {
+        NamespaceRepository namespaces = mock(NamespaceRepository.class);
+        Namespace namespace = namespace(type, status, SLUG);
+        when(namespaces.findBySlug(SLUG)).thenReturn(Optional.of(namespace));
+        when(namespaces.findByIdIn(Mockito.anyList())).thenReturn(List.of(namespace));
+        return service(config, namespaces);
+    }
+
+    private PluginSubmissionService service(PluginSubmitCapabilityConfig config,
+                                            NamespaceRepository namespaces) {
+        ArchiveLimits limits = new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L,
+                512L * 1024L, 10, 8L * 1024L * 1024L);
+        return new PluginSubmissionService(
+                mock(PluginSubmissionRepository.class),
+                mock(PluginRepository.class),
+                mock(PluginVersionRepository.class),
+                namespaces,
+                mock(NpmRegistryPort.class),
+                new SafeZipExtractor(),
+                new NpmTarballNormalizer(),
+                new PluginPackageInspector(),
+                mock(ObjectStorageService.class),
+                mock(AuditLogService.class),
+                mock(RequestIdAccessor.class),
+                limits,
+                config,
+                Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC));
+    }
+
+    private Namespace namespace(NamespaceType type, NamespaceStatus status, String slug) {
+        Namespace namespace = mock(Namespace.class);
+        when(namespace.getId()).thenReturn(NAMESPACE_ID);
+        when(namespace.getSlug()).thenReturn(slug);
+        when(namespace.getType()).thenReturn(type);
+        when(namespace.getStatus()).thenReturn(status);
+        return namespace;
+    }
+}

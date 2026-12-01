@@ -273,7 +273,7 @@ export function PublishPage() {
         return
       }
 
-      if (error instanceof ApiError && isVersionExistsMessage(error.serverMessage || error.message)) {
+      if (error instanceof ApiError && isVersionExistsMessage(error.serverMessageKey)) {
         toast.error(
           t('publish.versionExistsTitle'),
           t('publish.versionExistsDescription'),

@@ -4,9 +4,11 @@ import com.iflytek.dshhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.dshhub.controller.BaseApiController;
 import com.iflytek.dshhub.domain.namespace.NamespaceRole;
 import com.iflytek.dshhub.domain.plugin.PluginApiException;
+import com.iflytek.dshhub.domain.plugin.PluginErrorGuidance;
 import com.iflytek.dshhub.dto.ApiResponse;
 import com.iflytek.dshhub.dto.ApiResponseFactory;
 import com.iflytek.dshhub.dto.PluginSubmissionAcceptedResponse;
+import com.iflytek.dshhub.dto.PluginSubmitCapabilitiesResponse;
 import com.iflytek.dshhub.ratelimit.RateLimit;
 import com.iflytek.dshhub.service.AuditRequestContext;
 import com.iflytek.dshhub.service.plugin.PluginSubmissionAccepted;
@@ -19,6 +21,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -47,6 +50,23 @@ public class PluginSubmissionController extends BaseApiController {
         super(responseFactory);
         this.submissionService = submissionService;
         this.responseFactory = responseFactory;
+    }
+
+    /**
+     * 提交入口可用性的唯一判定来源（design §7.2，tasks.md T04）。
+     *
+     * <p>控制器只转发：判定规则在 {@code PluginSubmitCapabilityRules}，配置读取与空间枚举在
+     * {@code PluginSubmissionService.resolveCapability}，错误体由统一异常处理器渲染。
+     * 三处入口（{@code /plugins}、{@code /dashboard/plugins}、命名空间插件 tab）与提交页的
+     * 空间选择器都读这一个接口，前端不得自建分期常量。
+     */
+    @GetMapping("/submit-capabilities")
+    public ApiResponse<PluginSubmitCapabilitiesResponse> submitCapabilities(
+            @AuthenticationPrincipal PlatformPrincipal principal,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
+        // 未登录：抛结构化异常 → 401 + PLUGIN_AUTH_UNAUTHENTICATED（与 POST 同一口径）。
+        requireActor(principal);
+        return ok("response.success.read", submissionService.resolveCapability(roles));
     }
 
     /** npm / git 来源（JSON）：只有包名或仓库地址一个输入。 */
@@ -93,7 +113,8 @@ public class PluginSubmissionController extends BaseApiController {
 
     private String requireActor(PlatformPrincipal principal) {
         if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
-            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated");
+            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated",
+                    Map.of(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
         }
         return principal.userId();
     }

@@ -18,6 +18,13 @@ export class ApiError extends Error {
     public status: number,
     public serverMessage?: string,
     public serverMessageKey?: string,
+    /**
+     * 稳定错误码（插件市场 `PluginError.errorCode`，或本地化领域异常回填的消息码）。
+     * 分支判断只许用它，不许用文案（design §16 S22）。
+     */
+    public errorCode?: string,
+    /** 机器可读上下文（插件市场的 `details`，含 `guidance`）。 */
+    public details?: Record<string, unknown>,
   ) {
     super(resolveLocalizedMessage(message) || message)
     this.name = 'ApiError'

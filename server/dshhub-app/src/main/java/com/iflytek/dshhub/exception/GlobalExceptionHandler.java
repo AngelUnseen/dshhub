@@ -4,6 +4,8 @@ import com.iflytek.dshhub.auth.exception.AuthFlowException;
 import com.iflytek.dshhub.auth.policy.RouteSecurityPolicyRegistry;
 import com.iflytek.dshhub.dto.ApiResponse;
 import com.iflytek.dshhub.dto.ApiResponseFactory;
+import com.iflytek.dshhub.dto.PluginErrorResponse;
+import com.iflytek.dshhub.domain.plugin.PluginApiException;
 import com.iflytek.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.iflytek.dshhub.domain.shared.exception.LocalizedMessage;
 import com.iflytek.dshhub.metrics.DSHHubMetrics;
@@ -73,6 +75,34 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(LocalizedDomainException.class)
     public ResponseEntity<ApiResponse<Void>> handleLocalizedDomainException(LocalizedDomainException ex, HttpServletRequest request) {
         return renderLocalizedError(ex, HttpStatus.valueOf(ex.statusCode()), request);
+    }
+
+    /**
+     * 插件错误的<b>唯一渲染点</b>（design §7.4.1 落地硬规则 1，tasks.md T04）。
+     *
+     * <p>控制器与 service 只抛 {@link PluginApiException}，这里把它渲染成 §7.3 的
+     * {@code PluginError} 裸对象：状态取 {@link PluginApiException#statusCode()}（由冻结的
+     * {@code httpStatusOf} 决定，本处理器不改映射），{@code error} 取 i18n key，
+     * {@code errorCode} 取稳定码，{@code details} 原样下发（含 {@code guidance}）。
+     *
+     * <p>{@code message} 只是服务端兜底文案：解析不到就是 {@code null}，
+     * <b>绝不回显堆栈、内部路径、registry 地址或凭据</b>。
+     *
+     * <p>选择本处理器而不是 {@code LocalizedDomainException} 那个：Spring 按异常类型的最近祖先匹配，
+     * {@code PluginApiException} 更具体，因此插件错误不会退化成 {@code ApiResponse} 信封，
+     * 也不会落到通用 500。
+     */
+    @ExceptionHandler(PluginApiException.class)
+    public ResponseEntity<PluginErrorResponse> handlePluginApiException(PluginApiException ex,
+                                                                       HttpServletRequest request) {
+        HttpStatus status = HttpStatus.valueOf(ex.statusCode());
+        logHandledException(status, ex.messageCode(), request);
+        PluginErrorResponse body = new PluginErrorResponse(
+                ex.messageCode(),
+                ex.errorCode(),
+                apiResponseFactory.localizedOrNull(ex.messageCode()),
+                ex.details());
+        return ResponseEntity.status(status).body(body);
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)

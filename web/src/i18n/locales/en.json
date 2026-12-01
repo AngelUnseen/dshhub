@@ -3996,6 +3996,14 @@
         "git": {
           "commitHint": "Commit"
         }
+      },
+      "capability": {
+        "disabled": {
+          "publishDisabled": "Plugin submission is temporarily closed. Please try again later.",
+          "reviewNotReady": "Review will open during the governance phase.",
+          "spaceNotEnabled": "This space has not opened plugin submission yet.",
+          "unknown": "Plugin submission is not available right now. Please try again later."
+        }
       }
     },
     "error": {
@@ -4004,7 +4012,11 @@
       "packageNameMismatch": "Package name or version does not match the declaration",
       "reportDetailsRequired": "Please provide details when selecting 'other'",
       "visibilityInvalid": "Please select a visibility (public / namespace only / private)",
-      "versionExists": "This version already exists",
+      "versionExists": {
+        "title": "This version already exists",
+        "hint": "This version already exists. Bump the version in the repository and submit again.",
+        "npmHint": "This version already exists. Publish a new version upstream on npm and submit again."
+      },
       "packageNameTaken": "Already listed in the {{namespace}} namespace",
       "packageNameReserved": "This package name has been removed and its name slot is not released",
       "packageNameBlocked": "This package name is restricted; please contact an administrator",

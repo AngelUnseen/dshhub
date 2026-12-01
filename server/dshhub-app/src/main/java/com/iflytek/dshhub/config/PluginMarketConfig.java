@@ -156,6 +156,19 @@ public class PluginMarketConfig {
     }
 
     /**
+     * 提交能力判定的两处全局开关（design §7.2 判定表）。默认值与 {@code application.yml} 一致：
+     * 全局 {@code true}、团队 {@code false}——P0 出口团队空间就是靠这个 {@code false} 关着，
+     * P1 打开同一个开关即开放，前端零改动。
+     */
+    @Bean
+    public com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig(
+            @Value("${dshhub.plugin.publish.enabled:true}") boolean globalPublishEnabled,
+            @Value("${dshhub.plugin.publish.team-space-enabled:false}") boolean teamSpaceSubmitEnabled) {
+        return new com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig(globalPublishEnabled,
+                teamSpaceSubmitEnabled);
+    }
+
+    /**
      * 提交受理服务。Bean 显式声明是为了让依赖（归档、注册表、审计、存储）一眼可见，
      * 而不是散落在字段注入里。
      */
@@ -173,11 +186,12 @@ public class PluginMarketConfig {
             com.iflytek.dshhub.domain.audit.AuditLogService auditLogService,
             com.iflytek.dshhub.observability.RequestIdAccessor requestIdAccessor,
             ArchiveLimits pluginArchiveLimits,
+            com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig,
             java.time.Clock clock) {
         return new com.iflytek.dshhub.service.plugin.PluginSubmissionService(submissions, plugins,
                 versions, namespaces, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
                 pluginPackageInspector, objectStorage, auditLogService, requestIdAccessor,
-                pluginArchiveLimits, clock);
+                pluginArchiveLimits, pluginSubmitCapabilityConfig, clock);
     }
 
     @Bean

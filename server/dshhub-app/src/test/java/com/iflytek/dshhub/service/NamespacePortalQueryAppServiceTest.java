@@ -19,6 +19,7 @@ import com.iflytek.dshhub.domain.namespace.NamespaceRole;
 import com.iflytek.dshhub.domain.namespace.NamespaceService;
 import com.iflytek.dshhub.domain.namespace.NamespaceStatus;
 import com.iflytek.dshhub.domain.namespace.NamespaceType;
+import com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig;
 import com.iflytek.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.dshhub.domain.user.UserAccount;
 import com.iflytek.dshhub.domain.user.UserAccountRepository;
@@ -40,12 +41,15 @@ class NamespacePortalQueryAppServiceTest {
     private final NamespaceMemberService namespaceMemberService = mock(NamespaceMemberService.class);
     private final NamespaceAccessPolicy namespaceAccessPolicy = mock(NamespaceAccessPolicy.class);
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
+    private final PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig =
+            new PluginSubmitCapabilityConfig(true, false);
     private final NamespacePortalQueryAppService service = new NamespacePortalQueryAppService(
             namespaceRepository,
             namespaceService,
             namespaceMemberService,
             namespaceAccessPolicy,
-            userAccountRepository
+            userAccountRepository,
+            pluginSubmitCapabilityConfig
     );
 
     @Test

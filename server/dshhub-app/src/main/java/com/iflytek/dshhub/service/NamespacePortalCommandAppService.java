@@ -7,6 +7,7 @@ import com.iflytek.dshhub.domain.namespace.NamespaceMember;
 import com.iflytek.dshhub.domain.namespace.NamespaceMemberService;
 import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
 import com.iflytek.dshhub.domain.namespace.NamespaceService;
+import com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig;
 import com.iflytek.dshhub.domain.user.UserAccount;
 import com.iflytek.dshhub.domain.user.UserAccountRepository;
 import com.iflytek.dshhub.dto.BatchMemberRequest;
@@ -38,17 +39,20 @@ public class NamespacePortalCommandAppService {
     private final NamespaceGovernanceService namespaceGovernanceService;
     private final NamespaceMemberService namespaceMemberService;
     private final UserAccountRepository userAccountRepository;
+    private final PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig;
 
     public NamespacePortalCommandAppService(NamespaceService namespaceService,
                                             NamespaceRepository namespaceRepository,
                                             NamespaceGovernanceService namespaceGovernanceService,
                                             NamespaceMemberService namespaceMemberService,
-                                            UserAccountRepository userAccountRepository) {
+                                            UserAccountRepository userAccountRepository,
+                                            PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig) {
         this.namespaceService = namespaceService;
         this.namespaceRepository = namespaceRepository;
         this.namespaceGovernanceService = namespaceGovernanceService;
         this.namespaceMemberService = namespaceMemberService;
         this.userAccountRepository = userAccountRepository;
+        this.pluginSubmitCapabilityConfig = pluginSubmitCapabilityConfig;
     }
 
     @Transactional
@@ -66,7 +70,7 @@ public class NamespacePortalCommandAppService {
                 request.description(),
                 principal.userId()
         );
-        return NamespaceResponse.from(namespace);
+        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
     }
 
     @Transactional
@@ -79,7 +83,7 @@ public class NamespacePortalCommandAppService {
                 null,
                 userId
         );
-        return NamespaceResponse.from(updated);
+        return NamespaceResponse.from(updated, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
     }
 
     @Transactional
@@ -101,7 +105,7 @@ public class NamespacePortalCommandAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent()
         );
-        return NamespaceResponse.from(namespace);
+        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
     }
 
     @Transactional
@@ -113,7 +117,7 @@ public class NamespacePortalCommandAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent()
         );
-        return NamespaceResponse.from(namespace);
+        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
     }
 
     @Transactional
@@ -129,7 +133,7 @@ public class NamespacePortalCommandAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent()
         );
-        return NamespaceResponse.from(namespace);
+        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
     }
 
     @Transactional
@@ -141,7 +145,7 @@ public class NamespacePortalCommandAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent()
         );
-        return NamespaceResponse.from(namespace);
+        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
     }
 
     @Transactional

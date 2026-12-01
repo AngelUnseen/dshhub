@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import {
   PLUGIN_ERROR_CODES,
   PLUGIN_ERROR_UNKNOWN_I18N_KEY,
+  PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS,
   isKnownPluginErrorCode,
+  pluginVersionExistsHintKey,
   resolvePluginError,
   type PluginErrorCode,
 } from './plugin-error-codes'
@@ -47,10 +50,39 @@ describe('T01 frozen errorCode set (§7.4.1)', () => {
     }
   })
 
+  it('routes the versionExists copy by details.sourceType, never by the text (T04)', () => {
+    expect(pluginVersionExistsHintKey('git')).toBe(PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS.git)
+    expect(pluginVersionExistsHintKey('npm')).toBe(PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS.npm)
+    expect(pluginVersionExistsHintKey('git')).not.toBe(pluginVersionExistsHintKey('npm'))
+    // 未知来源回落到通用文案，不抛错、不猜。
+    for (const unknown of [undefined, null, '', 'folder', 'zip', 1, {}]) {
+      expect(pluginVersionExistsHintKey(unknown)).toBe('plugin.error.versionExists.title')
+    }
+  })
+
+  it('keeps the versionExists object (title + both hints) in all four languages', () => {
+    const locales = ['zh', 'en', 'ko', 'ru']
+    for (const locale of locales) {
+      const bundle = JSON.parse(readFileSync(`src/i18n/locales/${locale}.json`, 'utf8')) as {
+        plugin: { error: Record<string, unknown> }
+      }
+      // design §10.5：一个节点不能既是字符串又是对象，因此三种文案都挂在对象里。
+      const node = bundle.plugin.error.versionExists as Record<string, unknown> | undefined
+      expect(typeof node, `${locale} versionExists must be an object`).toBe('object')
+      expect(typeof node?.title, `${locale} missing title`).toBe('string')
+      for (const key of [PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS.git, PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS.npm]) {
+        const leaf = key.split('.').slice(-1)[0]
+        expect(typeof node?.[leaf], `${locale} missing ${key}`).toBe('string')
+      }
+      // 两句必须不同，否则"按来源分流"名存实亡。
+      expect(node?.hint).not.toBe(node?.npmHint)
+    }
+  })
+
   it('keeps the two fixed-field rejection codes and the npm/git versionExists split', () => {
     expect(resolvePluginError('PLUGIN_GIT_FIELD_NOT_SUPPORTED').i18nKey).toBe('plugin.error.gitFieldNotSupported')
     expect(resolvePluginError('PLUGIN_NPM_VERSION_FIELD_NOT_SUPPORTED').i18nKey).toBe('plugin.error.versionFieldNotSupported')
-    expect(resolvePluginError('PLUGIN_CONFLICT_VERSION_EXISTS').i18nKey).toBe('plugin.error.versionExists')
+    expect(resolvePluginError('PLUGIN_CONFLICT_VERSION_EXISTS').i18nKey).toBe('plugin.error.versionExists.title')
     expect(resolvePluginError('PLUGIN_CONFLICT_VERSION_EXISTS').guidance).toBe('BUMP_VERSION')
     expect(isKnownPluginErrorCode('PLUGIN_CONFLICT_VERSION_EXISTS')).toBe(true)
   })

@@ -3,6 +3,7 @@ package com.iflytek.dshhub.service.plugin;
 import com.iflytek.dshhub.domain.plugin.ArchiveLimits;
 import com.iflytek.dshhub.domain.plugin.NpmRegistryPort;
 import com.iflytek.dshhub.domain.plugin.PluginApiException;
+import com.iflytek.dshhub.domain.plugin.PluginErrorGuidance;
 import com.iflytek.dshhub.domain.plugin.PluginMarketContract;
 import com.iflytek.dshhub.domain.plugin.PluginPackageInspection;
 import com.iflytek.dshhub.domain.plugin.PluginPackageInspector;
@@ -79,7 +80,7 @@ public class PluginPackageMaterializer {
                 case ZIP, FOLDER -> materializeStagedArchive(submission, workDir);
                 case GIT -> throw new PluginApiException("PLUGIN_GIT_PACKAGE_NOT_FOUND",
                         "plugin.error.gitPackageNotFound",
-                        Map.of("commit", "", "expectedPath", "."));
+                        Map.of("commit", "", "expectedPath", ".", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
             };
         } catch (RuntimeException e) {
             deleteQuietly(workDir);
@@ -101,7 +102,7 @@ public class PluginPackageMaterializer {
         PackageArchive archive = tarGzPackageReader.read(target, archiveLimits);
         PackageArchive.File packageJson = archive.findRootFile("package.json")
                 .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                        "plugin.error.invalidPackage", Map.of("sourceType", "npm")));
+                        "plugin.error.invalidPackage", Map.of("sourceType", "npm", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code())));
         PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
         verifyCoordinate(inspection, submission);
         String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(submission.getId()));
@@ -113,7 +114,7 @@ public class PluginPackageMaterializer {
         String stagedKey = submission.getStagedTarballKey();
         if (stagedKey == null || stagedKey.isBlank()) {
             throw new PluginApiException("PLUGIN_FILE_PACKAGE_PURGED", "plugin.error.stagedPackagePurged",
-                    Map.of("purgedAt", "", "retentionDays", 0));
+                    Map.of("purgedAt", "", "retentionDays", 0, PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
         }
         Path target = workDir.resolve("package.tgz");
         try (InputStream stream = objectStorage.getObject(stagedKey)) {
@@ -134,12 +135,13 @@ public class PluginPackageMaterializer {
                     "plugin.error.stagedPackageMismatch",
                     Map.of("submissionId", submission.getId(),
                             "expectedSha512Prefix", prefix(expected),
-                            "actualSha512Prefix", prefix(sha512)));
+                            "actualSha512Prefix", prefix(sha512),
+                            PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.CONTACT_ADMIN.code()));
         }
         PackageArchive archive = tarGzPackageReader.read(target, archiveLimits);
         PackageArchive.File packageJson = archive.findRootFile("package.json")
                 .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                        "plugin.error.invalidPackage", Map.of("sourceType", "zip")));
+                        "plugin.error.invalidPackage", Map.of("sourceType", "zip", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code())));
         PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
         verifyCoordinate(inspection, submission);
         return staged(submission, inspection, archive, target, stagedKey, bytes.length, sha512);
@@ -156,7 +158,8 @@ public class PluginPackageMaterializer {
             throw new PluginApiException("PLUGIN_VALIDATION_ICON_INVALID", "plugin.error.iconInvalid",
                     Map.of("reason", icon.reason(),
                             "actualType", icon.extension() == null ? "" : icon.extension(),
-                            "limitBytes", PluginPackageInspector.MAX_ICON_BYTES));
+                            "limitBytes", PluginPackageInspector.MAX_ICON_BYTES,
+                            PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code()));
         }
         String readme = archive.findReadme()
                 .map(file -> inspector.snapshotReadme(new String(file.bytes(), StandardCharsets.UTF_8)))
@@ -194,12 +197,13 @@ public class PluginPackageMaterializer {
             throw new PluginApiException("PLUGIN_VALIDATION_NAME_MISMATCH",
                     "plugin.error.packageNameMismatch",
                     Map.of("declared", submission.getPackageName(),
-                            "expected", inspection.packageName()));
+                            "expected", inspection.packageName(), PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
         }
         if (!inspection.version().equals(submission.getVersion())) {
             throw new PluginApiException("PLUGIN_VALIDATION_VERSION_MISMATCH",
                     "plugin.error.packageNameMismatch",
-                    Map.of("declared", submission.getVersion(), "frozen", inspection.version()));
+                    Map.of("declared", submission.getVersion(), "frozen", inspection.version(),
+                            PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
         }
     }
 

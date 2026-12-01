@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.iflytek.dshhub.domain.plugin.NpmPackageMetadata;
 import com.iflytek.dshhub.domain.plugin.NpmRegistryPort;
 import com.iflytek.dshhub.domain.plugin.PluginApiException;
+import com.iflytek.dshhub.domain.plugin.PluginErrorGuidance;
 import com.iflytek.dshhub.domain.plugin.RegistryProbe;
 import com.iflytek.dshhub.domain.plugin.TarballRef;
 import com.iflytek.dshhub.infra.http.HttpClient;
@@ -206,7 +207,12 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     }
 
     private PluginApiException npmError(String errorCode, Map<String, Object> details) {
-        return new PluginApiException(errorCode, i18nKeyFor(errorCode), details);
+        // design §7.4.1：每条错误都必带 details.guidance（可自修动作枚举），前端据此决定渲染哪个按钮。
+        // 取值来自 domain 的唯一定义（PluginErrorGuidance 的逐码表），本类不再自带一份 switch，
+        // 否则两处口径迟早会分叉，前端就会静默落到默认动作。
+        Map<String, Object> withGuidance = new LinkedHashMap<>(details);
+        withGuidance.put(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.codeForErrorCode(errorCode));
+        return new PluginApiException(errorCode, i18nKeyFor(errorCode), withGuidance);
     }
 
     private String i18nKeyFor(String errorCode) {
@@ -287,7 +293,8 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     private PluginApiException integrityMismatch() {
         log.error("Downloaded npm tarball does not match the published dist.integrity");
         return new PluginApiException("PLUGIN_VALIDATION_VERSION_MISMATCH",
-                "plugin.error.packageNameMismatch", Map.of("reason", "integrity"));
+                "plugin.error.packageNameMismatch",
+                Map.of("reason", "integrity", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
     }
 
     private byte[] unhex(String hex) {

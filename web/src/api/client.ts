@@ -164,7 +164,74 @@ function isApiEnvelope<T>(value: unknown): value is ApiEnvelope<T> {
   return typeof value === 'object' && value !== null && 'code' in value && 'msg' in value && 'data' in value
 }
 
+/**
+ * 插件市场的裸错误体（design §7.3 `PluginError`）：`{error, errorCode, message, details}`，
+ * **不套** `ApiResponse` 信封。
+ *
+ * <p><b>错误响应形状的判定顺序（唯一允许的一套，不许再加别的）：</b>
+ * <ol>
+ *   <li>先判信封：出现 `code` 或 `msg` → 走 {@code ApiResponse} 路径；</li>
+ *   <li>再判裸体：出现 `error` / `errorCode` 且不含信封标记 → 走 {@code PluginError} 路径；</li>
+ *   <li>两者都不匹配 → 只用 `HTTP {status}` 兜底（绝不回显 i18n key）。</li>
+ * </ol>
+ *
+ * <p>为什么必须排除信封：后端对**白名单**错误（`error.skill.version.exists`）与 apiToken 家族
+ * 会在信封里回填 `errorCode`，信封体形如 `{code, msg, data, timestamp, requestId, errorCode}`。
+ * 若只看"有没有 errorCode"，信封会被误判成裸体——信封没有 `message` 字段，展示文案就退化成
+ * `HTTP 4xx`，本地化的 `msg` 反而被丢掉。
+ *
+ * <p>⚠️ 这三个判据判的都是**机器字段是否存在**（键名），与文案内容无关，因此符合 design §16 S22。
+ * 任何在此处新增"读 `message` / `msg` 的字符串内容做判断"的改动都是回退，会被
+ * `plugin/no-error-message-branching` 门禁拦下。
+ */
+type PluginErrorBody = {
+  error?: unknown
+  errorCode: string
+  message?: unknown
+  details?: Record<string, unknown>
+}
+
+function asPluginErrorBody(value: unknown): PluginErrorBody | null {
+  if (typeof value !== 'object' || value === null) {
+    return null
+  }
+  const candidate = value as Record<string, unknown>
+  if ('code' in candidate || 'msg' in candidate) {
+    return null
+  }
+  if (typeof candidate.errorCode !== 'string' || candidate.errorCode.length === 0) {
+    return null
+  }
+  const details = typeof candidate.details === 'object' && candidate.details !== null
+    ? candidate.details as Record<string, unknown>
+    : undefined
+  return {
+    error: candidate.error,
+    errorCode: candidate.errorCode,
+    message: candidate.message,
+    details,
+  }
+}
+
+/** 插件错误体里只有 `message` 可用于展示；空值一律回落到 HTTP 状态，绝不回显 i18n key。 */
+function pluginErrorMessage(body: PluginErrorBody, status: number): string {
+  return typeof body.message === 'string' && body.message.length > 0 ? body.message : `HTTP ${status}`
+}
+
+/** 把插件错误体折成 `ApiError`：`errorCode`/`details` 供上游按码分支，文案只用于展示。 */
+function pluginApiError(body: PluginErrorBody, status: number): ApiError {
+  const text = pluginErrorMessage(body, status)
+  return new ApiError(text, status, text, body.errorCode, body.errorCode, body.details)
+}
+
 function unwrapOpenApiResponse<T>(data: unknown, error: unknown, response: Response): T {
+  // 插件错误体优先：只在响应失败且 body 真带 errorCode 时走这条分支。
+  if (!response.ok || error) {
+    const pluginError = asPluginErrorBody(error) ?? asPluginErrorBody(data)
+    if (pluginError) {
+      throw pluginApiError(pluginError, response.status)
+    }
+  }
   const envelope = isApiEnvelope<T>(data)
     ? data
     : isApiEnvelope<T>(error)
@@ -172,7 +239,10 @@ function unwrapOpenApiResponse<T>(data: unknown, error: unknown, response: Respo
       : null
   if (!response.ok || error || !envelope || envelope.code !== 0) {
     const message = envelope?.msg || `HTTP ${response.status}`
-    throw new ApiError(message, response.status, envelope?.msg, envelope?.msg)
+    // 稳定的 serverMessageKey 优先取 errorCode（= 消息码）；缺省时才回落到 msg，
+    // 这样"按码分支"的代码不会因为文案翻译而失效。
+    const messageKey = envelope?.errorCode || envelope?.msg
+    throw new ApiError(message, response.status, envelope?.msg, messageKey, envelope?.errorCode ?? undefined)
   }
   return envelope.data
 }
@@ -217,6 +287,9 @@ type ApiEnvelope<T> = {
   data: T
   timestamp: string
   requestId: string
+  /** 稳定消息码（本地化领域异常回填）；有它就用它做分支键，而不是本地化后的 msg。 */
+  errorCode?: string | null
+  errorArgs?: string[] | null
 }
 
 type RequestWithTimeout = RequestInit & {
@@ -269,10 +342,10 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestWithT
     cleanup()
   }
 
-  let json: ApiEnvelope<T> | null = null
+  let payload: unknown = null
 
   try {
-    json = (await response.json()) as ApiEnvelope<T>
+    payload = await response.json()
   } catch {
     if (!response.ok) {
       throw new ApiError(`HTTP ${response.status}`, response.status)
@@ -280,8 +353,18 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestWithT
     throw new ApiError('Invalid JSON response', response.status)
   }
 
+  // 插件错误体（§7.3 PluginError）是裸对象，不带 {code,msg,data} 信封：先认它，
+  // 才能把 errorCode / details 交给上游按码分支（S22）。
+  const pluginError = asPluginErrorBody(payload)
+  if (pluginError && !response.ok) {
+    throw pluginApiError(pluginError, response.status)
+  }
+
+  const json = payload as ApiEnvelope<T>
   if (!response.ok || json.code !== 0) {
-    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, json.msg)
+    const messageKey = json.errorCode || json.msg
+    throw new ApiError(json.msg || `HTTP ${response.status}`, response.status, json.msg, messageKey,
+      json.errorCode ?? undefined)
   }
 
   return json.data
@@ -1110,9 +1193,12 @@ export const tokenApi = {
       return
     }
 
-    const envelope = (error && isApiEnvelope<void>(error) ? error : null) as { msg?: string } | null
+    const envelope = (error && isApiEnvelope<void>(error) ? error : null) as
+      { msg?: string; errorCode?: string } | null
     if (!response.ok || error) {
-      throw new ApiError(envelope?.msg || `HTTP ${response.status}`, response.status, envelope?.msg, envelope?.msg)
+      // serverMessageKey 取稳定码（errorCode），拿不到才退回 msg：判定不依赖本地化文案（S22）。
+      throw new ApiError(envelope?.msg || `HTTP ${response.status}`, response.status, envelope?.msg,
+        envelope?.errorCode ?? envelope?.msg, envelope?.errorCode ?? undefined)
     }
   },
 }

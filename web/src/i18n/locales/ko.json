@@ -3994,6 +3994,14 @@
         "git": {
           "commitHint": "커밋"
         }
+      },
+      "capability": {
+        "disabled": {
+          "publishDisabled": "플러그인 제출이 일시적으로 중단되었습니다. 잠시 후 다시 시도해 주세요.",
+          "reviewNotReady": "검토는 거버넌스 단계에서 제공됩니다.",
+          "spaceNotEnabled": "이 공간은 아직 플러그인 제출을 지원하지 않습니다.",
+          "unknown": "현재 플러그인을 제출할 수 없습니다. 잠시 후 다시 시도해 주세요."
+        }
       }
     },
     "error": {
@@ -4002,7 +4010,11 @@
       "packageNameMismatch": "패키지 이름 또는 버전이 선언과 일치하지 않습니다",
       "reportDetailsRequired": "'기타'를 선택한 경우 상세 내용을 입력해 주세요",
       "visibilityInvalid": "공개 범위를 선택해 주세요 (공개 / 네임스페이스 전용 / 비공개)",
-      "versionExists": "이 버전은 이미 존재합니다",
+      "versionExists": {
+        "title": "이 버전은 이미 존재합니다",
+        "hint": "이 버전은 이미 존재합니다. 저장소에서 버전을 올린 뒤 다시 제출해 주세요.",
+        "npmHint": "이 버전은 이미 존재합니다. 업스트림 npm에 새 버전을 배포한 뒤 다시 제출해 주세요."
+      },
       "packageNameTaken": "{{namespace}} 네임스페이스에 이미 등록되어 있습니다",
       "packageNameReserved": "이 패키지 이름은 내려갔으며 이름이 아직 해제되지 않았습니다",
       "packageNameBlocked": "이 패키지 이름은 제한되어 있습니다. 관리자에게 문의하세요",

@@ -14,6 +14,8 @@ import com.iflytek.dshhub.domain.namespace.Namespace;
 import com.iflytek.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
 import com.iflytek.dshhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.namespace.NamespaceStatus;
+import com.iflytek.dshhub.domain.namespace.NamespaceType;
 import com.iflytek.dshhub.domain.plugin.ArchiveLimits;
 import com.iflytek.dshhub.domain.plugin.NpmPackageMetadata;
 import com.iflytek.dshhub.domain.plugin.NpmRegistryPort;
@@ -31,6 +33,7 @@ import com.iflytek.dshhub.domain.plugin.PluginSubmissionPayload;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionRepository;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionStatus;
+import com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig;
 import com.iflytek.dshhub.domain.plugin.PluginVersion;
 import com.iflytek.dshhub.domain.plugin.PluginVersionRepository;
 import com.iflytek.dshhub.domain.plugin.PluginVisibility;
@@ -113,12 +116,16 @@ class PluginNpmFrozenVersionRegressionTest {
         NamespaceRepository namespaces = Mockito.mock(NamespaceRepository.class);
         Namespace namespace = Mockito.mock(Namespace.class);
         when(namespace.getId()).thenReturn(NAMESPACE_ID);
+        // T04：受理第一段会判提交能力，个人空间 + ACTIVE 才放行（团队空间还要看开关）。
+        when(namespace.getType()).thenReturn(NamespaceType.GLOBAL);
+        when(namespace.getStatus()).thenReturn(NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-alpha")).thenReturn(Optional.of(namespace));
 
         submissionService = new PluginSubmissionService(submissions, plugins, versions, namespaces,
                 npmRegistry, new SafeZipExtractor(), new NpmTarballNormalizer(),
                 new PluginPackageInspector(), objectStorage, Mockito.mock(AuditLogService.class),
-                Mockito.mock(RequestIdAccessor.class), limits, clock);
+                Mockito.mock(RequestIdAccessor.class), limits,
+                new PluginSubmitCapabilityConfig(true, false), clock);
 
         materializer = new PluginPackageMaterializer(npmRegistry, objectStorage,
                 new TarGzPackageReader(), new PluginPackageInspector(), limits, "",

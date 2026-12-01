@@ -1,6 +1,7 @@
 package com.iflytek.dshhub.infra.plugin.archive;
 
 import com.iflytek.dshhub.domain.plugin.PluginApiException;
+import com.iflytek.dshhub.domain.plugin.PluginErrorGuidance;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +38,7 @@ public class NpmTarballNormalizer {
     public NormalizedTarball normalize(PackageArchive archive) {
         if (archive == null || archive.fileCount() == 0) {
             throw new PluginApiException("PLUGIN_ARCHIVE_UNSAFE", "plugin.error.archiveUnsafe",
-                    Map.of("reason", "EMPTY_ARCHIVE", "entryPath", ""));
+                    Map.of("reason", "EMPTY_ARCHIVE", "entryPath", "", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
         }
         List<PackageArchive.File> ordered = new ArrayList<>(archive.files());
         ordered.sort(Comparator.comparing(PackageArchive.File::path));

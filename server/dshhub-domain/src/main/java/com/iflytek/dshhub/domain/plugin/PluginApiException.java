@@ -30,7 +30,46 @@ public class PluginApiException extends LocalizedDomainException {
         }
         this.errorCode = errorCode;
         this.i18nKey = i18nKey;
-        this.details = details == null ? Map.of() : new LinkedHashMap<>(details);
+        this.details = normalizeDetails(errorCode, details);
+    }
+
+    /**
+     * 把 {@code details.guidance} 收敛到 {@link PluginErrorGuidance} 的 8 个取值上。
+     *
+     * <p>三条规则，都是为了不让服务端自己制造「前端不认识的动作值」：
+     * <ol>
+     *   <li>没给 → 按 §7.4.1 的逐码表补上（每个异常都必然带 guidance，前端不必猜）；</li>
+     *   <li>给了但不在 8 个取值里 → 立刻失败（拼写错误不允许上线）；</li>
+     *   <li>给了但与 §7.4.1 逐码表不一致 → 立刻失败（同一码在两张表里说法不同，
+     *       说明有人在按上下文随意改动作，这本身就是契约漂移）。</li>
+     * </ol>
+     *
+     * <p>返回的 map 保持插入顺序，{@code guidance} 永远落在最后一位（与前端读取习惯一致）。
+     */
+    private static Map<String, Object> normalizeDetails(String errorCode, Map<String, Object> details) {
+        Map<String, Object> normalized = new LinkedHashMap<>();
+        if (details != null) {
+            details.forEach((key, value) -> {
+                if (!PluginErrorGuidance.DETAILS_KEY.equals(key)) {
+                    normalized.put(key, value);
+                }
+            });
+        }
+        String canonical = PluginErrorGuidance.codeForErrorCode(errorCode);
+        Object supplied = details == null ? null : details.get(PluginErrorGuidance.DETAILS_KEY);
+        if (supplied != null) {
+            String raw = String.valueOf(supplied);
+            if (!PluginErrorGuidance.isKnownCode(raw)) {
+                throw new IllegalArgumentException(
+                        "details.guidance is not one of " + PluginErrorGuidance.allowedCodes() + ": " + raw);
+            }
+            if (!raw.equals(canonical)) {
+                throw new IllegalArgumentException("details.guidance drifts from design §7.4.1 for " + errorCode
+                        + ": expected " + canonical + " but was " + raw);
+            }
+        }
+        normalized.put(PluginErrorGuidance.DETAILS_KEY, canonical);
+        return normalized;
     }
 
     public PluginApiException(String errorCode, String i18nKey) {

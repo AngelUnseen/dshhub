@@ -17,6 +17,7 @@ import com.iflytek.dshhub.domain.namespace.NamespaceRole;
 import com.iflytek.dshhub.domain.namespace.NamespaceService;
 import com.iflytek.dshhub.domain.namespace.NamespaceStatus;
 import com.iflytek.dshhub.domain.namespace.NamespaceType;
+import com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig;
 import com.iflytek.dshhub.domain.user.UserAccount;
 import com.iflytek.dshhub.domain.user.UserAccountRepository;
 import com.iflytek.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -44,7 +45,8 @@ class NamespacePortalCommandAppServiceTest {
             namespaceRepository,
             namespaceGovernanceService,
             namespaceMemberService,
-            userAccountRepository
+            userAccountRepository,
+            new PluginSubmitCapabilityConfig(true, false)
     );
 
     @Test

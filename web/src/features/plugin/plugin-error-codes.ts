@@ -103,7 +103,7 @@ const CODE_TO_I18N_KEY: Readonly<Record<PluginErrorCode, string>> = {
   PLUGIN_VALIDATION_VERSION_MISMATCH: 'plugin.error.packageNameMismatch',
   PLUGIN_VALIDATION_REPORT_DETAILS_REQUIRED: 'plugin.error.reportDetailsRequired',
   PLUGIN_VALIDATION_VISIBILITY_INVALID: 'plugin.error.visibilityInvalid',
-  PLUGIN_CONFLICT_VERSION_EXISTS: 'plugin.error.versionExists',
+  PLUGIN_CONFLICT_VERSION_EXISTS: 'plugin.error.versionExists.title',
   PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN: 'plugin.error.packageNameTaken',
   PLUGIN_CONFLICT_PACKAGE_NAME_RESERVED: 'plugin.error.packageNameReserved',
   PLUGIN_CONFLICT_PACKAGE_NAME_BLOCKED: 'plugin.error.packageNameBlocked',
@@ -233,4 +233,30 @@ export function resolvePluginError(errorCode: unknown): PluginErrorResolution {
 /** 判断协议值是否属于冻结的已知 errorCode。 */
 export function isKnownPluginErrorCode(errorCode: unknown): errorCode is PluginErrorCode {
   return typeof errorCode === 'string' && KNOWN_CODES.has(errorCode)
+}
+
+/**
+ * 「该版本已存在」的**双文案**（design §7.4.1 B 族 `PLUGIN_CONFLICT_VERSION_EXISTS`）。
+ *
+ * 两句提示由 `details.sourceType` 决定，**绝不由文案反推来源**：
+ * - `git`：该版本已存在，请先在仓库中升级版本号再提交；
+ * - `npm`：该版本已存在，请先在上游 npm 发布新版本后重新提交。
+ *
+ * 键布局按 design §10.5：`plugin.error.versionExists` 是一个**对象**
+ * `{ title, hint, npmHint }`。i18next 里一个节点不可能既是字符串又是对象，因此
+ * 错误码本身映射到 `.title`（稳定键，供列表/提示标题使用），两句提示各自一个子键。
+ */
+export const PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS = {
+  git: 'plugin.error.versionExists.hint',
+  npm: 'plugin.error.versionExists.npmHint',
+} as const
+
+export type PluginVersionExistsSourceType = keyof typeof PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS
+
+/** `details.sourceType → 提示文案键`；来源未知时回落到通用文案，不抛错。 */
+export function pluginVersionExistsHintKey(sourceType: unknown): string {
+  if (typeof sourceType === 'string' && sourceType in PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS) {
+    return PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS[sourceType as PluginVersionExistsSourceType]
+  }
+  return CODE_TO_I18N_KEY.PLUGIN_CONFLICT_VERSION_EXISTS
 }

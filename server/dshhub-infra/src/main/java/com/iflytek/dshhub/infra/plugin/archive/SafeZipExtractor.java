@@ -2,6 +2,7 @@ package com.iflytek.dshhub.infra.plugin.archive;
 
 import com.iflytek.dshhub.domain.plugin.ArchiveLimits;
 import com.iflytek.dshhub.domain.plugin.PluginApiException;
+import com.iflytek.dshhub.domain.plugin.PluginErrorGuidance;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -58,11 +59,11 @@ public class SafeZipExtractor {
             }
         } catch (IOException e) {
             throw new PluginApiException("PLUGIN_ARCHIVE_UNSAFE", "plugin.error.archiveUnsafe",
-                    Map.of("reason", "UNREADABLE", "entryPath", ""));
+                    Map.of("reason", "UNREADABLE", "entryPath", "", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
         }
         if (collected.isEmpty()) {
             throw new PluginApiException("PLUGIN_ARCHIVE_UNSAFE", "plugin.error.archiveUnsafe",
-                    Map.of("reason", "EMPTY_ARCHIVE", "entryPath", ""));
+                    Map.of("reason", "EMPTY_ARCHIVE", "entryPath", "", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
         }
         List<PackageArchive.File> files = new ArrayList<>(collected.values());
         return new PackageArchive(files);
@@ -146,17 +147,19 @@ public class SafeZipExtractor {
 
     private PluginApiException unsafe(String reason, String entryPath) {
         return new PluginApiException("PLUGIN_ARCHIVE_UNSAFE", "plugin.error.archiveUnsafe",
-                Map.of("reason", reason, "entryPath", entryPath == null ? "" : entryPath));
+                Map.of("reason", reason, "entryPath", entryPath == null ? "" : entryPath,
+                        PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
     }
 
     private PluginApiException tooLarge(long actual, long limit) {
         return new PluginApiException("PLUGIN_ARCHIVE_TOO_LARGE", "plugin.error.archiveTooLarge",
-                Map.of("actualBytes", actual, "limitBytes", limit));
+                Map.of("actualBytes", actual, "limitBytes", limit, PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
     }
 
     private PluginApiException limitExceeded(String limitName, long limitValue, long actualValue) {
         return new PluginApiException("PLUGIN_ARCHIVE_LIMIT_EXCEEDED",
                 "plugin.error.stagedArchiveLimitExceeded",
-                Map.of("limit", limitName, "limitValue", limitValue, "actualValue", actualValue));
+                Map.of("limit", limitName, "limitValue", limitValue, "actualValue", actualValue,
+                        PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
     }
 }

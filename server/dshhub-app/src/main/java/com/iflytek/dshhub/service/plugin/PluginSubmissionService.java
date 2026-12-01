@@ -5,11 +5,13 @@ import com.iflytek.dshhub.domain.audit.AuditLogService;
 import com.iflytek.dshhub.domain.namespace.Namespace;
 import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
 import com.iflytek.dshhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.namespace.NamespaceStatus;
 import com.iflytek.dshhub.domain.plugin.ArchiveLimits;
 import com.iflytek.dshhub.domain.plugin.NpmPackageMetadata;
 import com.iflytek.dshhub.domain.plugin.NpmRegistryPort;
 import com.iflytek.dshhub.domain.plugin.Plugin;
 import com.iflytek.dshhub.domain.plugin.PluginApiException;
+import com.iflytek.dshhub.domain.plugin.PluginErrorGuidance;
 import com.iflytek.dshhub.domain.plugin.PluginMarketContract;
 import com.iflytek.dshhub.domain.plugin.PluginPackageInspection;
 import com.iflytek.dshhub.domain.plugin.PluginPackageInspector;
@@ -21,10 +23,13 @@ import com.iflytek.dshhub.domain.plugin.PluginSubmissionFieldContract;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionPayload;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionRepository;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionSource;
+import com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig;
+import com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityRules;
 import com.iflytek.dshhub.domain.plugin.PluginVersionRepository;
 import com.iflytek.dshhub.domain.plugin.PluginVisibility;
 import com.iflytek.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.dshhub.domain.shared.exception.DomainForbiddenException;
+import com.iflytek.dshhub.dto.PluginSubmitCapabilitiesResponse;
 import com.iflytek.dshhub.infra.plugin.archive.NpmTarballNormalizer;
 import com.iflytek.dshhub.infra.plugin.archive.PackageArchive;
 import com.iflytek.dshhub.infra.plugin.archive.SafeZipExtractor;
@@ -35,6 +40,8 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,12 +54,13 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 提交受理的同步校验路径（design §4.1）。
  *
- * <p>这里只做毫秒级的事：身份/角色、可见范围必填、字段夹带、一次 {@code resolveLatest} 并冻结版本、
- * 包名与 {@code name@version} 占用、压缩包安全、唯一索引兜底、写审计、返回 202。
- * <b>不下载 tarball、不调用 scanner、不推送制品、不写索引</b>——那些全在 worker 里。
+ * <p>这里只做毫秒级的事：身份/角色、提交能力开关、可见范围必填、字段夹带、一次
+ * {@code resolveLatest} 并冻结版本、包名与 {@code name@version} 占用、压缩包安全、唯一索引兜底、
+ * 写审计、返回 202。<b>不下载 tarball、不调用 scanner、不推送制品、不写索引</b>——那些全在 worker 里。
  *
- * <p>三条不得违反的口径：
+ * <p>四条不得违反的口径：
  * <ol>
+ *   <li>提交能力与「入口置灰」共用 {@link PluginSubmitCapabilityRules} 同一判定（T04）；</li>
  *   <li>{@code visibility} 缺失或非法一律 400，<b>绝不兜底成 PUBLIC</b>；</li>
  *   <li>npm 只调 {@code resolveLatest}，用户路径永不读请求里的版本；</li>
  *   <li>红线之外的失败也必须是稳定 {@code errorCode}，不手写错误体。</li>
@@ -79,6 +87,7 @@ public class PluginSubmissionService {
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final ArchiveLimits archiveLimits;
+    private final PluginSubmitCapabilityConfig capabilityConfig;
     private final Clock clock;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -94,6 +103,7 @@ public class PluginSubmissionService {
                                    AuditLogService auditLogService,
                                    RequestIdAccessor requestIdAccessor,
                                    ArchiveLimits archiveLimits,
+                                   PluginSubmitCapabilityConfig capabilityConfig,
                                    Clock clock) {
         this.submissions = submissions;
         this.plugins = plugins;
@@ -107,6 +117,7 @@ public class PluginSubmissionService {
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
         this.archiveLimits = archiveLimits;
+        this.capabilityConfig = capabilityConfig;
         this.clock = clock;
     }
 
@@ -117,6 +128,8 @@ public class PluginSubmissionService {
                                            AuditRequestContext auditContext) {
         Namespace namespace = requireNamespace(command.namespaceSlug());
         requireMembership(namespace.getId(), namespaceRoles);
+        // 能力开关是同步校验的第一段：与 GET /submit-capabilities 用同一规则（T04）。
+        requireSubmitCapability(namespace);
         PluginVisibility visibility = requireVisibility(command.visibility());
         PluginSubmissionSource source = requireSource(command.sourceType());
 
@@ -125,6 +138,119 @@ public class PluginSubmissionService {
             case ZIP, FOLDER -> acceptUpload(command, namespace, visibility, source, actorId, auditContext);
             case GIT -> rejectGitSource(command);
         };
+    }
+
+    /**
+     * 提交入口可用性的唯一判定来源（design §7.2，tasks.md T04）。
+     *
+     * <p>只读三处：全局止血开关、团队空间开关、该用户可见空间的状态与类型（一个空间一行）。
+     * 顶层 {@code available} = 任一空间可用；顶层 {@code reasonCode} 在无可用空间时给出，
+     * 取值按 {@link PluginSubmitCapabilityRules} 的优先级取第一个失败原因（全局关优先）。
+     *
+     * @param namespaceRoles 当前用户在哪些空间里、什么角色；{@code null}/空表示没有空间
+     */
+    @Transactional(readOnly = true)
+    public PluginSubmitCapabilitiesResponse resolveCapability(Map<Long, NamespaceRole> namespaceRoles) {
+        List<Namespace> visible = new ArrayList<>();
+        if (namespaceRoles != null && !namespaceRoles.isEmpty()) {
+            visible.addAll(namespaces.findByIdIn(namespaceRoles.keySet().stream().toList()));
+        }
+        visible.sort(Comparator.comparing(Namespace::getSlug,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+
+        List<PluginSubmitCapabilitiesResponse.NamespaceCapability> capabilities = new ArrayList<>();
+        for (Namespace namespace : visible) {
+            if (namespace == null) {
+                continue;
+            }
+            PluginSubmitCapabilityRules.Capability capability = evaluateCapability(namespace);
+            capabilities.add(PluginSubmitCapabilitiesResponse.NamespaceCapability.of(
+                    namespace.getSlug(),
+                    PluginSubmitCapabilityRules.kindOf(namespace.getType()),
+                    capability));
+        }
+
+        boolean available = capabilities.stream()
+                .anyMatch(PluginSubmitCapabilitiesResponse.NamespaceCapability::available);
+        return new PluginSubmitCapabilitiesResponse(available, available ? null : topLevelReason(capabilities),
+                capabilities);
+    }
+
+    /**
+     * 顶层原因码：全局关优先，其次团队未开放，最后空间未开放。
+     * 一个空间都没有时按「空间未开放」处理（fail-closed，绝不返回「可用」）。
+     */
+    private String topLevelReason(List<PluginSubmitCapabilitiesResponse.NamespaceCapability> capabilities) {
+        if (!capabilityConfig.globalPublishEnabled()) {
+            return PluginSubmitCapabilityRules.REASON_PUBLISH_DISABLED;
+        }
+        boolean teamNotReady = capabilities.stream()
+                .anyMatch(capability -> PluginSubmitCapabilityRules.REASON_REVIEW_NOT_READY
+                        .equals(capability.reasonCode()));
+        if (teamNotReady) {
+            return PluginSubmitCapabilityRules.REASON_REVIEW_NOT_READY;
+        }
+        return PluginSubmitCapabilityRules.REASON_SPACE_NOT_ENABLED;
+    }
+
+    private PluginSubmitCapabilityRules.Capability evaluateCapability(Namespace namespace) {
+        return PluginSubmitCapabilityRules.evaluate(namespace.getType(), namespace.getStatus(),
+                capabilityConfig.globalPublishEnabled(), capabilityConfig.teamSpaceSubmitEnabled());
+    }
+
+    /**
+     * 绕过 UI 直连时的拒绝：判定与「入口置灰」完全同源，不可用时不可能过。
+     *
+     * <p>错误码归属（<b>不新增码</b>，design §7.4.1 只有两条 403 能力码）：
+     * <ul>
+     *   <li>{@code publishDisabled}（全局止血）→ {@code PLUGIN_AUTH_PUBLISH_DISABLED}（403）；</li>
+     *   <li>{@code reviewNotReady}（团队空间开关未开）→ {@code PLUGIN_AUTH_REVIEW_NOT_READY}（403）；</li>
+     *   <li>{@code spaceNotEnabled}（空间冻结/归档）→ 复用<b>既有</b>命名空间生命周期守卫
+     *       {@link #assertNamespaceWritable}，与技能发布链路
+     *       （{@code SkillPublishService#assertNamespaceWritable}）同一套消息码
+     *       （{@code error.namespace.frozen} / {@code error.namespace.archived}，400）。
+     *       这里不为「空间生命周期」再造插件错误码：平台对冻结/归档空间的写入拦截本来就是
+     *       400 + 命名空间语义，插件提交沿用同一条口径，前端据 400 渲染「空间不可写入」。</li>
+     * </ul>
+     */
+    private void requireSubmitCapability(Namespace namespace) {
+        PluginSubmitCapabilityRules.Capability capability = evaluateCapability(namespace);
+        if (capability.available()) {
+            return;
+        }
+        String reasonCode = capability.reasonCode();
+        if (PluginSubmitCapabilityRules.REASON_PUBLISH_DISABLED.equals(reasonCode)) {
+            throw new PluginApiException("PLUGIN_AUTH_PUBLISH_DISABLED",
+                    "plugin.error.uploadSourceDisabled",
+                    details(PluginErrorGuidance.CONTACT_ADMIN, "reasonCode", reasonCode));
+        }
+        if (PluginSubmitCapabilityRules.REASON_REVIEW_NOT_READY.equals(reasonCode)) {
+            throw new PluginApiException("PLUGIN_AUTH_REVIEW_NOT_READY",
+                    "plugin.error.uploadSourceDisabled",
+                    details(PluginErrorGuidance.NONE, "reasonCode", reasonCode));
+        }
+        assertNamespaceWritable(namespace, reasonCode);
+    }
+
+    /**
+     * 空间生命周期守卫：非 {@code ACTIVE} 的空间一律不可写入。
+     *
+     * <p>与 {@code SkillPublishService#assertNamespaceWritable}（domain 层技能发布路径）
+     * 逐字对齐：<b>同一个异常类型、同一组消息码</b>，不另起一套。
+     * 兜底分支（状态既不是 FROZEN 也不是 ARCHIVED，含 {@code null}）按能力不足拒绝，
+     * <b>绝不放行</b>——未知状态视为不可写才是 fail-closed。
+     */
+    private void assertNamespaceWritable(Namespace namespace, String reasonCode) {
+        NamespaceStatus status = namespace.getStatus();
+        if (status == NamespaceStatus.FROZEN) {
+            throw new DomainBadRequestException("error.namespace.frozen", namespace.getSlug());
+        }
+        if (status == NamespaceStatus.ARCHIVED) {
+            throw new DomainBadRequestException("error.namespace.archived", namespace.getSlug());
+        }
+        throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION",
+                "plugin.error.noPermission",
+                details(PluginErrorGuidance.NONE, "reasonCode", reasonCode));
     }
 
     private PluginSubmissionAccepted acceptNpm(PluginSubmissionCommand command, Namespace namespace,
@@ -138,7 +264,7 @@ public class PluginSubmissionService {
         String resolvedVersion = metadata.version();
         if (resolvedVersion == null || resolvedVersion.isBlank()) {
             throw new PluginApiException("PLUGIN_NPM_PRERELEASE_ONLY", "plugin.error.npmPrereleaseOnly",
-                    Map.of("packageName", packageName, "latestPrerelease", ""));
+                    details(PluginErrorGuidance.NONE, "packageName", packageName, "latestPrerelease", ""));
         }
         Map<String, Object> payload = PluginSubmissionPayload.npm(
                 packageName, resolvedVersion, frozenAt, visibility);
@@ -155,14 +281,16 @@ public class PluginSubmissionService {
         requireUploadPayload(command);
         if (command.uploadedSize() > MAX_UPLOAD_BYTES) {
             throw new PluginApiException("PLUGIN_ARCHIVE_TOO_LARGE", "plugin.error.archiveTooLarge",
-                    Map.of("actualBytes", command.uploadedSize(), "limitBytes", MAX_UPLOAD_BYTES));
+                    details(PluginErrorGuidance.FIX_ARCHIVE,
+                            "actualBytes", command.uploadedSize(), "limitBytes", MAX_UPLOAD_BYTES));
         }
         PackageArchive archive = zipExtractor.extract(
                 new ByteArrayInputStream(command.uploadedBytes()),
                 archiveLimits, command.uploadedSize());
         PackageArchive.File packageJson = archive.findRootFile("package.json")
                 .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                        "plugin.error.invalidPackage", Map.of("sourceType", source.dbValue())));
+                        "plugin.error.invalidPackage",
+                        details(PluginErrorGuidance.FIX_PACKAGE_JSON, "sourceType", source.dbValue())));
         PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
         NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer.normalize(archive);
 
@@ -192,13 +320,14 @@ public class PluginSubmissionService {
         Long pluginId = checkPackageNameAvailability(packageName, namespace.getId());
         if (pluginId != null) {
             versions.findByPluginIdAndVersion(pluginId, version).ifPresent(existing -> {
-                throw versionExists(packageName, version, source);
+                throw versionExists(packageName, version, source, existing.getStatus().name());
             });
         }
         submissions.findActiveByPackageNameAndVersion(packageName, version).ifPresent(inFlight -> {
             throw new PluginApiException("PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT",
                     "plugin.error.submissionInFlight",
-                    Map.of("packageName", packageName, "version", version,
+                    details(PluginErrorGuidance.NONE,
+                            "packageName", packageName, "version", version,
                             "submissionId", inFlight.getId(),
                             "status", inFlight.getStatus().name()));
         });
@@ -210,7 +339,8 @@ public class PluginSubmissionService {
             // 部分唯一索引 uq_plugin_submission_active 兜住并发同包同版本。
             throw new PluginApiException("PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT",
                     "plugin.error.submissionInFlight",
-                    Map.of("packageName", packageName, "version", version, "submissionId", 0L,
+                    details(PluginErrorGuidance.NONE,
+                            "packageName", packageName, "version", version, "submissionId", 0L,
                             "status", "RECEIVED"));
         }
         recordCreated(saved, auditContext);
@@ -230,27 +360,38 @@ public class PluginSubmissionService {
         Plugin plugin = existing.get();
         if (plugin.getStatus() == PluginStatus.BLOCKED) {
             throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_BLOCKED",
-                    "plugin.error.packageNameBlocked", Map.of("packageName", packageName));
+                    "plugin.error.packageNameBlocked",
+                    details(PluginErrorGuidance.CONTACT_ADMIN, "packageName", packageName));
         }
         if (plugin.getStatus() == PluginStatus.REMOVED) {
             throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_RESERVED",
-                    "plugin.error.packageNameReserved", Map.of("packageName", packageName));
+                    "plugin.error.packageNameReserved",
+                    details(PluginErrorGuidance.CONTACT_ADMIN, "packageName", packageName));
         }
         if (!plugin.getNamespaceId().equals(namespaceId)) {
             throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN",
                     "plugin.error.packageNameTaken",
-                    Map.of("packageName", packageName, "ownerNamespace", plugin.getNamespaceId()));
+                    details(PluginErrorGuidance.CONTACT_OWNER, "packageName", packageName,
+                            "ownerNamespace", plugin.getNamespaceId()));
         }
         return plugin.getId();
     }
 
+    /**
+     * 同 {@code name@version} 已存在（409）。
+     *
+     * <p>{@code details} 必须带 {@code sourceType} 与 {@code existingStatus}：两句提示
+     * （git「请先在仓库中升级版本号再提交」/ npm「请先在上游 npm 发布新版本后重新提交」）
+     * 由 {@code details.sourceType} 决定，<b>绝不由文案反推来源</b>（design §7.4.1 B 族）。
+     */
     private PluginApiException versionExists(String packageName, String version,
-                                             PluginSubmissionSource source) {
+                                             PluginSubmissionSource source, String existingStatus) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("packageName", packageName);
         details.put("version", version);
         details.put("sourceType", source.dbValue());
-        details.put("guidance", "BUMP_VERSION");
+        details.put("existingStatus", existingStatus);
+        details.put(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.BUMP_VERSION.code());
         return new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", details);
     }
 
@@ -285,7 +426,7 @@ public class PluginSubmissionService {
         details.put("field", "visibility");
         details.put("allowedValues", List.of(PluginVisibility.PUBLIC.name(),
                 PluginVisibility.NAMESPACE_ONLY.name(), PluginVisibility.PRIVATE.name()));
-        details.put("guidance", "NONE");
+        details.put(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code());
         return new PluginApiException("PLUGIN_VALIDATION_VISIBILITY_INVALID",
                 "plugin.error.visibilityInvalid", details);
     }
@@ -308,7 +449,9 @@ public class PluginSubmissionService {
         String trimmed = packageName.trim();
         if (!trimmed.matches("^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$")) {
             throw new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
-                    "plugin.error.invalidPackage", Map.of("field", "name", "reason", "not an npm name"));
+                    "plugin.error.invalidPackage",
+                    details(PluginErrorGuidance.FIX_PACKAGE_JSON,
+                            "field", "name", "reason", "not an npm name"));
         }
         return trimmed;
     }
@@ -324,7 +467,8 @@ public class PluginSubmissionService {
         String i18nKey = "git".equals(source)
                 ? "plugin.error.gitFieldNotSupported"
                 : "plugin.error.versionFieldNotSupported";
-        throw new PluginApiException(errorCode, i18nKey, Map.of("forbiddenFields", forbidden));
+        throw new PluginApiException(errorCode, i18nKey,
+                details(PluginErrorGuidance.NONE, "forbiddenFields", forbidden));
     }
 
     /**
@@ -334,7 +478,8 @@ public class PluginSubmissionService {
     private PluginSubmissionAccepted rejectGitSource(PluginSubmissionCommand command) {
         rejectUnsupportedFields("git", command.rawPayload());
         throw new PluginApiException("PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED",
-                "plugin.error.uploadSourceDisabled", Map.of("reasonCode", "gitSourceNotReady"));
+                "plugin.error.uploadSourceDisabled",
+                details(PluginErrorGuidance.CONTACT_ADMIN, "reasonCode", "gitSourceNotReady"));
     }
 
     private void requireUploadPayload(PluginSubmissionCommand command) {
@@ -385,5 +530,29 @@ public class PluginSubmissionService {
     /** 供 T04 复用的包名派生规则入口（slug 唯一来源）。 */
     public static String slugFor(String packageName) {
         return PluginSlugRules.fromPackageName(packageName);
+    }
+
+    /**
+     * 组 {@code details}：先放关键字段，最后统一放 {@code guidance}。
+     *
+     * <p>design §7.4.1 的每条错误都必带 {@code guidance}（可自修动作枚举 / {@code NONE}），
+     * 前端据它决定渲染哪个按钮，而不是读文案。缺了它前端只能猜，因此这里用统一入口把它补齐。
+     *
+     * <p>参数是 {@link PluginErrorGuidance} 而不是 {@code String}：8 个取值只有一处定义，
+     * 抛点写错编译不过，不会出现「服务端下发前端不认识的动作值」。
+     *
+     * @param guidance §7.4.1 的可自修动作枚举
+     * @param pairs    交替的 key/value，长度必须为偶数
+     */
+    private static Map<String, Object> details(PluginErrorGuidance guidance, Object... pairs) {
+        if (pairs.length % 2 != 0) {
+            throw new IllegalArgumentException("details pairs must be key/value tuples");
+        }
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int index = 0; index < pairs.length; index += 2) {
+            map.put(String.valueOf(pairs[index]), pairs[index + 1]);
+        }
+        map.put(PluginErrorGuidance.DETAILS_KEY, guidance.code());
+        return map;
     }
 }

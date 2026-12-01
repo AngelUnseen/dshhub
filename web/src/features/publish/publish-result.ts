@@ -13,7 +13,8 @@ export type PublishSubmissionState =
 export function classifyPublishFailure(error: unknown, version?: string): PublishSubmissionState | null {
   if (!(error instanceof ApiError)) return { kind: 'unknown' }
   const message = error.serverMessage || error.message
-  if (isVersionExistsMessage(message) || isVersionExistsMessage(error.serverMessageKey)) return { kind: 'version-conflict', version }
+  // 只认稳定消息码：文案换语言、换措辞都不影响「版本已存在」这一分支（S22）。
+  if (isVersionExistsMessage(error.serverMessageKey)) return { kind: 'version-conflict', version }
   if (isPrecheckConfirmationMessage(message)) return null
   if (error.status === 0 || error.status === 408 || error.status >= 500 || (error.status >= 200 && error.status < 300)) {
     return { kind: 'unknown' }
