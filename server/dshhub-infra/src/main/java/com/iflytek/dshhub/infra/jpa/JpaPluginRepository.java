@@ -1,0 +1,37 @@
+package com.iflytek.dshhub.infra.jpa;
+
+import com.iflytek.dshhub.domain.plugin.Plugin;
+import com.iflytek.dshhub.domain.plugin.PluginRepository;
+import jakarta.persistence.LockModeType;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+/**
+ * {@code plugin} 聚合的 JPA 适配器。
+ *
+ * <p>{@link #findActiveByPackageName} 必须带 {@code name_released_at IS NULL}：释放后的墓碑行
+ * 不再占位，否则"释放包名"在读路径上等于没生效。
+ */
+@Repository
+public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, PluginRepository {
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Plugin p where p.id = :id")
+    Optional<Plugin> findLockedById(@Param("id") Long id);
+
+    @Override
+    @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug "
+            + "and p.nameReleasedAt is null")
+    List<Plugin> findByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
+                                         @Param("slug") String slug);
+
+    @Override
+    @Query("select p from Plugin p where p.packageName = :packageName and p.nameReleasedAt is null")
+    Optional<Plugin> findActiveByPackageName(@Param("packageName") String packageName);
+}

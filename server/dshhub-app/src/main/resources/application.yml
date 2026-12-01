@@ -169,6 +169,9 @@ dshhub:
       batch-size: ${DSHHUB_PLUGIN_SUBMISSION_BATCH_SIZE:20}
       lease: ${DSHHUB_PLUGIN_SUBMISSION_LEASE:PT5M}
       max-attempts: ${DSHHUB_PLUGIN_SUBMISSION_MAX_ATTEMPTS:5}
+      # 插件提交 worker 独占调度线程（bean: pluginSubmissionTaskScheduler），不与技能扫描派发
+      # 共用的默认单线程池。worker 自身串行，因此默认 1 即可。
+      scheduler-pool-size: ${DSHHUB_PLUGIN_SUBMISSION_SCHEDULER_POOL_SIZE:1}
     file:
       browse-enabled: ${DSHHUB_PLUGIN_FILE_BROWSE_ENABLED:true}
       max-entries: ${DSHHUB_PLUGIN_FILE_MAX_ENTRIES:2000}
@@ -193,6 +196,11 @@ dshhub:
     scan:
       timeout: ${DSHHUB_PLUGIN_SCAN_TIMEOUT:PT120S}
       queue-timeout: ${DSHHUB_PLUGIN_SCAN_QUEUE_TIMEOUT:PT30S}
+      # Scanner-relative path of the plugin trust-check gate (design §9.1).
+      path: ${DSHHUB_PLUGIN_SCAN_PATH:/scan-plugin-upload}
+    staging:
+      # Optional override for the local scratch root used while materialising packages.
+      work-root: ${DSHHUB_PLUGIN_STAGING_WORK_ROOT:}
     stats:
       dedup-secret: ${DSHHUB_PLUGIN_STATS_DEDUP_SECRET:}
   notification:

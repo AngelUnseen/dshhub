@@ -1,4 +1,10 @@
-"""Runtime safeguards around the upstream Cisco Skill Scanner ASGI application."""
+"""Runtime safeguards around the upstream Cisco Skill Scanner ASGI application.
+
+Besides the skill-scanner concurrency gate this module serves the plugin-market
+gate ``POST /scan-plugin-upload``. The two scan families share the container,
+the hard-timeout framework and the redaction helpers, but never a semaphore, a
+report schema or a verdict vocabulary (PRD §7.5).
+"""
 
 import asyncio
 import inspect
@@ -57,6 +63,20 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from skill_scanner.api.api import app
 from skill_scanner.cli import cli as _upstream_cli
+
+
+# The plugin scan job lives in a sibling module so it stays importable without
+# FastAPI or the Node toolchain. ``importlib`` loads this file by path in the
+# test-suite, therefore ``scanner/`` is not guaranteed to be on ``sys.path``.
+_SCANNER_DIRECTORY = Path(__file__).resolve().parent
+if str(_SCANNER_DIRECTORY) not in sys.path:
+    sys.path.insert(0, str(_SCANNER_DIRECTORY))
+
+from dshhub_plugin_scan import (  # noqa: E402  (path setup must run first)
+    PluginScanConfig,
+    PluginScanError,
+    PluginScanGate,
+)
 
 
 _upstream_router = import_module("skill_scanner.api.router")
@@ -193,6 +213,71 @@ async def _await_scan_until(scan_task: asyncio.Task, deadline: float, request_pa
 
 
 _install_scan_response_redaction()
+
+
+_PLUGIN_SCAN_PATH = "/scan-plugin-upload"
+_plugin_scan_gate = PluginScanGate(PluginScanConfig.from_environment())
+
+
+def _plugin_scan_text(value) -> str:
+    """Normalise one multipart text field returned by ``request.form()``."""
+    if isinstance(value, str):
+        return value.strip()
+    return ""
+
+
+async def _plugin_scan_upload_bytes(value) -> bytes:
+    """Read the uploaded ``package`` part, accepting both bytes and async uploads."""
+    if isinstance(value, (bytes, bytearray)):
+        return bytes(value)
+    read = getattr(value, "read", None)
+    if not callable(read):
+        return b""
+    payload = read()
+    if inspect.isawaitable(payload):
+        payload = await payload
+    return payload or b""
+
+
+async def scan_plugin_upload(request: Request):
+    """Scan one normalised npm tarball with the pinned ``dsh-trust-check`` CLI.
+
+    Contract per design §9.1: a successful report is returned verbatim (after
+    redaction and ``dir`` rewriting) so the backend owns the four-verdict decision;
+    failures answer ``{"error": "<code>", "detail": "<redacted>"}`` only.
+    """
+    try:
+        form = await request.form()
+    except Exception:  # malformed multipart is a client error, not a crash
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "unpack_failed",
+                "detail": "multipart body could not be parsed",
+            },
+        )
+
+    try:
+        report = await _plugin_scan_gate.run(
+            package_bytes=await _plugin_scan_upload_bytes(form.get("package")),
+            name=_plugin_scan_text(form.get("name")),
+            version=_plugin_scan_text(form.get("version")),
+            spec=_plugin_scan_text(form.get("spec")),
+            redact=_redact_supported_tokens,
+        )
+    except PluginScanError as error:
+        _log.warning(
+            "Plugin scan rejected: code=%s detail=%s", error.code, error.detail
+        )
+        return JSONResponse(
+            status_code=error.status_code,
+            content=error.as_payload(),
+            headers=error.headers or None,
+        )
+    return report
+
+
+app.post(_PLUGIN_SCAN_PATH)(scan_plugin_upload)
 
 
 @app.middleware("http")

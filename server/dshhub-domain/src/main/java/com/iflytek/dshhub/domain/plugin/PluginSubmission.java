@@ -194,6 +194,18 @@ public class PluginSubmission {
         return errorCode;
     }
 
+    public String getErrorDetail() {
+        return errorDetail;
+    }
+
+    public PluginScanVerdict getVerdict() {
+        return verdict == null ? null : PluginScanVerdict.fromDbValue(verdict);
+    }
+
+    public Long getScanReportId() {
+        return scanReportId;
+    }
+
     public Instant getFinishedAt() {
         return finishedAt;
     }
@@ -241,19 +253,67 @@ public class PluginSubmission {
         this.status = PluginSubmissionStatus.MATERIALIZING.name();
     }
 
-    public void toScanning(Long reportId) {
+    /**
+     * 物化完成 → 扫描中。design §5.3 的迁移不携带报告 id（报告在扫描结束后才产生），
+     * 因此报告挂载走 {@link #attachScanReport(Long, PluginScanVerdict)}。
+     */
+    public void toScanning() {
         requireStatus(PluginSubmissionStatus.MATERIALIZING);
         this.status = PluginSubmissionStatus.SCANNING.name();
-        this.scanReportId = Objects.requireNonNull(reportId, "reportId must not be null");
     }
 
-    public void toPublishing() {
+    /** 报告落库后挂到提交上（红线与失败也有落点，放行与追溯才有对象可绑）。 */
+    public void attachScanReport(Long reportId, PluginScanVerdict verdict) {
+        this.scanReportId = Objects.requireNonNull(reportId, "reportId must not be null");
+        this.verdict = verdict == null ? null : verdict.dbValue();
+    }
+
+    /** 裁决通过且空间需审核：制品只在暂存区，私服上什么都没有。 */
+    public void toReviewPending(Long pluginId, Long versionId) {
         requireStatus(PluginSubmissionStatus.SCANNING);
+        this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
+        this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
+        this.status = PluginSubmissionStatus.REVIEW_PENDING.name();
+    }
+
+    /** 裁决通过且空间免审 + 上传型来源：进入代发队列。 */
+    public void toPublishing(Long pluginId, Long versionId) {
+        requireStatus(PluginSubmissionStatus.SCANNING);
+        this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
+        this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
         this.status = PluginSubmissionStatus.PUBLISHING.name();
+    }
+
+    /**
+     * 命中红线：报告落库、提交转 {@code SCAN_RED}，<b>不建版本、不产生制品、不标脏索引</b>。
+     * 该状态刻意不在活动唯一索引内，作者改包后可立即重提。
+     */
+    public void toScanRed(Long reportId, String errorCode) {
+        requireStatus(PluginSubmissionStatus.SCANNING);
+        requireNonBlank(errorCode, "errorCode");
+        this.scanReportId = Objects.requireNonNull(reportId, "reportId must not be null");
+        this.verdict = PluginScanVerdict.RED.dbValue();
+        this.errorCode = errorCode;
+        this.status = PluginSubmissionStatus.SCAN_RED.name();
+        clearLease();
     }
 
     public void toPublished(Long pluginId, Long versionId) {
         requireStatus(PluginSubmissionStatus.SCANNING, PluginSubmissionStatus.PUBLISHING);
+        this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
+        this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
+        this.status = PluginSubmissionStatus.LISTED.name();
+        this.finishedAt = Instant.now(Clock.systemUTC());
+        clearLease();
+    }
+
+    /**
+     * 幂等收敛：同 {@code name@version} 已经成功上架过一次（重复投递、唯一索引冲突），
+     * 本次提交直接指向那个插件与版本，不再造第二条版本行。
+     */
+    public void convergeToListed(Long pluginId, Long versionId) {
+        requireStatus(PluginSubmissionStatus.RECEIVED, PluginSubmissionStatus.MATERIALIZING,
+                PluginSubmissionStatus.SCANNING, PluginSubmissionStatus.PUBLISHING);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
         this.status = PluginSubmissionStatus.LISTED.name();
@@ -266,6 +326,28 @@ public class PluginSubmission {
         this.errorCode = code;
         this.errorDetail = detail;
         this.status = terminalStatusFor(code).name();
+        this.finishedAt = Instant.now(Clock.systemUTC());
+        clearLease();
+    }
+
+    /** 审核拒绝（终态）：制品从未离开暂存区，因此没有可撤的包。 */
+    public void toReviewRejected(String reasonCode) {
+        requireNonBlank(reasonCode, "reasonCode");
+        requireStatus(PluginSubmissionStatus.REVIEW_PENDING);
+        this.errorCode = reasonCode;
+        this.status = PluginSubmissionStatus.REVIEW_REJECTED.name();
+        this.finishedAt = Instant.now(Clock.systemUTC());
+        clearLease();
+    }
+
+    /** 作者撤回 / 红线超期归档：非终态才允许，释放 lease，保留报告。 */
+    public void toCanceled(String reasonCode) {
+        requireNonBlank(reasonCode, "reasonCode");
+        if (getStatus().isTerminal()) {
+            throw new DomainConflictException("PLUGIN_SUBMISSION_STATUS_CONFLICT", getStatus());
+        }
+        this.errorCode = reasonCode;
+        this.status = PluginSubmissionStatus.CANCELED.name();
         this.finishedAt = Instant.now(Clock.systemUTC());
         clearLease();
     }
@@ -299,11 +381,15 @@ public class PluginSubmission {
         throw new DomainConflictException("PLUGIN_SUBMISSION_STATUS_CONFLICT", current);
     }
 
+    /**
+     * 终态错误码 → 终态状态。design §5.3 的迁移表把"报告不可解析 / schemaVersion 未知"
+     * 明确落到 {@code SCAN_FAILED}（而不是 {@code VALIDATION_FAILED}：后者表示"包信息与声明不一致"），
+     * 因此 {@code PLUGIN_SCAN_INVALID_REPORT} 映射为 {@code SCAN_FAILED}。
+     */
     private static PluginSubmissionStatus terminalStatusFor(String code) {
         return switch (code) {
             case "PLUGIN_SCAN_RED_LINE" -> PluginSubmissionStatus.SCAN_RED;
-            case "PLUGIN_SCAN_FAILED" -> PluginSubmissionStatus.SCAN_FAILED;
-            case "PLUGIN_SCAN_INVALID_REPORT" -> PluginSubmissionStatus.VALIDATION_FAILED;
+            case "PLUGIN_SCAN_FAILED", "PLUGIN_SCAN_INVALID_REPORT" -> PluginSubmissionStatus.SCAN_FAILED;
             case "PLUGIN_NPM_REGISTRY_PUBLISH_FAILED" -> PluginSubmissionStatus.PUBLISH_FAILED;
             default -> PluginSubmissionStatus.VALIDATION_FAILED;
         };

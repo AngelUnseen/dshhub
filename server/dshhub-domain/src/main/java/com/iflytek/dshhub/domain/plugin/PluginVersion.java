@@ -348,6 +348,21 @@ public class PluginVersion {
         this.nextAttemptAt = Instant.now(Clock.systemUTC());
     }
 
+    /**
+     * 代发不可重试/重试耗尽的终态落点（design §5.2）：
+     * 需审核空间停在 {@code APPROVED}（"已通过、待上架"），免审空间退回 {@code SCAN_PASSED}。
+     * 两者都保留 {@code next_attempt_at}，因为 {@code ck_plugin_version_publish_retry_coherence}
+     * 只允许这两个状态携带重试线索。
+     */
+    public void markPublishFailedTerminal(String error, boolean requiresReview) {
+        requireNonBlank(error, "error");
+        requireStatus(PluginVersionStatus.PUBLISHING);
+        this.publishAttempt += 1;
+        this.publishError = error;
+        this.status = requiresReview ? PluginVersionStatus.APPROVED : PluginVersionStatus.SCAN_PASSED;
+        this.nextAttemptAt = Instant.now(Clock.systemUTC());
+    }
+
     public void reject(String reasonCode) {
         requireNonBlank(reasonCode, "reasonCode");
         requireStatus(PluginVersionStatus.REVIEW_PENDING);
@@ -369,6 +384,17 @@ public class PluginVersion {
     public void attachScanReport(Long reportId, PluginScanVerdict verdict) {
         this.scanReportId = Objects.requireNonNull(reportId, "reportId must not be null");
         this.scanVerdict = verdict == null ? null : verdict.dbValue();
+    }
+
+    /**
+     * 标记"该版本的红线裁决已被有效放行"（冗余派生列，真源是 {@code plugin_scan_waiver}）。
+     * 只有 red 可能为真——{@code ck_plugin_version_waived} 会拒绝其他组合。
+     */
+    public void markWaivedRed() {
+        if (getScanVerdict() != PluginScanVerdict.RED) {
+            throw new IllegalStateException("only a red verdict can be waived");
+        }
+        this.scanWaived = true;
     }
 
         /** 只检查版本自身；索引生成还必须同时检查父插件状态（LISTED）。 */

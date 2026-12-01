@@ -24,6 +24,7 @@ class _FakeApp:
     def __init__(self):
         self.router = _FakeRouter()
         self.routes = [object()]
+        self.posted_routes = []
         github_canary = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
         openai_canary = "sk-proj-" + "Z9y8X7w6V5u4T3s2R1q0" * 3
         aws_canary = "AKIA1234567890ABCDEF"
@@ -59,6 +60,14 @@ class _FakeApp:
 
     def middleware(self, _kind):
         return lambda function: function
+
+    def post(self, path):
+        """Mirror ``FastAPI.post`` so plugin-scan routes register like production."""
+        def register(endpoint):
+            self.posted_routes.append(types.SimpleNamespace(path=path, methods={"POST"},
+                                                            endpoint=endpoint))
+            return endpoint
+        return register
 
 
 class _FakeResponse:
@@ -322,6 +331,40 @@ class DSHHubScannerAppTest(unittest.IsolatedAsyncioTestCase):
         redacted = self.module._redact_supported_tokens(value)
 
         self.assertEqual("before\napi_key=<redacted>\tafter", redacted)
+
+    async def test_import_creates_the_plugin_scan_route(self):
+        routes = {route.path: route for route in self.module.app.posted_routes}
+
+        self.assertIn("/scan-plugin-upload", routes)
+        self.assertIsNotNone(self.module._plugin_scan_gate)
+
+    async def test_plugin_scan_route_is_outside_the_skill_concurrency_gate(self):
+        request = types.SimpleNamespace(method="POST",
+                                        url=types.SimpleNamespace(path="/scan-plugin-upload"))
+        called = []
+
+        async def call_next(_request):
+            called.append(True)
+            return "passed"
+
+        self.module._active_scans = self.module._MAX_CONCURRENT_SCANS
+        response = await self.module.limit_concurrent_scans(request, call_next)
+
+        self.assertEqual("passed", response)
+        self.assertEqual([True], called)
+
+    async def test_plugin_scan_route_maps_scan_errors_to_the_contract(self):
+        class _Request:
+            method = "POST"
+            url = types.SimpleNamespace(path="/scan-plugin-upload")
+
+            async def form(self):
+                return {}
+
+        response = await self.module.scan_plugin_upload(_Request())
+
+        self.assertEqual(400, response.status_code)
+        self.assertEqual("unpack_failed", response.content["error"])
 
     async def test_startup_does_not_register_global_temp_directory_cleanup(self):
         self.assertEqual([], self.module.app.router.handlers)

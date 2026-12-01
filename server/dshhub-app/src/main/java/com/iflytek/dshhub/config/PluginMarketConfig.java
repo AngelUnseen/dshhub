@@ -1,0 +1,204 @@
+package com.iflytek.dshhub.config;
+
+import com.iflytek.dshhub.domain.plugin.ArchiveLimits;
+import com.iflytek.dshhub.domain.plugin.PluginIndexStateRepository;
+import com.iflytek.dshhub.domain.plugin.PluginPackageInspector;
+import com.iflytek.dshhub.domain.plugin.PluginScanDecision;
+import com.iflytek.dshhub.domain.plugin.PluginScanReportRepository;
+import com.iflytek.dshhub.domain.plugin.PluginScanWaiverRepository;
+import com.iflytek.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
+import com.iflytek.dshhub.domain.plugin.PluginTrustScanPort;
+import com.iflytek.dshhub.infra.http.HttpClient;
+import com.iflytek.dshhub.infra.http.WebClientHttpClient;
+import com.iflytek.dshhub.infra.plugin.archive.NpmTarballNormalizer;
+import com.iflytek.dshhub.infra.plugin.archive.SafeZipExtractor;
+import com.iflytek.dshhub.infra.plugin.archive.TarGzPackageReader;
+import com.iflytek.dshhub.infra.plugin.npm.NpmRegistryHttpAdapter;
+import com.iflytek.dshhub.infra.plugin.scan.PluginTrustScanClient;
+import com.iflytek.dshhub.storage.ObjectStorageService;
+import java.nio.file.Path;
+import java.time.Duration;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.client.ExchangeStrategies;
+import org.springframework.web.reactive.function.client.WebClient;
+
+/**
+ * 插件市场 T03 的 Bean 装配：domain 纯规则 + infra 适配器 + 两个专用 HTTP 客户端。
+ *
+ * <p>两个客户端刻意分开（不复用技能扫描的连接池）：
+ * <ul>
+ *   <li>{@code pluginScanHttpClient}：读超时 130s——扫描器内部预算 120s，外层必须比它长一点才能
+ *       收到 {@code 504 scan_timeout} 而不是自己先断开；</li>
+ *   <li>{@code pluginNpmHttpClient}：读超时短（元数据 GET 是毫秒级操作），避免同步受理被拖慢。</li>
+ * </ul>
+ */
+@Configuration
+public class PluginMarketConfig {
+
+    @Bean
+    public PluginScanDecision pluginScanDecision() {
+        return new PluginScanDecision();
+    }
+
+    @Bean
+    public PluginPackageInspector pluginPackageInspector() {
+        return new PluginPackageInspector();
+    }
+
+    @Bean
+    public SafeZipExtractor safeZipExtractor() {
+        return new SafeZipExtractor();
+    }
+
+    @Bean
+    public NpmTarballNormalizer npmTarballNormalizer() {
+        return new NpmTarballNormalizer();
+    }
+
+    @Bean
+    public TarGzPackageReader tarGzPackageReader() {
+        return new TarGzPackageReader();
+    }
+
+    /** 读取暂存包/上传包共享的资源上限（design §7.6.2）。 */
+    @Bean
+    public ArchiveLimits pluginArchiveLimits(
+            @Value("${dshhub.plugin.file.max-entries:2000}") int maxEntries,
+            @Value("${dshhub.plugin.file.max-uncompressed-bytes:209715200}") long maxUncompressedBytes,
+            @Value("${dshhub.plugin.file.max-entry-bytes:8388608}") long maxEntryBytes,
+            @Value("${dshhub.plugin.file.max-text-bytes:524288}") long maxTextBytes,
+            @Value("${dshhub.plugin.file.max-ratio:10}") int maxRatio) {
+        return new ArchiveLimits(maxEntries, maxUncompressedBytes, maxEntryBytes, maxTextBytes,
+                maxRatio, maxEntryBytes);
+    }
+
+    @Bean
+    public PluginSubmissionRetryPolicy pluginSubmissionRetryPolicy(
+            @Value("${dshhub.plugin.submission.max-attempts:5}") int maxAttempts) {
+        return new PluginSubmissionRetryPolicy(maxAttempts);
+    }
+
+    @Bean
+    public HttpClient pluginScanHttpClient(WebClient.Builder webClientBuilder,
+                                           @Value("${dshhub.plugin.scan.connect-timeout-ms:5000}") int connectTimeoutMs,
+                                           @Value("${dshhub.plugin.scan.reader-timeout-ms:130000}") int readTimeoutMs) {
+        reactor.netty.http.client.HttpClient reactorClient = reactor.netty.http.client.HttpClient.create()
+                .followRedirect(false)
+                .responseTimeout(Duration.ofMillis(readTimeoutMs))
+                .option(io.netty.channel.ChannelOption.CONNECT_TIMEOUT_MILLIS, connectTimeoutMs);
+        ExchangeStrategies strategies = ExchangeStrategies.builder()
+                .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(32 * 1024 * 1024))
+                .build();
+        WebClient webClient = webClientBuilder.clone()
+                .clientConnector(new ReactorClientHttpConnector(reactorClient))
+                .exchangeStrategies(strategies)
+                .build();
+        return new WebClientHttpClient(webClient);
+    }
+
+    @Bean
+    public HttpClient pluginNpmHttpClient(WebClient.Builder webClientBuilder,
+                                          @Value("${dshhub.plugin.npm.connect-timeout-ms:3000}") int connectTimeoutMs,
+                                          @Value("${dshhub.plugin.npm.read-timeout-ms:15000}") int readTimeoutMs) {
+        reactor.netty.http.client.HttpClient reactorClient = reactor.netty.http.client.HttpClient.create()
+                .followRedirect(false)
+                .responseTimeout(Duration.ofMillis(readTimeoutMs))
+                .option(io.netty.channel.ChannelOption.CONNECT_TIMEOUT_MILLIS, connectTimeoutMs);
+        WebClient webClient = webClientBuilder.clone()
+                .clientConnector(new ReactorClientHttpConnector(reactorClient))
+                .build();
+        return new WebClientHttpClient(webClient);
+    }
+
+    @Bean
+    public PluginTrustScanPort pluginTrustScanPort(
+            @Qualifier("pluginScanHttpClient") HttpClient pluginScanHttpClient,
+            @Value("${dshhub.security.scanner.base-url:http://localhost:8000}") String scannerBaseUrl,
+            @Value("${dshhub.plugin.scan.path:/scan-plugin-upload}") String scanPath) {
+        return new PluginTrustScanClient(pluginScanHttpClient, scannerBaseUrl, scanPath);
+    }
+
+    @Bean
+    public NpmRegistryHttpAdapter npmRegistryPort(
+            @Qualifier("pluginNpmHttpClient") HttpClient pluginNpmHttpClient,
+            @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
+            @Value("${dshhub.plugin.npm.registry-token:}") String registryToken) {
+        // 不填默认值：registry 地址为空时所有调用 fail closed（design §14.2 Q1），
+        // 绝不静默降级到公网 npm 或本地假地址。
+        return new NpmRegistryHttpAdapter(pluginNpmHttpClient, registryUrl, registryToken);
+    }
+
+    @Bean
+    public com.iflytek.dshhub.infra.plugin.icon.ObjectStorageIconStore pluginIconStore(
+            ObjectStorageService objectStorage) {
+        return new com.iflytek.dshhub.infra.plugin.icon.ObjectStorageIconStore(objectStorage);
+    }
+
+    @Bean
+    public com.iflytek.dshhub.service.plugin.PluginPackageMaterializer pluginPackageMaterializer(
+            NpmRegistryHttpAdapter npmRegistryPort,
+            ObjectStorageService objectStorage,
+            TarGzPackageReader tarGzPackageReader,
+            PluginPackageInspector pluginPackageInspector,
+            ArchiveLimits pluginArchiveLimits,
+            @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
+            @Value("${dshhub.plugin.staging.work-root:}") String workRoot) {
+        Path root = workRoot == null || workRoot.isBlank()
+                ? Path.of(System.getProperty("java.io.tmpdir"), "dshhub-plugin-staging")
+                : Path.of(workRoot);
+        return new com.iflytek.dshhub.service.plugin.PluginPackageMaterializer(npmRegistryPort,
+                objectStorage, tarGzPackageReader, pluginPackageInspector, pluginArchiveLimits,
+                registryUrl, root);
+    }
+
+    /**
+     * 提交受理服务。Bean 显式声明是为了让依赖（归档、注册表、审计、存储）一眼可见，
+     * 而不是散落在字段注入里。
+     */
+    @Bean
+    public com.iflytek.dshhub.service.plugin.PluginSubmissionService pluginSubmissionService(
+            com.iflytek.dshhub.domain.plugin.PluginSubmissionRepository submissions,
+            com.iflytek.dshhub.domain.plugin.PluginRepository plugins,
+            com.iflytek.dshhub.domain.plugin.PluginVersionRepository versions,
+            com.iflytek.dshhub.domain.namespace.NamespaceRepository namespaces,
+            NpmRegistryHttpAdapter npmRegistryPort,
+            SafeZipExtractor safeZipExtractor,
+            NpmTarballNormalizer npmTarballNormalizer,
+            PluginPackageInspector pluginPackageInspector,
+            ObjectStorageService objectStorage,
+            com.iflytek.dshhub.domain.audit.AuditLogService auditLogService,
+            com.iflytek.dshhub.observability.RequestIdAccessor requestIdAccessor,
+            ArchiveLimits pluginArchiveLimits,
+            java.time.Clock clock) {
+        return new com.iflytek.dshhub.service.plugin.PluginSubmissionService(submissions, plugins,
+                versions, namespaces, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
+                pluginPackageInspector, objectStorage, auditLogService, requestIdAccessor,
+                pluginArchiveLimits, clock);
+    }
+
+    @Bean
+    public com.iflytek.dshhub.service.plugin.PluginSubmissionStateService pluginSubmissionStateService(
+            com.iflytek.dshhub.domain.plugin.PluginSubmissionRepository submissions,
+            com.iflytek.dshhub.domain.plugin.PluginRepository plugins,
+            com.iflytek.dshhub.domain.plugin.PluginVersionRepository versions,
+            PluginScanReportRepository reports,
+            PluginScanWaiverRepository waivers,
+            PluginIndexStateRepository indexStates,
+            com.iflytek.dshhub.domain.namespace.NamespaceRepository namespaces,
+            com.iflytek.dshhub.domain.namespace.NamespaceMemberRepository namespaceMembers,
+            com.iflytek.dshhub.domain.plugin.PluginIconStorePort iconStore,
+            PluginScanDecision pluginScanDecision,
+            com.iflytek.dshhub.domain.audit.AuditLogService auditLogService,
+            com.iflytek.dshhub.observability.RequestIdAccessor requestIdAccessor,
+            PluginSubmissionRetryPolicy retryPolicy,
+            org.springframework.core.env.Environment environment,
+            java.time.Clock clock) {
+        return new com.iflytek.dshhub.service.plugin.PluginSubmissionStateService(submissions, plugins,
+                versions, reports, waivers, indexStates, namespaces, namespaceMembers, iconStore,
+                pluginScanDecision, auditLogService, requestIdAccessor, retryPolicy, environment, clock);
+    }
+}

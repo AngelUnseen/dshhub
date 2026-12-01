@@ -1,0 +1,104 @@
+package com.iflytek.dshhub.controller.portal;
+
+import com.iflytek.dshhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.dshhub.controller.BaseApiController;
+import com.iflytek.dshhub.domain.namespace.NamespaceRole;
+import com.iflytek.dshhub.domain.plugin.PluginApiException;
+import com.iflytek.dshhub.dto.ApiResponse;
+import com.iflytek.dshhub.dto.ApiResponseFactory;
+import com.iflytek.dshhub.dto.PluginSubmissionAcceptedResponse;
+import com.iflytek.dshhub.ratelimit.RateLimit;
+import com.iflytek.dshhub.service.AuditRequestContext;
+import com.iflytek.dshhub.service.plugin.PluginSubmissionAccepted;
+import com.iflytek.dshhub.service.plugin.PluginSubmissionCommand;
+import com.iflytek.dshhub.service.plugin.PluginSubmissionService;
+import jakarta.servlet.http.HttpServletRequest;
+import java.io.IOException;
+import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * 插件提交受理入口（design §4.1 / §7.2）。**本端点是唯一受理入口**。
+ *
+ * <p>控制器只做三件事：取可信身份与请求追踪 id、把 HTTP 载荷翻译成命令、返回 202。
+ * 所有校验与状态变化都在 app service 与 domain 里；控制器<b>不手写错误体</b>（design §7.4.1 硬规则 1），
+ * 一律抛结构化异常交给统一处理器。
+ */
+@RestController
+@RequestMapping("/api/v1/plugins")
+public class PluginSubmissionController extends BaseApiController {
+
+    private final PluginSubmissionService submissionService;
+    private final ApiResponseFactory responseFactory;
+
+    public PluginSubmissionController(PluginSubmissionService submissionService,
+                                      ApiResponseFactory responseFactory) {
+        super(responseFactory);
+        this.submissionService = submissionService;
+        this.responseFactory = responseFactory;
+    }
+
+    /** npm / git 来源（JSON）：只有包名或仓库地址一个输入。 */
+    @PostMapping(value = "/submissions", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
+    public ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> submitJson(
+            @RequestBody Map<String, Object> body,
+            @AuthenticationPrincipal PlatformPrincipal principal,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            HttpServletRequest request) {
+        String actorId = requireActor(principal);
+        PluginSubmissionCommand command = PluginSubmissionCommand.json(
+                text(body.get("namespace")),
+                text(body.get("visibility")),
+                text(body.get("sourceType")),
+                body);
+        return accepted(submissionService.accept(command, actorId, roles, AuditRequestContext.from(request)));
+    }
+
+    /** zip / folder 来源（multipart）：{@code visibility} 同样必带。 */
+    @PostMapping(value = "/submissions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
+    public ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> submitMultipart(
+            @RequestParam("namespace") String namespace,
+            @RequestParam(value = "visibility", required = false) String visibility,
+            @RequestParam("sourceType") String sourceType,
+            @RequestPart("package") MultipartFile packageFile,
+            @AuthenticationPrincipal PlatformPrincipal principal,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            HttpServletRequest request) throws IOException {
+        String actorId = requireActor(principal);
+        PluginSubmissionCommand command = PluginSubmissionCommand.multipart(namespace, visibility,
+                sourceType, packageFile.getOriginalFilename(), packageFile.getBytes());
+        return accepted(submissionService.accept(command, actorId, roles, AuditRequestContext.from(request)));
+    }
+
+    private ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> accepted(
+            PluginSubmissionAccepted result) {
+        PluginSubmissionAcceptedResponse payload = new PluginSubmissionAcceptedResponse(
+                result.submissionId(), result.status(), result.pollAfterMs());
+        return ResponseEntity.status(HttpStatus.ACCEPTED)
+                .body(responseFactory.ok("response.success.accepted", payload));
+    }
+
+    private String requireActor(PlatformPrincipal principal) {
+        if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
+            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated");
+        }
+        return principal.userId();
+    }
+
+    private String text(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+}
