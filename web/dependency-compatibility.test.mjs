@@ -36,10 +36,10 @@ it('persists and invalidates ESLint file caches after replacing flat-cache', asy
     const file = join(cwd, 'example.js')
     const options = { cwd, useEslintrc: false, cache: true, cacheStrategy: 'content', cacheLocation: join(cwd, '.eslintcache'), overrideConfig: { rules: { 'no-undef': 'error' } } }
     writeFileSync(file, 'var value = 1\n')
-    expect((await new ESLint(options).lintFiles(['*.js']))[0].errorCount).toBe(0)
-    expect((await new ESLint(options).lintFiles(['*.js']))[0].errorCount).toBe(0)
+    expect((await new ESLint(options).lintFiles([file]))[0].errorCount).toBe(0)
+    expect((await new ESLint(options).lintFiles([file]))[0].errorCount).toBe(0)
     writeFileSync(file, 'missingName()\n')
-    expect((await new ESLint(options).lintFiles(['*.js']))[0].messages[0].ruleId).toBe('no-undef')
+    expect((await new ESLint(options).lintFiles([file]))[0].messages[0].ruleId).toBe('no-undef')
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }

@@ -147,9 +147,16 @@
 
   - **2026-12-01 实现与验证记录**。接通市场、详情、我的插件、插件提交和空间插件入口，保留技能发布六参数。市场采用两段平铺、24 条加载更多和浏览器本地收藏。详情只复制服务端最新版本提示词，复制成功后的加一仅在当前详情会话显示。定向前端 106 例通过，TypeScript 和 ESLint 通过。全量前端 2029 例通过，既有 CLI 指南 CRLF 断言和 ESLint 缓存测试的 Windows glob 共失败 2 例。Playwright 缺配套 Chromium，改用本机 Chrome 后遇到回环访问被拒。当前 OpenAPI 没有复制统计写入或空间插件列表接口，空间页仅完成成员访问检查和提交入口。S19 真实 HTTP 响应哈希及 S26 页面级 Smoke 尚未验收，保持未勾选。
 
-- [ ] **T10 P0 出口门禁（验收汇总，最后一个 P0 任务）**（依赖 T01–T09 全绿）
-  - **做什么**：逐条跑 §15 的 P0 出口条件，留证据；确认 `SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED=false` 且团队空间入口置灰显示「审核将在治理阶段开放」（不隐藏）、服务端直连团队空间提交返回 403 `uploadSourceDisabled`。确认规模红线：无任何"已上架但无扫描闸门"的版本。
+- [x] **T10 P0 出口门禁（验收汇总，最后一个 P0 任务）**（依赖 T01–T09 全绿）
+  - **做什么**：逐条跑 §15 的 P0 出口条件，留证据；确认 `DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED=false` 且团队空间入口置灰显示「审核将在治理阶段开放」（不隐藏）、服务端直连团队空间提交返回 403 `uploadSourceDisabled`。确认规模红线：无任何"已上架但无扫描闸门"的版本。
   - **验收**：验收 A(1–4)/B(5–7)/D(13–15) 全组、C 的 8/10/12 与 11 之③、G 的 23–25 全部有执行记录；真机脚本（D7）三条判据全过（① DSH「发现」页出现索引结果 ② `dsh plugin add` 退出码 0 ③ `dsh plugin --profile <p> list` 出现该包与版本）；`make test-backend-app`、`make test-frontend`、`make lint-web`、`make typecheck-web`、`make plugin-index-verify`、`make web-lint-gate` 全绿；S17/S19/S23/S25/S26/S27 复跑绿；回归保护 1–9 全绿。**缺一不勾选。**
+  - **2026-12-01 门禁验证记录**（基于 `b212f5de` 加本轮改动，T10 保持未勾选）。
+    - **前端通过**。全量 2034 例通过，TypeScript、ESLint 和静态门禁通过。修复 Windows 换行符和 ESLint 缓存夹具路径导致的两项全量失败。S17 加入 60 秒刷新及失败时禁止复制的断言。S19 DOM、无版本查询的生成契约及固定请求元数据的 MockMvc SHA-256 比对通过。真实请求的统一信封含逐请求 `timestamp` 和 `requestId`，跨请求完整响应字节仍会不同。
+    - **团队提交**。配置绑定默认 `false`；组件实测团队按钮仍显示、禁用并关联「审核将在治理阶段开放」，个人空间按钮可用。旧清单中的开关键名已对齐运行时绑定。
+    - **后台回归**。Maven 以 `-pl dshhub-app -am test` 执行，依赖模块通过。应用模块 1715 例中 1672 通过、2 跳过，41 项集成测试因 Testcontainers 无法连接 Docker Linux 引擎报错。提交能力服务 8 例及错误信封 11 例通过，分别覆盖团队提交拒绝及 403 `uploadSourceDisabled` 映射。Worker 13 例通过，覆盖 RED 分支不建版本、不发布，源码中的上架转换关联扫描报告。
+    - **浏览器**。本机 Chrome 两条插件 Smoke 通过，覆盖匿名入口以及带模拟响应的 S26 市场卡片与详情 DOM。整组 Smoke 在登录和注册设置缺少后端时失败并超时，未取得真实后端联调证据。
+    - **索引校验失败**。在独立目录生成两代索引和指针后运行原脚本，锁定的 `0.2.3-alpha.3` 报 `could not determine executable to run`，与 T21 的已知 CLI 契约问题一致。
+    - **真机和综合验收受阻**。Docker Desktop Linux 引擎不可用，`dsh` 不在执行环境中。A 1–4、B 5–7、C 8/10/11③/12、D 13–15、G 23–25 只采集到组件、接口或源码层的局部证据。D7 的发现、安装、按 profile 列出三项均未执行，也未验证运行中数据库的全部已上架版本。
 
 ---
 

@@ -35,6 +35,48 @@ test.describe('Landing Navigation (Real API)', () => {
     await expect(page.getByRole('button', { name: 'Submit a plugin' })).toHaveCount(0)
   })
 
+  test('keeps scan fields off the public market and detail pages', async ({ page }) => {
+    const plugin = { namespace: 'team', slug: 'demo', packageName: 'dsh-demo', latestVersion: '2.0.0', promptCopyCount: 5 }
+    const hiddenFields = {
+      verdict: 'fixture-verdict',
+      capabilities: ['fixture-capability'],
+      redLineCodes: ['fixture-red-line'],
+      evidence: ['fixture-evidence'],
+      viewCount: 987654,
+    }
+    await page.route('**/api/v1/plugins?*', route => route.fulfill({
+      json: { code: 0, data: { items: [{ ...plugin, ...hiddenFields }], total: 1 } },
+    }))
+    await page.route('**/api/v1/plugins/team/demo', route => route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          ...plugin,
+          ...hiddenFields,
+          installPrompt: 'Install dsh-demo@2.0.0 from the document for 2.0.0',
+          versions: [{ version: '2.0.0', latest: true }, { version: '1.0.0', yanked: true }],
+        },
+      },
+    }))
+
+    await page.goto('/plugins')
+    const cardLink = page.getByRole('link', { name: 'dsh-demo' })
+    await expect(cardLink).toBeVisible()
+    const copyCount = page.getByText(/Prompt copies: 5/)
+    await expect(copyCount).toBeVisible()
+    const hidden = /fixture-(verdict|capability|red-line|evidence)|987654/
+    await expect(page.locator('main')).not.toContainText(hidden)
+    await expect(page.getByRole('button', { name: 'Copy install prompt' })).toHaveCount(0)
+    await cardLink.click()
+
+    await expect(page.getByRole('heading', { name: 'dsh-demo' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Copy install prompt' })).toHaveCount(1)
+    await expect(page.getByText('Current version 2.0.0')).toBeVisible()
+    await expect(page.locator('select,[role=listbox],input[type=radio],input[name=version]')).toHaveCount(0)
+    await expect(copyCount).toBeVisible()
+    await expect(page.locator('main')).not.toContainText(hidden)
+  })
+
   test('keeps the landing page within a 390px viewport', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await page.goto('/')

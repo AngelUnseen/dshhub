@@ -19,6 +19,16 @@ export function PluginDetailPage() {
   const coordinate = `${namespace}/${slug}`
   const labels = toPluginLabels(detail.data?.labels)
 
+  function resolveInstallPrompt(currentPrompt: string): string | Promise<string> {
+    if (Date.now() - detail.dataUpdatedAt <= 60_000) return currentPrompt
+
+    return detail.refetch({ throwOnError: true, cancelRefetch: false }).then(result => {
+      const latestPrompt = result.data?.installPrompt
+      if (!result.data?.latestVersion || !latestPrompt) throw new Error('Install prompt is unavailable')
+      return latestPrompt
+    })
+  }
+
   return (
     <div className={APP_SHELL_PAGE_CLASS_NAME}>
       {detail.isPending ? (
@@ -45,7 +55,7 @@ export function PluginDetailPage() {
               <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.install')}</h2>
               <p>{t('plugin.pages.currentVersion', { version: detail.data.latestVersion })}</p>
               <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{detail.data.installPrompt}</p>
-              <PluginCopyButton value={detail.data.installPrompt} prompt
+              <PluginCopyButton value={resolveInstallPrompt.bind(null, detail.data.installPrompt)} prompt
                 onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
               <p className="text-sm text-muted-foreground">{t('plugin.pages.copies', { count: (detail.data.promptCopyCount ?? 0) + (copies[coordinate] ?? 0) })} · {t('plugin.pages.reference')}</p>
             </section>

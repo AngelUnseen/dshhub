@@ -53,7 +53,7 @@ describe('landing quick start locales', () => {
     expect(skillGuideTemplate).toContain('even when it prints `DSHHub CLI <version>`')
     expect(skillGuideTemplate).toContain('does not authorize removing another `dshhub` launcher')
     expect(skillGuideTemplate).toContain('Treat `<registry>` below as a value to replace')
-    expect(skillGuideTemplate).toContain([
+    expect(skillGuideTemplate.replace(/\r\n/g, '\n')).toContain([
       'dshhub install @global/dshhub-cli \\',
       '  --scope user',
     ].join('\n'))

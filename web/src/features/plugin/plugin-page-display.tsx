@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/schema'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
@@ -10,14 +11,26 @@ export function pluginText(text: components['schemas']['LocalizedText'] | undefi
   return localized || text?.en || text?.zh || text?.ko || text?.ru
 }
 
-export function PluginCopyButton({ value, prompt = false, onCopied }: { value: string; prompt?: boolean; onCopied?: () => void }) {
+export function PluginCopyButton({ value, prompt = false, onCopied }: { value: string | (() => string | Promise<string>); prompt?: boolean; onCopied?: () => void }) {
   const { t } = useTranslation()
   const [copied, copy] = useCopyToClipboard()
+  const [copying, setCopying] = useState(false)
+
+  async function handleCopy() {
+    setCopying(true)
+    try {
+      const text = typeof value === 'function' ? value() : value
+      await copy(typeof text === 'string' ? text : await text)
+      onCopied?.()
+    } catch {
+      toast.error(t('plugin.pages.copyFailed'))
+    } finally {
+      setCopying(false)
+    }
+  }
+
   return (
-    <Button variant="outline" size="sm" onClick={() => void copy(value).then(
-      () => onCopied?.(),
-      () => toast.error(t('plugin.pages.copyFailed')),
-    )}>
+    <Button variant="outline" size="sm" disabled={copying} onClick={() => void handleCopy()}>
       <span aria-live="polite">{t(copied ? 'plugin.pages.copied' : prompt ? 'plugin.pages.copyPrompt' : 'plugin.pages.copy')}</span>
     </Button>
   )
