@@ -10,6 +10,7 @@ const searchBarProps: Array<{ value?: string; onSearch?: (query: string) => void
 const searchSkillParams: Array<Record<string, unknown>> = []
 
 vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => navigateMock,
   useSearch: () => useSearchMock(),
 }))
@@ -79,6 +80,7 @@ vi.mock('@/shared/components/pagination', () => ({
 }))
 
 vi.mock('@/shared/ui/button', () => ({
+  buttonVariants: () => '',
   Button: ({
     children,
     onClick,

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { fetchJson } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import type { LabelItem } from '@/api/types'
@@ -12,13 +12,20 @@ export const pluginLabelQueryKeys = {
   detail: (namespace: string, slug: string) => ['plugins', 'detail', namespace, slug] as const,
 }
 
-export function usePluginLabelMarket(label: PluginLabelSlug | undefined, page: number, size: number, locale: string) {
-  const params = new URLSearchParams({ page: String(page), size: String(size) })
-  if (label) params.set('label', label)
-
-  return useQuery({
-    queryKey: [...pluginLabelQueryKeys.list, { label, page, size, locale }],
-    queryFn: ({ signal }) => fetchJson<PluginPage>(`/api/v1/plugins?${params}`, { signal }),
+export function usePluginLabelMarket({
+  label, q, sort, size, locale,
+}: { label?: PluginLabelSlug; q: string; sort: string; size: number; locale: string }) {
+  return useInfiniteQuery({
+    queryKey: [...pluginLabelQueryKeys.list, { label, q, sort, size, locale }],
+    initialPageParam: 0,
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ page: String(pageParam), size: String(size) })
+      if (label) params.set('label', label)
+      if (q) params.set('q', q)
+      if (sort !== 'newest') params.set('sort', sort)
+      return fetchJson<PluginPage>(`/api/v1/plugins?${params}`, { signal })
+    },
+    getNextPageParam: (last, pages) => pages.length * size < (last.total ?? 0) ? pages.length : undefined,
   })
 }
 

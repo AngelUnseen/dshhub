@@ -20,8 +20,19 @@ test.describe('Landing Navigation (Real API)', () => {
 
   test('redirects anonymous publish attempts to login', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('link', { name: 'Publish Skill', exact: true }).click()
+    await page.locator('footer').getByRole('link', { name: 'Publish Skill', exact: true }).click()
     await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard%2Fpublish$/)
+  })
+
+  test('opens the plugin market without anonymous submission entries', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Plugin market', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Plugin market' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Index source' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Plugins', exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'My plugins' })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Submit a plugin' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Submit a plugin' })).toHaveCount(0)
   })
 
   test('keeps the landing page within a 390px viewport', async ({ page }) => {

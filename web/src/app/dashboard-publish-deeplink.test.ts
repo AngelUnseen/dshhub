@@ -51,6 +51,18 @@ describe('regression guard 1: /dashboard/publish six deep-link parameters (activ
     })
   })
 
+  it.each([
+    ['namespace', 'team-a'],
+    ['visibility', 'PUBLIC'],
+    ['updateName', 'demo'],
+    ['updateSkill', 'skill-id'],
+    ['resubmitSkill', 'other-skill'],
+    ['resubmitVersion', '2.0.0'],
+  ])('preserves the standalone %s deep link', (key, value) => {
+    const parsed = validate({ [key]: value })
+    expect(Object.entries(parsed).filter(([, entry]) => entry !== undefined)).toEqual([[key, value]])
+  })
+
   it('returns undefined for absent and non-string values instead of defaulting', () => {
     expect(validate({})).toEqual({
       namespace: undefined,
@@ -84,6 +96,6 @@ describe('regression guard 1: /dashboard/publish six deep-link parameters (activ
     const paths = children.map((child) => child.fullPath ?? '')
     expect(paths).toContain('/dashboard/publish')
         // T09 只新增 /dashboard/plugins/submit，不修改上面的 validateSearch。
-    expect(paths).not.toContain('/dashboard/plugins/submit')
+    expect(paths).toContain('/dashboard/plugins/submit')
   })
 })

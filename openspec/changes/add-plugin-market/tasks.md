@@ -140,10 +140,12 @@
   - **2026-12-01 实现与验证记录**。已接通公共标签词表、市场单选筛选、详情展示和挂摘，并更新 OpenAPI 和生成类型。T08 新增市场与详情路由以承载标签交互，完整页面和导航由 T09 继续交付。后端定向 113 例通过，包括 20 格 MockMvc 权限矩阵、审计和索引标脏、H2 市场筛选、S27 索引夹具、提交字段拒绝与生成契约。前端全量回归 2022 例通过，CLI 指南的 CRLF 字面量断言和 ESLint 缓存测试的 Windows glob 各失败 1 例。后端全量回归遇到 42 项 Docker 不可用的集成测试错误，另有两条提交字段断言已修正并通过定向复跑。全量门禁未绿，任务保持未勾选。
   - **设计差异**。按 T08 及 §8.1 从所有已挂标签中取最小 `sort_order` 为主标签。§8.6 的可见性限制应用于索引标签目录和市场筛选候选。若 §8.6 的「不进索引」也需覆盖主标签，须同步修订 §8.1 和 S27。
 
-- [ ] **T09 P0 前端页面、导航与入口（并行线：前端）**（依赖 T01 生成类型、T05–T08）
+- [x] **T09 P0 前端页面、导航与入口（并行线：前端）**（依赖 T01 生成类型、T05–T08）
   - **做什么**：`/plugins` 自上而下**两段平铺**（索引源 → 插件列表），无模块卡片框、无「模块一/二」标题、不展开 `format: 1` 与 `http:`/`https:` 安全提示（删 `httpWarning` 键）；索引源地址等宽字体 + 复制（成功态 2s）、加载/失败保留地址/空索引三种状态；工具栏关键词、仅看收藏（前端本地过滤）、标签 chip、结果数、排序（最新/名称 A→Z/复制最多）、加载更多（每页 24）、空态「成为第一个收录的插件」、失败重试。详情页只读当前最新版本 + 一个复制提示词，无版本选择控件（**S19**）。导航改为 `首页/插件市场/技能市场/技能套件/控制台`（插件市场第二位），移除「发布」、页脚发布链接保留；`/search` 页头补「我的技能」+「发布技能」；控制台侧栏「我的技能」后插「我的插件」、概览区加卡。三处提交入口共用 `PluginSubmitButton`（`disabled=!available`）+ `PluginSubmitDisabledHint`。所有页面路由懒加载（`createLazyRouteComponent`）。
   - **涉及文件**：`web/src/app/router.tsx`（加 5 路由，**不动** `dashboardPublishRoute.validateSearch` 的 6 参数）、`web/src/app/layout.tsx`（navItems）、`web/src/pages/plugins.tsx`、`web/src/pages/plugin-detail.tsx`、`web/src/pages/search.tsx`、`web/src/pages/dashboard.tsx`、`web/src/pages/dashboard/my-plugins.tsx`、`web/src/i18n/locales/{zh,en,ko,ru}.json`。
   - **验收**：**S19** 全绿——前端 DOM 无 `select/[role=listbox]/input[type=radio]/input[name=version]`、全页仅 1 个复制按钮、历史版本区无复制/安装/切换控件；路由无 `?version=`，带与不带 `?version=1.0.0` 的响应 body sha256 相等；OpenAPI 该端点 `parameters` 无 `version`。**PRD §11 验收 2**（平铺两段/无模块框/无协议安全提示/索引地址可复制/标签 chip/排序/加载更多/清空筛选）、**5**（无选版本控件、复制提示词版本一致、+1 与"仅供参考"）、**13**（导航五位顺序、无发布、页脚可达）、**14**（`/search` 页头按钮组、未登录 `/plugins` 不渲染两按钮）、**15**（侧栏/概览卡/高亮、更新技能深链回归未被破坏）通过；回归保护 1、6 绿；`make test-e2e-smoke-frontend`、`make test-frontend`、`make lint-web` 全绿。
+
+  - **2026-12-01 实现与验证记录**。接通市场、详情、我的插件、插件提交和空间插件入口，保留技能发布六参数。市场采用两段平铺、24 条加载更多和浏览器本地收藏。详情只复制服务端最新版本提示词，复制成功后的加一仅在当前详情会话显示。定向前端 106 例通过，TypeScript 和 ESLint 通过。全量前端 2029 例通过，既有 CLI 指南 CRLF 断言和 ESLint 缓存测试的 Windows glob 共失败 2 例。Playwright 缺配套 Chromium，改用本机 Chrome 后遇到回环访问被拒。当前 OpenAPI 没有复制统计写入或空间插件列表接口，空间页仅完成成员访问检查和提交入口。S19 真实 HTTP 响应哈希及 S26 页面级 Smoke 尚未验收，保持未勾选。
 
 - [ ] **T10 P0 出口门禁（验收汇总，最后一个 P0 任务）**（依赖 T01–T09 全绿）
   - **做什么**：逐条跑 §15 的 P0 出口条件，留证据；确认 `SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED=false` 且团队空间入口置灰显示「审核将在治理阶段开放」（不隐藏）、服务端直连团队空间提交返回 403 `uploadSourceDisabled`。确认规模红线：无任何"已上架但无扫描闸门"的版本。

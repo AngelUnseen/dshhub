@@ -99,6 +99,9 @@ const ResetPasswordPage = createLazyRouteComponent(() => import('@/pages/reset-p
 const PrivacyPolicyPage = createLazyRouteComponent(() => import('@/pages/privacy'), 'PrivacyPolicyPage')
 const SearchPage = createLazyRouteComponent(() => import('@/pages/search'), 'SearchPage')
 const PluginsPage = createLazyRouteComponent(() => import('@/pages/plugins'), 'PluginsPage')
+const MyPluginsPage = createLazyRouteComponent(() => import('@/pages/dashboard/my-plugins'), 'MyPluginsPage')
+const PluginSubmitPage = createLazyRouteComponent(() => import('@/pages/dashboard/plugin-submit'), 'PluginSubmitPage')
+const NamespacePluginsPage = createLazyRouteComponent(() => import('@/pages/dashboard/namespace-plugins'), 'NamespacePluginsPage')
 const PluginDetailPage = createLazyRouteComponent(() => import('@/pages/plugin-detail'), 'PluginDetailPage')
 const SuitesPage = createLazyRouteComponent(() => import('@/pages/suites'), 'SuitesPage')
 const SuiteDetailPage = createLazyRouteComponent(() => import('@/pages/suite-detail'), 'SuiteDetailPage')
@@ -402,6 +405,30 @@ const dashboardSkillsRoute = createRoute({
     filter: typeof search.filter === 'string' && search.filter ? search.filter : undefined,
   }),
   component: MySkillsPage,
+})
+
+const myPluginsPageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/plugins',
+  beforeLoad: requireAuth,
+  component: MyPluginsPage,
+})
+
+const pluginSubmitPageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/plugins/submit',
+  beforeLoad: requireAuth,
+  validateSearch: (search: Record<string, unknown>): { namespace?: string } => ({
+    namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace : undefined,
+  }),
+  component: PluginSubmitPage,
+})
+
+const namespacePluginsPageRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'dashboard/namespaces/$slug/plugins',
+  beforeLoad: requireAuth,
+  component: NamespacePluginsPage,
 })
 
 const dashboardPublishRoute = createRoute({
@@ -762,6 +789,9 @@ const routeTree = rootRoute.addChildren([
   skillVersionCompareRoute,
   dashboardRoute,
   dashboardSkillsRoute,
+  myPluginsPageRoute,
+  pluginSubmitPageRoute,
+  namespacePluginsPageRoute,
   dashboardPublishRoute,
   dashboardSuitesRoute,
   dashboardSuiteManagementRoute,

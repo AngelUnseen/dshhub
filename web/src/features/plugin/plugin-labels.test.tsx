@@ -42,7 +42,7 @@ describe('plugin labels', () => {
     vi.stubGlobal('fetch', request)
     const select = vi.fn()
     function Market() {
-      usePluginLabelMarket('verified', 0, 24, 'en')
+      usePluginLabelMarket({ label: 'verified', q: '', sort: 'newest', size: 24, locale: 'en' })
       return <PluginLabelChips selected="verified" onSelect={select} />
     }
 

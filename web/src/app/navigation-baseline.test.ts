@@ -16,11 +16,10 @@ describe('regression guard 6: home/navigation baseline (activation T09)', () => 
       layoutSource.indexOf('const isActive'),
     )
     const targets = [...navBlock.matchAll(/to:\s*'([^']+)'/g)].map((match) => match[1])
-    expect(targets).toEqual(['/', '/dashboard/publish', '/search', '/suites', '/dashboard'])
+    expect(targets).toEqual(['/', '/plugins', '/search', '/suites', '/dashboard'])
   })
 
-  it('keeps the publish nav item auth-guarded and skips it for anonymous users', () => {
-    expect(layoutSource).toMatch(/\{ label: t\('nav\.publish'\), to: '\/dashboard\/publish',[^\n]*auth: true \}/)
+  it('keeps authenticated navigation gated', () => {
     expect(layoutSource).toContain('if (item.auth && !user) return null')
   })
 
@@ -29,7 +28,7 @@ describe('regression guard 6: home/navigation baseline (activation T09)', () => 
     expect(layoutSource).toContain('skill.publish.open')
   })
 
-  it('does not expose a plugin submit entry before T09 activates it', () => {
+  it('does not expose a plugin submit entry in global navigation', () => {
     expect(layoutSource).not.toContain('/dashboard/plugins/submit')
     expect(layoutSource).not.toContain('plugin.submit.action.next')
   })

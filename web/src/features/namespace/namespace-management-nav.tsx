@@ -15,7 +15,7 @@ export function NamespaceManagementBack() {
   )
 }
 
-export function NamespaceManagementNav({ slug, active }: { slug: string; active: 'skills' | 'members' | 'reviews' | 'settings' }) {
+export function NamespaceManagementNav({ slug, active }: { slug: string; active: 'skills' | 'plugins' | 'members' | 'reviews' | 'settings' }) {
   const { t } = useTranslation()
   const { hasRole } = useAuth()
   const { data: namespaces } = useMyNamespaces()
@@ -24,6 +24,7 @@ export function NamespaceManagementNav({ slug, active }: { slug: string; active:
     || (namespace?.type === 'TEAM' && (namespace.currentUserRole === 'OWNER' || namespace.currentUserRole === 'ADMIN'))
   const tabs = [
     { key: 'skills', path: '/dashboard/namespaces/$slug', analyticsId: 'namespace.skills.open', visible: true },
+    { key: 'plugins', path: '/dashboard/namespaces/$slug/plugins', analyticsId: 'namespace.plugins.open', visible: !!namespace },
     { key: 'members', path: '/dashboard/namespaces/$slug/members', analyticsId: 'namespace.members.open', visible: namespace?.type === 'TEAM' && !!namespace.currentUserRole },
     { key: 'reviews', path: '/dashboard/namespaces/$slug/reviews', analyticsId: 'namespace.reviews.open', visible: canReview },
     { key: 'settings', path: '/dashboard/namespaces/$slug/settings', analyticsId: 'namespace.settings.open', visible: !!namespace },
@@ -35,7 +36,7 @@ export function NamespaceManagementNav({ slug, active }: { slug: string; active:
           <Link data-analytics-id={tab.analyticsId} key={tab.key} to={tab.path} params={{ slug }}
             aria-current={active === tab.key ? 'page' : undefined}
             className={cn('shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors', active === tab.key ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            {t(`namespaceManagement.${tab.key}`)}
+            {tab.key === 'plugins' ? t('plugin.pages.list') : t(`namespaceManagement.${tab.key}`)}
           </Link>
         ))}
       </nav>

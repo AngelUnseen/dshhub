@@ -8,7 +8,11 @@ const state = vi.hoisted(() => ({
   next: vi.fn(), retry: vi.fn(), navigate: vi.fn(), trim: vi.fn(),
 }))
 vi.mock('@/api/client', () => ({ fetchJson: vi.fn(), WEB_API_PREFIX: '/api/web' }))
-vi.mock('@tanstack/react-router', () => ({ useNavigate: () => state.navigate, useSearch: () => ({ q: '', sort: 'newest', starredOnly: state.starredOnly }) }))
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, children }: { to: string; children: import('react').ReactNode }) => <a href={to}>{children}</a>,
+  useNavigate: () => state.navigate,
+  useSearch: () => ({ q: '', sort: 'newest', starredOnly: state.starredOnly }),
+}))
 vi.mock('@tanstack/react-query', async original => ({ ...await original<typeof import('@tanstack/react-query')>(), useQueryClient: () => ({ setQueryData: state.trim }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'zh' } }) }))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ isAuthenticated: true, user: { userId: 'viewer' }, isLoading: false }) }))

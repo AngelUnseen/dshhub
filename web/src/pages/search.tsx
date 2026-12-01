@@ -1,6 +1,6 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Check, Loader2 } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
@@ -15,7 +15,7 @@ import { useMyStars } from '@/shared/hooks/use-user-queries'
 import { toRouterPath } from '@/shared/lib/base-path'
 import { formatNamespaceSearchInput, normalizeSearchQuery, parseNamespaceSearchInput } from '@/shared/lib/search-query'
 import type { PagedResponse, SkillSummary } from '@/api/types'
-import { Button } from '@/shared/ui/button'
+import { Button, buttonVariants } from '@/shared/ui/button'
 
 const PAGE_SIZE = 12
 interface MarketFilters { q: string; namespace: string; label: string; sort: string; starredOnly: boolean }
@@ -129,6 +129,12 @@ export function SearchPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
+      {isAuthenticated && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link className={buttonVariants({ variant: 'outline' })} to="/dashboard/skills">{t('sidebar.mySkills')}</Link>
+          <Link className={buttonVariants()} to="/dashboard/publish">{t('nav.publish')}</Link>
+        </div>
+      )}
       <MarketSearchControls query={queryInput} onQueryChange={setQueryInput} onSearch={handleSearch}
         labels={labels ?? []} selectedLabel={selectedLabel}
         onLabelChange={label => applyFilters({ ...current, label: label === selectedLabel ? '' : label })}
