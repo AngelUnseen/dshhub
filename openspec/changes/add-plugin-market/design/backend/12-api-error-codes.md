@@ -116,7 +116,9 @@
 | `PLUGIN_NPM_UNAUTHORIZED` | 422 | `plugin.error.npmUnauthorized` | `{packageName, status}` · `CONTACT_ADMIN` | 上游 401/403 |
 | `PLUGIN_NPM_REGISTRY_UNREACHABLE` | 503 | `plugin.error.npmRegistryUnreachable` | `{registryHost, retryable: true}` · `RETRY_LATER` | registry 不可达 / 超时 |
 | `PLUGIN_NPM_PRERELEASE_ONLY` | 422 | `plugin.error.npmPrereleaseOnly` | `{packageName, latestPrerelease}` · `NONE` | 只有预发布版本 |
-| `PLUGIN_NPM_REGISTRY_PUBLISH_FAILED` | 202→终态 | `plugin.error.registryPublishFailed` | `{status, attempt, maxAttempts, retryable}` · `RETRY_LATER` | 代发私服失败（**仅 zip/folder**） |
+| `PLUGIN_NPM_REGISTRY_PUBLISH_FAILED` | 202→终态 | `plugin.error.registryPublishFailed` | `{status, attempt, maxAttempts, retryable}` · `RETRY_LATER` | 代发私服失败（**仅 zip/folder**；写入侧 401/403 → `PLUGIN_NPM_UNAUTHORIZED`，其余代发失败归本码） |
+
+> **写入认证口径（v2.22）**：私服写入（publish）用部署侧注入、仅 server 持有的服务账号账密（HTTP Basic Auth，与内网 `.npmrc` 一致）。写入侧 401/403（账密认证失败 / 无权限）→ `PLUGIN_NPM_UNAUTHORIZED`，其余代发失败 → `PLUGIN_NPM_REGISTRY_PUBLISH_FAILED`，均沿用既有失败分类与 fail-closed；**错误码不改名、i18n key 语义不变**，日志与 `details` 不含账密明文。读取侧强制匿名只读，不因是否配置账密而改变。
 
 **E. 包体与预览边界（`PLUGIN_ARCHIVE_*` / `PLUGIN_FILE_*`）**
 

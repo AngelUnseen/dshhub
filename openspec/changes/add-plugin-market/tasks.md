@@ -2,11 +2,11 @@
 
 ## 基准与阅读约定
 
-- **产品基准**：`docs/prds/plugin-market/plugin-market-v1.0-prd.md`，**v2.21（冻结稿，2026-11-27，487 行，13 节，状态 Frozen（已与 design 对齐））**。验收映射以 `PRD §11` 的 **27 条（编号 1–27）** 为唯一基准；分期以 `PRD §12` 为准。
+- **产品基准**：`docs/prds/plugin-market/plugin-market-v1.0-prd.md`，**v2.22（冻结稿，2026-12-01，490 行，13 节，状态 Frozen（已与 design 对齐））**。v2.22 为 v2.21 的增量修订，仅新增 / 明确「平台服务端向私有 npm 镜像写入（publish）采用 username/password 账密认证」口径（PRD §6.2、§13 R7、验收 7）；**`PRD §11` 的 27 条验收编号（1–27）与 `PRD §12` 分期均不变**。验收映射以 `PRD §11` 的 **27 条（编号 1–27）** 为唯一基准；分期以 `PRD §12` 为准。
 - **设计基准**：`openspec/changes/add-plugin-market/design/` 26 个分册（合计 4784 行）；切分与原子单元、回归保护、断言以 `design/04-overall-tasks-and-assertions.md`（§16 + 附）为准；分期出口以 `design/03-overall-deviations-risks-phasing.md` §15 为准；开放问题以 §14.2 为准。章节号 `§N.M` 全局唯一，断言编号 S1–S27 见 `design/README.md` §4。
 - **制品基准**：`openspec status --change add-plugin-market --json` 确认 tasks artifact 的 `outputPath` 即本文件 `tasks.md`。本轮只交付任务拆解；`specs` artifact 当前缺失（`openspec instructions apply --change add-plugin-market --json` 报 `state=ready`、`missingPrerequisites=[specs]`，并 warning「no delta specs ... does not declare skip_specs: true」），已在回报中提示主理人，本文件不创建 `specs/`。
-- **口径裁决**：design 与 PRD 冲突处以冻结 PRD v2.21 为准（见文末「冲突与偏差登记」）。
-- **任务规模与执行顺序（含本次全量改名裁决）**：本清单共 **22 个任务**（T01、T01R、T02–T20、T21）；P0 为 **T01、T01R、T02–T10**（T01R 紧随 T01、必须先于 T02 数据模型开工），P1 为 T11–T18，P2 为 T19，P3 为 T20；**T21 为「待排期设计修订」**（修订 design §8.5 索引校验器契约与脚本，可在 T06 之前任意时点执行、T18/T19 出口前必须完成，不阻塞 T01R/T02，不改变上述 P0–P3 分组与既有任务编号/顺序）。`T01R` 的后缀 R 仅为不打乱既有 T02–T20 编号，不代表可选、可后移或与 T01 并行。**T01 已按用户裁决豁免环境阻塞项并勾选（见其勾选记录）；其余任务分组与编号不变。**
+- **口径裁决**：design 与 PRD 冲突处以冻结 PRD v2.22 为准（见文末「冲突与偏差登记」）。
+- **任务规模与执行顺序（含本次全量改名裁决）**：本清单共 **23 个任务**（T01、T01R、T02–T20、T21、T22）；P0 为 **T01、T01R、T02–T10**（T01R 紧随 T01、必须先于 T02 数据模型开工），P1 为 T11–T18，P2 为 T19，P3 为 T20；**T21 为「待排期设计修订」**（修订 design §8.5 索引校验器契约与脚本，可在 T06 之前任意时点执行、T18/T19 出口前必须完成，不阻塞 T01R/T02）；**T22 为「待排期代码修订」**（私服推送认证由 token 改为 username/password 账密 / Basic Auth，代码待后续执行，本轮只改文档、不改代码，不阻塞 P0–P3 与 T21）。T21/T22 均不改变上述 P0–P3 分组与既有任务编号/顺序。`T01R` 的后缀 R 仅为不打乱既有 T02–T20 编号，不代表可选、可后移或与 T01 并行。**T01 已按用户裁决豁免环境阻塞项并勾选（见其勾选记录）；其余任务分组与编号不变。**
 - **任务完成定义（强制）**：`- [ ]` 只有在该条「验收」中列出的命令/用例**真实执行且全绿**后才可勾选为 `- [x]`。写出计划、写完代码、写完测试但没跑，均不算完成。带 `[真机]` 的项必须留存真机证据（DSH 版本、profile、执行人、三条判据）。**任一断言（S1–S27）或回归保护（1–9）不绿，所属阶段不得出口。**
 
 ## 两条可独立并行的线（排期提示）
@@ -83,7 +83,7 @@
     4. **启动断言**：必填环境变量从 `SKILLHUB_*` 切到 `DSHHUB_*` 后，**缺失新名即启动失败**且报错只提新名；旧名变量存在但新名缺失时**不得**被静默读取（反例测试）；**回归保护 7**（Git 默认传输与安全启动断言，design §16 第 7 条）的五类失败场景在新变量 `DSHHUB_PLUGIN_GIT_TRANSPORT` / `DSHHUB_PLUGIN_GIT_KNOWN_HOSTS` / `DSHHUB_PLUGIN_GIT_HOST_KEY_PINS` / `DSHHUB_PLUGIN_GIT_SSH_KEY_PATH` 下逐条复跑绿。口径提示：design 中编号 **S7** 实为「超限拒绝而非截断」（T12 验收），**不是**环境变量断言；两者都复核，避免口径混淆。
     5. **链接检查**：`README.md` 与 `docs/dshhub/**` 内相对链接与内部锚点 0 个 404；E1–E4 外部 URL 按白名单跳过，不再等待裁决。
     6. **既有断言回归**：**S20** 用户可见文案门禁（禁用词与固定文案四语言齐平）、**S13** 四语言齐平且无废弃键、T01 的 9 条回归保护、S17/S19/S23/S25/S26/S27 均复跑绿，不因改名产生文案或键名偏差。
-    7. **OpenSpec 可解析**：`openspec status --change add-plugin-market --json` 与 `openspec instructions apply --change add-plugin-market --json` 均能解析，`progress.total` 为 **22**，`T01R` 位于 `T01` 与 `T02` 之间；不得引入新 artifact 或未登记任务。
+    7. **OpenSpec 可解析**：`openspec status --change add-plugin-market --json` 与 `openspec instructions apply --change add-plugin-market --json` 均能解析，`progress.total` 为 **23**（含新增 T22），`T01R` 位于 `T01` 与 `T02` 之间；不得引入新 artifact 或未登记任务。
     8. **外部契约出口（已裁决保留旧名）**：验收白名单与上方 E1–E5 表一致、外部地址均未被改写、链接检查按白名单跳过；本条不再阻塞勾选（第 1–7 条仍须全绿）。
   - **涉及文件**：`server/pom.xml`、`server/*/pom.xml`、`server/*/src/**`、`scanner/**`、`cli/{package.json,src/**,README.md}`、`web/{package.json,package-lock.json,src/**}`、`Makefile`、`docker-compose*.yml`/`compose*.yml`/`.env*.example`、`deploy/**`、`charts/**`、`.github/workflows/**`、`docs/skillhub/**`（→ `docs/dshhub/**`）、`skillhub-logo.svg`（→ `dshhub-logo.svg`）、`README.md`、`openspec/changes/add-plugin-market/{proposal.md,design/**,tasks.md}`。
   - **勾选记录（2026-11-30，用户确认后勾选）**：全量改名已由用户提交为 `d798e279 T01R`。lead 复核：7 个 Maven 模块与 `com.iflytek.dshhub` 包（1664 个 Java 文件）、438 处 `DSHHUB_*` 已生效；`.skillhub/` 运行时数据格式（13 个源码文件）、`plugins/dsh/` 外部包与 E1–E5 外部契约均按裁决保留旧名；`tasks.md` 无自指描述、与提交版本一致；链接检查与前端 typecheck/lint/gate、后端契约测试与构建均已在成员报告中通过。后端 41 个 Testcontainers error 与前端 2 个既存环境失败沿用 T01 豁免基线，环境具备后仍须重跑。校验器 CLI 冲突由 T21 处理。
@@ -209,9 +209,23 @@
   - **做什么 · 问题与实证结论**：design §8.5 指定 `npx --yes @deepseek-ai/dsh-plugin-market-index@0.2.3-alpha.3 validate <file>` 作为索引校验门禁。QA 实测该 npm 包**无 `bin` 入口**，`npx ... validate` 报 `could not determine executable to run`，CLI 路径实际不可用；包只导出库 API `parseMarketIndex` / `MarketIndexError` / `marketInstallTarget`。同时该包把 `metadata.categories` 建模为 `Record`，而 design §8.1 / §8.3 与本期产品协议明确要求 `categories` 为**数组**且协议字段名不变——把数组转 Record 去校验等于校验了另一个对象，不可接受。当前 `scripts/plugin-index-verify.sh` 保留 design 原式命令且 fail-closed 正确，但 CLI 路径实际不可用。
   - **必须先裁决（裁决前不得把任一方案写成已定）**：在「① 改用库 API `parseMarketIndex` 并让**校验器侧**接受数组口径」与「② 更换/自建校验器」之间做正式裁决；**红线：不得为迁就校验器把产品协议 `metadata.categories` 从数组改成 Record**（字段名与协议语义不变是红线，design §8.1/§8.3 的数组口径不改）。裁决落地前，design 与脚本的调用方式保持现状，不得预设任一方案、不得写死为已采用。
   - **落地范围**：修订 design §8.5（必要时修订 §8.1/§8.3 的校验器描述，但**不改协议字段/语义**）；同步修订 `scripts/plugin-index-verify.sh` 与 `Makefile` 中 `PLUGIN_INDEX_VERIFY_VERSION` 及校验目标实现；全程保留 **fail-closed**；使 T10/T18/T19（尤其 T18、T19 出口）的 `make plugin-index-verify` 门禁真实可用、不再是空转命令。
-  - **验收**：① 最小夹具（`metadata.categories` 为数组、含 PUBLIC 条目）走 `make plugin-index-verify` 通过；② 反例——损坏索引、`format≠1`、`categories` 为 Record 等均**非零退出、无假通过**（fail-closed 保留）；③ design YAML 块可解析，§8.5 与脚本调用方式一致；④ 含「不改产品 schema」断言（`metadata.categories` 仍为数组、字段名与协议语义不变）；⑤ `openspec status --change add-plugin-market --json` 与 `openspec instructions apply --change add-plugin-market --json` 仍可解析，`progress.total` 为 **22**。
+  - **验收**：① 最小夹具（`metadata.categories` 为数组、含 PUBLIC 条目）走 `make plugin-index-verify` 通过；② 反例——损坏索引、`format≠1`、`categories` 为 Record 等均**非零退出、无假通过**（fail-closed 保留）；③ design YAML 块可解析，§8.5 与脚本调用方式一致；④ 含「不改产品 schema」断言（`metadata.categories` 仍为数组、字段名与协议语义不变）；⑤ `openspec status --change add-plugin-market --json` 与 `openspec instructions apply --change add-plugin-market --json` 仍可解析，`progress.total` 为 **23**（含新增 T22）。
   - **排期说明**：可在 T06（索引）之前任意时点执行，不阻塞 T01R/T02；**T18/T19 出口前必须完成**（二者出口门禁均含 `make plugin-index-verify`）。
   - **涉及文件**：`openspec/changes/add-plugin-market/design/`（§8.5，必要时 §8.1/§8.3 的校验器描述，不改协议字段/语义）、`scripts/plugin-index-verify.sh`、`Makefile`（`PLUGIN_INDEX_VERIFY_VERSION` 与校验目标）。
+
+---
+
+## 待排期代码修订（T22）
+
+> 按 PRD v2.22（§6.2、§13 R7、验收 7）与 design 裁决增补：平台服务端向私有 npm 镜像写入（publish）的认证由 token 改为 username/password 账密（HTTP Basic Auth）。**本轮只改 PRD / design / 本清单，不改任何代码**；下列为后续待执行任务，不阻塞 T01 勾选、不改 P0–P3 分组与既有编号。
+
+- [ ] **T22 私服推送认证由 token 改为账密（代码待处理）**（待排期代码修订；本轮不改代码、待用户后续安排；不阻塞 P0–P3 与 T21）
+  - **背景**：PRD v2.22 / design 已将服务端向私服写入（publish）的认证统一改为 **username/password 账密**（HTTP Basic Auth：`Authorization: Basic base64(username:password)`），与内网 `.npmrc` 的账密登录一致；该账密为**部署侧注入、仅服务端持有的服务账号凭据**，不是用户提交时填的凭据。读取侧强制匿名只读、DSH 免凭据安装的前置条件不变，账密只用于写入。
+  - **代码现状**：`NpmRegistryHttpAdapter` 以 `registryToken` 字段承载写凭据，并在 publish 请求上发 `Authorization: Bearer <token>`；配置注入仍为单个 token 变量（`registry-token` / `DSHHUB_NPM_REGISTRY_TOKEN`）。
+  - **要做什么（待后续执行，本轮不碰）**：① 配置从单个 token 改为 `DSHHUB_NPM_REGISTRY_USERNAME` + `DSHHUB_NPM_REGISTRY_PASSWORD` 两个变量（Secret 注入，与 `gitReadToken` 同级不进 ConfigMap）；② publish 请求的 HTTP 头从 `Bearer <token>` 改为 Basic Auth（认证头组装、账号轮换与失败分类均封在 `NpmRegistryPublishAdapter` 内，Verdaccio / Nexus / 私有实现只换该类的边界不变）；③ 同步启动自检 `/-/whoami` 写凭据校验（**匿名读自检仍为硬前置**）、错误分类（沿用 `PLUGIN_NPM_UNAUTHORIZED` / `PLUGIN_NPM_REGISTRY_PUBLISH_FAILED`，不改名、不改 i18n key 语义）、日志脱敏（用户名与密码均禁止明文）、compose `environment` 与 Helm values / Secret；④ 补相应单测与契约测试；⑤ 全程保持匿名读前置不变、账密不进索引 / 安装文档 / 日志 / URL / 提交快照 / 用户可见文案。
+  - **涉及文件**：`server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/plugin/npm/NpmRegistryHttpAdapter.java`（`registryToken` 字段 L55/57/61，Bearer 头 L248–249/431–433）、`server/dshhub-app/src/main/java/com/iflytek/dshhub/config/PluginMarketConfig.java`（L129/132，`registry-token` 注入与适配器构造）、`server/dshhub-app/src/main/resources/application.yml`（L146，`registry-token: ${DSHHUB_NPM_REGISTRY_TOKEN:}`）、`server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/plugin/RegistryProbe.java`（启动自检探测）、`server/dshhub-app/src/test/java/com/iflytek/dshhub/config/PluginConfigurationContractTest.java`（配置契约测试，L19 含 `DSHHUB_NPM_REGISTRY_TOKEN`）；以及私服发布相关单测（执行时按实际情况补齐）。部署侧同步：`docker-compose.yml` / `compose.release.yml`、`deploy/k8s/base` 与 `overlays` 的 values / Secret（本变更目录外的部署文件待后续变更一并处理）。
+  - **验收（待后续执行时补齐）**：账密两变量注入后 publish 请求带正确 Basic Auth 头、读取请求不带任何凭据；账密不出现在日志 / 索引 / 安装文档 / 提交快照；401/403 仍归入既有错误码且 fail-closed；匿名读自检失败仍禁用 zip/文件夹来源；相关单测与 `make` 门禁全绿。
+  - **状态**：**未开始**；本轮只改文档、不改代码，待用户后续安排。
 
 ---
 
@@ -232,11 +246,11 @@
 
 ---
 
-## 冲突与偏差登记（design 与冻结 PRD v2.21 不一致处以 PRD 为准）
+## 冲突与偏差登记（design 与冻结 PRD v2.22 不一致处以 PRD 为准）
 
 1. **迁移表数量**：`design/03` §15 P0 行写"9 张表"，但 §6.1/§6.2 的 DDL 与 PRD v2.21 标签口径为 **10 张表**（v2.21 新增 `plugin_label`）。本清单按 10 张表（T02）执行。
 2. **审核页固定文案**：`design/03` §13 #16 与 §4.6 时序图留有"通过后才会推送到内部源"字样；PRD v2.21 §6.5 / 验收 16 定稿文案为「**该版本尚未上架，通过后才会进入插件市场与索引**」，且审核面不得出现任何内部动作/通道说法（S20）。本清单按 PRD 定稿文案执行（T11/T13）。
-3. 其余 v2.19/v2.20/v2.21 口径（用户侧披露全撤、提交两步与固定返回、标签同源、版本来源只 npm/git、卡片显示复制次数无浏览数、默认发布时间倒序）design 已与冻结 PRD 对齐，无实质冲突；如有新增冲突，一律以 PRD v2.21 为准并在回报中列出。
+3. 其余 v2.19/v2.20/v2.21 口径（用户侧披露全撤、提交两步与固定返回、标签同源、版本来源只 npm/git、卡片显示复制次数无浏览数、默认发布时间倒序）design 已与冻结 PRD 对齐，无实质冲突；如有新增冲突，一律以 PRD v2.22 为准并在回报中列出。
 4. **本次全量改名裁决覆盖冻结口径**：用户已明确裁决「项目原名 skillhub，现改为 dshhub」并选择**全量重命名**。冻结 design/PRD 中 `SKILLHUB_*` 环境变量、`skillhub.*` 配置前缀、`SkillHub` 文案及相关路径的原有口径，一律由本次裁决覆盖，由 **T01R** 同步修订（含 design 与 tasks.md 自身的引用）；除本条说明与头部任务计数/范围的必要修正外，本轮不动 PRD/design 文件本身。外部仓库 URL、文档站、npm 包、ghcr 镜像仓库（T01R 的 E1–E4 / 开放问题 Q15）**已裁决保留旧名**，二次开发不改原项目资产；Q15 已关闭，新 npm 包与镜像由本项目开发完成后自行发布，不阻塞 T01R。
 
 ---
@@ -251,4 +265,4 @@
 
 **PRD §11 验收 1–27**：1→T06/T10；2→T08/T09；3→T06；4→T07；5→T06/T09；6→T06；7→T06；8→T03/T09；9→T14；10→T03/T04；11→T04/T16；12→T03；13→T09；14→T09；15→T09；16→T11/T12/T13；17→T13；18→T08/T15；19→T16；20→T16；21→T16；22→T19；23→T07；24→T03/T07；25→T03；26→T17；27→T17/T19。
 
-**P0 出口**：T10；**P1 出口**：T18；**P2 出口**：T19；**P3**：T20；**待排期设计修订**：T21（design §8.5 索引校验器契约与脚本，T18/T19 出口前完成，不改产品 schema）。
+**P0 出口**：T10；**P1 出口**：T18；**P2 出口**：T19；**P3**：T20；**待排期设计修订**：T21（design §8.5 索引校验器契约与脚本，T18/T19 出口前完成，不改产品 schema）；**待排期代码修订**：T22（私服推送认证 token → username/password 账密 / Basic Auth，代码待处理，本轮不改代码、不阻塞出口）。

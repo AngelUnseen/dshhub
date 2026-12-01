@@ -84,7 +84,7 @@ graph TB
     subgraph Data["数据与外部依赖"]
         PG[("PostgreSQL<br/>plugin_* + review_task")]
         Obj[("对象存储<br/>S3 或本地卷")]
-        Registry[("npm 私服<br/>读写凭据 + 匿名只读")]
+        Registry[("npm 私服<br/>写入账密 + 匿名只读")]
         Git[("内网 Git (https)<br/>只读 token")]
         Redis[("Redis<br/>会话 / 限流")]
     end
@@ -147,7 +147,7 @@ graph TB
 ```
 
 Helm 侧变更：
-- `deploy/k8s/base` 与 `overlays` 增加 server 的 plugin 配置块（ConfigMap）+ 敏感项（Secret：`DSHHUB_NPM_REGISTRY_TOKEN`、`DSHHUB_PLUGIN_GIT_READ_TOKEN`；`transport=ssh` 时另挂 **SSH 私钥文件**与 `known_hosts`（0600，非 root 可读），**不要把私钥塞进环境变量**）。
+- `deploy/k8s/base` 与 `overlays` 增加 server 的 plugin 配置块（ConfigMap）+ 敏感项（Secret：`DSHHUB_NPM_REGISTRY_USERNAME`、`DSHHUB_NPM_REGISTRY_PASSWORD`、`DSHHUB_PLUGIN_GIT_READ_TOKEN`；`transport=ssh` 时另挂 **SSH 私钥文件**与 `known_hosts`（0600，非 root 可读），**不要把私钥塞进环境变量**）。私服账密仅用于写入（publish），读取侧仍匿名只读（D2）；账密不进 ConfigMap / 文档 / 日志 / 提交快照。
 - **不要**为 `/dsh/` 单独加 Ingress path：`/dsh/` 与 `/` 同属 web 入口，由 nginx 分流，避免两处路由规则各自演化。
 - scanner replicas 保持 1：`MAX_CONCURRENT_SCANS=1` + 单进程僵尸回收语义（硬超时会 `os._exit(124)` 让容器重启），多副本会让"升级漂移重扫"并发不可控。
 
@@ -156,7 +156,7 @@ Helm 侧变更：
 | 组件 | 入站 | 出站 | 持有凭据 | 说明 |
 |---|---|---|---|---|
 | web / nginx | 公网 | 仅 server、scanner 不需要 | 无 | `/dsh/` 直连 server，不做重定向 |
-| server | web、scanner 回调不需要 | PG、Redis、对象存储、npm 私服、内网 Git（HTTPS 或 SSH 22）、scanner | npm publish token、git 只读 token / SSH 部署私钥、存储密钥、DB 口令 | **凭据唯一持有者**；索引/文档/日志均不得出现。SSH 模式需额外放通到 Git 的 22 端口（NetworkPolicy 单列一条 egress） |
+| server | web、scanner 回调不需要 | PG、Redis、对象存储、npm 私服、内网 Git（HTTPS 或 SSH 22）、scanner | npm publish 账密（username/password，仅写入用）、git 只读 token / SSH 部署私钥、存储密钥、DB 口令 | **凭据唯一持有者**；索引/文档/日志均不得出现。SSH 模式需额外放通到 Git 的 22 端口（NetworkPolicy 单列一条 egress） |
 | scanner | 仅 server | **无**（硬约束） | 无 | 静态扫描不需要网络；违反即视为部署错误 |
 | PostgreSQL | 仅 server | 无 | 自带口令 | 不放公网 |
 | 对象存储 | 仅 server | 无 | 存储密钥 | S3 端无需 rename 能力 |

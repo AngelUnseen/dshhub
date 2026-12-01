@@ -58,7 +58,7 @@
 
 固定字段：`traceId`、`requestId`、`submissionId`、`pluginId`、`pluginVersionId`、`scanReportId`、`gen`、`stage`、`verdict`、`attempt`、`durationMs`、`errorCode`。
 
-禁止：`DSHHUB_NPM_REGISTRY_TOKEN`、Git token、URL userinfo、tarball 内容、报告中未脱敏片段、Cookie。日志脱敏复用既有 `logback` 配置 + scanner 的 `_redact_supported_tokens` 语义；后端对 `error_detail` 再做一次 `userinfo` 剥离。
+禁止：`DSHHUB_NPM_REGISTRY_USERNAME`、`DSHHUB_NPM_REGISTRY_PASSWORD`（用户名亦视为凭据的一部分，二者均禁止明文）、Git token、URL userinfo、tarball 内容、报告中未脱敏片段、Cookie。日志脱敏复用既有 `logback` 配置 + scanner 的 `_redact_supported_tokens` 语义；后端对 `error_detail` 再做一次 `userinfo` 剥离。
 
 ### 12.3 告警阈值
 
@@ -118,7 +118,7 @@
 **E. 审核通过后代发卡住（版本停在 `APPROVED`）**
 
 1. 查 `plugin.review.approved.age` 与后台「已通过待发布」清单（`status='APPROVED' AND publish_attempt > 0`，按 `updated_at` 正序）。
-2. 看 `publish_error` 分类：401/403 → 凭据或权限（换 `DSHHUB_NPM_REGISTRY_TOKEN`）；409 → 私服已有同名同版本（多半是上次实际成功但回滚了状态，先 `npm view` 确认，再决定重试或改版本号）；5xx/超时 → 私服侧，查其健康与保留策略。
+2. 看 `publish_error` 分类：401/403 → 写入账密认证失败或权限不足（核对 / 轮换部署侧注入的 `DSHHUB_NPM_REGISTRY_USERNAME` 与 `DSHHUB_NPM_REGISTRY_PASSWORD`，**禁止把账密写进工单 / 日志**）；409 → 私服已有同名同版本（多半是上次实际成功但回滚了状态，先 `npm view` 确认，再决定重试或改版本号）；5xx/超时 → 私服侧，查其健康与保留策略。
 3. 修完调用 `POST /api/v1/plugins/{ns}/{slug}/versions/{version}/publish {"action":"RETRY"}`（作者在同一页面点「重试发布」等价），**不要**直接 `UPDATE` 状态（会绕过审计与 `next_attempt_at` 计算）。
 4. 重试**不重走扫描与审核**：审核结论已固化在 `APPROVED` 上，重试只把代发重新排队。若包本身有问题，应当作新版本重新提交（走完整链路）。
 5. 私服彻底不可用时，把它当"上不了架"而不是"审核失败"对外表达：作者看到「已通过审核，等待发布」，不是「未通过」。

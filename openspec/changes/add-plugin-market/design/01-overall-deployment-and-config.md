@@ -10,7 +10,8 @@
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `DSHHUB_NPM_REGISTRY_URL` | 空 | 私服地址（读写共用）。zip/folder 代发与 npm 来源解析都用它。**不得包含 userinfo** |
-| `DSHHUB_NPM_REGISTRY_TOKEN` | 空 | 写凭据（仅 server 持有）；不落日志、不进索引/文档 |
+| `DSHHUB_NPM_REGISTRY_USERNAME` | 空 | 私服写入（publish）用的服务账号用户名（仅 server 持有，部署侧注入）；与内网 `.npmrc` 账密登录一致；不落日志、不进索引/文档/提交快照 |
+| `DSHHUB_NPM_REGISTRY_PASSWORD` | 空 | 私服写入（publish）用的服务账号密码（仅 server 持有，部署侧注入）；与 `USERNAME` 成对配置，任一为空即视为未配置写凭据；用户名亦视为凭据的一部分，二者均不落日志、不进索引/文档/提交快照。**账密只用于写入，读取侧匿名只读不变**（§11.4、PRD §6.2） |
 | `DSHHUB_NPM_REGISTRY_ANONYMOUS_READ` | `true` | 部署前置断言：为 `true` 时启动自检匿名读；为 `false` 则禁用 zip/folder 来源 |
 | `DSHHUB_PLUGIN_GIT_ALLOWED_HOSTS` | 空 | 逗号分隔的 Git host 白名单（只写 host[:port]，不写 scheme）。**为空即禁用 Git 来源**（fail closed）：避免"任意内网地址"成为 SSRF 面 |
 | `DSHHUB_PLUGIN_GIT_ALLOWED_PATH_PREFIXES` | 空 | 可选，形如 `git.corp:2222=/team/,/platform/`；为空表示该 host 任意 path 都允许（仍受 host 白名单约束） |
@@ -103,7 +104,8 @@ compose（`docker-compose.yml` / `compose.release.yml`）在 server 服务下新
 environment:
   DSHHUB_PUBLIC_BASE_URL: ${DSHHUB_PUBLIC_BASE_URL:-}
   DSHHUB_NPM_REGISTRY_URL: ${DSHHUB_NPM_REGISTRY_URL:-}
-  DSHHUB_NPM_REGISTRY_TOKEN: ${DSHHUB_NPM_REGISTRY_TOKEN:-}
+  DSHHUB_NPM_REGISTRY_USERNAME: ${DSHHUB_NPM_REGISTRY_USERNAME:-}
+  DSHHUB_NPM_REGISTRY_PASSWORD: ${DSHHUB_NPM_REGISTRY_PASSWORD:-}   # 由 Secret 注入，勿在 compose 文件中写明文
   DSHHUB_NPM_REGISTRY_ANONYMOUS_READ: "true"
   DSHHUB_PLUGIN_MARKET_ENABLED: "true"
   DSHHUB_PLUGIN_PUBLISH_ENABLED: "true"
@@ -128,7 +130,7 @@ environment:
 ```
 
 Helm（`deploy/k8s/base` + overlays）：
-- `pluginMarket.*` values 块映射上述变量；`registryToken` / `gitReadToken` 走 Secret（不进 ConfigMap）。
+- `pluginMarket.*` values 块映射上述变量；`registryUsername` / `registryPassword`（私服写入账密）/ `gitReadToken` 走 Secret（不进 ConfigMap），账密不得写入 ConfigMap 或 values 明文。
 - `scanner` Deployment 的资源请求上调（Node 22 常驻内存虽小，但 tar 解包 + CLI 启动峰值需 headroom）：建议 requests `cpu 200m / mem 512Mi`，limits `cpu 1000m / mem 1Gi`。
 - 不为 `/dsh/` 新增 Ingress path。
 
@@ -137,8 +139,8 @@ Helm（`deploy/k8s/base` + overlays）：
 `PluginRegistrySelfCheck`（`ApplicationReadyEvent`，异步、不阻塞启动）：
 
 1. `GET {registry}/`（或 `/-/ping`）可达性；不可达 → `uploadSourcesEnabled=false`，WARN。
-2. 无 token 情况下 `GET {registry}/{knownPackage}` 与 tarball 下载；401/403 → `uploadSourcesEnabled=false`，WARN「私服未开放匿名只读，zip/文件夹来源已禁用」。
-3. token 存在时 `GET {registry}/-/whoami`（若私服支持）；403 → `registryWritable=false`，`uploadSourcesEnabled=false`。
+2. **不携带任何写凭据（匿名）** `GET {registry}/{knownPackage}` 与 tarball 下载；401/403 → `uploadSourcesEnabled=false`，WARN「私服未开放匿名只读，zip/文件夹来源已禁用」。**匿名读自检是硬前置，与账密是否配置无关**。
+3. `DSHHUB_NPM_REGISTRY_USERNAME` 与 `DSHHUB_NPM_REGISTRY_PASSWORD` 均配置时，携带 Basic Auth `GET {registry}/-/whoami`（若私服支持）校验可写性；403 → `registryWritable=false`，`uploadSourcesEnabled=false`（fail-closed）；探测失败**不得记录账密明文**。
 4. Git 白名单为空 → `gitSourceEnabled=false`。
 5. 结果通过 `GET /api/v1/plugins/market` 暴露（`uploadSourcesEnabled`）并注册为 actuator health indicator（`pluginRegistry`），不参与 readiness（避免因外部依赖不可达而摘除全部 pod）。
 

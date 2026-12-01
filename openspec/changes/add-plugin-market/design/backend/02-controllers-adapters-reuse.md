@@ -80,6 +80,7 @@ public record ArchiveLimits(int maxEntries, long maxUncompressedBytes, long maxE
 实现约定：
 - 所有端口由 `dshhub-infra` 实现，`dshhub-domain` 只声明。**禁止**在 `domain/plugin` 中 import `org.springframework.web.*`、`software.amazon.*`、`org.eclipse.jgit.*`。
 - `NpmRegistryPort.publish` 的 HTTP 细节（`PUT /{name}`、`PUT /{name}/-/{file}`、`_attachments`、`dist-tags`、`registry` 归一化、preflight 探测）全部封在 `NpmRegistryPublishAdapter`；Verdaccio / Nexus / 私有实现只换这一个类。
+- **写入认证方式（v2.22）**：该适配器向私服写入（publish）统一用 **HTTP Basic Auth**（`Authorization: Basic base64(username:password)`），凭据来自部署侧注入、仅 server 持有的 `DSHHUB_NPM_REGISTRY_USERNAME` / `DSHHUB_NPM_REGISTRY_PASSWORD`，与内网 `.npmrc` 的账密登录一致；**不是 `Bearer <token>`**。账密只用于写入，读取侧（索引 / tarball / 安装）一律匿名无凭据。认证头组装、账号轮换与失败分类都封在 `NpmRegistryPublishAdapter` 内——换 Verdaccio / Nexus / 私有实现仍只换这一个类，边界不变；账密不落日志、不进索引 / 文档 / URL / 提交快照。
 - `spec` 参数（`npm:{name}@{version}` 或 `git+{url}#{commit}`）只作来源标签，**不参与闸门**（调用契约见本设计 §9.1）。
 - **npm 来源的版本解析与冻结（用户最新裁决）**：用户**只填包名（可 scoped）**，没有版本输入框；版本一律由服务端调 `resolveLatest(packageName)`（即 `resolveMetadata(name, null)`）取 registry `latest` dist-tag 指向的**最新非预发布版本**。`resolveMetadata` 保留可传版本/标签的签名供内部按已冻结快照重取同一制品，但**用户提交路径永不传版本**。解析出的版本在**提交那一刻冻结**进该次提交的快照（`plugin_submission.source_payload = npm{packageName, resolvedVersion, resolvedAt}`），扫描 / 审核 / 代发 / 上架**全程复用该冻结版本，后续阶段绝不重新解析 latest**——否则 `latest` 移动会造成"审的是 A、发的是 B"，破坏"扫的就是发的" sha512 与扫描指纹断言（§4.2、§6.2、§8.4）。上游后续发新版**不影响**已上架版本，要上新版必须重新提交（对应 `PRD §13` R11）。npm 来源的提交前校验（若有预检步骤）只经 `resolveLatest` 取 latest 元数据、**不读取任何版本参数**；其四类错误分类（包名不存在 / 无权限 / registry 不可达 / 只有预发布版本）保持不变，不因本裁决增删。
 

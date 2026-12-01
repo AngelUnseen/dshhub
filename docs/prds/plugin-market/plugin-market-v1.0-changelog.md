@@ -7,7 +7,7 @@
 | 项 | 值 |
 |---|---|
 | 对应 PRD | [`plugin-market-v1.0-prd.md`](./plugin-market-v1.0-prd.md) |
-| 当前版本 | **v2.20（冻结版）** ｜ 2026-11-27 |
+| 当前版本 | **v2.22（冻结版）** ｜ 2026-12-01 |
 | 当前状态 | **Frozen（已与 design 对齐）** |
 | design 侧 | [`openspec/changes/add-plugin-market/design/`](../../../openspec/changes/add-plugin-market/design/README.md)（26 个分册 + 索引 / 子索引，按 PRD 章节号对应） |
 | v1.1 及更早原文 | [`plugin-market-v1.0-prd.v1.1-archive.md`](./plugin-market-v1.0-prd.v1.1-archive.md)（未修改） |
@@ -38,6 +38,7 @@
 | **v2.19** | **按定稿原型同步 11 条裁决**：卡片显示复制次数、详情页不展开披露与裁决徽标、市场页去模块框、索引协议提示下沉、提交两步 + 返回 / 控制台布局（只写产品意图） |
 | **v2.20** | 按用户裁决删产品目标 4、用户侧披露全撤、提交页固定返回「我的插件」；末尾把状态位改为「已与 design 对齐」 |
 | **v2.21** | **标签改用技能市场同一套词表**（提交时不选、上架后挂摘）；**删除 9 类固定分类**，索引协议字段名不变、改承载标签 |
+| **v2.22** | 补写**平台服务端 → 私有 npm 镜像推送认证**产品口径：写入用 username/password 账密（与内网 `.npmrc` 一致、部署侧注入、仅服务端持有），用户侧红线不变、读取侧强制匿名只读 |
 
 ## 2. 完整修订说明
 
@@ -198,6 +199,14 @@ PRD v2.20 与 design 逐条对齐审计共发现 6 处口径冲突与 11 处文�
 **原型改动**：S03 标签 chip 由 9 类改为与 S02 技能市场完全一致的 6 个（`全部` + 办公效率 / 研发 / 学习 / 内容写作 / 资料研究 / 安全检查）；S03 note 03 重写为"同一套词表、同一个 `GET /labels`、不另造插件分类"；**S05 删除整个「标签*」必选字段**，desc 由"四样"改"三样"并说明提交页不选标签；S04 头部单徽标改为两个标签（办公效率、研发）、新增 note 07 说明标签口径与挂载权限；S06 / S07 示例数据里的旧分类值（开发工具 / 记忆 / 界面）全部替换为技能标签；S07 筛选按钮「全部分类」改「全部标签」、表头「分类」改「标签」、desc 与 note 03「改分类」改「改标签」；脚本注释「分类 chip 单选」改「标签 chip 单选」。
 
 **design 同步（已完成）**：`plugin.category` 列与 9 类枚举删除、`plugin_submission.category` 删除、新增 `plugin_label` 表、`idx_plugin_listed` 去掉 category 前缀；API `category` 参数与 schema 改为 `label` / `PluginLabelSlug`，删 `PATCH /plugins/{ns}/{slug}`（改分类）、新增 `PUT|DELETE /plugins/{ns}/{slug}/labels/{labelSlug}`；索引 `metadata.categories` 承载可见标签清单、`plugins[].metadata.category` 降为非必填主标签；前端 `PluginCategoryChips` → `PluginLabelChips`、删 `CategoryPicker`、详情页新增 `PluginLabelPanel`；i18n 删 9 类枚举键、筛选与列键改 `.label`；并新增 S27 断言守「标签只有一个来源」。共 13 个分册、+32 行。
+
+### v2.22 — 补写平台服务端向私有 npm 镜像推送的认证产品口径（冻结稿最小增量，不删改历史记录）
+
+用户裁决确认两项事实：① 代发目标是**私有 npm 镜像仓库**（非 npmjs.org 官方源）；② 内网实际环境 `.npmrc` 用 **username/password 账密**登录、不是 token。原 v2.21 正文凡涉认证只有用户侧"不填凭据 / 不含 Token"的禁止口径，**没有正向定义"平台服务端向私服写入时用哪种认证"**，本版补上这一缺口。**本次为冻结稿上的最小增量；历史版本条目（含被推翻的旧口径）一律不删改，章节号 1–13、验收 27 条均未变。**
+
+**产品口径（PRD §6.2 新增条目、§13 R7 拆读写两侧、§11 验收 7 对齐措辞）**：zip / 文件夹来源规范化成 npm 包后由平台服务端代发到私服，**写入（publish）统一采用 username/password 账密**认证（与内网 `.npmrc` 账密登录配置一致）。该账密是**部署侧配置 / 密钥管理注入、仅服务端持有的服务账号凭据，不是用户提交时填的凭据**——必须与"用户侧永不接触凭据"严格区分：用户四种来源表单仍不填任何凭据、安装文档 / 索引 / 页面仍不含任何 Token 或账密明文（§5.3、§6.3、§6.4、§7.3、§11 验收 7），账号细节不进索引 / 文档 / 日志 / URL。**私服匿名只读、DSH 客户端免凭据安装**这一部署前置条件不变，账密**只用于写入、不用于读取**；写入时认证 / 权限失败沿用既有失败分类与 fail-closed、可重试、不产生半成品，**不新增产品语义、不向用户暴露账密细节**（§6.5、§6.6、§13 R7）。
+
+**design 同步**：design 侧认证字段由 token（`DSHHUB_NPM_REGISTRY_TOKEN` / `Authorization: Bearer`）改为 username/password 账密、与内网 `.npmrc` 一致，由架构师并行完成；当前代码仍按 token 实现，账密改造另起任务（本版不动代码）。
 
 ---
 
