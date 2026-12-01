@@ -39,6 +39,9 @@ import org.slf4j.LoggerFactory;
  *   <li>{@link #publish} 依赖尚未裁决的私服行为（design §14.2 Q1），因此<b>不做降级、不做静默通过</b>：
  *       直接以稳定错误码失败，交由状态机落 {@code PUBLISH_FAILED}，绝不假装代发成功。</li>
  * </ol>
+ *
+ * <p>读取侧（元数据 GET 与 tarball 下载）强制匿名只读，绝不携带任何 Authorization 头
+ * （PRD v2.22 §6.2 / design §11.4）；服务账号账密只用于写入请求头，不进日志 / 错误 / 提交快照。
  */
 public class NpmRegistryHttpAdapter implements NpmRegistryPort {
 
@@ -52,13 +55,17 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
 
     private final HttpClient httpClient;
     private final String registryUrl;
-    private final String registryToken;
+    private final String registryUsername;
+    private final String registryPassword;
 
-    public NpmRegistryHttpAdapter(HttpClient httpClient, String registryUrl, String registryToken) {
+    public NpmRegistryHttpAdapter(HttpClient httpClient, String registryUrl,
+                                  String registryUsername, String registryPassword) {
         this.httpClient = httpClient;
         String trimmed = registryUrl == null ? "" : registryUrl.trim();
         this.registryUrl = trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
-        this.registryToken = registryToken == null ? "" : registryToken;
+        // 只做 null 归一化，不去 trim 用户名/密码：密码中的空格可能是有意设置的。
+        this.registryUsername = registryUsername == null ? "" : registryUsername;
+        this.registryPassword = registryPassword == null ? "" : registryPassword;
     }
 
     /** registry 地址未配置时一律 fail closed：不猜默认值、不静默降级到公网 npm。 */
@@ -242,12 +249,11 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
                     .connectTimeout(Duration.ofSeconds(10))
                     .followRedirects(java.net.http.HttpClient.Redirect.NORMAL)
                     .build();
+            // 读取侧强制匿名只读（PRD v2.22 §6.2 / design §11.4）：tarball 下载绝不携带任何
+            // Authorization 头；服务账号账密只用于写入（publish），不用于读取。
             java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest.newBuilder(uri)
                     .timeout(Duration.ofSeconds(120))
                     .GET();
-            if (!registryToken.isBlank()) {
-                builder.header("Authorization", "Bearer " + registryToken);
-            }
             java.net.http.HttpResponse<Path> response = client.send(builder.build(),
                     java.net.http.HttpResponse.BodyHandlers.ofFile(target));
             int status = response.statusCode();
@@ -428,8 +434,17 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         }
     }
 
-    /** registry token 只用于读请求头；绝不出现在日志、错误信息或提交快照里。 */
+    /**
+     * 组装写入凭据的 HTTP Basic Auth 头（design §3.3：{@code Authorization: Basic base64(username:password)}）。
+     *
+     * <p>用户名与密码必须同时非空，任一为空即视为未配置写凭据并返回空串。写入凭据只用于
+     * publish 请求头；绝不出现在日志、错误信息、索引、URL 或提交快照里，读取侧始终匿名。
+     */
     String authorizationHeaderValue() {
-        return registryToken.isBlank() ? "" : "Bearer " + registryToken;
+        if (registryUsername.isBlank() || registryPassword.isBlank()) {
+            return "";
+        }
+        String credentials = registryUsername + ":" + registryPassword;
+        return "Basic " + Base64.getEncoder().encodeToString(credentials.getBytes(StandardCharsets.UTF_8));
     }
 }

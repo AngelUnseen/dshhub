@@ -126,10 +126,13 @@ public class PluginMarketConfig {
     public NpmRegistryHttpAdapter npmRegistryPort(
             @Qualifier("pluginNpmHttpClient") HttpClient pluginNpmHttpClient,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
-            @Value("${dshhub.plugin.npm.registry-token:}") String registryToken) {
+            @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
+            @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword) {
         // 不填默认值：registry 地址为空时所有调用 fail closed（design §14.2 Q1），
         // 绝不静默降级到公网 npm 或本地假地址。
-        return new NpmRegistryHttpAdapter(pluginNpmHttpClient, registryUrl, registryToken);
+        // 账密由部署侧 Secret 注入、仅 server 持有，只用于写入（publish）请求头；
+        // 读取侧强制匿名只读，二者均不进日志 / 错误 / 提交快照（PRD v2.22 §6.2）。
+        return new NpmRegistryHttpAdapter(pluginNpmHttpClient, registryUrl, registryUsername, registryPassword);
     }
 
     @Bean

@@ -143,7 +143,8 @@ dshhub:
   plugin:
     npm:
       registry-url: ${DSHHUB_NPM_REGISTRY_URL:}
-      registry-token: ${DSHHUB_NPM_REGISTRY_TOKEN:}
+      registry-username: ${DSHHUB_NPM_REGISTRY_USERNAME:}
+      registry-password: ${DSHHUB_NPM_REGISTRY_PASSWORD:}
       anonymous-read: ${DSHHUB_NPM_REGISTRY_ANONYMOUS_READ:true}
     git:
       allowed-hosts: ${DSHHUB_PLUGIN_GIT_ALLOWED_HOSTS:}
