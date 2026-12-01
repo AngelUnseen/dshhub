@@ -544,6 +544,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/labels/{labelSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["attachPluginLabel"];
+        post?: never;
+        delete: operations["detachPluginLabel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{userId}/status": {
         parameters: {
             query?: never;
@@ -2912,6 +2928,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitMultipart_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/device/authorize": {
         parameters: {
             query?: never;
@@ -3601,6 +3633,86 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateProfile"];
+        trace?: never;
+    };
+    "/dsh/install/{namespace}/{slug}/{version}.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["installDoc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/install/{namespace}/{slug}.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["installDocLatest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/install/index.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["installIndexDoc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/index.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/icons/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["icon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/web/suites/{namespace}/{slug}/versions": {
@@ -6027,6 +6139,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["market"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["detail_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["versions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/security-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["securityScan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/submit-capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["submitCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/scan-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scanReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["market_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -6115,6 +6339,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["downloadByPath"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myPlugins"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6642,6 +6882,7 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PluginLabelSlug: string;
         SkillSuiteCreateRequest: {
             namespace: string;
             slug: string;
@@ -6926,6 +7167,7 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+            pluginSubmitEnabled?: boolean;
         };
         SaveDraftFileRequest: {
             path: string;
@@ -8093,6 +8335,24 @@ export interface components {
         };
         ClawHubDeleteResponse: {
             ok?: boolean;
+        };
+        ApiResponsePluginSubmissionAcceptedResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginSubmissionAcceptedResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginSubmissionAcceptedResponse: {
+            /** Format: int64 */
+            submissionId?: number;
+            status?: string;
+            /** Format: int64 */
+            pollAfterMs?: number;
         };
         AuthorizeRequest: {
             userCode?: string;
@@ -9584,6 +9844,7 @@ export interface components {
             canArchive?: boolean;
             canRestore?: boolean;
             canDelete?: boolean;
+            pluginSubmitEnabled?: boolean;
         };
         PageResponseMyNamespaceResponse: {
             items?: components["schemas"]["MyNamespaceResponse"][];
@@ -10094,6 +10355,200 @@ export interface components {
             match?: components["schemas"]["VersionInfo"];
             latestVersion?: components["schemas"]["VersionInfo"];
         };
+        ApiResponsePluginPage: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginPage"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        LocalizedText: {
+            zh?: string;
+            en?: string;
+            ko?: string;
+            ru?: string;
+            blank?: boolean;
+        };
+        PluginCardResponse: {
+            namespace?: string;
+            slug?: string;
+            packageName?: string;
+            title?: components["schemas"]["LocalizedText"];
+            description?: components["schemas"]["LocalizedText"];
+            iconUrl?: string;
+            author?: string;
+            latestVersion?: string;
+            /** Format: int64 */
+            promptCopyCount?: number;
+            visibility?: string;
+            namespaceIsPublic?: boolean;
+            statusKey?: string;
+            noticeKey?: string;
+        };
+        PluginPage: {
+            items?: components["schemas"]["PluginCardResponse"][];
+            /** Format: int64 */
+            total?: number;
+        };
+        ApiResponsePluginDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginDetailResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginDetailResponse: {
+            namespace?: string;
+            slug?: string;
+            packageName?: string;
+            title?: components["schemas"]["LocalizedText"];
+            description?: components["schemas"]["LocalizedText"];
+            iconUrl?: string;
+            author?: string;
+            homepage?: string;
+            repositoryUrl?: string;
+            visibility?: string;
+            namespaceIsPublic?: boolean;
+            statusKey?: string;
+            noticeKey?: string;
+            /** Format: int64 */
+            promptCopyCount?: number;
+            latestVersion?: string;
+            installPrompt?: string;
+            versions?: components["schemas"]["PluginVersionSummaryResponse"][];
+            labels?: components["schemas"]["SkillLabelDto"][];
+            canManageLabels?: boolean;
+        };
+        PluginVersionSummaryResponse: {
+            version?: string;
+            /** Format: int64 */
+            publishTimestamp?: number;
+            enginesDsh?: string;
+            sourceType?: string;
+            yanked?: boolean;
+            latest?: boolean;
+        };
+        ApiResponseListPluginVersionSummaryResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginVersionSummaryResponse"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        ApiResponsePluginScanSummaryResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginScanSummaryResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginScanSummaryResponse: {
+            scanStatus?: string;
+        };
+        ApiResponsePluginSubmitCapabilitiesResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginSubmitCapabilitiesResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceCapability: {
+            namespace?: string;
+            kind?: string;
+            available?: boolean;
+            reasonCode?: string;
+        };
+        PluginSubmitCapabilitiesResponse: {
+            available?: boolean;
+            reasonCode?: string;
+            namespaces?: components["schemas"]["NamespaceCapability"][];
+        };
+        ApiResponsePluginScanReportResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginScanReportResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        JsonNode: Record<string, never>;
+        PluginScanReportResponse: {
+            /** Format: int64 */
+            reportId?: number;
+            /** Format: int64 */
+            submissionId?: number;
+            /** Format: int64 */
+            versionId?: number;
+            /** Format: int32 */
+            attemptNo?: number;
+            status?: string;
+            verdict?: string;
+            capabilities?: components["schemas"]["JsonNode"];
+            redLineCodes?: components["schemas"]["JsonNode"];
+            summary?: components["schemas"]["JsonNode"];
+            report?: components["schemas"]["JsonNode"];
+            reportTruncated?: boolean;
+            toolVersion?: string;
+            /** Format: int32 */
+            schemaVersion?: number;
+            fingerprint?: string;
+            tarballSha512?: string;
+            /** Format: int32 */
+            durationMs?: number;
+            errorMessage?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponsePluginMarketInfoResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginMarketInfoResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        IndexState: {
+            dirty?: boolean;
+            /** Format: int64 */
+            gen?: number;
+            /** Format: date-time */
+            lastBuiltAt?: string;
+            /** Format: int32 */
+            pluginCount?: number;
+        };
+        PluginMarketInfoResponse: {
+            indexUrl?: string;
+            installIndexDocUrl?: string;
+            enabled?: boolean;
+            uploadSourcesEnabled?: boolean;
+            indexState?: components["schemas"]["IndexState"];
+        };
         ApiResponsePageResponseOrganizationSummaryResponse: {
             /** Format: int32 */
             code?: number;
@@ -10206,6 +10661,35 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        ApiResponsePluginDashboardPage: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginDashboardPage"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginDashboardItemResponse: {
+            namespace?: string;
+            slug?: string;
+            packageName?: string;
+            status?: string;
+            visibility?: string;
+            namespaceIsPublic?: boolean;
+            statusKey?: string;
+            noticeKey?: string;
+            latestVersion?: string;
+            /** Format: int64 */
+            promptCopyCount?: number;
+        };
+        PluginDashboardPage: {
+            items?: components["schemas"]["PluginDashboardItemResponse"][];
+            /** Format: int64 */
+            total?: number;
         };
         ApiResponseListAuthProviderResponse: {
             /** Format: int32 */
@@ -10619,6 +11103,31 @@ export interface components {
             action?: string;
             namespace?: string;
             slug?: string;
+        };
+        NpmSubmissionRequest: {
+            namespace: string;
+            /** @enum {string} */
+            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** @enum {string} */
+            sourceType: "npm";
+            packageName: string;
+        };
+        GitSubmissionRequest: {
+            namespace: string;
+            /** @enum {string} */
+            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** @enum {string} */
+            sourceType: "git";
+            url: string;
+        };
+        MultipartSubmissionRequest: {
+            namespace: string;
+            /** @enum {string} */
+            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** @enum {string} */
+            sourceType: "zip" | "folder";
+            /** Format: binary */
+            package: string;
         };
     };
     responses: never;
@@ -12156,6 +12665,50 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["ApiResponseTokenSummaryResponse"];
                 };
+            };
+        };
+    };
+    attachPluginLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: components["schemas"]["PluginLabelSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    detachPluginLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: components["schemas"]["PluginLabelSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -16528,6 +17081,35 @@ export interface operations {
             };
         };
     };
+    submitMultipart_1: {
+        parameters: {
+            query: {
+                namespace: string;
+                visibility?: string;
+                sourceType: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["MultipartSubmissionRequest"];
+                "application/json": components["schemas"]["NpmSubmissionRequest"] | components["schemas"]["GitSubmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSubmissionAcceptedResponse"];
+                };
+            };
+        };
+    };
     authorizeDevice: {
         parameters: {
             query?: never;
@@ -17652,6 +18234,117 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUpdateProfileResponse"];
+                };
+            };
+        };
+    };
+    installDoc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    installDocLatest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    installIndexDoc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    index: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    icon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -21324,6 +22017,164 @@ export interface operations {
             };
         };
     };
+    market: {
+        parameters: {
+            query?: {
+                q?: string;
+                label?: components["schemas"]["PluginLabelSlug"];
+                sort?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPage"];
+                };
+            };
+        };
+    };
+    detail_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDetailResponse"];
+                };
+            };
+        };
+    };
+    versions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListPluginVersionSummaryResponse"];
+                };
+            };
+        };
+    };
+    securityScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginScanSummaryResponse"];
+                };
+            };
+        };
+    };
+    submitCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
+                };
+            };
+        };
+    };
+    scanReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginScanReportResponse"];
+                };
+            };
+        };
+    };
+    market_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginMarketInfoResponse"];
+                };
+            };
+        };
+    };
     listOrganizations: {
         parameters: {
             query?: {
@@ -21454,6 +22305,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    myPlugins: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDashboardPage"];
+                };
             };
         };
     };

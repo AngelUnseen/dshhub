@@ -342,6 +342,10 @@ export async function fetchJson<T>(input: RequestInfo | URL, init?: RequestWithT
     cleanup()
   }
 
+  if (response.status === 204) {
+    return undefined as T
+  }
+
   let payload: unknown = null
 
   try {
@@ -812,8 +816,16 @@ function normalizeNamespaceSlug(namespace: string): string {
 }
 
 export const labelApi = {
+  async updatePluginLabel(namespace: string, slug: string, labelSlug: string, method: 'PUT' | 'DELETE'): Promise<void> {
+    const path = [normalizeNamespaceSlug(namespace), slug].map(encodeURIComponent).join('/')
+    await fetchJson<void>(`/api/v1/plugins/${path}/labels/${encodeURIComponent(labelSlug)}`, {
+      method,
+      headers: await ensureCsrfHeaders(),
+    })
+  },
+
   async listVisible(): Promise<LabelItem[]> {
-    return fetchJson<LabelItem[]>(`${WEB_API_PREFIX}/labels`)
+    return fetchJson<LabelItem[]>('/api/v1/labels')
   },
 
   async listSkillLabels(namespace: string, slug: string): Promise<LabelItem[]> {

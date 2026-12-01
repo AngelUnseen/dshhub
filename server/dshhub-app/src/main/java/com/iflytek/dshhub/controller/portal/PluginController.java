@@ -16,6 +16,8 @@ import com.iflytek.dshhub.dto.PluginVersionSummaryResponse;
 import com.iflytek.dshhub.repository.PluginPageQueryRepository;
 import com.iflytek.dshhub.service.plugin.PluginIndexService;
 import com.iflytek.dshhub.service.plugin.PluginQueryService;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
@@ -77,20 +79,22 @@ public class PluginController extends BaseApiController {
      *   <li>卡片可显示 {@code promptCopyCount}，<b>不</b>下发浏览数与任何裁决字段；</li>
      *   <li>{@code sort} 未知取值直接 400：静默降级成 {@code newest} 会让前端"排序点了没反应"
      *       却查不出原因；{@code page}/{@code size} 则截断（上限 48），因为越界分页没有语义歧义；</li>
-     *   <li><b>没有 {@code label} 参数</b>：标签体系在 T08（与技能市场同一套词表），
-     *       现在加会先造出第二套词表。</li>
+     *   <li>{@code label} 使用与技能市场共用的标签词表。</li>
      * </ol>
      */
     @GetMapping
     public ResponseEntity<ApiResponse<PluginPage>> market(
             @RequestParam(required = false) String q,
+            @RequestParam(required = false) @Parameter(
+                    schema = @Schema(ref = "#/components/schemas/PluginLabelSlug"))
+            String label,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
         PluginPageQueryRepository.MarketSort parsedSort = PluginPageQueryRepository.MarketSort
                 .parse(sort)
                 .orElseThrow(() -> new DomainBadRequestException("error.badRequest"));
-        PluginPage result = pageQueryRepository.loadMarketPage(q, parsedSort,
+        PluginPage result = pageQueryRepository.loadMarketPage(q, label, parsedSort,
                 page == null ? 0 : page, size == null ? PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE : size);
         // 计数会随复制变化：缓存一分钟就会出现"卡片 128、详情 131"（三处同源的要求）。
         return withNoStore(ok("response.success.read", result));

@@ -30,13 +30,15 @@ type MutationCallbacks = {
   onError: (error: unknown) => void
 }
 
-type ResourceLabelPanelProps = SkillLabelPanelProps & {
+type ResourceLabelPanelProps = Omit<SkillLabelPanelProps, 'namespace' | 'slug'> & {
   currentLabels?: LabelItem[]
   attachLabel: (labelSlug: string, callbacks: MutationCallbacks) => void
   detachLabel: (labelSlug: string, callbacks: MutationCallbacks) => void
   attachPending: boolean
   detachPending: boolean
-  translationPrefix: 'skillDetail' | 'suite'
+  translationPrefix: 'skillDetail' | 'suite' | 'plugin.labels'
+  analyticsResource?: 'skill' | 'suite' | 'plugin'
+  visibleCandidatesOnly?: boolean
 }
 
 function canManageLabelType(type: string, isSuperAdmin: boolean) {
@@ -78,7 +80,7 @@ function sortByPresentation(left: { displayName: string; slug: string; sortOrder
     || left.slug.localeCompare(right.slug, undefined, { sensitivity: 'base' })
 }
 
-function ResourceLabelPanel({
+export function ResourceLabelPanel({
   initialLabels,
   canManage,
   isSuperAdmin,
@@ -88,12 +90,16 @@ function ResourceLabelPanel({
   attachPending,
   detachPending,
   translationPrefix,
+  analyticsResource = translationPrefix === 'suite' ? 'suite' : 'skill',
+  visibleCandidatesOnly = false,
   compact = false,
 }: ResourceLabelPanelProps) {
   const { t, i18n } = useTranslation()
+  const text = (key: string) => t(`${translationPrefix}.${key}`)
   const locale = i18n.resolvedLanguage || i18n.language || 'en'
-  const { data: visibleLabels, isLoading: visibleLabelsLoading } = useVisibleLabels(canManage && !isSuperAdmin)
-  const { data: adminDefinitions, isLoading: adminDefinitionsLoading } = useAdminLabelDefinitions(canManage && isSuperAdmin)
+  const useAdminCatalog = isSuperAdmin && !visibleCandidatesOnly
+  const { data: visibleLabels, isLoading: visibleLabelsLoading, isError: visibleLabelsError } = useVisibleLabels(canManage && !useAdminCatalog)
+  const { data: adminDefinitions, isLoading: adminDefinitionsLoading } = useAdminLabelDefinitions(canManage && useAdminCatalog)
 
   if (!canManage) {
     return null
@@ -103,25 +109,25 @@ function ResourceLabelPanel({
     .slice()
     .sort(sortByPresentation)
   const currentLabelSlugs = new Set(currentLabels.map((label) => label.slug))
-  const candidateLabels = isSuperAdmin
+  const candidateLabels = useAdminCatalog
     ? (adminDefinitions ?? []).map((definition) => toCandidateLabel(definition, locale))
     : (visibleLabels ?? []).map((label, index) => ({ ...label, sortOrder: index }))
   const availableLabels = candidateLabels
     .filter((label) => !currentLabelSlugs.has(label.slug))
     .filter((label) => canManageLabelType(label.type, isSuperAdmin))
     .sort(sortByPresentation)
-  const isCatalogLoading = isSuperAdmin ? adminDefinitionsLoading : visibleLabelsLoading
+  const isCatalogLoading = useAdminCatalog ? adminDefinitionsLoading : visibleLabelsLoading
   const isMutating = attachPending || detachPending
 
   const handleAttach = (labelSlug: string) => {
     attachLabel(labelSlug, {
       onSuccess: () => {
-        toast.success(t(`${translationPrefix}.labelAttachSuccessTitle`), t(`${translationPrefix}.labelAttachSuccessDescription`))
+        toast.success(text('labelAttachSuccessTitle'), text('labelAttachSuccessDescription'))
       },
       onError: (error) => {
         toast.error(
-          t(`${translationPrefix}.labelAttachErrorTitle`),
-          error instanceof Error ? error.message : t(`${translationPrefix}.labelActionFallbackError`),
+          text('labelAttachErrorTitle'),
+          error instanceof Error ? error.message : text('labelActionFallbackError'),
         )
       },
     })
@@ -130,12 +136,12 @@ function ResourceLabelPanel({
   const handleDetach = (label: LabelItem) => {
     detachLabel(label.slug, {
       onSuccess: () => {
-        toast.success(t(`${translationPrefix}.labelDetachSuccessTitle`), t(`${translationPrefix}.labelDetachSuccessDescription`))
+        toast.success(text('labelDetachSuccessTitle'), text('labelDetachSuccessDescription'))
       },
       onError: (error) => {
         toast.error(
-          t(`${translationPrefix}.labelDetachErrorTitle`),
-          error instanceof Error ? error.message : t(`${translationPrefix}.labelActionFallbackError`),
+          text('labelDetachErrorTitle'),
+          error instanceof Error ? error.message : text('labelActionFallbackError'),
         )
       },
     })
@@ -146,15 +152,15 @@ function ResourceLabelPanel({
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <Tag className="w-4 h-4 text-muted-foreground" />
-          <span className="text-sm font-semibold font-heading text-foreground">{t(`${translationPrefix}.labelsSectionTitle`)}</span>
+          <span className="text-sm font-semibold font-heading text-foreground">{text('labelsSectionTitle')}</span>
         </div>
         <p className={compact ? 'text-xs text-muted-foreground' : 'text-sm text-muted-foreground'}>
-          {isSuperAdmin ? t(`${translationPrefix}.labelsSectionDescriptionSuperAdmin`) : t(`${translationPrefix}.labelsSectionDescription`)}
+          {text(isSuperAdmin ? 'labelsSectionDescriptionSuperAdmin' : 'labelsSectionDescription')}
         </p>
       </div>
 
       <div className={compact ? 'space-y-2' : 'space-y-3'}>
-        <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t(`${translationPrefix}.currentLabelsTitle`)}</div>
+        <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{text('currentLabelsTitle')}</div>
         {currentLabels.length > 0 ? (
           <div className="space-y-2">
             {currentLabels.map((label) => {
@@ -178,16 +184,22 @@ function ResourceLabelPanel({
                     <div className="mt-1 text-xs text-muted-foreground">{label.slug}</div>
                   </div>
                   {removable ? (
-                    <Button data-analytics-id={translationPrefix === 'suite' ? label.type === 'PRIVILEGED' ? 'suite.label.privileged.detach' : 'suite.label.recommended.detach' : label.type === 'PRIVILEGED' ? 'skill.label.privileged.detach' : 'skill.label.recommended.detach'}
+                    <Button data-analytics-id={
+                      analyticsResource === 'plugin'
+                        ? label.type === 'PRIVILEGED' ? 'plugin.label.privileged.detach' : 'plugin.label.recommended.detach'
+                        : analyticsResource === 'suite'
+                          ? label.type === 'PRIVILEGED' ? 'suite.label.privileged.detach' : 'suite.label.recommended.detach'
+                          : label.type === 'PRIVILEGED' ? 'skill.label.privileged.detach' : 'skill.label.recommended.detach'
+                    }
                       variant="outline"
                       size="sm"
                       onClick={() => handleDetach(label)}
                       disabled={isMutating}
                     >
-                      {detachPending ? t(`${translationPrefix}.processing`) : t(`${translationPrefix}.removeLabel`)}
+                      {text(detachPending ? 'processing' : 'removeLabel')}
                     </Button>
                   ) : (
-                    <span className="text-xs text-muted-foreground">{t(`${translationPrefix}.labelRestrictedHint`)}</span>
+                    <span className="text-xs text-muted-foreground">{text('labelRestrictedHint')}</span>
                   )}
                 </div>
               )
@@ -195,21 +207,29 @@ function ResourceLabelPanel({
           </div>
         ) : (
           <div className={compact ? 'rounded-lg border border-dashed border-border/70 px-3 py-2 text-xs text-muted-foreground' : 'rounded-xl border border-dashed border-border/70 px-3 py-4 text-sm text-muted-foreground'}>
-            {t(`${translationPrefix}.noLabelsAssigned`)}
+            {text('noLabelsAssigned')}
           </div>
         )}
       </div>
 
       <div className={compact ? 'space-y-2' : 'space-y-3'}>
-        <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t(`${translationPrefix}.availableLabelsTitle`)}</div>
+        <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{text('availableLabelsTitle')}</div>
         {isCatalogLoading ? (
           <div className={compact ? 'rounded-lg border border-dashed border-border/70 px-3 py-2 text-xs text-muted-foreground' : 'rounded-xl border border-dashed border-border/70 px-3 py-4 text-sm text-muted-foreground'}>
-            {t(`${translationPrefix}.loadingAvailableLabels`)}
+            {text('loadingAvailableLabels')}
           </div>
+        ) : visibleCandidatesOnly && visibleLabelsError ? (
+          <p role="status" className="text-sm text-muted-foreground">{text('loadFailed')}</p>
         ) : availableLabels.length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {availableLabels.map((label) => (
-              <Button data-analytics-id={translationPrefix === 'suite' ? label.type === 'PRIVILEGED' ? 'suite.label.privileged.attach' : 'suite.label.recommended.attach' : label.type === 'PRIVILEGED' ? 'skill.label.privileged.attach' : 'skill.label.recommended.attach'}
+              <Button data-analytics-id={
+                analyticsResource === 'plugin'
+                  ? label.type === 'PRIVILEGED' ? 'plugin.label.privileged.attach' : 'plugin.label.recommended.attach'
+                  : analyticsResource === 'suite'
+                    ? label.type === 'PRIVILEGED' ? 'suite.label.privileged.attach' : 'suite.label.recommended.attach'
+                    : label.type === 'PRIVILEGED' ? 'skill.label.privileged.attach' : 'skill.label.recommended.attach'
+              }
                 key={label.slug}
                 variant="outline"
                 size="sm"
@@ -217,13 +237,13 @@ function ResourceLabelPanel({
                 onClick={() => handleAttach(label.slug)}
                 disabled={isMutating}
               >
-                {attachPending ? t(`${translationPrefix}.processing`) : t(`${translationPrefix}.addLabel`, { label: label.displayName })}
+                {attachPending ? text('processing') : t(`${translationPrefix}.addLabel`, { label: label.displayName })}
               </Button>
             ))}
           </div>
         ) : (
           <div className={compact ? 'rounded-lg border border-dashed border-border/70 px-3 py-2 text-xs text-muted-foreground' : 'rounded-xl border border-dashed border-border/70 px-3 py-4 text-sm text-muted-foreground'}>
-            {t(`${translationPrefix}.noAvailableLabels`)}
+            {text('noAvailableLabels')}
           </div>
         )}
       </div>

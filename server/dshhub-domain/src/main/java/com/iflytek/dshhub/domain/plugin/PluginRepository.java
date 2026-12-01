@@ -10,6 +10,8 @@ public interface PluginRepository {
 
     Optional<Plugin> findLockedById(Long id);
 
+    List<Plugin> findLockedListedByNamespaceIdAndSlug(Long namespaceId, String slug);
+
     List<Plugin> findByNamespaceIdAndSlug(Long namespaceId, String slug);
 
     Optional<Plugin> findActiveByPackageName(String packageName);

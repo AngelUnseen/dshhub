@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 import com.iflytek.dshhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.dshhub.domain.namespace.NamespaceRole;
 import com.iflytek.dshhub.domain.plugin.PluginApiException;
+import com.iflytek.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.dshhub.dto.ApiResponse;
 import com.iflytek.dshhub.dto.ApiResponseFactory;
 import com.iflytek.dshhub.dto.PluginSubmitCapabilitiesResponse;
@@ -23,6 +24,11 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.mock.web.MockMultipartHttpServletRequest;
 import org.springframework.context.support.StaticMessageSource;
 
 /**
@@ -66,6 +72,33 @@ class PluginSubmissionControllerCapabilityTest {
         assertThat(response.code()).isZero();
         assertThat(response.data()).isSameAs(payload);
         verify(submissionService).resolveCapability(roles);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"category", "labels"})
+    void rejectsLabelFieldsBeforeAcceptingSubmission(String field) {
+        PlatformPrincipal principal = new PlatformPrincipal("user-1", "user-1", "user-1@example.com",
+                null, "github", Set.of("USER"));
+        for (String source : List.of("npm", "git")) {
+            DomainBadRequestException error = catchThrowableOfType(() -> controller.submitJson(
+                    Map.of("sourceType", source, "namespace", "team", "visibility", "PUBLIC", field, "editor-pick"),
+                    principal, Map.of(), new MockHttpServletRequest()), DomainBadRequestException.class);
+            assertThat(error).isNotNull();
+            assertThat(error.statusCode()).isEqualTo(400);
+        }
+
+        MockMultipartFile zip = new MockMultipartFile("package", "package.zip", "application/zip", new byte[] {1});
+        MockMultipartHttpServletRequest formRequest = new MockMultipartHttpServletRequest();
+        formRequest.addParameter(field, "editor-pick");
+        MockMultipartHttpServletRequest partRequest = new MockMultipartHttpServletRequest();
+        partRequest.addFile(new MockMultipartFile(field, "labels.txt", "text/plain", new byte[] {1}));
+        for (MockMultipartHttpServletRequest request : List.of(formRequest, partRequest)) {
+            DomainBadRequestException error = catchThrowableOfType(() -> controller.submitMultipart(
+                    "team", "PUBLIC", "zip", zip, principal, Map.of(), request), DomainBadRequestException.class);
+            assertThat(error).isNotNull();
+            assertThat(error.statusCode()).isEqualTo(400);
+        }
+        verifyNoInteractions(submissionService);
     }
 
     private ApiResponseFactory responseFactory() {

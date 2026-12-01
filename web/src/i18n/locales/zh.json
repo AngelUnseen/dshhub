@@ -3941,6 +3941,34 @@
     "reselect": "重新选择"
   },
   "plugin": {
+    "labels": {
+      "marketTitle": "插件市场",
+      "marketFailed": "无法加载插件列表。",
+      "detailFailed": "无法加载此插件。",
+      "retry": "重试",
+      "labelsSectionTitle": "标签管理",
+      "currentLabelsTitle": "当前标签",
+      "availableLabelsTitle": "可添加标签",
+      "loadingAvailableLabels": "正在加载可用标签...",
+      "noAvailableLabels": "当前没有可继续添加的标签。",
+      "addLabel": "添加 {{label}}",
+      "removeLabel": "移除",
+      "labelRestrictedHint": "仅超级管理员",
+      "labelAttachSuccessTitle": "标签已添加",
+      "labelAttachErrorTitle": "添加标签失败",
+      "labelDetachSuccessTitle": "标签已移除",
+      "labelDetachErrorTitle": "移除标签失败",
+      "labelActionFallbackError": "标签操作未能完成。",
+      "processing": "处理中...",
+      "filter": "按插件标签筛选",
+      "all": "全部",
+      "loadFailed": "无法加载标签。",
+      "labelsSectionDescription": "管理此插件的推荐标签。",
+      "labelsSectionDescriptionSuperAdmin": "管理此插件的推荐和特权标签。",
+      "noLabelsAssigned": "此插件暂无标签。",
+      "labelAttachSuccessDescription": "插件标签已更新。",
+      "labelDetachSuccessDescription": "插件标签已更新。"
+    },
     "scan": {
       "verdict": {
         "clear": "未检出风险信号",

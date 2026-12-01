@@ -26,6 +26,14 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     Optional<Plugin> findLockedById(@Param("id") Long id);
 
     @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug "
+            + "and p.status = com.iflytek.dshhub.domain.plugin.PluginStatus.LISTED "
+            + "and p.removedAt is null and p.nameReleasedAt is null order by p.id")
+    List<Plugin> findLockedListedByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
+                                                      @Param("slug") String slug);
+
+    @Override
     @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug "
             + "and p.nameReleasedAt is null")
     List<Plugin> findByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,

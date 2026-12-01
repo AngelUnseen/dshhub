@@ -3947,6 +3947,34 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "labels": {
+      "marketTitle": "Каталог плагинов",
+      "marketFailed": "Не удалось загрузить список плагинов.",
+      "detailFailed": "Не удалось загрузить этот плагин.",
+      "retry": "Повторить",
+      "labelsSectionTitle": "Метки",
+      "currentLabelsTitle": "Текущие метки",
+      "availableLabelsTitle": "Доступные метки",
+      "loadingAvailableLabels": "Загрузка доступных меток...",
+      "noAvailableLabels": "Сейчас нельзя прикрепить больше меток.",
+      "addLabel": "Добавить {{label}}",
+      "removeLabel": "Удалить",
+      "labelRestrictedHint": "Только суперадминистратор",
+      "labelAttachSuccessTitle": "Метка прикреплена",
+      "labelAttachErrorTitle": "Не удалось прикрепить метку",
+      "labelDetachSuccessTitle": "Метка удалена",
+      "labelDetachErrorTitle": "Не удалось удалить метку",
+      "labelActionFallbackError": "Действие с меткой не удалось выполнить.",
+      "processing": "Обработка...",
+      "filter": "Фильтр по метке плагина",
+      "all": "Все",
+      "loadFailed": "Не удалось загрузить метки.",
+      "labelsSectionDescription": "Управление рекомендованными метками плагина.",
+      "labelsSectionDescriptionSuperAdmin": "Управление рекомендованными и привилегированными метками плагина.",
+      "noLabelsAssigned": "У этого плагина пока нет меток.",
+      "labelAttachSuccessDescription": "Метки плагина обновлены.",
+      "labelDetachSuccessDescription": "Метки плагина обновлены."
+    },
     "scan": {
       "verdict": {
         "clear": "Признаков риска не обнаружено",

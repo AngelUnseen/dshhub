@@ -3941,6 +3941,34 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "labels": {
+      "marketTitle": "플러그인 마켓플레이스",
+      "marketFailed": "플러그인 목록을 불러오지 못했습니다.",
+      "detailFailed": "이 플러그인을 불러오지 못했습니다.",
+      "retry": "다시 시도",
+      "labelsSectionTitle": "라벨",
+      "currentLabelsTitle": "현재 라벨",
+      "availableLabelsTitle": "사용 가능한 라벨",
+      "loadingAvailableLabels": "사용 가능한 라벨을 불러오는 중...",
+      "noAvailableLabels": "현재 추가할 수 있는 라벨이 더 없습니다.",
+      "addLabel": "{{label}} 추가",
+      "removeLabel": "제거",
+      "labelRestrictedHint": "최고 관리자 전용",
+      "labelAttachSuccessTitle": "라벨을 추가했습니다",
+      "labelAttachErrorTitle": "라벨을 추가하지 못했습니다",
+      "labelDetachSuccessTitle": "라벨을 제거했습니다",
+      "labelDetachErrorTitle": "라벨을 제거하지 못했습니다",
+      "labelActionFallbackError": "라벨 작업을 완료하지 못했습니다.",
+      "processing": "처리하는 중...",
+      "filter": "플러그인 라벨로 필터링",
+      "all": "전체",
+      "loadFailed": "라벨을 불러오지 못했습니다.",
+      "labelsSectionDescription": "이 플러그인의 추천 라벨을 관리합니다.",
+      "labelsSectionDescriptionSuperAdmin": "이 플러그인의 추천 및 특권 라벨을 관리합니다.",
+      "noLabelsAssigned": "이 플러그인에는 아직 라벨이 없습니다.",
+      "labelAttachSuccessDescription": "플러그인 라벨이 업데이트되었습니다.",
+      "labelDetachSuccessDescription": "플러그인 라벨이 업데이트되었습니다."
+    },
     "scan": {
       "verdict": {
         "clear": "위험 신호가 감지되지 않았습니다",

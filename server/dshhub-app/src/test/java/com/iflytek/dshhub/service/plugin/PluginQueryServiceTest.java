@@ -71,7 +71,7 @@ class PluginQueryServiceTest {
         iconStore = mock(PluginIconStorePort.class);
         service = new PluginQueryService(plugins, versions, namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
-                iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC));
+                iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC), mock(com.iflytek.dshhub.repository.PluginLabelQueryRepository.class));
     }
 
     @Test

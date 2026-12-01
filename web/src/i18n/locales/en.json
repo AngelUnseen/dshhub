@@ -3943,6 +3943,34 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "labels": {
+      "marketTitle": "Plugin Marketplace",
+      "marketFailed": "Could not load plugins.",
+      "detailFailed": "Could not load this plugin.",
+      "retry": "Retry",
+      "labelsSectionTitle": "Labels",
+      "currentLabelsTitle": "Current labels",
+      "availableLabelsTitle": "Available labels",
+      "loadingAvailableLabels": "Loading available labels...",
+      "noAvailableLabels": "No more labels can be attached right now.",
+      "addLabel": "Add {{label}}",
+      "removeLabel": "Remove",
+      "labelRestrictedHint": "Super admin only",
+      "labelAttachSuccessTitle": "Label attached",
+      "labelAttachErrorTitle": "Failed to attach label",
+      "labelDetachSuccessTitle": "Label removed",
+      "labelDetachErrorTitle": "Failed to remove label",
+      "labelActionFallbackError": "The label action could not be completed.",
+      "processing": "Processing...",
+      "filter": "Filter by plugin label",
+      "all": "All",
+      "loadFailed": "Labels could not load.",
+      "labelsSectionDescription": "Manage recommended labels on this plugin.",
+      "labelsSectionDescriptionSuperAdmin": "Manage recommended and privileged labels on this plugin.",
+      "noLabelsAssigned": "This plugin has no labels yet.",
+      "labelAttachSuccessDescription": "The plugin labels were updated.",
+      "labelDetachSuccessDescription": "The plugin labels were updated."
+    },
     "scan": {
       "verdict": {
         "clear": "No risk signals detected",

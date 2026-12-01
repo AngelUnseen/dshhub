@@ -43,8 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
  *       列表投影一旦把它读出来，前端迟早会渲染成徽标（v2.20 ② 明确撤掉）。</li>
  * </ol>
  *
- * <p>{@code label} 筛选<b>本任务不实现</b>：标签体系在 T08（与技能市场同一套词表），
- * 现在加 {@code ?label=} 会先造出一个第二套词表，随后必须拆掉。
+ * <p>标签筛选复用技能市场的可见标签词表。
  */
 @Repository
 public class PluginPageQueryRepository {
@@ -66,12 +65,18 @@ public class PluginPageQueryRepository {
      *
      * <p>刻意<b>不含</b>可见性与空间公开性：那是策略的事，见类注释第 1 条。
      */
-    public static final String MARKET_CANDIDATE_JPQL =
+    private static final String MARKET_CANDIDATE_CONDITIONS =
             "select p from Plugin p"
                     + " where p.status = com.iflytek.dshhub.domain.plugin.PluginStatus.LISTED"
                     + " and p.removedAt is null"
-                    + " and p.nameReleasedAt is null"
-                    + " order by p.id";
+                    + " and p.nameReleasedAt is null";
+
+    public static final String MARKET_CANDIDATE_JPQL = MARKET_CANDIDATE_CONDITIONS + " order by p.id";
+
+    private static final String MARKET_LABEL_CANDIDATE_JPQL = MARKET_CANDIDATE_CONDITIONS
+            + " and exists (select l.id from PluginLabel l, LabelDefinition d"
+            + " where l.pluginId = p.id and l.labelId = d.id and d.slug = :label"
+            + " and d.visibleInFilter = true) order by p.id";
 
     /** 「我的插件」：只按创建者取，未上架状态也要能看到（作者视角）。 */
     public static final String OWN_PLUGINS_JPQL =
@@ -146,9 +151,11 @@ public class PluginPageQueryRepository {
      * @return 卡片页
      */
     @Transactional(readOnly = true)
-    public PluginPage loadMarketPage(String keyword, MarketSort sort, int page, int size) {
-        List<Plugin> candidates = entityManager.createQuery(MARKET_CANDIDATE_JPQL, Plugin.class)
-                .getResultList();
+    public PluginPage loadMarketPage(String keyword, String label, MarketSort sort, int page, int size) {
+        List<Plugin> candidates = label == null
+                ? entityManager.createQuery(MARKET_CANDIDATE_JPQL, Plugin.class).getResultList()
+                : entityManager.createQuery(MARKET_LABEL_CANDIDATE_JPQL, Plugin.class)
+                        .setParameter("label", label).getResultList();
         return buildMarketPage(candidates, namespacesById(candidates), keyword, sort, page, size);
     }
 

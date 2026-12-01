@@ -52,5 +52,7 @@ public record PluginDetailResponse(String namespace,
                                    long promptCopyCount,
                                    String latestVersion,
                                    String installPrompt,
-                                   List<PluginVersionSummaryResponse> versions) {
+                                   List<PluginVersionSummaryResponse> versions,
+                                   List<SkillLabelDto> labels,
+                                   boolean canManageLabels) {
 }

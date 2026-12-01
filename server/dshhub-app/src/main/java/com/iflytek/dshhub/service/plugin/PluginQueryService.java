@@ -20,7 +20,9 @@ import com.iflytek.dshhub.domain.plugin.PluginVisibilityActor;
 import com.iflytek.dshhub.domain.plugin.PluginVisibilityPolicy;
 import com.iflytek.dshhub.domain.plugin.ProbeContext;
 import com.iflytek.dshhub.domain.plugin.VisibilityDecision;
+import com.iflytek.dshhub.domain.plugin.PluginLabelService;
 import com.iflytek.dshhub.dto.PluginDetailResponse;
+import com.iflytek.dshhub.repository.PluginLabelQueryRepository;
 import com.iflytek.dshhub.dto.PluginVersionSummaryResponse;
 import java.time.Clock;
 import java.time.Duration;
@@ -119,6 +121,7 @@ public class PluginQueryService {
     private final PluginIconStorePort iconStore;
     private final PluginNamespaceContexts namespaceContexts;
     private final Clock clock;
+    private final PluginLabelQueryRepository labelQuery;
 
     /** 只读来源缓存：key = {@code name@version}，TTL 60s。 */
     private final ConcurrentHashMap<String, CachedSource> sourceCache = new ConcurrentHashMap<>();
@@ -133,7 +136,8 @@ public class PluginQueryService {
                               PluginPublicUrlBuilder urls,
                               PluginIconStorePort iconStore,
                               PluginNamespaceContexts namespaceContexts,
-                              Clock clock) {
+                              Clock clock,
+                              PluginLabelQueryRepository labelQuery) {
         this.plugins = Objects.requireNonNull(plugins, "plugins must not be null");
         this.versions = Objects.requireNonNull(versions, "versions must not be null");
         this.namespaces = Objects.requireNonNull(namespaces, "namespaces must not be null");
@@ -142,6 +146,7 @@ public class PluginQueryService {
         this.iconStore = Objects.requireNonNull(iconStore, "iconStore must not be null");
         this.namespaceContexts = Objects.requireNonNull(namespaceContexts, "namespaceContexts must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.labelQuery = labelQuery;
     }
 
     /**
@@ -197,7 +202,9 @@ public class PluginQueryService {
                 plugin.get().getPromptCopyCount(),
                 version,
                 installPrompt,
-                versionSummaries(plugin.get(), history, version));
+                versionSummaries(plugin.get(), history, version),
+                labelQuery.findByPluginId(plugin.get().getId()),
+                PluginLabelService.canManage(plugin.get(), actor));
         return Lookup.found(response);
     }
 

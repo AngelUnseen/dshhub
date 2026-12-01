@@ -5,6 +5,7 @@ import com.iflytek.dshhub.controller.BaseApiController;
 import com.iflytek.dshhub.domain.namespace.NamespaceRole;
 import com.iflytek.dshhub.domain.plugin.PluginApiException;
 import com.iflytek.dshhub.domain.plugin.PluginErrorGuidance;
+import com.iflytek.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.dshhub.dto.ApiResponse;
 import com.iflytek.dshhub.dto.ApiResponseFactory;
 import com.iflytek.dshhub.dto.PluginSubmissionAcceptedResponse;
@@ -30,6 +31,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
+import org.springframework.web.util.WebUtils;
 
 /**
  * 插件提交受理入口（design §4.1 / §7.2）。**本端点是唯一受理入口**。
@@ -78,6 +81,7 @@ public class PluginSubmissionController extends BaseApiController {
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
         String actorId = requireActor(principal);
+        rejectLabelFields(body);
         PluginSubmissionCommand command = PluginSubmissionCommand.json(
                 text(body.get("namespace")),
                 text(body.get("visibility")),
@@ -98,9 +102,20 @@ public class PluginSubmissionController extends BaseApiController {
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) throws IOException {
         String actorId = requireActor(principal);
+        rejectLabelFields(request.getParameterMap());
+        MultipartHttpServletRequest multipart = WebUtils.getNativeRequest(request, MultipartHttpServletRequest.class);
+        if (multipart != null) {
+            rejectLabelFields(multipart.getMultiFileMap());
+        }
         PluginSubmissionCommand command = PluginSubmissionCommand.multipart(namespace, visibility,
                 sourceType, packageFile.getOriginalFilename(), packageFile.getBytes());
         return accepted(submissionService.accept(command, actorId, roles, AuditRequestContext.from(request)));
+    }
+
+    private static void rejectLabelFields(Map<String, ?> fields) {
+        if (fields.containsKey("category") || fields.containsKey("labels")) {
+            throw new DomainBadRequestException("error.badRequest");
+        }
     }
 
     private ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> accepted(
@@ -122,4 +137,5 @@ public class PluginSubmissionController extends BaseApiController {
     private String text(Object value) {
         return value == null ? null : String.valueOf(value);
     }
+
 }

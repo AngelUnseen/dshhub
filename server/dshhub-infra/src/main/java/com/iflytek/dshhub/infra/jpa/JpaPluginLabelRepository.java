@@ -9,7 +9,7 @@ import org.springframework.stereotype.Repository;
  * {@link PluginLabelRepository} 的 JPA 适配器。
  *
  * <p>唯一键 {@code uq_plugin_label(plugin_id, label_id)} 由库兜底；适配器不吞异常，
- * 重复挂载会以约束冲突的形式暴露给调用方（治理端点据此返回 409 而不是静默成功）。
+ * 标签写入路径在插件行锁内判断是否已挂载，重复请求不会再次写入。
  */
 @Repository
 public class JpaPluginLabelRepository implements PluginLabelRepository {

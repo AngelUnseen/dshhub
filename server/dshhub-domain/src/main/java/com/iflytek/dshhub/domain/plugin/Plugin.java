@@ -148,6 +148,10 @@ public class Plugin {
         this.updatedAt = Instant.now(Clock.systemUTC());
     }
 
+    public void touch(Instant now) {
+        this.updatedAt = Objects.requireNonNull(now);
+    }
+
     public Long getId() {
         return id;
     }

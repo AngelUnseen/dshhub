@@ -74,7 +74,7 @@ class S17InstallPromptUniquenessTest {
         urls = new PluginPublicUrlBuilder(BASE_URL, "/");
         service = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.iflytek.dshhub.repository.PluginLabelQueryRepository.class));
     }
 
     @Test

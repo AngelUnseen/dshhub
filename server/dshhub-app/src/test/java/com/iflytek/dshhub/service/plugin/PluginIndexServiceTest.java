@@ -122,7 +122,7 @@ class PluginIndexServiceTest {
     @DisplayName("markDirty 只置脏并落库一次")
     void markDirtyFlagsTheSingleStateRow() {
         PluginIndexState state = PluginIndexState.seeded();
-        when(stateRepository.findById((short) 1)).thenReturn(Optional.of(state));
+        when(stateRepository.lockById((short) 1)).thenReturn(Optional.of(state));
         ReflectionTestUtils.setField(state, "dirty", false);
 
         service.markDirty();

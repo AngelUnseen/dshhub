@@ -23,6 +23,10 @@ public class LabelPermissionChecker {
         return platformRoles.contains("SUPER_ADMIN");
     }
 
+    public static boolean canManageLabelType(LabelType type, boolean superAdmin) {
+        return superAdmin || type != LabelType.PRIVILEGED;
+    }
+
     public boolean canManageSkillLabel(Skill skill,
                                        LabelDefinition labelDefinition,
                                        String userId,
@@ -37,7 +41,7 @@ public class LabelPermissionChecker {
         if (userId == null) {
             return false;
         }
-        if (labelDefinition.getType() == LabelType.PRIVILEGED) {
+        if (!canManageLabelType(labelDefinition.getType(), false)) {
             return false;
         }
         NamespaceRole namespaceRole = userNamespaceRoles.get(skill.getNamespaceId());
@@ -56,7 +60,7 @@ public class LabelPermissionChecker {
         if (platformRoles.contains("SUPER_ADMIN")) {
             return true;
         }
-        if (userId == null || labelDefinition.getType() == LabelType.PRIVILEGED) {
+        if (userId == null || !canManageLabelType(labelDefinition.getType(), false)) {
             return false;
         }
         return SkillSuiteAuthorizationPolicy.canCreateVersion(

@@ -161,7 +161,7 @@ public class PluginIndexService {
     /** 标记索引需要重建。幂等：多次动作只产出 1 份索引（gen 自增合并抖动）。 */
     @Transactional
     public void markDirty() {
-        stateRepository.findById(STATE_ID).ifPresent(state -> {
+        stateRepository.lockById(STATE_ID).ifPresent(state -> {
             state.markDirty(Instant.now(clock));
             stateRepository.save(state);
         });

@@ -156,7 +156,7 @@ public class PluginIndexQueryRepository {
 
     /** 可见标签清单（{@code label_definition.visible_in_filter = TRUE}，按 {@code sort_order} 升序）。 */
     public List<DshIndexCategory> loadVisibleCategories() {
-        List<LabelDefinition> definitions = labelDefinitions.findByVisibleInFilterTrueOrderBySortOrderAscSlugAsc();
+        List<LabelDefinition> definitions = labelDefinitions.findByVisibleInFilterTrueOrderBySortOrderAscIdAsc();
         if (definitions.isEmpty()) {
             return List.of();
         }
@@ -170,7 +170,7 @@ public class PluginIndexQueryRepository {
         for (LabelDefinition definition : definitions) {
             Map<String, String> byLocale = translations.getOrDefault(definition.getId(), Map.of());
             categories.add(new DshIndexCategory(definition.getSlug(),
-                    LocalizedText.of(byLocale.get("zh"), byLocale.get("en"),
+                    LocalizedText.of(byLocale.get("zh"), byLocale.getOrDefault("en", definition.getSlug()),
                             byLocale.get("ko"), byLocale.get("ru"))));
         }
         return categories;
@@ -217,7 +217,8 @@ public class PluginIndexQueryRepository {
                 continue;
             }
             primary.merge(link.getPluginId(), definition,
-                    (left, right) -> left.getSortOrder() <= right.getSortOrder() ? left : right);
+                    java.util.function.BinaryOperator.minBy(Comparator.comparingInt(LabelDefinition::getSortOrder)
+                            .thenComparing(LabelDefinition::getId)));
         }
         Map<Long, String> result = new HashMap<>();
         primary.forEach((pluginId, definition) -> result.put(pluginId, definition.getSlug()));

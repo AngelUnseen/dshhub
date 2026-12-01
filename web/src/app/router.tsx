@@ -98,6 +98,8 @@ const RegisterPage = createLazyRouteComponent(() => import('@/pages/register'), 
 const ResetPasswordPage = createLazyRouteComponent(() => import('@/pages/reset-password'), 'ResetPasswordPage')
 const PrivacyPolicyPage = createLazyRouteComponent(() => import('@/pages/privacy'), 'PrivacyPolicyPage')
 const SearchPage = createLazyRouteComponent(() => import('@/pages/search'), 'SearchPage')
+const PluginsPage = createLazyRouteComponent(() => import('@/pages/plugins'), 'PluginsPage')
+const PluginDetailPage = createLazyRouteComponent(() => import('@/pages/plugin-detail'), 'PluginDetailPage')
 const SuitesPage = createLazyRouteComponent(() => import('@/pages/suites'), 'SuitesPage')
 const SuiteDetailPage = createLazyRouteComponent(() => import('@/pages/suite-detail'), 'SuiteDetailPage')
 const TermsOfServicePage = createLazyRouteComponent(() => import('@/pages/terms'), 'TermsOfServicePage')
@@ -309,6 +311,23 @@ const searchRoute = createRoute({
   },
 })
 
+
+const pluginsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/plugins',
+  validateSearch: (search: Record<string, unknown>): { label?: string; page: number } => ({
+    label: typeof search.label === 'string' && search.label ? search.label : undefined,
+    page: typeof search.page === 'number' && Number.isSafeInteger(search.page) && search.page >= 0
+      ? Math.min(search.page, 2147483647) : 0,
+  }),
+  component: PluginsPage,
+})
+
+const pluginDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/plugins/$namespace/$slug',
+  component: PluginDetailPage,
+})
 
 const suitesRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -732,6 +751,8 @@ const routeTree = rootRoute.addChildren([
   resetPasswordRoute,
   privacyRoute,
   searchRoute,
+  pluginsRoute,
+  pluginDetailRoute,
   suitesRoute,
   suiteDetailRoute,
   termsRoute,
