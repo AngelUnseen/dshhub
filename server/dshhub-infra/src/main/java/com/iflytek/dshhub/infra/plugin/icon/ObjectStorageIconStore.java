@@ -47,6 +47,20 @@ public class ObjectStorageIconStore implements PluginIconStorePort {
         }
     }
 
+    /**
+     * 只读探测：先用 {@code exists} 判定，再读字节。
+     *
+     * <p>不用"try get 再 catch"：缺图标是正常情况（前端用首字母占位），
+     * 把正常情况做成异常会污染日志并让读路径误判为存储故障。
+     */
+    @Override
+    public java.util.Optional<IconAsset> find(String key) {
+        if (key == null || key.isBlank() || !objectStorage.exists(key)) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(get(key));
+    }
+
     private String extensionFor(String contentType) {
         if (contentType == null) {
             throw new IllegalArgumentException("icon contentType must not be null");

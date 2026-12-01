@@ -56,14 +56,18 @@ esac
 
 # Reject base paths whose first segment is reserved by the server's own Nginx
 # locations (/api/, /oauth2/, /login/, /assets/, /registry/, /nginx-health,
-# /.well-known/, /runtime-config.js). Generating `location ^~ /api/` would
-# shadow the real API route and take down the whole app. Kept in sync with
-# web/base-path-config.ts, validate-release-config.sh and the Helm checks.
+# /.well-known/, /runtime-config.js, /dsh/). Generating `location ^~ /api/` would
+# shadow the real API route and take down the whole app. `dsh` is reserved because
+# web/nginx.conf.template already declares `location ^~ /dsh/`: a base path of
+# `/dsh/` would emit a second, identical location and Nginx would refuse to start
+# ("duplicate location"), i.e. the whole site goes down instead of one route.
+# Kept in sync with web/base-path-config.ts, validate-release-config.sh and the
+# Helm checks.
 if [ "$DSHHUB_WEB_BASE_PATH" != / ]; then
   first_segment=${DSHHUB_WEB_BASE_PATH#/}
   first_segment=${first_segment%%/*}
   case "$first_segment" in
-    api|oauth2|login|assets|registry|nginx-health|.well-known|runtime-config.js|_dshhub-analytics)
+    api|oauth2|login|assets|registry|nginx-health|.well-known|runtime-config.js|_dshhub-analytics|dsh)
       echo "DSHHUB_WEB_BASE_PATH must not start with a segment reserved by the DSHHub server ($first_segment); it would shadow the server's own Nginx location: $DSHHUB_WEB_BASE_PATH" >&2
       exit 1
       ;;

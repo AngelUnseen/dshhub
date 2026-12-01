@@ -157,6 +157,9 @@ class ApiTokenCapabilityCatalogTest {
             keys.add("PUT " + prefix + "/skills/*/subscription");
             keys.add("DELETE " + prefix + "/skills/*/subscription");
         }
+        // 插件市场（T06）在 v1 对 API token 一律不开放：API_TOKEN_POLICIES 里**没有**任何
+        // /api/v1/plugins/** 条目，拒绝语义来自"无策略 ⇒ unsupported"。因此这里也不应有
+        // 任何插件 key——一旦有人补了 token 策略，本表的 expected/seen 比对会立刻报红。
         return keys;
     }
 

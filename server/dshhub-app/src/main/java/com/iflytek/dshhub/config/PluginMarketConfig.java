@@ -122,6 +122,88 @@ public class PluginMarketConfig {
         return new PluginTrustScanClient(pluginScanHttpClient, scannerBaseUrl, scanPath);
     }
 
+    /**
+     * 分发来源**探测专用**客户端（裁决 D4）。
+     *
+     * <p>为什么不能复用 {@code pluginNpmHttpClient}：它的读超时是 15s（同步受理要等一次元数据 GET），
+     * 而索引构建的整体预算只有 {@code PT20S} 覆盖全量条目——一个 15s 的卡顿就能吃掉 3/4 预算。
+     * 这里固定连接 1s / 读 2s（design §8.1.1「单次 PT2S（连接 PT1S）」）。
+     *
+     * <p>超时值的配置键刻意不暴露给部署：它和整体预算是同一份契约，能被调大就等于能被调坏。
+     */
+    @Bean
+    public HttpClient pluginIndexProbeHttpClient(WebClient.Builder webClientBuilder) {
+        reactor.netty.http.client.HttpClient reactorClient = reactor.netty.http.client.HttpClient.create()
+                .followRedirect(false)
+                .responseTimeout(Duration.ofSeconds(2))
+                .option(io.netty.channel.ChannelOption.CONNECT_TIMEOUT_MILLIS, 1000);
+        WebClient webClient = webClientBuilder.clone()
+                .clientConnector(new ReactorClientHttpConnector(reactorClient))
+                .build();
+        return new WebClientHttpClient(webClient);
+    }
+
+    /**
+     * 索引与安装文档里的所有绝对 URL 的拼装点。
+     *
+     * <p>{@code public-base-url} 未配置时构造出的 builder 不会抛异常（应用照常启动、站内功能不受影响），
+     * 但一旦要产出索引就会在装配阶段失败——这是刻意的：索引里不允许出现相对 homepage。
+     */
+    @Bean
+    public com.iflytek.dshhub.domain.plugin.PluginPublicUrlBuilder pluginPublicUrlBuilder(
+            @Value("${dshhub.public.base-url:}") String publicBaseUrl,
+            @Value("${dshhub.web.base-path:/}") String webBasePath) {
+        return new com.iflytek.dshhub.domain.plugin.PluginPublicUrlBuilder(publicBaseUrl, webBasePath);
+    }
+
+    /**
+     * 分发来源判定的唯一实现（design §8.1.1）。
+     *
+     * <p>探测走 {@code pluginIndexProbeHttpClient}，与受理链路的 {@code pluginNpmHttpClient} 分开，
+     * 两者共用同一个 {@link NpmRegistryHttpAdapter} 实例是不可能的（适配器绑定客户端），
+     * 因此这里再建一个只用于探测的适配器：读写同一份 registry 配置，但超时预算不同。
+     */
+    @Bean
+    public com.iflytek.dshhub.domain.plugin.PluginDistributionSourceResolver pluginDistributionSourceResolver(
+            @Qualifier("pluginIndexProbeHttpClient") HttpClient pluginIndexProbeHttpClient,
+            @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
+            @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
+            @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword) {
+        NpmRegistryHttpAdapter probeAdapter = new NpmRegistryHttpAdapter(pluginIndexProbeHttpClient,
+                registryUrl, registryUsername, registryPassword);
+        return new com.iflytek.dshhub.domain.plugin.DefaultPluginDistributionSourceResolver(
+                probeAdapter, registryUrl);
+    }
+
+    @Bean
+    public com.iflytek.dshhub.domain.plugin.PluginInstallDocRenderer pluginInstallDocRenderer() {
+        return new com.iflytek.dshhub.domain.plugin.PluginInstallDocRenderer();
+    }
+
+    @Bean
+    public com.iflytek.dshhub.domain.plugin.PluginIndexAssembler pluginIndexAssembler(
+            com.iflytek.dshhub.domain.plugin.PluginDistributionSourceResolver resolver,
+            com.iflytek.dshhub.domain.plugin.PluginPublicUrlBuilder pluginPublicUrlBuilder,
+            java.time.Clock clock) {
+        return new com.iflytek.dshhub.domain.plugin.PluginIndexAssembler(
+                resolver, pluginPublicUrlBuilder, clock);
+    }
+
+    @Bean
+    public com.iflytek.dshhub.domain.plugin.PluginIndexPublisherPort pluginIndexPublisher(
+            ObjectStorageService objectStorage, java.time.Clock clock) {
+        return new com.iflytek.dshhub.infra.plugin.index.ObjectStorageIndexPublisher(objectStorage, clock);
+    }
+
+    @Bean
+    public com.iflytek.dshhub.service.plugin.PluginIndexReadCache pluginIndexReadCache(
+            java.time.Clock clock,
+            @Value("${dshhub.plugin.index.cache-ttl:PT60S}") Duration cacheTtl) {
+        long ttlSeconds = cacheTtl == null || cacheTtl.isNegative() || cacheTtl.isZero()
+                ? 60L : cacheTtl.toSeconds();
+        return new com.iflytek.dshhub.service.plugin.PluginIndexReadCache(clock, ttlSeconds);
+    }
+
     @Bean
     public NpmRegistryHttpAdapter npmRegistryPort(
             @Qualifier("pluginNpmHttpClient") HttpClient pluginNpmHttpClient,

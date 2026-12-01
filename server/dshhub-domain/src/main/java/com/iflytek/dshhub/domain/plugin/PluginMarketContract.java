@@ -35,6 +35,47 @@ public final class PluginMarketContract {
 
     public static final Set<String> ICON_EXTENSIONS = Set.of("svg", "png", "jpg", "webp");
 
+        /** 索引内 {@code plugins[].icon} 的相对路径前缀（与 {@code /dsh/index.json} 同级解析）。 */
+    public static final String ICON_RELATIVE_PREFIX = "icons/";
+
+        /** 图标对象键去掉该前缀后即为索引里的相对路径（{@code dsh/index.json} 与 {@code dsh/icons/} 同级）。 */
+    public static final String ICON_OBJECT_KEY_ROOT = "dsh/";
+
+        /** 单次构建的候选项上限（裁决 D5：常量 + 超限 warn，不新增配置键）。 */
+    public static final int INDEX_MAX_PLUGINS = 500;
+
+        /** 索引体积上限，默认 32 MiB（design §8.4 第 12 条）。 */
+    public static final long INDEX_MAX_BYTES = 32L * 1024 * 1024;
+
+        /** 分发来源探测的整体预算（design §8.1.1：{@code PT20S}）。 */
+    public static final java.time.Duration INDEX_PROBE_BUDGET = java.time.Duration.ofSeconds(20);
+
+        /** 分发来源探测的有界并发（design §8.1.1：8）。 */
+    public static final int INDEX_PROBE_CONCURRENCY = 8;
+
+        /** 索引指针的强 ETag 形态：{@code "dsh-gen-{gen}"}（design §7.1 / §4.4）。 */
+    public static String deriveEtag(long gen) {
+        return "\"dsh-gen-" + gen + "\"";
+    }
+
+        /** {@code /dsh/index.json} 的缓存头（design §7.1）。 */
+    public static final String INDEX_CACHE_CONTROL = "public, max-age=60";
+
+        /** 安装文档的缓存头（design §7.1 / §4.5）。 */
+    public static final String INSTALL_DOC_CACHE_CONTROL = "public, max-age=60";
+
+        /** 图标的缓存头（design §7.1）。 */
+    public static final String ICON_CACHE_CONTROL = "public, max-age=86400";
+
+        /** {@code /dsh} 前缀：该前缀下任何响应都不得是 3xx（design §4.4 硬约束）。 */
+    public static final String DSH_PATH_PREFIX = "/dsh";
+
+        /** 安装文档路径前缀。 */
+    public static final String INSTALL_DOC_PATH_PREFIX = "/dsh/install/";
+
+        /** 索引文档路径。 */
+    public static final String INDEX_DOC_PATH = "/dsh/index.json";
+
         /** design §7.4.1 A–F 族的 51 条同步错误码。 */
     public static final Set<String> SYNCHRONOUS_ERROR_CODES = Set.of(
             "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",

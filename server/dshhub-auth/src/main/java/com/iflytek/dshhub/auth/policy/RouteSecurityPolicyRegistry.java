@@ -39,6 +39,22 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(null, "/v3/api-docs/**"),
             RouteAuthorizationPolicy.permitAll(null, "/swagger-ui/**"),
             RouteAuthorizationPolicy.permitAll(null, "/.well-known/**"),
+            // 插件市场（T06）：/dsh 下的索引、图标与安装文档必须匿名可读，且**永不重定向**。
+            // 该前缀不进认证链，也就不读会话、不读 Cookie（design §4.4「匿名可读」）。
+            RouteAuthorizationPolicy.permitAll(null, "/dsh/**"),
+            // 提交相关必须排在 /api/v1/plugins/*/* 之前：否则 GET /api/v1/plugins/submissions/123
+            // 会被详情页的 permitAll 规则放成匿名可读（两个通配段把 "submissions/123" 也匹配掉了）。
+            RouteAuthorizationPolicy.authenticated(null, "/api/v1/plugins/submissions/**"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/submit-capabilities"),
+            // 保留段的前置声明（与 skills 侧显式前置 star/rating/reviews 的做法一致）：
+            // 这两个是治理侧完整报告，形状恰好是两段（scan-reports/42），不前置就会被下面的
+            // /api/v1/plugins/*/* 兜成匿名。注册表首个命中生效，所以"声明在通配之前"就是全部防线。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/scan-reports/**"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/reports/**"),
+            // 市场运行时信息与插件详情/版本列表（design §7.1 `security: []`）。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/market"),
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*"),
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*/versions"),
             RouteAuthorizationPolicy.roles(null, "/actuator/prometheus", "SUPER_ADMIN", "AUDITOR"),
             RouteAuthorizationPolicy.roles(null, "/actuator/metrics", "SUPER_ADMIN"),
             RouteAuthorizationPolicy.roles(null, "/actuator/metrics/**", "SUPER_ADMIN"),
@@ -201,6 +217,16 @@ public class RouteSecurityPolicyRegistry {
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/web/skills"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/web/skills/**"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/labels"),
+            // 插件市场（T06）在 v1 对 API token **一律不开放**，因此本表刻意没有任何
+            // /api/v1/plugins/** 条目：authorizeApiToken 的拒绝语义就是
+            // "没有匹配的 policy ⇒ unsupported"，这就是唯一的拦截手段。
+            //
+            // 为什么不能给"公开读"配 require(GET, "/api/v1/plugins/*/*", "skill:read")：
+            // Ant 的两段通配必然同时吃掉 scan-reports/42 与 submissions/123——那两条是
+            // 治理侧与提交侧，配上 scope 等于给任何持 skill:read 的 token 开出读治理
+            // 证据的后门。而 allow/require 表达不了"排除保留段"，所以只能整体不开。
+            // 功能上也没有损失：插件读取本身匿名可读，客户端不带 token 即可。
+            // 运行期由 SESSION_ONLY_ROUTES 登记 + 本表无策略共同保证（见类尾注释）。
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/web/labels"),
             ApiTokenPolicy.allow(HttpMethod.PUT, "/api/v1/skills/*/star"),
             ApiTokenPolicy.allow(HttpMethod.DELETE, "/api/v1/skills/*/star"),
@@ -345,6 +371,23 @@ public class RouteSecurityPolicyRegistry {
             "DELETE /api/web/skills/id/*",
             "DELETE /api/web/skills/*/*",
             "PUT /api/v1/namespaces/*/members/*/team-auto-publication",
+            // ── 插件市场（T06）整体走 session/匿名口径，v1 不对 API token 开放 ─────────────────
+            // 插件读取本身匿名可读，客户端不带 token 即可；反过来，只要给"公开读"配一条
+            // require(GET,"/api/v1/plugins/*/*","skill:read")，Ant 的两段通配就会把
+            // submissions/123 与 scan-reports/42 一起放进来（提权）。
+            // 运行时的拦截来自"API_TOKEN_POLICIES 里没有任何 /api/v1/plugins/** 条目" ⇒ unsupported；
+            // 下面这些登记是**契约声明**：任何往插件路径加 token 策略的改动都会让
+            // sessionOnlyRoutes_areRejectedForApiTokens 立刻变红。
+            "ANY /api/v1/plugins/**",
+            "ANY /api/v1/plugins/submissions/**",
+            // 逐条列出（与授权表里的插件条目一一对应）：门禁测试用 routeKey 精确匹配，
+            // 只有 "GET <pattern>" 这种精确键才能被它识别为"已登记"。
+            "GET /api/v1/plugins/market",
+            "GET /api/v1/plugins/*/*",
+            "GET /api/v1/plugins/*/*/versions",
+            "GET /api/v1/plugins/submit-capabilities",
+            "GET /api/v1/plugins/scan-reports/**",
+            "GET /api/v1/plugins/reports/**",
             "PUT /api/web/namespaces/*/members/*/team-auto-publication"
     );
 

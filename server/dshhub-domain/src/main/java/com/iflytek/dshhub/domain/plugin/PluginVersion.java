@@ -153,6 +153,11 @@ public class PluginVersion {
         return version;
     }
 
+    /** 上架时间（Unix 秒）；只有 {@code LISTED} 版本才有值。索引生成要求它必须存在。 */
+    public Long getPublishTimestamp() {
+        return publishTimestamp;
+    }
+
     public PluginSourceType getSourceType() {
         return PluginSourceType.fromDbValue(sourceType);
     }

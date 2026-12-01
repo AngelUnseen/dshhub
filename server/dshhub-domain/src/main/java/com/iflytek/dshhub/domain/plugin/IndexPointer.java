@@ -9,5 +9,5 @@ public record IndexPointer(int format,
                            String sha256,
                            long size,
                            Instant builtAt,
-                           IndexPointer previous) {
+                           String previous) {
 }

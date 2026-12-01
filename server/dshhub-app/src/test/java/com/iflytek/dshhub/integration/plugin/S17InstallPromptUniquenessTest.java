@@ -1,0 +1,176 @@
+package com.iflytek.dshhub.integration.plugin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.iflytek.dshhub.domain.namespace.Namespace;
+import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.namespace.NamespaceStatus;
+import com.iflytek.dshhub.domain.plugin.DistributionSource;
+import com.iflytek.dshhub.domain.plugin.Plugin;
+import com.iflytek.dshhub.domain.plugin.PluginDistributionSourceResolver;
+import com.iflytek.dshhub.domain.plugin.PluginIconStorePort;
+import com.iflytek.dshhub.domain.plugin.PluginPublicUrlBuilder;
+import com.iflytek.dshhub.domain.plugin.PluginRepository;
+import com.iflytek.dshhub.domain.plugin.PluginSourceType;
+import com.iflytek.dshhub.domain.plugin.PluginSubmissionSource;
+import com.iflytek.dshhub.domain.plugin.PluginVersion;
+import com.iflytek.dshhub.domain.plugin.PluginVersionRepository;
+import com.iflytek.dshhub.domain.plugin.PluginVisibility;
+import com.iflytek.dshhub.domain.plugin.PluginVisibilityActor;
+import com.iflytek.dshhub.dto.PluginDetailResponse;
+import com.iflytek.dshhub.dto.PluginVersionSummaryResponse;
+import com.iflytek.dshhub.service.plugin.PluginNamespaceContexts;
+import com.iflytek.dshhub.service.plugin.PluginQueryService;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
+
+/**
+ * <b>S17：{@code installPrompt} 的版本唯一性</b>（PRD §7.2.1、design §16 S17）。
+ *
+ * <p>这句话是用户唯一会复制的安装入口，所以它里面的<b>两处版本必须是同一个变量拼两次</b>：
+ * 安装文档 URL 的 {@code {version}} 段，和 {@code name@{version}}。任何一处单独变化都会让
+ * 用户复制到"文档说 A、命令装 B"的组合，而 DSH 那边不会报错，只会装错。
+ *
+ * <p>本测试把三条断言依次钉住：两处相等 → 都等于此刻最新 {@code LISTED} 版本 →
+ * {@code versions[]} 不承载任何安装路径信息（否则前端就有第二种拼法）。
+ */
+class S17InstallPromptUniquenessTest {
+
+    private static final Instant NOW = Instant.parse("2026-11-25T08:00:00Z");
+    private static final String BASE_URL = "https://dshhub.example.com";
+
+    /** 从提示句里抠出两处版本：安装文档 URL 段 + {@code package@version}。 */
+    private static final Pattern PROMPT = Pattern.compile(
+            "^请按照 (\\S+) 安装 DSH 插件 ([^@\\s]+)@([^\\s。]+)。$");
+
+    private PluginRepository plugins;
+    private PluginVersionRepository versions;
+    private NamespaceRepository namespaces;
+    private PluginQueryService service;
+    private PluginPublicUrlBuilder urls;
+
+    @BeforeEach
+    void setUp() {
+        plugins = mock(PluginRepository.class);
+        versions = mock(PluginVersionRepository.class);
+        namespaces = mock(NamespaceRepository.class);
+        PluginDistributionSourceResolver resolver = mock(PluginDistributionSourceResolver.class);
+        when(resolver.resolve(anyString(), any(), any()))
+                .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
+        urls = new PluginPublicUrlBuilder(BASE_URL, "/");
+        service = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
+                mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    @DisplayName("installPrompt 的两处版本逐字符相等，且等于最新 LISTED 版本")
+    void thePromptCarriesOneVersionTwice() {
+        givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L),
+                listedVersion(21L, "1.1.0", 1_700_000_200L));
+
+        PluginDetailResponse detail = detail();
+
+        Matcher matcher = PROMPT.matcher(detail.installPrompt());
+        assertThat(matcher.matches()).as("提示句形状固定：%s", detail.installPrompt()).isTrue();
+        String urlVersion = lastPathSegment(matcher.group(1));
+        String commandVersion = matcher.group(3);
+        assertThat(urlVersion).isEqualTo(commandVersion);
+        assertThat(urlVersion).isEqualTo(detail.latestVersion());
+        assertThat(commandVersion).isEqualTo("1.1.0");
+    }
+
+    @Test
+    @DisplayName("prompt 里的 URL 与 PluginPublicUrlBuilder 逐字符一致（前端不拼 URL）")
+    void thePromptUrlComesFromTheUrlBuilder() {
+        givenHistory(listedVersion(21L, "1.1.0", 1_700_000_200L));
+
+        PluginDetailResponse detail = detail();
+
+        assertThat(detail.installPrompt()).contains(urls.installDocUrl("team-a", "hello", "1.1.0"));
+    }
+
+    @Test
+    @DisplayName("最新版本被撤下后，prompt 立刻改用剩下的 LISTED 版本（不允许指向 404）")
+    void thePromptFollowsTheLatestListedVersionAfterAYank() {
+        PluginVersion newest = listedVersion(22L, "2.0.0", 1_700_000_300L);
+        newest.yank("author-1");
+        givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L),
+                listedVersion(21L, "1.1.0", 1_700_000_200L), newest);
+
+        PluginDetailResponse detail = detail();
+
+        assertThat(detail.latestVersion()).isEqualTo("1.1.0");
+        assertThat(detail.installPrompt()).doesNotContain("2.0.0");
+        assertThat(detail.installPrompt()).contains("@1.1.0");
+    }
+
+    @Test
+    @DisplayName("versions[] 只读历史：记录组件固定 6 个，不含 installPrompt / 安装路径")
+    void versionsPayloadCarriesNoInstallPath() {
+        assertThat(Arrays.stream(PluginVersionSummaryResponse.class.getRecordComponents())
+                .map(component -> component.getName()).toList())
+                .containsExactly("version", "publishTimestamp", "enginesDsh", "sourceType", "yanked", "latest");
+    }
+
+    @Test
+    @DisplayName("versions[] 里恰好一个 latest，且与 prompt 使用的版本一致")
+    void exactlyOneVersionIsFlaggedLatest() {
+        givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L),
+                listedVersion(21L, "1.1.0", 1_700_000_200L));
+
+        PluginDetailResponse detail = detail();
+
+        List<String> latests = detail.versions().stream()
+                .filter(PluginVersionSummaryResponse::latest)
+                .map(PluginVersionSummaryResponse::version)
+                .toList();
+        assertThat(latests).containsExactly(detail.latestVersion());
+    }
+
+    // ---------------------------------------------------------------- fixtures
+
+    private PluginDetailResponse detail() {
+        return service.detail("team-a", "hello", PluginVisibilityActor.anonymous()).value();
+    }
+
+    private void givenHistory(PluginVersion... history) {
+        Namespace namespace = new Namespace("team-a", "Team A", "owner-1");
+        ReflectionTestUtils.setField(namespace, "id", 1L);
+        namespace.setStatus(NamespaceStatus.ACTIVE);
+        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
+        Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author-1", PluginVisibility.PUBLIC);
+        ReflectionTestUtils.setField(plugin, "id", 10L);
+        plugin.setTitleEn("Hello plugin");
+        plugin.markListed(20L);
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(plugin));
+        when(versions.findByPluginId(10L)).thenReturn(List.of(history));
+    }
+
+    private static PluginVersion listedVersion(Long id, String version, long publishTimestamp) {
+        PluginVersion row = new PluginVersion(10L, version, PluginSourceType.NPM,
+                PluginSubmissionSource.NPM, "author-1");
+        ReflectionTestUtils.setField(row, "id", id);
+        row.markListed(publishTimestamp);
+        return row;
+    }
+
+    private static String lastPathSegment(String url) {
+        String withoutSuffix = url.endsWith(".md") ? url.substring(0, url.length() - 3) : url;
+        return withoutSuffix.substring(withoutSuffix.lastIndexOf('/') + 1);
+    }
+}

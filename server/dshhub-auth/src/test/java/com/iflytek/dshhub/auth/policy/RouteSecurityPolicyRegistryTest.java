@@ -524,6 +524,119 @@ class RouteSecurityPolicyRegistryTest {
         }
     }
 
+    @Test
+    void pluginMarketReadRoutesAreAnonymousWhileSubmissionRoutesStayAuthenticated() {
+        // /dsh/** 匿名：DSH 客户端不带任何凭据，索引源一旦要求登录就整链路不可用。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/dsh/index.json"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/dsh/install/team/foo/1.0.0.md"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/dsh/icons/0123456789abcdef.svg"));
+        // 市场运行时信息与详情/版本列表匿名可读。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/v1/plugins/market"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/v1/plugins/team/foo"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/v1/plugins/team/foo/versions"));
+        // 顺序钉子：submissions 的 authenticated 条目必须在 plugins/*/* 之前，
+        // 否则 GET /plugins/submissions/1 会被两个通配段放成匿名。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                registry.accessLevel("GET", "/api/v1/plugins/submissions/1"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                registry.accessLevel("POST", "/api/v1/plugins/submissions"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                registry.accessLevel("GET", "/api/v1/plugins/submit-capabilities"));
+        assertTrue(indexOf(null, "/api/v1/plugins/submissions/**")
+                < indexOf(HttpMethod.GET, "/api/v1/plugins/*/*"),
+                "the submissions policy must precede the public plugin detail pattern");
+    }
+
+    @Test
+    void pluginReservedSegmentsStayAuthenticatedWhileOnlyTheFourPublicReadsAreAnonymous() {
+        // 通配 permitAll(GET, "/api/v1/plugins/*/*") 会兜住**任何**两段路径，
+        // 因此治理/提交侧的保留段必须显式前置为 authenticated（首个命中生效）。
+        for (String reserved : List.of(
+                "/api/v1/plugins/scan-reports/42",
+                "/api/v1/plugins/reports/42",
+                "/api/v1/plugins/submissions/123",
+                "/api/v1/plugins/submissions/123/files",
+                "/api/v1/plugins/submit-capabilities")) {
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                    registry.accessLevel("GET", reserved),
+                    "reserved plugin segment must never fall through to the anonymous detail pattern: " + reserved);
+        }
+        // 写操作本来就不被 GET 通配命中，这里钉住"别哪天顺手写成 ANY"。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                registry.accessLevel("POST", "/api/v1/plugins/team/foo/stats"));
+
+        // 只有这 4 条（+ /dsh/**）是匿名的，多一条都不行。
+        for (String anonymous : List.of(
+                "/dsh/index.json",
+                "/dsh/install/index.md",
+                "/api/v1/plugins/market",
+                "/api/v1/plugins/team/foo",
+                "/api/v1/plugins/team/foo/versions")) {
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                    registry.accessLevel("GET", anonymous), "public plugin read must stay anonymous: " + anonymous);
+        }
+
+        // 顺序钉子：三条保留段条目都必须排在 plugins/*/* 之前。
+        int wildcard = indexOf(HttpMethod.GET, "/api/v1/plugins/*/*");
+        assertTrue(wildcard >= 0);
+        assertReservedPrecedes(wildcard, null, "/api/v1/plugins/submissions/**");
+        assertReservedPrecedes(wildcard, HttpMethod.GET, "/api/v1/plugins/scan-reports/**");
+        assertReservedPrecedes(wildcard, HttpMethod.GET, "/api/v1/plugins/reports/**");
+    }
+
+    @Test
+    void pluginRoutesRejectEveryApiTokenWhileStayingAnonymousOnTheWebLayer() {
+        // 插件市场在 v1 对 API token 一律不开放：拒绝语义 = "没有任何匹配的 policy ⇒ unsupported"。
+        // 连 ALL_SCOPES 也必须拒——只要给公开读配上 skill:read，Ant 的两段通配就会把
+        // submissions/123 与 scan-reports/42 一起放进来（提权）。
+        for (String route : List.of(
+                "/api/v1/plugins/scan-reports/42",
+                "/api/v1/plugins/reports/42",
+                "/api/v1/plugins/submissions/123",
+                "/api/v1/plugins/market",
+                "/api/v1/plugins/team/foo",
+                "/api/v1/plugins/team/foo/versions",
+                "/api/v1/plugins/submit-capabilities")) {
+            assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
+            assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);
+        }
+        // web 层匿名可读不受影响：token 侧拒绝 ≠ 浏览器/DSH 客户端被要求登录。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/v1/plugins/market"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/v1/plugins/team/foo"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/v1/plugins/team/foo/versions"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/dsh/index.json"));
+    }
+
+    @Test
+    void pluginRoutesDeclareNoApiTokenPolicyAtAll() {
+        // 结构性钉子：任何 /api/v1/plugins/** 的 token 策略出现都会立刻变红。
+        List<String> pluginTokenPolicies = registry.apiTokenPolicies().stream()
+                .map(policy -> RouteSecurityPolicyRegistry.routeKey(policy.method(), policy.pattern()))
+                .filter(key -> key.contains("/api/v1/plugins/"))
+                .toList();
+
+        assertTrue(pluginTokenPolicies.isEmpty(),
+                "plugin market reads are session/anonymous only in v1; unexpected token policies: "
+                        + pluginTokenPolicies);
+    }
+
+    private void assertReservedPrecedes(int wildcard, HttpMethod method, String pattern) {
+        int index = indexOf(method, pattern);
+        assertTrue(index >= 0, "missing reserved segment policy: " + pattern);
+        assertTrue(index < wildcard,
+                pattern + " must be declared before /api/v1/plugins/*/* or it becomes anonymous");
+    }
+
     private int indexOf(HttpMethod method, String pattern) {
         List<RouteSecurityPolicyRegistry.RouteAuthorizationPolicy> policies = registry.authorizationPolicies();
         for (int i = 0; i < policies.size(); i++) {

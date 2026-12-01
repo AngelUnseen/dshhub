@@ -135,16 +135,74 @@ public class PluginIndexState {
         this.updatedAt = Instant.now(Clock.systemUTC());
     }
 
-    public void markBuilt(String key, String etag, long size, Instant builtAt, String error) {
-        this.builtGen = this.gen;
+    /**
+     * 认领后的收尾：指针已切换成功（design §4.3 时序图 {@code completeBuilt}）。
+     *
+     * <p>签名按设计裁决 D2 固定：{@code builtGen} 取<b>认领时</b>的代号而不是当前 {@code gen}
+     * ——两者在"构建期间又被标脏"时会不同，用 {@code gen} 会把未发布的那一代误记为已构建。
+     *
+     * <p>{@code dirty} 的重算规则同样是 D2 的一部分：只有认领之后发生的标脏才算"新一轮待建"，
+     * 认领之前的标脏已经被这一代索引覆盖掉了。这样 worker 才能在
+     * {@code dirty == true} 时于同一轮立即再跑一次，而不必等下一个 tick。
+     *
+     * @param claimedGen 认领时前进到的世代号
+     * @param claimedAt 认领时刻（用于判断标脏是否发生在其后）
+     * @param key 已发布的版本化索引对象键
+     * @param etag 指针的强 ETag
+     * @param size 索引字节数
+     * @param builtAt 构建完成时刻
+     * @param error {@code last_error}；成功时为 {@code null}
+     */
+    public void markBuilt(long claimedGen,
+                          Instant claimedAt,
+                          String key,
+                          String etag,
+                          long size,
+                          Instant builtAt,
+                          String error) {
+        this.builtGen = claimedGen;
         this.currentKey = key;
         this.currentEtag = etag;
         this.currentSizeBytes = size;
         this.lastBuiltAt = builtAt == null ? Instant.now(Clock.systemUTC()) : builtAt;
         this.lastError = error;
-        this.dirty = false;
+        this.dirty = dirtyMarkedAt != null && claimedAt != null && dirtyMarkedAt.isAfter(claimedAt);
         this.leaseUntil = null;
         this.leaseOwner = null;
         this.updatedAt = Instant.now(Clock.systemUTC());
+    }
+
+    /**
+     * 构建失败时的收尾（design §4.3 时序图 {@code releaseWithError}）。
+     *
+     * <p>与 {@link #markBuilt} 的区别只有两点，但两点都是硬约束：
+     * <ol>
+     *   <li><b>指针与 {@code current_key} / {@code built_gen} 一律不动</b>——失败时保留上一版索引继续服务
+     *       （{@code PRD §8.6}），把 {@code current_key} 写成 {@code null} 会让 {@code /dsh/index.json} 直接 404；</li>
+     *   <li><b>{@code dirty} 保持 {@code true}</b>，否则这一代失败后再也不会被重建（没有任何东西会再标脏）。</li>
+     * </ol>
+     *
+     * @param claimedAt 认领时刻（保留用于诊断与后续 tick 的租约判定）
+     * @param error {@code last_error} 文本，格式 {@code V{n}: 中文短语}
+     */
+    public void releaseWithError(Instant claimedAt, String error) {
+        this.lastError = error;
+        this.dirty = true;
+        this.leaseUntil = null;
+        this.leaseOwner = null;
+        this.updatedAt = Instant.now(Clock.systemUTC());
+    }
+
+    /** 可用性诊断：是否仍有未生效的标脏（{@code /api/v1/plugins/market} 的 {@code indexState.dirty}）。 */
+    public long getBuiltGenForRead() {
+        return builtGen;
+    }
+
+    public String getCurrentEtag() {
+        return currentEtag;
+    }
+
+    public Long getCurrentSizeBytes() {
+        return currentSizeBytes;
     }
 }

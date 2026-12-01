@@ -190,6 +190,11 @@ dshhub:
       lease: ${DSHHUB_PLUGIN_INDEX_LEASE:PT2M}
       cache-ttl: ${DSHHUB_PLUGIN_INDEX_CACHE_TTL:PT60S}
       max-bytes: ${DSHHUB_PLUGIN_INDEX_MAX_BYTES:33554432}
+      # 首次触发延迟：留出应用启动与 Flyway 的时间，避免刚起来就构建一次。
+      initial-delay-ms: ${DSHHUB_PLUGIN_INDEX_INITIAL_DELAY_MS:15000}
+      # 索引 worker 独占调度线程（bean: pluginIndexTaskScheduler），不与默认单线程池共用，
+      # 否则一次 20s 的探测预算会把既有 @Scheduled（含 5s 的扫描派发）全部饿死。
+      scheduler-pool-size: ${DSHHUB_PLUGIN_INDEX_SCHEDULER_POOL_SIZE:1}
     source-probe:
       timeout: ${DSHHUB_PLUGIN_SOURCE_PROBE_TIMEOUT:PT2S}
       budget: ${DSHHUB_PLUGIN_SOURCE_PROBE_BUDGET:PT20S}
@@ -284,6 +289,10 @@ dshhub:
       enabled: ${DSHHUB_NAMESPACE_PERSONAL_PROVISIONING_ENABLED:true}
   public:
     base-url: ${DSHHUB_PUBLIC_BASE_URL:}
+  web:
+    # 与 nginx 入口脚本读取的是同一个变量：索引里的绝对 URL 必须带同一段 base path，
+    # 否则子路径部署下 /dsh/ 安装文档与详情页链接都会 404。
+    base-path: ${DSHHUB_WEB_BASE_PATH:/}
   access-policy:
     mode: OPEN
   storage:
