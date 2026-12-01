@@ -3991,10 +3991,29 @@
     "submit": {
       "source": {
         "npm": {
-          "name": "Package name"
+          "name": "Package name",
+          "nameHint": "Enter only the package name (scoped names are allowed); the server resolves the latest non-prerelease version."
         },
         "git": {
-          "commitHint": "Commit"
+          "commitHint": "Commit",
+          "url": "Repository URL",
+          "urlHint": "Enter only the repository URL; the package must live at the repository root."
+        },
+        "title": "Plugin source",
+        "help": "Choose one source at a time; this form has no version field.",
+        "tab": {
+          "npm": "npm package",
+          "git": "Git repository",
+          "zip": "ZIP file",
+          "folder": "Folder"
+        },
+        "zip": {
+          "drop": "Choose a ZIP file",
+          "hint": "Only ZIP archives are accepted."
+        },
+        "folder": {
+          "drop": "Choose a folder",
+          "hint": "Select a plugin folder from your device."
         }
       },
       "capability": {
@@ -4004,6 +4023,71 @@
           "spaceNotEnabled": "This space has not opened plugin submission yet.",
           "unknown": "Plugin submission is not available right now. Please try again later."
         }
+      },
+      "title": "Submit a plugin",
+      "subtitle": "Choose a source and review the details; the version is resolved by the server at submission.",
+      "displayName": "Display name",
+      "displayNameHelp": "Editable, up to 200 characters; defaults to the package name.",
+      "namespace": {
+        "label": "Namespace",
+        "help": "Choose the destination space; unavailable spaces stay visible but disabled with a reason.",
+        "placeholder": "Select a namespace",
+        "loadFailed": "Could not load namespaces. Please try again."
+      },
+      "visibility": {
+        "label": "Visibility",
+        "help": "Required; non-public scopes are not included in the index."
+      },
+      "autoParsed": {
+        "title": "Parsed details",
+        "readonlyHint": "Read-only: the version and package metadata are resolved by the server on acceptance.",
+        "name": "Name",
+        "version": "Version",
+        "engines": "Runtime",
+        "repository": "Repository",
+        "readme": "README",
+        "icon": "Icon",
+        "empty": "No source entered yet",
+        "pending": "Pending resolution",
+        "versionPending": "Resolved by the server on acceptance"
+      },
+      "checklist": {
+        "title": "Before you submit",
+        "item": {
+          "source": "The source field is complete",
+          "version": "No version is entered; the server resolves and freezes it",
+          "visibility": "A visibility scope is selected",
+          "labels": "Labels are attached on the detail page after listing; the submission form has no label field"
+        }
+      },
+      "action": {
+        "next": "Next: confirm",
+        "nextHint": "Version and display details are checked once more before submission"
+      },
+      "confirm": {
+        "title": "Confirm submission",
+        "displayName": "Display name",
+        "packageVersion": "Package and version",
+        "visibility": "Visibility",
+        "summary": "Summary",
+        "reviewNote": "Review notice",
+        "backToEdit": "Back to editing",
+        "publish": "Confirm publish",
+        "versionPending": " (resolved by server)",
+        "packagePending": " (source not entered)",
+        "summaryPending": "Resolved from the package after submission",
+        "namePending": " (not set)"
+      },
+      "back": "Back to my plugins",
+      "progress": {
+        "title": "Submission received",
+        "stage": {
+          "RECEIVED": "Received"
+        },
+        "submissionId": "Submission ID",
+        "status": "Status",
+        "pollAfter": "Suggested poll interval (ms)",
+        "receivedHint": "This is the actual receipt; no speculative progress is shown."
       }
     },
     "error": {
@@ -4061,6 +4145,13 @@
       "scanFailed": "Scanning failed; please retry later",
       "scanInvalidReport": "The scan report cannot be parsed",
       "unknown": "The operation did not complete; please retry later or contact an administrator"
+    },
+    "visibility": {
+      "formHint": {
+        "public": "Included in the index when the space is public and discoverable in DSH",
+        "namespaceOnly": "Not in the index: only namespace members can see it on this site",
+        "private": "Not in the index: only the author can see it"
+      }
     }
   }
 }

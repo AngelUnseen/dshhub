@@ -3989,10 +3989,29 @@
     "submit": {
       "source": {
         "npm": {
-          "name": "包名"
+          "name": "包名",
+          "nameHint": "仅填写包名，可 scoped；版本由服务端取最新非预发布版本。"
         },
         "git": {
-          "commitHint": "提交号"
+          "commitHint": "提交号",
+          "url": "仓库地址",
+          "urlHint": "只填写仓库地址；包需位于仓库根目录。"
+        },
+        "title": "插件来源",
+        "help": "每次只选择一种来源；表单不提供版本字段。",
+        "tab": {
+          "npm": "npm 包名",
+          "git": "Git 仓库",
+          "zip": "ZIP 文件",
+          "folder": "文件夹"
+        },
+        "zip": {
+          "drop": "选择 ZIP 文件",
+          "hint": "仅接受 ZIP 压缩包。"
+        },
+        "folder": {
+          "drop": "选择文件夹",
+          "hint": "从本地选择插件文件夹。"
         }
       },
       "capability": {
@@ -4002,6 +4021,71 @@
           "spaceNotEnabled": "该空间尚未开放插件提交",
           "unknown": "当前暂不可提交插件，请稍后再试"
         }
+      },
+      "title": "提交插件",
+      "subtitle": "选择来源并确认发布信息；版本由服务端在提交时解析。",
+      "displayName": "显示名称",
+      "displayNameHelp": "可修改，最多 200 字；默认取包名。",
+      "namespace": {
+        "label": "命名空间",
+        "help": "提交到哪个空间；不可用的空间会置灰并说明原因。",
+        "placeholder": "请选择命名空间",
+        "loadFailed": "命名空间加载失败，请稍后重试"
+      },
+      "visibility": {
+        "label": "可见范围",
+        "help": "必选；非公开范围不会进入索引源。"
+      },
+      "autoParsed": {
+        "title": "自动解析",
+        "readonlyHint": "以下信息只读，版本与包元数据由服务端在受理时解析。",
+        "name": "名称",
+        "version": "版本",
+        "engines": "运行环境",
+        "repository": "仓库",
+        "readme": "说明文档",
+        "icon": "图标",
+        "empty": "尚未填写来源",
+        "pending": "待解析",
+        "versionPending": "由服务端在受理时解析"
+      },
+      "checklist": {
+        "title": "提交前检查",
+        "item": {
+          "source": "来源字段填写完整",
+          "version": "不填写版本，版本由服务端解析并冻结",
+          "visibility": "已选择可见范围",
+          "labels": "插件上架后在详情页挂标签，提交表单不提供标签字段"
+        }
+      },
+      "action": {
+        "next": "下一步：确认",
+        "nextHint": "提交前将再次核对版本与展示信息"
+      },
+      "confirm": {
+        "title": "确认提交信息",
+        "displayName": "显示名称",
+        "packageVersion": "包名与版本",
+        "visibility": "可见范围",
+        "summary": "简介",
+        "reviewNote": "审核说明",
+        "backToEdit": "返回编辑",
+        "publish": "确认发布",
+        "versionPending": "（服务端解析）",
+        "packagePending": "（待填写来源）",
+        "summaryPending": "提交后由服务端解析包内说明",
+        "namePending": "（未填写）"
+      },
+      "back": "返回我的插件",
+      "progress": {
+        "title": "提交已受理",
+        "stage": {
+          "RECEIVED": "已受理"
+        },
+        "submissionId": "提交编号",
+        "status": "状态",
+        "pollAfter": "建议轮询间隔（毫秒）",
+        "receivedHint": "已收到提交回执；这里只展示本次回执，不展示推测的进度。"
       }
     },
     "error": {
@@ -4059,6 +4143,13 @@
       "scanFailed": "扫描失败，请稍后重试",
       "scanInvalidReport": "扫描报告无法解析",
       "unknown": "操作未完成，请稍后重试或联系管理员"
+    },
+    "visibility": {
+      "formHint": {
+        "public": "空间公开时进入索引源，DSH「发现」页可搜到",
+        "namespaceOnly": "不会进入索引源：DSH 搜不到，仅该命名空间成员在站内可见",
+        "private": "不会进入索引源：DSH 搜不到，仅作者本人可见"
+      }
     }
   }
 }

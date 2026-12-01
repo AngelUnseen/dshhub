@@ -3989,10 +3989,29 @@
     "submit": {
       "source": {
         "npm": {
-          "name": "패키지 이름"
+          "name": "패키지 이름",
+          "nameHint": "패키지 이름만 입력하세요. 버전은 서버가 최신 비시험 버전으로 확인합니다."
         },
         "git": {
-          "commitHint": "커밋"
+          "commitHint": "커밋",
+          "url": "저장소 주소",
+          "urlHint": "저장소 주소만 입력하세요. 패키지는 저장소 루트에 있어야 합니다."
+        },
+        "title": "플러그인 소스",
+        "help": "한 번에 하나의 소스만 선택합니다. 이 양식에는 버전 입력란이 없습니다.",
+        "tab": {
+          "npm": "npm 패키지",
+          "git": "Git 저장소",
+          "zip": "ZIP 파일",
+          "folder": "폴더"
+        },
+        "zip": {
+          "drop": "ZIP 파일 선택",
+          "hint": "ZIP 압축 파일만 허용됩니다."
+        },
+        "folder": {
+          "drop": "폴더 선택",
+          "hint": "기기에서 플러그인 폴더를 선택하세요."
         }
       },
       "capability": {
@@ -4002,6 +4021,71 @@
           "spaceNotEnabled": "이 공간은 아직 플러그인 제출을 지원하지 않습니다.",
           "unknown": "현재 플러그인을 제출할 수 없습니다. 잠시 후 다시 시도해 주세요."
         }
+      },
+      "title": "플러그인 제출",
+      "subtitle": "소스를 선택하고 게시 정보를 확인하세요. 버전은 제출 시 서버가 확인합니다.",
+      "displayName": "표시 이름",
+      "displayNameHelp": "수정 가능하며 최대 200자입니다. 기본값은 패키지 이름입니다.",
+      "namespace": {
+        "label": "네임스페이스",
+        "help": "제출할 공간을 선택하세요. 사용할 수 없는 공간은 이유와 함께 비활성화됩니다.",
+        "placeholder": "네임스페이스 선택",
+        "loadFailed": "네임스페이스를 불러오지 못했습니다. 다시 시도해 주세요."
+      },
+      "visibility": {
+        "label": "공개 범위",
+        "help": "필수 항목이며 공개가 아닌 범위는 인덱스에 포함되지 않습니다."
+      },
+      "autoParsed": {
+        "title": "자동 분석",
+        "readonlyHint": "읽기 전용입니다. 버전과 패키지 정보는 접수 시 서버가 분석합니다.",
+        "name": "이름",
+        "version": "버전",
+        "engines": "실행 환경",
+        "repository": "저장소",
+        "readme": "설명 문서",
+        "icon": "아이콘",
+        "empty": "소스가 입력되지 않았습니다",
+        "pending": "확인 중",
+        "versionPending": "접수 시 서버가 확인합니다"
+      },
+      "checklist": {
+        "title": "제출 전 확인",
+        "item": {
+          "source": "소스 항목을 모두 입력했습니다",
+          "version": "버전을 입력하지 않습니다. 서버가 확인하여 고정합니다",
+          "visibility": "공개 범위를 선택했습니다",
+          "labels": "게시 후 상세 페이지에서 레이블을 연결합니다. 제출 양식에는 레이블 항목이 없습니다"
+        }
+      },
+      "action": {
+        "next": "다음: 확인",
+        "nextHint": "제출 전 버전과 표시 정보를 한 번 더 확인합니다"
+      },
+      "confirm": {
+        "title": "제출 정보 확인",
+        "displayName": "표시 이름",
+        "packageVersion": "패키지 및 버전",
+        "visibility": "공개 범위",
+        "summary": "요약",
+        "reviewNote": "검토 안내",
+        "backToEdit": "편집으로 돌아가기",
+        "publish": "게시 확인",
+        "versionPending": "(서버에서 확인)",
+        "packagePending": "(소스 미입력)",
+        "summaryPending": "제출 후 패키지 설명을 분석합니다",
+        "namePending": "(미설정)"
+      },
+      "back": "내 플러그인으로 돌아가기",
+      "progress": {
+        "title": "제출 접수 완료",
+        "stage": {
+          "RECEIVED": "접수됨"
+        },
+        "submissionId": "제출 ID",
+        "status": "상태",
+        "pollAfter": "권장 폴링 간격(ms)",
+        "receivedHint": "실제 접수 결과만 표시하며 추정 진행 상태는 표시하지 않습니다."
       }
     },
     "error": {
@@ -4059,6 +4143,13 @@
       "scanFailed": "검사에 실패했습니다. 나중에 다시 시도하세요",
       "scanInvalidReport": "검사 보고서를 해석할 수 없습니다",
       "unknown": "작업이 완료되지 않았습니다. 나중에 다시 시도하거나 관리자에게 문의하세요"
+    },
+    "visibility": {
+      "formHint": {
+        "public": "공개 공간인 경우 인덱스에 포함되어 DSH「검색」에서 찾을 수 있습니다",
+        "namespaceOnly": "인덱스에 포함되지 않습니다. 해당 네임스페이스 멤버만 사이트에서 볼 수 있습니다",
+        "private": "인덱스에 포함되지 않습니다. 작성자만 볼 수 있습니다"
+      }
     }
   }
 }
