@@ -109,3 +109,6 @@ charts/dshhub/charts/*.tgz
 
 # DSH local verification history (archive outside the repository)
 /docs/research/dsh-native-plugin-2026-10-12/
+
+# Workbuddy
+.workbuddy/
