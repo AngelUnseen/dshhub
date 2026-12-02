@@ -2928,6 +2928,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changePluginVersionYank"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/release-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["releasePluginName"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changePluginLifecycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["removePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/blacklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changePluginBlacklist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plugins/submissions": {
         parameters: {
             query?: never;
@@ -2938,6 +3034,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["submitMultipart_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/git/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preflight"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6219,6 +6331,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/governance/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listGovernablePluginVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plugins/submit-capabilities": {
         parameters: {
             query?: never;
@@ -6227,6 +6355,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["submitCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/submissions/{submissionId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/submissions/{submissionId}/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/submissions/{submissionId}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["content"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7941,16 +8117,30 @@ export interface components {
         ReviewActionRequest: {
             comment?: string;
         };
-        ApiResponseReviewTaskResponse: {
+        PluginReviewStatus: {
+            status?: string;
+        };
+        PluginVersionReview: {
+            packageName?: string;
+            version?: string;
+            tarballSha512?: string;
+            scanFingerprint?: string;
+            scanToolVersion?: string;
+            /** Format: date-time */
+            scannedAt?: string;
+            verdict?: string;
+            capabilities?: string[];
+            redLines?: string[];
+        };
+        /** @description Review decision envelope. Plugin version decisions expose only the status in data. */
+        ReviewDecisionResponseSchema: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["ReviewTaskResponse"];
+            data?: components["schemas"]["ReviewTaskResponse"] | components["schemas"]["PluginReviewStatus"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
         };
         ReviewTaskResponse: {
             /** Format: int64 */
@@ -7989,6 +8179,10 @@ export interface components {
             decisionScanTaskId?: string;
             autoPublicationGrantId?: string;
             scanVerdict?: string;
+            pluginVersion?: components["schemas"]["PluginVersionReview"];
+            isAuthor?: boolean;
+            canReviewReasonCode?: string;
+            canViewStagedFiles?: boolean;
         };
         BatchReviewRequest: {
             ids: number[];
@@ -8020,6 +8214,17 @@ export interface components {
         ReviewTaskRequest: {
             /** Format: int64 */
             skillVersionId?: number;
+        };
+        ApiResponseReviewTaskResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["ReviewTaskResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
         };
         PromotionActionRequest: {
             comment?: string;
@@ -8368,6 +8573,60 @@ export interface components {
         ClawHubDeleteResponse: {
             ok?: boolean;
         };
+        PluginVersionYankRequest: {
+            /** @enum {string} */
+            action: "YANK" | "UNYANK";
+            /** @enum {string} */
+            reasonCode: "QUALITY" | "SECURITY" | "MAINTENANCE" | "OTHER";
+        };
+        ApiResponsePluginGovernanceResult: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginGovernanceResult"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginGovernanceResult: {
+            /** @enum {string} */
+            status?: "DRAFT" | "PENDING" | "LISTED" | "HIDDEN" | "BLOCKED" | "REMOVED";
+            noInstallableVersions?: boolean;
+        };
+        PluginPublishRetryRequest: {
+            action?: string;
+        };
+        PluginGovernanceReasonRequest: {
+            reason: string;
+        };
+        ApiResponsePluginNameReleaseResult: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginNameReleaseResult"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginNameReleaseResult: {
+            /** Format: date-time */
+            releasedAt?: string;
+            reserved?: boolean;
+        };
+        PluginLifecycleRequest: {
+            /** @enum {string} */
+            action: "HIDE" | "RESTORE";
+            reasonCode?: string;
+        };
+        PluginBlacklistRequest: {
+            /** @enum {string} */
+            action: "BLOCK" | "UNBLOCK";
+            reason: string;
+        };
         ApiResponsePluginSubmissionAcceptedResponse: {
             /** Format: int32 */
             code?: number;
@@ -8385,6 +8644,30 @@ export interface components {
             status?: string;
             /** Format: int64 */
             pollAfterMs?: number;
+        };
+        ApiResponsePluginGitPreflightResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginGitPreflightResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginGitPreflightResponse: {
+            ok?: boolean;
+            checks?: {
+                [key: string]: boolean;
+            };
+            resolved?: components["schemas"]["Resolved"];
+            transport?: string;
+            errorCode?: string;
+        };
+        Resolved: {
+            defaultBranch?: string;
+            headCommit?: string;
         };
         AuthorizeRequest: {
             userCode?: string;
@@ -10476,6 +10759,9 @@ export interface components {
             latestVersion?: string;
             installPrompt?: string;
             npmRegistry?: string;
+            gitUrl?: string;
+            gitCommit?: string;
+            gitBranch?: string;
             versions?: components["schemas"]["PluginVersionSummaryResponse"][];
             labels?: components["schemas"]["SkillLabelDto"][];
             canManageLabels?: boolean;
@@ -10515,6 +10801,22 @@ export interface components {
         PluginScanSummaryResponse: {
             scanStatus?: string;
         };
+        ApiResponseListPluginGovernableVersion: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginGovernableVersion"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginGovernableVersion: {
+            version?: string;
+            /** @enum {string} */
+            status?: "SCAN_PASSED" | "REVIEW_PENDING" | "APPROVED" | "PUBLISHING" | "LISTED" | "REJECTED" | "YANKED";
+        };
         ApiResponsePluginSubmitCapabilitiesResponse: {
             /** Format: int32 */
             code?: number;
@@ -10536,6 +10838,36 @@ export interface components {
             available?: boolean;
             reasonCode?: string;
             namespaces?: components["schemas"]["NamespaceCapability"][];
+        };
+        Entry: {
+            path?: string;
+            /** Format: int64 */
+            size?: number;
+            binary?: boolean;
+            sensitive?: boolean;
+        };
+        Limits: {
+            /** Format: int32 */
+            maxEntries?: number;
+            /** Format: int64 */
+            maxUncompressedBytes?: number;
+            /** Format: int64 */
+            maxEntryBytes?: number;
+            /** Format: int64 */
+            maxTextBytes?: number;
+            /** Format: int32 */
+            maxRatio?: number;
+        };
+        PluginStagedFileListingResponse: {
+            sha512?: string;
+            /** Format: date-time */
+            indexedAt?: string;
+            /** Format: int32 */
+            entryCount?: number;
+            /** Format: int64 */
+            totalBytes?: number;
+            limits?: components["schemas"]["Limits"];
+            entries?: components["schemas"]["Entry"][];
         };
         ApiResponsePluginScanReportResponse: {
             /** Format: int32 */
@@ -10739,6 +11071,8 @@ export interface components {
             latestVersion?: string;
             /** Format: int64 */
             promptCopyCount?: number;
+            awaitingPublishVersion?: string;
+            publishError?: string;
         };
         PluginDashboardPage: {
             items?: components["schemas"]["PluginDashboardItemResponse"][];
@@ -15108,13 +15442,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -15134,13 +15468,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -15160,13 +15494,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -15186,13 +15520,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -17161,6 +17495,170 @@ export interface operations {
             };
         };
     };
+    changePluginVersionYank: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginVersionYankRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                };
+            };
+        };
+    };
+    retryPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PluginPublishRetryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    releasePluginName: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginGovernanceReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginNameReleaseResult"];
+                };
+            };
+        };
+    };
+    changePluginLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginLifecycleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                };
+            };
+        };
+    };
+    removePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginGovernanceReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                };
+            };
+        };
+    };
+    changePluginBlacklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginBlacklistRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                };
+            };
+        };
+    };
     submitMultipart_1: {
         parameters: {
             query: {
@@ -17186,6 +17684,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginSubmissionAcceptedResponse"];
+                };
+            };
+        };
+    };
+    preflight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginGitPreflightResponse"];
                 };
             };
         };
@@ -22220,6 +22744,29 @@ export interface operations {
             };
         };
     };
+    listGovernablePluginVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListPluginGovernableVersion"];
+                };
+            };
+        };
+    };
     submitCapabilities: {
         parameters: {
             query?: never;
@@ -22236,6 +22783,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
+                };
+            };
+        };
+    };
+    listing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                submissionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                submissionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    content: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                submissionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
                 };
             };
         };

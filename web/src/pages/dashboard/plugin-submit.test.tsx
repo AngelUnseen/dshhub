@@ -106,6 +106,18 @@ afterEach(() => {
 })
 
 describe('T05 / S25 two-step submission', () => {
+  it('shows a forbidden alert for a namespace outside the member capability list', async () => {
+    capabilities.mockResolvedValue({
+      available: true,
+      reasonCode: null,
+      namespaces: [{ namespace: 'my-space', kind: 'PERSONAL', available: true, reasonCode: null }],
+    })
+    mount()
+    expect((await screen.findByRole('alert')).textContent).toBe('plugin.pages.spaceUnavailable')
+    expect(screen.queryByTestId('plugin-submit-next')).toBeNull()
+    expect(submissionPosts()).toHaveLength(0)
+  })
+
   it('sends zero POST on Next, exactly one on Confirm publish', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: 'team-a' })).toBeTruthy())

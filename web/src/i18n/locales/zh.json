@@ -3956,7 +3956,7 @@
       "BLOCK": "加入黑名单",
       "UNBLOCK": "解除黑名单",
       "QUALITY": "质量问题",
-      "SECURITY": "安全问题",
+      "SECURITY": "风险问题",
       "MAINTENANCE": "维护调整",
       "OTHER": "其他",
       "indexPending": "索引将在 1 分钟内更新",

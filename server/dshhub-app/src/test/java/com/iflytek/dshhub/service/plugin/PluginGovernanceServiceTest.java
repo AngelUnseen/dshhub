@@ -25,6 +25,7 @@ import com.iflytek.dshhub.domain.plugin.PluginScanReportRepository;
 import com.iflytek.dshhub.domain.plugin.PluginScanVerdict;
 import com.iflytek.dshhub.domain.plugin.PluginScanWaiverRepository;
 import com.iflytek.dshhub.domain.plugin.PluginSourceType;
+import com.iflytek.dshhub.domain.plugin.PluginSubmissionSource;
 import com.iflytek.dshhub.domain.plugin.PluginStatus;
 import com.iflytek.dshhub.domain.plugin.PluginVersion;
 import com.iflytek.dshhub.domain.plugin.PluginVersionRepository;
@@ -126,7 +127,7 @@ class PluginGovernanceServiceTest {
     }
 
     private PluginVersion listed(String number, long id) {
-        PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, "author");
+        PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, PluginSubmissionSource.NPM, "author");
         ReflectionTestUtils.setField(version, "id", id);
         version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
         version.markListed(id);

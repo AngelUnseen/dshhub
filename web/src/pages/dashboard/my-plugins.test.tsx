@@ -9,7 +9,8 @@ const fetchJsonMock = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children?: string | number }) => <a href="#">{children}</a>,
 }))
-vi.mock('react-i18next', () => ({
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...await importOriginal<typeof import('react-i18next')>(),
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) =>
       opts && Object.keys(opts).length ? `${key}(${Object.values(opts).join('|')})` : key,
@@ -17,7 +18,10 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: { userId: 'author-1' } }) }))
 vi.mock('@/features/plugin/plugin-submit-button', () => ({ PluginSubmitButton: () => null }))
-vi.mock('@/api/client', () => ({ fetchJson: (...args: unknown[]) => fetchJsonMock(...(args as [])) }))
+vi.mock('@/api/client', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/api/client')>(),
+  fetchJson: (...args: unknown[]) => fetchJsonMock(...(args as [])),
+}))
 vi.mock('@/features/plugin/plugin-publish', () => ({
   retryPluginPublish: (...args: unknown[]) => retryPublishMock(...(args as [])),
   describePublishRetryError: (error: unknown) => {
