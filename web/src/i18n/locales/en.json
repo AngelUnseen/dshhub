@@ -3944,8 +3944,13 @@
   },
   "plugin": {
     "review": {
-      "authorNotice": "You are the author of this submission.",
-      "notSpaceAdmin": "Only administrators of this namespace can review this version.",
+      "authorSelfNotice": "You are the author of this submission.",
+      "canReview": {
+        "reason": {
+          "notSpaceAdmin": "Only administrators of this namespace can review this version.",
+          "notPending": "This plugin version is no longer pending review."
+        }
+      },
       "notListed": "This version is not listed yet. It can enter the plugin marketplace and index only after approval.",
       "resourceType": "Plugin",
       "kind": "Plugin version review",
@@ -3954,7 +3959,26 @@
       "sha512": "Staged package SHA-512",
       "scanFingerprint": "Scan fingerprint",
       "capabilities": "Capabilities",
-      "redLines": "Red flags"
+      "redLines": "Red flags",
+      "files": {
+        "limitExceeded": "The package exceeds the browsing limits. Ask the author to repackage it.",
+        "title": "Package files (read-only)",
+        "notice": "These files come from the staged package for this submission and match the SHA-512 digest. Files are never executed.",
+        "empty": "This package has no files to browse.",
+        "binary": "Binary or unsupported file ({{type}}, {{size}})",
+        "sensitive": "May contain credentials",
+        "tooLarge": "This file is {{size}}, above the {{limit}} preview limit. Download it to view.",
+        "download": "Download",
+        "purged": "Package files have been purged under the retention policy.",
+        "mismatch": "The staged package does not match its SHA-512 digest. Browsing was blocked.",
+        "loading": "Loading",
+        "error": "Unable to read package files.",
+        "pending": "The package is being prepared. Refresh later.",
+        "chooseFile": "Select a file to view it.",
+        "retry": "Retry",
+        "folderSummary": "{{count}} files · {{size}}",
+        "denied": "You do not have permission to browse this package."
+      }
     },
     "pages": {
       "market": "Plugin market",

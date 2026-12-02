@@ -286,7 +286,7 @@ describe('ReviewDetailPage', () => {
     expect((screen.getByRole('button', { name: 'plugin.review.approve' }) as HTMLButtonElement).disabled).toBe(false)
     useReviewDetailMock.mockReturnValue({ data: { ...data, canReview: false }, isLoading: false })
     rerender(<ReviewDetailPage />)
-    expect(screen.getByText('plugin.review.authorNotice')).toBeTruthy()
+    expect(screen.getByText('plugin.review.authorSelfNotice')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'plugin.review.approve' }) as HTMLButtonElement).disabled).toBe(true)
   })
 

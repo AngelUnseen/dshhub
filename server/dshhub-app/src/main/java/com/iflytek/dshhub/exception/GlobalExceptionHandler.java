@@ -97,6 +97,21 @@ public class GlobalExceptionHandler {
                                                                        HttpServletRequest request) {
         HttpStatus status = HttpStatus.valueOf(ex.statusCode());
         logHandledException(status, ex.messageCode(), request);
+        // 暂存包被篡改（§7.6.4）：409 + 不返回任何字节 + P1 告警（附 submissionId / 期望与实际
+        // sha512 前 16 位）。任何错误体都可能被当成"内容"缓存或误用，这里刻意空 body（S9）。
+        if ("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH".equals(ex.errorCode())) {
+            logger.warn("Staged package mismatch, refusing to return any bytes [requestId={}, "
+                            + "method={}, path={}, authentication={}, submissionId={}, "
+                            + "expectedSha512Prefix={}, actualSha512Prefix={}, result=mismatch]",
+                    requestIdAccessor.current(),
+                    request.getMethod(),
+                    sensitiveLogSanitizer.sanitizeRequestTarget(request),
+                    resolveAuthenticationState(request),
+                    ex.details().get("submissionId"),
+                    ex.details().get("expectedSha512Prefix"),
+                    ex.details().get("actualSha512Prefix"));
+            return ResponseEntity.status(status).build();
+        }
         PluginErrorResponse body = new PluginErrorResponse(
                 ex.messageCode(),
                 ex.errorCode(),

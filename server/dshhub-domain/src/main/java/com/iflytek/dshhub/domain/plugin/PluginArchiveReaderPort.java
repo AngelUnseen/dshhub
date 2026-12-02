@@ -7,7 +7,7 @@ public interface PluginArchiveReaderPort {
 
     StagedFileListing readIndex(Path tarball, ArchiveLimits limits);
 
-    StagedEntryBytes readEntry(Path tarball, String path, ArchiveLimits limits);
+    StagedEntryBytes readEntry(Path tarball, StagedFileEntry entry, ArchiveLimits limits);
 
     BinaryVerdict detectBinary(byte[] head, String path);
 }

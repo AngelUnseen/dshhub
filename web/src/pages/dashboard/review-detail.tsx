@@ -6,6 +6,7 @@ import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { ApiError } from '@/shared/lib/api-error'
+import { PluginFileBrowser } from '@/features/plugin/review-files'
 import { PluginReviewFields } from '@/features/plugin/review-fields'
 import { ReviewTaskHeader, reviewRequestKey } from '@/features/review/review-task-summary'
 import { Button } from '@/shared/ui/button'
@@ -93,7 +94,7 @@ function ReviewDetailScreen({
   const reviewSkillDetail = isSkillReview ? skillDetail : undefined
   const hasBaseline = Boolean(!isMetadataReview && !review?.requestedVisibility && isSkillReview
     && reviewSkillDetail?.comparison)
-  const availableTab = activeTab === 'changes' && !hasBaseline ? 'content' : activeTab
+  const availableTab = (activeTab === 'changes' && !hasBaseline) || (activeTab === 'plugin-files' && !isPluginReview) ? 'content' : activeTab
   const comparisonQuery = useReviewSkillDetail(taskId, Boolean(review) && hasBaseline && availableTab === 'changes', true)
   const overviewNeedsDocumentation = !reviewSkillDetail?.presentation || ['README', 'SKILL_MD'].includes(reviewSkillDetail.presentation.overviewSource ?? 'NONE')
   const documentationFile = reviewSkillDetail?.files.find(
@@ -255,6 +256,7 @@ function ReviewDetailScreen({
           <TabsTrigger data-analytics-id="review.content.tab" value="content" className="mb-0 min-h-9 rounded-xl border-0 px-4 py-2 font-normal data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:shadow-sm sm:rounded-full">{t('review.tabContent')}</TabsTrigger>
           {hasBaseline && <TabsTrigger data-analytics-id="review.changes.tab" value="changes" className="mb-0 min-h-9 rounded-xl border-0 px-4 py-2 font-normal data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:shadow-sm sm:rounded-full">{t('review.tabChanges')}</TabsTrigger>}
           {isSkillReview && !isMetadataReview && <TabsTrigger data-analytics-id="review.source.tab" value="source" className="mb-0 min-h-9 rounded-xl border-0 px-4 py-2 font-normal data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:shadow-sm sm:rounded-full">{t('review.tabSourceSecurity')}</TabsTrigger>}
+          {isPluginReview && <TabsTrigger value="plugin-files">{t('plugin.review.files.title')}</TabsTrigger>}
           <TabsTrigger data-analytics-id="review.history.tab" value="history" className="mb-0 min-h-9 rounded-xl border-0 px-4 py-2 font-normal data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:shadow-sm sm:rounded-full">{t('review.tabHistory')}</TabsTrigger>
         </TabsList>
         </div>
@@ -325,6 +327,9 @@ function ReviewDetailScreen({
             versionStatus={activeReviewVersion?.status} showEmptyState compact />
             : <Card className="p-4 text-sm text-muted-foreground">{t('review.scanUnavailable')}</Card>}
         </TabsContent>}
+        {isPluginReview && <TabsContent value="plugin-files" className="motion-reduce:animate-none">
+          <PluginFileBrowser key={review.pluginVersion?.submissionId} submissionId={review.pluginVersion?.submissionId} canView={review.canViewStagedFiles === true} />
+        </TabsContent>}
         <TabsContent value="history" className="space-y-4 motion-reduce:animate-none">
           <section className="space-y-3">
             <h2 className="text-base font-semibold">{t('review.attemptHistory')}</h2>
@@ -357,12 +362,12 @@ function ReviewDetailScreen({
       </div>
 
       <div className="sticky bottom-0 z-20 -mx-3 mt-auto border-t border-border bg-background px-3 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-5px_16px_-12px_rgb(0_0_0/0.28)] sm:-mx-4 sm:px-4">
-        {isPluginReview && review.isAuthor && <p className="mb-2 text-xs text-muted-foreground">{t('plugin.review.authorNotice')}</p>}
+        {isPluginReview && review.isAuthor && <p className="mb-2 text-xs text-muted-foreground">{t('plugin.review.authorSelfNotice')}</p>}
         {isPluginReview && review.status === 'PENDING' && review.canReview !== true && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Button size="sm" variant="outline" disabled>{t('review.reject')}</Button>
             <Button size="sm" disabled>{t('plugin.review.approve')}</Button>
-            <p>{t(review.canReviewReasonCode === 'notSpaceAdmin' ? 'plugin.review.notSpaceAdmin' : 'reviewWorkbench.viewOnly')}</p>
+            <p>{t(review.canReviewReasonCode === 'notSpaceAdmin' ? 'plugin.review.canReview.reason.notSpaceAdmin' : 'reviewWorkbench.viewOnly')}</p>
           </div>
         )}
         {review.status === 'PENDING' && review.canReview === true ? (

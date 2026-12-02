@@ -3942,8 +3942,13 @@
   },
   "plugin": {
     "review": {
-      "authorNotice": "你是本次提交的作者",
-      "notSpaceAdmin": "只有该空间的管理员可以审核此版本。",
+      "authorSelfNotice": "你是本次提交的作者",
+      "canReview": {
+        "reason": {
+          "notSpaceAdmin": "只有该空间的管理员可以审核此版本。",
+          "notPending": "该插件版本已不在待审状态"
+        }
+      },
       "notListed": "该版本尚未上架，通过后才会进入插件市场与索引",
       "resourceType": "插件",
       "kind": "插件版本审核",
@@ -3952,7 +3957,26 @@
       "sha512": "暂存包 SHA-512",
       "scanFingerprint": "扫描指纹",
       "capabilities": "能力摘要",
-      "redLines": "红线摘要"
+      "redLines": "红线摘要",
+      "files": {
+        "limitExceeded": "该包超出可浏览上限，请联系作者重新打包。",
+        "title": "包内文件（只读）",
+        "notice": "内容来自本次提交的暂存包，与 SHA-512 对应。文件只读，不执行。",
+        "empty": "该包内没有可浏览的文件",
+        "binary": "二进制或不支持预览的文件（{{type}}，{{size}}）",
+        "sensitive": "可能含凭据",
+        "tooLarge": "文件大小 {{size}}，超过 {{limit}} 的预览上限，请下载查看",
+        "download": "下载",
+        "purged": "包内容已按保留策略清理",
+        "mismatch": "暂存包内容与记录的 SHA-512 不一致，已阻止浏览",
+        "loading": "加载中",
+        "error": "无法读取包内文件",
+        "pending": "包还在准备中，请稍后刷新",
+        "chooseFile": "选择一个文件查看",
+        "retry": "重试",
+        "folderSummary": "{{count}} 个文件 · {{size}}",
+        "denied": "你没有权限浏览此包的文件。"
+      }
     },
     "pages": {
       "market": "插件市场",

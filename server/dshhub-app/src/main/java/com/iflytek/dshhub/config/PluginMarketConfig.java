@@ -1,6 +1,7 @@
 package com.iflytek.dshhub.config;
 
 import com.iflytek.dshhub.domain.plugin.ArchiveLimits;
+import com.iflytek.dshhub.domain.plugin.PluginArchiveReaderPort;
 import com.iflytek.dshhub.domain.plugin.PluginIndexStateRepository;
 import com.iflytek.dshhub.domain.plugin.PluginPackageInspector;
 import com.iflytek.dshhub.domain.plugin.PluginScanDecision;
@@ -16,7 +17,12 @@ import com.iflytek.dshhub.infra.plugin.archive.TarGzPackageReader;
 import com.iflytek.dshhub.infra.plugin.npm.NpmRegistryHttpAdapter;
 import com.iflytek.dshhub.infra.plugin.scan.PluginTrustScanClient;
 import com.iflytek.dshhub.storage.ObjectStorageService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iflytek.dshhub.cache.PluginStagedFileIndexCache;
+import com.iflytek.dshhub.observability.RequestIdAccessor;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -300,5 +306,53 @@ public class PluginMarketConfig {
         return new com.iflytek.dshhub.service.plugin.PluginSubmissionStateService(submissions, plugins,
                 versions, reports, waivers, indexStates, namespaces, namespaceMembers, iconStore,
                 pluginScanDecision, auditLogService, requestIdAccessor, retryPolicy, environment, clock, reviewTasks);
+    }
+
+    /**
+     * 包内文件浏览的开关与请求预算（design §7.6.2 / tasks.md T12）。
+     */
+    @Bean
+    public com.iflytek.dshhub.config.PluginStagedFileProperties pluginStagedFileProperties(
+            @Value("${dshhub.plugin.file.browse-enabled:true}") boolean browseEnabled,
+            @Value("${dshhub.plugin.file.index-timeout:PT5S}") Duration indexTimeout,
+            @Value("${dshhub.plugin.file.read-timeout:PT10S}") Duration readTimeout,
+            @Value("${dshhub.plugin.file.index-cache-ttl:PT10M}") Duration indexCacheTtl,
+            @Value("${dshhub.plugin.file.index-cache-max:200}") int indexCacheMaxEntries) {
+        return new com.iflytek.dshhub.config.PluginStagedFileProperties(browseEnabled, indexTimeout,
+                readTimeout, indexCacheTtl, indexCacheMaxEntries);
+    }
+
+    /**
+     * 暂存包清单缓存：键 {@code submissionId + tarball sha512}，single-flight（§7.6.2）。
+     */
+    @Bean
+    public PluginStagedFileIndexCache pluginStagedFileIndexCache(
+            com.iflytek.dshhub.config.PluginStagedFileProperties pluginStagedFileProperties,
+            Clock clock) {
+        return new PluginStagedFileIndexCache(pluginStagedFileProperties, clock);
+    }
+
+    /**
+     * 审核页包内文件浏览编排服务。刻意<b>不注入</b> {@code NpmRegistryPort}：
+     * 数据源只有暂存包，410 之后不存在"回退私服/上游"的分支（§7.6.4，S11）。
+     */
+    @Bean
+    public com.iflytek.dshhub.service.plugin.PluginStagedFileService pluginStagedFileService(
+            com.iflytek.dshhub.domain.plugin.PluginSubmissionRepository submissions,
+            com.iflytek.dshhub.domain.plugin.PluginVersionRepository versions,
+            ObjectStorageService objectStorage,
+            PluginArchiveReaderPort pluginArchiveReader,
+            PluginStagedFileIndexCache pluginStagedFileIndexCache,
+            com.iflytek.dshhub.config.PluginStagedFileProperties pluginStagedFileProperties,
+            ArchiveLimits pluginArchiveLimits,
+            com.iflytek.dshhub.domain.audit.AuditLogService auditLogService,
+            ObjectMapper objectMapper,
+            RequestIdAccessor requestIdAccessor,
+            MeterRegistry meterRegistry,
+            Clock clock) {
+        return new com.iflytek.dshhub.service.plugin.PluginStagedFileService(submissions, versions,
+                objectStorage, pluginArchiveReader, pluginStagedFileIndexCache,
+                pluginStagedFileProperties, pluginArchiveLimits, auditLogService, objectMapper,
+                requestIdAccessor, meterRegistry, clock);
     }
 }

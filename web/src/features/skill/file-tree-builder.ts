@@ -19,6 +19,8 @@ export interface FileTreeNode {
   children?: FileTreeNode[]
   /** Nesting depth (0 for root level) */
   depth: number
+  fileCount?: number
+  totalBytes?: number
 }
 
 /**
@@ -79,12 +81,16 @@ export function buildFileTree(files: SkillFile[]): FileTreeNode[] {
             path: currentPath,
             type: 'directory',
             children: [],
+            fileCount: 0,
+            totalBytes: 0,
             depth: i,
           }
           directoryMap.set(currentPath, dirNode)
           currentLevel.push(dirNode)
         }
 
+        dirNode.fileCount = (dirNode.fileCount ?? 0) + 1
+        dirNode.totalBytes = (dirNode.totalBytes ?? 0) + file.fileSize
         currentLevel = dirNode.children!
       }
     }

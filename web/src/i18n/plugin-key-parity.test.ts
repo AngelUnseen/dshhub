@@ -134,6 +134,29 @@ describe('T01 i18n snapshot: plugin.* namespace is four-language even', () => {
     }
   })
 
+  it('ships the S13 file browser and review permission wording in all four locales', () => {
+    const required = [
+      ...['title', 'notice', 'empty', 'binary', 'sensitive', 'tooLarge', 'download',
+        'purged', 'limitExceeded', 'mismatch', 'loading', 'error', 'pending']
+        .map((key) => `plugin.review.files.${key}`),
+      'plugin.review.authorSelfNotice',
+      'plugin.review.canReview.reason.notSpaceAdmin',
+      'plugin.review.canReview.reason.notPending',
+      ...['stagedSubmissionNotFound', 'stagedFilePathInvalid', 'stagedFileNotFound',
+        'stagedFileTooLarge', 'stagedArchiveLimitExceeded', 'stagedPackagePurged',
+        'stagedPackageMismatch', 'fileBrowseDisabled'].map((key) => `plugin.error.${key}`),
+    ]
+    for (const locale of LOCALES) {
+      const bundle = loadBundle(locale)
+      for (const key of required) {
+        expect(readPath(bundle, key), `${locale} missing ${key}`).toMatch(/\S/)
+      }
+      expect(Object.keys(readPath(bundle, 'plugin.review.canReview.reason') as object).sort())
+        .toEqual(['notPending', 'notSpaceAdmin'])
+      expect(PLUGIN_ERROR_CODES.some((code) => /SELF_?REVIEW/.test(code))).toBe(false)
+    }
+  })
+
   it('does not introduce the forbidden npm version input keys', () => {
     for (const key of ['plugin.submit.source.npm.version', 'plugin.submit.source.npm.versionPlaceholder']) {
       for (const locale of LOCALES) {

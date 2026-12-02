@@ -616,6 +616,7 @@ export interface ReviewTask {
   canViewStagedFiles?: boolean
   canReviewReasonCode?: string | null
   pluginVersion?: {
+    submissionId?: number | null
     packageName: string
     version: string
     tarballSha512: string | null
