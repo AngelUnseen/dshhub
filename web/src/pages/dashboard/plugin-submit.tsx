@@ -14,12 +14,15 @@ import { packageFolderAsZip } from '@/features/publish/folder-zip'
 import { ConfirmSubmitDialog, type ConfirmSubmitSummary } from '@/features/plugin/confirm-submit-dialog'
 import { PluginPublishSettings, usePluginSubmitCapability } from '@/features/plugin/publish-settings'
 import { PluginSubmitBackButton } from '@/features/plugin/submit-back-button'
+import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import {
   describeSubmissionError,
+  preflightGitRepository,
   submitPlugin,
   type PluginSubmissionAccepted,
   type PluginSubmissionErrorDescriptor,
   type PluginSubmitRequest,
+  type PluginGitPreflightResult,
   type PluginSubmissionSourceType,
   type PluginSubmissionVisibility,
 } from '@/features/plugin/plugin-submission-service'
@@ -59,6 +62,8 @@ export function PluginSubmitPage() {
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [submission, setSubmission] = useState<PluginSubmissionAccepted | null>(null)
   const [submitError, setSubmitError] = useState<PluginSubmissionErrorDescriptor | null>(null)
+  const [gitPreflight, setGitPreflight] = useState<PluginGitPreflightResult | null>(null)
+  const [gitPreflightRunning, setGitPreflightRunning] = useState(false)
   const displayNameEdited = useRef(false)
 
   const selectedNamespace = namespace || spaces.find((space) => space.available)?.namespace || ''
@@ -220,6 +225,37 @@ export function PluginSubmitPage() {
                   onChange={(event) => setRepositoryUrl(event.target.value)}
                 />
                 <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.source.git.urlHint')}</p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-testid="plugin-git-preflight"
+                    disabled={!repositoryUrl.trim() || gitPreflightRunning}
+                    onClick={() => {
+                      setGitPreflightRunning(true)
+                      setGitPreflight(null)
+                      void preflightGitRepository(repositoryUrl.trim())
+                        .then(setGitPreflight)
+                        .catch((cause: unknown) => {
+                          console.error('Plugin git preflight failed', cause)
+                          setGitPreflight(null)
+                        })
+                        .finally(() => setGitPreflightRunning(false))
+                    }}
+                  >
+                    {gitPreflightRunning
+                      ? t('plugin.submit.source.git.preflightChecking')
+                      : t('plugin.submit.source.git.preflight')}
+                  </Button>
+                  {gitPreflight && (
+                    <p role="status" data-testid="plugin-git-preflight-result" className="text-xs text-muted-foreground">
+                      {gitPreflight.ok
+                        ? t('plugin.submit.source.git.preflightOk')
+                        : t(resolvePluginError(gitPreflight.errorCode).i18nKey)}
+                    </p>
+                  )}
+                </div>
               </TabsContent>
               <TabsContent value="zip" className="space-y-2">
                 <Label htmlFor="plugin-source-zip-file">{t('plugin.submit.source.zip.drop')}</Label>

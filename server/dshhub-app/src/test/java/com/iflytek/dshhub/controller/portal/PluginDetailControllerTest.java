@@ -37,7 +37,7 @@ class PluginDetailControllerTest {
         var detail = new PluginDetailResponse(
                 "team", "demo", "demo", null, null, null, "author", null, null,
                 "PUBLIC", true, "plugin.visibility.status.listed", null, 0, "2.0.0", prompt,
-                List.of(), List.of(), false);
+                null, null, null, List.of(), List.of(), false);
         when(query.detail(eq("team"), eq("demo"), any())).thenReturn(PluginQueryService.Lookup.found(detail));
         var mvc = MockMvcBuilders.standaloneSetup(new PluginController(query, null, null, null, responses))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())

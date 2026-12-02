@@ -7,6 +7,8 @@ import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
 import com.iflytek.dshhub.domain.namespace.NamespaceRole;
 import com.iflytek.dshhub.domain.namespace.NamespaceStatus;
 import com.iflytek.dshhub.domain.plugin.ArchiveLimits;
+import com.iflytek.dshhub.domain.plugin.GitCloneUrl;
+import com.iflytek.dshhub.domain.plugin.GitSourceConfig;
 import com.iflytek.dshhub.domain.plugin.NpmPackageMetadata;
 import com.iflytek.dshhub.domain.plugin.NpmRegistryPort;
 import com.iflytek.dshhub.domain.plugin.Plugin;
@@ -40,6 +42,8 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -88,9 +92,11 @@ public class PluginSubmissionService {
     private final RequestIdAccessor requestIdAccessor;
     private final ArchiveLimits archiveLimits;
     private final PluginSubmitCapabilityConfig capabilityConfig;
+    private final GitSourceConfig gitConfig;
     private final Clock clock;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
+    /** 既有调用方（未装配 Git）保持原构造器形状。 */
     public PluginSubmissionService(PluginSubmissionRepository submissions,
                                    PluginRepository plugins,
                                    PluginVersionRepository versions,
@@ -105,6 +111,26 @@ public class PluginSubmissionService {
                                    ArchiveLimits archiveLimits,
                                    PluginSubmitCapabilityConfig capabilityConfig,
                                    Clock clock) {
+        this(submissions, plugins, versions, namespaces, npmRegistry, zipExtractor, tarballNormalizer,
+                inspector, objectStorage, auditLogService, requestIdAccessor, archiveLimits,
+                capabilityConfig, GitSourceConfig.disabled(), clock);
+    }
+
+    public PluginSubmissionService(PluginSubmissionRepository submissions,
+                                   PluginRepository plugins,
+                                   PluginVersionRepository versions,
+                                   NamespaceRepository namespaces,
+                                   NpmRegistryPort npmRegistry,
+                                   SafeZipExtractor zipExtractor,
+                                   NpmTarballNormalizer tarballNormalizer,
+                                   PluginPackageInspector inspector,
+                                   ObjectStorageService objectStorage,
+                                   AuditLogService auditLogService,
+                                   RequestIdAccessor requestIdAccessor,
+                                   ArchiveLimits archiveLimits,
+                                   PluginSubmitCapabilityConfig capabilityConfig,
+                                   GitSourceConfig gitConfig,
+                                   Clock clock) {
         this.submissions = submissions;
         this.plugins = plugins;
         this.versions = versions;
@@ -118,6 +144,7 @@ public class PluginSubmissionService {
         this.requestIdAccessor = requestIdAccessor;
         this.archiveLimits = archiveLimits;
         this.capabilityConfig = capabilityConfig;
+        this.gitConfig = gitConfig == null ? GitSourceConfig.disabled() : gitConfig;
         this.clock = clock;
     }
 
@@ -136,7 +163,7 @@ public class PluginSubmissionService {
         return switch (source) {
             case NPM -> acceptNpm(command, namespace, visibility, actorId, auditContext);
             case ZIP, FOLDER -> acceptUpload(command, namespace, visibility, source, actorId, auditContext);
-            case GIT -> rejectGitSource(command);
+            case GIT -> acceptGit(command, namespace, visibility, actorId, auditContext);
         };
     }
 
@@ -472,14 +499,59 @@ public class PluginSubmissionService {
     }
 
     /**
-     * Git 来源的受理链路在 T14 交付（版本解析与浅克隆都是重网络调用，不在同步预算内）。
-     * 这里<b>不猜、不降级</b>：字段拦截照常生效，正常请求按"来源尚不可用"fail closed。
+     * Git 来源同步受理（design §4.1）：只做字段夹带检查、地址形态与 host 白名单校验，
+     * 不做 ls-remote、不克隆、不读 package.json——那些是异步物化阶段的工作。
+     *
+     * <p>{@code plugin_submission.package_name/version} 非空，而版本只能从克隆出的
+     * package.json 得知；因此这里写入由规范化仓库地址派生的稳定占位坐标，异步物化后
+     * 由 {@code PluginSubmissionStateService#updateGitCoordinates} 写回真实坐标与版本指纹。
      */
-    private PluginSubmissionAccepted rejectGitSource(PluginSubmissionCommand command) {
+    private PluginSubmissionAccepted acceptGit(PluginSubmissionCommand command, Namespace namespace,
+                                               PluginVisibility visibility, String actorId,
+                                               AuditRequestContext auditContext) {
         rejectUnsupportedFields("git", command.rawPayload());
-        throw new PluginApiException("PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED",
-                "plugin.error.uploadSourceDisabled",
-                details(PluginErrorGuidance.CONTACT_ADMIN, "reasonCode", "gitSourceNotReady"));
+        GitCloneUrl url = GitCloneUrl.parse(command.repositoryUrl(), gitConfig);
+        Map<String, Object> payload = PluginSubmissionPayload.git(url.canonicalUrl(), visibility);
+        String[] coordinates = gitPlaceholderCoordinates(url.canonicalUrl());
+        PluginSubmission submission = new PluginSubmission(namespace.getId(), actorId,
+                PluginSubmissionSource.GIT, coordinates[0], coordinates[1]);
+        submission.setSourcePayload(payload);
+        return persistAccepted(submission, namespace, PluginSubmissionSource.GIT, auditContext);
+    }
+
+    /** 从规范化地址派生稳定占位坐标；同步阶段绝不猜包内 name/version。 */
+    private static String[] gitPlaceholderCoordinates(String canonicalUrl) {
+        String path = canonicalUrl;
+        int query = path.indexOf('?');
+        if (query >= 0) {
+            path = path.substring(0, query);
+        }
+        while (path.endsWith("/")) {
+            path = path.substring(0, path.length() - 1);
+        }
+        String repo = path.substring(path.lastIndexOf('/') + 1);
+        if (repo.endsWith(".git")) {
+            repo = repo.substring(0, repo.length() - 4);
+        }
+        String name = repo.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9._-]", "-");
+        if (name.isBlank()) {
+            name = "git-plugin";
+        }
+        if (!Character.isLetterOrDigit(name.charAt(0))) {
+            name = "p-" + name;
+        }
+        if (name.length() > 180) {
+            name = name.substring(0, 180);
+        }
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is required for git placeholders", e);
+        }
+        String hash = java.util.HexFormat.of().formatHex(
+                digest.digest(canonicalUrl.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return new String[]{name, "0.0.0+git." + hash.substring(0, 12)};
     }
 
     private void requireUploadPayload(PluginSubmissionCommand command) {

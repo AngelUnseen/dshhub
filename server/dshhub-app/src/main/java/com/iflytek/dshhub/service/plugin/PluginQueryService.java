@@ -12,6 +12,7 @@ import com.iflytek.dshhub.domain.plugin.PluginIndexState;
 import com.iflytek.dshhub.domain.plugin.PluginNamespaceContext;
 import com.iflytek.dshhub.domain.plugin.PluginPublicUrlBuilder;
 import com.iflytek.dshhub.domain.plugin.PluginRepository;
+import com.iflytek.dshhub.domain.plugin.PluginSourceType;
 import com.iflytek.dshhub.domain.plugin.PluginStatus;
 import com.iflytek.dshhub.domain.plugin.PluginVersion;
 import com.iflytek.dshhub.domain.plugin.PluginVersionRepository;
@@ -184,6 +185,12 @@ public class PluginQueryService {
         String version = latest.get().getVersion();
         String installPrompt = installPrompt(namespaceSlug, plugin.get().getSlug(),
                 plugin.get().getPackageName(), version);
+        // Git 溯源只取最新 LISTED 版本锁定的指纹，与预检 / 物化写入的是同一组值（PRD 验收 9）。
+        PluginVersion latestVersion = latest.get();
+        boolean gitSource = latestVersion.getSourceType() == PluginSourceType.GIT;
+        String gitUrl = gitSource ? blankToNull(latestVersion.getGitUrl()) : null;
+        String gitCommit = gitSource ? blankToNull(latestVersion.getGitCommit()) : null;
+        String gitBranch = gitSource ? blankToNull(latestVersion.getGitBranch()) : null;
         PluginDetailResponse response = new PluginDetailResponse(
                 namespaceSlug,
                 plugin.get().getSlug(),
@@ -202,6 +209,9 @@ public class PluginQueryService {
                 plugin.get().getPromptCopyCount(),
                 version,
                 installPrompt,
+                gitUrl,
+                gitCommit,
+                gitBranch,
                 versionSummaries(plugin.get(), history, version),
                 labelQuery.findByPluginId(plugin.get().getId()),
                 PluginLabelService.canManage(plugin.get(), actor));

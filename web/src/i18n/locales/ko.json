@@ -3941,6 +3941,14 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "detail": {
+      "source": {
+        "git": "Git 출처",
+        "repo": "저장소 주소",
+        "commit": "커밋",
+        "resolvedHint": "제출 시 입력한 값이 아닌 서버에서 확인한 결과입니다"
+      }
+    },
     "review": {
       "authorSelfNotice": "이 제출의 작성자는 본인입니다.",
       "canReview": {
@@ -4112,7 +4120,11 @@
         "git": {
           "commitHint": "커밋",
           "url": "저장소 주소",
-          "urlHint": "저장소 주소만 입력하세요. 패키지는 저장소 루트에 있어야 합니다."
+          "urlHint": "저장소 주소만 입력하세요. 패키지는 저장소 루트에 있어야 합니다.",
+          "preflight": "저장소 확인",
+          "preflightChecking": "확인 중…",
+          "preflightOk": "확인 완료: 기본 브랜치에 연결할 수 있습니다.",
+          "preflightFailed": "확인에 실패했습니다. 저장소를 수정한 뒤 다시 시도하세요."
         },
         "title": "플러그인 소스",
         "help": "한 번에 하나의 소스만 선택합니다. 이 양식에는 버전 입력란이 없습니다.",
@@ -4128,7 +4140,7 @@
         },
         "folder": {
           "drop": "폴더 선택",
-          "hint": "기기에서 플러그인 폴더를 선택하세요."
+          "hint": "기기에서 플러그인 폴더를 선택하세요. 폴더 선택을 사용할 수 없다면 ZIP 파일을 업로드하세요."
         }
       },
       "capability": {

@@ -3943,6 +3943,14 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "detail": {
+      "source": {
+        "git": "Git source",
+        "repo": "Repository",
+        "commit": "Commit",
+        "resolvedHint": "Resolved by the server, not the values entered at submission time"
+      }
+    },
     "review": {
       "authorSelfNotice": "You are the author of this submission.",
       "canReview": {
@@ -4114,7 +4122,11 @@
         "git": {
           "commitHint": "Commit",
           "url": "Repository URL",
-          "urlHint": "Enter only the repository URL; the package must live at the repository root."
+          "urlHint": "Enter only the repository URL; the package must live at the repository root.",
+          "preflight": "Check repository",
+          "preflightChecking": "Checking…",
+          "preflightOk": "Check passed: the default branch is reachable.",
+          "preflightFailed": "Check failed. Adjust the repository and try again."
         },
         "title": "Plugin source",
         "help": "Choose one source at a time; this form has no version field.",
@@ -4130,7 +4142,7 @@
         },
         "folder": {
           "drop": "Choose a folder",
-          "hint": "Select a plugin folder from your device."
+          "hint": "Select a plugin folder from your device; if folder selection is unavailable, upload a ZIP file instead."
         }
       },
       "capability": {

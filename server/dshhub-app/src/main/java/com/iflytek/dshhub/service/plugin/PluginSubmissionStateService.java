@@ -10,6 +10,7 @@ import com.iflytek.dshhub.domain.plugin.Plugin;
 import com.iflytek.dshhub.domain.plugin.PluginIconStorePort;
 import com.iflytek.dshhub.domain.plugin.PluginIndexState;
 import com.iflytek.dshhub.domain.plugin.PluginIndexStateRepository;
+import com.iflytek.dshhub.domain.plugin.PluginErrorGuidance;
 import com.iflytek.dshhub.domain.plugin.PluginMarketContract;
 import com.iflytek.dshhub.domain.plugin.PluginRepository;
 import com.iflytek.dshhub.domain.plugin.PluginScanDecision;
@@ -141,6 +142,50 @@ public class PluginSubmissionStateService {
             submission.toMaterializing();
             submissions.save(submission);
         });
+    }
+
+    /**
+     * Git 来源物化后写回真实包坐标与版本指纹。
+     *
+     * <p>同步受理阶段不克隆（design §4.1），因此行里先放派生占位坐标；浅克隆读到根目录
+     * {@code package.json} 后写回真实 name/version，并把 commit/branch/resolved_at 冻结进快照。
+     * 只有 GIT 来源、只有 MATERIALIZING 状态可以调用。
+     */
+    @Transactional
+    public void updateGitCoordinates(Long submissionId, String packageName, String version,
+                                     String gitCommit, String gitBranch, Instant gitResolvedAt) {
+        submissions.findById(submissionId).ifPresent(submission -> {
+            submission.updateGitCoordinates(packageName, version);
+            submission.setSourcePayload(PluginSubmissionPayload.withGitRef(
+                    submission.getSourcePayload(), gitBranch, gitCommit, gitResolvedAt));
+            submissions.save(submission);
+        });
+    }
+
+    /**
+     * Git 来源的同 {@code name@version} 冲突检查（design §7.4.1 B 族）。
+     *
+     * <p>版本只能从克隆出的 package.json 得到，故这一条只能在异步阶段做；错误码与文案
+     * 仍与同步 409 完全一致，按 {@code details.sourceType=git} 分流。
+     */
+    @Transactional(readOnly = true)
+    public void assertGitVersionAvailable(String packageName, String version) {
+        Long pluginId = plugins.findActiveByPackageName(packageName)
+                .map(Plugin::getId)
+                .orElse(null);
+        if (pluginId == null) {
+            return;
+        }
+        if (versions.findByPluginIdAndVersion(pluginId, version).isPresent()) {
+            Map<String, Object> detail = new LinkedHashMap<>();
+            detail.put("packageName", packageName);
+            detail.put("version", version);
+            detail.put("sourceType", PluginSubmissionSource.GIT.dbValue());
+            detail.put("existingStatus", "LISTED");
+            detail.put(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.BUMP_VERSION.code());
+            throw new com.iflytek.dshhub.domain.plugin.PluginApiException(
+                    "PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", detail);
+        }
     }
 
     @Transactional
@@ -508,7 +553,14 @@ public class PluginSubmissionStateService {
         version.setReadmeSnapshot(staged.readmeSnapshot());
         version.setMetadataSnapshot(staged.metadataSnapshot());
         version.setEnginesDsh(staged.enginesDsh());
-        version.setNpmRegistry(internalRegistryUrl());
+        version.setNpmRegistry(staged.hasGitRef() ? "" : internalRegistryUrl());
+        if (staged.hasGitRef()) {
+            // commit + branch + resolved_at 一起落库，是同一份冻结指纹的三个部分。
+            version.setGitUrl(staged.gitUrl());
+            version.setGitCommit(staged.gitCommit());
+            version.setGitBranch(staged.gitBranch());
+            version.setGitResolvedAt(staged.gitResolvedAt());
+        }
         version.attachScanReport(reportId, judgement.verdict());
         if (waived) {
             markWaived(version, judgement);

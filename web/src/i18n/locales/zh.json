@@ -3941,6 +3941,14 @@
     "reselect": "重新选择"
   },
   "plugin": {
+    "detail": {
+      "source": {
+        "git": "Git 来源",
+        "repo": "仓库地址",
+        "commit": "提交号",
+        "resolvedHint": "以上为服务端解析结果，不是提交时填写的原话"
+      }
+    },
     "review": {
       "authorSelfNotice": "你是本次提交的作者",
       "canReview": {
@@ -4112,7 +4120,11 @@
         "git": {
           "commitHint": "提交号",
           "url": "仓库地址",
-          "urlHint": "只填写仓库地址；包需位于仓库根目录。"
+          "urlHint": "只填写仓库地址；包需位于仓库根目录。",
+          "preflight": "预检仓库",
+          "preflightChecking": "正在预检…",
+          "preflightOk": "预检通过：可连接到仓库默认分支。",
+          "preflightFailed": "预检未通过，请根据提示调整后重试。"
         },
         "title": "插件来源",
         "help": "每次只选择一种来源；表单不提供版本字段。",
@@ -4128,7 +4140,7 @@
         },
         "folder": {
           "drop": "选择文件夹",
-          "hint": "从本地选择插件文件夹。"
+          "hint": "从本地选择插件文件夹；若当前环境不支持选择目录，请改用 ZIP 文件上传。"
         }
       },
       "capability": {

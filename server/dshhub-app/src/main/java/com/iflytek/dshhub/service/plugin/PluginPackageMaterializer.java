@@ -1,6 +1,11 @@
 package com.iflytek.dshhub.service.plugin;
 
 import com.iflytek.dshhub.domain.plugin.ArchiveLimits;
+import com.iflytek.dshhub.domain.plugin.GitCloneUrl;
+import com.iflytek.dshhub.domain.plugin.GitErrors;
+import com.iflytek.dshhub.domain.plugin.GitResolvedRef;
+import com.iflytek.dshhub.domain.plugin.GitSourceConfig;
+import com.iflytek.dshhub.domain.plugin.GitSourceResolver;
 import com.iflytek.dshhub.domain.plugin.NpmRegistryPort;
 import com.iflytek.dshhub.domain.plugin.PluginApiException;
 import com.iflytek.dshhub.domain.plugin.PluginErrorGuidance;
@@ -12,8 +17,11 @@ import com.iflytek.dshhub.domain.plugin.PluginSubmission;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionPayload;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionSource;
 import com.iflytek.dshhub.domain.plugin.TarballRef;
+import com.iflytek.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.dshhub.infra.plugin.archive.NpmTarballNormalizer;
 import com.iflytek.dshhub.infra.plugin.archive.PackageArchive;
 import com.iflytek.dshhub.infra.plugin.archive.TarGzPackageReader;
+import com.iflytek.dshhub.infra.plugin.git.GitTreeReader;
 import com.iflytek.dshhub.storage.ObjectStorageService;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,6 +31,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -33,19 +43,20 @@ import org.slf4j.LoggerFactory;
 /**
  * 提交物化（design §4.2 的 {@code PluginPackageMaterializer}）。
  *
- * <p>两条来源路径的差别只有"字节从哪来"：
+ * <p>三条来源路径的差别只有"字节从哪来"：
  * <ul>
- *   <li><b>npm</b>：按提交快照里<b>已冻结</b>的版本下载 tarball（绝不重新 {@code resolveLatest}），
- *       校验 {@code dist.integrity} 后落到暂存区；</li>
- *   <li><b>zip / folder</b>：受理时已规范化为 npm tarball 并写入暂存区，这里取回同一份字节并复核
- *       sha512——不一致即供应链异常，终态处理，不回退上游。</li>
+ *   <li><b>npm</b>：按提交快照里<b>已冻结</b>的版本下载 tarball（绝不重新 {@code resolveLatest}）；</li>
+ *   <li><b>zip / folder</b>：受理时已规范化为 tarball 并写入暂存区，这里取回同一份字节并复核 sha512；</li>
+ *   <li><b>git</b>：默认分支 HEAD → {@code depth=1} 浅克隆 → 根目录 {@code dsh.bundle} 校验 →
+ *       规范化为同一份 tarball 并写入暂存区，供扫描与索引复用；不调用 {@code NpmRegistryPort.publish}。</li>
  * </ul>
- * 两条路径最终都做同一件事：解析 {@code package.json}、复核包名/版本与声明一致、
+ * 三条路径最终都做同一件事：解析 {@code package.json}、复核包名/版本与声明一致、
  * 校验包内声明的图标。任一条不通过即终态，绝不放行一个"看起来对"的包。
  */
 public class PluginPackageMaterializer {
 
     private static final Logger log = LoggerFactory.getLogger(PluginPackageMaterializer.class);
+    private static final Duration GIT_CLONE_BUDGET = Duration.ofSeconds(60);
 
     private final NpmRegistryPort npmRegistry;
     private final ObjectStorageService objectStorage;
@@ -54,7 +65,11 @@ public class PluginPackageMaterializer {
     private final ArchiveLimits archiveLimits;
     private final String internalRegistryUrl;
     private final Path workRoot;
+    private final GitSourceResolver gitResolver;
+    private final GitSourceConfig gitConfig;
+    private final NpmTarballNormalizer tarballNormalizerBean = new NpmTarballNormalizer();
 
+    /** 既有 npm / zip / folder 调用方（含既有单测）保留原构造器形状。 */
     public PluginPackageMaterializer(NpmRegistryPort npmRegistry,
                                      ObjectStorageService objectStorage,
                                      TarGzPackageReader tarGzPackageReader,
@@ -62,6 +77,19 @@ public class PluginPackageMaterializer {
                                      ArchiveLimits archiveLimits,
                                      String internalRegistryUrl,
                                      Path workRoot) {
+        this(npmRegistry, objectStorage, tarGzPackageReader, inspector, archiveLimits,
+                internalRegistryUrl, workRoot, null, GitSourceConfig.disabled());
+    }
+
+    public PluginPackageMaterializer(NpmRegistryPort npmRegistry,
+                                     ObjectStorageService objectStorage,
+                                     TarGzPackageReader tarGzPackageReader,
+                                     PluginPackageInspector inspector,
+                                     ArchiveLimits archiveLimits,
+                                     String internalRegistryUrl,
+                                     Path workRoot,
+                                     GitSourceResolver gitResolver,
+                                     GitSourceConfig gitConfig) {
         this.npmRegistry = npmRegistry;
         this.objectStorage = objectStorage;
         this.tarGzPackageReader = tarGzPackageReader;
@@ -69,6 +97,8 @@ public class PluginPackageMaterializer {
         this.archiveLimits = archiveLimits;
         this.internalRegistryUrl = internalRegistryUrl == null ? "" : internalRegistryUrl;
         this.workRoot = workRoot;
+        this.gitResolver = gitResolver;
+        this.gitConfig = gitConfig == null ? GitSourceConfig.disabled() : gitConfig;
     }
 
     public StagedPackage materialize(PluginSubmission submission) {
@@ -78,9 +108,7 @@ public class PluginPackageMaterializer {
             return switch (source) {
                 case NPM -> materializeNpm(submission, workDir);
                 case ZIP, FOLDER -> materializeStagedArchive(submission, workDir);
-                case GIT -> throw new PluginApiException("PLUGIN_GIT_PACKAGE_NOT_FOUND",
-                        "plugin.error.gitPackageNotFound",
-                        Map.of("commit", "", "expectedPath", ".", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+                case GIT -> materializeGit(submission, workDir);
             };
         } catch (RuntimeException e) {
             deleteQuietly(workDir);
@@ -147,9 +175,65 @@ public class PluginPackageMaterializer {
         return staged(submission, inspection, archive, target, stagedKey, bytes.length, sha512);
     }
 
+    /**
+     * Git 来源物化（design §4.2 / §3.4.1）：只取默认分支最新提交、{@code depth=1} 浅克隆，
+     * 之后<b>只</b>校验仓库根目录的 {@code package.json}；没有路径候选、没有自动探测。
+     */
+    private StagedPackage materializeGit(PluginSubmission submission, Path workDir) {
+        if (gitResolver == null || !gitConfig.gitEnabled()) {
+            throw GitErrors.unreachable("", "disabled");
+        }
+        String repositoryUrl = PluginSubmissionPayload.repositoryUrl(submission.getSourcePayload())
+                .orElseThrow(() -> new IllegalStateException("git submission is missing its repository url"));
+        GitCloneUrl url = GitCloneUrl.parse(repositoryUrl, gitConfig);
+        GitResolvedRef ref = gitResolver.resolve(url);
+        Path tree = workDir.resolve("tree");
+        gitResolver.exportTree(url, ref, tree, GIT_CLONE_BUDGET);
+        PackageArchive archive = GitTreeReader.read(tree, archiveLimits);
+        // 精确匹配根目录：find("package.json") 而不是 findRootFile（后者会向下兼容一层目录）。
+        PackageArchive.File packageJson = archive.find("package.json")
+                .orElse(null);
+        PluginPackageInspection inspection;
+        try {
+            if (packageJson == null) {
+                throw GitErrors.packageNotFound(ref.commit());
+            }
+            inspection = inspector.inspectPackageJson(packageJson.bytes());
+        } catch (DomainBadRequestException e) {
+            // 缺 dsh.bundle / JSON 非法：调试细节只进日志，用户侧固定一句。
+            log.warn("Git repository root package.json failed validation: code={}, commit={}",
+                    e.getMessage(), ref.commit());
+            throw GitErrors.packageNotFound(ref.commit());
+        }
+        NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer(archive);
+        Path target = workDir.resolve("package.tgz");
+        try {
+            Files.write(target, normalized.bytes());
+        } catch (IOException e) {
+            throw new IllegalStateException("failed to write the normalized git package", e);
+        }
+        String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(submission.getId()));
+        upload(stagedKey, target, normalized.bytes().length);
+        return staged(submission, inspection, archive, target, stagedKey,
+                normalized.bytes().length, normalized.sha512(),
+                url.canonicalUrl(), ref, ref.resolvedAt());
+    }
+
+    private NpmTarballNormalizer.NormalizedTarball tarballNormalizer(PackageArchive archive) {
+        return tarballNormalizerBean.normalize(archive);
+    }
+
     private StagedPackage staged(PluginSubmission submission, PluginPackageInspection inspection,
                                  PackageArchive archive, Path target, String stagedKey,
                                  long sizeBytes, String sha512) {
+        return staged(submission, inspection, archive, target, stagedKey, sizeBytes, sha512,
+                null, null, null);
+    }
+
+    private StagedPackage staged(PluginSubmission submission, PluginPackageInspection inspection,
+                                 PackageArchive archive, Path target, String stagedKey,
+                                 long sizeBytes, String sha512, String gitUrl, GitResolvedRef gitRef,
+                                 Instant gitResolvedAt) {
         byte[] iconBytes = readIcon(archive, inspection);
         PluginPackageInspection.IconValidation icon = inspection.declaresIcon()
                 ? inspector.validateIcon(iconBytes)
@@ -177,7 +261,10 @@ public class PluginPackageMaterializer {
         return new StagedPackage(submission.getId(), inspection.packageName(), inspection.version(),
                 sourceType, submission.getSource(), target, stagedKey, sizeBytes, sha512,
                 inspection.enginesDsh(), readme, metadata, iconBytes,
-                icon.extension(), icon.contentType());
+                icon.extension(), icon.contentType(),
+                gitUrl, gitRef == null ? null : gitRef.commit(),
+                gitRef == null ? null : gitRef.branch(),
+                gitRef == null ? null : gitResolvedAt);
     }
 
     private byte[] readIcon(PackageArchive archive, PluginPackageInspection inspection) {
@@ -187,12 +274,17 @@ public class PluginPackageMaterializer {
         String declared = inspection.iconPath().replaceAll("^\\./+", "");
         Optional<PackageArchive.File> file = archive.find(declared);
         if (file.isEmpty()) {
-            file = archive.findRootFile(declared.substring(declared.lastIndexOf('/') + 1));
+            String baseName = declared.substring(declared.lastIndexOf('/') + 1);
+            file = archive.findRootFile(baseName);
         }
         return file.map(PackageArchive.File::bytes).orElse(null);
     }
 
     private void verifyCoordinate(PluginPackageInspection inspection, PluginSubmission submission) {
+        if (submission.getSource() == PluginSubmissionSource.GIT) {
+            // Git 坐标在物化前还是占位值：worker 在 markScanning 前写回真实 name/version。
+            return;
+        }
         if (!inspection.packageName().equals(submission.getPackageName())) {
             throw new PluginApiException("PLUGIN_VALIDATION_NAME_MISMATCH",
                     "plugin.error.packageNameMismatch",

@@ -4,7 +4,12 @@ import type { components } from '@/api/generated/schema'
 import type { LabelItem } from '@/api/types'
 
 type PluginPage = components['schemas']['PluginPage']
-type PluginDetail = components['schemas']['PluginDetailResponse']
+// 生成 schema 尚未同步 Git 溯源字段（T13/T14 先例：前端手写扩展，不直接编辑生成文件）。
+type PluginDetail = components['schemas']['PluginDetailResponse'] & {
+  gitUrl?: string | null
+  gitCommit?: string | null
+  gitBranch?: string | null
+}
 type PluginLabelSlug = components['schemas']['PluginLabelSlug']
 
 export const pluginLabelQueryKeys = {

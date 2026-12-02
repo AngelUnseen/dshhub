@@ -352,6 +352,50 @@ class PluginQueryServiceTest {
         assertThat(summaries).extracting(PluginVersionSummaryResponse::version).containsExactly("1.0.0");
     }
 
+    @Test
+    @DisplayName("T14 验收 9：Git 详情下发最新 LISTED 版本锁定的 commit/branch/仓库地址")
+    void gitDetailExposesResolvedCommitForLatestVersion() {
+        String gitUrl = "ssh://git@git.corp.example/team/dsh-plugin.git";
+        String commit = "0123456789abcdef0123456789abcdef01234567";
+        PluginVersion gitVersion = new PluginVersion(10L, "2.0.0", PluginSourceType.GIT,
+                PluginSubmissionSource.GIT, "author-1");
+        ReflectionTestUtils.setField(gitVersion, "id", 21L);
+        gitVersion.setGitUrl(gitUrl);
+        gitVersion.setGitCommit(commit);
+        gitVersion.setGitBranch("main");
+        gitVersion.setGitResolvedAt(NOW);
+        gitVersion.markListed(1_700_000_200L);
+
+        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
+        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello"))
+                .thenReturn(List.of(listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC)));
+        when(versions.findByPluginId(10L)).thenReturn(List.of(gitVersion));
+        when(resolver.resolve(anyString(), any(), any()))
+                .thenReturn(new DistributionSource.Git(gitUrl, commit));
+
+        PluginDetailResponse detail = service.detail("team-a", "hello",
+                PluginVisibilityActor.anonymous()).value();
+
+        assertThat(detail.gitUrl()).isEqualTo(gitUrl);
+        assertThat(detail.gitCommit()).isEqualTo(commit);
+        assertThat(detail.gitBranch()).isEqualTo("main");
+        assertThat(detail.latestVersion()).isEqualTo("2.0.0");
+    }
+
+    @Test
+    @DisplayName("T14 验收 9：npm 来源详情不下发 Git 溯源字段")
+    void npmDetailDoesNotExposeGitFields() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+
+        PluginDetailResponse detail = service.detail("team-a", "hello",
+                PluginVisibilityActor.anonymous()).value();
+
+        assertThat(detail.gitUrl()).isNull();
+        assertThat(detail.gitCommit()).isNull();
+        assertThat(detail.gitBranch()).isNull();
+    }
+
     // ---------------------------------------------------------------- fixtures
 
     private void givenVisiblePlugin(PluginVisibility visibility, NamespaceStatus namespaceStatus) {

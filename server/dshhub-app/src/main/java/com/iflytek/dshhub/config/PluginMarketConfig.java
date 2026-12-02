@@ -22,6 +22,8 @@ import com.iflytek.dshhub.cache.PluginStagedFileIndexCache;
 import com.iflytek.dshhub.observability.RequestIdAccessor;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.time.Clock;
 import java.time.Duration;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -229,6 +231,63 @@ public class PluginMarketConfig {
         return new com.iflytek.dshhub.infra.plugin.icon.ObjectStorageIconStore(objectStorage);
     }
 
+    /**
+     * Git 来源配置（design §11.1）。键名与冻结契约一致；白名单为空即 Git 来源下线。
+     */
+    @Bean
+    public com.iflytek.dshhub.domain.plugin.GitSourceConfig gitSourceConfig(
+            @Value("${dshhub.plugin.git.transport:ssh}") String transport,
+            @Value("${dshhub.plugin.git.allowed-hosts:}") String allowedHosts,
+            @Value("${dshhub.plugin.git.allowed-path-prefixes:}") String allowedPathPrefixes,
+            @Value("${dshhub.plugin.git.url-templates:}") String urlTemplates,
+            @Value("${dshhub.plugin.git.ssh-user:git}") String sshUser,
+            @Value("${dshhub.plugin.git.ssh-key-path:}") String sshKeyPath,
+            @Value("${dshhub.plugin.git.ssh-key-path-next:}") String sshKeyPathNext,
+            @Value("${dshhub.plugin.git.known-hosts:}") String knownHosts,
+            @Value("${dshhub.plugin.git.host-key-pins:}") String hostKeyPins) {
+        Map<String, String> properties = new LinkedHashMap<>();
+        properties.put(com.iflytek.dshhub.domain.plugin.GitSourceConfig.PREFIX + "transport", transport);
+        properties.put(com.iflytek.dshhub.domain.plugin.GitSourceConfig.PREFIX + "allowed-hosts", allowedHosts);
+        properties.put(com.iflytek.dshhub.domain.plugin.GitSourceConfig.PREFIX + "allowed-path-prefixes", allowedPathPrefixes);
+        properties.put(com.iflytek.dshhub.domain.plugin.GitSourceConfig.PREFIX + "url-templates", urlTemplates);
+        properties.put(com.iflytek.dshhub.domain.plugin.GitSourceConfig.PREFIX + "ssh-user", sshUser);
+        properties.put(com.iflytek.dshhub.domain.plugin.GitSourceConfig.PREFIX + "ssh-key-path", sshKeyPath);
+        properties.put(com.iflytek.dshhub.domain.plugin.GitSourceConfig.PREFIX + "ssh-key-path-next", sshKeyPathNext);
+        properties.put(com.iflytek.dshhub.domain.plugin.GitSourceConfig.PREFIX + "known-hosts", knownHosts);
+        properties.put(com.iflytek.dshhub.domain.plugin.GitSourceConfig.PREFIX + "host-key-pins", hostKeyPins);
+        return com.iflytek.dshhub.domain.plugin.GitSourceConfig.from(properties);
+    }
+
+    @Bean
+    public com.iflytek.dshhub.infra.plugin.git.SshHostKeyPinner sshHostKeyPinner(
+            com.iflytek.dshhub.domain.plugin.GitSourceConfig gitSourceConfig) {
+        if (!gitSourceConfig.gitEnabled()) {
+            return com.iflytek.dshhub.infra.plugin.git.SshHostKeyPinner.rejectAll();
+        }
+        // 解析失败在启动期抛出：缺 pin / 双 pin 冲突属于 fail-closed 场景。
+        return com.iflytek.dshhub.infra.plugin.git.SshHostKeyPinner.create(gitSourceConfig);
+    }
+
+    /**
+     * 启动时唯一装配点：HTTPS 配置直接失败，host key / 私钥配置不齐直接失败；
+     * 白名单为空时返回只会 fail-closed 拒绝调用的 SSH 解析器。
+     *
+     * <p>两个候选实现刻意<b>不注册为 Bean</b>：否则 Spring 会看到三个 GitSourceResolver
+     * 实例（包括未交付的 HTTPS 占位实现），按类型注入立刻歧义，等于把"两条路都能走"
+     * 从设计风险变成运行期事实。唯一 Bean 就是本方法返回的被选中实现。
+     */
+    @Bean
+    public com.iflytek.dshhub.domain.plugin.GitSourceResolver gitSourceResolver(
+            com.iflytek.dshhub.domain.plugin.GitSourceConfig gitSourceConfig,
+            com.iflytek.dshhub.infra.plugin.git.SshHostKeyPinner sshHostKeyPinner,
+            java.time.Clock clock) {
+        com.iflytek.dshhub.infra.plugin.git.SshKeyGitResolver ssh =
+                new com.iflytek.dshhub.infra.plugin.git.SshKeyGitResolver(
+                        gitSourceConfig, sshHostKeyPinner, clock);
+        return com.iflytek.dshhub.infra.plugin.git.GitTransportSelector.select(
+                gitSourceConfig, ssh, new com.iflytek.dshhub.infra.plugin.git.HttpsTokenGitResolver());
+    }
+
     @Bean
     public com.iflytek.dshhub.service.plugin.PluginPackageMaterializer pluginPackageMaterializer(
             NpmRegistryHttpAdapter npmRegistryPort,
@@ -237,13 +296,15 @@ public class PluginMarketConfig {
             PluginPackageInspector pluginPackageInspector,
             ArchiveLimits pluginArchiveLimits,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
-            @Value("${dshhub.plugin.staging.work-root:}") String workRoot) {
+            @Value("${dshhub.plugin.staging.work-root:}") String workRoot,
+            com.iflytek.dshhub.domain.plugin.GitSourceResolver gitSourceResolver,
+            com.iflytek.dshhub.domain.plugin.GitSourceConfig gitSourceConfig) {
         Path root = workRoot == null || workRoot.isBlank()
                 ? Path.of(System.getProperty("java.io.tmpdir"), "dshhub-plugin-staging")
                 : Path.of(workRoot);
         return new com.iflytek.dshhub.service.plugin.PluginPackageMaterializer(npmRegistryPort,
                 objectStorage, tarGzPackageReader, pluginPackageInspector, pluginArchiveLimits,
-                registryUrl, root);
+                registryUrl, root, gitSourceResolver, gitSourceConfig);
     }
 
     /**
@@ -278,11 +339,12 @@ public class PluginMarketConfig {
             com.iflytek.dshhub.observability.RequestIdAccessor requestIdAccessor,
             ArchiveLimits pluginArchiveLimits,
             com.iflytek.dshhub.domain.plugin.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig,
+            com.iflytek.dshhub.domain.plugin.GitSourceConfig gitSourceConfig,
             java.time.Clock clock) {
         return new com.iflytek.dshhub.service.plugin.PluginSubmissionService(submissions, plugins,
                 versions, namespaces, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
                 pluginPackageInspector, objectStorage, auditLogService, requestIdAccessor,
-                pluginArchiveLimits, pluginSubmitCapabilityConfig, clock);
+                pluginArchiveLimits, pluginSubmitCapabilityConfig, gitSourceConfig, clock);
     }
 
     @Bean

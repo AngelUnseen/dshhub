@@ -23,6 +23,10 @@ public final class PluginSubmissionPayload {
     public static final String FILE_NAME = "fileName";
     public static final String REPOSITORY_URL = "url";
     public static final String VISIBILITY = "visibility";
+    /** Git 版本指纹（design §3.4.1）：提交时刻冻结，异步阶段解析后写回快照。 */
+    public static final String GIT_BRANCH = "gitBranch";
+    public static final String GIT_COMMIT = "gitCommit";
+    public static final String GIT_RESOLVED_AT = "gitResolvedAt";
 
     private PluginSubmissionPayload() {
     }
@@ -64,6 +68,43 @@ public final class PluginSubmissionPayload {
         payload.put(REPOSITORY_URL, repositoryUrl);
         payload.put(VISIBILITY, requireVisibility(visibility).name());
         return payload;
+    }
+
+    /** 写回 Git 版本指纹；返回的 map 不可变，避免后续阶段偷改。 */
+    public static Map<String, Object> withGitRef(Map<String, Object> payload, String branch,
+                                                 String commit, Instant resolvedAt) {
+        if (branch == null || branch.isBlank()) {
+            throw new IllegalArgumentException("branch must not be blank");
+        }
+        if (commit == null || commit.isBlank()) {
+            throw new IllegalArgumentException("commit must not be blank");
+        }
+        if (resolvedAt == null) {
+            throw new IllegalArgumentException("resolvedAt must not be null");
+        }
+        Map<String, Object> updated = payload == null ? new LinkedHashMap<>() : new LinkedHashMap<>(payload);
+        updated.put(GIT_BRANCH, branch);
+        updated.put(GIT_COMMIT, commit);
+        updated.put(GIT_RESOLVED_AT, resolvedAt.toString());
+        return updated;
+    }
+
+    public static Optional<String> gitBranch(Map<String, Object> payload) {
+        return readString(payload, GIT_BRANCH);
+    }
+
+    public static Optional<String> gitCommit(Map<String, Object> payload) {
+        return readString(payload, GIT_COMMIT);
+    }
+
+    public static Optional<Instant> gitResolvedAt(Map<String, Object> payload) {
+        return readString(payload, GIT_RESOLVED_AT).map(value -> {
+            try {
+                return Instant.parse(value);
+            } catch (DateTimeParseException e) {
+                throw new IllegalStateException("corrupted source_payload." + GIT_RESOLVED_AT, e);
+            }
+        });
     }
 
     /**

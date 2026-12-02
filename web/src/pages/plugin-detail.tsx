@@ -50,6 +50,16 @@ export function PluginDetailPage() {
             <p className="whitespace-pre-wrap break-words">{pluginText(detail.data.description, locale)}</p>
             <PluginHeaderLabels labels={labels} />
           </header>
+          {detail.data.gitCommit && (
+            <section className="space-y-1 border-b border-border pb-4 text-sm" data-testid="plugin-git-source">
+              <h2 className="font-heading text-lg font-semibold">{t('plugin.detail.source.git')}</h2>
+              {detail.data.gitUrl && (
+                <p className="break-all font-mono">{t('plugin.detail.source.git.repo')}: {detail.data.gitUrl}</p>
+              )}
+              <p className="break-all font-mono">{t('plugin.detail.source.git.commit')}: {detail.data.gitCommit}</p>
+              <p className="text-muted-foreground">{t('plugin.detail.source.resolvedHint')}</p>
+            </section>
+          )}
           {detail.data.latestVersion && detail.data.installPrompt && (
             <section className="space-y-3 border-y border-border py-5">
               <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.install')}</h2>

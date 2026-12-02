@@ -1,0 +1,61 @@
+/** @vitest-environment jsdom */
+
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { PluginDetailPage } from './plugin-detail'
+
+const gitUrl = 'ssh://git@git.corp.example/team/dsh-plugin.git'
+const commit = '0123456789abcdef0123456789abcdef01234567'
+
+let gitFields: { gitUrl?: string | null; gitCommit?: string | null; gitBranch?: string | null }
+
+vi.mock('@tanstack/react-router', () => ({
+  useParams: () => ({ namespace: 'team', slug: 'demo' }),
+}))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, options?: { count?: number; version?: string }) =>
+      [key, options?.count ?? options?.version].filter(value => value !== undefined).join(' '),
+    i18n: { resolvedLanguage: 'zh' },
+  }),
+}))
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: null, hasRole: () => false }) }))
+vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () => null }))
+vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
+vi.mock('@/features/plugin/plugin-label-queries', () => ({
+  toPluginLabels: () => [],
+  usePluginLabelDetail: () => ({
+    dataUpdatedAt: Date.now(),
+    refetch: vi.fn(),
+    data: {
+      packageName: 'demo',
+      latestVersion: '2.0.0',
+      installPrompt: 'Install demo@2.0.0 using the document for 2.0.0',
+      versions: [{ version: '2.0.0', latest: true, sourceType: 'git' }],
+      ...gitFields,
+    },
+  }),
+}))
+
+afterEach(() => {
+  cleanup()
+})
+
+it('T14 验收 9：Git 来源详情展示最新上架版本锁定的 commit 与仓库地址', () => {
+  gitFields = { gitUrl, gitCommit: commit, gitBranch: 'main' }
+
+  render(<PluginDetailPage />)
+
+  expect(screen.getByTestId('plugin-git-source')).toBeTruthy()
+  expect(screen.getByText(new RegExp(commit))).toBeTruthy()
+  expect(screen.getByText(new RegExp(gitUrl.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeTruthy()
+  expect(screen.getByText('plugin.detail.source.resolvedHint')).toBeTruthy()
+})
+
+it('T14 验收 9：非 Git 来源详情不展示 Git 溯源区', () => {
+  gitFields = {}
+
+  render(<PluginDetailPage />)
+
+  expect(screen.queryByTestId('plugin-git-source')).toBeNull()
+})

@@ -230,6 +230,30 @@ public class PluginSubmission {
         this.tarballSha512 = tarballSha512;
     }
 
+    /**
+     * Git 来源在异步物化阶段写回真实包坐标。
+     *
+     * <p>同步受理阶段不克隆、不读 package.json（design §4.1），因此行里先放由规范化仓库地址
+     * 派生的占位坐标；浅克隆读到根目录的 package.json 后必须写回真实 name/version，
+     * 后续扫描、落版本行、索引组装才拿得到正确坐标。只允许 GIT 来源、只允许在扫描前调用。
+     */
+    public void updateGitCoordinates(String packageName, String version) {
+        // worker 持有的内存对象仍是 RECEIVED（状态迁移发生在另一个短事务里），
+        // 这里只要求"还没进入扫描"，两种状态都允许写回坐标。
+        if (getStatus() != PluginSubmissionStatus.MATERIALIZING
+                && getStatus() != PluginSubmissionStatus.RECEIVED) {
+            throw new IllegalStateException("git coordinates can only be refreshed before scanning");
+        }
+        if (getSource() != PluginSubmissionSource.GIT) {
+            throw new IllegalStateException("coordinates can only be refreshed for git submissions");
+        }
+        if (packageName == null || packageName.isBlank() || version == null || version.isBlank()) {
+            throw new IllegalArgumentException("git coordinates must not be blank");
+        }
+        this.packageName = packageName;
+        this.version = version;
+    }
+
         /** 只有到期且当前无人持有（或租约已过期）时才允许认领。 */
     public boolean claim(Instant now, Duration lease, String owner) {
         Objects.requireNonNull(now, "now must not be null");

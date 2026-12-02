@@ -46,6 +46,8 @@ public class RouteSecurityPolicyRegistry {
             // 会被详情页的 permitAll 规则放成匿名可读（两个通配段把 "submissions/123" 也匹配掉了）。
             RouteAuthorizationPolicy.authenticated(null, "/api/v1/plugins/submissions/**"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/submit-capabilities"),
+            // Git 预检只做 ls-remote，仍会打内网 Git，必须登录且限流（design §7.2）。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/git/preflight"),
             // 保留段的前置声明（与 skills 侧显式前置 star/rating/reviews 的做法一致）：
             // 这两个是治理侧完整报告，形状恰好是两段（scan-reports/42），不前置就会被下面的
             // /api/v1/plugins/*/* 兜成匿名。注册表首个命中生效，所以"声明在通配之前"就是全部防线。
@@ -412,6 +414,7 @@ public class RouteSecurityPolicyRegistry {
             "GET /api/v1/plugins/*/*/versions/*/security-scan",
             "GET /api/v1/dashboard/plugins",
             "GET /api/v1/plugins/submit-capabilities",
+            "POST /api/v1/plugins/git/preflight",
             "GET /api/v1/plugins/scan-reports/**",
             "GET /api/v1/plugins/reports/**",
             "PUT /api/web/namespaces/*/members/*/team-auto-publication"

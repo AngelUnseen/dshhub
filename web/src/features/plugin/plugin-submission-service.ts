@@ -114,6 +114,48 @@ export async function getSubmitCapabilities(): Promise<PluginSubmitCapabilities>
   }
 }
 
+/** Git 预检报告：ok=false 也是 200 的正常检查报告，errorCode 逐类区分。 */
+export interface PluginGitPreflightChecks {
+  urlParsed: boolean
+  hostAllowed: boolean
+  dnsSafe: boolean
+  handshakeOk: boolean
+  hostKeyVerified: boolean
+  authOk: boolean
+  repoExists: boolean
+  defaultBranchFound: boolean
+}
+
+export interface PluginGitPreflightResult {
+  ok: boolean
+  checks: PluginGitPreflightChecks
+  resolved: { defaultBranch: string; headCommit: string } | null
+  transport: 'SSH_KEY'
+  errorCode: string | null
+}
+
+/**
+ * Git 仓库预检：只做 ls-remote 级别检查，不克隆、不读 package.json。
+ * 错误翻译统一走 plugin-error-codes.ts，调用方不得按文案分支（S22）。
+ */
+export async function preflightGitRepository(url: string): Promise<PluginGitPreflightResult> {
+  const payload = await fetchJson<PluginGitPreflightResult>('/api/v1/plugins/git/preflight', {
+    method: 'POST',
+    headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ url }),
+  })
+  return {
+    ok: Boolean(payload?.ok),
+    checks: payload?.checks ?? {
+      urlParsed: false, hostAllowed: false, dnsSafe: false, handshakeOk: false,
+      hostKeyVerified: false, authOk: false, repoExists: false, defaultBranchFound: false,
+    },
+    resolved: payload?.resolved ?? null,
+    transport: 'SSH_KEY',
+    errorCode: payload?.errorCode ?? null,
+  }
+}
+
 /**
  * 发一次提交。**调用方必须保证只在用户点「确认发布」时调它**——
  * 第一步「下一步：确认」只打开确认弹窗，不发请求（S25）。

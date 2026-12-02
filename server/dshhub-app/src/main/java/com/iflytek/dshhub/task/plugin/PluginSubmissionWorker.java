@@ -5,6 +5,7 @@ import com.iflytek.dshhub.domain.plugin.PluginApiException;
 import com.iflytek.dshhub.domain.plugin.PluginScanAdapterException;
 import com.iflytek.dshhub.domain.plugin.PluginScanDecision;
 import com.iflytek.dshhub.domain.plugin.PluginSubmission;
+import com.iflytek.dshhub.domain.plugin.PluginSubmissionPayload;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionSource;
 import com.iflytek.dshhub.domain.plugin.PluginVersion;
@@ -253,12 +254,26 @@ public class PluginSubmissionWorker {
 
         Path workDir = staged.tarballPath() == null ? null : staged.tarballPath().getParent();
         try {
+            if (staged.hasGitRef()) {
+                // Git 的 name@version 只能从克隆出的 package.json 得到：写回真实坐标后
+                // 再做同版本冲突检查，再进入与 npm 完全相同的四裁决扫描链。
+                state.updateGitCoordinates(submissionId, staged.packageName(), staged.version(),
+                        staged.gitCommit(), staged.gitBranch(), staged.gitResolvedAt());
+                submission.updateGitCoordinates(staged.packageName(), staged.version());
+                submission.setSourcePayload(PluginSubmissionPayload.withGitRef(
+                        submission.getSourcePayload(), staged.gitBranch(), staged.gitCommit(),
+                        staged.gitResolvedAt()));
+                state.assertGitVersionAvailable(staged.packageName(), staged.version());
+            }
             state.markScanning(submissionId, staged);
             TrustCheckReport report;
             try {
-                report = scanPort.scan(staged.tarballPath(), staged.packageName(), staged.version(),
-                        com.iflytek.dshhub.domain.plugin.PluginScanSpec.npm(
-                                staged.packageName(), staged.version()));
+                String scanSpec = staged.hasGitRef()
+                        ? com.iflytek.dshhub.domain.plugin.PluginScanSpec.git(
+                                staged.gitUrl(), staged.gitCommit())
+                        : com.iflytek.dshhub.domain.plugin.PluginScanSpec.npm(
+                                staged.packageName(), staged.version());
+                report = scanPort.scan(staged.tarballPath(), staged.packageName(), staged.version(), scanSpec);
             } catch (PluginScanAdapterException e) {
                 handleScanFailure(submissionId, e, claimed.getAttemptCount());
                 return;
