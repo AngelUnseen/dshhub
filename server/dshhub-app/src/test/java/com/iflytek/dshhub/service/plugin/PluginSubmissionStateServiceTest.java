@@ -176,7 +176,7 @@ class PluginSubmissionStateServiceTest {
         submission.toScanning();
         Plugin plugin = new Plugin(1L, "demo", "demo", "user-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 31L);
-        when(plugins.findActiveByPackageName("demo")).thenReturn(Optional.of(plugin));
+        when(plugins.findLockedActiveByPackageName("demo")).thenReturn(Optional.of(plugin));
         when(versions.save(any(PluginVersion.class))).thenAnswer(invocation -> {
             PluginVersion version = invocation.getArgument(0);
             ReflectionTestUtils.setField(version, "id", 41L);
@@ -224,8 +224,7 @@ class PluginSubmissionStateServiceTest {
         gitSubmission.toScanning();
         Plugin plugin = new Plugin(1L, "demo", "demo", "user-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 31L);
-        when(plugins.findActiveByPackageName("demo")).thenReturn(Optional.of(plugin));
-        when(plugins.findById(31L)).thenReturn(Optional.of(plugin));
+        when(plugins.findLockedActiveByPackageName("demo")).thenReturn(Optional.of(plugin));
         when(versions.save(any(PluginVersion.class))).thenAnswer(invocation -> {
             PluginVersion version = invocation.getArgument(0);
             ReflectionTestUtils.setField(version, "id", 41L);
@@ -251,7 +250,7 @@ class PluginSubmissionStateServiceTest {
         Plugin plugin = new Plugin(1L, "demo", "demo", "user-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 31L);
         when(versions.findById(41L)).thenReturn(Optional.of(version));
-        when(plugins.findById(31L)).thenReturn(Optional.of(plugin));
+        when(plugins.findLockedById(31L)).thenReturn(Optional.of(plugin));
         submission.toMaterializing();
         submission.toScanning();
         submission.toReviewPending(31L, 41L);

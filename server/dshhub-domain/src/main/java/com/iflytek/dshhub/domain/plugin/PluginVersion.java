@@ -427,6 +427,7 @@ public class PluginVersion {
     public void attachScanReport(Long reportId, PluginScanVerdict verdict) {
         this.scanReportId = Objects.requireNonNull(reportId, "reportId must not be null");
         this.scanVerdict = verdict == null ? null : verdict.dbValue();
+        this.scanWaived = verdict == PluginScanVerdict.RED && this.scanWaived;
     }
 
     /**

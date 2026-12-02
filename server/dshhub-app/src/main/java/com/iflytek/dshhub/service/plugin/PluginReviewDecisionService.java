@@ -73,7 +73,11 @@ public class PluginReviewDecisionService {
             throw new DomainBadRequestException("review.batch.reasonRequired");
         }
         PluginVersion version = version(task);
-        Plugin plugin = plugin(task);
+        Plugin plugin = plugins.findLockedById(task.getSubjectId())
+                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
+        if (approve && (plugin.getStatus() == PluginStatus.BLOCKED || plugin.getStatus() == PluginStatus.REMOVED)) {
+            throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE", "plugin.error.versionNotReviewable");
+        }
         PluginSubmission submission = submissions.findById(report(version).getPluginSubmissionId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
         if (!task.getNamespaceId().equals(plugin.getNamespaceId())

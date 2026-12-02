@@ -7,6 +7,7 @@ import type { components } from '@/api/generated/schema'
 import { useAuth } from '@/features/auth/use-auth'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
 import { pluginLabelQueryKeys } from '@/features/plugin/plugin-label-queries'
+import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
 import { PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import { useVisibleLabels } from '@/shared/hooks/use-label-queries'
@@ -35,16 +36,20 @@ export function NamespacePluginsPage() {
           <h1 className="font-heading text-3xl font-semibold">{namespace.displayName ?? slug}</h1>
           <NamespaceManagementNav slug={slug} active="plugins" />
           <PluginSubmitButton namespace={slug} />
-          <PluginList key={slug} namespace={slug} />
+          <PluginList key={slug} namespace={slug} namespaceAdmin={
+            namespace.currentUserRole === 'OWNER' || namespace.currentUserRole === 'ADMIN'
+          } />
         </>
       ) : <p role="alert">{t('plugin.pages.spaceUnavailable')}</p>}
     </div>
   )
 }
 
-function PluginList({ namespace }: { namespace: string }) {
+function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespaceAdmin: boolean }) {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
+  const canManage = namespaceAdmin || superAdmin || (user?.platformRoles?.includes('SKILL_ADMIN') ?? false)
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState('')
   const [label, setLabel] = useState('')
@@ -106,7 +111,7 @@ function PluginList({ namespace }: { namespace: string }) {
                 <th scope="col" className="p-2">{t('plugin.pages.list')}</th>
                 <th scope="col" className="p-2">{t('plugin.submit.confirm.visibility')}</th>
                 <th scope="col" className="p-2">{indexLabel}</th>
-                <th scope="col" className="p-2">{t('plugin.visibility.change.title')}</th>
+                <th scope="col" className="p-2">{t('plugin.governance.manage')}</th>
               </tr>
             </thead>
             <tbody>
@@ -126,6 +131,8 @@ function PluginList({ namespace }: { namespace: string }) {
                 <td className="p-2">
                   {row.canManageVisibility && row.visibility && <PluginVisibilityControl
                     namespace={namespace} slug={row.slug} visibility={row.visibility} name={row.title || row.slug} />}
+                  <PluginGovernanceControl namespace={namespace} slug={row.slug} name={row.title || row.slug}
+                    status={row.status} canManage={canManage} canManageVersions={canManage} superAdmin={superAdmin} />
                 </td>
               </tr>)}
             </tbody>

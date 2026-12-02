@@ -96,6 +96,19 @@ public class PluginIndexQueryRepository {
     public record IndexRows(List<PluginIndexEntry> entries, boolean overflow) {
     }
 
+    public boolean isPublicIcon(String objectKey) {
+        return entityManager.createQuery("""
+                select p from Plugin p where p.iconKey = :key
+                and p.status = com.iflytek.dshhub.domain.plugin.PluginStatus.LISTED
+                and p.removedAt is null and p.nameReleasedAt is null
+                """, Plugin.class).setParameter("key", objectKey).getResultList().stream()
+                .anyMatch(plugin -> namespaces.findById(plugin.getNamespaceId())
+                        .map(namespaceContexts::contextOf)
+                        .map(namespace -> PluginVisibilityPolicy.evaluate(plugin, namespace,
+                                PluginVisibilityActor.anonymous()).inIndex())
+                        .orElse(false));
+    }
+
     /**
      * 加载索引候选项。
      *

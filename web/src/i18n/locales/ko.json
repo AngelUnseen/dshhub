@@ -3942,6 +3942,28 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "governance": {
+      "manage": "플러그인 관리",
+      "chooseAction": "작업 선택",
+      "chooseVersion": "버전 선택",
+      "reason": "사유",
+      "HIDE": "플러그인 게시 중단",
+      "RESTORE": "게시 복원",
+      "YANK": "버전 철회",
+      "UNYANK": "버전 복원",
+      "REMOVE": "플러그인 삭제",
+      "RELEASE": "패키지 이름 해제",
+      "BLOCK": "패키지 차단",
+      "UNBLOCK": "패키지 차단 해제",
+      "QUALITY": "품질 문제",
+      "SECURITY": "보안 문제",
+      "MAINTENANCE": "유지보수",
+      "OTHER": "기타",
+      "indexPending": "1분 이내에 인덱스가 업데이트됩니다",
+      "noInstallableVersions": "설치 가능한 버전이 없습니다",
+      "noMatchingVersions": "일치하는 버전이 없습니다",
+      "error": "작업에 실패했습니다. 다시 시도하세요."
+    },
     "detail": {
       "source": {
         "git": "Git 출처",

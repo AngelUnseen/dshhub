@@ -11,10 +11,13 @@ public interface PluginRepository {
     Optional<Plugin> findLockedById(Long id);
 
     List<Plugin> findLockedListedByNamespaceIdAndSlug(Long namespaceId, String slug);
+    List<Plugin> findLockedByNamespaceIdAndSlug(Long namespaceId, String slug, boolean allowReleased);
 
     List<Plugin> findByNamespaceIdAndSlug(Long namespaceId, String slug);
 
     Optional<Plugin> findActiveByPackageName(String packageName);
+    Optional<Plugin> findLockedActiveByPackageName(String packageName);
+    boolean existsByPackageNameAndBlockedAtIsNotNull(String packageName);
 
     List<Plugin> findByIdIn(List<Long> ids);
 

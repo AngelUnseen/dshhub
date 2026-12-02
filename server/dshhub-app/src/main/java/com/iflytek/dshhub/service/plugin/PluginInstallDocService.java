@@ -81,6 +81,11 @@ public class PluginInstallDocService {
         return Optional.of(renderer.render(doc));
     }
 
+    @Transactional(readOnly = true)
+    public boolean isPublicIcon(String objectKey) {
+        return queryRepository.isPublicIcon(objectKey);
+    }
+
     /** {@code /dsh/install/index.md}：全站安装索引（前 50 个插件）。 */
     @Transactional(readOnly = true)
     public String renderIndexDoc() {

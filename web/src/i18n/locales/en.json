@@ -3944,6 +3944,28 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "governance": {
+      "manage": "Manage plugin",
+      "chooseAction": "Choose an action",
+      "chooseVersion": "Choose a version",
+      "reason": "Reason",
+      "HIDE": "Unlist plugin",
+      "RESTORE": "Restore listing",
+      "YANK": "Yank version",
+      "UNYANK": "Restore version",
+      "REMOVE": "Delete plugin",
+      "RELEASE": "Release package name",
+      "BLOCK": "Block package",
+      "UNBLOCK": "Unblock package",
+      "QUALITY": "Quality issue",
+      "SECURITY": "Security issue",
+      "MAINTENANCE": "Maintenance",
+      "OTHER": "Other",
+      "indexPending": "The index will update within one minute",
+      "noInstallableVersions": "No installable versions remain",
+      "noMatchingVersions": "No matching versions",
+      "error": "The action failed. Try again."
+    },
     "detail": {
       "source": {
         "git": "Git source",

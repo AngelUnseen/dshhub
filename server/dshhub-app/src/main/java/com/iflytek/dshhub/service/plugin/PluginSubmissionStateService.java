@@ -7,6 +7,7 @@ import com.iflytek.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
 import com.iflytek.dshhub.domain.namespace.NamespaceType;
 import com.iflytek.dshhub.domain.plugin.Plugin;
+import com.iflytek.dshhub.domain.plugin.PluginApiException;
 import com.iflytek.dshhub.domain.plugin.PluginIconStorePort;
 import com.iflytek.dshhub.domain.plugin.PluginIndexState;
 import com.iflytek.dshhub.domain.plugin.PluginIndexStateRepository;
@@ -376,18 +377,17 @@ public class PluginSubmissionStateService {
     @Transactional
     public void markQueuedVersionListed(Long versionId, StagedPackage staged) {
         PluginVersion version = requireVersion(versionId);
-        Plugin plugin = plugins.findById(version.getPluginId())
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
                 .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
+        requireAvailablePackage(plugin, plugin.getNamespaceId());
         long publishTimestamp = Instant.now(clock).toEpochMilli();
         version.markListed(publishTimestamp);
         versions.save(version);
 
-        if (plugin.getStatus() == PluginStatus.LISTED) {
-            plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
-        } else {
+        if (plugin.getStatus() == PluginStatus.DRAFT || plugin.getStatus() == PluginStatus.PENDING) {
             plugin.markListed(version.getId());
-            plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
         }
+        plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
         if (staged != null && staged.hasIcon() && plugin.getIconKey() == null) {
             String iconKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                     staged.iconBytes(), staged.iconContentType());
@@ -515,12 +515,10 @@ public class PluginSubmissionStateService {
         version.markListed(publishTimestamp);
         version.attachScanReport(reportId, judgement.verdict());
         versions.save(version);
-        if (plugin.getStatus() == PluginStatus.LISTED) {
-            plugin.pointToLatestVersion(version.getId(), judgement.verdict());
-        } else {
+        if (plugin.getStatus() == PluginStatus.DRAFT || plugin.getStatus() == PluginStatus.PENDING) {
             plugin.markListed(version.getId());
-            plugin.pointToLatestVersion(version.getId(), judgement.verdict());
         }
+        plugin.pointToLatestVersion(version.getId(), judgement.verdict());
         if (staged != null && staged.hasIcon() && plugin.getIconKey() == null) {
             String iconKey = iconStore.put(PluginMarketContract.pluginKey(staged.packageName()),
                     staged.iconBytes(), staged.iconContentType());
@@ -534,12 +532,32 @@ public class PluginSubmissionStateService {
     }
 
     private Plugin ensurePlugin(PluginSubmission submission, StagedPackage staged) {
-        return plugins.findActiveByPackageName(staged.packageName()).orElseGet(() -> {
+        return plugins.findLockedActiveByPackageName(staged.packageName()).map(plugin -> {
+            requireAvailablePackage(plugin, submission.getNamespaceId());
+            return plugin;
+        }).orElseGet(() -> {
+            if (plugins.existsByPackageNameAndBlockedAtIsNotNull(staged.packageName())) {
+                throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_BLOCKED", "plugin.error.packageNameBlocked",
+                        Map.of("packageName", staged.packageName()));
+            }
             Plugin created = new Plugin(submission.getNamespaceId(),
                     PluginSlugRules.fromPackageName(staged.packageName()),
                     staged.packageName(), submission.getSubmittedBy(), visibilityOf(submission));
             return plugins.save(created);
         });
+    }
+
+    private static void requireAvailablePackage(Plugin plugin, Long namespaceId) {
+        Map<String, Object> detail = Map.of("packageName", plugin.getPackageName());
+        if (plugin.getBlockedAt() != null || plugin.getStatus() == PluginStatus.BLOCKED) {
+            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_BLOCKED", "plugin.error.packageNameBlocked", detail);
+        }
+        if (plugin.getStatus() == PluginStatus.REMOVED) {
+            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_RESERVED", "plugin.error.packageNameReserved", detail);
+        }
+        if (!plugin.getNamespaceId().equals(namespaceId)) {
+            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", "plugin.error.packageNameTaken", detail);
+        }
     }
 
     private PluginVersion createVersion(Plugin plugin, PluginSubmission submission, StagedPackage staged,

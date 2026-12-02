@@ -146,6 +146,15 @@ export function PluginSubmitPage() {
     { label: t('plugin.submit.autoParsed.icon'), value: t('plugin.submit.autoParsed.pending'), testId: 'plugin-autoparsed-icon' },
   ]
 
+  if (readNamespacePrefill(search) && capability.isSuccess && !selectedSpace) {
+    return (
+      <main className="mx-auto w-full max-w-5xl space-y-4 px-4 py-8 sm:px-8">
+        <PluginSubmitBackButton />
+        <p role="alert">{t('plugin.pages.spaceUnavailable')}</p>
+      </main>
+    )
+  }
+
   if (submission) {
     return (
       <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8 sm:px-8">

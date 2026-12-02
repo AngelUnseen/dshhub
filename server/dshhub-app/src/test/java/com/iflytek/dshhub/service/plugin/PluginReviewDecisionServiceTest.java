@@ -83,7 +83,7 @@ class PluginReviewDecisionServiceTest {
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
         PluginSubmission submission = mock(PluginSubmission.class);
-        when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
@@ -124,7 +124,7 @@ class PluginReviewDecisionServiceTest {
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
         PluginSubmission submission = mock(PluginSubmission.class);
-        when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(plugin.getStatus()).thenReturn(com.iflytek.dshhub.domain.plugin.PluginStatus.PENDING);
@@ -162,7 +162,7 @@ class PluginReviewDecisionServiceTest {
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
         PluginSubmission submission = mock(PluginSubmission.class);
-        when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
@@ -195,7 +195,7 @@ class PluginReviewDecisionServiceTest {
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
         PluginSubmission submission = mock(PluginSubmission.class);
-        when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));

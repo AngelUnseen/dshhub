@@ -34,6 +34,14 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
                                                       @Param("slug") String slug);
 
     @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug "
+            + "and (:allowReleased = true or p.nameReleasedAt is null) "
+            + "order by case when p.nameReleasedAt is null then 0 else 1 end, p.id desc")
+    List<Plugin> findLockedByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId, @Param("slug") String slug,
+                                              @Param("allowReleased") boolean allowReleased);
+
+    @Override
     @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug "
             + "and p.nameReleasedAt is null")
     List<Plugin> findByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
@@ -42,4 +50,9 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     @Override
     @Query("select p from Plugin p where p.packageName = :packageName and p.nameReleasedAt is null")
     Optional<Plugin> findActiveByPackageName(@Param("packageName") String packageName);
+
+    @Override
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Plugin p where p.packageName = :packageName and p.nameReleasedAt is null")
+    Optional<Plugin> findLockedActiveByPackageName(@Param("packageName") String packageName);
 }

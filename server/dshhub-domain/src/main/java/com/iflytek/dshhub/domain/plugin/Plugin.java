@@ -318,12 +318,17 @@ public class Plugin {
     public void unblock(String actor, String reason) {
         requireNonBlank(actor, "actor");
         requireNonBlank(reason, "reason");
-        requireStatus(PluginStatus.BLOCKED);
+        requireStatus(PluginStatus.BLOCKED, PluginStatus.REMOVED);
+        if (blockedAt == null) {
+            throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", this.status);
+        }
         this.blockedAt = null;
         this.blockedBy = null;
         this.blockReason = null;
                 // 刻意落到 HIDDEN：解除黑名单不自动恢复对外上架。
-        this.status = PluginStatus.HIDDEN;
+        if (this.status == PluginStatus.BLOCKED) {
+            this.status = PluginStatus.HIDDEN;
+        }
     }
 
     public void remove(String actor, String reason) {
@@ -361,6 +366,11 @@ public class Plugin {
     public void pointToLatestVersion(Long versionId, PluginScanVerdict verdict) {
         this.latestVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
         this.latestScanVerdict = verdict == null ? null : verdict.dbValue();
+    }
+
+    public void clearLatestVersion() {
+        this.latestVersionId = null;
+        this.latestScanVerdict = null;
     }
 
     private void requireStatus(PluginStatus... allowed) {

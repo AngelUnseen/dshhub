@@ -121,7 +121,8 @@ public class PluginPublishRetryService {
         if (status != PluginVersionStatus.APPROVED && status != PluginVersionStatus.SCAN_PASSED) {
             throw new PluginApiException(NOT_RETRYABLE, "plugin.error.publishNotRetryable");
         }
-        if (plugin.getStatus() == PluginStatus.LISTED) {
+        if (plugin.getStatus() == PluginStatus.LISTED || plugin.getStatus() == PluginStatus.BLOCKED
+                || plugin.getStatus() == PluginStatus.REMOVED) {
             // 父插件已上架说明已有可安装版本，这个版本的重试入口没有意义。
             throw new PluginApiException(NOT_RETRYABLE, "plugin.error.publishNotRetryable");
         }

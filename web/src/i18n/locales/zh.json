@@ -3942,6 +3942,28 @@
     "reselect": "重新选择"
   },
   "plugin": {
+    "governance": {
+      "manage": "治理操作",
+      "chooseAction": "选择操作",
+      "chooseVersion": "选择版本",
+      "reason": "理由",
+      "HIDE": "下架",
+      "RESTORE": "恢复上架",
+      "YANK": "撤版",
+      "UNYANK": "恢复版本",
+      "REMOVE": "删除插件",
+      "RELEASE": "释放包名",
+      "BLOCK": "加入黑名单",
+      "UNBLOCK": "解除黑名单",
+      "QUALITY": "质量问题",
+      "SECURITY": "安全问题",
+      "MAINTENANCE": "维护调整",
+      "OTHER": "其他",
+      "indexPending": "索引将在 1 分钟内更新",
+      "noInstallableVersions": "已无可安装版本",
+      "noMatchingVersions": "没有符合条件的版本",
+      "error": "操作失败，请重试。"
+    },
     "detail": {
       "source": {
         "git": "Git 来源",

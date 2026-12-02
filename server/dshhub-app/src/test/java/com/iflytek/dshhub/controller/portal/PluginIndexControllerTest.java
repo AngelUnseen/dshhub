@@ -132,6 +132,7 @@ class PluginIndexControllerTest {
     @Test
     @DisplayName("图标：对象不存在 → 404（缺图标是正常情况，不是 500）")
     void iconIsNotFoundWhenTheObjectIsMissing() {
+        when(installDocService.isPublicIcon("dsh/icons/0123456789abcdef.png")).thenReturn(true);
         when(iconStore.find("dsh/icons/0123456789abcdef.png")).thenReturn(Optional.empty());
 
         assertThat(controller.icon("0123456789abcdef.png").getStatusCode())
@@ -139,8 +140,9 @@ class PluginIndexControllerTest {
     }
 
     @Test
-    @DisplayName("图标：命中 → 200 + 内容类型 + 缓存 1 天")
-    void iconIsServedWithOneDayCache() {
+    @DisplayName("图标：命中 → 200 + 内容类型 + 强制重新验证")
+    void iconIsServedWithRevalidation() {
+        when(installDocService.isPublicIcon("dsh/icons/0123456789abcdef.svg")).thenReturn(true);
         when(iconStore.find("dsh/icons/0123456789abcdef.svg")).thenReturn(Optional.of(
                 new IconAsset("dsh/icons/0123456789abcdef.svg", new byte[] {1, 2}, "image/svg+xml")));
 
@@ -151,6 +153,12 @@ class PluginIndexControllerTest {
         assertThat(response.getHeaders().getContentType().toString()).isEqualTo("image/svg+xml");
         assertThat(response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL))
                 .isEqualTo(PluginMarketContract.ICON_CACHE_CONTROL);
+    }
+
+    @Test
+    void unavailablePluginIconDoesNotReachObjectStorage() {
+        assertThat(controller.icon("0123456789abcdef.png").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        verify(iconStore, never()).find(anyString());
     }
 
     @Test

@@ -99,6 +99,9 @@ public class PluginIndexController {
             return ResponseEntity.notFound().build();
         }
         String objectKey = PluginMarketContract.ICON_KEY_PREFIX + key;
+        if (!installDocService.isPublicIcon(objectKey)) {
+            return ResponseEntity.notFound().header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+        }
         return iconStore.find(objectKey)
                 .map(asset -> ResponseEntity.ok()
                         .contentType(MediaType.parseMediaType(asset.contentType()))

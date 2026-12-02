@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { fetchJson } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
+import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
 import { isPluginVisibility, PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import {
@@ -12,11 +13,17 @@ import {
   type PluginDashboardItemWithPublish,
 } from '@/features/plugin/plugin-publish'
 import { Button } from '@/shared/ui/button'
+import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
 import { useState } from 'react'
 
 export function MyPluginsPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const namespaces = useMyNamespaces()
+  const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
+  const platformAdmin = superAdmin || (user?.platformRoles?.includes('SKILL_ADMIN') ?? false)
+  const adminSpaces = new Set(namespaces.data?.filter(space =>
+    space.currentUserRole === 'OWNER' || space.currentUserRole === 'ADMIN').map(space => space.slug))
   const plugins = useInfiniteQuery({
     queryKey: ['plugins', 'owned', user?.userId],
     initialPageParam: 0,
@@ -61,14 +68,19 @@ export function MyPluginsPage() {
       <ul className="divide-y divide-border">
         {items.map(item => item.namespace && item.slug && (
           <li key={`${item.namespace}/${item.slug}`} className="flex flex-wrap items-center justify-between gap-2 py-3">
-            <Link className="break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
-              {item.packageName ?? item.slug}
-            </Link>
+            {item.status === 'LISTED' ? (
+              <Link className="break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
+                {item.packageName ?? item.slug}
+              </Link>
+            ) : <span className="break-all font-medium">{item.packageName ?? item.slug}</span>}
             <span className="text-sm text-muted-foreground">{item.namespace} · {item.latestVersion ?? '—'} · {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}</span>
             {item.status === 'LISTED' && item.statusKey && <span className="text-sm">{t(item.statusKey)}</span>}
             {item.status === 'LISTED' && item.noticeKey && <p className="w-full text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
             {item.status === 'LISTED' && isPluginVisibility(item.visibility) && <PluginVisibilityControl
               namespace={item.namespace} slug={item.slug} visibility={item.visibility} name={item.packageName ?? item.slug} />}
+            {item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
+              name={item.packageName ?? item.slug} status={item.status} canManage={platformAdmin || adminSpaces.has(item.namespace)}
+              canManageVersions superAdmin={superAdmin} />}
             {item.awaitingPublishVersion && (
               <div className="w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">

@@ -65,7 +65,7 @@ public final class PluginMarketContract {
     public static final String INSTALL_DOC_CACHE_CONTROL = "public, max-age=60";
 
         /** 图标的缓存头（design §7.1）。 */
-    public static final String ICON_CACHE_CONTROL = "public, max-age=86400";
+    public static final String ICON_CACHE_CONTROL = "no-cache";
 
         /** {@code /dsh} 前缀：该前缀下任何响应都不得是 3xx（design §4.4 硬约束）。 */
     public static final String DSH_PATH_PREFIX = "/dsh";

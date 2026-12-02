@@ -382,10 +382,15 @@ public class PluginSubmissionService {
     private Long checkPackageNameAvailability(String packageName, Long namespaceId) {
         Optional<Plugin> existing = plugins.findActiveByPackageName(packageName);
         if (existing.isEmpty()) {
+            if (plugins.existsByPackageNameAndBlockedAtIsNotNull(packageName)) {
+                throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_BLOCKED",
+                        "plugin.error.packageNameBlocked",
+                        details(PluginErrorGuidance.CONTACT_ADMIN, "packageName", packageName));
+            }
             return null;
         }
         Plugin plugin = existing.get();
-        if (plugin.getStatus() == PluginStatus.BLOCKED) {
+        if (plugin.getBlockedAt() != null || plugin.getStatus() == PluginStatus.BLOCKED) {
             throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_BLOCKED",
                     "plugin.error.packageNameBlocked",
                     details(PluginErrorGuidance.CONTACT_ADMIN, "packageName", packageName));
