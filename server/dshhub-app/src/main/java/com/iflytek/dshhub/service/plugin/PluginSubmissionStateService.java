@@ -31,6 +31,8 @@ import com.iflytek.dshhub.domain.plugin.PluginVersionStatus;
 import com.iflytek.dshhub.domain.plugin.PluginVisibility;
 import com.iflytek.dshhub.domain.plugin.ScanReportStatus;
 import com.iflytek.dshhub.domain.plugin.TrustCheckReport;
+import com.iflytek.dshhub.domain.review.ReviewTask;
+import com.iflytek.dshhub.domain.review.ReviewTaskRepository;
 import com.iflytek.dshhub.observability.RequestIdAccessor;
 import java.time.Clock;
 import java.time.Duration;
@@ -74,6 +76,7 @@ public class PluginSubmissionStateService {
     private final PluginSubmissionRetryPolicy retryPolicy;
     private final Environment environment;
     private final Clock clock;
+    private final ReviewTaskRepository reviewTasks;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public PluginSubmissionStateService(PluginSubmissionRepository submissions,
@@ -90,7 +93,8 @@ public class PluginSubmissionStateService {
                                         RequestIdAccessor requestIdAccessor,
                                         PluginSubmissionRetryPolicy retryPolicy,
                                         Environment environment,
-                                        Clock clock) {
+                                        Clock clock,
+                                        ReviewTaskRepository reviewTasks) {
         this.submissions = submissions;
         this.plugins = plugins;
         this.versions = versions;
@@ -106,6 +110,7 @@ public class PluginSubmissionStateService {
         this.retryPolicy = retryPolicy;
         this.environment = environment;
         this.clock = clock;
+        this.reviewTasks = reviewTasks;
     }
 
     @Transactional
@@ -239,6 +244,9 @@ public class PluginSubmissionStateService {
             }
             submission.toReviewPending(plugin.getId(), version.getId());
             submissions.save(submission);
+            reviewTasks.save(ReviewTask.forPluginVersion(
+                    version.getId(), plugin.getId(), submission.getNamespaceId(),
+                    version.getVersion(), submission.getSubmittedBy()));
             record(submission.getSubmittedBy(), "PLUGIN_VERSION_AWAITING_REVIEW", submissionId,
                     auditDetail(submission, staged, judgement, waived));
             return false;

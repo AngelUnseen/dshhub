@@ -90,7 +90,8 @@ class BatchReviewPostgresTest {
                 mock(com.iflytek.dshhub.repository.ReviewProgressQueryRepository.class), rbac,
                 new AuditLogService(auditLogs, Clock.systemUTC()), mock(RequestIdAccessor.class),
                 mock(com.iflytek.dshhub.domain.suite.SkillSuiteLifecycleService.class),
-                mock(com.iflytek.dshhub.repository.ReviewQueueQueryRepository.class), new ReviewPermissionChecker()));
+                mock(com.iflytek.dshhub.repository.ReviewQueueQueryRepository.class), new ReviewPermissionChecker(),
+                mock(com.iflytek.dshhub.service.plugin.PluginReviewDecisionService.class)));
         batch = new BatchReviewAppService(portal,reviews,skills,versions,audits,namespaces,members,
                 new ReviewPermissionChecker(),rbac,em,new StaticMessageSource(),manager);
     }

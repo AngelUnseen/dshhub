@@ -3943,6 +3943,19 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "review": {
+      "authorNotice": "You are the author of this submission.",
+      "notSpaceAdmin": "Only administrators of this namespace can review this version.",
+      "notListed": "This version is not listed yet. It can enter the plugin marketplace and index only after approval.",
+      "resourceType": "Plugin",
+      "kind": "Plugin version review",
+      "approve": "Approve plugin version",
+      "packageName": "Package name",
+      "sha512": "Staged package SHA-512",
+      "scanFingerprint": "Scan fingerprint",
+      "capabilities": "Capabilities",
+      "redLines": "Red flags"
+    },
     "pages": {
       "market": "Plugin market",
       "mine": "My plugins",

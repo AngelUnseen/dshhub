@@ -58,7 +58,8 @@ class JpaGovernanceQueryRepositoryTest {
                 namespaceRepository,
                 userAccountRepository,
                 suiteRepository,
-                suiteVersionRepository
+                suiteVersionRepository,
+                org.mockito.Mockito.mock(com.iflytek.dshhub.domain.plugin.PluginRepository.class)
         );
     }
 

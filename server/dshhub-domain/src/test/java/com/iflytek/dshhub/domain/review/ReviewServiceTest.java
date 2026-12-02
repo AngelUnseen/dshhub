@@ -67,6 +67,22 @@ class ReviewServiceTest {
     private static final Long SKILL_ID = 30L;
     private ObjectMapper objectMapper;
 
+    @Test
+    void pluginVersionDecisionsAreRejectedBeforeEnteringTheSkillWorkflow() {
+        ReviewTask task = mock(ReviewTask.class);
+        when(task.getSubjectType()).thenReturn(ReviewSubjectType.PLUGIN_VERSION);
+        when(reviewTaskRepository.findById(REVIEW_TASK_ID)).thenReturn(Optional.of(task));
+
+        var approveError = assertThrows(DomainBadRequestException.class,
+                () -> reviewService.approveReview(REVIEW_TASK_ID, REVIEWER_ID, "ok", Map.of(), Set.of()));
+        var rejectError = assertThrows(DomainBadRequestException.class,
+                () -> reviewService.rejectReview(REVIEW_TASK_ID, REVIEWER_ID, "no", Map.of(), Set.of()));
+
+        assertEquals("review.unsupported_subject", approveError.messageCode());
+        assertEquals("review.unsupported_subject", rejectError.messageCode());
+        verifyNoInteractions(skillVersionRepository, skillRepository, namespaceRepository, eventPublisher);
+    }
+
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();

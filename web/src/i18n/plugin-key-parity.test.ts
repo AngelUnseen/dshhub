@@ -122,6 +122,18 @@ describe('T01 i18n snapshot: plugin.* namespace is four-language even', () => {
     }
   })
 
+  it('keeps the S20 review notice fixed in every supported locale', () => {
+    const expected: Record<Locale, string> = {
+      zh: '该版本尚未上架，通过后才会进入插件市场与索引',
+      en: 'This version is not listed yet. It can enter the plugin marketplace and index only after approval.',
+      ko: '이 버전은 아직 등록되지 않았습니다. 승인된 후에만 플러그인 마켓과 인덱스에 추가될 수 있습니다.',
+      ru: 'Эта версия ещё не размещена. Она сможет попасть в каталог плагинов и индекс только после одобрения.',
+    }
+    for (const language of LOCALES) {
+      expect(readPath(loadBundle(language), 'plugin.review.notListed'), language).toBe(expected[language])
+    }
+  })
+
   it('does not introduce the forbidden npm version input keys', () => {
     for (const key of ['plugin.submit.source.npm.version', 'plugin.submit.source.npm.versionPlaceholder']) {
       for (const locale of LOCALES) {

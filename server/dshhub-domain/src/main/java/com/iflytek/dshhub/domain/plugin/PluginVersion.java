@@ -322,7 +322,7 @@ public class PluginVersion {
 
     public void markListed(long publishTimestamp) {
         requireStatus(PluginVersionStatus.SCAN_PASSED, PluginVersionStatus.APPROVED,
-                PluginVersionStatus.PUBLISHING, PluginVersionStatus.YANKED);
+                PluginVersionStatus.PUBLISHING, PluginVersionStatus.YANKED, PluginVersionStatus.REVIEW_PENDING);
         this.status = PluginVersionStatus.LISTED;
         this.publishTimestamp = publishTimestamp;
         this.publishError = null;

@@ -208,6 +208,10 @@ public class ReviewService {
         ReviewTask task = reviewTaskRepository.findById(reviewTaskId)
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewTaskId));
 
+        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
+            throw new DomainBadRequestException("review.unsupported_subject");
+        }
+
         if (avatarParticipant != null) {
             avatarParticipant.lock(task);
             entityManager.refresh(task);
@@ -360,6 +364,10 @@ public class ReviewService {
                                    Set<String> platformRoles) {
         ReviewTask task = reviewTaskRepository.findById(reviewTaskId)
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewTaskId));
+
+        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
+            throw new DomainBadRequestException("review.unsupported_subject");
+        }
 
         if (avatarParticipant != null) {
             avatarParticipant.lock(task);

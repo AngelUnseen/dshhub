@@ -145,6 +145,24 @@ public class ReviewTask {
         return task;
     }
 
+    /** Creates a typed Plugin review without populating legacy Skill-specific columns. */
+    public static ReviewTask forPluginVersion(
+            Long pluginVersionId,
+            Long pluginId,
+            Long namespaceId,
+            String pluginVersion,
+            String submittedBy
+    ) {
+        ReviewTask task = new ReviewTask();
+        task.subjectType = ReviewSubjectType.PLUGIN_VERSION;
+        task.subjectId = pluginId;
+        task.subjectVersionId = pluginVersionId;
+        task.subjectVersion = pluginVersion;
+        task.namespaceId = namespaceId;
+        task.submittedBy = submittedBy;
+        return task;
+    }
+
     public static ReviewTask forSkillMetadata(Long skillId, Long namespaceId, String actor, Long candidateId) {
         ReviewTask task = new ReviewTask();
         task.skillId = skillId;

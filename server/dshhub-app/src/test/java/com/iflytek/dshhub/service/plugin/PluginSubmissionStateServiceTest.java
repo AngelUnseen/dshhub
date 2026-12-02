@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.iflytek.dshhub.domain.audit.AuditLogService;
 import com.iflytek.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.plugin.Plugin;
 import com.iflytek.dshhub.domain.plugin.PluginIconStorePort;
 import com.iflytek.dshhub.domain.plugin.PluginIndexState;
 import com.iflytek.dshhub.domain.plugin.PluginIndexStateRepository;
@@ -25,7 +26,14 @@ import com.iflytek.dshhub.domain.plugin.PluginSubmissionRepository;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionSource;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionStatus;
+import com.iflytek.dshhub.domain.plugin.PluginSourceType;
+import com.iflytek.dshhub.domain.plugin.PluginVersion;
 import com.iflytek.dshhub.domain.plugin.PluginVersionRepository;
+import com.iflytek.dshhub.domain.plugin.PluginVersionStatus;
+import com.iflytek.dshhub.domain.plugin.PluginVisibility;
+import com.iflytek.dshhub.domain.review.ReviewSubjectType;
+import com.iflytek.dshhub.domain.review.ReviewTask;
+import com.iflytek.dshhub.domain.review.ReviewTaskRepository;
 import com.iflytek.dshhub.domain.plugin.ScanReportStatus;
 import com.iflytek.dshhub.domain.plugin.TrustCheckReport;
 import com.iflytek.dshhub.observability.RequestIdAccessor;
@@ -64,6 +72,7 @@ class PluginSubmissionStateServiceTest {
     private PluginVersionRepository versions;
     private PluginScanReportRepository reports;
     private PluginIndexStateRepository indexStates;
+    private ReviewTaskRepository reviewTasks;
     private PluginSubmissionStateService service;
     private PluginSubmission submission;
 
@@ -74,6 +83,7 @@ class PluginSubmissionStateServiceTest {
         versions = Mockito.mock(PluginVersionRepository.class);
         reports = Mockito.mock(PluginScanReportRepository.class);
         indexStates = Mockito.mock(PluginIndexStateRepository.class);
+        reviewTasks = Mockito.mock(ReviewTaskRepository.class);
 
         submission = new PluginSubmission(1L, "user-1", PluginSubmissionSource.NPM, "demo", "1.0.0");
         ReflectionTestUtils.setField(submission, "id", SUBMISSION_ID);
@@ -93,7 +103,7 @@ class PluginSubmissionStateServiceTest {
                 Mockito.mock(NamespaceRepository.class), Mockito.mock(NamespaceMemberRepository.class),
                 Mockito.mock(PluginIconStorePort.class), new PluginScanDecision(),
                 Mockito.mock(AuditLogService.class), Mockito.mock(RequestIdAccessor.class),
-                new PluginSubmissionRetryPolicy(5), environment, clock);
+                new PluginSubmissionRetryPolicy(5), environment, clock, reviewTasks);
     }
 
     @Test
@@ -155,6 +165,40 @@ class PluginSubmissionStateServiceTest {
         assertThat(captor.getValue().getStatus()).isEqualTo(ScanReportStatus.SUCCESS);
         assertThat(captor.getValue().getVerdict()).isEqualTo(PluginScanVerdict.CLEAR);
         assertThat(captor.getValue().getTarballSha512()).isEqualTo("sha512-value");
+    }
+
+    @Test
+    void reviewRequiredScanEnqueuesTheFrozenPluginVersionWithoutListingIt() {
+        submission.toMaterializing();
+        submission.toScanning();
+        Plugin plugin = new Plugin(1L, "demo", "demo", "user-1", PluginVisibility.PUBLIC);
+        ReflectionTestUtils.setField(plugin, "id", 31L);
+        when(plugins.findActiveByPackageName("demo")).thenReturn(Optional.of(plugin));
+        when(versions.save(any(PluginVersion.class))).thenAnswer(invocation -> {
+            PluginVersion version = invocation.getArgument(0);
+            ReflectionTestUtils.setField(version, "id", 41L);
+            return version;
+        });
+        var staged = new StagedPackage(SUBMISSION_ID, "demo", "1.0.0", PluginSourceType.NPM,
+                PluginSubmissionSource.NPM, null, "staged-package", 7L, "sha512-value",
+                null, null, Map.of(), null, null, null);
+        var judgement = new PluginScanDecision().judge(TrustCheckReport.ok(null, List.of(), List.of(),
+                Map.of(), "fingerprint", "tool", 2, 7L));
+
+        assertThat(service.markScanPassed(SUBMISSION_ID, staged, 88L, judgement, false, true)).isFalse();
+
+        var task = ArgumentCaptor.forClass(ReviewTask.class);
+        verify(reviewTasks).save(task.capture());
+        assertThat(task.getValue().getSubjectType()).isEqualTo(ReviewSubjectType.PLUGIN_VERSION);
+        assertThat(task.getValue().getSubjectId()).isEqualTo(31L);
+        assertThat(task.getValue().getSubjectVersionId()).isEqualTo(41L);
+        assertThat(task.getValue().getSubjectVersion()).isEqualTo("1.0.0");
+        assertThat(task.getValue().getSubmittedBy()).isEqualTo("user-1");
+        assertThat(task.getValue().getSkillVersionId()).isNull();
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmissionStatus.REVIEW_PENDING);
+        verify(versions, Mockito.atLeastOnce()).save(Mockito.argThat(
+                version -> version.getStatus() == PluginVersionStatus.REVIEW_PENDING));
+        verify(indexStates, never()).save(any());
     }
 
     @Test

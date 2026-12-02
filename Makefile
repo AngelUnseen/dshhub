@@ -302,6 +302,7 @@ plugin-index-fixture: ## 在本地对象存储里生成一份契约形状的插�
 
 web-lint-gate: ## S20/S22/S26 静态门禁（错误文案禁止 message 分支、内部动作措辞、用户侧披露全撤）
 	python3 scripts/check-plugin-web-lint-gate.py
+	python3 scripts/tests/plugin-review-wording-gate-test.py
 
 # CLI 相关目标
 

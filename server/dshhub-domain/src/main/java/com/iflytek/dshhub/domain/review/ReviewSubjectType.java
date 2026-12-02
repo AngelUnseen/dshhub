@@ -4,5 +4,6 @@ package com.iflytek.dshhub.domain.review;
 public enum ReviewSubjectType {
     SKILL_VERSION,
     SKILL_METADATA,
-    SUITE_VERSION
+    SUITE_VERSION,
+    PLUGIN_VERSION
 }

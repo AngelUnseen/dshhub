@@ -50,15 +50,8 @@ class ReviewTaskIndexRegressionGuardTest {
     }
 
     @Test
-    void pluginVersionUniqueIndexIfPresentIsScopedAndDoesNotTouchExistingTypes() throws IOException {
+    void pluginVersionUniqueIndexIsScopedAndDoesNotTouchExistingTypes() throws IOException {
         String sql = allMigrations();
-        int occurrences = sql.split("uq_review_task_plugin_version_pending", -1).length - 1;
-        assertThat(occurrences).isLessThanOrEqualTo(2);
-        if (occurrences == 0) {
-                        // 激活标记：索引由 T02/V10001 引入，T11 激活完整守卫。
-            assertThat(sql).doesNotContain("WHERE subject_type = 'PLUGIN_VERSION'");
-            return;
-        }
         assertThat(sql).contains("CREATE UNIQUE INDEX uq_review_task_plugin_version_pending");
         assertThat(sql).contains("ON review_task (subject_type, subject_version_id)");
         assertThat(sql).contains("WHERE subject_type = 'PLUGIN_VERSION' AND status = 'PENDING'");

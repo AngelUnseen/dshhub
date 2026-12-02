@@ -39,7 +39,8 @@ public class JpaReviewQueueQueryRepository implements ReviewQueueQueryRepository
         String javaLength = "length(" + value + ") + length(regexp_replace(" + value + ", '[^𐀀-􏿿]', '', 'g'))";
         return "CASE WHEN " + javaLength + " <= 200 THEN NULLIF(" + value + ", '') END";
     }
-    static final String NAME = "CASE WHEN task.subject_type = 'SUITE_VERSION' "
+    static final String NAME = "CASE WHEN task.subject_type = 'PLUGIN_VERSION' THEN plugin.package_name "
+            + "WHEN task.subject_type = 'SUITE_VERSION' "
             + "THEN COALESCE(suite_version.display_name, suite.display_name, suite.slug) ELSE COALESCE("
             + displayName("version.parsed_metadata_json ->> 'displayNameOverride'") + ", "
             + displayName(packageText("display-name")) + ", version.parsed_metadata_json ->> 'name', "
@@ -49,7 +50,8 @@ public class JpaReviewQueueQueryRepository implements ReviewQueueQueryRepository
             + "ELSE COALESCE(version.parsed_metadata_json ->> 'shortDescriptionOverride', "
             + packageText("short-description") + ", version.parsed_metadata_json ->> 'description', skill.summary) END ";
     static final String KIND = """
-            CASE WHEN task.subject_type = 'SUITE_VERSION' THEN 'SUITE_PUBLISH'
+            CASE WHEN task.subject_type = 'PLUGIN_VERSION' THEN 'PLUGIN_VERSION'
+              WHEN task.subject_type = 'SUITE_VERSION' THEN 'SUITE_PUBLISH'
               WHEN task.requested_visibility IS NOT NULL THEN 'VISIBILITY_CHANGE'
               WHEN task.subject_type = 'SKILL_METADATA' THEN 'AVATAR_CHANGE'
               WHEN EXISTS (SELECT 1 FROM skill_version previous
@@ -77,6 +79,7 @@ public class JpaReviewQueueQueryRepository implements ReviewQueueQueryRepository
                               AND suite_version.id = task.subject_version_id
             LEFT JOIN skill_version version ON task.subject_type = 'SKILL_VERSION'
                               AND version.id = task.subject_version_id
+            LEFT JOIN plugin ON task.subject_type = 'PLUGIN_VERSION' AND plugin.id = task.subject_id
             LEFT JOIN user_account author ON author.id = task.submitted_by
             """;
     private final EntityManager entityManager;

@@ -19,11 +19,13 @@ import com.iflytek.dshhub.dto.PageResponse;
 import com.iflytek.dshhub.dto.ReviewProgressPageResponse;
 import com.iflytek.dshhub.dto.ReviewTaskResponse;
 import com.iflytek.dshhub.observability.RequestIdAccessor;
+import PluginReviewDecisionService;
 import com.iflytek.dshhub.repository.GovernanceQueryRepository;
 import com.iflytek.dshhub.repository.ReviewProgressQueryRepository;
 import com.iflytek.dshhub.repository.ReviewQueueQueryRepository;
 import com.iflytek.dshhub.domain.review.ReviewPermissionChecker;
 import com.iflytek.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.dshhub.service.plugin.PluginReviewDecisionService;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +39,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ReviewPortalAppService {
+
+    private final PluginReviewDecisionService pluginReviewDecisions;
 
     private final ReviewQueueQueryRepository reviewQueueQueryRepository;
     private final ReviewPermissionChecker reviewPermissionChecker;
@@ -61,7 +65,8 @@ public class ReviewPortalAppService {
                                   RequestIdAccessor requestIdAccessor,
                                   SkillSuiteLifecycleService suiteLifecycleService,
                                   ReviewQueueQueryRepository reviewQueueQueryRepository,
-                                  ReviewPermissionChecker reviewPermissionChecker) {
+                                  ReviewPermissionChecker reviewPermissionChecker,
+                                  PluginReviewDecisionService pluginReviewDecisions) {
         this.reviewService = reviewService;
         this.reviewTaskRepository = reviewTaskRepository;
         this.namespaceRepository = namespaceRepository;
@@ -73,6 +78,7 @@ public class ReviewPortalAppService {
         this.suiteLifecycleService = suiteLifecycleService;
         this.reviewQueueQueryRepository = reviewQueueQueryRepository;
         this.reviewPermissionChecker = reviewPermissionChecker;
+        this.pluginReviewDecisions = pluginReviewDecisions;
     }
 
     @Transactional
@@ -97,6 +103,10 @@ public class ReviewPortalAppService {
                                             Map<Long, NamespaceRole> userNsRoles,
                                             AuditRequestContext auditContext) {
         ReviewTask existing = findReview(reviewTaskId);
+        if (existing.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
+            return governanceQueryRepository.getReviewTaskResponse(pluginReviewDecisions.decide(
+                    existing, true, comment, userId, normalizeRoles(userNsRoles), auditContext));
+        }
         if (existing.getSubjectType() == ReviewSubjectType.SUITE_VERSION) {
             ReviewTask task = suiteLifecycleService.approveReview(
                     reviewTaskId, comment, suiteContext(userId, userNsRoles, auditContext));
@@ -120,6 +130,10 @@ public class ReviewPortalAppService {
                                            Map<Long, NamespaceRole> userNsRoles,
                                            AuditRequestContext auditContext) {
         ReviewTask existing = findReview(reviewTaskId);
+        if (existing.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
+            return governanceQueryRepository.getReviewTaskResponse(pluginReviewDecisions.decide(
+                    existing, false, comment, userId, normalizeRoles(userNsRoles), auditContext));
+        }
         if (existing.getSubjectType() == ReviewSubjectType.SUITE_VERSION) {
             ReviewTask task = suiteLifecycleService.rejectReview(
                     reviewTaskId, comment, suiteContext(userId, userNsRoles, auditContext));
@@ -146,6 +160,9 @@ public class ReviewPortalAppService {
             suiteLifecycleService.withdrawReview(
                     reviewTaskId, suiteContext(userId, userNsRoles, auditContext));
             return;
+        }
+        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
+            throw new DomainBadRequestException("review.unsupported_subject");
         }
         if (task.getSubjectType() == ReviewSubjectType.SKILL_METADATA) {
             reviewService.withdrawMetadata(task, userId, platformRoles(userId));
@@ -192,7 +209,7 @@ public class ReviewPortalAppService {
             String sortDirection, String userId, Map<Long, NamespaceRole> userNsRoles) {
         String normalizedStatus = normalizeFilter(status, Set.of("PENDING", "APPROVED", "REJECTED", "SUPERSEDED"));
         String normalizedKind = normalizeFilter(reviewKind, Set.of("FIRST_PUBLISH", "VERSION_UPDATE",
-                "SUITE_PUBLISH", "VISIBILITY_CHANGE", "AVATAR_CHANGE"));
+                "SUITE_PUBLISH", "VISIBILITY_CHANGE", "AVATAR_CHANGE", "PLUGIN_VERSION"));
         if (page < 0 || size < 1 || size > 100 || query != null && query.length() > 200) {
             throw new DomainBadRequestException("error.review.queue.invalidFilter");
         }
@@ -223,10 +240,27 @@ public class ReviewPortalAppService {
         List<ReviewTaskResponse> responses = governanceQueryRepository.getReviewTaskResponses(
                 result.getContent().stream().map(ReviewQueueQueryRepository.Entry::task).toList());
         List<ReviewTaskResponse> entries = java.util.stream.IntStream.range(0, responses.size())
-                .mapToObj(index -> responses.get(index).withPresentation(result.getContent().get(index).displayName(),
-                        result.getContent().get(index).summary(), result.getContent().get(index).reviewKind(),
-                        result.getContent().get(index).scanVerdict())).toList();
+                .mapToObj(index -> {
+                    ReviewQueueQueryRepository.Entry row = result.getContent().get(index);
+                    ReviewTaskResponse response = responses.get(index)
+                            .withPresentation(row.displayName(), row.summary(), row.reviewKind(), row.scanVerdict());
+                    return row.task().getSubjectType() == ReviewSubjectType.PLUGIN_VERSION
+                            ? pluginPermissions(response, row.task(), userId, roles, null)
+                            : response;
+                }).toList();
         return new PageResponse<>(entries, result.getTotalElements(), result.getNumber(), result.getSize());
+    }
+
+    private ReviewTaskResponse pluginPermissions(ReviewTaskResponse response, ReviewTask task, String userId,
+            Map<Long, NamespaceRole> roles,
+            ReviewTaskResponse.PluginVersionReview detail) {
+        NamespaceRole role = roles.get(task.getNamespaceId());
+        boolean spaceAdmin = role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN;
+        boolean pending = task.getStatus() == ReviewTaskStatus.PENDING;
+        boolean author = task.getSubmittedBy().equals(userId);
+        return response.withPluginVersion(detail, author,
+                        !spaceAdmin ? "notSpaceAdmin" : pending ? null : "notPending", author || spaceAdmin)
+                .withReviewPermission(spaceAdmin && pending);
     }
 
     private String normalizeFilter(String value, Set<String> allowed) {
@@ -418,6 +452,11 @@ public class ReviewPortalAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId))) {
             throw new DomainForbiddenException("review.no_permission");
+        }
+        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
+            ReviewTaskResponse response = governanceQueryRepository.getReviewTaskResponse(task);
+            return pluginPermissions(response, task, userId, normalizeRoles(userNsRoles),
+                    pluginReviewDecisions.detail(task));
         }
         return governanceQueryRepository.getReviewTaskResponse(task).withReviewPermission(
                 reviewPermissionChecker.canReview(task, userId, namespace.getType(), normalizeRoles(userNsRoles), platformRoles(userId)));

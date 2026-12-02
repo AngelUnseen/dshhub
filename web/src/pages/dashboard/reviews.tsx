@@ -26,6 +26,7 @@ import { ProfileReviewTable } from './profile-review-table'
 const PAGE_SIZE = 20
 
 export function reviewTaskKind(review: ReviewTask): string {
+  if (review.subjectType === 'PLUGIN_VERSION') return 'PLUGIN_VERSION'
   if (review.reviewKind) return review.reviewKind
   if (review.subjectType === 'SUITE_VERSION') return 'SUITE_PUBLISH'
   if (review.subjectType === 'SKILL_METADATA') return review.requestedVisibility ? 'VISIBILITY_CHANGE' : 'AVATAR_CHANGE'
@@ -108,14 +109,14 @@ export function ReviewsPage() {
       <div className="min-w-0">
         <p className="break-words text-sm font-semibold">{name || t('reviewCenter.unknownObject')}</p>
         <p className="mt-1 break-all text-xs text-muted-foreground">@{review.namespace}/{slug}</p>
-        <p className="mt-1 break-words text-xs text-muted-foreground">{t(review.subjectType === 'SUITE_VERSION' ? 'suite.resourceTypeSuite' : 'suite.resourceTypeSkill')}{review.version ? ` · ${review.version}` : ''}</p>
+        <p className="mt-1 break-words text-xs text-muted-foreground">{t(review.subjectType === 'PLUGIN_VERSION' ? 'plugin.review.resourceType' : review.subjectType === 'SUITE_VERSION' ? 'suite.resourceTypeSuite' : 'suite.resourceTypeSkill')}{review.version ? ` · ${review.version}` : ''}</p>
       </div>
     </div>
   }
   const renderMetadata = (review: ReviewTask) => {
     const kind = reviewTaskKind(review)
     return <>
-      <span className="inline-flex rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">{t(kind === 'AVATAR_CHANGE' && review.avatarRemoval ? 'reviewCenter.kind.AVATAR_REMOVAL' : `reviewCenter.kind.${kind}`)}</span>
+      <span className="inline-flex rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">{t(kind === 'PLUGIN_VERSION' ? 'plugin.review.kind' : kind === 'AVATAR_CHANGE' && review.avatarRemoval ? 'reviewCenter.kind.AVATAR_REMOVAL' : `reviewCenter.kind.${kind}`)}</span>
       {applied.status !== 'PENDING' && <span className="mt-1 block text-xs text-muted-foreground">{t(`reviewCenter.status.${review.status}`)}</span>}
       {review.scanVerdict && <VerdictBadge compact verdict={review.scanVerdict} />}
       {review.decisionMethod && (

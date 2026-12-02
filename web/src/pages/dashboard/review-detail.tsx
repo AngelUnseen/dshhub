@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next'
 import { buildReviewReturnPath } from '@/features/review/review-route-search'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react'
+import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
+import { ApiError } from '@/shared/lib/api-error'
+import { PluginReviewFields } from '@/features/plugin/review-fields'
 import { ReviewTaskHeader, reviewRequestKey } from '@/features/review/review-task-summary'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -51,6 +54,8 @@ function ReviewDetailScreen({
 
   const { data: review, isLoading } = useReviewDetail(taskId)
   const isSuiteReview = review?.subjectType === 'SUITE_VERSION'
+  const isPluginReview = review?.subjectType === 'PLUGIN_VERSION'
+  const isSkillReview = !isSuiteReview && !isPluginReview
   const isMetadataReview = review?.subjectType === 'SKILL_METADATA' && !review.requestedVisibility
   const returnTo = backTo
   const [selectedTab, setSelectedTab] = useState<string | null>(null)
@@ -80,12 +85,13 @@ function ReviewDetailScreen({
     isError: isReviewAttemptsError,
   } = useReviewAttempts(taskId, activeTab === 'history')
   const {
-    data: reviewSkillDetail,
+    data: skillDetail,
     isLoading: isLoadingReviewSkillDetail,
     error: reviewSkillDetailError,
     refetch: refetchReviewSkillDetail,
-  } = useReviewSkillDetail(taskId, Boolean(review) && !isSuiteReview, false)
-  const hasBaseline = Boolean(!isMetadataReview && !review?.requestedVisibility && !isSuiteReview
+  } = useReviewSkillDetail(taskId, Boolean(review) && isSkillReview, false)
+  const reviewSkillDetail = isSkillReview ? skillDetail : undefined
+  const hasBaseline = Boolean(!isMetadataReview && !review?.requestedVisibility && isSkillReview
     && reviewSkillDetail?.comparison)
   const availableTab = activeTab === 'changes' && !hasBaseline ? 'content' : activeTab
   const comparisonQuery = useReviewSkillDetail(taskId, Boolean(review) && hasBaseline && availableTab === 'changes', true)
@@ -119,13 +125,16 @@ function ReviewDetailScreen({
     review?.version ?? undefined,
     isSuiteReview,
   )
+  const decisionError = (error: Error) => isPluginReview && error instanceof ApiError && error.errorCode
+    ? t(resolvePluginError(error.errorCode).i18nKey)
+    : resolveReviewActionErrorDescription(error)
   const approveMutation = useApproveReview({
     onSuccess: () => {
       toast.success(t('review.approveSuccess'))
       navigate({ to: returnTo })
     },
     onError: (error) => {
-      toast.error(t('review.approveFailed'), resolveReviewActionErrorDescription(error))
+      toast.error(t('review.approveFailed'), decisionError(error))
     },
   })
   const rejectMutation = useRejectReview({
@@ -134,7 +143,7 @@ function ReviewDetailScreen({
       navigate({ to: returnTo })
     },
     onError: (error) => {
-      toast.error(t('review.rejectFailed'), resolveReviewActionErrorDescription(error))
+      toast.error(t('review.rejectFailed'), decisionError(error))
     },
   })
 
@@ -154,7 +163,9 @@ function ReviewDetailScreen({
     || (typeof documentationContent !== 'string' && typeof reviewSkillDetail?.documentationContent !== 'string'))
   const isComparisonUnverified = hasBaseline && (comparisonQuery.isLoading || Boolean(comparisonQuery.error))
   const isApprovalBlocked = isDocumentationUnverified || isComparisonUnverified || isApprovalBlockedByScanning || isApprovalBlockedByAvatar || isAvatarOverrideReasonRequired
-    || (isSuiteReview ? !reviewSuiteDetail : isLoadingReviewSkillDetail || !!reviewSkillDetailError || !reviewSkillDetail)
+    || (isSuiteReview && !reviewSuiteDetail)
+    || (isPluginReview && !review?.pluginVersion)
+    || (isSkillReview && (isLoadingReviewSkillDetail || !!reviewSkillDetailError || !reviewSkillDetail))
 
   const handleApprove = async () => {
     if (isApprovalBlocked || review?.canReview !== true || review.status !== 'PENDING') {
@@ -217,10 +228,10 @@ function ReviewDetailScreen({
         <Button data-analytics-id="review.list.open" variant="link" size="sm" className="h-auto px-0 py-0 text-xs" onClick={() => navigate({ to: returnTo })}>
           <ArrowLeft className="h-3.5 w-3.5" />{t('review.backToList')}
         </Button>
-        <ReviewTaskHeader review={review} detail={isSuiteReview ? undefined : reviewSkillDetail}
+        <ReviewTaskHeader review={review} detail={isSkillReview ? reviewSkillDetail : undefined}
           title={title} resourceVisibility={isSuiteReview ? reviewSuiteDetail?.visibility : undefined}
           hasBaseline={hasBaseline} submittedAt={formatDate(review.submittedAt)}>
-          {!isSuiteReview && !isMetadataReview && <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
+          {isSkillReview && !isMetadataReview && <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
             <button data-analytics-id="review.security.open" type="button" onClick={() => selectTab('source', true)} className="inline-flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-sm text-left text-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <ShieldCheck className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               <span className="font-medium">{t('review.scanSummary')}</span>
@@ -235,6 +246,7 @@ function ReviewDetailScreen({
           </div>}
         </ReviewTaskHeader>
       </div>
+      {isPluginReview && <p role="note" className="rounded-lg bg-muted p-3 text-sm">{t('plugin.review.notListed')}</p>}
       <div data-testid="review-detail-layout" className="min-w-0">
       <div className="min-w-0">
       <Tabs data-testid="review-detail-workbench" ref={tabsRef} value={availableTab} onValueChange={selectTab} className="min-h-[28rem] min-w-0 rounded-xl border border-border/60 bg-card text-card-foreground [overflow-anchor:none]">
@@ -242,13 +254,15 @@ function ReviewDetailScreen({
         <TabsList className="grid w-full grid-cols-2 gap-1 rounded-2xl border-0 bg-secondary/70 p-1 sm:inline-flex sm:w-auto sm:flex-wrap sm:rounded-full" aria-label={t('reviewWorkbench.contentNavigation')}>
           <TabsTrigger data-analytics-id="review.content.tab" value="content" className="mb-0 min-h-9 rounded-xl border-0 px-4 py-2 font-normal data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:shadow-sm sm:rounded-full">{t('review.tabContent')}</TabsTrigger>
           {hasBaseline && <TabsTrigger data-analytics-id="review.changes.tab" value="changes" className="mb-0 min-h-9 rounded-xl border-0 px-4 py-2 font-normal data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:shadow-sm sm:rounded-full">{t('review.tabChanges')}</TabsTrigger>}
-          {!isSuiteReview && !isMetadataReview && <TabsTrigger data-analytics-id="review.source.tab" value="source" className="mb-0 min-h-9 rounded-xl border-0 px-4 py-2 font-normal data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:shadow-sm sm:rounded-full">{t('review.tabSourceSecurity')}</TabsTrigger>}
+          {isSkillReview && !isMetadataReview && <TabsTrigger data-analytics-id="review.source.tab" value="source" className="mb-0 min-h-9 rounded-xl border-0 px-4 py-2 font-normal data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:shadow-sm sm:rounded-full">{t('review.tabSourceSecurity')}</TabsTrigger>}
           <TabsTrigger data-analytics-id="review.history.tab" value="history" className="mb-0 min-h-9 rounded-xl border-0 px-4 py-2 font-normal data-[state=active]:bg-background data-[state=active]:font-medium data-[state=active]:shadow-sm sm:rounded-full">{t('review.tabHistory')}</TabsTrigger>
         </TabsList>
         </div>
         <div className="min-w-0 p-4 sm:p-6">
         <TabsContent value="content" className="space-y-4 motion-reduce:animate-none">
           {reviewSkillDetail?.avatarChange && <ReviewAvatarChangeSection change={reviewSkillDetail.avatarChange} name={reviewSkillDetail.skill.displayName || review.skillSlug || ''} />}
+
+          {isPluginReview && <PluginReviewFields review={review} />}
 
           {isSuiteReview && (
             <Card className="space-y-4 p-4">
@@ -289,7 +303,7 @@ function ReviewDetailScreen({
             </Card>
           )}
 
-          {!isSuiteReview && !isMetadataReview && (
+          {isSkillReview && !isMetadataReview && (
             <ReviewSkillDetailSection detail={contentDetail}
               isLoading={isLoadingReviewSkillDetail}
               hasError={Boolean(reviewSkillDetailError)}
@@ -300,12 +314,12 @@ function ReviewDetailScreen({
           )}
         </TabsContent>
         <TabsContent value="changes" className="space-y-4 motion-reduce:animate-none">
-          {!isSuiteReview && !isMetadataReview && (
+          {isSkillReview && !isMetadataReview && (
             <ReviewSkillChangesSection detail={comparisonQuery.data ?? reviewSkillDetail} isLoading={comparisonQuery.isLoading}
               hasError={Boolean(comparisonQuery.error)} onRetry={() => void comparisonQuery.refetch?.()} />
           )}
         </TabsContent>
-        {!isSuiteReview && !isMetadataReview && <TabsContent value="source" className="space-y-4 motion-reduce:animate-none">
+        {isSkillReview && !isMetadataReview && <TabsContent value="source" className="space-y-4 motion-reduce:animate-none">
           {review.requestedVisibility ? <Card className="space-y-3 p-5"><h2 className="text-lg font-semibold">{t('reviewWorkbench.boundScan')}</h2><p className="text-sm">{reviewSkillDetail?.visibilityChange ? t(`skillVisibility.scan${reviewSkillDetail.visibilityChange.scanStatus}`) : t('review.scanLoadFailed')}</p><p className="text-xs text-muted-foreground">{t('reviewWorkbench.boundScanDescription')}</p></Card>
             : skillId && versionId ? <SecurityAuditSection skillId={skillId} versionId={versionId}
             versionStatus={activeReviewVersion?.status} showEmptyState compact />
@@ -343,6 +357,14 @@ function ReviewDetailScreen({
       </div>
 
       <div className="sticky bottom-0 z-20 -mx-3 mt-auto border-t border-border bg-background px-3 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-5px_16px_-12px_rgb(0_0_0/0.28)] sm:-mx-4 sm:px-4">
+        {isPluginReview && review.isAuthor && <p className="mb-2 text-xs text-muted-foreground">{t('plugin.review.authorNotice')}</p>}
+        {isPluginReview && review.status === 'PENDING' && review.canReview !== true && (
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Button size="sm" variant="outline" disabled>{t('review.reject')}</Button>
+            <Button size="sm" disabled>{t('plugin.review.approve')}</Button>
+            <p>{t(review.canReviewReasonCode === 'notSpaceAdmin' ? 'plugin.review.notSpaceAdmin' : 'reviewWorkbench.viewOnly')}</p>
+          </div>
+        )}
         {review.status === 'PENDING' && review.canReview === true ? (
           <div className="flex flex-col gap-2 lg:flex-row lg:items-end">
             <div className="min-w-0 flex-1 space-y-1">
@@ -409,7 +431,7 @@ function ReviewDetailScreen({
               }}
               disabled={approveMutation.isPending || rejectMutation.isPending || isApprovalBlocked}
             >
-              {t(`reviewWorkbench.approve.${reviewRequestKey(review, hasBaseline)}`)}
+              {t(isPluginReview ? 'plugin.review.approve' : `reviewWorkbench.approve.${reviewRequestKey(review, hasBaseline)}`)}
             </Button>
             </div>
             {(isDocumentationUnverified || isComparisonUnverified || isApprovalBlockedByScanning || isApprovalBlockedByAvatar || isAvatarOverrideReasonRequired || (showRejectForm && !comment.trim())) && (
@@ -422,7 +444,7 @@ function ReviewDetailScreen({
               </div>
             )}
           </div>
-        ) : <div className="flex flex-wrap items-center gap-2 text-xs">
+        ) : (!isPluginReview || review.status !== 'PENDING') && <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold">{t('review.reviewResult')}:</span>
           <span>{review.status === 'PENDING' ? t('reviewWorkbench.viewOnly') : t(review.status === 'APPROVED' ? 'review.statusApproved' : review.status === 'REJECTED' ? 'review.statusRejected' : 'review.statusSuperseded')}</span>
           {review.reviewComment && <span className="min-w-0 break-words text-muted-foreground">{review.reviewComment}</span>}

@@ -2,6 +2,8 @@ package com.iflytek.dshhub.repository;
 
 import com.iflytek.dshhub.domain.namespace.Namespace;
 import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
+import com.iflytek.dshhub.domain.plugin.Plugin;
+import com.iflytek.dshhub.domain.plugin.PluginRepository;
 import com.iflytek.dshhub.domain.report.SkillReport;
 import com.iflytek.dshhub.domain.review.PromotionRequest;
 import com.iflytek.dshhub.domain.review.ReviewTask;
@@ -39,19 +41,22 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
     private final UserAccountRepository userAccountRepository;
     private final SkillSuiteRepository suiteRepository;
     private final SkillSuiteVersionRepository suiteVersionRepository;
+    private final PluginRepository pluginRepository;
 
     public JpaGovernanceQueryRepository(SkillRepository skillRepository,
                                         SkillVersionRepository skillVersionRepository,
                                         NamespaceRepository namespaceRepository,
                                         UserAccountRepository userAccountRepository,
                                         SkillSuiteRepository suiteRepository,
-                                        SkillSuiteVersionRepository suiteVersionRepository) {
+                                        SkillSuiteVersionRepository suiteVersionRepository,
+                                        PluginRepository pluginRepository) {
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.namespaceRepository = namespaceRepository;
         this.userAccountRepository = userAccountRepository;
         this.suiteRepository = suiteRepository;
         this.suiteVersionRepository = suiteVersionRepository;
+        this.pluginRepository = pluginRepository;
     }
 
     @Override
@@ -160,8 +165,15 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
                 ? Map.of()
                 : userAccountRepository.findByIdIn(userIds).stream()
                 .collect(Collectors.toMap(UserAccount::getId, Function.identity()));
+        List<Long> pluginIds = distinct(tasks.stream()
+                .filter(task -> task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION)
+                .map(ReviewTask::getSubjectId).toList());
+        Map<Long, Plugin> pluginsById = pluginIds.isEmpty()
+                ? Map.of()
+                : pluginRepository.findByIdIn(pluginIds).stream()
+                        .collect(Collectors.toMap(Plugin::getId, Function.identity()));
         return new ReviewReadBundle(
-                versionsById, skillsById, suiteVersionsById, suitesById, namespacesById, usersById);
+                versionsById, skillsById, suiteVersionsById, suitesById, namespacesById, usersById, pluginsById);
     }
 
     private PromotionReadBundle loadPromotionBundle(List<PromotionRequest> requests) {
@@ -216,6 +228,18 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
     }
 
     private ReviewTaskResponse toReviewTaskResponse(ReviewTask task, ReviewReadBundle bundle) {
+        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
+            var plugin = require(bundle.pluginsById(), task.getSubjectId(), "review_task.not_found");
+            Namespace namespace = require(bundle.namespacesById(), task.getNamespaceId(), "namespace.not_found");
+            UserAccount author = bundle.usersById().get(task.getSubmittedBy());
+            UserAccount reviewer = task.getReviewedBy() == null ? null : bundle.usersById().get(task.getReviewedBy());
+            return new ReviewTaskResponse(task.getId(), null, namespace.getSlug(), null, task.getSubjectVersion(),
+                    task.getStatus().name(), task.getSubmittedBy(), author == null ? null : author.getDisplayName(),
+                    task.getReviewedBy(), reviewer == null ? null : reviewer.getDisplayName(),
+                    task.getReviewComment(), task.getSubmittedAt(), task.getReviewedAt(), task.getSubjectType().name(),
+                    task.getSubjectId(), task.getSubjectVersionId(), plugin.getSlug())
+                    .withPresentation(plugin.getPackageName(), null, "PLUGIN_VERSION", null);
+        }
         if (isSuiteReview(task)) {
             SkillSuite suite = require(bundle.suitesById(), task.getSubjectId(), "error.suite.notFound");
             Namespace namespace = require(bundle.namespacesById(), task.getNamespaceId(), "namespace.not_found");
@@ -307,6 +331,17 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
     }
 
     private GovernanceInboxItemResponse toReviewInboxItem(ReviewTask task, ReviewReadBundle bundle) {
+        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
+            Plugin plugin = bundle.pluginsById().get(task.getSubjectId());
+            Namespace namespace = bundle.namespacesById().get(task.getNamespaceId());
+            String namespaceSlug = namespace != null ? namespace.getSlug() : null;
+            String pluginSlug = plugin != null ? plugin.getSlug() : null;
+            return new GovernanceInboxItemResponse(
+                    "REVIEW", task.getId(), join(namespaceSlug, pluginSlug, task.getSubjectVersion()),
+                    "Pending plugin review",
+                    task.getSubmittedAt() != null ? task.getSubmittedAt().toString() : null,
+                    namespaceSlug, null, "PLUGIN", pluginSlug);
+        }
         if (isSuiteReview(task)) {
             SkillSuite suite = bundle.suitesById().get(task.getSubjectId());
             Namespace namespace = bundle.namespacesById().get(task.getNamespaceId());
@@ -410,7 +445,8 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
                                     Map<Long, SkillSuiteVersion> suiteVersionsById,
                                     Map<Long, SkillSuite> suitesById,
                                     Map<Long, Namespace> namespacesById,
-                                    Map<String, UserAccount> usersById) {
+                                    Map<String, UserAccount> usersById,
+                                    Map<Long, Plugin> pluginsById) {
     }
 
     private record PromotionReadBundle(Map<Long, Skill> skillsById,

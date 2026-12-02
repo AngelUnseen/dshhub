@@ -4,6 +4,7 @@ import type { ReviewSkillDetail, ReviewTask } from '@/api/types'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 
 export function reviewRequestKey(review: ReviewTask, hasBaseline: boolean) {
+  if (review.subjectType === 'PLUGIN_VERSION') return 'plugin'
   if (review.subjectType === 'SUITE_VERSION') return 'suite'
   if (review.requestedVisibility) return 'visibility'
   if (review.subjectType === 'SKILL_METADATA') return review.avatarRemoval ? 'avatarRemoval' : 'avatar'
@@ -38,7 +39,7 @@ export function ReviewTaskHeader({ review, detail, title, hasBaseline, submitted
     ? `${t(`skillVisibility.${review.previousVisibility}`)} → ${t(`skillVisibility.${review.requestedVisibility}`)}`
     : (resourceVisibility || detail?.skill.visibility) ? t(`skillVisibility.${resourceVisibility || detail?.skill.visibility}`) : null
   const rows = [
-    { label: t('reviewWorkbench.request'), value: t(`reviewWorkbench.kind.${kind}`) },
+    { label: t('reviewWorkbench.request'), value: t(kind === 'plugin' ? 'plugin.review.kind' : `reviewWorkbench.kind.${kind}`) },
     ...(version ? [{ label: t(review.requestedVisibility ? 'reviewWorkbench.boundVersion' : 'review.version'), value: version }] : []),
     ...(visibility ? [{ label: t('skillVisibility.title'), value: visibility }] : []),
     { label: t('review.submitter'), value: review.submittedByName || review.submittedBy },

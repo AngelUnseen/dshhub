@@ -59,7 +59,8 @@ class ReviewPortalAppServiceTest {
                 requestIdAccessor,
                 suiteLifecycleService,
                 reviewQueueQueryRepository,
-                reviewPermissionChecker);
+                reviewPermissionChecker,
+                org.mockito.Mockito.mock(com.iflytek.dshhub.service.plugin.PluginReviewDecisionService.class));
     }
 
     @Test

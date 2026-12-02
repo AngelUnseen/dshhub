@@ -612,6 +612,20 @@ export interface SkillDeleteResult {
 }
 
 export interface ReviewTask {
+  isAuthor?: boolean
+  canViewStagedFiles?: boolean
+  canReviewReasonCode?: string | null
+  pluginVersion?: {
+    packageName: string
+    version: string
+    tarballSha512: string | null
+    scanFingerprint: string | null
+    scanToolVersion: string | null
+    scannedAt: string | null
+    verdict: string | null
+    capabilities: string[]
+    redLines: string[]
+  } | null
   displayName?: string | null
   summary?: string | null
   reviewKind?: 'FIRST_PUBLISH' | 'VERSION_UPDATE' | 'SUITE_PUBLISH' | 'VISIBILITY_CHANGE' | 'AVATAR_CHANGE' | null
@@ -629,7 +643,7 @@ export interface ReviewTask {
   reviewComment?: string
   submittedAt: string
   reviewedAt?: string
-  subjectType?: 'SKILL_VERSION' | 'SUITE_VERSION' | 'SKILL_METADATA'
+  subjectType?: 'SKILL_VERSION' | 'SUITE_VERSION' | 'SKILL_METADATA' | 'PLUGIN_VERSION'
   subjectId?: number | null
   subjectVersionId?: number | null
   subjectSlug?: string | null

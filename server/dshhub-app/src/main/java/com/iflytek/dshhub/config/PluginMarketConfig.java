@@ -295,9 +295,10 @@ public class PluginMarketConfig {
             com.iflytek.dshhub.observability.RequestIdAccessor requestIdAccessor,
             PluginSubmissionRetryPolicy retryPolicy,
             org.springframework.core.env.Environment environment,
-            java.time.Clock clock) {
+            java.time.Clock clock,
+            com.iflytek.dshhub.domain.review.ReviewTaskRepository reviewTasks) {
         return new com.iflytek.dshhub.service.plugin.PluginSubmissionStateService(submissions, plugins,
                 versions, reports, waivers, indexStates, namespaces, namespaceMembers, iconStore,
-                pluginScanDecision, auditLogService, requestIdAccessor, retryPolicy, environment, clock);
+                pluginScanDecision, auditLogService, requestIdAccessor, retryPolicy, environment, clock, reviewTasks);
     }
 }

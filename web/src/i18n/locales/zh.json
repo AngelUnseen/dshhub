@@ -3941,6 +3941,19 @@
     "reselect": "重新选择"
   },
   "plugin": {
+    "review": {
+      "authorNotice": "你是本次提交的作者",
+      "notSpaceAdmin": "只有该空间的管理员可以审核此版本。",
+      "notListed": "该版本尚未上架，通过后才会进入插件市场与索引",
+      "resourceType": "插件",
+      "kind": "插件版本审核",
+      "approve": "通过插件版本审核",
+      "packageName": "包名",
+      "sha512": "暂存包 SHA-512",
+      "scanFingerprint": "扫描指纹",
+      "capabilities": "能力摘要",
+      "redLines": "红线摘要"
+    },
     "pages": {
       "market": "插件市场",
       "mine": "我的插件",

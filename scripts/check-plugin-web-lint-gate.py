@@ -263,9 +263,14 @@ def scan_message_branching() -> list[str]:
 
 def scan_internal_wording() -> list[str]:
     findings: list[str] = []
+    pages = ROOT / "web" / "src" / "pages"
+    plugin_install_template = (
+        ROOT / "server" / "dshhub-domain" / "src" / "main" / "java"
+        / "com" / "iflytek" / "dshhub" / "domain" / "plugin" / "PluginInstallDocTemplate.java"
+    )
     paths = collect_plugin_sources() + LOCALES
-    if INSTALL_DOC_TEMPLATE.exists():
-        paths.append(INSTALL_DOC_TEMPLATE)
+    paths.extend(sorted(path for path in pages.rglob("*") if path.suffix in SCOPE_SUFFIXES))
+    paths.extend(path for path in (INSTALL_DOC_TEMPLATE, plugin_install_template) if path.is_file())
     for path in paths:
         for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             if S20_BANNED.search(line):

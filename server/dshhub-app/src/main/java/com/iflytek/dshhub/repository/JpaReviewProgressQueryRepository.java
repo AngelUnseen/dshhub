@@ -46,6 +46,7 @@ public class JpaReviewProgressQueryRepository implements ReviewProgressQueryRepo
                        ) AS attempt_count
                 FROM review_task task
                 WHERE task.submitted_by = :userId
+                  AND task.subject_type IN ('SKILL_VERSION', 'SKILL_METADATA', 'SUITE_VERSION')
             ), latest AS (
                 SELECT *
                 FROM ranked

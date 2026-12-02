@@ -144,7 +144,8 @@ class PluginNpmFrozenVersionRegressionTest {
                 Mockito.mock(NamespaceMemberRepository.class),
                 Mockito.mock(PluginIconStorePort.class), new PluginScanDecision(),
                 Mockito.mock(AuditLogService.class), Mockito.mock(RequestIdAccessor.class),
-                new PluginSubmissionRetryPolicy(5), environment, clock);
+                new PluginSubmissionRetryPolicy(5), environment, clock,
+                Mockito.mock(com.iflytek.dshhub.domain.review.ReviewTaskRepository.class));
     }
 
     @Test

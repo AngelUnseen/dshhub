@@ -61,7 +61,7 @@ export function ReviewCenterFilterForm({ value, namespaces, namespaceLoading, on
         {field('namespace', [{ value: 'ALL', label: t('reviewCenter.filters.allScopes') }, ...namespaces])}
       </div>
       <div className="grid grid-cols-2 gap-4 md:flex md:flex-wrap md:items-end">
-        {field('reviewKind', REVIEW_KINDS.map((kind) => ({ value: kind, label: t(`reviewCenter.kind.${kind}`) })))}
+        {field('reviewKind', REVIEW_KINDS.map((kind) => ({ value: kind, label: t(kind === 'PLUGIN_VERSION' ? 'plugin.review.kind' : `reviewCenter.kind.${kind}`) })))}
         {field('scanVerdict', SCAN_VERDICTS.map(verdict => ({ value: verdict, label: t(verdict === 'ALL' ? 'reviewCenter.filters.allVerdicts' : `securityAudit.verdict.${verdict}`) })))}
         <div className="col-span-2 mt-2 flex w-full gap-3 md:ml-auto md:mt-0 md:w-auto">
           <Button data-analytics-id="review.filter.reset" type="button" variant="outline" onClick={onReset} className="h-11 flex-1 bg-background md:h-8 md:w-20 md:flex-none">{t('reviewCenter.filters.reset')}</Button>

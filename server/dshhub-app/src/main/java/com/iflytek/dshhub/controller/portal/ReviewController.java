@@ -15,7 +15,10 @@ import com.iflytek.dshhub.service.AuditRequestContext;
 import com.iflytek.dshhub.service.GovernanceWorkflowAppService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.springframework.core.io.InputStreamResource;
@@ -72,40 +75,48 @@ public class ReviewController extends BaseApiController {
     }
 
     @PostMapping("/{id}/approve")
-    public ApiResponse<ReviewTaskResponse> approveReview(@PathVariable Long id,
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "Review decision recorded",
+            content = @Content(schema = @Schema(implementation = ReviewDecisionResponseSchema.class)))
+    public ApiResponse<?> approveReview(@PathVariable Long id,
                                                          @RequestBody(required = false) ReviewActionRequest request,
                                                          @RequestAttribute("userId") String userId,
                                                          @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                          HttpServletRequest httpRequest) {
         String comment = request != null ? request.comment() : null;
-        return ok(
-                "response.success.updated",
-                governanceWorkflowAppService.approveReview(
-                        id,
-                        comment,
-                        userId,
-                        userNsRoles,
-                        AuditRequestContext.from(httpRequest))
-        );
+        ReviewTaskResponse result = governanceWorkflowAppService.approveReview(
+                id, comment, userId, userNsRoles, AuditRequestContext.from(httpRequest));
+        if ("PLUGIN_VERSION".equals(result.subjectType())) {
+            return ok("response.success.updated", new PluginReviewStatus(result.status()));
+        }
+        return ok("response.success.updated", result);
     }
 
     @PostMapping("/{id}/reject")
-    public ApiResponse<ReviewTaskResponse> rejectReview(@PathVariable Long id,
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
+            description = "Review decision recorded",
+            content = @Content(schema = @Schema(implementation = ReviewDecisionResponseSchema.class)))
+    public ApiResponse<?> rejectReview(@PathVariable Long id,
                                                         @RequestBody(required = false) ReviewActionRequest request,
                                                         @RequestAttribute("userId") String userId,
                                                         @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                         HttpServletRequest httpRequest) {
         String comment = request != null ? request.comment() : null;
-        return ok(
-                "response.success.updated",
-                governanceWorkflowAppService.rejectReview(
-                        id,
-                        comment,
-                        userId,
-                        userNsRoles,
-                        AuditRequestContext.from(httpRequest))
-        );
+        ReviewTaskResponse result = governanceWorkflowAppService.rejectReview(
+                id, comment, userId, userNsRoles, AuditRequestContext.from(httpRequest));
+        if ("PLUGIN_VERSION".equals(result.subjectType())) {
+            return ok("response.success.updated", new PluginReviewStatus(result.status()));
+        }
+        return ok("response.success.updated", result);
     }
+
+    public record PluginReviewStatus(String status) {}
+
+    @Schema(description = "Review decision envelope. Plugin version decisions expose only the status in data.")
+    private record ReviewDecisionResponseSchema(
+            int code, String msg,
+            @Schema(anyOf = {ReviewTaskResponse.class, PluginReviewStatus.class}) Object data,
+            Instant timestamp, String requestId) {}
 
     @PostMapping("/{id}/withdraw")
     public ApiResponse<Void> withdrawReview(@PathVariable Long id,

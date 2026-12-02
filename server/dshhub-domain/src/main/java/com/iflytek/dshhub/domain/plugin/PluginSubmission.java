@@ -299,7 +299,7 @@ public class PluginSubmission {
     }
 
     public void toPublished(Long pluginId, Long versionId) {
-        requireStatus(PluginSubmissionStatus.SCANNING, PluginSubmissionStatus.PUBLISHING);
+        requireStatus(PluginSubmissionStatus.SCANNING, PluginSubmissionStatus.PUBLISHING, PluginSubmissionStatus.REVIEW_PENDING);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
         this.status = PluginSubmissionStatus.LISTED.name();
