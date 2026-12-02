@@ -385,7 +385,7 @@ public class PluginQueryService {
                         Comparator.nullsFirst(Comparator.naturalOrder())));
     }
 
-    private Optional<Plugin> findListedPlugin(Long namespaceId, String pluginSlug) {
+    Optional<Plugin> findListedPlugin(Long namespaceId, String pluginSlug) {
         return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug).stream()
                 .filter(plugin -> plugin.getStatus() == PluginStatus.LISTED)
                 .filter(plugin -> plugin.getRemovedAt() == null)

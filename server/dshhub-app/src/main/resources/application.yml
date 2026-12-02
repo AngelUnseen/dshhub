@@ -204,6 +204,8 @@ dshhub:
       queue-timeout: ${DSHHUB_PLUGIN_SCAN_QUEUE_TIMEOUT:PT30S}
       # Scanner-relative path of the plugin trust-check gate (design §9.1).
       path: ${DSHHUB_PLUGIN_SCAN_PATH:/scan-plugin-upload}
+      rescan-target-tool-version: ${DSHHUB_PLUGIN_SCAN_RESCAN_TARGET_TOOL_VERSION:}
+      rescan-interval-ms: ${DSHHUB_PLUGIN_SCAN_RESCAN_INTERVAL_MS:5000}
     staging:
       # Optional override for the local scratch root used while materialising packages.
       work-root: ${DSHHUB_PLUGIN_STAGING_WORK_ROOT:}

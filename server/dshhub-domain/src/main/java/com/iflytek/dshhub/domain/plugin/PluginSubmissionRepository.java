@@ -9,6 +9,8 @@ public interface PluginSubmissionRepository {
 
     Optional<PluginSubmission> findById(Long id);
 
+    Optional<PluginSubmission> findLockedById(Long id);
+
     Optional<PluginSubmission> findActiveByPackageNameAndVersion(String packageName, String version);
 
         /**

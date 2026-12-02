@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { fetchJson } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
+import { PluginScanGovernanceList } from '@/features/plugin/plugin-scan-governance'
 import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
 import { isPluginVisibility, PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
@@ -59,6 +60,7 @@ export function MyPluginsPage() {
         <h1 className="font-heading text-3xl font-semibold">{t('plugin.pages.mine')}</h1>
         <PluginSubmitButton />
       </header>
+      <PluginScanGovernanceList platformAdmin={platformAdmin} />
       {plugins.isPending && <p role="status">{t('common.loading')}</p>}
       {plugins.isError && <div role="alert">
         {t('plugin.labels.marketFailed')}{' '}

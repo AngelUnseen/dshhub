@@ -116,6 +116,36 @@ public class PluginPackageMaterializer {
         }
     }
 
+    public Path materializeForRescan(PluginSubmission submission,
+                                     com.iflytek.dshhub.domain.plugin.PluginVersion version) {
+        Path workDir = createWorkDir(submission.getId());
+        Path target = workDir.resolve("package.tgz");
+        try {
+            String frozenKey = version.getTarballKey();
+            if (frozenKey != null && objectStorage.exists(frozenKey)) {
+                try (InputStream stream = objectStorage.getObject(frozenKey)) {
+                    Files.copy(stream, target, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } else if (version.getGitCommit() != null) {
+                GitCloneUrl url = GitCloneUrl.parse(version.getGitUrl(), gitConfig);
+                GitResolvedRef ref = new GitResolvedRef(version.getGitBranch(), version.getGitCommit(),
+                        version.getGitResolvedAt());
+                Path tree = workDir.resolve("tree");
+                gitResolver.exportTree(url, ref, tree, GIT_CLONE_BUDGET);
+                Files.write(target, tarballNormalizer(GitTreeReader.read(tree, archiveLimits)).bytes());
+            } else {
+                npmRegistry.downloadTarball(submission.getPackageName(), version.getVersion(), target);
+            }
+            if (!java.util.Objects.equals(version.getSha512(), sha512Hex(Files.readAllBytes(target)))) {
+                throw new IllegalStateException("frozen plugin artifact digest mismatch");
+            }
+            return target;
+        } catch (IOException | RuntimeException failure) {
+            cleanup(workDir);
+            throw new IllegalStateException("failed to materialize frozen artifact", failure);
+        }
+    }
+
     /** 删除某次物化产生的临时目录（无论成功失败都要调，避免泄漏）。 */
     public void cleanup(Path workDir) {
         deleteQuietly(workDir);
@@ -186,7 +216,11 @@ public class PluginPackageMaterializer {
         String repositoryUrl = PluginSubmissionPayload.repositoryUrl(submission.getSourcePayload())
                 .orElseThrow(() -> new IllegalStateException("git submission is missing its repository url"));
         GitCloneUrl url = GitCloneUrl.parse(repositoryUrl, gitConfig);
-        GitResolvedRef ref = gitResolver.resolve(url);
+        var payload = submission.getSourcePayload();
+        GitResolvedRef ref = PluginSubmissionPayload.gitCommit(payload)
+                .map(commit -> new GitResolvedRef(PluginSubmissionPayload.gitBranch(payload).orElseThrow(),
+                        commit, PluginSubmissionPayload.gitResolvedAt(payload).orElseThrow()))
+                .orElseGet(() -> gitResolver.resolve(url));
         Path tree = workDir.resolve("tree");
         gitResolver.exportTree(url, ref, tree, GIT_CLONE_BUDGET);
         PackageArchive archive = GitTreeReader.read(tree, archiveLimits);

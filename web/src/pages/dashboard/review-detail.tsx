@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { ApiError } from '@/shared/lib/api-error'
 import { PluginFileBrowser } from '@/features/plugin/review-files'
+import { PluginSubmissionScan } from '@/features/plugin/plugin-scan-governance'
 import { PluginReviewFields } from '@/features/plugin/review-fields'
 import { ReviewTaskHeader, reviewRequestKey } from '@/features/review/review-task-summary'
 import { Button } from '@/shared/ui/button'
@@ -264,7 +265,10 @@ function ReviewDetailScreen({
         <TabsContent value="content" className="space-y-4 motion-reduce:animate-none">
           {reviewSkillDetail?.avatarChange && <ReviewAvatarChangeSection change={reviewSkillDetail.avatarChange} name={reviewSkillDetail.skill.displayName || review.skillSlug || ''} />}
 
-          {isPluginReview && <PluginReviewFields review={review} />}
+          {isPluginReview && <>
+            <PluginReviewFields review={review} />
+            <PluginSubmissionScan submissionId={review.pluginVersion?.submissionId} />
+          </>}
 
           {isSuiteReview && (
             <Card className="space-y-4 p-4">

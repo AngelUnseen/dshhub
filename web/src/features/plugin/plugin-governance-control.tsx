@@ -14,7 +14,7 @@ import { pluginLabelQueryKeys } from './plugin-label-queries'
 type Version = components['schemas']['PluginGovernableVersion']
 type VersionReason = components['schemas']['PluginVersionYankRequest']['reasonCode']
 type PluginGovernanceResult = components['schemas']['PluginGovernanceResult']
-type Action = 'HIDE' | 'RESTORE' | 'YANK' | 'UNYANK' | 'REMOVE' | 'RELEASE' | 'BLOCK' | 'UNBLOCK'
+type Action = 'HIDE' | 'RESTORE' | 'YANK' | 'UNYANK' | 'REMOVE' | 'RELEASE' | 'BLOCK' | 'UNBLOCK' | 'RESCAN'
 
 const versionReasons = ['QUALITY', 'SECURITY', 'MAINTENANCE', 'OTHER'] satisfies VersionReason[]
 const prefix = 'plugin.governance.'
@@ -39,13 +39,15 @@ export function PluginGovernanceControl({ namespace, slug, name, status, canMana
   const [feedback, setFeedback] = useState<string>()
   const path = '/api/v1/plugins/' + [namespace, slug].map(encodeURIComponent).join('/')
   const versionKey = ['plugins', 'governance', namespace, slug, user?.userId] as const
-  const isVersionAction = action === 'YANK' || action === 'UNYANK'
+  const isYankAction = action === 'YANK' || action === 'UNYANK'
+  const isVersionAction = isYankAction || action === 'RESCAN'
   const needsReason = action === 'REMOVE' || action === 'RELEASE' || action === 'BLOCK' || action === 'UNBLOCK'
   const active = status !== undefined && status !== 'REMOVED' && status !== 'BLOCKED'
   const commands: Action[] = []
   if (canManage && (status === 'LISTED' || status === 'PENDING')) commands.push('HIDE')
   if (canManage && status === 'HIDDEN') commands.push('RESTORE')
   if (canManageVersions && active) commands.push('YANK', 'UNYANK')
+  if (canManage && active && status !== 'DRAFT') commands.push('RESCAN')
   if (canManage && status && status !== 'REMOVED') commands.push('REMOVE')
   if (superAdmin && active) commands.push('BLOCK')
   if (superAdmin && status === 'BLOCKED') commands.push('UNBLOCK')
@@ -56,9 +58,15 @@ export function PluginGovernanceControl({ namespace, slug, name, status, canMana
     enabled: open && isVersionAction,
   })
   const eligible = versions.data?.filter(version => version.version
-    && version.status === (action === 'YANK' ? 'LISTED' : 'YANKED')) ?? []
+    && (action === 'RESCAN' || version.status === (action === 'YANK' ? 'LISTED' : 'YANKED'))) ?? []
   const mutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      if (action === 'RESCAN') {
+        await fetchJson<components['schemas']['ApiResponseVoid']['data']>(path + '/versions/' + encodeURIComponent(versionNumber) + '/rescan', {
+          method: 'POST', headers: getCsrfHeaders(),
+        })
+        return undefined
+      }
       let endpoint = '/lifecycle'
       let body: object = { action } satisfies { action: Action | '' }
       if (isVersionAction) {
@@ -78,7 +86,7 @@ export function PluginGovernanceControl({ namespace, slug, name, status, canMana
       })
     },
     onSuccess: async (result) => {
-      setFeedback(action === 'YANK' && 'noInstallableVersions' in result && result.noInstallableVersions
+      setFeedback(action === 'RESCAN' ? 'plugin.scanGovernance.queued' : action === 'YANK' && result && 'noInstallableVersions' in result && result.noInstallableVersions
         ? prefix + 'noInstallableVersions' : prefix + 'indexPending')
       setOpen(false)
       await Promise.all([
@@ -91,7 +99,8 @@ export function PluginGovernanceControl({ namespace, slug, name, status, canMana
     },
   })
   const error = mutation.error instanceof ApiError
-    ? mutation.error.errorCode === 'plugin.error.noInstallableVersions'
+    ? mutation.error.status === 429 ? 'plugin.scanGovernance.rateLimit'
+      : mutation.error.errorCode === 'plugin.error.noInstallableVersions'
       ? prefix + 'noInstallableVersions'
       : resolvePluginError(mutation.error.errorCode).i18nKey
     : ''
@@ -126,7 +135,7 @@ export function PluginGovernanceControl({ namespace, slug, name, status, canMana
               setReason('')
             }} disabled={mutation.isPending}>
               <SelectTrigger aria-label={t(prefix + 'manage')}><SelectValue placeholder={t(prefix + 'chooseAction')} /></SelectTrigger>
-              <SelectContent>{commands.map(command => <SelectItem key={command} value={command}>{t(prefix + command)}</SelectItem>)}</SelectContent>
+              <SelectContent>{commands.map(command => <SelectItem key={command} value={command}>{t(command === 'RESCAN' ? 'plugin.scanGovernance.rescan' : prefix + command)}</SelectItem>)}</SelectContent>
             </Select>
             {isVersionAction && <>
               {versions.isPending && <p role="status">{t('common.loading')}</p>}
@@ -136,13 +145,13 @@ export function PluginGovernanceControl({ namespace, slug, name, status, canMana
                 <SelectTrigger aria-label={t(prefix + 'chooseVersion')}><SelectValue placeholder={t(prefix + 'chooseVersion')} /></SelectTrigger>
                 <SelectContent>{eligible.map(({ version }) => version && <SelectItem key={version} value={version}>{version}</SelectItem>)}</SelectContent>
               </Select>}
-              <Select value={reasonCode} onValueChange={value => {
+              {isYankAction && <Select value={reasonCode} onValueChange={value => {
                 const code = versionReasons.find(candidate => candidate === value)
                 if (code) setReasonCode(code)
               }} disabled={mutation.isPending}>
                 <SelectTrigger aria-label={t(prefix + 'reason')}><SelectValue /></SelectTrigger>
                 <SelectContent>{versionReasons.map(code => <SelectItem value={code} key={code}>{t(prefix + code)}</SelectItem>)}</SelectContent>
-              </Select>
+              </Select>}
             </>}
             {needsReason && <label className="block space-y-2 text-sm font-medium">
               <span>{t(prefix + 'reason')}</span>

@@ -7,5 +7,7 @@ public interface PluginScanWaiverRepository {
 
     Optional<PluginScanWaiver> findByFingerprint(String packageName, String version, String fingerprint);
 
+    int lockCoordinate(String packageName, String version);
+
     PluginScanWaiver save(PluginScanWaiver waiver);
 }

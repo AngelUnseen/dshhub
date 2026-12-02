@@ -23,6 +23,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/shared/lib/toast', () => ({ toast: { error: toastError } }))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: null }) }))
 vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () => null }))
+vi.mock('@/features/plugin/plugin-report-dialog', () => ({ PluginReportDialog: () => null }))
 vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
 vi.mock('@/features/plugin/plugin-label-queries', () => ({
   toPluginLabels: () => [],

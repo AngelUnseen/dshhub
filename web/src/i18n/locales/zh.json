@@ -3942,6 +3942,42 @@
     "reselect": "重新选择"
   },
   "plugin": {
+    "scanGovernance": {
+      "title": "扫描治理",
+      "red": "发现红线",
+      "nextAction": "打开插件提交记录",
+      "revoked": "红线放行已撤销",
+      "waived": "红线放行生效",
+      "scanner": "扫描工具版本：{{version}}",
+      "evidence": "查看扫描证据",
+      "falsePositive": "向上游反馈误报",
+      "issueBody": "扫描工具版本：{{version}}\n请描述疑似误报并附上可共享的证据指向。",
+      "grant": "放行",
+      "revoke": "撤销放行",
+      "reason": "理由",
+      "failed": "扫描治理请求失败。",
+      "rescan": "重扫版本",
+      "queued": "重扫已加入队列。",
+      "rateLimit": "此版本已达到每小时重扫次数上限。"
+    },
+    "report": {
+      "open": "举报",
+      "title": "举报插件",
+      "description": "选择原因并补充说明，供管理员查看。",
+      "received": "已收到，管理员会跟进。",
+      "reason": "举报原因",
+      "details": "补充说明",
+      "submitFailed": "举报提交失败。",
+      "tab": "插件",
+      "listFailed": "加载插件举报失败。",
+      "reasons": {
+        "misleading": "误导性内容",
+        "malicious": "恶意内容",
+        "license": "许可证问题",
+        "spam": "垃圾信息",
+        "other": "其他"
+      }
+    },
     "governance": {
       "manage": "治理操作",
       "chooseAction": "选择操作",

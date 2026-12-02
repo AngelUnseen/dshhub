@@ -3942,6 +3942,42 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "scanGovernance": {
+      "title": "스캔 관리",
+      "red": "레드라인 탐지",
+      "nextAction": "플러그인 제출 기록 열기",
+      "revoked": "레드라인 예외 승인이 취소됨",
+      "waived": "레드라인 예외 승인 적용 중",
+      "scanner": "스캐너 버전: {{version}}",
+      "evidence": "스캔 증거 보기",
+      "falsePositive": "업스트림에 오탐 신고",
+      "issueBody": "스캐너 버전: {{version}}\n의심되는 오탐을 설명하고 공유할 수 있는 증거를 첨부하세요.",
+      "grant": "예외 승인",
+      "revoke": "예외 승인 취소",
+      "reason": "사유",
+      "failed": "스캔 관리 요청이 실패했습니다.",
+      "rescan": "버전 다시 스캔",
+      "queued": "다시 스캔이 대기열에 추가되었습니다.",
+      "rateLimit": "이 버전의 시간당 다시 스캔 한도에 도달했습니다."
+    },
+    "report": {
+      "open": "신고",
+      "title": "플러그인 신고",
+      "description": "사유를 선택하고 관리자가 확인할 세부 정보를 입력하세요.",
+      "received": "신고가 접수되었습니다. 관리자가 확인합니다.",
+      "reason": "신고 사유",
+      "details": "세부 정보",
+      "submitFailed": "신고를 제출할 수 없습니다.",
+      "tab": "플러그인",
+      "listFailed": "플러그인 신고를 불러올 수 없습니다.",
+      "reasons": {
+        "misleading": "오해를 일으키는 콘텐츠",
+        "malicious": "악성 콘텐츠",
+        "license": "라이선스 문제",
+        "spam": "스팸",
+        "other": "기타"
+      }
+    },
     "governance": {
       "manage": "플러그인 관리",
       "chooseAction": "작업 선택",

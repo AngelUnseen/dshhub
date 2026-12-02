@@ -107,6 +107,14 @@ public class PluginScanWaiver {
         this.redLineCodes = Objects.requireNonNull(redLineCodes, "redLineCodes must not be null");
     }
 
+    public String getWaivedBy() {
+        return waivedBy;
+    }
+
+    public String getWaiveReason() {
+        return waiveReason;
+    }
+
     public Instant getRevokedAt() {
         return revokedAt;
     }

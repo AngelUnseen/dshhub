@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { packageFolderAsZip } from '@/features/publish/folder-zip'
 import { ConfirmSubmitDialog, type ConfirmSubmitSummary } from '@/features/plugin/confirm-submit-dialog'
 import { PluginPublishSettings, usePluginSubmitCapability } from '@/features/plugin/publish-settings'
+import { PluginSubmissionScan } from '@/features/plugin/plugin-scan-governance'
 import { PluginSubmitBackButton } from '@/features/plugin/submit-back-button'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import {
@@ -176,6 +177,7 @@ export function PluginSubmitPage() {
             <div className="flex gap-3"><dt className="text-muted-foreground">{t('plugin.submit.progress.pollAfter')}</dt><dd>{submission.pollAfterMs}</dd></div>
           </dl>
           <p className="mt-4 text-xs leading-5 text-muted-foreground">{t('plugin.submit.progress.receivedHint')}</p>
+          <PluginSubmissionScan submissionId={submission.submissionId} poll />
         </section>
       </main>
     )

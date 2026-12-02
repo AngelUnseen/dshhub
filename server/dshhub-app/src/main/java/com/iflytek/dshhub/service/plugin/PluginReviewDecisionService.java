@@ -72,10 +72,11 @@ public class PluginReviewDecisionService {
         if (!approve && (comment == null || comment.isBlank())) {
             throw new DomainBadRequestException("review.batch.reasonRequired");
         }
-        PluginVersion version = version(task);
         Plugin plugin = plugins.findLockedById(task.getSubjectId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
-        if (approve && (plugin.getStatus() == PluginStatus.BLOCKED || plugin.getStatus() == PluginStatus.REMOVED)) {
+        PluginVersion version = version(task);
+        if (approve && (plugin.getStatus() == PluginStatus.BLOCKED || plugin.getStatus() == PluginStatus.REMOVED
+                || version.hasUnwaivedRedFinding())) {
             throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE", "plugin.error.versionNotReviewable");
         }
         PluginSubmission submission = submissions.findById(report(version).getPluginSubmissionId())

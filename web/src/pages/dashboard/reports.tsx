@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { useDismissSkillReport, useResolveSkillReport, useSkillReports } from '@/features/report/use-skill-reports'
+import { PluginReportList } from '@/features/plugin/plugin-report-list'
 import { REPORT_TEXT_WRAP_CLASS_NAME } from '@/features/report/report-text'
 import { toast } from '@/shared/lib/toast'
 import type { ReportDisposition } from '@/api/types'
@@ -204,10 +205,11 @@ export function ReportsPage() {
       <DashboardPageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} />
 
       <Tabs defaultValue="PENDING">
-        <TabsList>
+        <TabsList className="h-auto max-w-full flex-wrap">
           <TabsTrigger data-analytics-id="report.pending.tab" value="PENDING">{t('reports.tabPending')}</TabsTrigger>
           <TabsTrigger data-analytics-id="report.resolved.tab" value="RESOLVED">{t('reports.tabResolved')}</TabsTrigger>
           <TabsTrigger data-analytics-id="report.dismissed.tab" value="DISMISSED">{t('reports.tabDismissed')}</TabsTrigger>
+          <TabsTrigger value="PLUGINS">{t('plugin.report.tab')}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="PENDING" className="mt-6">
@@ -219,6 +221,7 @@ export function ReportsPage() {
         <TabsContent value="DISMISSED" className="mt-6">
           {renderList(dismissedReports, isDismissedLoading, 'DISMISSED')}
         </TabsContent>
+        <TabsContent value="PLUGINS" className="mt-6"><PluginReportList /></TabsContent>
       </Tabs>
 
       <ConfirmDialog

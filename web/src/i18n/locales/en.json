@@ -3944,6 +3944,42 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "scanGovernance": {
+      "title": "Scan governance",
+      "red": "Red-line finding",
+      "nextAction": "Open plugin submissions",
+      "revoked": "Red-line waiver revoked",
+      "waived": "Red-line waiver active",
+      "scanner": "Scanner version: {{version}}",
+      "evidence": "View scan evidence",
+      "falsePositive": "Report false positive upstream",
+      "issueBody": "Scanner version: {{version}}\nDescribe the suspected false positive and include a shareable evidence reference.",
+      "grant": "Grant waiver",
+      "revoke": "Revoke waiver",
+      "reason": "Reason",
+      "failed": "Scan governance request failed.",
+      "rescan": "Rescan version",
+      "queued": "Rescan queued.",
+      "rateLimit": "This version has reached its hourly rescan limit."
+    },
+    "report": {
+      "open": "Report",
+      "title": "Report plug-in",
+      "description": "Select a reason and add details for the administrators.",
+      "received": "Report received. An administrator will follow up.",
+      "reason": "Reason",
+      "details": "Details",
+      "submitFailed": "Could not submit the report.",
+      "tab": "Plug-ins",
+      "listFailed": "Could not load plug-in reports.",
+      "reasons": {
+        "misleading": "Misleading content",
+        "malicious": "Malicious content",
+        "license": "License issue",
+        "spam": "Spam",
+        "other": "Other"
+      }
+    },
     "governance": {
       "manage": "Manage plugin",
       "chooseAction": "Choose an action",

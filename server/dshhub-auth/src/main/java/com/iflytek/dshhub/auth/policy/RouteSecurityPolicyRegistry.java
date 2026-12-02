@@ -51,8 +51,12 @@ public class RouteSecurityPolicyRegistry {
             // 保留段的前置声明（与 skills 侧显式前置 star/rating/reviews 的做法一致）：
             // 这两个是治理侧完整报告，形状恰好是两段（scan-reports/42），不前置就会被下面的
             // /api/v1/plugins/*/* 兜成匿名。注册表首个命中生效，所以"声明在通配之前"就是全部防线。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/scan-reports/*/waiver"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/*/*/versions/*/rescan"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/scan-governance"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/scan-reports/**"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/reports/**"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/*/*/report"),
             // 「我的插件」：需登录，且只回当前用户自己的记录（按 plugin.created_by 过滤）。
             // 显式声明而不是吃默认兜底，是为了让"这条端点需要登录"成为可读的契约，
             // 并在 token 侧登记为 session-only（插件面 v1 不对 API token 开放）。
@@ -419,8 +423,12 @@ public class RouteSecurityPolicyRegistry {
             "GET /api/v1/dashboard/plugins",
             "GET /api/v1/plugins/submit-capabilities",
             "POST /api/v1/plugins/git/preflight",
+            "POST /api/v1/plugins/scan-reports/*/waiver",
+            "POST /api/v1/plugins/*/*/versions/*/rescan",
+            "GET /api/v1/plugins/scan-governance",
             "GET /api/v1/plugins/scan-reports/**",
             "GET /api/v1/plugins/reports/**",
+            "POST /api/v1/plugins/*/*/report",
             "PUT /api/web/namespaces/*/members/*/team-auto-publication"
     );
 

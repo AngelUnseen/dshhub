@@ -619,6 +619,27 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
+    void pluginReportingAndScanGovernanceRoutesRequireSessions() {
+        for (String route : List.of(
+                "/api/v1/plugins/reports",
+                "/api/v1/plugins/scan-governance",
+                "/api/v1/plugins/submissions/scan-governance",
+                "/api/v1/plugins/submissions/42/scan-governance")) {
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                    registry.accessLevel("GET", route), route);
+            assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
+        }
+        for (String route : List.of(
+                "/api/v1/plugins/team/foo/report",
+                "/api/v1/plugins/team/foo/versions/1.0.0/rescan",
+                "/api/v1/plugins/scan-reports/42/waiver")) {
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                    registry.accessLevel("POST", route), route);
+            assertFalse(registry.authorizeApiToken("POST", route, ALL_SCOPES).allowed(), route);
+        }
+    }
+
+    @Test
     void pluginRoutesDeclareNoApiTokenPolicyAtAll() {
         // 结构性钉子：任何 /api/v1/plugins/** 的 token 策略出现都会立刻变红。
         List<String> pluginTokenPolicies = registry.apiTokenPolicies().stream()
