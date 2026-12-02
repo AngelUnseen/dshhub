@@ -63,4 +63,15 @@ public final class PluginInstallDocTemplate {
     public static String command(String packageName, String version) {
         return String.format(COMMAND_TEMPLATE, packageName, version);
     }
+
+    /** Render a pinned Git target for direct installation outside the index. */
+    public static String gitCommand(String repositoryUrl, String commit) {
+        // Commands are copied into a shell. Only render canonical URLs with shell-safe characters.
+        if (!repositoryUrl.matches("(?:https?://|ssh://)[A-Za-z0-9._~:/@\\[\\]-]+")
+                || !commit.matches("[0-9a-fA-F]{40}")) {
+            return null;
+        }
+        return "dsh plugin --profile <profile> add \"git+" + repositoryUrl + "#" + commit
+                + "\" --ignore-scripts";
+    }
 }

@@ -4,6 +4,7 @@ import com.iflytek.dshhub.domain.namespace.Namespace;
 import com.iflytek.dshhub.domain.namespace.NamespaceRepository;
 import com.iflytek.dshhub.domain.plugin.DistributionSource;
 import com.iflytek.dshhub.domain.plugin.DshIndexSource;
+import com.iflytek.dshhub.domain.plugin.PluginInstallDocTemplate;
 import com.iflytek.dshhub.domain.plugin.LocalizedText;
 import com.iflytek.dshhub.domain.plugin.Plugin;
 import com.iflytek.dshhub.domain.plugin.PluginDistributionSourceResolver;
@@ -183,11 +184,18 @@ public class PluginQueryService {
         }
         // 同一个 version 变量拼两处：安装文档 URL 的 {version} 段 + name@{version}。
         String version = latest.get().getVersion();
-        String installPrompt = installPrompt(namespaceSlug, plugin.get().getSlug(),
-                plugin.get().getPackageName(), version);
+        String installPrompt = decision.inIndex() ? installPrompt(namespaceSlug, plugin.get().getSlug(),
+                plugin.get().getPackageName(), version) : null;
         // Git 溯源只取最新 LISTED 版本锁定的指纹，与预检 / 物化写入的是同一组值（PRD 验收 9）。
         PluginVersion latestVersion = latest.get();
         boolean gitSource = latestVersion.getSourceType() == PluginSourceType.GIT;
+        String packageName = plugin.get().getPackageName();
+        Optional<DshIndexSource> manualSource = decision.inIndex()
+                ? Optional.empty() : resolveSource(packageName, latestVersion);
+        String npmRegistry = manualSource.map(DshIndexSource::registry).orElse(null);
+        String manualInstallCommand = manualSource.map(source -> source.isGit()
+                ? PluginInstallDocTemplate.gitCommand(source.url(), source.commit())
+                : PluginInstallDocTemplate.command(packageName, version)).orElse(null);
         String gitUrl = gitSource ? blankToNull(latestVersion.getGitUrl()) : null;
         String gitCommit = gitSource ? blankToNull(latestVersion.getGitCommit()) : null;
         String gitBranch = gitSource ? blankToNull(latestVersion.getGitBranch()) : null;
@@ -209,12 +217,14 @@ public class PluginQueryService {
                 plugin.get().getPromptCopyCount(),
                 version,
                 installPrompt,
+                npmRegistry,
                 gitUrl,
                 gitCommit,
                 gitBranch,
                 versionSummaries(plugin.get(), history, version),
                 labelQuery.findByPluginId(plugin.get().getId()),
-                PluginLabelService.canManage(plugin.get(), actor));
+                PluginLabelService.canManage(plugin.get(), actor),
+                manualInstallCommand);
         return Lookup.found(response);
     }
 

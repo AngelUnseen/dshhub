@@ -70,6 +70,16 @@ export function PluginDetailPage() {
               <p className="text-sm text-muted-foreground">{t('plugin.pages.copies', { count: (detail.data.promptCopyCount ?? 0) + (copies[coordinate] ?? 0) })} · {t('plugin.pages.reference')}</p>
             </section>
           )}
+          {detail.data.manualInstallCommand && (
+            <section className="space-y-3 border-y border-border py-5">
+              <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.install')}</h2>
+              <code className="block break-words rounded-md bg-muted p-3 text-sm">{detail.data.manualInstallCommand}</code>
+              <PluginCopyButton value={detail.data.manualInstallCommand} />
+              {detail.data.npmRegistry && <p className="break-all text-sm text-muted-foreground">
+                {t('plugin.visibility.registry', { registry: detail.data.npmRegistry })}
+              </p>}
+            </section>
+          )}
           {!!detail.data.versions?.length && (
             <section className="space-y-3">
               <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.history')}</h2>

@@ -3635,6 +3635,22 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["narrowPluginVisibility"];
+        trace?: never;
+    };
     "/dsh/install/{namespace}/{slug}/{version}.md": {
         parameters: {
             query?: never;
@@ -6363,6 +6379,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/namespaces/{slug}/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNamespacePlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -8715,6 +8747,26 @@ export interface components {
                 [key: string]: string;
             };
         };
+        VisibilityRequest: {
+            /** @enum {string} */
+            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            reasonCode?: string;
+        };
+        ApiResponseVisibilityResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["VisibilityResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        VisibilityResponse: {
+            /** @enum {string} */
+            visibility?: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+        };
         ApiResponseListSkillSuiteVersionSummaryResponse: {
             /** Format: int32 */
             code?: number;
@@ -10423,9 +10475,11 @@ export interface components {
             promptCopyCount?: number;
             latestVersion?: string;
             installPrompt?: string;
+            npmRegistry?: string;
             versions?: components["schemas"]["PluginVersionSummaryResponse"][];
             labels?: components["schemas"]["SkillLabelDto"][];
             canManageLabels?: boolean;
+            manualInstallCommand?: string;
         };
         PluginVersionSummaryResponse: {
             version?: string;
@@ -10690,6 +10744,32 @@ export interface components {
             items?: components["schemas"]["PluginDashboardItemResponse"][];
             /** Format: int64 */
             total?: number;
+        };
+        ApiResponseListNamespacePluginRow: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["NamespacePluginRow"][];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespacePluginRow: {
+            slug?: string;
+            packageName?: string;
+            title?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "PENDING" | "LISTED" | "HIDDEN" | "BLOCKED" | "REMOVED";
+            /** @enum {string} */
+            visibility?: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            statusKey?: string;
+            noticeKey?: string;
+            /** @enum {string} */
+            indexStatus?: "listed" | "pending" | "privateNamespace" | "notPublic" | "redLine" | "noListedVersion";
+            canManageVisibility?: boolean;
+            driftHit?: boolean;
         };
         ApiResponseListAuthProviderResponse: {
             /** Format: int32 */
@@ -18238,6 +18318,33 @@ export interface operations {
             };
         };
     };
+    narrowPluginVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
     installDoc: {
         parameters: {
             query?: never;
@@ -22328,6 +22435,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginDashboardPage"];
+                };
+            };
+        };
+    };
+    listNamespacePlugins: {
+        parameters: {
+            query?: {
+                label?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListNamespacePluginRow"];
                 };
             };
         };

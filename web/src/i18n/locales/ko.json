@@ -3240,6 +3240,7 @@
     "reloadStatus": "다시 불러오기"
   },
   "namespaceManagement": {
+    "plugins": "플러그인",
     "back": "내 공간으로 돌아가기",
     "enter": "공간으로 이동",
     "navigation": "공간 관리",
@@ -4274,6 +4275,7 @@
       "unknown": "작업이 완료되지 않았습니다. 나중에 다시 시도하거나 관리자에게 문의하세요"
     },
     "visibility": {
+      "registry": "npm 레지스트리 {{registry}}",
       "status": {
         "listed": "게시됨",
         "namespaceOnly": "네임스페이스 전용",
@@ -4291,7 +4293,36 @@
         "private": "인덱스에 포함되지 않습니다. 작성자만 볼 수 있습니다"
       },
       "indexStatus": {
-        "notPublic": "인덱스 미포함: 공개 범위가 아닙니다"
+        "notPublic": "인덱스 미포함: 공개 범위가 아닙니다",
+        "label": "인덱스 상태",
+        "listed": "포함됨",
+        "pending": "재구축 대기",
+        "privateNamespace": "미포함: 비공개 네임스페이스",
+        "redLine": "미포함: 최신 버전에 레드라인 발견",
+        "noListedVersion": "미포함: 등록된 버전 없음"
+      },
+      "change": {
+        "confirm": "공개 범위를 {{scope}}(으)로 좁히면 즉시 적용됩니다. 넓히려면 다시 제출하세요.",
+        "title": "공개 범위 변경",
+        "widenDisabled": "공개 범위를 넓히려면 다시 제출하세요",
+        "error": "공개 범위를 변경하지 못했습니다"
+      },
+      "namespaceList": {
+        "driftOnly": "감지된 드리프트만 표시",
+        "noMatches": "필터에 일치하는 플러그인이 없습니다",
+        "empty": "이 네임스페이스에 아직 플러그인이 없습니다",
+        "keyword": "플러그인 이름, 패키지 이름 또는 슬러그",
+        "allStatuses": "모든 상태",
+        "allLabels": "모든 라벨",
+        "clearFilters": "필터 지우기",
+        "status": {
+          "DRAFT": "초안",
+          "PENDING": "검토 대기",
+          "LISTED": "등록됨",
+          "HIDDEN": "숨김",
+          "BLOCKED": "차단됨",
+          "REMOVED": "삭제됨"
+        }
       }
     }
   }

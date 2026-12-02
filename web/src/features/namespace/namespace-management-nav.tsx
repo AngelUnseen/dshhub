@@ -36,7 +36,7 @@ export function NamespaceManagementNav({ slug, active }: { slug: string; active:
           <Link data-analytics-id={tab.analyticsId} key={tab.key} to={tab.path} params={{ slug }}
             aria-current={active === tab.key ? 'page' : undefined}
             className={cn('shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors', active === tab.key ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            {tab.key === 'plugins' ? t('plugin.pages.list') : t(`namespaceManagement.${tab.key}`)}
+            {t(`namespaceManagement.${tab.key}`)}
           </Link>
         ))}
       </nav>

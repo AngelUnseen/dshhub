@@ -18,6 +18,7 @@ export function PluginLabelPanel({ namespace, slug, labels, canManage, isSuperAd
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: pluginLabelQueryKeys.detail(namespace, slug) }),
       queryClient.invalidateQueries({ queryKey: pluginLabelQueryKeys.list }),
+      queryClient.invalidateQueries({ queryKey: pluginLabelQueryKeys.namespace(namespace) }),
     ])
   }
   const attach = useMutation({

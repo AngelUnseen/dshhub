@@ -35,9 +35,15 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
@@ -352,9 +358,10 @@ class PluginQueryServiceTest {
         assertThat(summaries).extracting(PluginVersionSummaryResponse::version).containsExactly("1.0.0");
     }
 
-    @Test
+    @ParameterizedTest
+    @EnumSource(value = PluginVisibility.class, names = {"PUBLIC", "PRIVATE"})
     @DisplayName("T14 验收 9：Git 详情下发最新 LISTED 版本锁定的 commit/branch/仓库地址")
-    void gitDetailExposesResolvedCommitForLatestVersion() {
+    void gitDetailExposesResolvedCommitForLatestVersion(PluginVisibility visibility) {
         String gitUrl = "ssh://git@git.corp.example/team/dsh-plugin.git";
         String commit = "0123456789abcdef0123456789abcdef01234567";
         PluginVersion gitVersion = new PluginVersion(10L, "2.0.0", PluginSourceType.GIT,
@@ -369,18 +376,21 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(plugins.findByNamespaceIdAndSlug(1L, "hello"))
-                .thenReturn(List.of(listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC)));
+                .thenReturn(List.of(listedPlugin(10L, 1L, "hello", visibility)));
         when(versions.findByPluginId(10L)).thenReturn(List.of(gitVersion));
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Git(gitUrl, commit));
 
         PluginDetailResponse detail = service.detail("team-a", "hello",
-                PluginVisibilityActor.anonymous()).value();
+                PluginVisibilityActor.of("author-1", Set.of(), false)).value();
 
         assertThat(detail.gitUrl()).isEqualTo(gitUrl);
         assertThat(detail.gitCommit()).isEqualTo(commit);
         assertThat(detail.gitBranch()).isEqualTo("main");
         assertThat(detail.latestVersion()).isEqualTo("2.0.0");
+        assertThat(detail.npmRegistry()).isNull();
+        assertThat(detail.manualInstallCommand()).isEqualTo(visibility == PluginVisibility.PUBLIC ? null
+                : "dsh plugin --profile <profile> add \"git+" + gitUrl + "#" + commit + "\" --ignore-scripts");
     }
 
     @Test
@@ -397,6 +407,54 @@ class PluginQueryServiceTest {
     }
 
     // ---------------------------------------------------------------- fixtures
+
+    static Stream<Arguments> visibilityMatrix() {
+        return Stream.of(
+                Arguments.of(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE,
+                        "listed", List.of(true, true, true, true, true, true), true),
+                Arguments.of(PluginVisibility.NAMESPACE_ONLY, NamespaceStatus.ACTIVE,
+                        "namespaceOnly", List.of(false, false, true, true, true, true), false),
+                Arguments.of(PluginVisibility.PRIVATE, NamespaceStatus.ACTIVE,
+                        "private", List.of(false, false, false, true, true, true), false),
+                Arguments.of(PluginVisibility.PUBLIC, NamespaceStatus.FROZEN,
+                        "spacePrivate", List.of(false, false, true, true, true, true), false),
+                Arguments.of(PluginVisibility.NAMESPACE_ONLY, NamespaceStatus.FROZEN,
+                        "spacePrivate", List.of(false, false, true, true, true, true), false),
+                Arguments.of(PluginVisibility.PRIVATE, NamespaceStatus.FROZEN,
+                        "private", List.of(false, false, false, true, true, true), false));
+    }
+
+    @ParameterizedTest
+    @MethodSource("visibilityMatrix")
+    void detailAndAnonymousInstallationFollowVisibilityTable(
+            PluginVisibility visibility, NamespaceStatus namespaceStatus, String status,
+            List<Boolean> canView, boolean inPublicIndex) {
+        givenVisiblePlugin(visibility, namespaceStatus);
+        var actors = List.of(PluginVisibilityActor.anonymous(),
+                PluginVisibilityActor.of("outsider", Set.of(), false),
+                PluginVisibilityActor.of("member", Set.of(1L), false),
+                PluginVisibilityActor.of("author-1", Set.of(), false),
+                PluginVisibilityActor.of("admin", Set.of(1L), Set.of(1L), false),
+                PluginVisibilityActor.of("platform", Set.of(), true));
+        for (int i = 0; i < actors.size(); i++) {
+            var detail = service.detail("team-a", "hello", actors.get(i));
+            if (canView.get(i)) {
+                assertThat(detail.value().statusKey()).isEqualTo("plugin.visibility.status." + status);
+                assertThat(detail.value().manualInstallCommand() == null).isEqualTo(inPublicIndex);
+                assertThat(detail.value().installPrompt() != null).isEqualTo(inPublicIndex);
+                assertThat(detail.value().npmRegistry()).isEqualTo(inPublicIndex ? null : "https://registry.npmjs.org");
+            } else {
+                assertThat(detail.denial()).isEqualTo(PluginQueryService.Denial.FORBIDDEN);
+                assertThat(detail.value()).isNull();
+            }
+        }
+        var install = service.findInstallTarget("team-a", "hello", null);
+        if (inPublicIndex) {
+            assertThat(install.value()).isNotNull();
+        } else {
+            assertThat(install.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        }
+    }
 
     private void givenVisiblePlugin(PluginVisibility visibility, NamespaceStatus namespaceStatus) {
         Namespace namespace = namespace(1L, "team-a", "Team A", namespaceStatus);

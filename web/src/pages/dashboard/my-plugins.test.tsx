@@ -93,9 +93,11 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
   })
 
   it('keeps listed plugins free of any publish-state block', async () => {
-    fetchJsonMock.mockResolvedValue(pageOf([makeItem({ status: 'LISTED', latestVersion: '2.0.0' })]))
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({ status: 'LISTED', latestVersion: '2.0.0', visibility: 'NAMESPACE_ONLY', noticeKey: 'plugin.visibility.notice.namespaceOnly' })]))
     renderPage()
     await screen.findByText('demo')
+    expect(screen.getByText('plugin.visibility.notice.namespaceOnly')).toBeTruthy()
+    expect(screen.getByRole('combobox', { name: 'plugin.visibility.change.title · demo' })).toBeTruthy()
     expect(screen.queryByText('plugin.review.awaitingPublish')).toBeNull()
     expect(screen.queryByRole('button', { name: 'plugin.review.publishRetry' })).toBeNull()
   })

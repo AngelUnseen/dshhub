@@ -61,6 +61,8 @@ public class RouteSecurityPolicyRegistry {
             // 单段的市场列表单独一条：`/api/v1/plugins/*/*` 是两段通配，匹配不到 `/api/v1/plugins`
             // （Ant 里 `*` 至少要吃一段），漏了这一条，市场页就会落到 "未声明 ⇒ authenticated" 的兜底上，
             // 表现是"没登录看不到市场"——而它是匿名页。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/dashboard/namespaces/*/plugins"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.PATCH, "/api/v1/plugins/*/*/visibility"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/v1/plugins/*/*/labels/*"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/v1/plugins/*/*/labels/*"),
             // 手动重试发布（tasks.md T13）：作者/空间管理员/平台管理员发起，权限判定在服务层；
@@ -404,6 +406,8 @@ public class RouteSecurityPolicyRegistry {
             "ANY /api/v1/plugins/submissions/**",
             // 逐条列出（与授权表里的插件条目一一对应）：门禁测试用 routeKey 精确匹配，
             // 只有 "GET <pattern>" 这种精确键才能被它识别为"已登记"。
+            "GET /api/v1/dashboard/namespaces/*/plugins",
+            "PATCH /api/v1/plugins/*/*/visibility",
             "PUT /api/v1/plugins/*/*/labels/*",
             "DELETE /api/v1/plugins/*/*/labels/*",
             "POST /api/v1/plugins/*/*/versions/*/publish",

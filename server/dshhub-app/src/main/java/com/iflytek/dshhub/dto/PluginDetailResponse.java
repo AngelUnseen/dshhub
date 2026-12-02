@@ -34,10 +34,12 @@ import java.util.List;
  * @param promptCopyCount 提示词复制次数（与市场卡片、「我的插件」同源同字段）
  * @param latestVersion 当前最新已上架版本
  * @param installPrompt 服务端渲染好的整句安装提示词
+ * @param npmRegistry npm registry resolved for the current restricted version
  * @param gitUrl Git 来源最新上架版本的规范化仓库地址；非 Git 来源为 {@code null}
  * @param gitCommit Git 来源最新上架版本锁定的默认分支 HEAD commit；非 Git 来源为 {@code null}
  * @param gitBranch Git 来源最新上架版本锁定的默认分支名；非 Git 来源为 {@code null}
  * @param versions 只读版本历史
+ * @param manualInstallCommand 当前受限版本的手工安装命令
  */
 public record PluginDetailResponse(String namespace,
                                    String slug,
@@ -55,10 +57,12 @@ public record PluginDetailResponse(String namespace,
                                    long promptCopyCount,
                                    String latestVersion,
                                    String installPrompt,
+                                   String npmRegistry,
                                    String gitUrl,
                                    String gitCommit,
                                    String gitBranch,
                                    List<PluginVersionSummaryResponse> versions,
                                    List<SkillLabelDto> labels,
-                                   boolean canManageLabels) {
+                                   boolean canManageLabels,
+                                   String manualInstallCommand) {
 }

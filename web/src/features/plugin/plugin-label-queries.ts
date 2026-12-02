@@ -14,6 +14,7 @@ type PluginLabelSlug = components['schemas']['PluginLabelSlug']
 
 export const pluginLabelQueryKeys = {
   list: ['plugins', 'list'] as const,
+  namespace: (namespace: string) => ['plugins', 'namespace', namespace] as const,
   detail: (namespace: string, slug: string) => ['plugins', 'detail', namespace, slug] as const,
 }
 

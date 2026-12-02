@@ -3252,6 +3252,7 @@
     "reloadStatus": "Reload"
   },
   "namespaceManagement": {
+    "plugins": "Plugins",
     "back": "Back to my spaces",
     "enter": "Enter space",
     "navigation": "Space management",
@@ -4276,6 +4277,7 @@
       "unknown": "The operation did not complete; please retry later or contact an administrator"
     },
     "visibility": {
+      "registry": "npm registry {{registry}}",
       "status": {
         "listed": "Listed",
         "namespaceOnly": "Namespace Only",
@@ -4293,7 +4295,36 @@
         "private": "Not in the index: only the author can see it"
       },
       "indexStatus": {
-        "notPublic": "Not included: the visibility scope is not public"
+        "notPublic": "Not included: the visibility scope is not public",
+        "label": "Index status",
+        "listed": "Indexed",
+        "pending": "Pending rebuild",
+        "privateNamespace": "Excluded: private namespace",
+        "redLine": "Excluded: latest version has a red-line finding",
+        "noListedVersion": "Excluded: no listed version"
+      },
+      "change": {
+        "confirm": "Narrowing visibility to {{scope}} takes effect immediately. Submit again to widen visibility.",
+        "title": "Change visibility",
+        "widenDisabled": "Submit again to widen visibility",
+        "error": "Could not change visibility"
+      },
+      "namespaceList": {
+        "driftOnly": "Only show detected drift",
+        "noMatches": "No plugins match the filters",
+        "empty": "This namespace has no plugins yet",
+        "keyword": "Plugin name, package name or slug",
+        "allStatuses": "All statuses",
+        "allLabels": "All labels",
+        "clearFilters": "Clear filters",
+        "status": {
+          "DRAFT": "Draft",
+          "PENDING": "Pending review",
+          "LISTED": "Listed",
+          "HIDDEN": "Hidden",
+          "BLOCKED": "Blocked",
+          "REMOVED": "Removed"
+        }
       }
     }
   }

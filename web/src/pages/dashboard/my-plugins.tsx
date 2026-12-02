@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { fetchJson } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
+import { isPluginVisibility, PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import {
   describePublishRetryError,
@@ -64,6 +65,10 @@ export function MyPluginsPage() {
               {item.packageName ?? item.slug}
             </Link>
             <span className="text-sm text-muted-foreground">{item.namespace} · {item.latestVersion ?? '—'} · {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}</span>
+            {item.status === 'LISTED' && item.statusKey && <span className="text-sm">{t(item.statusKey)}</span>}
+            {item.status === 'LISTED' && item.noticeKey && <p className="w-full text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
+            {item.status === 'LISTED' && isPluginVisibility(item.visibility) && <PluginVisibilityControl
+              namespace={item.namespace} slug={item.slug} visibility={item.visibility} name={item.packageName ?? item.slug} />}
             {item.awaitingPublishVersion && (
               <div className="w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">

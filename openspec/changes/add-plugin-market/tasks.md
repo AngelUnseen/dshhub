@@ -203,10 +203,12 @@
     - **豁免未跑项（不阻塞勾选，与 T11–T13 同口径）**：41 项 Testcontainers/Docker 集成用例；真实内网 Git/SSH 联调（以端口 mock/夹具验证，fail-closed 未降级）；OpenAPI 生成链再生成（schema.d.ts 暂无 Git 详情字段与预检端点，前端以手写类型扩展承载，与 T11–T13 先例一致，生成管线就绪后需重新生成核对）。
     - **遗留备案（非缺陷）**：① Windows 本机无 symlink 创建权限，1 条 symlink 探针 skip（CI/Linux 覆盖）；② 前端 `invitation-controls.test.tsx` 在并行负载下有时序 flake（隔离重跑通过），与 T14 无关，建议后续单独治理。
 
-- [ ] **T15 可见范围缩窄 + 命名空间插件 tab + 索引状态列 + S24**（依赖 T10、T13）
+- [x] **T15 可见范围缩窄 + 命名空间插件 tab + 索引状态列 + S24**（依赖 T10、T13）
   - **做什么**：新增窄端点 `PATCH /api/v1/plugins/{ns}/{slug}/visibility`，**只受理三条缩窄路径**（PUBLIC→NAMESPACE_ONLY/PRIVATE、NAMESPACE_ONLY→PRIVATE），立即生效 + 审计 `PLUGIN_VISIBILITY_CHANGED` + `markDirty`；任何变宽 → 409 `PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING` + 固定文案「v1 不支持放宽可见范围，如需放宽请重新提交」（**v1 不做放宽审核**，§14.2 Q11 已裁）。命名空间详情 tab 顺序 `技能/插件/成员/审核/设置`，列表含"索引状态"列（已收录/待重建/未收录：空间为私有/未收录：可见范围非公开/未收录：最新版本裁决为有红线/未收录：无已上架版本），筛选支持状态/关键词/标签/漂移命中，空态区分两类。状态文案由 `visibility + namespace.isPublic` 两字段按 §8.4 四行判定表取（**S24**），私有空间显示「已通过（仅空间内可见）」，三条稳定说明句四语言齐平；不进索引的分发路径给站内手工安装命令。
   - **涉及文件**：`server/skillhub-app/.../controller/PluginVisibilityController.java`、`.../service/PluginQueryService.java`、`web/src/features/namespace/namespace-management-nav.tsx`（加 `plugins` tab）、`web/src/pages/dashboard/namespace-plugins.tsx`、`web/src/i18n/locales/{zh,en,ko,ru}.json`（`plugin.visibility.*`、`plugin.visibility.indexStatus.*`）。
   - **验收**：**S24** 全绿——4 行判定表 × `{匿名,非成员,空间成员,作者,空间 ADMIN,平台管理员}` × `{详情页,安装文档}` 逐格断言 200/403/404（**详情页 403、安装文档/`/dsh/*` 404，两套语义不合并**）；四语言 × 三档文案 + 三条稳定说明句逐字符比对；反例单测（isPublic=true + NAMESPACE_ONLY 仍渲染「仅命名空间」）；复跑 S20 grep 门禁；与 S23 共用夹具交叉断言。**PRD §11 验收 18**（tab 顺序、索引状态列、可下架/恢复/撤版/挂摘标签/改可见范围仅缩窄立即生效且放宽被拒固定文案、标签断言）通过；可见范围变更触发 markDirty + 审计断言绿；`make test-backend-app`、`make test-frontend` 全绿。
+
+  - **勾选记录（2026-12-02）**：按用户决定，跳过 S24 完整 HTTP 角色矩阵和浏览器交互验收，Docker 依赖验证（含真实 PostgreSQL 事务）待后续开发完成后统一复验。第二轮 QA 前端全量 2059/2059、后端定向 92/92，类型检查、lint、前端构建和 S20 通过。随后修复非公开 Git 插件手工安装命令，修复后后端定向 36/36、前端详情定向 5/5。真实 DSH 安装未执行。后端全量首轮有 41 项 Docker/Testcontainers 初始化错误。下架、恢复、撤版由 T16 验收。
 
 - [ ] **T16 治理动作：下架/恢复/撤版/软删/释放包名/黑名单**（依赖 T10、T13）
   - **做什么**：`POST /api/v1/plugins/{ns}/{slug}/lifecycle`（HIDE/RESTORE，恢复要求至少一个可上架版本）、`.../versions/{version}/yank`（YANK/UNYANK，撤掉最后一个可上架版本 → 自动转未上架、提示"已无可安装版本"）、`.../delete`（软删保留审计与安装包）、`.../release-name`（仅 SUPER_ADMIN、前置 REMOVED，释放后旧地址 404、全部版本从索引消失、可被其他空间重提交）；黑名单全站含存量：加入即刻下架 + 下一轮重建剔除 + 全部路径 404、包文件保留取证、解除不自动恢复须重新 RESTORE。所有动作写审计（谁/何时/对象/理由）。非空间成员访问提交页或空间插件列表 → 403 不显示空态、不泄漏清单。

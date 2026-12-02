@@ -3250,6 +3250,7 @@
     "reloadStatus": "重新加载"
   },
   "namespaceManagement": {
+    "plugins": "插件",
     "back": "返回我的空间",
     "enter": "进入空间",
     "navigation": "空间管理",
@@ -4274,6 +4275,7 @@
       "unknown": "操作未完成，请稍后重试或联系管理员"
     },
     "visibility": {
+      "registry": "npm 仓库地址 {{registry}}",
       "status": {
         "listed": "已上架",
         "namespaceOnly": "仅命名空间",
@@ -4291,7 +4293,36 @@
         "private": "不会进入索引源：DSH 搜不到，仅作者本人可见"
       },
       "indexStatus": {
-        "notPublic": "未收录：可见范围非公开"
+        "notPublic": "未收录：可见范围非公开",
+        "label": "索引状态",
+        "listed": "已收录",
+        "pending": "待重建",
+        "privateNamespace": "未收录：空间为私有",
+        "redLine": "未收录：最新版本裁决为有红线",
+        "noListedVersion": "未收录：无已上架版本"
+      },
+      "change": {
+        "confirm": "将可见范围缩窄为「{{scope}}」后立即生效。如需放宽，请重新提交。",
+        "title": "修改可见范围",
+        "widenDisabled": "放宽可见范围需重新提交",
+        "error": "修改失败"
+      },
+      "namespaceList": {
+        "driftOnly": "仅显示漂移命中",
+        "noMatches": "没有符合条件的插件",
+        "empty": "此命名空间还没有插件",
+        "keyword": "插件名称、包名或标识",
+        "allStatuses": "全部状态",
+        "allLabels": "全部标签",
+        "clearFilters": "清除筛选",
+        "status": {
+          "DRAFT": "草稿",
+          "PENDING": "待审核",
+          "LISTED": "已上架",
+          "HIDDEN": "已下架",
+          "BLOCKED": "已封禁",
+          "REMOVED": "已移除"
+        }
       }
     }
   }
