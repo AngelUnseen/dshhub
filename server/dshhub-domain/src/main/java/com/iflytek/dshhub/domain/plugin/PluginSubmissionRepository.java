@@ -24,6 +24,12 @@ public interface PluginSubmissionRepository {
 
     List<PluginSubmission> findBySubmitter(String submittedBy);
 
+    /**
+     * 按版本行回查提交（代发队列用）：worker 领到 {@code APPROVED} 版本后，
+     * 必须沿它回到 submission 才能拿到暂存包键与冻结的 {@code name@version}。
+     */
+    Optional<PluginSubmission> findByPluginVersionId(Long pluginVersionId);
+
     PluginSubmission save(PluginSubmission submission);
 
     void flush();

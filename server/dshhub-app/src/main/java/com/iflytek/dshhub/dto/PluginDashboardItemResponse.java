@@ -26,6 +26,10 @@ package com.iflytek.dshhub.dto;
  * @param noticeKey 稳定说明句 i18n key；完全公开时为 {@code null}
  * @param latestVersion 当前最新已上架版本；无 {@code LISTED} 版本时为 {@code null}
  * @param promptCopyCount 复制提示词次数（与详情页、市场卡片同源同字段）
+ * @param awaitingPublishVersion 停在"待上架"（APPROVED，或免审退回的 SCAN_PASSED）的最新上传型来源版本号；
+ *     无此类版本时为 {@code null}。作者凭它看到「已通过审核，等待发布」（design §4.6 附表）
+ * @param publishError 该待上架版本的脱敏失败原因（稳定错误码，前端按码取文案）；
+ *     {@code null} 表示尚未失败（排队中）或没有待上架版本
  */
 public record PluginDashboardItemResponse(String namespace,
                                           String slug,
@@ -36,5 +40,7 @@ public record PluginDashboardItemResponse(String namespace,
                                           String statusKey,
                                           String noticeKey,
                                           String latestVersion,
-                                          long promptCopyCount) {
+                                          long promptCopyCount,
+                                          String awaitingPublishVersion,
+                                          String publishError) {
 }

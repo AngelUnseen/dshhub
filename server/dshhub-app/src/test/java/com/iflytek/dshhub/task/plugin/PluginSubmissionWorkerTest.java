@@ -7,11 +7,13 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.iflytek.dshhub.domain.plugin.NpmRegistryPort;
+import com.iflytek.dshhub.domain.plugin.PluginApiException;
 import com.iflytek.dshhub.domain.plugin.PluginScanAdapterException;
 import com.iflytek.dshhub.domain.plugin.PluginScanDecision;
 import com.iflytek.dshhub.domain.plugin.PluginScanVerdict;
@@ -21,6 +23,7 @@ import com.iflytek.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionSource;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionStatus;
 import com.iflytek.dshhub.domain.plugin.PluginTrustScanPort;
+import com.iflytek.dshhub.domain.plugin.PluginVersion;
 import com.iflytek.dshhub.domain.plugin.TrustCheckReport;
 import com.iflytek.dshhub.service.plugin.PluginPackageMaterializer;
 import com.iflytek.dshhub.service.plugin.PluginSubmissionStateService;
@@ -53,6 +56,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class PluginSubmissionWorkerTest {
 
     private static final long SUBMISSION_ID = 7L;
+    private static final long VERSION_ID = 77L;
     private static final int MAX_ATTEMPTS = 5;
 
     @TempDir
@@ -329,6 +333,184 @@ class PluginSubmissionWorkerTest {
     @DisplayName("the lease owner id always fits the 64 character column")
     void ownerIdFitsTheColumn() {
         assertThat(PluginSubmissionWorker.ownerId()).isNotBlank().hasSizeLessThanOrEqualTo(64);
+    }
+
+    // ---- 代发队列（design §4.6 / tasks.md T13）：审核通过 → APPROVED → worker 代发 ----
+
+    @Test
+    @DisplayName("queue dispatch: only upload-source rows are handed to the publication step")
+    void queueSkipsNonUploadSources() {
+        when(state.findPublishQueuedVersions(any(Instant.class), anyInt()))
+                .thenReturn(List.of(queuedVersion(0)));
+        when(state.findSubmissionByVersion(VERSION_ID))
+                .thenReturn(Optional.of(submission(PluginSubmissionSource.NPM)));
+
+        worker.dispatchPublishQueue();
+
+        verify(materializer, never()).materialize(any());
+        verify(npmRegistry, never()).publish(any(), anyString(), anyString());
+        verify(state, never()).markQueuedVersionListed(anyLong(), any());
+        verify(state, never()).markQueuedVersionFailed(anyLong(), anyString());
+        verify(state, never()).markQueuedVersionRetry(anyLong(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("queue dispatch: 2xx lists the version with the very bytes it re-materialized")
+    void queuePublishSuccessLists() {
+        PluginVersion version = queuedVersion(0);
+        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
+        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
+        when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
+        when(materializer.materialize(submission)).thenReturn(staged);
+
+        worker.dispatchPublishQueue();
+
+        // 被扫字节 = 被发字节：代发用的仍是暂存包那份字节。
+        verify(npmRegistry).publish(staged.tarballPath(), "demo", "1.0.0");
+        verify(state).markQueuedVersionListed(VERSION_ID, staged);
+        verify(state, never()).markQueuedVersionFailed(anyLong(), anyString());
+        verify(state, never()).markQueuedVersionRetry(anyLong(), anyString(), any());
+        verify(materializer).cleanup(staged.tarballPath().getParent());
+    }
+
+    @Test
+    @DisplayName("queue dispatch: a 409 duplicate publish converges via view-then-decide")
+    void queueConflictConvergesThroughRegistryView() {
+        PluginVersion version = queuedVersion(0);
+        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
+        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
+        when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
+        when(materializer.materialize(submission)).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS",
+                "plugin.error.versionExists", Map.of()))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+        when(npmRegistry.resolveMetadata("demo", "1.0.0"))
+                .thenReturn(new com.iflytek.dshhub.domain.plugin.NpmPackageMetadata(
+                        "demo", "1.0.0", Map.of(), "https://registry.example/demo/-/demo-1.0.0.tgz",
+                        "shasum", Map.of(), List.of()));
+
+        worker.dispatchPublishQueue();
+
+        // 私服上已有这份审过的包 → 收敛为已上架，不重试、不停机。
+        verify(state).markQueuedVersionListed(VERSION_ID, null);
+        verify(state, never()).markQueuedVersionFailed(anyLong(), anyString());
+        verify(state, never()).markQueuedVersionRetry(anyLong(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("queue dispatch: a 409 without the artifact on the registry stops the version")
+    void queueConflictWithoutArtifactStops() {
+        PluginVersion version = queuedVersion(0);
+        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
+        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
+        when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
+        when(materializer.materialize(submission)).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS",
+                "plugin.error.versionExists", Map.of()))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+        when(npmRegistry.resolveMetadata("demo", "1.0.0"))
+                .thenThrow(new PluginApiException("PLUGIN_NPM_PACKAGE_NOT_FOUND",
+                        "plugin.error.npmPackageNotFound", Map.of()));
+
+        worker.dispatchPublishQueue();
+
+        verify(state).markQueuedVersionFailed(VERSION_ID, "PLUGIN_CONFLICT_VERSION_EXISTS");
+        verify(state, never()).markQueuedVersionListed(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("queue dispatch: a non-retryable 4xx stops the version with a sanitized reason")
+    void queueNonRetryableFailureStops() {
+        PluginVersion version = queuedVersion(0);
+        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
+        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
+        when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
+        when(materializer.materialize(submission)).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_NPM_UNAUTHORIZED", "plugin.error.npmUnauthorized",
+                Map.of()))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+
+        worker.dispatchPublishQueue();
+
+        // 只落稳定错误码（脱敏），不落私服响应细节；不重试、不假装上架。
+        verify(state).markQueuedVersionFailed(VERSION_ID, "PLUGIN_NPM_UNAUTHORIZED");
+        verify(state, never()).markQueuedVersionListed(anyLong(), any());
+        verify(state, never()).markQueuedVersionRetry(anyLong(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("queue dispatch: an unreachable registry schedules a backoff retry")
+    void queueRetryableFailureSchedulesBackoff() {
+        PluginVersion version = queuedVersion(0);
+        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
+        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
+        when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
+        when(materializer.materialize(submission)).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_NPM_REGISTRY_UNREACHABLE",
+                "plugin.error.npmRegistryUnreachable", Map.of("retryable", true)))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+
+        worker.dispatchPublishQueue();
+
+        ArgumentCaptor<Instant> nextAttemptAt = ArgumentCaptor.forClass(Instant.class);
+        verify(state).markQueuedVersionRetry(eq(VERSION_ID),
+                eq("PLUGIN_NPM_REGISTRY_UNREACHABLE"), nextAttemptAt.capture());
+        // backoff(0) = 2^1 = 2 秒；断言落在 (now, now+3s) 的宽区间里，不钉死钟差。
+        Instant now = Instant.now();
+        assertThat(nextAttemptAt.getValue()).isAfter(now).isBefore(now.plusSeconds(3));
+        verify(state, never()).markQueuedVersionFailed(anyLong(), anyString());
+        verify(state, never()).markQueuedVersionListed(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("queue dispatch: exhausting maxAttempts stops the version and warns")
+    void queueExhaustionStopsWithAlert() {
+        PluginVersion version = queuedVersion(MAX_ATTEMPTS - 1);
+        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
+        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
+        when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
+        when(materializer.materialize(submission)).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_NPM_REGISTRY_UNREACHABLE",
+                "plugin.error.npmRegistryUnreachable", Map.of("retryable", true)))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+
+        worker.dispatchPublishQueue();
+
+        verify(state).markQueuedVersionFailed(VERSION_ID, "PLUGIN_NPM_REGISTRY_UNREACHABLE");
+        verify(state, never()).markQueuedVersionRetry(anyLong(), anyString(), any());
+        verify(state, never()).markQueuedVersionListed(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("queue dispatch: stopped rows wait for a manual retry and are never re-published")
+    void queueSkipsStoppedRows() {
+        PluginVersion version = queuedVersion(0);
+        ReflectionTestUtils.setField(version, "publishError", "PLUGIN_NPM_UNAUTHORIZED");
+        when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
+
+        worker.dispatchPublishQueue();
+
+        verify(state, never()).findSubmissionByVersion(anyLong());
+        verify(npmRegistry, never()).publish(any(), anyString(), anyString());
+        verify(state, never()).markQueuedVersionFailed(anyLong(), anyString());
+    }
+
+    private PluginVersion queuedVersion(int attemptCount) {
+        PluginVersion version = new PluginVersion(1L, "1.0.0", PluginSourceType.NPM,
+                PluginSubmissionSource.ZIP, "user-1");
+        ReflectionTestUtils.setField(version, "id", VERSION_ID);
+        version.markAwaitingReview();
+        version.markApproved("reviewer-1");
+        for (int attempt = 0; attempt < attemptCount; attempt++) {
+            version.schedulePublishRetry(Instant.now().plusSeconds(60));
+        }
+        return version;
     }
 
     private PluginSubmission submission(PluginSubmissionSource source) {

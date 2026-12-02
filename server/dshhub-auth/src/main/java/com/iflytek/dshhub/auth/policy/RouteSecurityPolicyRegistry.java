@@ -61,6 +61,11 @@ public class RouteSecurityPolicyRegistry {
             // 表现是"没登录看不到市场"——而它是匿名页。
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/v1/plugins/*/*/labels/*"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/v1/plugins/*/*/labels/*"),
+            // 手动重试发布（tasks.md T13）：作者/空间管理员/平台管理员发起，权限判定在服务层；
+            // 这里只声明"必须登录"。六段路径不吃下面的 GET 通配（那些也全是 GET），但显式声明
+            // 让"这条端点需要登录"成为可读契约，与 labels 两条的做法一致。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST,
+                    "/api/v1/plugins/*/*/versions/*/publish"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/market"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*"),
@@ -399,6 +404,7 @@ public class RouteSecurityPolicyRegistry {
             // 只有 "GET <pattern>" 这种精确键才能被它识别为"已登记"。
             "PUT /api/v1/plugins/*/*/labels/*",
             "DELETE /api/v1/plugins/*/*/labels/*",
+            "POST /api/v1/plugins/*/*/versions/*/publish",
             "GET /api/v1/plugins/market",
             "GET /api/v1/plugins",
             "GET /api/v1/plugins/*/*",

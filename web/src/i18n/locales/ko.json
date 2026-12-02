@@ -3950,6 +3950,15 @@
         }
       },
       "notListed": "이 버전은 아직 등록되지 않았습니다. 승인된 후에만 플러그인 마켓과 인덱스에 추가될 수 있습니다.",
+      "awaitingPublish": "승인됨 — 게시 대기 중",
+      "awaitingPublishReason": "마지막 실패: {{reason}}",
+      "publishRetry": "게시 재시도",
+      "publishState": {
+        "PENDING": "게시 대기",
+        "PUBLISHING": "게시 중",
+        "FAILED": "게시 실패",
+        "LISTED": "등록됨"
+      },
       "resourceType": "플러그인",
       "kind": "플러그인 버전 검토",
       "approve": "플러그인 버전 승인",
@@ -3977,6 +3986,15 @@
         "folderSummary": "파일 {{count}}개 · {{size}}",
         "denied": "이 패키지의 파일을 열어 볼 권한이 없습니다."
       }
+    },
+    "versionStatus": {
+      "SCAN_PASSED": "검사 통과",
+      "REVIEW_PENDING": "검토 대기 중",
+      "APPROVED": "게시 대기",
+      "PUBLISHING": "게시 중",
+      "LISTED": "등록됨",
+      "REJECTED": "거부됨",
+      "YANKED": "철회됨"
     },
     "pages": {
       "market": "플러그인 마켓",

@@ -333,39 +333,77 @@ public class PluginVersion {
      * 可重试失败留在 PUBLISHING 并重新计算退避时间；重试耗尽则回落到 APPROVED
          * （需要审核的空间）。免审空间的调用方可再显式把它移回 SCAN_PASSED。
          */
-    public void markPublishFailed(String error, boolean retryable) {
-        requireNonBlank(error, "error");
-        requireStatus(PluginVersionStatus.PUBLISHING);
+    /**
+     * 版本侧代发重试链的"可重试失败"落点（design §4.6 / §5.2）：
+     * 队列态（{@code APPROVED}，或免审退回的 {@code SCAN_PASSED}）保持不变，
+     * 只推进镜像计数与退避时间。
+     *
+     * <p>可重试失败刻意<b>不写</b> {@code publish_error}：该列是"已停机"的标记，
+     * 写上它 worker 就会把这一行当作终态跳过，自动重试链会静默断掉。
+     * 用户在重试期间看到的阶段文案由状态本身决定，停机后才展示脱敏原因。
+     */
+    public void schedulePublishRetry(Instant nextAttemptAt) {
+        Objects.requireNonNull(nextAttemptAt, "nextAttemptAt must not be null");
+        requireStatus(PluginVersionStatus.APPROVED, PluginVersionStatus.SCAN_PASSED);
         this.publishAttempt += 1;
-        this.publishError = error;
-        if (retryable) {
-            this.nextAttemptAt = Instant.now(Clock.systemUTC());
+        this.publishError = null;
+        this.nextAttemptAt = nextAttemptAt;
+    }
+
+    /**
+     * 版本侧代发重试链的停机落点（4xx 不可重试，或重试耗尽）：保留队列态与审核结论，
+     * 只写脱敏原因（调用方必须传稳定错误码，不带私服地址等内部细节）。
+     *
+     * <p>需要审核空间的行停在 {@code APPROVED}（"已通过审核，等待发布"）；
+     * 免审空间的行退回 {@code SCAN_PASSED} 且不带重试线索——失败后等手动重试，
+     * 不自动重发（design §5.2 的 {@code PUBLISHING → SCAN_PASSED} 回退边）。
+     */
+    public void markPublishStopped(String sanitizedError) {
+        requireNonBlank(sanitizedError, "sanitizedError");
+        requireStatus(PluginVersionStatus.APPROVED, PluginVersionStatus.SCAN_PASSED,
+                PluginVersionStatus.PUBLISHING);
+        this.publishAttempt += 1;
+        this.publishError = truncateError(sanitizedError);
+        if (this.status == PluginVersionStatus.PUBLISHING) {
+            this.status = PluginVersionStatus.SCAN_PASSED;
+            this.nextAttemptAt = null;
         } else {
-            this.status = PluginVersionStatus.APPROVED;
+            // ck_plugin_version_publish_retry_coherence：APPROVED 必须携带 next_attempt_at。
             this.nextAttemptAt = Instant.now(Clock.systemUTC());
         }
     }
 
-    public void retryPublish(String actor) {
+    /**
+     * 手动重试发布（作者或管理员，design §5.2 手动重试行）：重试计数清零、清掉停机原因、
+     * {@code next_attempt_at = now} 重新回到代发队列；不重走扫描与审核。
+     * 队列态本身不变（免审空间的行保持 {@code SCAN_PASSED}，不制造 {@code APPROVED}）。
+     */
+    public void queuePublishRetry(String actor) {
         requireNonBlank(actor, "actor");
         requireStatus(PluginVersionStatus.APPROVED, PluginVersionStatus.SCAN_PASSED);
-        this.status = PluginVersionStatus.PUBLISHING;
+        this.publishAttempt = 0;
+        this.publishError = null;
         this.nextAttemptAt = Instant.now(Clock.systemUTC());
     }
 
     /**
      * 代发不可重试/重试耗尽的终态落点（design §5.2）：
      * 需审核空间停在 {@code APPROVED}（"已通过、待上架"），免审空间退回 {@code SCAN_PASSED}。
-     * 两者都保留 {@code next_attempt_at}，因为 {@code ck_plugin_version_publish_retry_coherence}
-     * 只允许这两个状态携带重试线索。
+     * 需审核空间保留 {@code next_attempt_at}（约束要求 APPROVED 必须携带），
+     * 免审空间不带重试线索——失败后等手动重试，不自动重发。
      */
     public void markPublishFailedTerminal(String error, boolean requiresReview) {
         requireNonBlank(error, "error");
         requireStatus(PluginVersionStatus.PUBLISHING);
         this.publishAttempt += 1;
-        this.publishError = error;
-        this.status = requiresReview ? PluginVersionStatus.APPROVED : PluginVersionStatus.SCAN_PASSED;
-        this.nextAttemptAt = Instant.now(Clock.systemUTC());
+        this.publishError = truncateError(error);
+        if (requiresReview) {
+            this.status = PluginVersionStatus.APPROVED;
+            this.nextAttemptAt = Instant.now(Clock.systemUTC());
+        } else {
+            this.status = PluginVersionStatus.SCAN_PASSED;
+            this.nextAttemptAt = null;
+        }
     }
 
     public void reject(String reasonCode) {
@@ -430,5 +468,10 @@ public class PluginVersion {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " must not be blank");
         }
+    }
+
+    /** {@code publish_error} 列上限 1000 字符；超长截断，绝不因原因过长让整个事务失败。 */
+    private static String truncateError(String error) {
+        return error.length() <= 1000 ? error : error.substring(0, 1000);
     }
 }

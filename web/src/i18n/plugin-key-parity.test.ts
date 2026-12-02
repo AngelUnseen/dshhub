@@ -165,4 +165,46 @@ describe('T01 i18n snapshot: plugin.* namespace is four-language even', () => {
     }
     expect(bundles.en.has('plugin.error.unknown')).toBe(true)
   })
+
+  it('carries the T13 publish-chain keys as non-empty text in all four languages', () => {
+    const required = [
+      'plugin.review.awaitingPublish',
+      'plugin.review.awaitingPublishReason',
+      'plugin.review.publishRetry',
+      ...['PENDING', 'PUBLISHING', 'FAILED', 'LISTED']
+        .map((key) => `plugin.review.publishState.${key}`),
+      ...['SCAN_PASSED', 'REVIEW_PENDING', 'APPROVED', 'PUBLISHING', 'LISTED', 'REJECTED', 'YANKED']
+        .map((key) => `plugin.versionStatus.${key}`),
+    ] as const
+    for (const locale of LOCALES) {
+      const bundle = loadBundle(locale)
+      for (const key of required) {
+        expect(readPath(bundle, key), `${locale} missing ${key}`).toMatch(/\S/)
+      }
+    }
+  })
+
+  it('never exposes 代发/内部源/私服 wording in any user-visible plugin copy (S-clean)', () => {
+    const forbidden = ['代发', '内部源', '私服']
+    for (const locale of LOCALES) {
+      const bundle = loadBundle(locale)
+      const pluginNode = readPath(bundle, 'plugin') as Record<string, unknown>
+      const texts: string[] = []
+      const collect = (value: unknown): void => {
+        if (typeof value === 'string') {
+          texts.push(value)
+        } else if (value && typeof value === 'object') {
+          for (const child of Object.values(value as Record<string, unknown>)) {
+            collect(child)
+          }
+        }
+      }
+      collect(pluginNode)
+      for (const text of texts) {
+        for (const word of forbidden) {
+          expect(text.includes(word), `${locale} plugin.* copy must not contain "${word}": ${text}`).toBe(false)
+        }
+      }
+    }
+  })
 })

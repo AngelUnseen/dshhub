@@ -3952,6 +3952,15 @@
         }
       },
       "notListed": "This version is not listed yet. It can enter the plugin marketplace and index only after approval.",
+      "awaitingPublish": "Approved — waiting to be published",
+      "awaitingPublishReason": "Last failure: {{reason}}",
+      "publishRetry": "Retry publish",
+      "publishState": {
+        "PENDING": "Pending publish",
+        "PUBLISHING": "Publishing",
+        "FAILED": "Publish failed",
+        "LISTED": "Listed"
+      },
       "resourceType": "Plugin",
       "kind": "Plugin version review",
       "approve": "Approve plugin version",
@@ -3979,6 +3988,15 @@
         "folderSummary": "{{count}} files · {{size}}",
         "denied": "You do not have permission to browse this package."
       }
+    },
+    "versionStatus": {
+      "SCAN_PASSED": "Ready for review",
+      "REVIEW_PENDING": "Awaiting review",
+      "APPROVED": "Pending publish",
+      "PUBLISHING": "Publishing",
+      "LISTED": "Listed",
+      "REJECTED": "Rejected",
+      "YANKED": "Yanked"
     },
     "pages": {
       "market": "Plugin market",

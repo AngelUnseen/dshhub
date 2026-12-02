@@ -227,9 +227,11 @@ class PluginPageQueryRepositoryTest {
         assertThat(item.status()).isEqualTo("PENDING");
         assertThat(item.promptCopyCount()).isEqualTo(7L);
         Set<String> keys = keysOf(item);
+        // T13 新增的发布等待面：作者凭 awaitingPublishVersion/publishError 看到
+        // 「已通过审核，等待发布」与脱敏原因（design §4.6 附表）；其余口径不变。
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "status",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "latestVersion",
-                "promptCopyCount");
+                "promptCopyCount", "awaitingPublishVersion", "publishError");
         assertThat(keys).doesNotContain("viewCount", "verdict", "latestScanVerdict", "capabilities",
                 "redLineCodes", "summary");
     }

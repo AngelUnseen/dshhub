@@ -308,12 +308,15 @@ public class PluginSubmission {
     }
 
     /**
-     * 幂等收敛：同 {@code name@version} 已经成功上架过一次（重复投递、唯一索引冲突），
-     * 本次提交直接指向那个插件与版本，不再造第二条版本行。
+     * 幂等收敛：同 {@code name@version} 已经成功上架过一次（重复投递、唯一索引冲突、
+     * 手动重试后发现私服上已有同版本），本次提交直接指向那个插件与版本，不再造第二条版本行。
+     * {@code PUBLISH_FAILED} 也在受理之列：重试收敛时提交已终态，但版本成功了，
+     * 提交必须跟上版本的事实（design §5.3 的 {@code PUBLISH_FAILED → PUBLISHING} 的收敛落点）。
      */
     public void convergeToListed(Long pluginId, Long versionId) {
         requireStatus(PluginSubmissionStatus.RECEIVED, PluginSubmissionStatus.MATERIALIZING,
-                PluginSubmissionStatus.SCANNING, PluginSubmissionStatus.PUBLISHING);
+                PluginSubmissionStatus.SCANNING, PluginSubmissionStatus.PUBLISHING,
+                PluginSubmissionStatus.PUBLISH_FAILED);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
         this.status = PluginSubmissionStatus.LISTED.name();

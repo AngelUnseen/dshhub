@@ -6,6 +6,8 @@ import com.iflytek.dshhub.domain.plugin.PluginScanAdapterException;
 import com.iflytek.dshhub.domain.plugin.PluginScanDecision;
 import com.iflytek.dshhub.domain.plugin.PluginSubmission;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
+import com.iflytek.dshhub.domain.plugin.PluginSubmissionSource;
+import com.iflytek.dshhub.domain.plugin.PluginVersion;
 import com.iflytek.dshhub.domain.plugin.TrustCheckReport;
 import com.iflytek.dshhub.service.plugin.PluginPackageMaterializer;
 import com.iflytek.dshhub.service.plugin.PluginSubmissionStateService;
@@ -13,7 +15,9 @@ import com.iflytek.dshhub.service.plugin.StagedPackage;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -81,7 +85,7 @@ public class PluginSubmissionWorker {
             claimed = state.claimBatch(owner, batchSize);
         } catch (RuntimeException e) {
             log.warn("Failed to claim plugin submissions: {}", e.getClass().getSimpleName());
-            return;
+            claimed = List.of();
         }
         for (PluginSubmission submission : claimed) {
             try {
@@ -91,6 +95,126 @@ public class PluginSubmissionWorker {
                         submission.getId(), e.getClass().getSimpleName());
             }
         }
+        dispatchPublishQueue();
+    }
+
+    /**
+     * 代发队列（design §4.6 / tasks.md T13）：领走 {@code APPROVED}（审核通过、待上架）的
+     * 上传型来源版本，把暂存包推到私服。与提交扫描共用同一个调度池与批大小。
+     *
+     * <p>队列里停着的行分两类，都直接跳过、留给手动重试（{@code POST .../publish RETRY}）：
+     * 写了 {@code publish_error} 的（4xx 不可重试/耗尽停机）与镜像计数已达
+     * {@code maxAttempts} 的。没有这两个标记的行才真正代发。
+     */
+    void dispatchPublishQueue() {
+        List<PluginVersion> queued;
+        try {
+            queued = state.findPublishQueuedVersions(Instant.now(), batchSize);
+        } catch (RuntimeException e) {
+            log.warn("Failed to read the plugin publish queue: {}", e.getClass().getSimpleName());
+            return;
+        }
+        for (PluginVersion version : queued) {
+            try {
+                publishQueuedVersion(version);
+            } catch (RuntimeException e) {
+                log.error("Plugin publish dispatch failed: versionId={}, errorType={}",
+                        version.getId(), e.getClass().getSimpleName());
+            }
+        }
+    }
+
+    /**
+     * 处理一条队列中的版本。幂等性由私服兜底：两个副本同时代发同一版本时，
+     * 后到的会撞 {@code 409}，再按"先 view 再决定"收敛为已上架（design §4.4）。
+     */
+    void publishQueuedVersion(PluginVersion version) {
+        if (version.getPublishError() != null
+                || version.getPublishAttempt() >= retryPolicy.maxAttempts()) {
+            // 停机行：审核结论不回滚，只等手动重试重新入队。
+            return;
+        }
+        Optional<PluginSubmission> submissionOpt = state.findSubmissionByVersion(version.getId());
+        if (submissionOpt.isEmpty() || !submissionOpt.get().getSource().requiresPublication()) {
+            // 谓词外的防御：非上传型来源永远不该出现在队列里（npm/git 不经代发）。
+            log.warn("Skipping a publish queue row without an upload-source submission: versionId={}",
+                    version.getId());
+            return;
+        }
+        PluginSubmission submission = submissionOpt.get();
+        StagedPackage staged;
+        try {
+            staged = materializer.materialize(submission);
+        } catch (PluginApiException e) {
+            // 暂存包被清理/内容不一致等：不可自动修复，停机等人工介入。
+            state.markQueuedVersionFailed(version.getId(), sanitized(e));
+            return;
+        } catch (RuntimeException e) {
+            // 暂存读取属基础设施抖动：按可重试处理。
+            retryOrFail(version, "PLUGIN_NPM_REGISTRY_UNREACHABLE");
+            return;
+        }
+        try {
+            npmRegistry.publish(staged.tarballPath(), staged.packageName(), staged.version());
+            state.markQueuedVersionListed(version.getId(), staged);
+        } catch (PluginApiException e) {
+            handlePublishError(version, submission.getPackageName(), e);
+        } catch (RuntimeException e) {
+            retryOrFail(version, "PLUGIN_NPM_REGISTRY_UNREACHABLE");
+        } finally {
+            Path workDir = staged.tarballPath() == null ? null : staged.tarballPath().getParent();
+            if (workDir != null) {
+                materializer.cleanup(workDir);
+            }
+        }
+    }
+
+    private void handlePublishError(PluginVersion version, String packageName, PluginApiException e) {
+        if ("PLUGIN_CONFLICT_VERSION_EXISTS".equals(e.errorCode())) {
+            // Q1 幂等收敛（design §4.4）：私服对同 name@version 重复发布返回 409 时，
+            // 先 view 再决定——能取到元数据说明"审过的这份"已经在私服上，收敛为已上架；
+            // 取不到说明冲突另有原因，停机交人工排查。
+            try {
+                npmRegistry.resolveMetadata(packageName, version.getVersion());
+                state.markQueuedVersionListed(version.getId(), null);
+            } catch (RuntimeException viewFailure) {
+                state.markQueuedVersionFailed(version.getId(), sanitized(e));
+            }
+            return;
+        }
+        if (isRetryable(e)) {
+            retryOrFail(version, sanitized(e));
+            return;
+        }
+        state.markQueuedVersionFailed(version.getId(), sanitized(e));
+    }
+
+    /**
+     * 可重试失败的统一落点：还没到 {@code maxAttempts} 就排下一次（2^n 退避、cap 5m）；
+     * 已到就停机 + 告警。审核结论在任何分支都不回滚。
+     */
+    private void retryOrFail(PluginVersion version, String sanitizedErrorCode) {
+        if (version.getPublishAttempt() + 1 >= retryPolicy.maxAttempts()) {
+            state.markQueuedVersionFailed(version.getId(), sanitizedErrorCode);
+            log.warn("Plugin publish retries exhausted; version stays unlisted until a manual retry: "
+                    + "versionId={}, attempt={}", version.getId(), version.getPublishAttempt() + 1);
+            return;
+        }
+        Instant nextAttemptAt = Instant.now().plus(retryPolicy.backoff(version.getPublishAttempt()));
+        state.markQueuedVersionRetry(version.getId(), sanitizedErrorCode, nextAttemptAt);
+    }
+
+    /** 私服不可达（含网络抖动）是唯一可自动重试的家族；凭据/包体问题重发也不会变好。 */
+    private static boolean isRetryable(PluginApiException e) {
+        if (Boolean.TRUE.equals(e.details().get("retryable"))) {
+            return true;
+        }
+        return "PLUGIN_NPM_REGISTRY_UNREACHABLE".equals(e.errorCode());
+    }
+
+    /** 脱敏：只落稳定错误码，绝不落私服响应体/地址/凭据等内部细节。 */
+    private static String sanitized(PluginApiException e) {
+        return e.errorCode();
     }
 
     /**

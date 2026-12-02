@@ -55,4 +55,14 @@ public interface JpaPluginSubmissionRepository
     @Override
     @Query("select s from PluginSubmission s where s.submittedBy = :submittedBy order by s.id desc")
     List<PluginSubmission> findBySubmitter(@Param("submittedBy") String submittedBy);
+
+    /** 代发队列按版本回查提交：一个版本至多对应一条提交，取最新一条防历史脏数据。 */
+    @Override
+    @Query(value = """
+            select * from plugin_submission
+            where plugin_version_id = :versionId
+            order by id desc
+            limit 1
+            """, nativeQuery = true)
+    Optional<PluginSubmission> findByPluginVersionId(@Param("versionId") Long versionId);
 }

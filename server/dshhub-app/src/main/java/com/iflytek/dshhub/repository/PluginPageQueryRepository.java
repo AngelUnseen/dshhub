@@ -283,6 +283,7 @@ public class PluginPageQueryRepository {
                 .thenComparing(Plugin::getId, Comparator.reverseOrder()));
         List<Plugin> pageItems = slice(ordered, safePage, safeSize);
         Map<Long, List<PluginVersion>> versionsByPlugin = loadListedVersions(pageItems);
+        Map<Long, PluginVersion> awaitingByPlugin = loadAwaitingPublication(pageItems);
 
         List<PluginDashboardItemResponse> items = new ArrayList<>(pageItems.size());
         for (Plugin plugin : pageItems) {
@@ -295,6 +296,7 @@ public class PluginPageQueryRepository {
             VisibilityDecision decision = context == null
                     ? new VisibilityDecision(false, true, null, null)
                     : PluginVisibilityPolicy.evaluate(plugin, context, PluginVisibilityActor.anonymous());
+            PluginVersion awaiting = awaitingByPlugin.get(plugin.getId());
             items.add(new PluginDashboardItemResponse(
                     namespace == null ? null : namespace.getSlug(),
                     plugin.getSlug(),
@@ -305,7 +307,9 @@ public class PluginPageQueryRepository {
                     decision.statusKey(),
                     decision.noticeKey(),
                     latestVersion(versionsByPlugin.get(plugin.getId())),
-                    plugin.getPromptCopyCount()));
+                    plugin.getPromptCopyCount(),
+                    awaiting == null ? null : awaiting.getVersion(),
+                    awaiting == null ? null : awaiting.getPublishError()));
         }
         return new PluginDashboardPage(items, filtered.size());
     }
@@ -339,6 +343,23 @@ public class PluginPageQueryRepository {
         result.values().forEach(list -> list.sort(Comparator
                 .comparing(PluginVersion::getPublishTimestamp, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(PluginVersion::getId, Comparator.reverseOrder())));
+        return result;
+    }
+
+    /**
+     * 「我的插件」失败态投影：每个插件取最新一条停在待上架态的上传型来源版本。
+     * 只在作者视角出现（作者可见失败原因与重试入口，design §4.6 附表）；
+     * 列表投影不下发 {@code publishAttempt} 等重试细节——作者需要的是"卡在哪"与"能不能重试"。
+     */
+    private Map<Long, PluginVersion> loadAwaitingPublication(List<Plugin> plugins) {
+        if (plugins.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = plugins.stream().map(Plugin::getId).toList();
+        Map<Long, PluginVersion> result = new LinkedHashMap<>();
+        for (PluginVersion version : versions.findAwaitingPublicationByPluginIdIn(ids)) {
+            result.putIfAbsent(version.getPluginId(), version);
+        }
         return result;
     }
 

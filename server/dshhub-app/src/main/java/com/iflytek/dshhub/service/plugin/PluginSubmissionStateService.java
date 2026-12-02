@@ -22,6 +22,7 @@ import com.iflytek.dshhub.domain.plugin.PluginStatus;
 import com.iflytek.dshhub.domain.plugin.PluginSubmission;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionPayload;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionRepository;
+import com.iflytek.dshhub.domain.plugin.PluginSubmissionStatus;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionRouting;
 import com.iflytek.dshhub.domain.plugin.PluginSubmissionSource;
@@ -251,7 +252,10 @@ public class PluginSubmissionStateService {
                     auditDetail(submission, staged, judgement, waived));
             return false;
         }
-        if (PluginSubmissionSource.NPM == submission.getSource()) {
+        // npm 与 git 的制品本就在可分发位置（npm 冻结版本按 registry 地址分发、git 按地址+提交号），
+        // 免审通过即上架——两种来源都必须走这一支，绝不能让 git 误入代发队列（design §5.2 来源分流）。
+        if (PluginSubmissionSource.NPM == submission.getSource()
+                || PluginSubmissionSource.GIT == submission.getSource()) {
             listVersion(plugin, version, submission, staged, judgement, waived, reportId);
             submission.toPublished(plugin.getId(), version.getId());
             submissions.save(submission);
@@ -303,6 +307,111 @@ public class PluginSubmissionStateService {
         record(submission.getSubmittedBy(), "PLUGIN_PUBLISH_FAILED", submissionId,
                 Map.of("version", submission.getVersion(), "errorCode", errorCode,
                         "retryable", false));
+    }
+
+    /**
+     * 代发队列的出队查询（design §4.6 / tasks.md T13）：只读，网络调用留在事务外。
+     */
+    @Transactional(readOnly = true)
+    public List<PluginVersion> findPublishQueuedVersions(Instant now, int limit) {
+        return versions.findPublishQueued(now, Math.max(limit, 1));
+    }
+
+    /** 代发队列按版本回查提交（worker 领到版本后需要暂存包键与冻结的 name@version）。 */
+    @Transactional(readOnly = true)
+    public Optional<PluginSubmission> findSubmissionByVersion(Long versionId) {
+        return submissions.findByPluginVersionId(versionId);
+    }
+
+    /**
+     * 队列态代发成功（design §4.6 的 2xx 分支）：版本 {@code LISTED} + {@code publish_timestamp}
+     * + 插件上架/指向最新版本 + 图标（若尚未入库）+ {@code markDirty}，全部在同一事务；
+     * 提交随版本一起收敛（终态提交按幂等收敛语义对齐到已上架的事实）。
+     */
+    @Transactional
+    public void markQueuedVersionListed(Long versionId, StagedPackage staged) {
+        PluginVersion version = requireVersion(versionId);
+        Plugin plugin = plugins.findById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
+        long publishTimestamp = Instant.now(clock).toEpochMilli();
+        version.markListed(publishTimestamp);
+        versions.save(version);
+
+        if (plugin.getStatus() == PluginStatus.LISTED) {
+            plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
+        } else {
+            plugin.markListed(version.getId());
+            plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
+        }
+        if (staged != null && staged.hasIcon() && plugin.getIconKey() == null) {
+            String iconKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
+                    staged.iconBytes(), staged.iconContentType());
+            plugin.setIconKey(iconKey);
+        }
+        plugins.save(plugin);
+        markIndexDirty();
+
+        PluginSubmission submission = submissions.findByPluginVersionId(versionId).orElse(null);
+        Long auditSubjectId = versionId;
+        if (submission != null) {
+            auditSubjectId = submission.getId();
+            if (submission.getStatus() == PluginSubmissionStatus.REVIEW_PENDING
+                    || submission.getStatus() == PluginSubmissionStatus.PUBLISHING) {
+                submission.toPublished(plugin.getId(), versionId);
+            } else {
+                // 终态提交（PUBLISH_FAILED 手动重试成功）按幂等收敛对齐事实，不重开流程。
+                submission.convergeToListed(plugin.getId(), versionId);
+            }
+            submissions.save(submission);
+        }
+        Map<String, Object> detail = Map.of(
+                "version", version.getVersion(),
+                "packageName", plugin.getPackageName(),
+                "sourceType", version.getSubmissionSource().dbValue());
+        record(version.getCreatedBy(), "PLUGIN_VERSION_LISTED", auditSubjectId, detail);
+        record(version.getCreatedBy(), "PLUGIN_LISTED", auditSubjectId, detail);
+    }
+
+    /**
+     * 队列态可重试失败（design §4.6 的 5xx/网络分支）：镜像计数 +1、顺延退避时间，
+     * 队列态与审核结论不动；审计 {@code PLUGIN_PUBLISH_RETRY}（warning 级语义）。
+     */
+    @Transactional
+    public void markQueuedVersionRetry(Long versionId, String sanitizedErrorCode, Instant nextAttemptAt) {
+        PluginVersion version = requireVersion(versionId);
+        version.schedulePublishRetry(nextAttemptAt);
+        versions.save(version);
+        record(version.getCreatedBy(), "PLUGIN_PUBLISH_RETRY", auditSubjectIdOf(version),
+                Map.of("version", version.getVersion(),
+                        "errorCode", sanitizedErrorCode,
+                        "level", "warning",
+                        "publishAttempt", version.getPublishAttempt()));
+    }
+
+    /**
+     * 队列态停机（4xx 不可重试，或重试耗尽）：停在队列态 + 脱敏 {@code publish_error}，
+     * 审核结论不回滚；审计 {@code PLUGIN_PUBLISH_FAILED}。
+     */
+    @Transactional
+    public void markQueuedVersionFailed(Long versionId, String sanitizedErrorCode) {
+        PluginVersion version = requireVersion(versionId);
+        version.markPublishStopped(sanitizedErrorCode);
+        versions.save(version);
+        record(version.getCreatedBy(), "PLUGIN_PUBLISH_FAILED", auditSubjectIdOf(version),
+                Map.of("version", version.getVersion(),
+                        "errorCode", sanitizedErrorCode,
+                        "retryable", false));
+    }
+
+    private Long auditSubjectIdOf(PluginVersion version) {
+        return submissions.findByPluginVersionId(version.getId())
+                .map(PluginSubmission::getId)
+                .orElse(version.getId());
+    }
+
+    private PluginVersion requireVersion(Long versionId) {
+        return versions.findById(versionId)
+                .orElseThrow(() -> new IllegalStateException("plugin version not found: " + versionId));
     }
 
     /**
@@ -446,8 +555,8 @@ public class PluginSubmissionStateService {
             detail.put("verdict", judgement.verdict().dbValue());
         }
         detail.put("waived", waived);
-        if (staged != null) {
-            detail.put("sha512Prefix", staged.sha512() == null ? "" : staged.sha512().substring(0, 16));
+        if (staged != null && staged.sha512() != null) {
+            detail.put("sha512Prefix", staged.sha512().substring(0, Math.min(16, staged.sha512().length())));
         }
         return detail;
     }

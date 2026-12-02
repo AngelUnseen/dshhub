@@ -3950,6 +3950,15 @@
         }
       },
       "notListed": "该版本尚未上架，通过后才会进入插件市场与索引",
+      "awaitingPublish": "已通过审核，等待发布",
+      "awaitingPublishReason": "上次失败：{{reason}}",
+      "publishRetry": "重试发布",
+      "publishState": {
+        "PENDING": "待发布",
+        "PUBLISHING": "发布中",
+        "FAILED": "发布失败",
+        "LISTED": "已上架"
+      },
       "resourceType": "插件",
       "kind": "插件版本审核",
       "approve": "通过插件版本审核",
@@ -3977,6 +3986,15 @@
         "folderSummary": "{{count}} 个文件 · {{size}}",
         "denied": "你没有权限浏览此包的文件。"
       }
+    },
+    "versionStatus": {
+      "SCAN_PASSED": "待审核",
+      "REVIEW_PENDING": "等待审核",
+      "APPROVED": "待发布",
+      "PUBLISHING": "发布中",
+      "LISTED": "已上架",
+      "REJECTED": "未通过",
+      "YANKED": "已撤下"
     },
     "pages": {
       "market": "插件市场",
