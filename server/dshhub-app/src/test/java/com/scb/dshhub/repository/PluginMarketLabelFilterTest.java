@@ -18,11 +18,13 @@ import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.ApiResponseFactory;
+import com.scb.dshhub.dto.SkillLabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
@@ -49,11 +51,14 @@ class PluginMarketLabelFilterTest {
             session.persist(hidden);
             var visibleLabel = new LabelDefinition("colorful", LabelType.RECOMMENDED, true, 1, "owner");
             var hiddenLabel = new LabelDefinition("hidden", LabelType.RECOMMENDED, false, 2, "owner");
+            var secondVisibleLabel = new LabelDefinition("classic", LabelType.RECOMMENDED, true, 3, "owner");
             session.persist(visibleLabel);
             session.persist(hiddenLabel);
+            session.persist(secondVisibleLabel);
             session.persist(new PluginLabel(matching.getId(), visibleLabel.getId(), "owner"));
             session.persist(new PluginLabel(hidden.getId(), visibleLabel.getId(), "owner"));
             session.persist(new PluginLabel(first.getId(), hiddenLabel.getId(), "owner"));
+            session.persist(new PluginLabel(first.getId(), secondVisibleLabel.getId(), "owner"));
             transaction.commit();
 
             NamespaceRepository namespaces = mock(NamespaceRepository.class);
@@ -63,17 +68,30 @@ class PluginMarketLabelFilterTest {
             when(namespace.getStatus()).thenReturn(NamespaceStatus.ACTIVE);
             when(namespaces.findByIdIn(anyList())).thenReturn(List.of(namespace));
             var query = mock(PluginQueryService.class);
+            var labels = mock(PluginLabelQueryRepository.class);
+            when(labels.findByPluginIds(List.of(matching.getId()))).thenReturn(Map.of(
+                    matching.getId(), List.of(new SkillLabelDto("colorful", "RECOMMENDED", "Colorful"))));
             var pages = new PluginPageQueryRepository(session, namespaces,
-                    mock(PluginVersionRepository.class), new PluginNamespaceContexts(), query);
+                    mock(PluginVersionRepository.class), new PluginNamespaceContexts(), query, labels);
             var responses = new ApiResponseFactory(new StaticMessageSource(),
                     Clock.systemUTC(), mock(RequestIdAccessor.class));
             var mvc = MockMvcBuilders.standaloneSetup(new PluginSearchController(
                     pages, mock(NamespacePluginQueryRepository.class), responses)).build();
 
             for (String path : List.of("/api/v1/plugins", "/api/web/plugins")) {
-                mvc.perform(get(path).param("label", "colorful").param("size", "1"))
+                mvc.perform(get(path).param("namespace", "sample").param("label", " COLORFUL ").param("size", "1"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                        .andExpect(jsonPath("$.data.items[0].slug").value("matching"));
+                        .andExpect(jsonPath("$.data.items[0].slug").value("matching"))
+                        .andExpect(jsonPath("$.data.items[0].labels").doesNotHaveJsonPath());
+                mvc.perform(get(path).param("label", "colorful", "classic").param("size", "1"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
+                        .andExpect(jsonPath("$.data.items.length()").value(1));
+                mvc.perform(get(path).param("namespace", "other").param("label", "colorful"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+                mvc.perform(get(path).param("label", "colorful").param("include", "labels")
+                                .param("page", "invalid").param("size", "-1"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.items[0].labels[0].slug").value("colorful"));
             }
             mvc.perform(get("/api/v1/plugins").param("label", "hidden"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));

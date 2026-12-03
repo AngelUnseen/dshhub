@@ -10814,6 +10814,7 @@ export interface components {
             namespaceIsPublic?: boolean;
             statusKey?: string;
             noticeKey?: string;
+            labels?: components["schemas"]["SkillLabelDto"][];
         };
         PluginPage: {
             items?: components["schemas"]["PluginCardResponse"][];
@@ -22787,7 +22788,10 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                label?: components["schemas"]["PluginLabelSlug"];
+                namespace?: string;
+                label?: string[];
+                /** @description Optional response expansions. Supported value: labels */
+                include?: string[];
                 sort?: string;
                 page?: number;
                 size?: number;
@@ -22813,7 +22817,10 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                label?: components["schemas"]["PluginLabelSlug"];
+                namespace?: string;
+                label?: string[];
+                /** @description Optional response expansions. Supported value: labels */
+                include?: string[];
                 sort?: string;
                 page?: number;
                 size?: number;

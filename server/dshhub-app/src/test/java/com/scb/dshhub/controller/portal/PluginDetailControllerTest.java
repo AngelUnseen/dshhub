@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,6 +16,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.domain.namespace.NamespaceMember;
+import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
+import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginPage;
 import com.scb.dshhub.dto.PluginScanReportResponse;
@@ -44,6 +49,7 @@ class PluginDetailControllerTest {
     @MockBean private PluginQueryService query;
     @MockBean private PluginPageQueryRepository pageQueryRepository;
     @MockBean private PluginScanSummaryService scanSummaryService;
+    @MockBean private NamespaceMemberRepository namespaceMembers;
 
     @Test
     void ignoresVersionQueryAndReturnsTheLatestPromptWithNoStore() throws Exception {
@@ -71,7 +77,8 @@ class PluginDetailControllerTest {
 
     @Test
     void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
-        when(pageQueryRepository.loadMarketPage(any(), any(), any(), eq(0), eq(PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE)))
+        when(pageQueryRepository.loadMarketPage(any(), any(), any(), any(), eq(0),
+                eq(PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE), eq(false), any()))
                 .thenReturn(PluginPage.empty());
         when(query.versionList(eq("team"), eq("demo"), any()))
                 .thenReturn(PluginQueryService.Lookup.found(List.of()));
@@ -81,6 +88,25 @@ class PluginDetailControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))));
         }
+    }
+
+    @Test
+    void marketUsesRequestAttributesForTheCallerContext() throws Exception {
+        var principal = new PlatformPrincipal("member-1", "Member", "member@example.com", null, "session", Set.of("USER"));
+        var auth = new UsernamePasswordAuthenticationToken(principal, null,
+                List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        when(namespaceMembers.findByUserId("member-1")).thenReturn(List.of(
+                new NamespaceMember(10L, "member-1", NamespaceRole.MEMBER),
+                new NamespaceMember(20L, "member-1", NamespaceRole.ADMIN)));
+
+        mvc.perform(get("/api/web/plugins")
+                        .with(authentication(auth))
+                        .param("userId", "client-supplied"))
+                .andExpect(status().isOk());
+
+        verify(pageQueryRepository).loadMarketPage(null, null, null,
+                PluginPageQueryRepository.MarketSort.NEWEST, 0, PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE,
+                false, PluginVisibilityActor.of("member-1", Set.of(10L, 20L), Set.of(20L), false));
     }
 
     @Test

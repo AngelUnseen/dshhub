@@ -14,6 +14,7 @@ import com.scb.dshhub.dto.PluginCardResponse;
 import com.scb.dshhub.dto.PluginDashboardItemResponse;
 import com.scb.dshhub.dto.PluginDashboardPage;
 import com.scb.dshhub.dto.PluginPage;
+import com.scb.dshhub.dto.SkillLabelDto;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import jakarta.persistence.EntityManager;
@@ -48,8 +49,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class PluginPageQueryRepository {
 
-    /** 市场列表默认页大小（{@code design §7.1}）。 */
-    public static final int DEFAULT_MARKET_PAGE_SIZE = 24;
+    /** 市场搜索默认页大小。 */
+    public static final int DEFAULT_MARKET_PAGE_SIZE = 20;
 
     /** 「我的插件」默认页大小（{@code design §7.3}）。 */
     public static final int DEFAULT_DASHBOARD_PAGE_SIZE = 20;
@@ -73,10 +74,10 @@ public class PluginPageQueryRepository {
 
     public static final String MARKET_CANDIDATE_JPQL = MARKET_CANDIDATE_CONDITIONS + " order by p.id";
 
-    private static final String MARKET_LABEL_CANDIDATE_JPQL = MARKET_CANDIDATE_CONDITIONS
-            + " and exists (select l.id from PluginLabel l, LabelDefinition d"
-            + " where l.pluginId = p.id and l.labelId = d.id and d.slug = :label"
-            + " and d.visibleInFilter = true) order by p.id";
+    private static final String MARKET_LABEL_CONDITION =
+            " and exists (select l.id from PluginLabel l, LabelDefinition d"
+            + " where l.pluginId = p.id and l.labelId = d.id and lower(d.slug) in :labels"
+            + " and d.visibleInFilter = true)";
 
     /** 「我的插件」：只按创建者取，未上架状态也要能看到（作者视角）。 */
     public static final String OWN_PLUGINS_JPQL =
@@ -124,18 +125,21 @@ public class PluginPageQueryRepository {
     private final PluginVersionRepository versions;
     private final PluginNamespaceContexts namespaceContexts;
     private final PluginQueryService queryService;
+    private final PluginLabelQueryRepository labelQuery;
 
     public PluginPageQueryRepository(EntityManager entityManager,
                                      NamespaceRepository namespaces,
                                      PluginVersionRepository versions,
                                      PluginNamespaceContexts namespaceContexts,
-                                     PluginQueryService queryService) {
+                                     PluginQueryService queryService,
+                                     PluginLabelQueryRepository labelQuery) {
         this.entityManager = Objects.requireNonNull(entityManager, "entityManager must not be null");
         this.namespaces = Objects.requireNonNull(namespaces, "namespaces must not be null");
         this.versions = Objects.requireNonNull(versions, "versions must not be null");
         this.namespaceContexts = Objects.requireNonNull(namespaceContexts,
                 "namespaceContexts must not be null");
         this.queryService = Objects.requireNonNull(queryService, "queryService must not be null");
+        this.labelQuery = Objects.requireNonNull(labelQuery, "labelQuery must not be null");
     }
 
     /**
@@ -145,18 +149,31 @@ public class PluginPageQueryRepository {
      * 若先按 SQL 分页再过滤，一页 24 条里可能只剩 9 条，用户会看到"明明有结果却空半页"。
      *
      * @param keyword 关键词（包名 / 标题 / 简介 / slug，忽略大小写）
+     * @param namespaceSlug 可选的空间 slug
+     * @param labels 可选的标签 slug 列表，命中任意可见标签即匹配
      * @param sort 排序口径
      * @param page 页码，从 0 开始；负数按 0
      * @param size 页大小；超出上限按 48 截断
+     * @param includeLabels 是否附带本页插件的标签
+     * @param actor 可信请求上下文投影
      * @return 卡片页
      */
     @Transactional(readOnly = true)
-    public PluginPage loadMarketPage(String keyword, String label, MarketSort sort, int page, int size) {
-        List<Plugin> candidates = label == null
+    public PluginPage loadMarketPage(String keyword, String namespaceSlug, List<String> labels,
+                                     MarketSort sort, int page, int size, boolean includeLabels,
+                                     PluginVisibilityActor actor) {
+        var labelSlugs = labels == null ? List.<String>of() : labels.stream()
+                .filter(label -> label != null && !label.isBlank())
+                .map(label -> label.trim().toLowerCase(Locale.ROOT))
+                .distinct()
+                .toList();
+        List<Plugin> candidates = labelSlugs.isEmpty()
                 ? entityManager.createQuery(MARKET_CANDIDATE_JPQL, Plugin.class).getResultList()
-                : entityManager.createQuery(MARKET_LABEL_CANDIDATE_JPQL, Plugin.class)
-                        .setParameter("label", label).getResultList();
-        return buildMarketPage(candidates, namespacesById(candidates), keyword, sort, page, size);
+                : entityManager.createQuery(MARKET_CANDIDATE_CONDITIONS + MARKET_LABEL_CONDITION + " order by p.id",
+                                Plugin.class)
+                        .setParameter("labels", labelSlugs).getResultList();
+        return buildMarketPage(candidates, namespacesById(candidates), keyword, namespaceSlug, sort, page, size,
+                includeLabels, actor);
     }
 
     /**
@@ -188,28 +205,35 @@ public class PluginPageQueryRepository {
      * @param candidates 结构条件命中的插件
      * @param namespacesById 空间投影，缺失的插件整体跳过（数据完整性问题）
      * @param keyword 关键词
+     * @param namespaceSlug 可选的空间 slug
      * @param sort 排序口径
      * @param page 页码
      * @param size 页大小
+     * @param includeLabels 是否附带本页插件的标签
+     * @param actor 可信请求上下文投影
      * @return 卡片页
      */
     PluginPage buildMarketPage(List<Plugin> candidates,
                                Map<Long, Namespace> namespacesById,
                                String keyword,
+                               String namespaceSlug,
                                MarketSort sort,
                                int page,
-                               int size) {
+                               int size,
+                               boolean includeLabels,
+                               PluginVisibilityActor actor) {
         int safeSize = clampSize(size, DEFAULT_MARKET_PAGE_SIZE);
         int safePage = Math.max(page, 0);
 
+        String selectedNamespace = namespaceSlug == null || namespaceSlug.isBlank() ? null : namespaceSlug.trim();
         List<Plugin> visible = new ArrayList<>();
         for (Plugin plugin : candidates) {
             Namespace namespace = namespacesById.get(plugin.getNamespaceId());
-            if (namespace == null) {
+            if (namespace == null || (selectedNamespace != null && !selectedNamespace.equals(namespace.getSlug()))) {
                 continue;
             }
             // 唯一判定入口：只读 inIndex 一个布尔（§8.1 / S23）。
-            if (!decisionFor(plugin, namespace).inIndex()) {
+            if (!decisionFor(plugin, namespace, actor).inIndex()) {
                 continue;
             }
             visible.add(plugin);
@@ -220,13 +244,15 @@ public class PluginPageQueryRepository {
         List<Plugin> ordered = new ArrayList<>(filtered);
         ordered.sort(marketComparator(sort, versionsByPlugin));
         List<Plugin> pageItems = slice(ordered, safePage, safeSize);
+        Map<Long, List<SkillLabelDto>> labelsByPlugin = includeLabels && !pageItems.isEmpty()
+                ? labelQuery.findByPluginIds(pageItems.stream().map(Plugin::getId).toList())
+                : Map.of();
 
         List<PluginCardResponse> items = new ArrayList<>(pageItems.size());
         for (Plugin plugin : pageItems) {
             Namespace namespace = namespacesById.get(plugin.getNamespaceId());
             PluginNamespaceContext context = namespaceContexts.contextOf(namespace);
-            VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin, context,
-                    PluginVisibilityActor.anonymous());
+            VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin, context, actor);
             items.add(new PluginCardResponse(
                     namespace.getSlug(),
                     plugin.getSlug(),
@@ -240,7 +266,8 @@ public class PluginPageQueryRepository {
                     plugin.getVisibility().name(),
                     context.isPublic(),
                     decision.statusKey(),
-                    decision.noticeKey()));
+                    decision.noticeKey(),
+                    includeLabels ? labelsByPlugin.getOrDefault(plugin.getId(), List.of()) : null));
         }
         return new PluginPage(items, filtered.size());
     }
@@ -314,9 +341,9 @@ public class PluginPageQueryRepository {
         return new PluginDashboardPage(items, filtered.size());
     }
 
-    private VisibilityDecision decisionFor(Plugin plugin, Namespace namespace) {
+    private VisibilityDecision decisionFor(Plugin plugin, Namespace namespace, PluginVisibilityActor actor) {
         PluginNamespaceContext context = namespaceContexts.contextOf(namespace);
-        return PluginVisibilityPolicy.evaluate(plugin, context, PluginVisibilityActor.anonymous());
+        return PluginVisibilityPolicy.evaluate(plugin, context, actor);
     }
 
     private Map<Long, Namespace> namespacesById(List<Plugin> plugins) {

@@ -32,9 +32,16 @@ final class PluginActorProjections {
         if (principal == null) {
             return PluginVisibilityActor.anonymous();
         }
+        return actor(principal.userId(), roles, isSuperAdmin(principal));
+    }
+
+    static PluginVisibilityActor marketActor(String userId, Map<Long, NamespaceRole> roles) {
+        return userId == null ? PluginVisibilityActor.anonymous() : actor(userId, roles, false);
+    }
+
+    private static PluginVisibilityActor actor(String userId, Map<Long, NamespaceRole> roles, boolean superAdmin) {
         Map<Long, NamespaceRole> safeRoles = roles == null ? Map.of() : roles;
-        return PluginVisibilityActor.of(principal.userId(), memberNamespaceIds(safeRoles),
-                adminNamespaceIds(safeRoles), isSuperAdmin(principal));
+        return PluginVisibilityActor.of(userId, memberNamespaceIds(safeRoles), adminNamespaceIds(safeRoles), superAdmin);
     }
 
     /** 当前用户所在的空间 id 集合（含 OWNER / ADMIN）：治理侧报告与"空间成员可见"口径都用它。 */

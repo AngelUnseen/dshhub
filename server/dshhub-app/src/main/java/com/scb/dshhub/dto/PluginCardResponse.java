@@ -1,6 +1,8 @@
 package com.scb.dshhub.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
+import java.util.List;
 
 /**
  * 市场卡片的一张卡（{@code design §7.1} {@code GET /api/v1/plugins} 的 {@code items[]}）。
@@ -32,6 +34,7 @@ import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
  * @param namespaceIsPublic 所属空间是否公开（市场页只列公开空间）
  * @param statusKey 状态文案 i18n key（由可见性策略单点决定）
  * @param noticeKey 稳定说明句 i18n key；完全公开时为 {@code null}
+ * @param labels 显式请求 {@code include=labels} 时返回的标签
  */
 public record PluginCardResponse(String namespace,
                                  String slug,
@@ -45,5 +48,6 @@ public record PluginCardResponse(String namespace,
                                  String visibility,
                                  boolean namespaceIsPublic,
                                  String statusKey,
-                                 String noticeKey) {
+                                 String noticeKey,
+                                 @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels) {
 }

@@ -8,6 +8,8 @@ import com.scb.dshhub.dto.SkillLabelDto;
 import com.scb.dshhub.service.LabelLocalizationService;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -24,16 +26,32 @@ public class PluginLabelQueryRepository {
     }
 
     public List<SkillLabelDto> findByPluginId(Long pluginId) {
-        List<Long> ids = labels.findByPluginId(pluginId).stream().map(PluginLabel::getLabelId).toList();
+        return projectLabels(labels.findByPluginId(pluginId)).getOrDefault(pluginId, List.of());
+    }
+
+    public Map<Long, List<SkillLabelDto>> findByPluginIds(List<Long> pluginIds) {
+        return pluginIds.isEmpty() ? Map.of() : projectLabels(labels.findByPluginIdIn(pluginIds));
+    }
+
+    private Map<Long, List<SkillLabelDto>> projectLabels(List<PluginLabel> assignments) {
+        List<Long> ids = assignments.stream().map(PluginLabel::getLabelId).distinct().toList();
         if (ids.isEmpty()) {
-            return List.of();
+            return Map.of();
         }
         var translations = definitions.listTranslationsByLabelIds(ids);
-        return definitions.listByIds(ids).stream()
-                .sorted(Comparator.comparingInt(LabelDefinition::getSortOrder).thenComparing(LabelDefinition::getId))
-                .map(definition -> new SkillLabelDto(definition.getSlug(), definition.getType().name(),
-                        localization.resolveDisplayName(definition.getSlug(),
-                                translations.getOrDefault(definition.getId(), List.of()))))
-                .toList();
+        var definitionsById = definitions.listByIds(ids).stream()
+                .collect(Collectors.toMap(LabelDefinition::getId, definition -> definition));
+        return assignments.stream()
+                .filter(assignment -> definitionsById.containsKey(assignment.getLabelId()))
+                .collect(Collectors.groupingBy(PluginLabel::getPluginId, Collectors.collectingAndThen(
+                        Collectors.toList(),
+                        pluginAssignments -> pluginAssignments.stream()
+                                .map(assignment -> definitionsById.get(assignment.getLabelId()))
+                                .sorted(Comparator.comparingInt(LabelDefinition::getSortOrder)
+                                        .thenComparing(LabelDefinition::getId))
+                                .map(definition -> new SkillLabelDto(definition.getSlug(), definition.getType().name(),
+                                        localization.resolveDisplayName(definition.getSlug(),
+                                                translations.getOrDefault(definition.getId(), List.of()))))
+                                .toList())));
     }
 }

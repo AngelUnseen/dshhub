@@ -15,6 +15,7 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.dto.PluginCardResponse;
 import com.scb.dshhub.dto.PluginDashboardItemResponse;
 import com.scb.dshhub.dto.PluginDashboardPage;
@@ -58,7 +59,7 @@ class PluginPageQueryRepositoryTest {
         versions = mock(PluginVersionRepository.class);
         queryService = mock(PluginQueryService.class);
         repository = new PluginPageQueryRepository(mock(EntityManager.class), namespaces, versions,
-                new PluginNamespaceContexts(), queryService);
+                new PluginNamespaceContexts(), queryService, mock(PluginLabelQueryRepository.class));
         when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of());
     }
 
@@ -89,7 +90,8 @@ class PluginPageQueryRepositoryTest {
 
         PluginPage page = repository.buildMarketPage(
                 List.of(listed, namespaceOnly, inPrivateSpace), namespacesById,
-                null, PluginPageQueryRepository.MarketSort.NEWEST, 0, 24);
+                null, null, PluginPageQueryRepository.MarketSort.NEWEST, 0, 24, false,
+                PluginVisibilityActor.of("member", Set.of(10L, 11L), false));
 
         assertThat(page.total()).isEqualTo(1L);
         assertThat(page.items()).extracting(PluginCardResponse::packageName)
@@ -106,7 +108,7 @@ class PluginPageQueryRepositoryTest {
 
         PluginPage page = repository.buildMarketPage(List.of(listed),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
-                null, PluginPageQueryRepository.MarketSort.NEWEST, 0, 24);
+                null, null, PluginPageQueryRepository.MarketSort.NEWEST, 0, 24, false, PluginVisibilityActor.anonymous());
 
         PluginCardResponse card = page.items().get(0);
         assertThat(card.promptCopyCount()).isEqualTo(128L);
@@ -148,7 +150,7 @@ class PluginPageQueryRepositoryTest {
         PluginPage page = repository.buildMarketPage(
                 List.of(byPackage, bySummary, bySlug, unrelated),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
-                "  hello ", PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 24);
+                "  hello ", null, PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 24, false, PluginVisibilityActor.anonymous());
 
         assertThat(page.total()).isEqualTo(3L);
         assertThat(page.items()).extracting(PluginCardResponse::slug)
@@ -167,7 +169,7 @@ class PluginPageQueryRepositoryTest {
 
         PluginPage page = repository.buildMarketPage(List.of(low, high, mid),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
-                null, PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 24);
+                null, null, PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 24, false, PluginVisibilityActor.anonymous());
 
         assertThat(page.items()).extracting(PluginCardResponse::promptCopyCount)
                 .containsExactly(128L, 42L, 3L);
@@ -184,12 +186,12 @@ class PluginPageQueryRepositoryTest {
         }
         Map<Long, Namespace> namespacesById = Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE));
 
-        PluginPage first = repository.buildMarketPage(candidates, namespacesById, null,
-                PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 24);
-        PluginPage second = repository.buildMarketPage(candidates, namespacesById, null,
-                PluginPageQueryRepository.MarketSort.COPY_COUNT, 1, 24);
-        PluginPage clamped = repository.buildMarketPage(candidates, namespacesById, null,
-                PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 1_000);
+        PluginPage first = repository.buildMarketPage(candidates, namespacesById, null, null,
+                PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 24, false, PluginVisibilityActor.anonymous());
+        PluginPage second = repository.buildMarketPage(candidates, namespacesById, null, null,
+                PluginPageQueryRepository.MarketSort.COPY_COUNT, 1, 24, false, PluginVisibilityActor.anonymous());
+        PluginPage clamped = repository.buildMarketPage(candidates, namespacesById, null, null,
+                PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 1_000, false, PluginVisibilityActor.anonymous());
 
         assertThat(first.total()).isEqualTo(60L);
         assertThat(first.items()).hasSize(24);
@@ -206,7 +208,7 @@ class PluginPageQueryRepositoryTest {
         when(orphan.getNamespaceId()).thenReturn(99L);
 
         PluginPage page = repository.buildMarketPage(List.of(orphan), Map.of(),
-                null, PluginPageQueryRepository.MarketSort.NEWEST, 0, 24);
+                null, null, PluginPageQueryRepository.MarketSort.NEWEST, 0, 24, false, PluginVisibilityActor.anonymous());
 
         assertThat(page.items()).isEmpty();
         assertThat(page.total()).isZero();

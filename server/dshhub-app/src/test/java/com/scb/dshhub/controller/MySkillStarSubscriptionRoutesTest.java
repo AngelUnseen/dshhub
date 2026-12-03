@@ -61,6 +61,11 @@ class MySkillStarSubscriptionRoutesTest {
         byte[] document = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
         var paths = mapper.readTree(document).path("paths");
+        var skillSearchParameters = paths.path("/api/web/skills").path("get").path("parameters");
+        assertThat(skillSearchParameters.size()).isEqualTo(7);
+        for (String path : List.of("/api/v1/plugins", "/api/web/plugins")) {
+            assertThat(paths.path(path).path("get").path("parameters")).as(path).isEqualTo(skillSearchParameters);
+        }
         for (String prefix : List.of("/api/v1/me", "/api/web/me")) {
             for (String suffix : List.of("/skills", "/stars", "/subscriptions", "/plugins", "/namespaces/{slug}/plugins")) {
                 assertThat(paths.path(prefix + suffix).has("get")).as(prefix + suffix).isTrue();
