@@ -2,6 +2,7 @@ package com.scb.dshhub.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
@@ -40,8 +41,10 @@ import java.util.List;
  * @param statusKey 状态文案 i18n key（由可见性策略单点决定）
  * @param noticeKey 稳定说明句 i18n key；完全公开时为 {@code null}
  * @param labels 显式请求 {@code include=labels} 时返回的标签
+ * @param awaitingPublishVersion 个人列表中的待发布版本；无此类版本时省略
+ * @param publishError 待发布版本的脱敏错误码；无错误时省略
  */
-public record PluginSummaryResponse(@JsonIgnore Long id,
+public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     String namespace,
                                     String slug,
                                     String packageName,
@@ -58,11 +61,28 @@ public record PluginSummaryResponse(@JsonIgnore Long id,
                                     String statusKey,
                                     String noticeKey,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels,
-                                    @JsonInclude(JsonInclude.Include.NON_NULL) Management management) {
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) Management management,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) String awaitingPublishVersion,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) String publishError) {
+    public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, LocalizedText title,
+            LocalizedText description, String iconUrl, String author, String latestVersion, PluginStatus status,
+            PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
+            String statusKey, String noticeKey, List<SkillLabelDto> labels, Management management) {
+        this(id, namespace, slug, packageName, title, description, iconUrl, author, latestVersion, status,
+                publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
+                management, null, null);
+    }
+
+    public PluginSummaryResponse withPublication(String awaitingPublishVersion, String publishError) {
+        return new PluginSummaryResponse(id, namespace, slug, packageName, title, description, iconUrl, author,
+                latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
+                statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError);
+    }
+
     public PluginSummaryResponse withLabels(List<SkillLabelDto> labels) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, title, description, iconUrl, author,
                 latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, management);
+                statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError);
     }
 
     public record PublishedVersion(Long id, String version, PluginVersionStatus status, Long publishTimestamp) {}

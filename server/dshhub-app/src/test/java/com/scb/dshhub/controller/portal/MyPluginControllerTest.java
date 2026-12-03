@@ -1,8 +1,8 @@
 package com.scb.dshhub.controller.portal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,9 +10,12 @@ import static org.mockito.Mockito.when;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.PluginDashboardPage;
+import com.scb.dshhub.dto.PageResponse;
+import com.scb.dshhub.dto.PluginSummaryResponse;
+import com.scb.dshhub.exception.UnauthorizedException;
 import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.repository.PluginPageQueryRepository;
+import com.scb.dshhub.service.plugin.MyPluginAppService;
+import java.util.List;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -26,54 +29,45 @@ import org.springframework.context.support.StaticMessageSource;
  * 「我的插件」控制器纪律（{@code design §7.3}，{@code §16} S26 ④）。
  *
  * <p>控制器只做三件事：取调用方 id、给分页参数补默认值、塞进统一信封。
- * 这里钉住"默认值"与"匿名不炸"两条——默认值写错会让侧栏第一页只显示 10 条，
- * 而匿名分支写错会 500（该端点本该被安全链挡在 401）。
+ * 分页与认证方式对齐我的技能接口。
  */
 class MyPluginControllerTest {
 
-    private final PluginPageQueryRepository pageQueryRepository = mock(PluginPageQueryRepository.class);
+    private final MyPluginAppService myPluginAppService = mock(MyPluginAppService.class);
     private final MyPluginController controller =
-            new MyPluginController(pageQueryRepository, responseFactory());
+            new MyPluginController(myPluginAppService, responseFactory());
 
     private final PlatformPrincipal principal = new PlatformPrincipal("user-1", "user-1",
             "user-1@example.com", null, "github", Set.of("USER"));
 
     @Test
-    @DisplayName("缺省分页：page=0、size=20，且只查当前用户")
+    @DisplayName("缺省分页：page=0、size=10，且只查当前用户")
     void usesDocumentedPagingDefaults() {
-        PluginDashboardPage page = PluginDashboardPage.empty();
-        when(pageQueryRepository.loadOwnPage(eq("user-1"), isNull(), eq(0),
-                eq(PluginPageQueryRepository.DEFAULT_DASHBOARD_PAGE_SIZE))).thenReturn(page);
+        PageResponse<PluginSummaryResponse> page = new PageResponse<>(List.of(), 0, 0, 10);
+        when(myPluginAppService.listMyPlugins("user-1", 0, 10, null)).thenReturn(page);
 
-        ApiResponse<PluginDashboardPage> response =
-                controller.myPlugins(principal, null, null, null);
+        ApiResponse<PageResponse<PluginSummaryResponse>> response =
+                controller.listMyPlugins(0, 10, null, principal);
 
         assertThat(response.code()).isZero();
         assertThat(response.data()).isSameAs(page);
-        verify(pageQueryRepository).loadOwnPage("user-1", null, 0,
-                PluginPageQueryRepository.DEFAULT_DASHBOARD_PAGE_SIZE);
-        assertThat(PluginPageQueryRepository.DEFAULT_DASHBOARD_PAGE_SIZE).isEqualTo(20);
+        verify(myPluginAppService).listMyPlugins("user-1", 0, 10, null);
     }
 
     @Test
     @DisplayName("显式分页与关键词原样透传")
     void forwardsExplicitPagingAndKeyword() {
-        controller.myPlugins(principal, "hello", 2, 24);
+        controller.listMyPlugins(2, 24, "hello", principal);
 
-        verify(pageQueryRepository).loadOwnPage("user-1", "hello", 2, 24);
+        verify(myPluginAppService).listMyPlugins("user-1", 2, 24, "hello");
     }
 
     @Test
-    @DisplayName("没有调用方投影时不查库、不抛异常（安全链保证 401，这里只防 500）")
-    void toleratesMissingPrincipal() {
-        when(pageQueryRepository.loadOwnPage(isNull(), isNull(), eq(0), eq(20)))
-                .thenReturn(PluginDashboardPage.empty());
-
-        ApiResponse<PluginDashboardPage> response =
-                controller.myPlugins(null, null, null, null);
-
-        assertThat(response.data().items()).isEmpty();
-        verify(pageQueryRepository).loadOwnPage(null, null, 0, 20);
+    @DisplayName("没有调用方时拒绝访问")
+    void rejectsMissingPrincipal() {
+        assertThatThrownBy(() -> controller.listMyPlugins(0, 10, null, null))
+                .isInstanceOf(UnauthorizedException.class);
+        verifyNoInteractions(myPluginAppService);
     }
 
     private ApiResponseFactory responseFactory() {

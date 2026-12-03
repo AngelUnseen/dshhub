@@ -16,8 +16,7 @@ import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
 import com.scb.dshhub.dto.PluginSummaryResponse;
-import com.scb.dshhub.dto.PluginDashboardItemResponse;
-import com.scb.dshhub.dto.PluginDashboardPage;
+import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginPage;
 import com.scb.dshhub.dto.SkillLabelDto;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
@@ -54,7 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PluginPageQueryRepository {
 
     /** 「我的插件」默认页大小（{@code design §7.3}）。 */
-    public static final int DEFAULT_DASHBOARD_PAGE_SIZE = 20;
+    public static final int DEFAULT_DASHBOARD_PAGE_SIZE = 10;
 
     /** 「我的插件」：只按创建者取，未上架状态也要能看到（作者视角）。 */
     public static final String OWN_PLUGINS_JPQL =
@@ -130,9 +129,9 @@ public class PluginPageQueryRepository {
      * @return 条目页
      */
     @Transactional(readOnly = true)
-    public PluginDashboardPage loadOwnPage(String userId, String keyword, int page, int size) {
+    public PageResponse<PluginSummaryResponse> loadOwnPage(String userId, String keyword, int page, int size) {
         if (userId == null || userId.isBlank()) {
-            return PluginDashboardPage.empty();
+            return new PageResponse<>(List.of(), 0, Math.max(page, 0), clampSize(size, DEFAULT_DASHBOARD_PAGE_SIZE));
         }
         List<Plugin> owned = entityManager.createQuery(OWN_PLUGINS_JPQL, Plugin.class)
                 .setParameter("createdBy", userId)
@@ -205,7 +204,7 @@ public class PluginPageQueryRepository {
      * @param size 页大小
      * @return 条目页
      */
-    PluginDashboardPage buildOwnPage(List<Plugin> owned,
+    PageResponse<PluginSummaryResponse> buildOwnPage(List<Plugin> owned,
                                      Map<Long, Namespace> namespacesById,
                                      String keyword,
                                      int page,
@@ -219,36 +218,18 @@ public class PluginPageQueryRepository {
                 .comparing(Plugin::getUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(Plugin::getId, Comparator.reverseOrder()));
         List<Plugin> pageItems = slice(ordered, safePage, safeSize);
-        Map<Long, List<PluginVersion>> versionsByPlugin = loadListedVersions(pageItems);
         Map<Long, PluginVersion> awaitingByPlugin = loadAwaitingPublication(pageItems);
 
-        List<PluginDashboardItemResponse> items = new ArrayList<>(pageItems.size());
-        for (Plugin plugin : pageItems) {
-            Namespace namespace = namespacesById.get(plugin.getNamespaceId());
-            PluginNamespaceContext context = namespace == null ? null : namespaceContexts.contextOf(namespace);
-            // 事实口径（D3 登记，见方法注释）：匿名 actor 下 isAuthorOf 恒为假（它要求 actor id 非空），
-            // 因此非公开行的 canView 恒为假——但本方法刻意只借 evaluate() 取 statusKey / noticeKey、
-            // 不消费 canView，行是否出现由 created_by 查询决定，与该判定结果无关。
-            // 生命周期非 LISTED 时的文案口径待 T11 与产品确认；不要据此收窄或绕过可见性判定。
-            VisibilityDecision decision = context == null
-                    ? new VisibilityDecision(false, true, null, null)
-                    : PluginVisibilityPolicy.evaluate(plugin, context, PluginVisibilityActor.anonymous());
-            PluginVersion awaiting = awaitingByPlugin.get(plugin.getId());
-            items.add(new PluginDashboardItemResponse(
-                    namespace == null ? null : namespace.getSlug(),
-                    plugin.getSlug(),
-                    plugin.getPackageName(),
-                    plugin.getStatus().name(),
-                    plugin.getVisibility().name(),
-                    context != null && context.isPublic(),
-                    decision.statusKey(),
-                    decision.noticeKey(),
-                    latestVersion(versionsByPlugin.get(plugin.getId())),
-                    plugin.getPromptCopyCount(),
-                    awaiting == null ? null : awaiting.getVersion(),
-                    awaiting == null ? null : awaiting.getPublishError()));
-        }
-        return new PluginDashboardPage(items, filtered.size());
+        List<Plugin> completeItems = pageItems.stream()
+                .filter(plugin -> namespacesById.containsKey(plugin.getNamespaceId())).toList();
+        PluginPage summaries = projectSearchCards(completeItems, namespacesById, filtered.size(),
+                false, PluginVisibilityActor.anonymous(), null);
+        List<PluginSummaryResponse> items = summaries.items().stream().map(item -> {
+            PluginVersion awaiting = awaitingByPlugin.get(item.id());
+            return item.withPublication(awaiting == null ? null : awaiting.getVersion(),
+                    awaiting == null ? null : awaiting.getPublishError());
+        }).toList();
+        return new PageResponse<>(items, filtered.size(), safePage, safeSize);
     }
 
     private Map<Long, Namespace> namespacesById(List<Plugin> plugins) {
@@ -293,14 +274,6 @@ public class PluginPageQueryRepository {
             result.putIfAbsent(version.getPluginId(), version);
         }
         return result;
-    }
-
-    /** 最新 {@code LISTED} 版本号；无版本时 {@code null}（卡片不显示一个假的 "0.0.0"）。 */
-    private String latestVersion(List<PluginVersion> listedVersions) {
-        if (listedVersions == null || listedVersions.isEmpty()) {
-            return null;
-        }
-        return listedVersions.get(0).getVersion();
     }
 
     private static LocalizedText titleOf(Plugin plugin) {

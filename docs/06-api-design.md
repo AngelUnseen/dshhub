@@ -262,6 +262,11 @@ Public API 的可见性规则：
 | GET | `/api/v1/me/subscriptions`、`/api/web/me/subscriptions` | 我的订阅列表 |
 | GET | `/api/v1/me/plugins`、`/api/web/me/plugins` | 我提交的插件列表 |
 
+“我的插件”要求登录，按可信身份查询本人提交的插件，包含未上架状态。
+查询参数为 `page`（默认 0）、`size`（默认 10，上限 48）和 `q`。
+响应为 `PageResponse<PluginSummaryResponse>`，包含 `items`、`total`、`page`、`size`。
+个人摘要按需附带 `awaitingPublishVersion` 和 `publishError`，用于显示待发布版本和重试失败原因。
+
 空间管理页使用 `GET /api/web/plugins?namespace={slug}` 搜索。对应的版本化路径为 `GET /api/v1/plugins`。对该空间的成员，服务端按插件可见性筛选，并在结果项的 `management` 字段返回生命周期、索引状态与管理能力。其他调用方只获得公开市场结果。搜索支持关键词、标签和分页，`include` 仅支持 `labels`。
 
 收藏与评分同样支持 `/api/web` 路由。上述 `GET` / `PUT star`、`GET` / `PUT rating`

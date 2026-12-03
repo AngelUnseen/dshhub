@@ -17,8 +17,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.dto.PluginSummaryResponse;
-import com.scb.dshhub.dto.PluginDashboardItemResponse;
-import com.scb.dshhub.dto.PluginDashboardPage;
+import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginPage;
 import com.scb.dshhub.search.SearchQuery;
 import com.scb.dshhub.search.SearchVisibilityScope;
@@ -241,18 +240,29 @@ class PluginPageQueryRepositoryTest {
         when(pending.getNamespaceId()).thenReturn(10L);
         when(pending.getCreatedBy()).thenReturn("user-1");
 
-        PluginDashboardPage page = repository.buildOwnPage(List.of(pending),
+        PluginVersion awaiting = mock(PluginVersion.class);
+        when(awaiting.getPluginId()).thenReturn(1L);
+        when(awaiting.getVersion()).thenReturn("2.0.0");
+        when(awaiting.getPublishError()).thenReturn("publish.failed");
+        when(versions.findAwaitingPublicationByPluginIdIn(anyList())).thenReturn(List.of(awaiting));
+        PageResponse<PluginSummaryResponse> page = repository.buildOwnPage(List.of(pending),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)), null, 0, 20);
 
-        PluginDashboardItemResponse item = page.items().get(0);
-        assertThat(item.status()).isEqualTo("PENDING");
+        PluginSummaryResponse item = page.items().get(0);
+        assertThat(item.status()).isEqualTo(PluginStatus.PENDING);
+        assertThat(item.awaitingPublishVersion()).isEqualTo("2.0.0");
+        assertThat(item.publishError()).isEqualTo("publish.failed");
+        assertThat(item.withLabels(List.of()).awaitingPublishVersion()).isEqualTo("2.0.0");
         assertThat(item.promptCopyCount()).isEqualTo(7L);
+        assertThat(page.page()).isZero();
+        assertThat(page.size()).isEqualTo(20);
         Set<String> keys = keysOf(item);
         // T13 新增的发布等待面：作者凭 awaitingPublishVersion/publishError 看到
         // 「已通过审核，等待发布」与脱敏原因（design §4.6 附表）；其余口径不变。
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "status",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "latestVersion",
-                "promptCopyCount", "awaitingPublishVersion", "publishError");
+                "promptCopyCount", "title", "description", "iconUrl", "author", "publishedVersion",
+                "awaitingPublishVersion", "publishError");
         assertThat(keys).doesNotContain("viewCount", "verdict", "latestScanVerdict", "capabilities",
                 "redLineCodes", "summary");
     }
@@ -260,7 +270,7 @@ class PluginPageQueryRepositoryTest {
     @Test
     @DisplayName("「我的插件」：无用户时不查库，直接空页")
     void dashboardReturnsEmptyPageForAnonymousCaller() {
-        PluginDashboardPage page = repository.loadOwnPage(null, null, 0, 20);
+        PageResponse<PluginSummaryResponse> page = repository.loadOwnPage(null, null, 0, 20);
 
         assertThat(page.items()).isEmpty();
         assertThat(page.total()).isZero();
@@ -277,10 +287,10 @@ class PluginPageQueryRepositoryTest {
             when(plugin.getNamespaceId()).thenReturn(10L);
         }
 
-        PluginDashboardPage page = repository.buildOwnPage(List.of(older, newer),
+        PageResponse<PluginSummaryResponse> page = repository.buildOwnPage(List.of(older, newer),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)), null, 0, 20);
 
-        assertThat(page.items()).extracting(PluginDashboardItemResponse::slug)
+        assertThat(page.items()).extracting(PluginSummaryResponse::slug)
                 .containsExactly("plugin-2", "plugin-1");
     }
 

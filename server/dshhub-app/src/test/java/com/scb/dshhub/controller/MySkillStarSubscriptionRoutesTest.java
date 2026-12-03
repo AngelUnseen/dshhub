@@ -8,6 +8,9 @@ import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.SkillLifecycleVersionResponse;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.service.MySkillAppService;
+import com.scb.dshhub.service.plugin.MyPluginAppService;
+import com.scb.dshhub.dto.PluginSummaryResponse;
+import static org.mockito.Mockito.verify;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -56,6 +59,9 @@ class MySkillStarSubscriptionRoutesTest {
 
     @MockBean
     private MySkillAppService mySkillAppService;
+
+    @MockBean
+    private MyPluginAppService myPluginAppService;
 
     @Test
     void openApiDocumentsPersonalRoutesUnderBothPrefixes() throws Exception {
@@ -197,5 +203,21 @@ class MySkillStarSubscriptionRoutesTest {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.items").isEmpty())
                 .andExpect(jsonPath("$.data.size").value(12));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1/me/plugins", "/api/web/me/plugins"})
+    void listMyPluginsUsesSharedSummaryAndDefaultPagination(String path) throws Exception {
+        given(myPluginAppService.listMyPlugins("owner", 0, 10, null))
+                .willReturn(new PageResponse<PluginSummaryResponse>(List.of(), 0, 0, 10));
+        var principal = new PlatformPrincipal("owner", "Owner", "owner@example.com", null, "session", Set.of("USER"));
+        var auth = new UsernamePasswordAuthenticationToken(principal, null,
+                List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        mockMvc.perform(get(path).with(authentication(auth)).param("userId", "someone-else"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isArray())
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(10));
+        verify(myPluginAppService).listMyPlugins("owner", 0, 10, null);
     }
 }

@@ -6594,7 +6594,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["myPlugins"];
+        get: operations["listMyPlugins"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6610,7 +6610,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["myPlugins_1"];
+        get: operations["listMyPlugins_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10795,6 +10795,8 @@ export interface components {
             noticeKey?: string;
             labels?: components["schemas"]["SkillLabelDto"][];
             management?: components["schemas"]["Management"];
+            awaitingPublishVersion?: string;
+            publishError?: string;
         };
         PublishedVersion: {
             /** Format: int64 */
@@ -11133,11 +11135,11 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
-        ApiResponsePluginDashboardPage: {
+        ApiResponsePageResponsePluginSummaryResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["PluginDashboardPage"];
+            data?: components["schemas"]["PageResponsePluginSummaryResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
@@ -11159,10 +11161,14 @@ export interface components {
             awaitingPublishVersion?: string;
             publishError?: string;
         };
-        PluginDashboardPage: {
-            items?: components["schemas"]["PluginDashboardItemResponse"][];
+        PageResponsePluginSummaryResponse: {
+            items?: components["schemas"]["PluginSummaryResponse"][];
             /** Format: int64 */
             total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
         };
         ApiResponseListAuthProviderResponse: {
             /** Format: int32 */
@@ -23167,12 +23173,12 @@ export interface operations {
             };
         };
     };
-    myPlugins: {
+    listMyPlugins: {
         parameters: {
             query?: {
-                q?: string;
                 page?: number;
                 size?: number;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -23186,17 +23192,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginDashboardPage"];
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginSummaryResponse"];
                 };
             };
         };
     };
-    myPlugins_1: {
+    listMyPlugins_1: {
         parameters: {
             query?: {
-                q?: string;
                 page?: number;
                 size?: number;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -23210,7 +23216,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginDashboardPage"];
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginSummaryResponse"];
                 };
             };
         };

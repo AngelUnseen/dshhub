@@ -15,13 +15,8 @@ import { fetchJson, getCsrfHeaders } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { describeSubmissionError, type PluginSubmissionErrorDescriptor } from './plugin-submission-service'
 
-/** 「我的插件」一行的发布态字段（后端 `PluginDashboardItemResponse` 新增的两列）。 */
-export type PluginDashboardItemWithPublish = components['schemas']['PluginDashboardItemResponse'] & {
-  /** 停在"待上架"的最新上传型来源版本号；无则该插件不在等待发布。 */
-  awaitingPublishVersion?: string | null
-  /** 该版本的脱敏失败原因（稳定错误码）；null 表示排队中或无待上架版本。 */
-  publishError?: string | null
-}
+/** Personal plugin lists use the shared summary, including publication retry fields. */
+export type PluginDashboardItemWithPublish = components['schemas']['PluginSummaryResponse']
 
 /**
  * 发起一次手动重试发布。调用方负责权限语义（服务端裁决：作者 / 空间管理员 /

@@ -145,6 +145,14 @@ class PluginMarketLabelFilterTest {
             assertThat(alternatePage.items()).extracting(PluginSummaryResponse::slug)
                     .containsExactly("matching", "first");
             assertThat(alternatePage.total()).isEqualTo(2);
+            var workspace = new PluginPageQueryRepository(session, namespaces, versions,
+                    new PluginNamespaceContexts(), query, labels, mock(NamespacePluginQueryRepository.class));
+            var personalPage = workspace.loadOwnPage("owner", null, 1, 1);
+            assertThat(personalPage.items()).hasSize(1);
+            assertThat(personalPage.total()).isEqualTo(3);
+            assertThat(personalPage.page()).isEqualTo(1);
+            assertThat(personalPage.size()).isEqualTo(1);
+            assertThat(workspace.loadOwnPage("someone-else", null, 0, 10).items()).isEmpty();
         }
     }
 
