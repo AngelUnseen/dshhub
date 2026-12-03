@@ -50,7 +50,7 @@ export const pluginKeys = {
 | 挂 / 摘标签 | **乐观更新**（先改本地 cache，失败回滚并 toast） | 幂等、单条关联、无审计强约束以外的副作用 |
 | 下架 / 恢复 | 不做乐观更新；`isPending` 期间禁用按钮，成功后 `invalidate(mine/namespace/detail)` + 提示"索引将在 1 分钟内更新" | 有审计 + 索引异步重建，乐观会撒谎 |
 | 提交插件 | 不做乐观更新；拿到 `submissionId` 后跳进度视图 | 结果由状态机决定 |
-| 复制提示词 | 本地成功态 2s + 上报 `copy_prompt`（失败静默） | 埋点失败不能阻断复制 |
+| 复制提示词 | 本地成功态 2s | 埋点失败不能阻断复制 |
 
 全局规则（`AGENTS.md`）：服务端状态一律 TanStack Query，禁止 `useEffect` 拉取；错误 `console.error`，不打印凭据；复用 `Button`/`Card`/`Badge`/`cn()`。
 

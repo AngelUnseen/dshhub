@@ -24,7 +24,7 @@
 | `DSHHUB_PLUGIN_GIT_HOST_KEY_PINS` | 空 | 直接给指纹（host key pin，方案 B）：`git.corp:2222=ssh-ed25519 AAAA...`。与 `KNOWN_HOSTS` **二选一**；两者都空 → 启动失败（不提供跳过校验的开关） |
 | `DSHHUB_PLUGIN_MARKET_ENABLED` | `true` | `/dsh/*` 与市场页总开关；默认开启，仅用于故障时一键止血 |
 | `DSHHUB_PLUGIN_PUBLISH_ENABLED` | `true` | 提交入口总开关；默认开启。zip/folder 是否可用由启动自检自动裁决，不靠人工拨开关；**扫描闸门与代发必须同批上线**。关闭时入口**置灰 + 说明**（`reasonCode=publishDisabled`），不隐藏 |
-| `DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED` | `false` | **团队空间**提交能力。默认 `false`：P0 只开放个人空间，团队空间入口置灰并说明"审核将在治理阶段开放"（`PRD §12` P0 行原文）。P1 审核 + 撤包同批就绪后翻 `true` 即开放，**前端零改动**（能力值经 `GET /api/v1/plugins/submit-capabilities` 下发，§7.2）。个人空间不受此开关影响 |
+| `DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED` | `false` | **团队空间**提交能力。默认 `false`：P0 只开放个人空间，团队空间入口置灰并说明"审核将在治理阶段开放"（`PRD §12` P0 行原文）。前端根据 `GET /api/v1/plugins/submit-capabilities` 返回的能力值显示入口（§7.2）。个人空间不受此开关影响 |
 | `DSHHUB_PLUGIN_SUBMISSION_WORKER_ENABLED` | `true` | worker 开关（多副本可只在一处关，但通常全开） |
 | `DSHHUB_PLUGIN_SUBMISSION_INTERVAL_MS` | `5000` | 与 `ScanTaskOutboxDispatcher` 的 `dispatch-interval-ms` 一致 |
 | `DSHHUB_PLUGIN_SUBMISSION_BATCH_SIZE` | `20` | 单轮条数 |
@@ -53,7 +53,6 @@
 | `DSHHUB_PLUGIN_SOURCE_PROBE_CONCURRENCY` | `8` | 探测有界并发；单构建内每个 `name@version` 只探一次（记忆化，不跨构建缓存） |
 | `DSHHUB_PLUGIN_SCAN_TIMEOUT` | `PT120S` | 单次扫描预算（scanner 侧同值） |
 | `DSHHUB_PLUGIN_SCAN_QUEUE_TIMEOUT` | `PT30S` | scanner 排队上限，超时 503 |
-| `DSHHUB_PLUGIN_STATS_DEDUP_SECRET` | 随机生成 | `dedup_key` 的 HMAC 密钥；缺失时统计去重降级为"仅日期 + 插件"，并在健康检查里报 WARN |
 | `DSHHUB_SECURITY_SCANNER_URL` | 既有 | 复用同一 scanner 地址 |
 
 `DSHHUB_PUBLIC_BASE_URL` 与 `DSHHUB_WEB_BASE_PATH` 沿用既有含义：前者是绝对 URL 前缀（含 scheme/host/可选前缀），后者是 SPA 的 base path。`PluginPublicUrlBuilder` 规则：

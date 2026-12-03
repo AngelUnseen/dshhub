@@ -10,7 +10,6 @@
 | `plugin_scan_report.report` | 原始 JSON 序列化后 > 1 MiB 时只存稳定字段（`name/version/spec/capabilities/redLineCodes/errors`）+ `summary`，并置 `report_truncated = true`；展示与闸门只用稳定字段 |
 | `plugin_scan_report` | 永久保留（含红线与失败行）：用于审计和追溯拦截原因；`plugin_version.scan_report_id` 指向最新一条 |
 | `plugin_submission` | **不删行**，只清大字段：终态 180 天后把 `source_payload` 置 `'{}'`、`error_detail` 置 NULL、`staged_tarball_key` 置 NULL，保留 `package_name/version/status/created_at/submitted_by` 作为追溯索引。原因：`plugin_scan_report` 以 `ON DELETE CASCADE` 挂在提交上，而版本又通过 `scan_report_id` 指向报告，删提交会连带删报告并被版本外键挡住（RESTRICT），清理任务必然失败 |
-| `plugin_stat_event` | 保留 90 天（只用于去重与短期回算），长期看 `plugin_stat_daily` |
 | `tarball` | 永久保留（追溯用）。key 内含 `sha512` 前缀，内容寻址，天然幂等。**审核拒绝后也不删本站留存的暂存包**（按 90 天清理策略处理）：本站留的是"当时审的是什么"的证据，删除会让事后追溯断链 |
 | `dsh/index/v{gen}.json` | 保留最近 10 个 `gen`，更早的由清理任务删除；永不删除 `current_key` 指向的对象 |
 

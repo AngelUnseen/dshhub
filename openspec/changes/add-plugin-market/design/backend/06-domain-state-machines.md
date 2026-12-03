@@ -131,7 +131,6 @@ stateDiagram-v2
     PUBLISHING --> LISTED: 代发成功
     PUBLISHING --> PUBLISH_FAILED: 重试耗尽 / 不可重试
     PUBLISH_FAILED --> PUBLISHING: 重试发布（作者或管理员）
-    RECEIVED --> CANCELED: 作者撤回
     LISTED --> [*]
     SCAN_FAILED --> [*]
     REVIEW_REJECTED --> [*]
@@ -153,7 +152,7 @@ stateDiagram-v2
 | `REVIEW_REJECTED` | 审核拒绝（制品从未进入私服） | 「未通过」+ 理由 | 是 |
 | `PUBLISH_FAILED` | 发布失败（**仅 zip/folder**，重试耗尽/不可重试） | 「发布失败」+ 脱敏原因 + 「重试发布」 | 是（可经重试回到 `PUBLISHING`，不重走扫描与审核） |
 | `VALIDATION_FAILED` | 异步复核不通过 | 「包信息与声明不一致」 | 是 |
-| `CANCELED` | 作者撤回 / 红线超期归档 | — | 是 |
+| `CANCELED` | 红线超期归档或被重新提交取代 | — | 是 |
 
 > **这张表的「前端展示」列就是用户可见文案的唯一来源**（`plugin.submit.progress.stage.*` 与 `plugin.versionStatus.*` 的取值都从这里抄），实现时不得另造词。五条硬约束：
 > 1. **成功终态只有四个文案，且必须按 `PRD §8.4` 四行判定表取**：公开空间 + `PUBLIC` →「已上架」（唯一进公共索引的一档）；公开空间 + `NAMESPACE_ONLY` →「仅命名空间」；任一空间 + `PRIVATE` →「私有」；私有空间 + `PUBLIC`/`NAMESPACE_ONLY` →「已通过（仅空间内可见）」。`LISTED` 的语义是"市场可见"，非 `PUBLIC` 或私有空间没有市场面，所以都不叫"已上架"。**不得只按"空间是否公开"猜**——`NAMESPACE_ONLY` / `PRIVATE` 在公开空间下同样是"上架但不进索引"，在公开空间里显示「已上架」是 §16 S24 点名的反例。不要在页面上另造状态名（技能侧的"发布技能"按钮文案属另一域，不受此约束）。
@@ -181,7 +180,7 @@ stateDiagram-v2
 | `PUBLISH_FAILED` → `PUBLISHING` | 作者或管理员点「重试发布」 | 版本 ∈ {`APPROVED`, `SCAN_PASSED`}，父插件未上架；幂等 | `attempt_count` 清零、`next_attempt_at=now`；**不重走扫描与审核** | `PLUGIN_VERSION_PUBLISH_RETRIED` |
 | → `VALIDATION_FAILED` | 复核不一致 | — | 写 `error_code` | `PLUGIN_SUBMISSION_INVALID` |
 | 可重试回退 | 5xx/超时/503 | `attempt_count < maxAttempts` | `attempt_count++`、退避 | `PLUGIN_SUBMISSION_RETRY`（warning 级） |
-| → `CANCELED` | 作者撤回 / 红线超期 | 非终态 | 释放 lease；红线场景保留报告 | `PLUGIN_SUBMISSION_CANCELED` |
+| → `CANCELED` | 重新提交取代或红线超期 | 非终态 | 释放 lease；红线场景保留报告 | `PLUGIN_SUBMISSION_CANCELED` |
 
 补充规则：
 - **重试计数只有一处**：退避与 `maxAttempts` 由提交的 `attempt_count` 维护；版本侧 `PUBLISHING` 只是镜像状态，不独立计数（`plugin_version.publish_attempt` 仅用于排障与"该版本被代发过几次"的追溯）。**代发是唯一的重试链**——撤包链路已随链路反转删除（§13 #16）。

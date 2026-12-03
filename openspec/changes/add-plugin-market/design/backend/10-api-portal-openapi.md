@@ -14,7 +14,7 @@ paths:
         提交入口可用性的**唯一判定来源**（`PRD §6.1` 通用规则：入口是否可用由"该空间当前是否开放提交能力"决定，
         不可用时置灰并说明原因，不隐藏入口）。三处入口（`/plugins` 页头、`/dashboard/plugins` 页头、
         命名空间插件 tab 页头）与提交页的空间选择器全部读这一个接口，**前端不得按分期常量硬编码**
-        （不写 `if (space.kind === 'TEAM' && phase === 'P0')`），否则 P1 开放团队空间要改一遍前端。
+        （不写 `if (space.kind === 'TEAM' && phase === 'P0')`）。
       responses:
         '200':
           content:
@@ -609,7 +609,7 @@ paths:
 |---|---|
 | 全局 | `DSHHUB_PLUGIN_PUBLISH_ENABLED=false` → 所有空间 `available=false`、`reasonCode=publishDisabled`（运维止血） |
 | 空间 | 空间侧 `pluginSubmitEnabled`（`GET /namespaces/{slug}` 既有响应加只读字段，本设计新增）；个人空间恒 `true` |
-| 团队空间 | `pluginSubmitEnabled` 由 `DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED`（默认 `false`）决定，**P1 审核 + 代发重试同批就绪后打开这一个开关即开放，前端零改动**；为 `false` 时 `reasonCode=reviewNotReady` |
+| 团队空间 | `pluginSubmitEnabled` 由 `DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED`（默认 `false`）决定；为 `false` 时 `reasonCode=reviewNotReady` |
 | 第三方来源 | zip/folder 在私服匿名只读自检未通过时 `available` 仍为 `true`（提交入口可用），差异在提交页的**来源级**灰态（§9.1），不混进这个开关 |
 
 失败语义分开：`available=false` 是"能力未开放"（置灰 + 原因，**不是 404、不是 403**）；用户绕过前端直接 `POST /submissions` 时后端仍须 403 `plugin.error.uploadSourceDisabled`，并对团队空间返回同一 `reasonCode`。

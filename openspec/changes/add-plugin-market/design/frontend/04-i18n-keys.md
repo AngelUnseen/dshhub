@@ -26,7 +26,7 @@ plugin.market.loadMore
 plugin.market.empty.clearFilters
 plugin.market.error.retry
 
-plugin.card.copyCount                   → 复制提示词次数（卡片与详情页**同源同文案**，标注"按来源去重，仅供参考"；PRD §10/§11 验收 22 v2.19 ①。**不得新增浏览数字段/键**——浏览只落库、不进任何界面）
+plugin.card.copyCount                   → 复制提示词次数（与详情页同源，计数仅供参考。PRD §10）
 plugin.market.onlyFavorites             → 仅看收藏（v2.20 ④ 按原型 S03 补入的筛选开关；默认关闭）
 plugin.market.sort.copyCount            → 复制最多（v2.20 ④ 按原型 S03 补入的排序项；默认排序仍为发布时间倒序）
 （**v2.20 ② 起用户侧市场卡片不渲染任何裁决徽标**：`plugin.card.verdict.*` 三个键**不删**，但仅供提交者 / 治理侧的「我的插件」列表与审核页使用，公开市场卡片与详情页不再挂载）

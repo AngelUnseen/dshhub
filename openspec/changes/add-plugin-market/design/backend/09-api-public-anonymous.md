@@ -81,25 +81,6 @@ paths:
                       lastBuiltAt: { type: string, format: date-time }
                       pluginCount: { type: integer }
 
-  /api/v1/plugins/{namespace}/{slug}/stats:
-    post:
-      security: []
-      description: 上报 view / copy_prompt；按 pluginId + event + IP HMAC + UTC 日期去重
-      parameters: [{ $ref: '#/components/parameters/Namespace' }, { $ref: '#/components/parameters/Slug' }]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [event]
-              properties:
-                event: { type: string, enum: [view, copy_prompt] }
-                version: { type: string, description: 可选，copy_prompt 时记录版本 }
-      responses:
-        '202': { description: 已受理（去重后是否计入不回传，避免探测） }
-        '429': { $ref: '#/components/responses/RateLimited' }
-
   /dsh/index.json:
     get:
       security: []

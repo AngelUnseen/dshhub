@@ -20,8 +20,7 @@
 - **闸门顺序（用户第二次裁决，覆盖 v2.2）**：扫描 → **审核（仅团队空间）** → **代发** → 上架。审核人批的是**尚未推送的暂存包**，通过后才代发、代发成功才 `LISTED`；**审核拒绝即终态，没有任何撤包动作**（制品从未推送，私服上本来就没有该版本）。因此 v2.2 那一整套撤包链路（`revoke_state` 五列 + 约束 + 伪 worker + `NpmRegistryPort.unpublish` + 人工清理出口 + 残留清单）**全部删除**；`PUBLISHED` 状态一并删除。新链路的唯一代价换成「审核通过后代发可能长期失败」，用 `APPROVED` 可重试 + 「重试发布」端点 + 告警兜底，见 `design/README.md` §4.6 附表与 §14.1 A11。审核页改展示暂存包 `sha512` / 扫描指纹 / 报告时间，并写明「通过后才会推送到内部源」。
 - **审核页包内文件只读浏览**（v2.14 新增）：新增三个只读端点——`GET /api/v1/plugins/submissions/{id}/files`（清单：`path/size/binary/sensitive` + 包级 sha512，不含内容）、`.../files/content?path=`（单文件）、`.../files/download?path=`（字节下载），以及前端 `PluginFileBrowser`（**复用** `features/skill` 的 `file-tree` / `CodeRenderer` / `file-type-utils`，插件侧只做数据接入与布局，绝不重写可预览判定/二进制魔数/高亮）。数据源**只有** `plugin_submission.staged_tarball_key` 指向的暂存 tarball（审核发生在代发之前，私服里没有这个包；已按保留策略清理时返回 410，**绝不回退**去私服或上游 npm 拉同名同版本）。整组端点按「未审核内容永不进入浏览器执行上下文」设计：文本只以 `text/plain; charset=utf-8` + `X-Content-Type-Options: nosniff` + `Content-Security-Policy: default-src 'none'; sandbox` + `Cache-Control: no-store` 返回；二进制只回元信息（类型/大小/魔数），下载强制 `application/octet-stream` + `Content-Disposition: attachment`；前端只用文本节点渲染（禁 `innerHTML` / `dangerouslySetInnerHTML` / `iframe` / `object` / `embed`）。路径穿越三层防护（物化阶段拒绝 `..`/绝对路径/盘符/NUL/反斜杠/符号链接 → 请求层白名单**逐字节比对** → 读取层复核，`%2e%2e%2f` 双重编码与大小写绕过均有口径）；六项资源上限（文件数 2000 / 整包解压 200 MiB / 单文件 8 MiB / 文本预览 512 KiB / 压缩比 10:1 / 请求预算 5s+10s），**超限拒绝整次浏览而不是截断**；清单/单文件/下载三个动作各写审计（不记录内容），**审计写失败即不返回内容**。见 `design/README.md` §4.7、§6.4、§7.2、§7.6、§10.2、§14.1 A17/A18、§16 的 S1–S13。
 - **治理**：提交进现有审核队列（新增 `PLUGIN_VERSION` 主题类型）、下架/恢复、撤下单版本/恢复版本、软删插件、释放包名、黑名单、挂 / 摘标签、我的插件（含在途提交）、命名空间维度插件 tab。**审核决定的权限按 `subjectType` 分流**：`PLUGIN_VERSION` 只允许该空间空间管理员（平台管理员 403，与包内文件浏览同一行矩阵依据）；`SKILL_METADATA` 等既有类型行为不变。另加**允许自审但留痕**（用户裁决）：`submitted_by == actor` 时 approve / reject 正常执行、不拦截，审计 `PLUGIN_REVIEW_APPROVED` / `PLUGIN_VERSION_REJECTED` 各带必填字段 `selfReview: true|false`；审核页在裁决按钮旁显示中性提示「你是本次提交的作者」（渲染条件来自服务端下发的 `isAuthor`）。队列项另下发 `canReview` / `canReviewReasonCode` / `canViewStagedFiles` 供前端置灰与提示（前端不推断角色）。
-- **统计**：`plugin_stat_event` / `plugin_stat_daily` 与卡片上的「复制提示词次数」。
-- **提交入口能力开关**：新增 `GET /api/v1/plugins/submit-capabilities`（能力由服务端下发，前端不硬编码分期）。**P0 仅开放个人空间提交**，团队空间三处入口（市场页头、我的插件页头、空间插件 tab）**置灰并说明「审核将在治理阶段开放」，不隐藏**（`PRD §6.1` 通用规则；文案逐字对齐 `PRD §12` P0 行，v2.8 链路反转后已无「撤包」概念）；P1 审核就绪后翻 `DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED=true` 即开放，前端零改动。
+- **提交入口能力开关**：新增 `GET /api/v1/plugins/submit-capabilities`（能力由服务端下发，前端不硬编码分期）。**P0 仅开放个人空间提交**，团队空间三处入口（市场页头、我的插件页头、空间插件 tab）**置灰并说明「审核将在治理阶段开放」，不隐藏**（`PRD §6.1` 通用规则；文案逐字对齐 `PRD §12` P0 行，v2.8 链路反转后已无「撤包」概念）。
 
 ### BREAKING
 
@@ -29,7 +28,7 @@
 - **部署契约**：`web/nginx.conf.template` 必须新增 `location ^~ /dsh/`。未更新的旧 nginx 配置下 `/dsh/*` 会被 SPA 的 `index.html` fallback 吞掉，索引源对外表现为"返回 HTML 的 200"，DSH 侧静默拒绝。这是**升级时必须同步变更的部署文件**。
 - **scanner 镜像**：新增 Node 22 运行时与 `dsh-trust-check` 精确锁定版本，镜像体积与启动时延变化，必须在发布说明中给出前后数字。新增接口 `POST /scan-plugin-upload`；既有 `/scan`、`/scan-upload` 语义不变。
 - **提交接口的时序契约**：`POST /api/v1/plugins/submissions` 只做同步校验并返回 `202 + submissionId`，**不在请求内完成扫描与代发**（替代 PRD §7.2 的同步闸门与 §10.3 的同步 202/422 语义）。该接口本期首次出现，不破坏既有消费者，但需要前端按轮询模型实现。
-- **统计口径**：不提供站内 tarball 下载接口，`plugin_stat_event` 只保留 `view` / `copy_prompt`；PRD §12 的 `download` 事件与「仅收录」概念一并删除。
+- **分发口径**：不提供站内 tarball 下载接口。
 
 ### 保留
 
@@ -40,7 +39,7 @@
 
 ## Impact
 
-- **数据库**：1 个迁移文件（`V10001__plugin_market.sql`），8 张业务所需新表（`plugin`、`plugin_label`、`plugin_version`、`plugin_submission`、`plugin_scan_report`、`plugin_stat_event`、`plugin_stat_daily`、`plugin_index_state`）+ 28 个索引（含 3 个部分唯一索引：包名、命名空间+slug、在途提交）+ `review_task` 1 个部分唯一索引。无存量数据迁移，无破坏性 DDL，无既有表列变更。
+- **数据库**：1 个迁移文件（`V10001__plugin_market.sql`），6 张业务所需新表（`plugin`、`plugin_label`、`plugin_version`、`plugin_submission`、`plugin_scan_report`、`plugin_index_state`）+ 28 个索引（含 3 个部分唯一索引：包名、命名空间+slug、在途提交）+ `review_task` 1 个部分唯一索引。无存量数据迁移，无破坏性 DDL，无既有表列变更。
 - **后端**：`dshhub-domain/domain/plugin`、`dshhub-app/{controller,service,repository,task}`、`dshhub-infra/plugin` 三处新增包；`ReviewSubjectType` 加一个枚举值；`ReviewService` 入口对 `PLUGIN_VERSION` 显式拒绝（防止落进技能发布分支）；`JpaGovernanceQueryRepository`、`ReviewPortalAppService` 各加一处类型映射分支。新增两个三方依赖：`commons-compress`（tar.gz 读写）、`org.eclipse.jgit`（Git 解析，镜像内无 `git` 二进制）。
 - **前端**：4 条新路由 + 5 个新页面 + `features/plugin/` 与 `features/plugin/scan/` 两个新目录（审核页另加 `features/plugin/review-fields.tsx` 与 `review-files.tsx`——后者是**薄层**，复用 `features/skill/` 的文件树、代码渲染与类型判定，**不改审核页路由**）；导航、市场页头、控制台侧栏与概览卡、命名空间 tab 局部改写；`zh/en/ko/ru` 四语言新增键；`api/generated` 经 `make generate-api` 重生成（不手改）。
 - **scanner**：`dshhub_scanner_app.py` 新增一个路由（独立解包 + spawn 子进程，不复用上游 router）；`scanner/Dockerfile` 加 Node 22 + 锁定版本 CLI；新增并发、超时、临时目录、脱敏约束。

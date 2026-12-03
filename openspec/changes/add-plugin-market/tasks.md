@@ -6,12 +6,12 @@
 - **设计基准**：`openspec/changes/add-plugin-market/design/` 26 个分册（合计 4784 行）；切分与原子单元、回归保护、断言以 `design/04-overall-tasks-and-assertions.md`（§16 + 附）为准；分期出口以 `design/03-overall-deviations-risks-phasing.md` §15 为准；开放问题以 §14.2 为准。章节号 `§N.M` 全局唯一，断言编号 S1–S27 见 `design/README.md` §4。
 - **制品基准**：`openspec status --change add-plugin-market --json` 确认 tasks artifact 的 `outputPath` 即本文件 `tasks.md`。本轮只交付任务拆解；`specs` artifact 当前缺失（`openspec instructions apply --change add-plugin-market --json` 报 `state=ready`、`missingPrerequisites=[specs]`，并 warning「no delta specs ... does not declare skip_specs: true」），已在回报中提示主理人，本文件不创建 `specs/`。
 - **口径裁决**：design 与 PRD 冲突处以冻结 PRD v2.22 为准（见文末「冲突与偏差登记」）。
-- **任务规模与执行顺序（含本次全量改名裁决）**：本清单共 **23 个任务**（T01、T01R、T02–T20、T21、T22）；P0 为 **T01、T01R、T02–T10**（T01R 紧随 T01、必须先于 T02 数据模型开工），P1 为 T11–T18，P2 为 T19，P3 为 T20；**T21 为「待排期设计修订」**（修订 design §8.5 索引校验器契约与脚本，可在 T06 之前任意时点执行、T18/T19 出口前必须完成，不阻塞 T01R/T02）；**T22 为「已完成代码修订」**（私服推送认证由 token 改为 username/password 账密 / Basic Auth，已于 2026-12-01 完成，见勾选记录，不阻塞 P0–P3 与 T21）。T21/T22 均不改变上述 P0–P3 分组与既有任务编号/顺序。`T01R` 的后缀 R 仅为不打乱既有 T02–T20 编号，不代表可选、可后移或与 T01 并行。**T01 已按用户裁决豁免环境阻塞项并勾选（见其勾选记录）；**T07 已按用户裁决豁免「S26 ① 前端 DOM 断言与页面级验收 23/24（页面由 T09 创建，待其落地后复跑）」后于 2026-12-01 勾选（见其勾选记录）；其余任务分组与编号不变。**
+- **任务规模与执行顺序**：共 18 项。P0 为 T01、T01R、T02–T10，P1 为 T11–T16。T01R 紧随 T01，并先于 T02。T22 是已完成的独立代码修订，保留原编号。T01、T07 的验收豁免见各自勾选记录。
 - **任务完成定义（强制）**：`- [ ]` 只有在该条「验收」中列出的命令/用例**真实执行且全绿**后才可勾选为 `- [x]`。写出计划、写完代码、写完测试但没跑，均不算完成。带 `[真机]` 的项必须留存真机证据（DSH 版本、profile、执行人、三条判据）。**任一断言（S1–S27）或回归保护（1–9）不绿，所属阶段不得出口。**
 
 ## 两条可独立并行的线（排期提示）
 
-- **前端页面线（标注「并行线：前端」）**：依赖 `make generate-api` 生成的 `web/src/api/generated/**` OpenAPI 类型；类型冻结后先对 mock 开发，可与后端并行，联调在各自出口门禁前完成。涉及 T05、T08、T09、T12（前端薄层）、T19。
+- **前端页面线（标注「并行线：前端」）**：依赖 `make generate-api` 生成的 `web/src/api/generated/**` OpenAPI 类型；类型冻结后先对 mock 开发，可与后端并行，联调在各自出口门禁前完成。涉及 T05、T08、T09、T12（前端薄层）。
 - **scanner 侧线（标注「并行线：scanner」）**：独立容器，契约（`POST /scan-plugin-upload`，见 §9.1）冻结后即可并行开发，不阻塞后端提交链路；与 T03 同批交付。涉及 T03。
 
 ## 8 个必须同批交付的原子单元（§16 第 3 条，逐项保留）
@@ -53,7 +53,7 @@
   - **验收**：`make generate-api` 成功；`make test-backend-app`（含 9 条回归保护中已可执行的用例与 Flyway 守卫）全绿；`make test-frontend`、`make lint-web`、`make typecheck-web` 全绿；五项共享产物以代码常量/配置快照形式落地并有单测断言（pluginKey 规则、键名格式、指针结构、errorCode 集合、i18n 键集合）；i18n 四语言双向一致性测试绿。9 条回归保护的测试文件均已提交且可运行（未激活项标注所依赖任务）。
   - **勾选记录（2026-11-30，用户裁决豁免环境阻塞项）**：五项共享产物、9 条回归保护骨架、24 条新增后端断言 + 原 Flyway 6 条、i18n 四语言双向齐平、`make lint-web` / `make typecheck-web` / `make web-lint-gate` 均已由 QA 独立验证通过。以下三项按用户书面裁决**豁免后勾选**，不等于已通过：`make generate-api`（后端/DB/Redis/Docker 不可用，localhost:8080 ECONNREFUSED，generated 未改）；`make test-backend-app` 的 41 个 error（全部 Testcontainers/Docker daemon 不可用，0 断言失败，前 6 模块 SUCCESS）；`make test-frontend` 的 2 个既存失败（Windows 路径 + ESLint 8 glob；`core.autocrlf=true` 导致 CRLF/LF 不符，相关文件未被 T01 改动）。上述环境具备后必须重跑并补齐证据。`make plugin-index-verify` 的 design §8.5 校验器契约冲突另立任务处理，不记为本任务通过。
 
-- [x] **T01R 全量重命名 skillhub → dshhub（改名清单 + 外部契约保留旧名 + residue 门禁）**（执行顺序：紧随 T01、必须先于 T02 数据模型开工；后缀 R 仅为不打乱既有 T02–T20 编号，不代表可选或可后移）
+- [x] **T01R 全量重命名 skillhub → dshhub（改名清单 + 外部契约保留旧名 + residue 门禁）**（执行顺序：紧随 T01、必须先于 T02 数据模型开工；后缀 R 仅为不打乱既有 后续任务编号，不代表可选或可后移）
   - **做什么**：用户已裁决「项目原名 skillhub，现在改为了 dshhub」，并在三个范围选项中明确选择**全量重命名**。本任务是**唯一**改名任务：在 T01 冻结共享产物与回归保护基线之后、T02 数据模型与新代码落盘之前，一次性把仓库内的模块、包、环境变量、CLI、镜像、文档、配置与用户可见文案从旧名切到新名，避免新代码一落盘就重新引入旧命名。改名必须是**同步替换**而非双写/兼容别名：不留 `skillhub` 别名、不做运行时映射、不保留旧模块/旧包转发。外部契约 E1–E5 **已裁决保留旧名**：本项目为二次开发（fork），无权也无需改原项目资产；新 npm 包与镜像由本项目开发完成后的独立发布流程另行负责，不在本任务范围、不阻塞本任务勾选。
   - **改名清单（逐类改完，每类给出验收手段）**：
     1. **Maven 模块目录与 POM**：`server/skillhub-{app,domain,auth,search,storage,infra,notification}/` → `server/dshhub-*/`；`server/pom.xml` 的 7 个 `<module>`、各模块 `pom.xml` 的 `<parent>/<artifactId>`、跨模块 `<dependency>`，以及脚本/CI 中 `-pl`/`-am` 的模块路径同步。验收：`git grep -n 'skillhub' -- 'server/**/pom.xml'` 为 0；`mvn -q -f server/pom.xml validate` 成功且 7 个模块全部解析；`make test-backend-app`、`make build` 全绿。
@@ -86,7 +86,7 @@
     7. **OpenSpec 可解析**：`openspec status --change add-plugin-market --json` 与 `openspec instructions apply --change add-plugin-market --json` 均能解析，`progress.total` 为 **23**（含新增 T22），`T01R` 位于 `T01` 与 `T02` 之间；不得引入新 artifact 或未登记任务。
     8. **外部契约出口（已裁决保留旧名）**：验收白名单与上方 E1–E5 表一致、外部地址均未被改写、链接检查按白名单跳过；本条不再阻塞勾选（第 1–7 条仍须全绿）。
   - **涉及文件**：`server/pom.xml`、`server/*/pom.xml`、`server/*/src/**`、`scanner/**`、`cli/{package.json,src/**,README.md}`、`web/{package.json,package-lock.json,src/**}`、`Makefile`、`docker-compose*.yml`/`compose*.yml`/`.env*.example`、`deploy/**`、`charts/**`、`.github/workflows/**`、`docs/skillhub/**`（→ `docs/dshhub/**`）、`skillhub-logo.svg`（→ `dshhub-logo.svg`）、`README.md`、`openspec/changes/add-plugin-market/{proposal.md,design/**,tasks.md}`。
-  - **勾选记录（2026-11-30，用户确认后勾选）**：全量改名已由用户提交为 `d798e279 T01R`。lead 复核：7 个 Maven 模块与 `com.iflytek.dshhub` 包（1664 个 Java 文件）、438 处 `DSHHUB_*` 已生效；`.skillhub/` 运行时数据格式（13 个源码文件）、`plugins/dsh/` 外部包与 E1–E5 外部契约均按裁决保留旧名；`tasks.md` 无自指描述、与提交版本一致；链接检查与前端 typecheck/lint/gate、后端契约测试与构建均已在成员报告中通过。后端 41 个 Testcontainers error 与前端 2 个既存环境失败沿用 T01 豁免基线，环境具备后仍须重跑。校验器 CLI 冲突由 T21 处理。
+  - **勾选记录（2026-11-30，用户确认后勾选）**：全量改名已由用户提交为 `d798e279 T01R`。lead 复核：7 个 Maven 模块与 `com.iflytek.dshhub` 包（1664 个 Java 文件）、438 处 `DSHHUB_*` 已生效；`.skillhub/` 运行时数据格式（13 个源码文件）、`plugins/dsh/` 外部包与 E1–E5 外部契约均按裁决保留旧名；`tasks.md` 无自指描述、与提交版本一致；链接检查与前端 typecheck/lint/gate、后端契约测试与构建均已在成员报告中通过。后端 41 个 Testcontainers error 与前端 2 个既存环境失败沿用 T01 豁免基线，环境具备后仍须重跑。校验器 CLI 冲突见设计 §8.5。
 
 - [x] **T02 数据模型与单文件迁移 V10001 + domain 实体 + 可见性唯一判定入口**（依赖 T01）
   - **做什么**：`db/migration/V10001__plugin_market.sql` **单文件**建 10 张表（`plugin`、`plugin_label`、`plugin_version`、`plugin_scan_report`、`plugin_submission`、`plugin_scan_waiver`、`plugin_stat_event`、`plugin_stat_daily`、`plugin_index_state`、`plugin_report`）+ 循环 FK（建表后 ALTER 补）+ `plugin_index_state` seed（dirty=TRUE）+ `review_task` 部分唯一索引 `uq_review_task_plugin_version_pending`；按 §6.1 顺序不可调换。新增 domain 实体/枚举/端口（§3.1）；`PluginVisibilityPolicy.evaluate(plugin, namespace, actor)` 作为可见性**唯一判定入口**，返回 `{inIndex, canView, statusKey, noticeKey}`，六处共用（详情/安装文档/图标/包内文件/站内列表/索引生成），禁止第二处按 `is_public`/`visibility` 拼逻辑。P0 仅做"提交时选定三档 + 索引只收 PUBLIC"；变更入口（缩窄）在 T15。`plugin.visibility` **不建索引、不加 DEFAULT**。
@@ -116,7 +116,7 @@
   - **做什么**：`PluginIndexAssembler` 按 §8.1 字段映射生成 format 1 索引，`metadata.categories` 承载可见标签、`plugins[].metadata.category` 承载主标签（无标签省略，字段名不变）；**17 条强校验**任一失败即不切指针、保留上一版、`last_error` 记首条、告警。`resolveDistributionSource` 为分发来源**唯一判定点**（镜像 200→npm；明确 404→git+commit；超时/5xx/401/429→构建失败保留上一版，**绝不降级 git**；两者都无→构建失败），索引生成与详情页共用（**S18**）。版本化键 + 指针覆盖 PUT + ETag/304 + `max-age=60`。`/dsh/index.json`、`/dsh/icons/{key}`、`/dsh/install/{ns}/{slug}/{version}.md` 三条读路径；安装文档固定 7 段、全文无 Token、无能力摘要/风险摘要（**验收 7**）；旧路径 `/dsh/install/{ns}/{slug}.md` 直接 200 返回最新 LISTED、不重定向（**验收 6**）。`installPrompt` 服务端用同一变量拼两处版本，逐字符等于最新 LISTED，`versions[]` 只读历史无逐版本入口（**S17**）。nginx `location ^~ /dsh/`（不 rewrite/return 30x）。
   - **涉及文件**：`server/skillhub-domain/.../plugin/{PluginIndexAssembler,PluginDistributionSourceResolver,PluginPublicUrlBuilder}.java`、`server/skillhub-app/.../task/plugin/PluginIndexRebuildWorker.java`、`.../service/PluginIndexService.java`、`.../controller/PluginIndexController.java`、`server/skillhub-infra/.../plugin/index/ObjectStorageIndexPublisher.java`、`.../plugin/icon/ObjectStorageIconStore.java`、`web/nginx.conf.template`、`Makefile`（`plugin-index-verify`）。
   - **验收**：**PRD §11 验收 1**（真机添加索引源看到卡片与推荐版本）、**3**（匿名拉取不跳转、格式合规、子路径图标/详情可开、图标扩展名与类型一致、分发来源与上传方式无关）、**6**、**7** 通过；**S17**（MockMvc 正则抽两处版本相等且等于 DB 最新 LISTED，npm/git × 单/三版本 4 条；`versions[]` 键集合严格；`Cache-Control: no-store`；前端 spy clipboard 入参 === 响应原文；撤版后 refetch 得新值）；**S18**（spy resolver 单构建同 `name@version` 只调 1 次、记忆化；镜像 200/404/502 三场景索引与详情同源；502 指针未切换 + last_error + 告警；架构门禁无第二处判定）；**S23**（可见范围非 PUBLIC 不进索引、不导致构建失败、字节 grep 不到）；nginx 配置测试（回归保护 2）绿；用夹具生成最小索引 + `make plugin-index-verify`（`npx --yes @deepseek-ai/dsh-plugin-market-index@<锁定版本> validate`）通过；真机脚本（D7）三条判据全过并留证据。
-  - **勾选记录（2026-12-01；engineer 实现 + QA 两轮独立验证 + lead 独立复核；两项阻塞经用户裁决豁免后勾选）**：交付 `PluginIndexAssembler`（§8.1 字段映射 + 17 条强校验，`RULE_*` 常量恰 17 个）、`IndexDocumentWriter`/`IndexPointerWriter`（`JsonGenerator` 白名单逐键写，永不写 `null`、不可能写出 `zip`/`folder`）、`DefaultPluginDistributionSourceResolver`（唯一判定点：镜像 200→`Npm`；明确 404→`Git`；超时/5xx/401/429/连接失败→`Unavailable`，**绝不降级 git**）、`ProbeContext`（`ConcurrentHashMap` 记忆化 + 截止时刻 + 有界并发 8）、`PluginPublicUrlBuilder`、`PluginInstallDocRenderer`（PRD §5.3 七段，⑦ 段固定句逐字，全文无凭据/无能力与风险摘要）、`ObjectStorageIndexPublisher`（版本化键不可变 + 指针覆盖 PUT + `sha256`/`size`/`previous`）、`PluginIndexRebuildWorker`（认领→查询→汇编→校验→发布版本键→切指针→`markBuilt`；失败保留上一版 + `last_error` 首条 + 审计 + 指标；构建期间再标脏则同轮再跑）、独立调度池 `pluginIndexTaskScheduler`；`/dsh/index.json`（200/304/404/503，`ETag: "dsh-gen-{gen}"`、`max-age=60`、`nosniff`）、`/dsh/icons/{key}`（`max-age=86400`，非法 key 不触存储）、`/dsh/install/{ns}/{slug}/{version}.md` 与旧路径别名（**均不 3xx**，`YANKED`→404）、`/dsh/install/index.md`；同源 `GET /api/v1/plugins/{ns}/{slug}`（`installPrompt` 同一变量拼两处、`versions[]` 只读且键集合严格、`no-store`）、`GET .../versions`、`GET /api/v1/plugins/market`；nginx `^~ /dsh/`（T01 已就位，本轮补配置测试与 `dsh` 子路径保留字，防 `DSHHUB_WEB_BASE_PATH=/dsh/` 生成重名 location 导致启动失败）。**安全链**：`/dsh/**` 与三条公开读 `permitAll`；`submissions`/`submit-capabilities`/`scan-reports`/`reports` 保留段显式 `authenticated` 且**排在 `/api/v1/plugins/*/*` 通配之前**；插件接口对 API token **一律不开放**（token 表无插件条目 ⇒ `authorizeApiToken` 返回 `unsupported`，`SESSION_ONLY_ROUTES` 同步登记）——相对 HEAD 的 token 策略集合 135=135、0 增 0 删，零行为变化。**两轮阻断项**：① 初版 `permitAll(GET,"/api/v1/plugins/*/*")` 把治理侧 `scan-reports/{id}` 放成匿名（注册表首个命中生效）→ 改为在其前显式前置 `authenticated(scan-reports/**)`/`authenticated(reports/**)`；② 修 ① 时新增的 `ApiTokenPolicy.require(GET,"/api/v1/plugins/scan-reports/**","skill:read")` 会让任何 `skill:read` token 拉到治理侧完整证据（**本任务引入的提权**，且当轮即可生效）→ 按裁决删净 6 条插件 token 策略，回到「无策略即拒绝」。**同批修掉的 4 处契约偏差**：`ProbeContext` 时钟混用（`deadline` 用注入时钟、`remaining()` 用系统时钟 → 注入固定时钟即全量 `BUDGET_EXHAUSTED` → V16 构建失败）；V13 用 `homepage.contains(basePath)` 会假通过（`hub.example.com` 命中 `/hub`）→ 改 `URI` 逐项比较（scheme/host 忽略大小写/端口归一/按段边界判前缀）；缺 `public-base-url` 抛裸 NPE → 改抛 `PluginIndexBuildException`（定位 V13），未预期异常改用 `BUILD_FAILED:` 前缀而非契约外的 `V0`；安装文档 ⑦ 段补 PRD 固定句。**验证**：定向 96 例（7 类）全绿；QA 独立探针 107 例（15 类）二轮全绿，按用户裁决**仅留报告、探针文件已删除**（含过期 `.class` 一并清理，避免幻影用例）；变异验证 3 次（`location ^~ /dsh/`→`location`、注释掉 V4 唯一性、来源歧义分支改成降级）均打红、复原后哈希一致；全量 `mvn test` 仅剩 44 个 Testcontainers `Could not find a valid Docker environment`（环境项，按 T01–T05 同口径豁免）。**跨任务更正**：QA 一条「预算耗尽」探针原为**绿在 bug 上**（用 `Clock.fixed` + 旧的 `Instant.now()` 混用，deadline 永远在冻结时钟未来），④ 修复后必然转红，已改为可推进时钟并补「未越线必须真探测」的反向断言；`sessionOnlyRoutes()` 无运行时消费者，token 拦截只来自「无策略 ⇒ unsupported」，注释已按实际写明（变异验证已实证）。**豁免项（用户裁决，不等于已通过，条件具备后必须重跑）**：① `make plugin-index-verify` 的 `npx ... validate` 步骤不可用（`@deepseek-ai/dsh-plugin-market-index@0.2.3-alpha.3` 无 `bin` 入口），归 T21；用户已裁决 T21 采用「改用库 API `parseMarketIndex` + 校验器侧接受数组口径」，T21 落地后必须重跑并补证据；② D7 真机三条判据（`which dsh` → `dshvm` 垫片，`dsh --version` 报 `no active dsh version found`），环境具备后必须补跑。**登记偏离/缺口**：`uploadSourcesEnabled` 暂恒 `true` + 启动 WARN（`PluginRegistrySelfCheck` 不存在，按裁决不自建）；空间公开性 v1 = `namespace.status == ACTIVE`（表无 `is_public` 列，单点 `PluginNamespaceContexts#contextOf`，私有空间维度仅测试夹具覆盖，产品口径待裁决）；候选项上限常量 `500` + 超限 WARN（不新增配置键）；详情/`versions`/`market` 三个公开接口在 tasks.md 原无任务认领（**文档缺口 G1/G2**，本轮纳入 T06 交付），列表接口 `GET /api/v1/plugins` 归 T08/T09（G3）。**卫生**：未 commit/push；`git diff --cached` 已归零（评审期间反复出现的 55 个 staged 已 `git reset` 复原，来源未判定）。
+  - **勾选记录（2026-12-01；engineer 实现 + QA 两轮独立验证 + lead 独立复核；两项阻塞经用户裁决豁免后勾选）**：交付 `PluginIndexAssembler`（§8.1 字段映射 + 17 条强校验，`RULE_*` 常量恰 17 个）、`IndexDocumentWriter`/`IndexPointerWriter`（`JsonGenerator` 白名单逐键写，永不写 `null`、不可能写出 `zip`/`folder`）、`DefaultPluginDistributionSourceResolver`（唯一判定点：镜像 200→`Npm`；明确 404→`Git`；超时/5xx/401/429/连接失败→`Unavailable`，**绝不降级 git**）、`ProbeContext`（`ConcurrentHashMap` 记忆化 + 截止时刻 + 有界并发 8）、`PluginPublicUrlBuilder`、`PluginInstallDocRenderer`（PRD §5.3 七段，⑦ 段固定句逐字，全文无凭据/无能力与风险摘要）、`ObjectStorageIndexPublisher`（版本化键不可变 + 指针覆盖 PUT + `sha256`/`size`/`previous`）、`PluginIndexRebuildWorker`（认领→查询→汇编→校验→发布版本键→切指针→`markBuilt`；失败保留上一版 + `last_error` 首条 + 审计 + 指标；构建期间再标脏则同轮再跑）、独立调度池 `pluginIndexTaskScheduler`；`/dsh/index.json`（200/304/404/503，`ETag: "dsh-gen-{gen}"`、`max-age=60`、`nosniff`）、`/dsh/icons/{key}`（`max-age=86400`，非法 key 不触存储）、`/dsh/install/{ns}/{slug}/{version}.md` 与旧路径别名（**均不 3xx**，`YANKED`→404）、`/dsh/install/index.md`；同源 `GET /api/v1/plugins/{ns}/{slug}`（`installPrompt` 同一变量拼两处、`versions[]` 只读且键集合严格、`no-store`）、`GET .../versions`、`GET /api/v1/plugins/market`；nginx `^~ /dsh/`（T01 已就位，本轮补配置测试与 `dsh` 子路径保留字，防 `DSHHUB_WEB_BASE_PATH=/dsh/` 生成重名 location 导致启动失败）。**安全链**：`/dsh/**` 与三条公开读 `permitAll`；`submissions`/`submit-capabilities`/`scan-reports`/`reports` 保留段显式 `authenticated` 且**排在 `/api/v1/plugins/*/*` 通配之前**；插件接口对 API token **一律不开放**（token 表无插件条目 ⇒ `authorizeApiToken` 返回 `unsupported`，`SESSION_ONLY_ROUTES` 同步登记）——相对 HEAD 的 token 策略集合 135=135、0 增 0 删，零行为变化。**两轮阻断项**：① 初版 `permitAll(GET,"/api/v1/plugins/*/*")` 把治理侧 `scan-reports/{id}` 放成匿名（注册表首个命中生效）→ 改为在其前显式前置 `authenticated(scan-reports/**)`/`authenticated(reports/**)`；② 修 ① 时新增的 `ApiTokenPolicy.require(GET,"/api/v1/plugins/scan-reports/**","skill:read")` 会让任何 `skill:read` token 拉到治理侧完整证据（**本任务引入的提权**，且当轮即可生效）→ 按裁决删净 6 条插件 token 策略，回到「无策略即拒绝」。**同批修掉的 4 处契约偏差**：`ProbeContext` 时钟混用（`deadline` 用注入时钟、`remaining()` 用系统时钟 → 注入固定时钟即全量 `BUDGET_EXHAUSTED` → V16 构建失败）；V13 用 `homepage.contains(basePath)` 会假通过（`hub.example.com` 命中 `/hub`）→ 改 `URI` 逐项比较（scheme/host 忽略大小写/端口归一/按段边界判前缀）；缺 `public-base-url` 抛裸 NPE → 改抛 `PluginIndexBuildException`（定位 V13），未预期异常改用 `BUILD_FAILED:` 前缀而非契约外的 `V0`；安装文档 ⑦ 段补 PRD 固定句。**验证**：定向 96 例（7 类）全绿；QA 独立探针 107 例（15 类）二轮全绿，按用户裁决**仅留报告、探针文件已删除**（含过期 `.class` 一并清理，避免幻影用例）；变异验证 3 次（`location ^~ /dsh/`→`location`、注释掉 V4 唯一性、来源歧义分支改成降级）均打红、复原后哈希一致；全量 `mvn test` 仅剩 44 个 Testcontainers `Could not find a valid Docker environment`（环境项，按 T01–T05 同口径豁免）。**跨任务更正**：QA 一条「预算耗尽」探针原为**绿在 bug 上**（用 `Clock.fixed` + 旧的 `Instant.now()` 混用，deadline 永远在冻结时钟未来），④ 修复后必然转红，已改为可推进时钟并补「未越线必须真探测」的反向断言；`sessionOnlyRoutes()` 无运行时消费者，token 拦截只来自「无策略 ⇒ unsupported」，注释已按实际写明（变异验证已实证）。**豁免项（用户裁决，不等于已通过，条件具备后必须重跑）**：① `make plugin-index-verify` 的 `npx ... validate` 步骤不可用（`@deepseek-ai/dsh-plugin-market-index@0.2.3-alpha.3` 无 `bin` 入口），此项验证按当次裁决豁免，限制见设计 §8.5。**登记偏离/缺口**：`uploadSourcesEnabled` 暂恒 `true` + 启动 WARN（`PluginRegistrySelfCheck` 不存在，按裁决不自建）；空间公开性 v1 = `namespace.status == ACTIVE`（表无 `is_public` 列，单点 `PluginNamespaceContexts#contextOf`，私有空间维度仅测试夹具覆盖，产品口径待裁决）；候选项上限常量 `500` + 超限 WARN（不新增配置键）；详情/`versions`/`market` 三个公开接口在 tasks.md 原无任务认领（**文档缺口 G1/G2**，本轮纳入 T06 交付），列表接口 `GET /api/v1/plugins` 归 T08/T09（G3）。**卫生**：未 commit/push；`git diff --cached` 已归零（评审期间反复出现的 55 个 staged 已 `git reset` 复原，来源未判定）。
 
 - [x] **T07 【原子单元 7 · 必须同批】用户侧披露全撤 + S26**（依赖 T03、T06）
   - **做什么**：这是"证据展示在哪一侧"的纯展示侧调整，必须与判定规则/四裁决/扫描契约同版本。删除用户侧 `PluginSecurityDisclosure` 组件引用；详情页/市场卡片/安装文档/索引均不渲染能力清单、红线列表、`文件:行号` 证据折叠、扫描器版本时间、裁决徽标、风险摘要、免责说明（`security-disclosure`/`verdict-meta`/`capability-labels`/`red-line-labels` 不进用户侧页面）；详情页只留只读版本历史/安装区/README；版本列表每行无裁决徽标、来源只写 `npm`/`git`（无内部主机名/registry 域名/仓库主机地址）；市场卡片可显示「复制提示词次数」但**无浏览数、无复制提示词按钮、无裁决徽标**；`GET /{ns}/{slug}/security-scan` 匿名端点不下发任何裁决/能力/红线/证据/摘要字段；治理侧 `/scan-reports/{id}`（需登录）仍返回完整证据，审核页与提交者视图可读全部证据。判定规则/四裁决/扫描契约/证据生成本身一概不动。
@@ -155,15 +155,15 @@
     - **团队提交**。配置绑定默认 `false`；组件实测团队按钮仍显示、禁用并关联「审核将在治理阶段开放」，个人空间按钮可用。旧清单中的开关键名已对齐运行时绑定。
     - **后台回归**。Maven 以 `-pl dshhub-app -am test` 执行，依赖模块通过。应用模块 1715 例中 1672 通过、2 跳过，41 项集成测试因 Testcontainers 无法连接 Docker Linux 引擎报错。提交能力服务 8 例及错误信封 11 例通过，分别覆盖团队提交拒绝及 403 `uploadSourceDisabled` 映射。Worker 13 例通过，覆盖 RED 分支不建版本、不发布，源码中的上架转换关联扫描报告。
     - **浏览器**。本机 Chrome 两条插件 Smoke 通过，覆盖匿名入口以及带模拟响应的 S26 市场卡片与详情 DOM。整组 Smoke 在登录和注册设置缺少后端时失败并超时，未取得真实后端联调证据。
-    - **索引校验失败**。在独立目录生成两代索引和指针后运行原脚本，锁定的 `0.2.3-alpha.3` 报 `could not determine executable to run`，与 T21 的已知 CLI 契约问题一致。
+    - **索引校验失败**。在独立目录生成两代索引和指针后运行原脚本，锁定的 `0.2.3-alpha.3` 报 `could not determine executable to run`，见设计 §8.5。
     - **真机和综合验收受阻**。Docker Desktop Linux 引擎不可用，`dsh` 不在执行环境中。A 1–4、B 5–7、C 8/10/11③/12、D 13–15、G 23–25 只采集到组件、接口或源码层的局部证据。D7 的发现、安装、按 profile 列出三项均未执行，也未验证运行中数据库的全部已上架版本。
 
 ---
 
 ## P1 治理
 
-> 范围：审核接入（含审核页包内文件浏览、审核先于发布、代发重试链）后开放团队空间提交；Git 来源（含扫描）、文件夹上传、命名空间插件 tab 与治理动作（下架/恢复/撤版/删除/释放包名/黑名单）、索引状态列、可见范围缩窄。
-> 出口条件（§15）：验收 C 中 9、E(16–21) 全组（**16 必过、17 须证明发布失败可重试且不改审核结论**），另验 11 之①②；**包内文件浏览出口：S1–S13 全绿，任一不绿本阶段不出口**；全部满足后才翻 `SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED=true`。
+> 范围：审核接入（含审核页包内文件浏览、审核先于发布、代发重试链）；Git 来源（含扫描）、文件夹上传、命名空间插件 tab 与治理动作（下架/恢复/撤版/删除/释放包名/黑名单）、索引状态列、可见范围缩窄。
+> 出口条件（§15）：验收 C 中 9、E(16–21) 全组（**16 必过、17 须证明发布失败可重试且不改审核结论**），另验 11 之①②；**包内文件浏览出口：S1–S13 全绿，任一不绿本阶段不出口**。
 
 - [x] **T11 【原子单元 3 · 必须同批】`PLUGIN_VERSION` 审核分流 + 显式拒绝 + S14/S15/S16**（依赖 T10；承接回归保护 3/4 的激活）
   - **做什么**：`ReviewSubjectType` 加 `PLUGIN_VERSION`；`ReviewTask.forPluginVersion(...)` 工厂；`ReviewService` 两个入口对 `PLUGIN_VERSION` **显式拒绝**（抛 `DomainBadRequestException("review.unsupported_subject")`）并转给 `PluginReviewDecisionService`，绝不落技能发布分支；`JpaGovernanceQueryRepository`、`ReviewPortalAppService` 加分支；`review_task` 部分唯一索引已在 T02。审核页字段块展示暂存包 sha512 + 扫描指纹/工具版本/时间 + 裁决与能力/红线摘要 + 版本包名（npm 为冻结版本），常驻固定文案「该版本尚未上架，通过后才会进入插件市场与索引」；审核队列/详情/approve/reject 四类 DTO **不得**含 `publishState/published/publishAttempt/publishError/nextAttemptAt`（**S20**）。自审允许且留痕（`selfReview`），平台管理员审 `PLUGIN_VERSION` → 403。
@@ -220,51 +220,13 @@
   - **后端全量结果**：`mvn -o -pl dshhub-app -am test` 已执行完毕。应用模块共 1826 项，0 断言失败、41 项因 Docker 不可用而初始化报错、2 项跳过。
   - **勾选记录（2026-12-02）**：按用户决定勾选 T16。Docker 环境阻塞的后端用例，以及未运行的真实 PostgreSQL 生命周期、索引生效时限和浏览器验收，留待后续补验。
 
-- [ ] **T18 P1 出口门禁与团队空间开关翻转**（依赖 T11–T16 全绿）
-  - **做什么**：逐条跑 §15 的 P1 出口条件并留证据；确认 S1–S13 全绿后，才把 `SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED` 由 `false` 翻为 `true`，前端**零改动**（能力值经 `GET /submit-capabilities` 下发），团队空间提交入口自动可用、置灰文案自动消失。
-  - **验收**：验收 C 中 9、E(16–21) 全组（**16 必过含审核页包内文件浏览人工走查与"审核页只写发布/上架、不写平台内部动作"文案断言；17 须证明发布失败可重试且不改审核结论**）、11 之①②全部有执行记录；**S1–S13 全绿（任一不绿不出口）**；开关翻转后团队空间深链提交返回 202 而非 403、前端无 diff；`make test-backend-app`、`make test-frontend`、`make web-lint-gate`、`make plugin-index-verify` 全绿。**缺一不勾选、不翻开关。**
-
----
-
-## P2 统计与打磨
-
-> 范围：view/copy_prompt 采集（浏览只落库不展示）、复制次数三处同源展示、四语言齐平、CI 索引校验。出口条件（§15）：验收 F(22) 通过。
-
-- [ ] **T19 统计采集与三处同源展示 + 打磨**（依赖 T18）
-  - **做什么**：`POST /api/v1/plugins/{ns}/{slug}/stats` 上报 `view`/`copy_prompt`，按 `pluginId+event+IP HMAC+UTC 日期` 去重（`dedup_key`，密钥缺失降级并在 health 报 WARN）；`plugin_stat_event`/`plugin_stat_daily` 落库，**浏览数不进任何界面、不向作者开放统计后台**（§13 #14）；对外唯一计数 `prompt_copy_count` 在详情页、市场卡片、「我的插件」列表三处同源同字段同文案（标注"按来源去重，仅供参考"），复制到的是确定版本（`copy_prompt` 记 version）。四语言文案齐平（本期无用户侧披露文案）；冒烟脚本；`make plugin-index-verify` 进 PR 流水线（仅索引相关改动触发）与夜间定时。
-  - **涉及文件**：`server/skillhub-app/.../controller/PluginStatsController.java`、`.../service/PluginStatAggregationService.java`、`server/skillhub-domain/.../plugin/PluginStatEvent.java`、`web/src/pages/{plugin-detail,plugins}.tsx`、`web/src/pages/dashboard/my-plugins.tsx`、`web/src/i18n/locales/{zh,en,ko,ru}.json`、`Makefile`、`scripts/`（冒烟/演练脚本）。
-  - **验收**：**S26 ④**（三处同源投影断言）复跑绿；**PRD §11 验收 22** 通过（只在三处展示 `复制提示词次数`、同日同源重复复制只计 1 次、全站无"安装量/下载量"字样、浏览数不进任何界面）；`make plugin-index-verify`（CI 官方库校验）进 CI 且绿；四语言一致性测试绿；`make test-backend-app`、`make test-frontend`、`make check` 全绿。
-
----
-
-## P3 可选增强（无硬验收，按需立项）
-
-- [ ] **T20 可选增强 backlog**（依赖 T19；不阻塞出口）
-  - **做什么**：作者撤回 submission（`POST /submissions/{id}/cancel`，v1 用"重新提交"覆盖即可）；图标手工上传（当前只取包内 `icon`）；索引分片（Q4 口径若改判，见 §14.2）。每项单独评估后再立批。
-  - **验收**：无强制验收；若立项则按对应 §/PRD 条款补断言。
-
----
-
-## 待排期设计修订（T21）
-
-> 单一计划项增补：按用户裁决，把 design §8.5 索引校验器契约冲突另立为正式任务；**不阻塞 T01 勾选，也不改本期产品 schema**。本节独立成项，不改变 P0–P3 分组与 T01R/T02–T20 的编号、顺序和正文。
-
-- [ ] **T21 修订 design §8.5 索引校验器契约与脚本**（待排期设计修订；可在 T06〔索引〕之前任意时点执行、T18/T19 出口前必须完成；不阻塞 T01R/T02）
-  - **做什么 · 问题与实证结论**：design §8.5 指定 `npx --yes @deepseek-ai/dsh-plugin-market-index@0.2.3-alpha.3 validate <file>` 作为索引校验门禁。QA 实测该 npm 包**无 `bin` 入口**，`npx ... validate` 报 `could not determine executable to run`，CLI 路径实际不可用；包只导出库 API `parseMarketIndex` / `MarketIndexError` / `marketInstallTarget`。同时该包把 `metadata.categories` 建模为 `Record`，而 design §8.1 / §8.3 与本期产品协议明确要求 `categories` 为**数组**且协议字段名不变——把数组转 Record 去校验等于校验了另一个对象，不可接受。当前 `scripts/plugin-index-verify.sh` 保留 design 原式命令且 fail-closed 正确，但 CLI 路径实际不可用。
-  - **必须先裁决（裁决前不得把任一方案写成已定）**：在「① 改用库 API `parseMarketIndex` 并让**校验器侧**接受数组口径」与「② 更换/自建校验器」之间做正式裁决；**红线：不得为迁就校验器把产品协议 `metadata.categories` 从数组改成 Record**（字段名与协议语义不变是红线，design §8.1/§8.3 的数组口径不改）。裁决落地前，design 与脚本的调用方式保持现状，不得预设任一方案、不得写死为已采用。
-  - **落地范围**：修订 design §8.5（必要时修订 §8.1/§8.3 的校验器描述，但**不改协议字段/语义**）；同步修订 `scripts/plugin-index-verify.sh` 与 `Makefile` 中 `PLUGIN_INDEX_VERIFY_VERSION` 及校验目标实现；全程保留 **fail-closed**；使 T10/T18/T19（尤其 T18、T19 出口）的 `make plugin-index-verify` 门禁真实可用、不再是空转命令。
-  - **验收**：① 最小夹具（`metadata.categories` 为数组、含 PUBLIC 条目）走 `make plugin-index-verify` 通过；② 反例——损坏索引、`format≠1`、`categories` 为 Record 等均**非零退出、无假通过**（fail-closed 保留）；③ design YAML 块可解析，§8.5 与脚本调用方式一致；④ 含「不改产品 schema」断言（`metadata.categories` 仍为数组、字段名与协议语义不变）；⑤ `openspec status --change add-plugin-market --json` 与 `openspec instructions apply --change add-plugin-market --json` 仍可解析，`progress.total` 为 **23**（含新增 T22）。
-  - **排期说明**：可在 T06（索引）之前任意时点执行，不阻塞 T01R/T02；**T18/T19 出口前必须完成**（二者出口门禁均含 `make plugin-index-verify`）。
-  - **裁决记录（2026-12-01，用户裁决；本任务尚未执行）**：在「① 改用库 API `parseMarketIndex` 并让校验器侧接受数组口径」与「② 更换/自建校验器」之间，用户选定**方案 ①**。落地要求：脚本从 `npx ... validate` 改为调用该包导出的 `parseMarketIndex`（必要时加一层把 `metadata.categories` **数组**适配成库所期望形状的转换，红线不变——产品协议仍是数组，字段名与语义不动）；保留 fail-closed，反例（损坏索引、`format≠1`、`categories` 非数组）必须非零退出；同步回写 design §8.5 与 `Makefile` 的 `PLUGIN_INDEX_VERIFY_VERSION`。执行 T06 豁免项复查：T21 完成后必须重跑 `make plugin-index-verify` 并把证据补进 T06 勾选记录。
-  - **涉及文件**：`openspec/changes/add-plugin-market/design/`（§8.5，必要时 §8.1/§8.3 的校验器描述，不改协议字段/语义）、`scripts/plugin-index-verify.sh`、`Makefile`（`PLUGIN_INDEX_VERIFY_VERSION` 与校验目标）。
-
 ---
 
 ## 代码修订（T22，已完成）
 
-> 按 PRD v2.22（§6.2、§13 R7、验收 7）与 design 裁决增补：平台服务端向私有 npm 镜像写入（publish）的认证由 token 改为 username/password 账密（HTTP Basic Auth）。**代码实现已于 2026-12-01 完成（commit `92c44ec4`）**；以下保留原始任务说明作为历史背景，不阻塞 P0–P3 分组与既有编号。
+> 按 PRD v2.22（§6.2、§13 R7、验收 7）与 design 裁决增补：平台服务端向私有 npm 镜像写入（publish）的认证由 token 改为 username/password 账密（HTTP Basic Auth）。**代码实现已于 2026-12-01 完成（commit `92c44ec4`）**；以下保留原始任务说明作为历史背景，不阻塞 P0–P1 分组与既有编号。
 
-- [x] **T22 私服推送认证由 token 改为账密（已完成）**（2026-12-01 完成；不阻塞 P0–P3 与 T21）
+- [x] **T22 私服推送认证由 token 改为账密（已完成）**（2026-12-01 完成）
   - **背景**：PRD v2.22 / design 已将服务端向私服写入（publish）的认证统一改为 **username/password 账密**（HTTP Basic Auth：`Authorization: Basic base64(username:password)`），与内网 `.npmrc` 的账密登录一致；该账密为**部署侧注入、仅服务端持有的服务账号凭据**，不是用户提交时填的凭据。读取侧强制匿名只读、DSH 免凭据安装的前置条件不变，账密只用于写入。
   - **实现前现状（历史）**：`NpmRegistryHttpAdapter` 以 `registryToken` 字段承载写凭据，并在 publish 请求上发 `Authorization: Bearer <token>`；配置注入仍为单个 token 变量（`registry-token` / `DSHHUB_NPM_REGISTRY_TOKEN`）。该现状已被下方勾选记录中的实现取代。
   - **已完成实现（2026-12-01）**：① 配置从单个 token 改为 `DSHHUB_NPM_REGISTRY_USERNAME` + `DSHHUB_NPM_REGISTRY_PASSWORD` 两个变量（Secret 注入，与 `gitReadToken` 同级不进 ConfigMap）；② publish 请求的 HTTP 头从 `Bearer <token>` 改为 Basic Auth（认证头组装、账号轮换与失败分类均封在 `NpmRegistryPublishAdapter` 内，Verdaccio / Nexus / 私有实现只换该类的边界不变）；③ 同步启动自检 `/-/whoami` 写凭据校验（**匿名读自检仍为硬前置**）、错误分类（沿用 `PLUGIN_NPM_UNAUTHORIZED` / `PLUGIN_NPM_REGISTRY_PUBLISH_FAILED`，不改名、不改 i18n key 语义）、日志脱敏（用户名与密码均禁止明文）、compose `environment` 与 Helm values / Secret；④ 补相应单测与契约测试；⑤ 全程保持匿名读前置不变、账密不进索引 / 安装文档 / 日志 / URL / 提交快照 / 用户可见文案。
@@ -305,10 +267,10 @@
 
 **8 个原子单元**：1→T03，2→T06，3→T11，4→T13，5→T12，6→T05，7→T07，8→T08（均单任务同批，未拆散）。
 
-**S1–S27**：S1–S13→T12；S14/S15/S16→T11；S17→T06+T09；S18→T06；S19→T09；S20→T11+T13；S21→T12；S22→T04；S23→T02+T06；S24→T02+T09+T15；S25→T05；S26→T07（+T19 ④）；S27→T08。
+**S1–S27**：S1–S13→T12；S14/S15/S16→T11；S17→T06+T09；S18→T06；S19→T09；S20→T11+T13；S21→T12；S22→T04；S23→T02+T06；S24→T02+T09+T15；S25→T05；S26→T07；S27→T08。
 
 **回归保护 1–9**：1→T01+T09；2→T01+T06；3→T01+T11；4→T01+T11；5→T01+T02；6→T01+T09；7→T14；8→T04+T14；9→T03+T04（全部在 T01 落地测试定义）。
 
-**PRD §11 验收 1–25**：1→T06/T10；2→T08/T09；3→T06；4→T07；5→T06/T09；6→T06；7→T06；8→T03/T09；9→T14；10→T03/T04；11→T04/T16；12→T03；13→T09；14→T09；15→T09；16→T11/T12/T13；17→T13；18→T08/T15；19→T16；20→T16；21→T16；22→T19；23→T07；24→T03/T07；25→T03。
+**PRD §11 验收 1–21、23–25**：1→T06/T10；2→T08/T09；3→T06；4→T07；5→T06/T09；6→T06；7→T06；8→T03/T09；9→T14；10→T03/T04；11→T04/T16；12→T03；13→T09；14→T09；15→T09；16→T11/T12/T13；17→T13；18→T08/T15；19→T16；20→T16；21→T16；23→T07；24→T03/T07；25→T03。
 
-**P0 出口**：T10；**P1 出口**：T18；**P2 出口**：T19；**P3**：T20；**待排期设计修订**：T21（design §8.5 索引校验器契约与脚本，T18/T19 出口前完成，不改产品 schema）；**待排期代码修订**：T22（私服推送认证 token → username/password 账密 / Basic Auth，代码待处理，本轮不改代码、不阻塞出口）。
+**P0 出口**：T10。

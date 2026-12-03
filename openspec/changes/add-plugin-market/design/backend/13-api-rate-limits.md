@@ -8,7 +8,6 @@
 | 接口 | category | 认证用户 | 匿名 | 窗口 |
 |---|---|---|---|---|
 | `POST /plugins/submissions` | `plugin-submit` | 10 | — | 3600s / 用户 |
-| `POST /plugins/{ns}/{slug}/stats` | `plugin-stats` | 120 | 40 | 60s / IP |
 | `POST .../versions/{v}/yank`、`.../delete`、`.../release-name`、`.../publish` | `plugin-lifecycle` | 20 | — | 3600s / 用户（`publish` 重试同一版本 60s 内只允许 3 次，避免把私服打穿） |
 | `PATCH /plugins/{ns}/{slug}/visibility` | `plugin-lifecycle` | 20 | — | 3600s / 用户（**并入 `plugin-lifecycle`，不新增 category**：缩窄可见范围是低频治理动作，与挂 / 摘标签、下架、撤版同族；多开一类只会多一处要调的阈值，排障时也会把同类治理动作打散到两个计数器里） |
 | `POST /plugins/git/preflight` | `plugin-git-preflight` | 10 | — | 60s / 用户（预检会打到内网 Git，必须限流） |

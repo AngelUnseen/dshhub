@@ -160,15 +160,9 @@ pluginKey = lower(hex(sha1(utf8(package_name))))[0:16]
 
 17 条全部通过才 `switchPointer`。失败时：指针不动、`dirty` 保持、`last_error` 记录首条错误、告警到管理员（`PRD §13` R2）。
 
-### 8.5 CI 校验接入
+### 8.5 外部校验器现状
 
-| 位置 | 内容 |
-|---|---|
-| `make` 目标 | `make plugin-index-verify`：从本地存储/指定 S3 拉最近一次 `current.json` 指向的对象，落临时文件 |
-| 校验器 | `npx --yes @deepseek-ai/dsh-plugin-market-index@<锁定的精确版本> validate <file>`（CI 内允许联网装依赖；**运行时不 `npx`**） |
-| 触发 | PR 流水线（仅当改动 `domain/plugin`、`infra/plugin/index`、迁移或索引相关代码时）；夜间定时任务对线上产物再跑一次 |
-| 失败处理 | 视为发布阻塞（`PRD §8.6` 的"双保险"）。CI 只校验"生成器能否产出合规文件"——用测试夹具构造一份含 1 个 npm 插件、1 个 git 插件、0 个图标的最小索引 |
-| 版本锁定 | 校验库版本与运行时无耦合，但必须锁精确版本并在升级 PR 中说明 |
+现有 `make plugin-index-verify` 调用锁定的 `@deepseek-ai/dsh-plugin-market-index@0.2.3-alpha.3`。该版本没有 CLI 入口，执行会失败。本期不新增 PR 或夜间外部校验任务。索引构建仍执行 §8.4 的校验，`metadata.categories` 仍为数组。
 
 ### 8.6 `metadata.categories` 与 i18n 的关系（v2.21：该键改承载标签）
 

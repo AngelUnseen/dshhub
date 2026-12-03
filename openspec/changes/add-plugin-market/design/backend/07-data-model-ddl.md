@@ -13,11 +13,11 @@
 - 高位段：守卫的 `FORK_VERSION_FLOOR = 10000`，高位段只要求"无重复"（`highBand.distinct().count() == size`），**允许跳号**。已占用 `V10000`（`remove-github-sync`）。
 - 因此本变更只占一个号：**`V10001`**。不预留号段：仓库内没有任何号段预留约定，预留只在多个 fork 变更并行改迁移时才成立，本变更独占推进，空 100 个号只增加解释成本。若将来出现并行变更，各自取下一个可用高位号即可（高位段不要求连续）。
 
-文件粒度：**单文件**。8 张业务所需新表 + 循环外键 + seed + `review_task` 索引全部在一个文件内完成。理由是 Flyway 按文件提交事务：拆成多个文件时第 N 个失败会留下前 N-1 个已提交的半套 schema，必须 `flyway repair` 手工收敛；单文件让全新域的空库迁移要么全有、要么全无。循环外键在单文件内同样可解——先建两张表、再用 `ALTER TABLE ... ADD CONSTRAINT` 补约束。
+文件粒度：**单文件**。6 张业务所需新表 + 循环外键 + seed + `review_task` 索引全部在一个文件内完成。理由是 Flyway 按文件提交事务：拆成多个文件时第 N 个失败会留下前 N-1 个已提交的半套 schema，必须 `flyway repair` 手工收敛；单文件让全新域的空库迁移要么全有、要么全无。循环外键在单文件内同样可解——先建两张表、再用 `ALTER TABLE ... ADD CONSTRAINT` 补约束。
 
 | 顺序 | 文件 | 内容 | 依赖 |
 |---|---|---|---|
-| 1 | `V10001__plugin_market.sql` | 8 张业务所需新表 + 循环 FK（建表后 ALTER 补）+ `plugin_index_state` seed + `review_task` 部分唯一索引与注释 | `namespace`、`review_task` |
+| 1 | `V10001__plugin_market.sql` | 6 张业务所需新表 + 循环 FK（建表后 ALTER 补）+ `plugin_index_state` seed + `review_task` 部分唯一索引与注释 | `namespace`、`review_task` |
 
 文件内顺序不可调换：`plugin` 先于 `plugin_label` 与 `plugin_version`；`plugin_scan_report` 先建表（`plugin_submission_id` 暂不加内联 FK），等 `plugin_submission` 建表后用 `ALTER` 补双向 FK；`review_task` 的索引放在最后。空库从 V1 全量执行到 `V10001` 必须成功；`dirty` seed 值取 `TRUE`，让首次启动就生成一份合法的空索引。
 
@@ -85,7 +85,7 @@ CREATE TABLE plugin (
 COMMENT ON TABLE plugin IS 'DSH 插件目录实体（npm 包形态，声明 dsh.bundle）；与 skill 表无任何共享语义';
 COMMENT ON COLUMN plugin.package_name IS 'npm 包名；唯一性由部分唯一索引 uq_plugin_package_name_active 保证（name_released_at IS NULL 时唯一），释放后旧行保留为墓碑';
 COMMENT ON COLUMN plugin.latest_scan_verdict IS '冗余列：最新版本的扫描裁决，随 latest_version_id 一起维护；供治理侧列表筛选与索引收录状态判定（PRD §3.4「未收录：最新版本裁决为有红线」）。用户侧本期不展示任何裁决徽标（PRD v2.20 ②），此列不进任何公开投影';
-COMMENT ON COLUMN plugin.prompt_copy_count IS '「复制提示词次数」冗余计数；刻意不叫安装量（站内无法确认 DSH 内是否安装成功）。详情页、市场卡片与「我的插件」列表三处同源同字段同文案（PRD §10 v2.20 S06）：GET /api/v1/plugins 的 items[] 与 GET /api/v1/dashboard/plugins 的 items[] 投影都必须带该值，v1 唯一对外计数。浏览数（view）只落 plugin_stat_*、不进任何界面、不进列表投影';
+COMMENT ON COLUMN plugin.prompt_copy_count IS '「复制提示词次数」冗余计数；刻意不叫安装量（站内无法确认 DSH 内是否安装成功）。详情页、市场卡片与「我的插件」列表三处同源同字段同文案（PRD §10 v2.20 S06）：GET /api/v1/plugins 的 items[] 与 GET /api/v1/dashboard/plugins 的 items[] 投影都必须带该值，v1 唯一对外计数。不投影浏览数';
 COMMENT ON COLUMN plugin.block_reason IS '黑名单理由；status=BLOCKED 时必填。黑名单是"全站禁止上架"，同时拦同 package_name 的后续提交（旧行仍占位，除非已被释放）';
 COMMENT ON COLUMN plugin.remove_reason IS '软删理由；status=REMOVED 时必填；仅 SUPER_ADMIN 与空间 ADMIN 可触发';
 COMMENT ON COLUMN plugin.name_released_at IS '包名释放时间；非空表示这一行的 package_name 与 (namespace_id, slug) 都不再占位。释放不改 status，软删后仍可被再次释放调用（幂等，不改首次值）';
@@ -301,34 +301,7 @@ ALTER TABLE plugin_scan_report
     ADD CONSTRAINT fk_plugin_scan_report_submission
     FOREIGN KEY (plugin_submission_id) REFERENCES plugin_submission(id) ON DELETE CASCADE;
 
--- ============ 5. plugin_stat_event / plugin_stat_daily ============
-CREATE TABLE plugin_stat_event (
-    id                  BIGSERIAL      PRIMARY KEY,
-    plugin_id           BIGINT         NOT NULL REFERENCES plugin(id) ON DELETE CASCADE,
-    plugin_version_id   BIGINT         REFERENCES plugin_version(id),
-    event               VARCHAR(16)    NOT NULL,
-    dedup_key           VARCHAR(128)   NOT NULL,
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
-    CONSTRAINT ck_plugin_stat_event_event CHECK (event IN ('view', 'copy_prompt')),
-    CONSTRAINT uq_plugin_stat_event UNIQUE (plugin_id, event, dedup_key)
-);
-
-COMMENT ON TABLE plugin_stat_event IS '只保留 view / copy_prompt；download 与「仅收录」概念已删除（不提供站内 tarball 下载接口）';
-COMMENT ON COLUMN plugin_stat_event.dedup_key IS 'HMAC(ip_hash + 事件 + UTC 日期) 的十六进制摘要，服务端密钥由配置提供；不含原始 IP';
-
-CREATE INDEX idx_plugin_stat_event_agg ON plugin_stat_event (plugin_id, event, created_at);
-
-CREATE TABLE plugin_stat_daily (
-    plugin_id           BIGINT         NOT NULL REFERENCES plugin(id) ON DELETE CASCADE,
-    stat_date           DATE           NOT NULL,
-    event               VARCHAR(16)    NOT NULL,
-    event_count         BIGINT         NOT NULL DEFAULT 0,
-    CONSTRAINT pk_plugin_stat_daily PRIMARY KEY (plugin_id, stat_date, event),
-    CONSTRAINT ck_plugin_stat_daily_event CHECK (event IN ('view', 'copy_prompt')),
-    CONSTRAINT ck_plugin_stat_daily_count CHECK (event_count >= 0)
-);
-
--- ============ 6. plugin_index_state ============
+-- ============ 5. plugin_index_state ============
 CREATE TABLE plugin_index_state (
     id                  SMALLINT       PRIMARY KEY DEFAULT 1,
     dirty               BOOLEAN        NOT NULL DEFAULT TRUE,
@@ -352,7 +325,7 @@ COMMENT ON COLUMN plugin_index_state.gen IS '每次认领 +1；构建完成时�
 
 INSERT INTO plugin_index_state (id, dirty) VALUES (1, TRUE);
 
--- ============ 7. review_task（既有表：部分唯一索引 + 列注释） ============
+-- ============ 6. review_task（既有表：部分唯一索引 + 列注释） ============
 -- subject_type 是 VARCHAR(32) 且无 CHECK 约束（见 V1/V50），新增枚举值不需要改表结构。
 COMMENT ON COLUMN review_task.subject_type IS
     '审核主题类型：SKILL_VERSION / SKILL_METADATA / SUITE_VERSION / PLUGIN_VERSION（插件市场 v1.0 新增）';
@@ -363,7 +336,7 @@ CREATE UNIQUE INDEX uq_review_task_plugin_version_pending
 ```
 
 DDL 自检要点：
-- **`plugin.visibility` 不建独立索引，也不加 DEFAULT**。不建索引的理由：索引生成只扫 `status='LISTED'` 的候选集（已被部分索引 `idx_plugin_listed` 收窄，插件总量 ≤ 数千），`visibility = 'PUBLIC'` 是候选集上的逐行等值过滤，选择性接近 1（大多数插件就是 `PUBLIC`），单独建索引反而多一次回表；`NAMESPACE_ONLY`/`PRIVATE` 是少数派，用 `idx_plugin_listed` 扫完再过滤的总代价远低于维护第三个索引。运维侧若要按可见范围统计，用 `plugin_stat_daily` 的聚合即可。**不加 DEFAULT 的理由**见列注释：产品口径"必选无留空"，漏传必须被 `NOT NULL` 顶回 400，不能静默落成 `PUBLIC`。存量无数据、迁移仍是同一个 `V10001` 单文件，加列无回填风险。
+- **`plugin.visibility` 不建独立索引，也不加 DEFAULT**。不建索引的理由：索引生成只扫 `status='LISTED'` 的候选集（已被部分索引 `idx_plugin_listed` 收窄，插件总量 ≤ 数千），`visibility = 'PUBLIC'` 是候选集上的逐行等值过滤，选择性接近 1（大多数插件就是 `PUBLIC`），单独建索引反而多一次回表；`NAMESPACE_ONLY`/`PRIVATE` 是少数派，用 `idx_plugin_listed` 扫完再过滤的总代价远低于维护第三个索引。**不加 DEFAULT 的理由**见列注释：产品口径"必选无留空"，漏传必须被 `NOT NULL` 顶回 400，不能静默落成 `PUBLIC`。存量无数据、迁移仍是同一个 `V10001` 单文件，加列无回填风险。
 - `search_vector` 必须用 `to_tsvector('simple', ...)` 这种**显式 regconfig** 形式才是 IMMUTABLE，生成列才被接受（与 `V2__phase2_skill_tables.sql:93-99` 一致）。单参数 `to_tsvector(x)` 会被 PostgreSQL 拒绝。
 - `plugin.latest_version_id` **不加**外键：会与 `plugin_version.plugin_id` 形成循环依赖并阻塞插入顺序；改为应用层不变量 + 生成期断言（`latest_version_id` 必须属于本 `plugin_id`）。
 - **报告归属以提交为准**：`plugin_scan_report.plugin_submission_id` 是 `NOT NULL`，`plugin_version_id` 可空。红线路径（不建版本）因此仍然有挂载点，追溯都不再依赖版本行；`plugin_version_id` 只在代发+落库成功后才回填。
