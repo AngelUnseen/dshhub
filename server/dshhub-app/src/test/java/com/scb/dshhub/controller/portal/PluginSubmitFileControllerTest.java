@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
-import com.scb.dshhub.controller.portal.PluginSubmitFileController;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
@@ -23,7 +22,7 @@ import com.scb.dshhub.exception.GlobalExceptionHandler;
 import com.scb.dshhub.metrics.DSHHubMetrics;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.security.SensitiveLogSanitizer;
-import com.scb.dshhub.service.plugin.PluginStagedFileService;
+import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -61,7 +60,7 @@ class PluginSubmitFileControllerTest {
     private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
     private static final StagedFileEntry ENTRY = new StagedFileEntry(PATH, TEXT.length, false, false);
 
-    private final PluginStagedFileService stagedFiles = mock(PluginStagedFileService.class);
+    private final ReviewPluginDetailAppService pluginReviewDetails = mock(ReviewPluginDetailAppService.class);
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -71,7 +70,7 @@ class PluginSubmitFileControllerTest {
                 Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC), new RequestIdAccessor());
         var handler = new GlobalExceptionHandler(responses, mock(SensitiveLogSanitizer.class),
                 mock(DSHHubMetrics.class), new RequestIdAccessor());
-        var controller = new PluginSubmitFileController(stagedFiles, responses);
+        var controller = new PluginSubmitFileController(pluginReviewDetails, responses);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(handler)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
@@ -96,7 +95,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S1: the listing endpoint carries the security header trio")
     void listingCarriesSecurityHeaders() throws Exception {
         loginAsAdmin();
-        when(stagedFiles.list(eq(SUBMISSION_ID), any())).thenReturn(new StagedFileListing(
+        when(pluginReviewDetails.list(eq(SUBMISSION_ID), any())).thenReturn(new StagedFileListing(
                 SUBMISSION_ID, "abc123", Instant.parse("2026-12-01T00:00:00Z"), 1, TEXT.length,
                 LIMITS, List.of(ENTRY)));
 
@@ -114,8 +113,8 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S2: evil.html is returned as text/plain with byte-identical body and the header trio")
     void htmlFileIsReturnedAsPlainTextWithIdenticalBytes() throws Exception {
         loginAsAdmin();
-        when(stagedFiles.readText(eq(SUBMISSION_ID), eq(PATH), any())).thenReturn(
-                new PluginStagedFileService.StagedFilePayload(ENTRY, TEXT, false, "text/plain"));
+        when(pluginReviewDetails.readText(eq(SUBMISSION_ID), eq(PATH), any())).thenReturn(
+                new ReviewPluginDetailAppService.StagedFilePayload(ENTRY, TEXT, false, "text/plain"));
 
         byte[] body = mockMvc.perform(get("/api/v1/plugins/submissions/11/files/content")
                         .queryParam("path", PATH))
@@ -133,8 +132,8 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S3: the download endpoint forces octet-stream + attachment + nosniff")
     void downloadForcesOctetStreamAndAttachment() throws Exception {
         loginAsAdmin();
-        when(stagedFiles.openDownload(eq(SUBMISSION_ID), eq(PATH), any())).thenReturn(
-                new PluginStagedFileService.StagedFilePayload(ENTRY, TEXT, true, "application/octet-stream"));
+        when(pluginReviewDetails.openDownload(eq(SUBMISSION_ID), eq(PATH), any())).thenReturn(
+                new ReviewPluginDetailAppService.StagedFilePayload(ENTRY, TEXT, true, "application/octet-stream"));
 
         mockMvc.perform(get("/api/v1/plugins/submissions/11/files/download")
                         .queryParam("path", PATH))
@@ -153,14 +152,14 @@ class PluginSubmitFileControllerTest {
         mockMvc.perform(get("/api/v1/plugins/submissions/11/files"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_UNAUTHENTICATED"));
-        org.mockito.Mockito.verifyNoInteractions(stagedFiles);
+        org.mockito.Mockito.verifyNoInteractions(pluginReviewDetails);
     }
 
     @Test
     @DisplayName("S8: plain namespace members are rejected 403 by the service")
     void plainMembersAreRejectedWith403() throws Exception {
         loginAs(new PlatformPrincipal("member", "Member", null, null, null, Set.of()), "member");
-        when(stagedFiles.list(eq(SUBMISSION_ID), any())).thenThrow(new PluginApiException(
+        when(pluginReviewDetails.list(eq(SUBMISSION_ID), any())).thenThrow(new PluginApiException(
                 "PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission"));
 
         mockMvc.perform(get("/api/v1/plugins/submissions/11/files"))
@@ -172,7 +171,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S9: tampered staged packages answer 409 with an empty body")
     void tamperedPackageAnswersEmptyBody409() throws Exception {
         loginAsAdmin();
-        when(stagedFiles.readText(eq(SUBMISSION_ID), eq(PATH), any())).thenThrow(
+        when(pluginReviewDetails.readText(eq(SUBMISSION_ID), eq(PATH), any())).thenThrow(
                 new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
                         "plugin.error.stagedPackageMismatch",
                         Map.of("submissionId", SUBMISSION_ID,
@@ -192,7 +191,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S5 at the HTTP layer: traversal query params answer 400 from the service guard")
     void traversalParamsAreRejectedWith400() throws Exception {
         loginAsAdmin();
-        when(stagedFiles.readText(any(), eq("../../etc/passwd"), any())).thenThrow(
+        when(pluginReviewDetails.readText(any(), eq("../../etc/passwd"), any())).thenThrow(
                 new PluginApiException("PLUGIN_FILE_PATH_INVALID", "plugin.error.stagedFilePathInvalid"));
 
         mockMvc.perform(get("/api/v1/plugins/submissions/11/files/content")

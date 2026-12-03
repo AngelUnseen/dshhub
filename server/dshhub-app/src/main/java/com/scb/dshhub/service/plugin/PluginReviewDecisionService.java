@@ -23,12 +23,9 @@ import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskStatus;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
-import com.scb.dshhub.dto.ReviewTaskResponse.PluginVersionReview;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -127,47 +124,14 @@ public class PluginReviewDecisionService {
         return task;
     }
 
-    public PluginVersionReview detail(ReviewTask task) {
-        PluginVersion version = version(task);
-        PluginScanReport report = report(version);
-        return new PluginVersionReview(plugin(task).getPackageName(), version.getVersion(),
-                version.getSha512(),
-                report.getFingerprint(), report.getToolVersion(), report.getCreatedAt(),
-                report.getVerdict().dbValue(), summary(report.getCapabilities()), summary(report.getRedLineCodes()),
-                report.getPluginSubmissionId(), report.getReport(), report.isReportTruncated());
-    }
-
     private PluginVersion version(ReviewTask task) {
         return versions.findById(task.getSubjectVersionId())
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
-    }
-
-    private Plugin plugin(ReviewTask task) {
-        return plugins.findById(task.getSubjectId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
     }
 
     private PluginScanReport report(PluginVersion version) {
         return reports.findById(version.getScanReportId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", version.getId()));
-    }
-
-    private List<String> summary(String json) {
-        List<String> values = new ArrayList<>();
-        try {
-            for (var item : mapper.readTree(json)) {
-                if (item.isTextual()) {
-                    values.add(item.asText());
-                } else if (item.path("code").isTextual()) {
-                    values.add(item.path("code").asText());
-                } else if (item.path("name").isTextual()) {
-                    values.add(item.path("name").asText());
-                }
-            }
-        } catch (JsonProcessingException exception) {
-            throw new IllegalStateException("Invalid stored scan summary", exception);
-        }
-        return values;
     }
 
     private void record(ReviewTask task, String userId, String action, String comment, AuditRequestContext context) {

@@ -25,6 +25,7 @@ import com.scb.dshhub.repository.ReviewQueueQueryRepository;
 import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.service.plugin.PluginReviewDecisionService;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,6 +53,7 @@ public class ReviewPortalAppService {
     private final RequestIdAccessor requestIdAccessor;
     private final SkillSuiteLifecycleService suiteLifecycleService;
     private final PluginReviewDecisionService pluginReviewDecisionService;
+    private final ReviewPluginDetailAppService reviewPluginDetailAppService;
 
     public ReviewPortalAppService(ReviewService reviewService,
                                   ReviewTaskRepository reviewTaskRepository,
@@ -64,7 +66,8 @@ public class ReviewPortalAppService {
                                   SkillSuiteLifecycleService suiteLifecycleService,
                                   ReviewQueueQueryRepository reviewQueueQueryRepository,
                                   ReviewPermissionChecker reviewPermissionChecker,
-                                  PluginReviewDecisionService pluginReviewDecisionService) {
+                                  PluginReviewDecisionService pluginReviewDecisionService,
+                                  ReviewPluginDetailAppService reviewPluginDetailAppService) {
         this.reviewService = reviewService;
         this.reviewTaskRepository = reviewTaskRepository;
         this.namespaceRepository = namespaceRepository;
@@ -77,6 +80,7 @@ public class ReviewPortalAppService {
         this.reviewQueueQueryRepository = reviewQueueQueryRepository;
         this.reviewPermissionChecker = reviewPermissionChecker;
         this.pluginReviewDecisionService = pluginReviewDecisionService;
+        this.reviewPluginDetailAppService = reviewPluginDetailAppService;
     }
 
     @Transactional
@@ -442,13 +446,13 @@ public class ReviewPortalAppService {
         }
         ReviewTaskResponse response = governanceQueryRepository.getReviewTaskResponse(task);
         if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            response = response.withPluginVersion(pluginReviewDecisionService.detail(task));
+            response = response.withPluginVersion(reviewPluginDetailAppService.getReviewPluginDetail(task));
         }
         return response.withReviewPermission(
                 reviewPermissionChecker.canReview(task, userId, namespace.getType(), normalizeRoles(userNsRoles), platformRoles(userId)));
     }
 
-    public boolean canViewReview(ReviewTask task, String userId, Map<Long, NamespaceRole> namespaceRoles) {
+    private boolean canViewReview(ReviewTask task, String userId, Map<Long, NamespaceRole> namespaceRoles) {
         Namespace namespace = namespaceRepository.findById(task.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
         return canViewReview(task, userId, namespaceRoles, namespace);

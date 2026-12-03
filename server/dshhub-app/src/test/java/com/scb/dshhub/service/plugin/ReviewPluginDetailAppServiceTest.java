@@ -12,14 +12,18 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.cache.PluginStagedFileIndexCache;
 import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSubmit;
 import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -27,11 +31,15 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
+import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.service.ReviewPortalAppService;
+import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.ByteArrayInputStream;
@@ -55,7 +63,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 
-class PluginStagedFileServiceTest {
+class ReviewPluginDetailAppServiceTest {
     private static final Long SUBMISSION_ID = 11L;
     private static final Long VERSION_ID = 12L;
     private static final Long NAMESPACE_ID = 13L;
@@ -65,12 +73,16 @@ class PluginStagedFileServiceTest {
     private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
     private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
-    private static final PluginStagedFileService.Actor ADMIN =
-            new PluginStagedFileService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
+    private static final ReviewPluginDetailAppService.Actor ADMIN =
+            new ReviewPluginDetailAppService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
 
+    private final PluginRepository plugins = mock(PluginRepository.class);
+    private final PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
     private final PluginSubmitRepository submissions = mock(PluginSubmitRepository.class);
     private final ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
-    private final ReviewPortalAppService reviewPortal = mock(ReviewPortalAppService.class);
+    private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
+    private final ReviewPermissionChecker reviewPermissions = mock(ReviewPermissionChecker.class);
+    private final RbacService rbac = mock(RbacService.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
     private final PluginSubmit submission = mock(PluginSubmit.class);
     private final PluginVersion version = mock(PluginVersion.class);
@@ -80,13 +92,15 @@ class PluginStagedFileServiceTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
-    private PluginStagedFileService service;
+    private ReviewPluginDetailAppService service;
 
     @BeforeEach
     void setUp() {
         var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
                 Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
-        service = new PluginStagedFileService(submissions, versions, reviewTasks, reviewPortal, storage, archive,
+        service = new ReviewPluginDetailAppService(submissions, versions, reviewTasks,
+                plugins, reports,
+                namespaces, reviewPermissions, rbac, storage, archive,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
                 requestIds, meters, CLOCK);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
@@ -106,13 +120,45 @@ class PluginStagedFileServiceTest {
         when(archive.detectBinary(any(), eq(PATH))).thenReturn(new BinaryVerdict(false, false, "text/plain"));
     }
 
+    @Test
+    void assemblesPluginDetailsFromTheReviewedVersionAndItsScanReport() {
+        var task = ReviewTask.forPluginVersion(VERSION_ID, 14L, NAMESPACE_ID, "1.0.0", "author");
+        var plugin = mock(Plugin.class);
+        var report = mock(PluginScanReport.class);
+        when(plugins.findById(14L)).thenReturn(Optional.of(plugin));
+        when(plugin.getPackageName()).thenReturn("@example/plugin");
+        when(version.getVersion()).thenReturn("1.0.0");
+        when(version.getSha512()).thenReturn(sha512(ARCHIVE));
+        when(version.getScanReportId()).thenReturn(15L);
+        when(reports.findById(15L)).thenReturn(Optional.of(report));
+        when(report.getPluginSubmissionId()).thenReturn(SUBMISSION_ID);
+        when(report.getVerdict()).thenReturn(PluginScanVerdict.REVIEW);
+        when(report.getCapabilities()).thenReturn("[{\"name\":\"filesystem\"}]");
+        when(report.getRedLineCodes()).thenReturn("[{\"code\":\"example-rule\"}]");
+        when(report.getReport()).thenReturn("{}");
+        when(report.isReportTruncated()).thenReturn(true);
+
+        var detail = service.getReviewPluginDetail(task);
+
+        assertThat(detail.packageName()).isEqualTo("@example/plugin");
+        assertThat(detail.version()).isEqualTo("1.0.0");
+        assertThat(detail.tarballSha512()).isEqualTo(sha512(ARCHIVE));
+        assertThat(detail.submissionId()).isEqualTo(SUBMISSION_ID);
+        assertThat(detail.verdict()).isEqualTo("review");
+        assertThat(detail.capabilities()).containsExactly("filesystem");
+        assertThat(detail.redLines()).containsExactly("example-rule");
+        assertThat(detail.report()).isEqualTo("{}");
+        assertThat(detail.reportTruncated()).isTrue();
+        verifyNoInteractions(storage, archive);
+    }
+
     @ParameterizedTest
     @EnumSource(Operation.class)
     void deniesUnauthorizedAndUnavailableRequestsBeforeReadingTheArchive(Operation operation) {
-        assertStatus(401, () -> call(operation, new PluginStagedFileService.Actor(null, Map.of(), null)));
-        assertStatus(403, () -> call(operation, new PluginStagedFileService.Actor(
+        assertStatus(401, () -> call(operation, new ReviewPluginDetailAppService.Actor(null, Map.of(), null)));
+        assertStatus(403, () -> call(operation, new ReviewPluginDetailAppService.Actor(
                 "member", Map.of(NAMESPACE_ID, NamespaceRole.MEMBER), null)));
-        assertStatus(403, () -> call(operation, new PluginStagedFileService.Actor("outsider", Map.of(), null)));
+        assertStatus(403, () -> call(operation, new ReviewPluginDetailAppService.Actor("outsider", Map.of(), null)));
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.empty());
         assertStatus(404, () -> call(operation, ADMIN));
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
@@ -128,7 +174,7 @@ class PluginStagedFileServiceTest {
     @ParameterizedTest
     @EnumSource(Operation.class)
     void stagedFilesFollowReviewDetailAccessForEveryOperation(Operation operation) {
-        var reviewer = new PluginStagedFileService.Actor("platform-admin", Map.of(), null);
+        var reviewer = new ReviewPluginDetailAppService.Actor("platform-admin", Map.of(), null);
         var task = ReviewTask.forPluginVersion(VERSION_ID, 14L, NAMESPACE_ID, "1.0.0", "author");
         when(submission.getPluginId()).thenReturn(14L);
         when(submission.getVersion()).thenReturn("1.0.0");
@@ -136,16 +182,21 @@ class PluginStagedFileServiceTest {
         when(version.getScanReportId()).thenReturn(16L);
 
         assertStatus(403, () -> call(operation, reviewer));
-        verifyNoInteractions(reviewPortal, archive, storage);
+        verifyNoInteractions(namespaces, reviewPermissions, rbac, archive, storage);
 
         when(version.getScanReportId()).thenReturn(15L);
         when(reviewTasks.findBySubjectTypeAndSubjectIdAndSubjectVersionOrderBySubmittedAtDescIdDesc(
                 ReviewSubjectType.PLUGIN_VERSION, 14L, "1.0.0")).thenReturn(List.of(task));
 
+        var namespace = new com.scb.dshhub.domain.namespace.Namespace("team", "Team", "owner");
+        var platformRoles = java.util.Set.of("SKILL_ADMIN");
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(rbac.getUserRoleCodes(reviewer.userId())).thenReturn(platformRoles);
         assertStatus(403, () -> call(operation, reviewer));
         verifyNoInteractions(archive, storage);
 
-        when(reviewPortal.canViewReview(task, reviewer.userId(), reviewer.namespaceRoles())).thenReturn(true);
+        when(reviewPermissions.canViewReview(task, reviewer.userId(), namespace.getType(),
+                reviewer.namespaceRoles(), platformRoles)).thenReturn(true);
         call(operation, reviewer);
         verify(storage).exists(KEY);
     }
@@ -216,7 +267,7 @@ class PluginStagedFileServiceTest {
         assertThat(assertThrows(PluginApiException.class, operation::run).statusCode()).isEqualTo(status);
     }
 
-    private void call(Operation operation, PluginStagedFileService.Actor actor) {
+    private void call(Operation operation, ReviewPluginDetailAppService.Actor actor) {
         switch (operation) {
             case LIST -> service.list(SUBMISSION_ID, actor);
             case TEXT -> service.readText(SUBMISSION_ID, PATH, actor);

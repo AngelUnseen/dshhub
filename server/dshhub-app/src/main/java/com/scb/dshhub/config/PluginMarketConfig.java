@@ -16,6 +16,7 @@ import com.scb.dshhub.infra.plugin.archive.SafeZipExtractor;
 import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
 import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpAdapter;
 import com.scb.dshhub.infra.plugin.scan.PluginTrustScanClient;
+import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.cache.PluginStagedFileIndexCache;
@@ -401,11 +402,15 @@ public class PluginMarketConfig {
      * 数据源只有暂存包，410 之后不存在"回退私服/上游"的分支（§7.6.4，S11）。
      */
     @Bean
-    public com.scb.dshhub.service.plugin.PluginStagedFileService pluginStagedFileService(
+    public ReviewPluginDetailAppService reviewPluginDetailAppService(
             com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions,
             com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
             com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks,
-            com.scb.dshhub.service.ReviewPortalAppService reviewPortal,
+            com.scb.dshhub.domain.plugin.PluginRepository plugins,
+            com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository reports,
+            com.scb.dshhub.domain.namespace.NamespaceRepository namespaces,
+            com.scb.dshhub.domain.review.ReviewPermissionChecker reviewPermissions,
+            com.scb.dshhub.auth.rbac.RbacService rbac,
             ObjectStorageService objectStorage,
             PluginArchiveReaderPort pluginArchiveReader,
             PluginStagedFileIndexCache pluginStagedFileIndexCache,
@@ -416,7 +421,8 @@ public class PluginMarketConfig {
             RequestIdAccessor requestIdAccessor,
             MeterRegistry meterRegistry,
             Clock clock) {
-        return new com.scb.dshhub.service.plugin.PluginStagedFileService(submissions, versions, reviewTasks, reviewPortal,
+        return new ReviewPluginDetailAppService(submissions, versions, reviewTasks,
+                plugins, reports, namespaces, reviewPermissions, rbac,
                 objectStorage, pluginArchiveReader, pluginStagedFileIndexCache,
                 pluginStagedFileProperties, pluginArchiveLimits, auditLogService, objectMapper,
                 requestIdAccessor, meterRegistry, clock);

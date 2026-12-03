@@ -11,14 +11,17 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.cache.PluginStagedFileIndexCache;
 import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
+import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSubmit;
 import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -26,9 +29,11 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
+import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.service.ReviewPortalAppService;
+import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.ByteArrayInputStream;
@@ -63,7 +68,7 @@ import org.mockito.ArgumentCaptor;
  *       反射双重保证（服务类不持有任何 registry 依赖）。</li>
  * </ul>
  */
-class PluginStagedFileServiceSecurityTest {
+class ReviewPluginDetailAppServiceSecurityTest {
 
     private static final Long SUBMISSION_ID = 11L;
     private static final Long VERSION_ID = 12L;
@@ -74,12 +79,14 @@ class PluginStagedFileServiceSecurityTest {
     private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
     private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
-    private static final PluginStagedFileService.Actor ADMIN =
-            new PluginStagedFileService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
+    private static final ReviewPluginDetailAppService.Actor ADMIN =
+            new ReviewPluginDetailAppService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
 
     private final PluginSubmitRepository submissions = mock(PluginSubmitRepository.class);
     private final ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
-    private final ReviewPortalAppService reviewPortal = mock(ReviewPortalAppService.class);
+    private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
+    private final ReviewPermissionChecker reviewPermissions = mock(ReviewPermissionChecker.class);
+    private final RbacService rbac = mock(RbacService.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
     private final PluginSubmit submission = mock(PluginSubmit.class);
     private final PluginVersion version = mock(PluginVersion.class);
@@ -89,13 +96,15 @@ class PluginStagedFileServiceSecurityTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
-    private PluginStagedFileService service;
+    private ReviewPluginDetailAppService service;
 
     @BeforeEach
     void setUp() {
         var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
                 Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
-        service = new PluginStagedFileService(submissions, versions, reviewTasks, reviewPortal, storage, archive,
+        service = new ReviewPluginDetailAppService(submissions, versions, reviewTasks,
+                mock(PluginRepository.class), mock(PluginScanReportRepository.class),
+                namespaces, reviewPermissions, rbac, storage, archive,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
                 requestIds, meters, CLOCK);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
@@ -207,7 +216,7 @@ class PluginStagedFileServiceSecurityTest {
         // 结构性保证：服务与缓存的字段里不存在任何 NpmRegistryPort（或其实现）依赖，
         // "410 后回退私服/上游"在类型上不可能发生。
         assertThat(fieldsAssignableTo(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class,
-                PluginStagedFileService.class, PluginStagedFileIndexCache.class)).isEmpty();
+                ReviewPluginDetailAppService.class, PluginStagedFileIndexCache.class)).isEmpty();
     }
 
     private static List<String> fieldsAssignableTo(Class<?> type, Class<?>... holders) {

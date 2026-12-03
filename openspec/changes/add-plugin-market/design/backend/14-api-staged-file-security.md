@@ -12,7 +12,7 @@
 | 层 | 时机 | 规则 |
 |---|---|---|
 | ① 物化阶段（已有，本次追加口径） | `PluginPackageMaterializer` 解包时 | 条目名规范化（POSIX 分隔符、折叠多余 `/`）后必须仍在包根内；**拒绝** `..` 段、以 `/` 开头、含盘符（`^[A-Za-z]:`）、含 NUL 字节、含反斜杠 `\` 变体；**符号链接/硬链接条目一律拒绝整包**（`plugin.error.archiveUnsafe`，同步 422），不接受"跳过链接继续"。理由：链接是唯一能让"包根内路径"指向包外的机制，放过它等于把前两层白做 |
-| ② 请求白名单（本次新增） | `PluginStagedFileService.readText/openDownload` | 请求的 `path` 必须与清单中某一项**逐字节相等**（`String.equals`，大小写敏感）。实现上拿不到"目录 + 文件名拼接后 open"的路径——`PluginArchiveReaderPort` 只接受 `StagedFileEntry`，不接受任意字符串，从类型上消灭拼接 |
+| ② 请求白名单（本次新增） | `ReviewPluginDetailAppService.readText/openDownload` | 请求的 `path` 必须与清单中某一项**逐字节相等**（`String.equals`，大小写敏感）。实现上拿不到"目录 + 文件名拼接后 open"的路径——`PluginArchiveReaderPort` 只接受 `StagedFileEntry`，不接受任意字符串，从类型上消灭拼接 |
 | ③ 读取时复核 | `PluginArchiveReaderPort.readEntry` | 命中的条目在 tar 里的名字与请求的 `path` 再比一次；不一致即 400。这一层防的是"清单缓存被脏数据污染" |
 
 绕过口径（三个具体变体，必须都有测试）：

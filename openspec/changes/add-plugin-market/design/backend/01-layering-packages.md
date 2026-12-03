@@ -257,13 +257,12 @@ classDiagram
         +List~StagedFileEntry~ entries
     }
 
-    class PluginStagedFileService {
+    class ReviewPluginDetailAppService {
         <<service>>
-        +list(submissionId, actor, requestId) StagedFileListing
-        +readText(submissionId, path, actor, requestId) StagedTextFile
-        +openDownload(submissionId, path, actor, requestId) StagedEntryBytes
-        +resolveArchive(submission, actor) PluginStagedArchive
-        +assertVisible(submission, actor) void
+        +getReviewPluginDetail(task) PluginVersionReview
+        +list(submissionId, actor) StagedFileListing
+        +readText(submissionId, path, actor) StagedFilePayload
+        +openDownload(submissionId, path, actor) StagedFilePayload
     }
 
     class PluginStagedFileIndexCache {
@@ -318,9 +317,9 @@ classDiagram
     PluginIndexAssembler ..> PluginVersion : reads
     PluginPackageInspector ..> PluginSubmit : validates
     PluginScanDecision ..> PluginScanReport : decides
-    PluginStagedFileService ..> PluginSubmit : asserts_visibility
-    PluginStagedFileService ..> PluginStagedFileIndexCache : caches_listing
-    PluginStagedFileService ..> PluginArchiveReaderPort : reads_staged_tarball
+    ReviewPluginDetailAppService ..> PluginSubmit : asserts_visibility
+    ReviewPluginDetailAppService ..> PluginStagedFileIndexCache : caches_listing
+    ReviewPluginDetailAppService ..> PluginArchiveReaderPort : reads_staged_tarball
     PluginArchiveReaderPort ..> PluginStagedArchive : opens
     PluginStagedFileIndexCache ..> StagedFileListing : holds
     PluginStagedArchive ..> StagedFileEntry : enumerates

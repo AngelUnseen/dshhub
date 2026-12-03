@@ -68,7 +68,8 @@ class ReviewPortalAppServiceTest {
                 suiteLifecycleService,
                 reviewQueueQueryRepository,
                 reviewPermissionChecker,
-                org.mockito.Mockito.mock(com.scb.dshhub.service.plugin.PluginReviewDecisionService.class));
+                org.mockito.Mockito.mock(com.scb.dshhub.service.plugin.PluginReviewDecisionService.class),
+                org.mockito.Mockito.mock(ReviewPluginDetailAppService.class));
     }
 
     @Test

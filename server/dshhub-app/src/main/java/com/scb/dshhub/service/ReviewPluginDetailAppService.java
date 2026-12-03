@@ -1,26 +1,35 @@
-package com.scb.dshhub.service.plugin;
+package com.scb.dshhub.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.cache.PluginStagedFileIndexCache;
 import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
+import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSubmit;
 import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
+import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
+import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+import com.scb.dshhub.dto.ReviewTaskResponse.PluginVersionReview;
 import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.service.AuditRequestContext;
-import com.scb.dshhub.service.ReviewPortalAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
@@ -33,8 +42,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -49,25 +60,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 审核页包内文件浏览的应用服务（design §7.6，tasks.md T12）。
- *
- * <p>本服务是三条只读端点（清单 / 单文件内容 / 单文件下载）的唯一编排点，硬规则全部在这里落地：
- * <ol>
- *   <li><b>数据源只有一处</b>：{@code plugin_submission.staged_tarball_key} 指向的暂存 tarball。
- *       本类<b>不持有也不引用</b> {@code NpmRegistryPort}——从类型上消灭"410 后回退私服/上游"的可能
- *       （S11）；</li>
- *   <li><b>一致性</b>：每次读取都整包流式重算 sha512 与记录值比对，不一致 409 且不返回任何字节
- *       （§7.6.4）；</li>
- *   <li><b>三层路径防护的第二层</b>：请求 path 先过语法校验（400），再对清单白名单逐字节命中
- *       （大小写敏感，未命中 404），最终由 {@code PluginArchiveReaderPort#readEntry} 在 tar 里复核
- *       （第三层）；</li>
- *   <li><b>审计 fail-closed</b>：三类动作各写一条审计，写失败即 503 不返回内容（§7.6.5）；</li>
- *   <li><b>超限拒绝整次浏览</b>：预算/上限超限一律 413/422，不截断不返回部分内容（§7.6.2）。</li>
- * </ol>
+ * 插件审核的版本详情、扫描证据与暂存包文件读取。
  */
-public class PluginStagedFileService {
+public class ReviewPluginDetailAppService {
 
-    private static final Logger log = LoggerFactory.getLogger(PluginStagedFileService.class);
+    private static final Logger log = LoggerFactory.getLogger(ReviewPluginDetailAppService.class);
 
     private static final String METRIC_NAME = "dshhub.plugin.staged_file";
     private static final String TARGET_TYPE = "PLUGIN_SUBMISSION";
@@ -77,7 +74,11 @@ public class PluginStagedFileService {
     private final PluginSubmitRepository submissions;
     private final PluginVersionRepository versions;
     private final ReviewTaskRepository reviewTasks;
-    private final ReviewPortalAppService reviewPortal;
+    private final PluginRepository plugins;
+    private final PluginScanReportRepository reports;
+    private final NamespaceRepository namespaces;
+    private final ReviewPermissionChecker reviewPermissions;
+    private final RbacService rbac;
     private final ObjectStorageService storage;
     private final PluginArchiveReaderPort archive;
     private final PluginStagedFileIndexCache cache;
@@ -90,24 +91,20 @@ public class PluginStagedFileService {
     private final Clock clock;
     private final ExecutorService readExecutor;
 
-    public PluginStagedFileService(PluginSubmitRepository submissions,
-                                   PluginVersionRepository versions,
-                                   ReviewTaskRepository reviewTasks,
-                                   ReviewPortalAppService reviewPortal,
-                                   ObjectStorageService storage,
-                                   PluginArchiveReaderPort archive,
-                                   PluginStagedFileIndexCache cache,
-                                   PluginStagedFileProperties properties,
-                                   ArchiveLimits limits,
-                                   AuditLogService audit,
-                                   ObjectMapper mapper,
-                                   RequestIdAccessor requestIds,
-                                   MeterRegistry meters,
-                                   Clock clock) {
+    public ReviewPluginDetailAppService(PluginSubmitRepository submissions, PluginVersionRepository versions,
+            ReviewTaskRepository reviewTasks, PluginRepository plugins, PluginScanReportRepository reports,
+            NamespaceRepository namespaces, ReviewPermissionChecker reviewPermissions, RbacService rbac,
+            ObjectStorageService storage, PluginArchiveReaderPort archive, PluginStagedFileIndexCache cache,
+            PluginStagedFileProperties properties, ArchiveLimits limits, AuditLogService audit, ObjectMapper mapper,
+            RequestIdAccessor requestIds, MeterRegistry meters, Clock clock) {
         this.submissions = submissions;
         this.versions = versions;
         this.reviewTasks = reviewTasks;
-        this.reviewPortal = reviewPortal;
+        this.plugins = plugins;
+        this.reports = reports;
+        this.namespaces = namespaces;
+        this.reviewPermissions = reviewPermissions;
+        this.rbac = rbac;
         this.storage = storage;
         this.archive = archive;
         this.cache = cache;
@@ -146,6 +143,49 @@ public class PluginStagedFileService {
      */
     public record StagedFilePayload(StagedFileEntry entry, byte[] bytes, boolean binary,
                                     String detectedType) {
+    }
+
+    public PluginVersionReview getReviewPluginDetail(ReviewTask task) {
+        PluginVersion version = version(task);
+        PluginScanReport report = report(version);
+        return new PluginVersionReview(plugin(task).getPackageName(), version.getVersion(),
+                version.getSha512(),
+                report.getFingerprint(), report.getToolVersion(), report.getCreatedAt(),
+                report.getVerdict().dbValue(), summary(report.getCapabilities()), summary(report.getRedLineCodes()),
+                report.getPluginSubmissionId(), report.getReport(), report.isReportTruncated());
+    }
+
+    private PluginVersion version(ReviewTask task) {
+        return versions.findById(task.getSubjectVersionId())
+                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
+    }
+
+    private Plugin plugin(ReviewTask task) {
+        return plugins.findById(task.getSubjectId())
+                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
+    }
+
+    private PluginScanReport report(PluginVersion version) {
+        return reports.findById(version.getScanReportId())
+                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", version.getId()));
+    }
+
+    private List<String> summary(String json) {
+        List<String> values = new ArrayList<>();
+        try {
+            for (var item : mapper.readTree(json)) {
+                if (item.isTextual()) {
+                    values.add(item.asText());
+                } else if (item.path("code").isTextual()) {
+                    values.add(item.path("code").asText());
+                } else if (item.path("name").isTextual()) {
+                    values.add(item.path("name").asText());
+                }
+            }
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Invalid stored scan summary", exception);
+        }
+        return values;
     }
 
     private enum Operation {
@@ -308,7 +348,10 @@ public class PluginStagedFileService {
                     .filter(task -> submission.getSubmittedBy().equals(task.getSubmittedBy()))
                     .findFirst();
             if (review.isPresent()) {
-                return reviewPortal.canViewReview(review.get(), actor.userId(), actor.namespaceRoles());
+                var namespace = namespaces.findById(submission.getNamespaceId())
+                        .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", submission.getNamespaceId()));
+                return reviewPermissions.canViewReview(review.get(), actor.userId(), namespace.getType(),
+                        actor.namespaceRoles(), rbac.getUserRoleCodes(actor.userId()));
             }
         }
         NamespaceRole role = actor.namespaceRoles().get(submission.getNamespaceId());

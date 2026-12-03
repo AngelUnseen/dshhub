@@ -123,7 +123,7 @@ sequenceDiagram
     actor RV as 有权查看插件审核详情的用户
     participant UI as 审核页 PluginFileBrowser
     participant FC as PluginSubmitFileController
-    participant FS as PluginStagedFileService
+    participant FS as ReviewPluginDetailAppService
     participant Q as PluginSubmitRepository
     participant C as PluginStagedFileIndexCache
     participant AR as PluginArchiveReaderPort
