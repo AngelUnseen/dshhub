@@ -74,7 +74,7 @@ storage → (独立抽象)     # 纯 SPI，不依赖 domain
 
 ### dshhub-search
 - SPI 接口：`SearchIndexService`, `SearchQueryService`, `SearchRebuildService`
-- 一期实现：`PostgresFullTextIndexService`, `PostgresFullTextQueryService`
+- 一期实现：`PostgresFullTextIndexService`, `PostgresSkillFullTextQueryService`
 - 独立搜索文档表 `skill_search_document`
 - 未来扩展点：ES / 向量检索实现
 

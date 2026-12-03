@@ -88,7 +88,7 @@ class PluginMarketLabelFilterTest {
                     Clock.systemUTC(), mock(RequestIdAccessor.class));
             var mvc = MockMvcBuilders.standaloneSetup(new PluginSearchController(
                     new PluginSearchAppService(
-                            new PostgresPluginSearchQueryService(session, namespaces,
+                            new PostgresPluginFullTextQueryService(session, namespaces,
                                     mock(PluginVersionRepository.class), new PluginNamespaceContexts()),
                             namespaceService, mock(RbacService.class), pages, new PluginNamespaceContexts()), responses))
                     .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())

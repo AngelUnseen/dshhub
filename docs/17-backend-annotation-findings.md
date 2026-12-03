@@ -273,7 +273,7 @@ Current state:
 - The remaining intentional exceptions are now narrower and documented in code:
   - `AdminUserSearchRepository`: admin-console-only dynamic criteria search over `UserAccount`
   - `AdminAuditLogAppService`: filter-heavy SQL over append-only audit records
-  - `PostgresFullTextQueryService`: storage-engine-specific PostgreSQL FTS and ranking adapter
+  - `PostgresSkillFullTextQueryService`: storage-engine-specific PostgreSQL FTS and ranking adapter
   - `RbacService`: auth-module-local permission expansion query
 - The broader architectural pattern is still mixed: some flows still use domain repository ports, some use dedicated query repositories, and some app-layer read paths still use direct persistence access.
 - This finding should stay open until the codebase documents or enforces a clearer rule for choosing among those access patterns.

@@ -22,14 +22,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 
 /** PostgreSQL adapter querying live plugin data and applying visibility before pagination. */
 @Service
-@Qualifier("pluginSearch")
-public class PostgresPluginSearchQueryService implements SearchQueryService {
+public class PostgresPluginFullTextQueryService implements SearchQueryService {
     private static final int DEFAULT_MARKET_PAGE_SIZE = 20;
 
     /**
@@ -53,8 +50,8 @@ public class PostgresPluginSearchQueryService implements SearchQueryService {
     private final PluginVersionRepository versions;
     private final PluginNamespaceContexts namespaceContexts;
 
-    public PostgresPluginSearchQueryService(EntityManager entityManager, NamespaceRepository namespaces,
-                                            PluginVersionRepository versions, PluginNamespaceContexts namespaceContexts) {
+    public PostgresPluginFullTextQueryService(EntityManager entityManager, NamespaceRepository namespaces,
+                                              PluginVersionRepository versions, PluginNamespaceContexts namespaceContexts) {
         this.entityManager = entityManager;
         this.namespaces = namespaces;
         this.versions = versions;
@@ -144,7 +141,7 @@ public class PostgresPluginSearchQueryService implements SearchQueryService {
                     .comparingLong(Plugin::getPromptCopyCount).reversed()
                     .thenComparing(byId);
             case "name" -> Comparator
-                    .comparing(PostgresPluginSearchQueryService::sortName, String.CASE_INSENSITIVE_ORDER)
+                    .comparing(PostgresPluginFullTextQueryService::sortName, String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(byId);
             default -> Comparator
                     .comparing((Plugin plugin) -> latestPublishTimestamp(versionsByPlugin.get(plugin.getId())),

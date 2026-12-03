@@ -240,10 +240,10 @@ public record SearchQuery(
 
 注意：
 - 这不是“零成本追加字段”；当前 controller、application service、query service、测试代码都需要同步修改
-- 实现时应显式梳理以下变更点：HTTP 参数解析、`SkillSearchAppService` 参数透传、`PostgresFullTextQueryService` SQL 条件、相关单元测试/控制器测试
+- 实现时应显式梳理以下变更点：HTTP 参数解析、`SkillSearchAppService` 参数透传、`PostgresSkillFullTextQueryService` SQL 条件、相关单元测试/控制器测试
 - 若后续搜索过滤条件继续增加，应考虑把 `SearchQuery` 从位置参数 record 演进为更可扩展的请求对象
 
-`PostgresFullTextQueryService` 的 SQL 拼接逻辑中，当 `labelSlugs` 非空时追加：
+`PostgresSkillFullTextQueryService` 的 SQL 拼接逻辑中，当 `labelSlugs` 非空时追加：
 ```sql
 AND d.skill_id IN (
     SELECT sl.skill_id FROM skill_label sl
@@ -452,7 +452,7 @@ ClawHub CLI 兼容层的搜索接口 `GET /api/v1/search` 一期不支持 label 
 一期至少补充以下测试：
 - `PostgresSearchRebuildService`：验证原有 keywords 来源与 label translations 的组合结果
 - `PostgresSearchRebuildService`：验证 label 删除/翻译修改后，旧 label 词不会残留
-- `PostgresFullTextQueryService`：验证 `labelSlugs` 过滤 SQL 生效，且 count 查询同步生效
+- `PostgresSkillFullTextQueryService`：验证 `labelSlugs` 过滤 SQL 生效，且 count 查询同步生效
 - `SkillSearchController` / `SkillSearchAppService`：验证 `label` 参数透传
 - promotion 相关测试：验证 source skill 与 target skill 的 labels 独立，不发生隐式复制
 

@@ -32,7 +32,7 @@ public class PluginSearchAppService {
     private final PluginPageQueryRepository pages;
     private final PluginNamespaceContexts namespaceContexts;
 
-    public PluginSearchAppService(@Qualifier("pluginSearch") SearchQueryService searchQueryService,
+    public PluginSearchAppService(@Qualifier("postgresPluginFullTextQueryService") SearchQueryService searchQueryService,
                                   NamespaceService namespaceService, RbacService rbacService,
                                   PluginPageQueryRepository pages, PluginNamespaceContexts namespaceContexts) {
         this.searchQueryService = searchQueryService;

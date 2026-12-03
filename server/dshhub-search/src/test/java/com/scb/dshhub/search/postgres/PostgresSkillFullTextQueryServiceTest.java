@@ -21,7 +21,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-class PostgresFullTextQueryServiceTest {
+class PostgresSkillFullTextQueryServiceTest {
 
     @Test
     void searchSqlMustNotReferenceRetiredGithubSyncColumns() {
@@ -32,7 +32,7 @@ class PostgresFullTextQueryServiceTest {
         when(rows.getResultList()).thenReturn(List.of(7L));
         when(total.getSingleResult()).thenReturn(3L);
 
-        var result = new PostgresFullTextQueryService(entityManager).search(new SearchQuery(
+        var result = new PostgresSkillFullTextQueryService(entityManager).search(new SearchQuery(
                 null, null, SearchVisibilityScope.anonymous(), "newest", 1, 1,
                 List.of(), false));
 
@@ -61,7 +61,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of(1L));
         when(countQuery.getSingleResult()).thenReturn(1L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "ai",
@@ -93,7 +93,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of(1L));
         when(countQuery.getSingleResult()).thenReturn(1L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "agent",
@@ -121,7 +121,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "sel",
@@ -151,7 +151,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "x",
@@ -181,7 +181,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "中文",
@@ -211,7 +211,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "self improving",
@@ -239,7 +239,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "中文技能搜索",
@@ -267,7 +267,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "122222222222222222222222",
@@ -300,7 +300,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "review",
@@ -333,7 +333,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "51222222333",
@@ -371,7 +371,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 null,
@@ -401,7 +401,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 null,
@@ -438,7 +438,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of(2L));
         when(countQuery.getSingleResult()).thenReturn(1L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         var result = service.search(new SearchQuery(
                 "demo",
@@ -483,7 +483,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 null,
@@ -512,7 +512,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "issue331",
@@ -540,7 +540,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 null,
@@ -574,7 +574,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
         String payload = "x%' OR 1=1 --";
 
         service.search(new SearchQuery(
@@ -606,7 +606,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
         String payload = "newest desc; drop table skill; --";
 
         service.search(new SearchQuery(
@@ -648,7 +648,7 @@ class PostgresFullTextQueryServiceTest {
                         embeddingService.embed("web search keywords company research"), "PUBLIC", "ACTIVE")
         ));
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(
                 entityManager,
                 repository,
                 embeddingService,
@@ -688,7 +688,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of(201L, 202L));
         when(countQuery.getSingleResult()).thenReturn(1000L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(
                 entityManager,
                 repository,
                 embeddingService,
@@ -728,7 +728,7 @@ class PostgresFullTextQueryServiceTest {
 
         int page = 107_374_183;
         int size = 20;
-        new PostgresFullTextQueryService(entityManager).search(new SearchQuery(
+        new PostgresSkillFullTextQueryService(entityManager).search(new SearchQuery(
                 null, null, SearchVisibilityScope.anonymous(), "newest", page, size));
 
         ArgumentCaptor<Object> offset = ArgumentCaptor.forClass(Object.class);
@@ -749,7 +749,7 @@ class PostgresFullTextQueryServiceTest {
         when(nativeQuery.getResultList()).thenReturn(List.of());
         when(countQuery.getSingleResult()).thenReturn(0L);
 
-        PostgresFullTextQueryService service = new PostgresFullTextQueryService(entityManager);
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
 
         service.search(new SearchQuery(
                 "agent",

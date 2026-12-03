@@ -24,7 +24,7 @@ public interface SearchRebuildService {
 
 插件市场通过 `SearchQueryService` 查询。应用服务解析命名空间和可信调用方范围，搜索后端返回按指定顺序排列的插件 ID 及过滤后的总数。应用服务随后批量读取本页数据，按命中顺序组装卡片。
 
-`dshhub.search.plugin.provider` 默认是 `postgres`。PostgreSQL 适配器读取当前插件、标签和发布版本数据，沿用插件市场的子串匹配及排序规则。可见性由 `PluginVisibilityPolicy` 在分页前裁决，卡片加载时基于当前记录再次校验。接入其他实现时，配置不同的 provider 值并注册带 `@Qualifier("pluginSearch")` 的 `SearchQueryService` Bean。
+技能和插件应用服务分别按 Bean 名注入 `postgresSkillFullTextQueryService` 和 `postgresPluginFullTextQueryService`。插件适配器读取当前插件、标签和发布版本数据，沿用插件市场的子串匹配及排序规则。可见性由 `PluginVisibilityPolicy` 在分页前裁决，卡片加载时基于当前记录再次校验。
 
 ## 2 SearchQuery 模型
 
@@ -92,7 +92,7 @@ PostgreSQL 全文搜索索引：表增加 `search_vector tsvector` 生成列，�
 - `SkillStatusChangedEvent`：归档时移除搜索文档，取消归档时重建。
 - hide/unhide 当前不发上述状态事件，不靠索引 status 更新生效；查询端关联 skill 并过滤 `hidden`，公开搜索还检查发布状态和下载就绪。
 
-实现依据：`SearchIndexEventListener`、`PostgresSearchRebuildService.rebuildBySkill/toDocument` 和 `PostgresFullTextQueryService`。撤回后无发布版本应对公众不可检索，但不能将这一结果写成已物理删除搜索文档。
+实现依据：`SearchIndexEventListener`、`PostgresSearchRebuildService.rebuildBySkill/toDocument` 和 `PostgresSkillFullTextQueryService`。撤回后无发布版本应对公众不可检索，但不能将这一结果写成已物理删除搜索文档。
 
 ## 5 搜索演进路线
 

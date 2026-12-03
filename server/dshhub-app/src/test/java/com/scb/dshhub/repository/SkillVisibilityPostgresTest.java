@@ -1,5 +1,6 @@
 package com.scb.dshhub.repository;
 
+import com.scb.dshhub.search.postgres.PostgresSkillFullTextQueryService;
 import com.scb.dshhub.support.PostgresTestImage;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.review.*;
@@ -141,7 +142,7 @@ class SkillVisibilityPostgresTest {
     private com.scb.dshhub.search.SearchResult search(Fixture fixture, String user, Set<Long> memberships) {
         return new TransactionTemplate(transactions).execute(status -> {
             Skill skill = ((SkillRepository) skills).findById(fixture.skillId()).orElseThrow();
-            return new com.scb.dshhub.search.postgres.PostgresFullTextQueryService(entityManager).search(
+            return new PostgresSkillFullTextQueryService(entityManager).search(
                     new com.scb.dshhub.search.SearchQuery(null, skill.getNamespaceId(),
                             new com.scb.dshhub.search.SearchVisibilityScope(user, memberships, Set.of()),
                             "updated", 0, 10));

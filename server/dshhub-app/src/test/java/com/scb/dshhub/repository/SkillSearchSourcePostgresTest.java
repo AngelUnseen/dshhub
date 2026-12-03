@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.infra.jpa.SkillSearchDocumentEntity;
 import com.scb.dshhub.search.SearchQuery;
 import com.scb.dshhub.search.SearchVisibilityScope;
-import com.scb.dshhub.search.postgres.PostgresFullTextQueryService;
+import com.scb.dshhub.search.postgres.PostgresSkillFullTextQueryService;
 import com.scb.dshhub.support.PostgresTestImage;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -53,7 +53,7 @@ class SkillSearchSourcePostgresTest {
     }
 
     @Autowired private EntityManager em;
-    private PostgresFullTextQueryService query;
+    private PostgresSkillFullTextQueryService query;
     private Namespace team;
     private Skill platform;
     private Skill namespaceOnly;
@@ -61,7 +61,7 @@ class SkillSearchSourcePostgresTest {
 
     @BeforeEach
     void setup() {
-        query = new PostgresFullTextQueryService(em);
+        query = new PostgresSkillFullTextQueryService(em);
         em.persist(new UserAccount("source-owner", "Owner", null, null));
         team = new Namespace("source-team", "Source team", "source-owner");
         em.persist(team);

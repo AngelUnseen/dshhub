@@ -68,7 +68,7 @@ class PluginPageQueryRepositoryTest {
     private PluginPage searchMarket(List<Plugin> candidates, Map<Long, Namespace> namespacesById,
                                     String keyword, String sort, int page, int size,
                                     boolean includeLabels, PluginVisibilityActor actor) {
-        var backend = new PostgresPluginSearchQueryService(mock(EntityManager.class), namespaces, versions,
+        var backend = new PostgresPluginFullTextQueryService(mock(EntityManager.class), namespaces, versions,
                 new PluginNamespaceContexts());
         var result = backend.match(candidates, namespacesById,
                 new SearchQuery(keyword, null, new SearchVisibilityScope(actor.id(), actor.memberNamespaceIds(),
@@ -82,7 +82,7 @@ class PluginPageQueryRepositoryTest {
     @Test
     @DisplayName("查询里不出现 visibility / is_public：可见性只由策略判定")
     void marketCandidatesNeverFilterOnVisibility() {
-        String jpql = PostgresPluginSearchQueryService.MARKET_CANDIDATE_JPQL.toLowerCase();
+        String jpql = PostgresPluginFullTextQueryService.MARKET_CANDIDATE_JPQL.toLowerCase();
 
         assertThat(jpql).doesNotContain("visibility");
         assertThat(jpql).doesNotContain("is_public");

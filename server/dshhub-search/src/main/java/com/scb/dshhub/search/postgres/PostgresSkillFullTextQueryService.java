@@ -12,7 +12,6 @@ import jakarta.persistence.Query;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Locale;
-import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,8 +34,7 @@ import java.util.Set;
  * controller-facing query repositories.
  */
 @Service
-@Primary
-public class PostgresFullTextQueryService implements SearchQueryService {
+public class PostgresSkillFullTextQueryService implements SearchQueryService {
     private static final int MAX_QUERY_TERMS = 8;
     private static final int SHORT_PREFIX_LENGTH = 2;
     private static final String TITLE_VECTOR_SQL = "to_tsvector('simple', coalesce(title, ''))";
@@ -51,19 +49,19 @@ public class PostgresFullTextQueryService implements SearchQueryService {
     private final int candidateMultiplier;
     private final int maxCandidates;
 
-    public PostgresFullTextQueryService(EntityManager entityManager) {
+    public PostgresSkillFullTextQueryService(EntityManager entityManager) {
         this(entityManager, null, null, new SearchTextTokenizer(), false, 0.35D, 8, 120);
     }
 
     @Autowired
-    public PostgresFullTextQueryService(EntityManager entityManager,
-                                        SkillSearchDocumentJpaRepository searchDocumentRepository,
-                                        SearchEmbeddingService searchEmbeddingService,
-                                        SearchTextTokenizer searchTextTokenizer,
-                                        @Value("${dshhub.search.semantic.enabled:true}") boolean semanticEnabled,
-                                        @Value("${dshhub.search.semantic.weight:0.35}") double semanticWeight,
-                                        @Value("${dshhub.search.semantic.candidate-multiplier:8}") int candidateMultiplier,
-                                        @Value("${dshhub.search.semantic.max-candidates:120}") int maxCandidates) {
+    public PostgresSkillFullTextQueryService(EntityManager entityManager,
+                                             SkillSearchDocumentJpaRepository searchDocumentRepository,
+                                             SearchEmbeddingService searchEmbeddingService,
+                                             SearchTextTokenizer searchTextTokenizer,
+                                             @Value("${dshhub.search.semantic.enabled:true}") boolean semanticEnabled,
+                                             @Value("${dshhub.search.semantic.weight:0.35}") double semanticWeight,
+                                             @Value("${dshhub.search.semantic.candidate-multiplier:8}") int candidateMultiplier,
+                                             @Value("${dshhub.search.semantic.max-candidates:120}") int maxCandidates) {
         this.entityManager = entityManager;
         this.searchDocumentRepository = searchDocumentRepository;
         this.searchEmbeddingService = searchEmbeddingService;

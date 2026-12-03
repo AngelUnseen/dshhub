@@ -83,7 +83,7 @@ class NamespacePluginQueryRepositoryTest {
 
             var memberRoles = Map.of(1L, NamespaceRole.MEMBER);
             var search = new PluginSearchAppService(
-                    new PostgresPluginSearchQueryService(session, namespaces, mock(PluginVersionRepository.class),
+                    new PostgresPluginFullTextQueryService(session, namespaces, mock(PluginVersionRepository.class),
                             new PluginNamespaceContexts()), namespaceService, mock(RbacService.class), query,
                     new PluginNamespaceContexts());
             String sort = "newest";
