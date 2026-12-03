@@ -162,8 +162,8 @@
 
 ## P1 治理
 
-> 范围：审核接入（含审核页包内文件浏览、审核先于发布、代发重试链）后开放团队空间提交；Git 来源（含扫描）、文件夹上传、命名空间插件 tab 与治理动作（下架/恢复/撤版/删除/释放包名/黑名单）、索引状态列、重扫/放行/误报入口、升级漂移清单、可见范围缩窄、举报入口+只读后台。
-> 出口条件（§15）：验收 C 中 9、E(16–21) 全组（**16 必过、17 须证明发布失败可重试且不改审核结论**）、G 中 26–27，另验 11 之①②；**包内文件浏览出口：S1–S13 全绿，任一不绿本阶段不出口**；全部满足后才翻 `SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED=true`。
+> 范围：审核接入（含审核页包内文件浏览、审核先于发布、代发重试链）后开放团队空间提交；Git 来源（含扫描）、文件夹上传、命名空间插件 tab 与治理动作（下架/恢复/撤版/删除/释放包名/黑名单）、索引状态列、可见范围缩窄。
+> 出口条件（§15）：验收 C 中 9、E(16–21) 全组（**16 必过、17 须证明发布失败可重试且不改审核结论**），另验 11 之①②；**包内文件浏览出口：S1–S13 全绿，任一不绿本阶段不出口**；全部满足后才翻 `SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED=true`。
 
 - [x] **T11 【原子单元 3 · 必须同批】`PLUGIN_VERSION` 审核分流 + 显式拒绝 + S14/S15/S16**（依赖 T10；承接回归保护 3/4 的激活）
   - **做什么**：`ReviewSubjectType` 加 `PLUGIN_VERSION`；`ReviewTask.forPluginVersion(...)` 工厂；`ReviewService` 两个入口对 `PLUGIN_VERSION` **显式拒绝**（抛 `DomainBadRequestException("review.unsupported_subject")`）并转给 `PluginReviewDecisionService`，绝不落技能发布分支；`JpaGovernanceQueryRepository`、`ReviewPortalAppService` 加分支；`review_task` 部分唯一索引已在 T02。审核页字段块展示暂存包 sha512 + 扫描指纹/工具版本/时间 + 裁决与能力/红线摘要 + 版本包名（npm 为冻结版本），常驻固定文案「该版本尚未上架，通过后才会进入插件市场与索引」；审核队列/详情/approve/reject 四类 DTO **不得**含 `publishState/published/publishAttempt/publishError/nextAttemptAt`（**S20**）。自审允许且留痕（`selfReview`），平台管理员审 `PLUGIN_VERSION` → 403。
@@ -204,7 +204,7 @@
     - **遗留备案（非缺陷）**：① Windows 本机无 symlink 创建权限，1 条 symlink 探针 skip（CI/Linux 覆盖）；② 前端 `invitation-controls.test.tsx` 在并行负载下有时序 flake（隔离重跑通过），与 T14 无关，建议后续单独治理。
 
 - [x] **T15 可见范围缩窄 + 命名空间插件 tab + 索引状态列 + S24**（依赖 T10、T13）
-  - **做什么**：新增窄端点 `PATCH /api/v1/plugins/{ns}/{slug}/visibility`，**只受理三条缩窄路径**（PUBLIC→NAMESPACE_ONLY/PRIVATE、NAMESPACE_ONLY→PRIVATE），立即生效 + 审计 `PLUGIN_VISIBILITY_CHANGED` + `markDirty`；任何变宽 → 409 `PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING` + 固定文案「v1 不支持放宽可见范围，如需放宽请重新提交」（**v1 不做放宽审核**，§14.2 Q11 已裁）。命名空间详情 tab 顺序 `技能/插件/成员/审核/设置`，列表含"索引状态"列（已收录/待重建/未收录：空间为私有/未收录：可见范围非公开/未收录：最新版本裁决为有红线/未收录：无已上架版本），筛选支持状态/关键词/标签/漂移命中，空态区分两类。状态文案由 `visibility + namespace.isPublic` 两字段按 §8.4 四行判定表取（**S24**），私有空间显示「已通过（仅空间内可见）」，三条稳定说明句四语言齐平；不进索引的分发路径给站内手工安装命令。
+  - **做什么**：新增窄端点 `PATCH /api/v1/plugins/{ns}/{slug}/visibility`，**只受理三条缩窄路径**（PUBLIC→NAMESPACE_ONLY/PRIVATE、NAMESPACE_ONLY→PRIVATE），立即生效 + 审计 `PLUGIN_VISIBILITY_CHANGED` + `markDirty`；任何变宽 → 409 `PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING` + 固定文案「v1 不支持放宽可见范围，如需放宽请重新提交」（**v1 不做放宽审核**，§14.2 Q11 已裁）。命名空间详情 tab 顺序 `技能/插件/成员/审核/设置`，列表含"索引状态"列（已收录/待重建/未收录：空间为私有/未收录：可见范围非公开/未收录：最新版本裁决为有红线/未收录：无已上架版本），筛选支持状态/关键词/标签，空态区分两类。状态文案由 `visibility + namespace.isPublic` 两字段按 §8.4 四行判定表取（**S24**），私有空间显示「已通过（仅空间内可见）」，三条稳定说明句四语言齐平；不进索引的分发路径给站内手工安装命令。
   - **涉及文件**：`server/skillhub-app/.../controller/PluginVisibilityController.java`、`.../service/PluginQueryService.java`、`web/src/features/namespace/namespace-management-nav.tsx`（加 `plugins` tab）、`web/src/pages/dashboard/namespace-plugins.tsx`、`web/src/i18n/locales/{zh,en,ko,ru}.json`（`plugin.visibility.*`、`plugin.visibility.indexStatus.*`）。
   - **验收**：**S24** 全绿——4 行判定表 × `{匿名,非成员,空间成员,作者,空间 ADMIN,平台管理员}` × `{详情页,安装文档}` 逐格断言 200/403/404（**详情页 403、安装文档/`/dsh/*` 404，两套语义不合并**）；四语言 × 三档文案 + 三条稳定说明句逐字符比对；反例单测（isPublic=true + NAMESPACE_ONLY 仍渲染「仅命名空间」）；复跑 S20 grep 门禁；与 S23 共用夹具交叉断言。**PRD §11 验收 18**（tab 顺序、索引状态列、可下架/恢复/撤版/挂摘标签/改可见范围仅缩窄立即生效且放宽被拒固定文案、标签断言）通过；可见范围变更触发 markDirty + 审计断言绿；`make test-backend-app`、`make test-frontend` 全绿。
 
@@ -220,32 +220,27 @@
   - **后端全量结果**：`mvn -o -pl dshhub-app -am test` 已执行完毕。应用模块共 1826 项，0 断言失败、41 项因 Docker 不可用而初始化报错、2 项跳过。
   - **勾选记录（2026-12-02）**：按用户决定勾选 T16。Docker 环境阻塞的后端用例，以及未运行的真实 PostgreSQL 生命周期、索引生效时限和浏览器验收，留待后续补验。
 
-- [ ] **T17 重扫/放行/撤销/误报 + 升级漂移 + 举报入口**（依赖 T10、T11、T13）
-  - **做什么**：`POST .../versions/{version}/rescan`（空间/平台管理员、限流、每次新增报告不覆盖）；红线放行 `POST /api/v1/plugins/scan-reports/{id}/waiver`（仅平台管理员、必填理由、按 `(package_name,version,fingerprint)` 承载、内容变指纹变则失效、可撤销）；撤销导致自动下架时站内通知**作者与当时放行的审核人**、沿用现有通知渠道、同一次写入审计；放行结论与理由摘要对提交者/治理侧可见（不展开证据、不显示"通过"）、用户侧不展示；误报入口带工具版本与证据指向上游、本站不改判规则。扫描器升级批量重扫不改状态，结论由"未检出"变"有红线"则自动下架 + 告警附差异清单（版本/旧裁决/新裁决/命中 code/处理入口）+ 列表按漂移命中筛选（不做批量操作）。举报：`plugin_report` 窄表 + `PluginReportController`（submit + 只读 list），复用既有举报管理页加只读 tab，不复用 `skill_report`、不做处置状态机、无 status 列；理由码复用 `report-text.ts`。
-  - **涉及文件**：`server/skillhub-app/.../controller/PluginScanGovernanceController.java`、`.../controller/PluginReportController.java`、`.../service/PluginScanGovernanceService.java`、`server/skillhub-domain/.../plugin/PluginScanWaiver.java`、`server/skillhub-app/.../task/plugin/PluginScanDriftWorker.java`（新增）、`web/src/features/report/report-text.ts`（复用不改）、`web/src/pages/**`（举报入口与只读 tab）。
-  - **验收**：**PRD §11 验收 26**（放行并填理由 → 提交继续走审核与发布直至上架、结论与理由摘要对提交者/治理侧可见但不展开证据不显示通过、用户侧不展示、撤销后已上架版本自动下架）、**27**（扫描器升级重扫使版本由未检出变有红线 → 自动下架、从索引消失、告警附差异清单、列表可按漂移命中筛选）通过；重扫限流 429、每次新增报告历史不覆盖断言绿；撤销通知作者与放行审核人且审计同写断言绿；举报无 status 列、后台只读无处置按钮断言绿；`make test-backend-app`、`make test-frontend` 全绿。
-
-- [ ] **T18 P1 出口门禁与团队空间开关翻转**（依赖 T11–T17 全绿）
+- [ ] **T18 P1 出口门禁与团队空间开关翻转**（依赖 T11–T16 全绿）
   - **做什么**：逐条跑 §15 的 P1 出口条件并留证据；确认 S1–S13 全绿后，才把 `SKILLHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED` 由 `false` 翻为 `true`，前端**零改动**（能力值经 `GET /submit-capabilities` 下发），团队空间提交入口自动可用、置灰文案自动消失。
-  - **验收**：验收 C 中 9、E(16–21) 全组（**16 必过含审核页包内文件浏览人工走查与"审核页只写发布/上架、不写平台内部动作"文案断言；17 须证明发布失败可重试且不改审核结论**）、G 中 26–27、11 之①②全部有执行记录；**S1–S13 全绿（任一不绿不出口）**；开关翻转后团队空间深链提交返回 202 而非 403、前端无 diff；`make test-backend-app`、`make test-frontend`、`make web-lint-gate`、`make plugin-index-verify` 全绿。**缺一不勾选、不翻开关。**
+  - **验收**：验收 C 中 9、E(16–21) 全组（**16 必过含审核页包内文件浏览人工走查与"审核页只写发布/上架、不写平台内部动作"文案断言；17 须证明发布失败可重试且不改审核结论**）、11 之①②全部有执行记录；**S1–S13 全绿（任一不绿不出口）**；开关翻转后团队空间深链提交返回 202 而非 403、前端无 diff；`make test-backend-app`、`make test-frontend`、`make web-lint-gate`、`make plugin-index-verify` 全绿。**缺一不勾选、不翻开关。**
 
 ---
 
 ## P2 统计与打磨
 
-> 范围：view/copy_prompt 采集（浏览只落库不展示）、复制次数三处同源展示、四语言齐平、CI 索引校验、扫描器升级演练。出口条件（§15）：验收 F(22) 通过；漂移检查（G27）进 CI 回归。
+> 范围：view/copy_prompt 采集（浏览只落库不展示）、复制次数三处同源展示、四语言齐平、CI 索引校验。出口条件（§15）：验收 F(22) 通过。
 
 - [ ] **T19 统计采集与三处同源展示 + 打磨**（依赖 T18）
-  - **做什么**：`POST /api/v1/plugins/{ns}/{slug}/stats` 上报 `view`/`copy_prompt`，按 `pluginId+event+IP HMAC+UTC 日期` 去重（`dedup_key`，密钥缺失降级并在 health 报 WARN）；`plugin_stat_event`/`plugin_stat_daily` 落库，**浏览数不进任何界面、不向作者开放统计后台**（§13 #14）；对外唯一计数 `prompt_copy_count` 在详情页、市场卡片、「我的插件」列表三处同源同字段同文案（标注"按来源去重，仅供参考"），复制到的是确定版本（`copy_prompt` 记 version）。四语言文案齐平（本期无用户侧披露文案）；冒烟脚本；`make plugin-index-verify` 进 PR 流水线（仅索引相关改动触发）与夜间定时；扫描器升级演练：锁定版本改 ARG + 发布说明 + 全量重扫对比 + 漂移差异清单进 CI 回归（G27）。
+  - **做什么**：`POST /api/v1/plugins/{ns}/{slug}/stats` 上报 `view`/`copy_prompt`，按 `pluginId+event+IP HMAC+UTC 日期` 去重（`dedup_key`，密钥缺失降级并在 health 报 WARN）；`plugin_stat_event`/`plugin_stat_daily` 落库，**浏览数不进任何界面、不向作者开放统计后台**（§13 #14）；对外唯一计数 `prompt_copy_count` 在详情页、市场卡片、「我的插件」列表三处同源同字段同文案（标注"按来源去重，仅供参考"），复制到的是确定版本（`copy_prompt` 记 version）。四语言文案齐平（本期无用户侧披露文案）；冒烟脚本；`make plugin-index-verify` 进 PR 流水线（仅索引相关改动触发）与夜间定时。
   - **涉及文件**：`server/skillhub-app/.../controller/PluginStatsController.java`、`.../service/PluginStatAggregationService.java`、`server/skillhub-domain/.../plugin/PluginStatEvent.java`、`web/src/pages/{plugin-detail,plugins}.tsx`、`web/src/pages/dashboard/my-plugins.tsx`、`web/src/i18n/locales/{zh,en,ko,ru}.json`、`Makefile`、`scripts/`（冒烟/演练脚本）。
-  - **验收**：**S26 ④**（三处同源投影断言）复跑绿；**PRD §11 验收 22** 通过（只在三处展示 `复制提示词次数`、同日同源重复复制只计 1 次、全站无"安装量/下载量"字样、浏览数不进任何界面）；`make plugin-index-verify`（CI 官方库校验）与漂移检查进 CI 且绿；四语言一致性测试绿；`make test-backend-app`、`make test-frontend`、`make check` 全绿。
+  - **验收**：**S26 ④**（三处同源投影断言）复跑绿；**PRD §11 验收 22** 通过（只在三处展示 `复制提示词次数`、同日同源重复复制只计 1 次、全站无"安装量/下载量"字样、浏览数不进任何界面）；`make plugin-index-verify`（CI 官方库校验）进 CI 且绿；四语言一致性测试绿；`make test-backend-app`、`make test-frontend`、`make check` 全绿。
 
 ---
 
 ## P3 可选增强（无硬验收，按需立项）
 
 - [ ] **T20 可选增强 backlog**（依赖 T19；不阻塞出口）
-  - **做什么**：作者撤回 submission（`POST /submissions/{id}/cancel`，v1 用"重新提交"覆盖即可）；红线放行超过 180 天的复核报表；图标手工上传（当前只取包内 `icon`）；索引分片（Q4 口径若改判，见 §14.2）。每项单独评估后再立批。
+  - **做什么**：作者撤回 submission（`POST /submissions/{id}/cancel`，v1 用"重新提交"覆盖即可）；图标手工上传（当前只取包内 `icon`）；索引分片（Q4 口径若改判，见 §14.2）。每项单独评估后再立批。
   - **验收**：无强制验收；若立项则按对应 §/PRD 条款补断言。
 
 ---
@@ -293,7 +288,7 @@
 | Q14 | 发布技能页收回控制台布局 + 页头返回 + 两步提交（原型 S09）是否纳入本期 | 仅为产品意图，**不写成已实现**、不据此改真实发布页代码 | 本任务清单不含该项实现；待用户拍板后另起变更 |
 | Q15（已裁决关闭） | 全量改名 skillhub → dshhub 的**外部契约**（GitHub 仓库 URL、外部文档站、已发布 npm 包 `@astron-team/skillhub`、ghcr 镜像仓库）是否同步改名/迁移 | **2026-11-30 用户裁决：E1–E5 全部保留旧名，二次开发不改原项目；新 npm 包与镜像由本项目开发完成后自行发布；不阻塞 T01R** | 保留旧名并登记入 residue 白名单（见 T01R 外部契约表 E1–E5）；历史 changelog/归档/`.git` 不改写；白名单逐条列明，除此之外任何 `skillhub` 命中即缺陷 |
 
-> 另：PRD §13 的 Q2（私有空间存在性提示）、Q6（用户指定分支/tag/commit，本期已裁不支持）见 PRD 原文；Q4/Q5/Q10/Q11/Q12 已在 design §14.2 裁决或标注不阻塞，按已裁口径执行（标签运营可增删、放行绑指纹长期有效、可见范围无默认必选、v1 不放宽、缩窄沿用行内交互）。
+> 另：PRD §13 的 Q2（私有空间存在性提示）、Q6（用户指定分支/tag/commit，本期已裁不支持）见 PRD 原文；Q4/Q10/Q11/Q12 已在 design §14.2 裁决或标注不阻塞，按已裁口径执行（标签运营可增删、可见范围无默认必选、v1 不放宽、缩窄沿用行内交互）。
 
 ---
 
@@ -314,6 +309,6 @@
 
 **回归保护 1–9**：1→T01+T09；2→T01+T06；3→T01+T11；4→T01+T11；5→T01+T02；6→T01+T09；7→T14；8→T04+T14；9→T03+T04（全部在 T01 落地测试定义）。
 
-**PRD §11 验收 1–27**：1→T06/T10；2→T08/T09；3→T06；4→T07；5→T06/T09；6→T06；7→T06；8→T03/T09；9→T14；10→T03/T04；11→T04/T16；12→T03；13→T09；14→T09；15→T09；16→T11/T12/T13；17→T13；18→T08/T15；19→T16；20→T16；21→T16；22→T19；23→T07；24→T03/T07；25→T03；26→T17；27→T17/T19。
+**PRD §11 验收 1–25**：1→T06/T10；2→T08/T09；3→T06；4→T07；5→T06/T09；6→T06；7→T06；8→T03/T09；9→T14；10→T03/T04；11→T04/T16；12→T03；13→T09；14→T09；15→T09；16→T11/T12/T13；17→T13；18→T08/T15；19→T16；20→T16；21→T16；22→T19；23→T07；24→T03/T07；25→T03。
 
 **P0 出口**：T10；**P1 出口**：T18；**P2 出口**：T19；**P3**：T20；**待排期设计修订**：T21（design §8.5 索引校验器契约与脚本，T18/T19 出口前完成，不改产品 schema）；**待排期代码修订**：T22（私服推送认证 token → username/password 账密 / Basic Auth，代码待处理，本轮不改代码、不阻塞出口）。

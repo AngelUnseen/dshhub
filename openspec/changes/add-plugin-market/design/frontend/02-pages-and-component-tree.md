@@ -20,9 +20,8 @@ pages/plugins.tsx
 
 pages/plugin-detail.tsx
 ├── PluginDetailHeader          (图标/标题/包名复制/标签（可多个，无标签时不占位）/作者/版本/更新时间/复制次数)
-│   ├── VisibilityStatusBadge   (状态文案三档：`NAMESPACE_ONLY`→「仅命名空间」、`PRIVATE`→「私有」、私有空间→「已通过（仅空间内可见）」、否则「已上架」；**由 DTO 的 `visibility` + `namespaceIsPublic` 判定**（§8.4、§16 S24），前端不按空间猜)
-│   └── PluginReportEntry       (举报入口：文字按钮「举报」+ 图标；登录才渲染，匿名点击走登录并回跳本页)
-├── (已删除) VerdictBadgeLine    (**v2.20 ② 起用户侧不展示任何裁决徽标**——产品目标 4 删除、用户侧本期不做披露；裁决与理由摘要只在提交者 / 治理侧可见，PRD §1.1/§1.2/§7)
+│   └── VisibilityStatusBadge   (状态文案三档：`NAMESPACE_ONLY`→「仅命名空间」、`PRIVATE`→「私有」、私有空间→「已通过（仅空间内可见）」、否则「已上架」；**由 DTO 的 `visibility` + `namespaceIsPublic` 判定**（§8.4、§16 S24），前端不按空间猜)
+├── (已删除) VerdictBadgeLine    (**v2.20 ② 起用户侧不展示任何裁决徽标**——产品目标 4 删除、用户侧本期不做披露；裁决只在提交者 / 治理侧可见，PRD §1.1/§1.2/§7)
 ├── VisibilityNoticeLine        (稳定说明句：仅命名空间 / 私有 / 所属空间为私有（§10.5 的 `plugin.visibility.notice.*`），非 `PUBLIC` 或私有空间才渲染)
 ├── PluginLabelPanel            (**v2.21 新增**。作者本人 / 空间 ADMIN / SUPER_ADMIN 可见，其余角色整块不渲染；挂 / 摘标签，候选取 `GET /api/v1/labels` 的可见标签，`PRIVILEGED` 类型仅 SUPER_ADMIN 可操作（复用技能侧 `canManageLabelType`）；形态对齐 `skill-label-panel.tsx`，PRD §8.3)
 ├── PluginReadmePanel           (快照 Markdown，图片仅 https:)
@@ -34,9 +33,8 @@ pages/plugin-detail.tsx
 │   ├── SourceInfo              npm：registry 地址；git：**仓库地址 + 提交号**
 │   │                           （两者都是服务端解析结果，不是用户原话；包固定在仓库根目录；PRD §5.1）
 │   └── EnginesInfo
-└── (已删除) PluginSecurityDisclosure / VerdictBadge / VerdictBadgeLine / CapabilityChips / RedLineList / EvidenceCollapse / WaiverNotice / DisclaimerBlock / DisclaimerLine / EquivalentCommand —— **用户侧所有披露相关区块整块移除**（PRD §1.1/§1.2/§5.1/§7 v2.20 ②，原型 S03 / S04 裁决）。裁决/能力清单/红线列表/证据/字面量去向/扫描器版本与时间/免责说明**一概不在用户侧任何界面展开**（详情页、卡片 / 列表、安装文档、索引），只在治理侧：审核页完整报告（§4.6/§7.2）+ 包内文件浏览（§4.7/§7.6）。扫描只作上架闸门 + 治理侧审核依据。**判定规则、四裁决、扫描契约、证据生成本身一概不变**——只改"证据展示在哪一侧"、用户侧本期不展示。
+└── (已删除) PluginSecurityDisclosure / VerdictBadge / VerdictBadgeLine / CapabilityChips / RedLineList / EvidenceCollapse / DisclaimerBlock / DisclaimerLine / EquivalentCommand —— **用户侧所有披露相关区块整块移除**（PRD §1.1/§1.2/§5.1/§7 v2.20 ②，原型 S03 / S04 裁决）。裁决/能力清单/红线列表/证据/字面量去向/扫描器版本与时间/免责说明**一概不在用户侧任何界面展开**（详情页、卡片 / 列表、安装文档、索引），只在治理侧：审核页完整报告（§4.6/§7.2）+ 包内文件浏览（§4.7/§7.6）。扫描只作上架闸门 + 治理侧审核依据。**判定规则、四裁决、扫描契约、证据生成本身一概不变**——只改"证据展示在哪一侧"、用户侧本期不展示。
 
-PluginReportDialog                (举报弹窗，挂在详情页：理由码下拉 + details(仅 other 必填) + 提交后「已收到，管理员会跟进」态)
 
 pages/dashboard/plugin-submit.tsx
 ├── PluginSubmitBackButton      (**ghost + ArrowLeft** 返回按钮，页头「返回我的插件」；**v2.20 裁决：固定返回 `/dashboard/plugins`「我的插件」**，不读 `returnTo`、不依赖浏览器后退、不按来源改目标。**产品意图（原型 S05），不写成"已实现"**；真实发布页是否覆盖 header 的 "intentionally omitted" 待用户拍板，PRD §6.1/§13 Q6，见 §14.2)
@@ -64,13 +62,13 @@ pages/dashboard/plugin-submit.tsx
 pages/dashboard/my-plugins.tsx
 ├── MyPluginsHeader             (标题 + `PluginSubmitButton`；与市场页头、空间 tab 页头**同一组件同一态**)
 ├── SubmissionsInFlight         (在途提交区：**以提交为单位**，不是以插件为单位)
-│   ├── SubmissionRow           (包名@版本 / 来源 / 当前阶段 / 已等待 / 进度条 / 放行进度)
+│   ├── SubmissionRow           (包名@版本 / 来源 / 当前阶段 / 已等待 / 进度条)
 │   ├── SubmissionStageHint     (阶段解释 + 失败态给出可自修动作：改包重提 / 重试 / 看报告)
 │   └── SubmissionEmptyHint     (无在途：「当前没有进行中的提交」)
 ├── MyPluginsFilterBar          (关键词 q + 状态 + 空间 + 标签 + 裁决 + 「仅看在途」开关)
 └── PluginTable (共用组件)
     ├── 列：图标+标题 / 包名 / 空间 / 状态徽标 / 最新版本 / 裁决徽标（提交者 / 治理侧可见）/ 复制提示词次数（与详情页、市场卡片同源同字段同文案，取 promptCopyCount，PRD §10 v2.20 S06）/ 更新时间
-    └── 操作列(查看/下架/重新上架/撤版/软删/看原因/重新提交/重新扫描)
+    └── 操作列(查看/下架/重新上架/撤版/软删/看原因/重新提交)
 
 pages/dashboard/namespace-plugins.tsx
 ├── NamespacePluginsHeader      (空间名 + `PluginSubmitButton`（本空间维度的可用性）+ 计数)
@@ -86,7 +84,6 @@ features/plugin/
 ├── review-fields.tsx           (审核页的插件专属字段块：暂存包 sha512 / 扫描指纹 / 报告时间与工具版本 / 固定上架口径文案；**不含任何发布或代发状态字段**，§16 S20)
 ├── review-files.tsx            (PluginFileBrowser：**复用** features/skill 的 file-tree + CodeRenderer + file-type-utils，
 │                                只做插件侧数据接入与布局；文本走文本节点、二进制只给元信息+下载)
-├── report-dialog.tsx           (举报弹窗；理由码文案复用既有 features/report/report-text.ts)
 ├── source-forms/               (四来源表单)
 └── scan/
     ├── verdict-meta.ts         (裁决 → 徽标/文案映射；**v2.20 ② 起仅供提交者 / 治理侧使用**（我的插件 / 空间插件 tab / 审核页）——市场卡片与公开详情页不再挂载任何裁决徽标，用户侧本期不展示披露)

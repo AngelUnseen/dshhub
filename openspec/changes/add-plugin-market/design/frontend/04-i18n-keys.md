@@ -55,7 +55,6 @@ plugin.detail.disclaimer.line
 plugin.scan.verdict.clear               → 未检出风险信号
 plugin.scan.verdict.review              → 需确认
 plugin.scan.verdict.red                 → 有红线
-plugin.scan.verdict.waived              → 管理员已确认风险
 plugin.scan.capability.shell / .fs-read / .fs-write / .network / .credentials
 plugin.scan.capability.env / .subagent / .host-runtime / .llm / .dynamic-code
 plugin.scan.redLine.install-script / .core-tamper / .creds-network
@@ -63,7 +62,6 @@ plugin.scan.redLine.plaintext-http / .literal-ip
 plugin.scan.evidence.title
 plugin.scan.disclaimer.title / .body / .limitation1..5
 plugin.scan.toolVersion / .scannedAt / .fingerprint
-plugin.scan.falsePositive.link
 
 plugin.submit.title / .subtitle
 plugin.submit.namespace.label / .help
@@ -107,7 +105,7 @@ plugin.mine.inFlight.editPackage          → 改包后重新提交
 plugin.mine.filter.q / .status / .namespace / .label / .verdict / .inFlight
 plugin.table.column.plugin / .version / .status / .label / .verdict / .copyCount / .actions
                                           （`.copyCount` 为「我的插件」列表的复制提示词次数列，与 `plugin.card.copyCount` 同源同字段同文案、取 `promptCopyCount`，PRD §10 v2.20 S06；**不得新增浏览数列/键**）
-plugin.table.action.view / .hide / .restore / .reason / .resubmit / .rescan / .review
+plugin.table.action.view / .hide / .restore / .reason / .resubmit / .review
 plugin.table.action.yank / .unyank / .delete / .releaseName
 plugin.table.action.yankConfirm / .deleteConfirm / .releaseNameConfirm
 plugin.status.DRAFT / .PENDING / .LISTED / .HIDDEN / .BLOCKED / .REMOVED
@@ -141,7 +139,6 @@ plugin.visibility.indexStatus.notPublic   → 未收录：可见范围非公开
                                           （**照抄 `PRD §3.4` 字面量**，不新造第二个索引状态枚举，§5.4）
 plugin.visibility.change.title / .label / .help
 plugin.visibility.change.widenDisabled    → 放宽可见范围需重新提交（v1 只受理缩窄，变宽方向置灰，§7.2、§14.2 Q11）
-plugin.detail.report.entry                → 举报
 plugin.review.staged                     → 暂存包（尚未上架）
 plugin.review.fingerprint                 → 内容指纹
 plugin.review.reportAge                   → 报告生成于 {days} 天前 · 工具 {version}
@@ -165,19 +162,14 @@ plugin.review.authorSelfNotice            → 你是本次提交的作者（中�
 plugin.review.canReview.reason.notSpaceAdmin → 仅该空间的空间管理员可审核
 plugin.review.canReview.reason.notPending   → 该插件版本已不在待审状态
 plugin.review.reject.dialogTitle / .reasonLabel / .reasonRequired
-plugin.report.title
-plugin.report.reason.label / .reason.misleading / .reason.malicious / .reason.license / .reason.spam / .reason.other
-plugin.report.details.label / .detailsRequired
-plugin.report.submit / .cancel / .accepted
 
 plugin.error.packageNameTaken / .versionExists / .submissionInFlight
 plugin.error.invalidPackage / .gitUnresolved / .archiveTooLarge / .archiveUnsafe
 plugin.error.noPermission / .uploadSourceDisabled
-plugin.error.scanRedLine / .scanFailed / .scanInvalidReport / .scanRateLimited
+plugin.error.scanRedLine / .scanFailed / .scanInvalidReport
 plugin.error.registryPublishFailed / .packageNameMismatch / .submitRateLimited
 plugin.error.iconInvalid / .packageNameReserved / .packageNameBlocked / .versionNotYankable
 plugin.error.publishArtifactMissing / .notRemoved
-plugin.error.reportRateLimited / .reportDetailsRequired
 plugin.error.versionNotReviewable / .publishNotRetryable / .gitHostNotAllowed
 plugin.error.gitUnreachable / .gitAuthFailed / .gitRepoNotFound / .gitDefaultBranchMissing / .gitPackageNotFound / .gitFieldNotSupported / .versionFieldNotSupported
 plugin.error.stagedSubmissionNotFound / .stagedFilePathInvalid / .stagedFileNotFound

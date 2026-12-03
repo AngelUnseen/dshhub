@@ -11,9 +11,8 @@
 | `PluginSubmissionController` | `/api/v1/plugins/submissions/**`、`/api/v1/plugins/submit-capabilities` | 提交、提交状态轮询、**提交入口可用性**（`PRD §6.1` 能力开关，前端唯一判定来源，§7.2） |
 | `PluginSubmissionFileController` | `/api/v1/plugins/submissions/{id}/files`、`.../files/content`、`.../files/download` | **审核用包内文件只读浏览**（清单/单文件/下载）。独立成类而不是塞进 `PluginSubmissionController`：这一组端点的响应头、审计与限流都与提交轮询完全不同，混在一个类里最容易在改一处时把 `text/html` 漏出去（§7.2、§7.6） |
 | `PluginIndexController` | `/dsh/**` | `index.json`、`icons/**`、`install/**.md` |
-| `PluginSecurityScanController` | `/api/v1/plugins/scan-reports/**`、`.../versions/{v}/security-scan`、`.../rescan`、`.../waiver` | 披露、完整报告、重扫、放行 |
+| `PluginSecurityScanController` | `/api/v1/plugins/scan-reports/**`、`.../versions/{v}/security-scan` | 披露、完整报告 |
 | `PluginDashboardController` | `/api/v1/dashboard/plugins`、`/api/v1/dashboard/namespaces/{slug}/plugins` | 我的插件、空间维度列表 |
-| `PluginReportController` | `/api/v1/plugins/{ns}/{slug}/report`、`/api/v1/plugins/reports` | 举报提交（登录用户）+ 举报**只读**列表（`SKILL_ADMIN`/`SUPER_ADMIN`）；**本期无处置端点、无状态流转**（§7.2、§13 #15） |
 
 ### 3.4 适配器接口签名（先冻结）
 
@@ -120,7 +119,6 @@ public record ArchiveLimits(int maxEntries, long maxUncompressedBytes, long maxE
 | 限流 | `@RateLimit(category=..., authenticated=..., anonymous=...)` | 新 category | — |
 | 扫描 | scanner 容器的并发闸、硬超时、临时根、脱敏 | `/scan-plugin-upload`、`dsh-trust-check`、报告语义、裁决函数 | 与 `skill-scanner` 不共用表、不共用语义（PRD §7.5） |
 | 异步 | `claim(now, lease)` + `FOR UPDATE SKIP LOCKED` 模式 | 两张新表、两套状态机 | 不复用 `scan_task_outbox`（语义不同、失败处理不同） |
-| 举报 | 前端 `features/report/report-text.ts` 的理由码文案映射、举报弹窗形态；后台"举报管理"页加一个**只读**专题 tab | 新表 `plugin_report` + `PluginReportService`（新，只有 `submit` + `list` 两个方法） | 既有 `skill_report.skill_id` 是 `NOT NULL`，`SkillReportService.submit` 还会断言 skill 存在并发布 skill 领域事件——泛型化要同时改表、改服务契约与既有后台查询三处。举报本身只有"谁报了哪个对象、理由是什么"三个语义，新建窄表风险更低。**复用文案，不复用表**：理由码取同一套（`misleading/malicious/license/spam/other`），避免同一个问题在两处有两种叫法。本期**没有处置流程**（PRD §1.2 只承诺入口），所以表里也没有状态列 |
 
 **禁止新增的跨模块依赖**：
 

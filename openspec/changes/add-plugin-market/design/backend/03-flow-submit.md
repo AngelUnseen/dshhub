@@ -160,22 +160,17 @@ sequenceDiagram
         end
 
         WK->>DB: saveScanReport(submissionId, attemptNo, status, verdict, fingerprint)
-        Note over WK,DB: 报告一律挂 submission（plugin_version_id 可空）<br/>红线与失败也有落点, 放行与追溯才有对象可绑
+        Note over WK,DB: 报告一律挂 submission（plugin_version_id 可空）<br/>红线与失败均可追溯
 
         alt verdict = ERROR (fail closed)
             WK->>Q: retryLater 或 failTerminal(plugin.error.scanFailed)
         else verdict = RED
-            alt 该指纹已有有效放行
-                WK->>A: record(PLUGIN_WAIVER_APPLIED)
-                WK->>WK: 按 review/clear 继续
-            else 无放行
-                WK->>Q: toScanRed(reportId)
-                WK->>A: record(PLUGIN_SCAN_RED)
-                Note over WK: 不建版本 / 不写私服 / 不标脏索引<br/>等待管理员按指纹放行, 或作者改包重提
-            end
+            WK->>Q: toScanRed(reportId)
+            WK->>A: record(PLUGIN_SCAN_RED)
+            Note over WK: 不建版本 / 不写私服 / 不标脏索引<br/>作者可改包重提
         end
 
-        alt verdict = REVIEW | CLEAR (或已放行)
+        alt verdict = REVIEW | CLEAR
             WK->>DB: upsertPlugin + insertVersion(status=SCAN_PASSED)
             alt 空间需审核
                 WK->>DB: 建 review_task(PLUGIN_VERSION)
@@ -207,11 +202,11 @@ sequenceDiagram
 
 关键不变量：
 0. **npm 版本提交即冻结、全流程复用**：npm 来源的版本在提交那一刻由 `resolveLatest` 解析并冻结进 `plugin_submission.source_payload`（`resolvedVersion` + `resolvedAt`）；`materialize` 下载、`scan`、`publish`、`upsertVersion`、索引组装**全程读这一个冻结版本，任何阶段都不重新解析 latest**。理由：`latest` 会移动，若审核/代发时重解析，上游在提交后发了新版本就会导致"审的是 A、发的是 B"，破坏下面第 2 条 sha512 一致性与 §8.4 第 15 条"扫的就是发的"断言。上游后续发版不影响已上架版本；要上新版必须重新提交（重新解析一次 latest）。
-1. **扫描在代发之前**：`NpmRegistryPort.publish` 只在 `verdict ∈ {REVIEW, CLEAR}`、或该指纹命中 `plugin_scan_waiver` 的有效放行时被调用。
+1. **扫描在代发之前**：`NpmRegistryPort.publish` 只在 `verdict ∈ {REVIEW, CLEAR}`时被调用。
 2. **被扫字节 = 被发字节**：`materialize` 产出的 `tarballPath` 同时用于 `scan` 与 `publish`，`sha512` 落到 `plugin_version.sha512` 与 `plugin_scan_report.tarball_sha512`，两者不等即视为供应链绕过（生成期断言 + 告警）。
-3. **红线留痕但不落版本**：`RED` 写一份 `SUCCESS + RED` 报告（挂 `plugin_submission_id`，`plugin_version_id` 为 NULL），提交转 `SCAN_RED`；**不建版本、不写私服、不标脏索引**。报告必须落库，否则放行与"当时为什么拦"都无对象可绑（这是对 R1 的修正）。
+3. **红线留痕但不落版本**：`RED` 写一份 `SUCCESS + RED` 报告（挂 `plugin_submission_id`，`plugin_version_id` 为 NULL），提交转 `SCAN_RED`；**不建版本、不写私服、不标脏索引**。报告必须落库，供追溯拦截原因（这是对 R1 的修正）。
 4. **闸门顺序固定为：扫描 → 审核（仅团队空间）→ 代发 → 上架**（用户第二次裁决，覆盖 v2.2 的"先代发后审核"）。审核人批的是**尚未推送的暂存包**，私服上此刻什么都没有；通过后代发才把制品推上去，代发成功才 `LISTED`。**这条顺序的代价换成了另一种**：审核通过后代发可能长期失败（网络/凭据/私服保留策略），版本停在 `APPROVED` 上不了架——审核结论不回滚、可重试，见 §4.6 与 §14.1 A11。
-5. **报告归属以提交为准**：同一提交每次重扫新增一行（`(submission_id, attempt_no)` 唯一），版本只在代发+落库成功后回填 `plugin_version_id`；`plugin_version.scan_report_id` 指向最新一条。
+5. **报告归属以提交为准**：同一提交每次扫描尝试新增一行（`(submission_id, attempt_no)` 唯一），版本只在代发+落库成功后回填 `plugin_version_id`；`plugin_version.scan_report_id` 指向最新一条。
 6. **图标只取包内声明，且声明了就必须合格**：图标由 `package.json` 的 `dsh.icon`（或 `icon`）声明，指向包内相对路径；物化阶段校验"文件存在 + 读取字节 ≤ 32 KiB + 头部魔数属于 SVG/PNG/JPEG/WebP + SVG 不含 `<script`/`on*=`/外部 `xlink:href`"。不合法即 `VALIDATION_FAILED(plugin.error.iconInvalid)`。**不做站内上传入口**——v1 图标唯一来源是包内容，这样"索引里的图标"与"装到的包"永远同源，也省掉一套权限与存储路径。
 
 图标校验的具体参数（handover 缺口 #3）：

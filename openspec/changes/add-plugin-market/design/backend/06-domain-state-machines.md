@@ -14,7 +14,7 @@ stateDiagram-v2
     DRAFT --> LISTED: 首个版本免审通过
     PENDING --> LISTED: 审核通过
     PENDING --> HIDDEN: 全部版本被拒或迁移终止
-    LISTED --> HIDDEN: 下架 / 红线漂移 / 全部版本 YANKED
+    LISTED --> HIDDEN: 下架 / 全部版本 YANKED
     HIDDEN --> LISTED: 恢复上架
     DRAFT --> BLOCKED: 黑名单
     PENDING --> BLOCKED: 黑名单
@@ -39,7 +39,7 @@ stateDiagram-v2
 | 转 PENDING | 空间发布策略要求审核 | — | — |
 | 转 LISTED | 存在 `LISTED` 版本且私有空间判定为公开 | `latest_scan_verdict` 随版本更新；`markDirty` | `PLUGIN_LISTED` |
 | 下架 HIDDEN | 空间 ADMIN / `SKILL_ADMIN` / `SUPER_ADMIN` | `markDirty`；索引下一轮剔除 | `PLUGIN_HIDDEN`（含 reasonCode） |
-| 恢复 LISTED | 同上，且**至少一个 `LISTED` 版本**（撤空后不允许直接恢复）、最新裁决非 red（除非指纹已放行） | `markDirty` | `PLUGIN_RESTORED` |
+| 恢复 LISTED | 同上，且**至少一个 `LISTED` 版本**（撤空后不允许直接恢复）、最新裁决非 red | `markDirty` | `PLUGIN_RESTORED` |
 | **黑名单 BLOCKED** | 仅 `SUPER_ADMIN`；必填理由 | **一个事务里同时成立三件事**：① 状态置 `BLOCKED`（等价即刻下架）→ 详情页、安装文档、图标、`/dsh/*` 上该插件**全部路径立即 404**；② `markDirty` → 下一轮索引重建剔除（端到端 ≤2 分钟，§8.3）；③ 该 `package_name` 的后续提交在同步校验即 409 `packageNameBlocked`。**存量 tarball 不删除**（保留取证），但永不再进入索引。三件事的成败与理由同一次写审计 | `PLUGIN_BLOCKED`（理由 + 影响版本清单 + 三件事的结果码） |
 | 解除黑名单 | 仅 `SUPER_ADMIN`；必填理由 | 清空 `blocked_*`，状态回落 `HIDDEN`（**不自动恢复上架**，需再走一次"恢复上架"，避免误解除直接对外） | `PLUGIN_UNBLOCKED` |
 | 软删 REMOVED | **空间 `ADMIN` + 平台管理员（`SKILL_ADMIN` / `SUPER_ADMIN`）**（`PRD §9` 矩阵；已裁决，非建议值）；必填理由 | 写 `removed_at/removed_by/remove_reason`；保留 tarball 与报告；`markDirty`；详情页与安装文档立即 404，索引下一轮剔除；**`package_name` 不自动释放**，该包名后续提交在同步校验返回 409 `plugin.error.packageNameReserved` | `PLUGIN_REMOVED`（理由 + 影响版本清单） |
@@ -49,7 +49,7 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> SCAN_PASSED: 扫描通过（review/clear 或已放行红线）
+    [*] --> SCAN_PASSED: 扫描通过（review/clear）
     SCAN_PASSED --> REVIEW_PENDING: 空间需审核（建 review_task）
     SCAN_PASSED --> PUBLISHING: 空间免审 + zip/folder
     SCAN_PASSED --> LISTED: 空间免审 + npm/git（已有可分发位置，无需代发）
@@ -61,7 +61,7 @@ stateDiagram-v2
     PUBLISHING --> APPROVED: 重试耗尽/不可重试（需审核空间：停在"已通过待上架"）
     PUBLISHING --> SCAN_PASSED: 重试耗尽/不可重试（免审空间：回待上架态）
     PUBLISHING --> LISTED: 代发成功
-    LISTED --> YANKED: 撤版 / 红线漂移自动下架
+    LISTED --> YANKED: 撤版
     YANKED --> LISTED: 恢复（制品仍在，不走代发）
     LISTED --> HIDDEN_BY_PARENT: 插件级下架
     REJECTED --> [*]
@@ -89,7 +89,7 @@ stateDiagram-v2
 
 | 事件 | 前置条件 | 副作用 | 审计 |
 |---|---|---|---|
-| 落库为 SCAN_PASSED | 扫描 `review`/`clear`/已放行 red（**两个空间都一样**） | 版本行；**制品留在暂存区**；不进索引 | `PLUGIN_VERSION_CREATED` |
+| 落库为 SCAN_PASSED | 扫描 `review`/`clear`（**两个空间都一样**） | 版本行；**制品留在暂存区**；不进索引 | `PLUGIN_VERSION_CREATED` |
 | 转 REVIEW_PENDING | 空间**需审核** | 建 `review_task(PLUGIN_VERSION)`；通知审核人；**私服无该版本** | `PLUGIN_VERSION_AWAITING_REVIEW` |
 | 免审直接 PUBLISHING | 空间**免审** 且来源 `zip`/`folder` | 进代发队列 | `PLUGIN_VERSION_PUBLISH_SCHEDULED` |
 | 免审直接 LISTED（npm/git） | 空间**免审** 且来源 `npm`/`git` | 同一事务内置 `LISTED` + `publish_timestamp=now` + `markDirty`；**不写 `next_attempt_at`、不进代发队列、不出现 `PUBLISHING`** | `PLUGIN_VERSION_LISTED`（detailJson 带 `sourceType`，用于区分"代发成功"与"本就无需代发"两类上架） |
@@ -102,8 +102,7 @@ stateDiagram-v2
 | 代发失败（免审空间） | 同上 | 退回 `SCAN_PASSED`；提交侧记 `PUBLISH_FAILED` | `PLUGIN_PUBLISH_FAILED` |
 | 手动重试发布 | 管理员（`SKILL_ADMIN`/`SUPER_ADMIN`）或作者，版本 ∈ {`APPROVED`, `SCAN_PASSED`} 且父插件未上架；幂等（重复调用不改首次审计） | `publish_attempt` 清零、`next_attempt_at=now`，回队列 | `PLUGIN_VERSION_PUBLISH_RETRIED` |
 | 撤版 YANKED | 空间 ADMIN / 作者 / 管理员；`status='LISTED'`；幂等 | 从索引移除（下一轮）；tarball 保留；若撤掉的是最后一个 `LISTED` 版本 → 父插件置 `HIDDEN`（**不允许"已上架但无可安装版本"**）、`latest_version_id` 回填剩余最高 LISTED 版本（无则 NULL）、`markDirty`；作者在「我的插件」看到「已无可安装版本」，恢复上架必须先有至少一个可上架版本 | `PLUGIN_VERSION_YANKED` |
-| 恢复版本 LISTED | 同上；`status='YANKED'`；最近成功报告裁决非 red（或已按指纹放行）；私服仍可取到制品（否则 409 `publishArtifactMissing`）；幂等 | 直接 `LISTED`（**不走代发**：制品没被删，重复 publish 同版本会被私服拒），父插件若为 `HIDDEN` 需再走"恢复上架"；`markDirty` | `PLUGIN_VERSION_UNYANKED` |
-| 自动下架 | 升级重扫后 `clear→red` 且指纹未放行；或**撤销放行**后该版本变为未放行 red | 父插件置 `HIDDEN`；`markDirty`；告警；**同一次审计内**站内通知作者与该次放行的判定人（不新增通知通道） | `PLUGIN_AUTO_HIDDEN_SCAN_DRIFT` / `PLUGIN_WAIVER_REVOKED` |
+| 恢复版本 LISTED | 同上；`status='YANKED'`；最近成功报告裁决非 red；私服仍可取到制品（否则 409 `publishArtifactMissing`）；幂等 | 直接 `LISTED`（**不走代发**：制品没被删，重复 publish 同版本会被私服拒），父插件若为 `HIDDEN` 需再走"恢复上架"；`markDirty` | `PLUGIN_VERSION_UNYANKED` |
 
 **"已通过/待上架"三态（`SCAN_PASSED` 未审、`APPROVED` 待上架、`PUBLISHING` 上架中）的可见性**（产品裁决 + 新链路补充）：三者都**没有可安装制品**，对非成员一律按"未上架"处理——详情页 404、安装文档 404、不进索引；空间成员与作者在「我的插件」/空间插件 tab 可见，能看到当前阶段、失败原因（`publish_error`）、`publish_attempt` 与「重试发布」入口。理由：非成员看到它没有任何可行动作，只会误以为市场里有个坏插件；而作者必须看得见"卡在哪一步"。**这三个态只对 `zip`/`folder` 存在**：npm/git 版本从扫描通过（或审核通过）那一刻起就是 `LISTED`，不存在"已通过但没上架"的窗口，作者也不会看到"等待发布"。
 
@@ -124,9 +123,6 @@ stateDiagram-v2
     SCANNING --> REVIEW_PENDING: 裁决 review / clear，空间需审核
     SCANNING --> PUBLISHING: 裁决 review / clear，空间免审 + zip/folder
     SCANNING --> LISTED: 裁决 review / clear，空间免审 + npm/git（无需代发）
-    SCAN_RED --> REVIEW_PENDING: 管理员按指纹放行（需审核空间）
-    SCAN_RED --> PUBLISHING: 管理员按指纹放行（免审空间 + zip/folder）
-    SCAN_RED --> LISTED: 管理员按指纹放行（免审空间 + npm/git）
     SCAN_RED --> CANCELED: 作者改包重提 / 超期归档
     REVIEW_PENDING --> PUBLISHING: 审核通过（zip/folder）
     REVIEW_PENDING --> LISTED: 审核通过（npm/git，直接上架）
@@ -149,7 +145,7 @@ stateDiagram-v2
 | `RECEIVED` | 已受理，等待/等待重试 | 「排队中」+ 已等待时长 | 否 |
 | `MATERIALIZING` | 下载/解包/规范化 tarball | 「准备安装包」 | 否 |
 | `SCANNING` | 静态扫描 | 「正在进行能力披露」 | 否 |
-| `SCAN_RED` | 命中红线，报告已存档待裁决 | 「有红线」+ 证据 + 放行进度 + 改包重提指引 | **否**（可被放行后继续，或被作者重提取代） |
+| `SCAN_RED` | 命中红线，报告已存档待裁决 | 「有红线」+ 证据 + 改包重提指引 | **否**（可被作者重提取代） |
 | `REVIEW_PENDING` | 扫描通过、等人工审核（仅需审核空间） | 「等待审核」（`PRD §6.5` 原文）；副行**固定文案**「该版本尚未上架，通过后才会进入插件市场与索引」（`PRD §6.5` v2.15 原文） | 否 |
 | `PUBLISHING` | 代发私服（**仅 zip/folder**，可自环重试） | 「上架中」（`PRD §6.5` 原文；**不写"内部源"、不解释来源差异**） | 否 |
 | `LISTED` | 流程成功结束、已上架 | 按 `PRD §8.4` 四行判定表：公开空间 + `PUBLIC` →「已上架」；公开空间 + `NAMESPACE_ONLY` →「仅命名空间」；任一空间 + `PRIVATE` →「私有」；私有空间 + `PUBLIC`/`NAMESPACE_ONLY` →「已通过（仅空间内可见）」。**不得只按"空间是否公开"猜**（判定入口唯一，见 §8.1 `PluginVisibilityPolicy`） | 是 |
@@ -172,9 +168,9 @@ stateDiagram-v2
 | → `MATERIALIZING` | worker `claim` | `next_attempt_at <= now` 且 lease 空闲/过期 | 写 `lease_until`、`lease_owner` | — |
 | → `SCANNING` | 物化完成 | tarball `sha512` 已记录，包名/版本一致 | 写 `staged_tarball_key` | — |
 | → `SCAN_RED` | 裁决 red | `redLines` 非空 | **写报告 `SUCCESS+RED`（`plugin_scan_report.plugin_submission_id`，`attempt_no`）**；不建版本、不写私服、不标脏索引 | `PLUGIN_SCAN_RED`（含 code 与 fingerprint） |
-| → `REVIEW_PENDING` | 裁决 review/clear（或已放行）**且空间需审核** | 建版本（`SCAN_PASSED`）→ 立即转 `REVIEW_PENDING` | 建 `review_task(PLUGIN_VERSION)`；通知审核人；**制品留在暂存区，私服无该版本** | `PLUGIN_SCAN_PASSED` / `PLUGIN_WAIVER_APPLIED` |
-| → `PUBLISHING`（免审，zip/folder） | 裁决 review/clear（或已放行）**且空间免审** | 建版本（`SCAN_PASSED`）→ 立即代发 | 调 `NpmRegistryPort.publish` | `PLUGIN_SCAN_PASSED` |
-| → `LISTED`（免审直上，npm/git） | 裁决 review/clear（或已放行）**且空间免审** | 建版本（`SCAN_PASSED`）→ 同一事务置 `LISTED` | `publish_timestamp=now`；`markDirty`；**不调 `NpmRegistryPort.publish`**（npm 的制品本就在源上、git 按地址+提交号分发） | `PLUGIN_SCAN_PASSED` + `PLUGIN_VERSION_LISTED` |
+| → `REVIEW_PENDING` | 裁决 review/clear**且空间需审核** | 建版本（`SCAN_PASSED`）→ 立即转 `REVIEW_PENDING` | 建 `review_task(PLUGIN_VERSION)`；通知审核人；**制品留在暂存区，私服无该版本** | `PLUGIN_SCAN_PASSED` |
+| → `PUBLISHING`（免审，zip/folder） | 裁决 review/clear**且空间免审** | 建版本（`SCAN_PASSED`）→ 立即代发 | 调 `NpmRegistryPort.publish` | `PLUGIN_SCAN_PASSED` |
+| → `LISTED`（免审直上，npm/git） | 裁决 review/clear**且空间免审** | 建版本（`SCAN_PASSED`）→ 同一事务置 `LISTED` | `publish_timestamp=now`；`markDirty`；**不调 `NpmRegistryPort.publish`**（npm 的制品本就在源上、git 按地址+提交号分发） | `PLUGIN_SCAN_PASSED` + `PLUGIN_VERSION_LISTED` |
 | → `PUBLISHING`（审核后，zip/folder） | 审核通过 | 版本 `REVIEW_PENDING`、任务 pending | 版本 → `APPROVED` → worker 领走；`review_task` 结案 | `PLUGIN_REVIEW_APPROVED` |
 | → `LISTED`（审核后直上，npm/git） | 审核通过 | 版本 `REVIEW_PENDING`、任务 pending | 版本 → `LISTED`（**`APPROVED` 不落库**）；`review_task` 结案；`markDirty` | `PLUGIN_REVIEW_APPROVED` + `PLUGIN_VERSION_LISTED` |
 | `PUBLISHING` 自环 | 私服 5xx / 连接失败 | `attempt_count < maxAttempts` | `attempt_count++`、`next_attempt_at = now + backoff(2^n, cap 5m)` | `PLUGIN_PUBLISH_RETRY`（warning 级） |
@@ -189,11 +185,10 @@ stateDiagram-v2
 
 补充规则：
 - **重试计数只有一处**：退避与 `maxAttempts` 由提交的 `attempt_count` 维护；版本侧 `PUBLISHING` 只是镜像状态，不独立计数（`plugin_version.publish_attempt` 仅用于排障与"该版本被代发过几次"的追溯）。**代发是唯一的重试链**——撤包链路已随链路反转删除（§13 #16）。
-- **放行后的走向**：`SCAN_RED` 被按指纹放行时，先按空间分流、再按来源分流——需审核空间进 `REVIEW_PENDING`；免审空间 + `zip`/`folder` 进 `PUBLISHING`；免审空间 + `npm`/`git` 直接 `LISTED`（§5.2 来源分流）。若放行发生在作者已重新提交之后，旧提交转 `CANCELED`，放行记录仍按 `package_name@version+fingerprint` 生效，新提交在扫描出同一指纹时直接复用（写入 `PLUGIN_WAIVER_APPLIED` 审计）。
 - **`SCAN_RED` 不进活动唯一索引**：红线是"待裁决"而非"在途"，作者改包后应立即能重提，不被旧提交挡住（见 §6.2 的 `uq_plugin_submission_active`）。
 - **`REVIEW_PENDING` 与 `PUBLISHING` 都在活动唯一索引内**：二者都属于在途，同 `name@version` 不允许再提交一次。
-- **红线超期归档**：`SCAN_RED` 持续 30 天无放行且无新提交 → 转 `CANCELED`（报告与 tarball 保留）。
-- **审核期不因时效重扫**：审核用提交时的报告，不做"报告超过 N 天自动重扫"。过时风险见 §14.1 A12，缓解只有两条——作者重新提交即重扫、管理员手动重扫（`.../rescan`）。
+- **红线超期归档**：`SCAN_RED` 持续 30 天无新提交 → 转 `CANCELED`（报告与 tarball 保留）。
+- **审核期不因时效重扫**：审核用提交时的报告，不做"报告超过 N 天自动重扫"。过时风险见 §14.1 A12，作者可重新提交以获取新报告。
 - **审核期暂存包必须可读**：`REVIEW_PENDING` 状态期间 `staged_tarball_key` 不得被清理任务回收（清理任务只处理终态行），否则审核页只能看到 sha512 看不到内容，审核人被迫"盲批"（§14.1 A18）。可浏览窗口与清理时机见 §6.4。
 - 重试上限：`maxAttempts = 5`（默认），耗尽后一律终态，**不无限重试**——否则一条坏包会永久占用 worker。
 

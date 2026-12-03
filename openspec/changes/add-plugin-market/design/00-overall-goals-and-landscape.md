@@ -149,7 +149,7 @@ graph TB
 Helm 侧变更：
 - `deploy/k8s/base` 与 `overlays` 增加 server 的 plugin 配置块（ConfigMap）+ 敏感项（Secret：`DSHHUB_NPM_REGISTRY_USERNAME`、`DSHHUB_NPM_REGISTRY_PASSWORD`、`DSHHUB_PLUGIN_GIT_READ_TOKEN`；`transport=ssh` 时另挂 **SSH 私钥文件**与 `known_hosts`（0600，非 root 可读），**不要把私钥塞进环境变量**）。私服账密仅用于写入（publish），读取侧仍匿名只读（D2）；账密不进 ConfigMap / 文档 / 日志 / 提交快照。
 - **不要**为 `/dsh/` 单独加 Ingress path：`/dsh/` 与 `/` 同属 web 入口，由 nginx 分流，避免两处路由规则各自演化。
-- scanner replicas 保持 1：`MAX_CONCURRENT_SCANS=1` + 单进程僵尸回收语义（硬超时会 `os._exit(124)` 让容器重启），多副本会让"升级漂移重扫"并发不可控。
+- scanner replicas 保持 1：`MAX_CONCURRENT_SCANS=1` + 单进程僵尸回收语义（硬超时会 `os._exit(124)` 让容器重启）。
 
 ### 2.4 网络边界表
 

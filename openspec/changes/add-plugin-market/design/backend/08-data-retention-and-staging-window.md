@@ -8,11 +8,9 @@
 | 数据 | 策略 |
 |---|---|
 | `plugin_scan_report.report` | 原始 JSON 序列化后 > 1 MiB 时只存稳定字段（`name/version/spec/capabilities/redLineCodes/errors`）+ `summary`，并置 `report_truncated = true`；展示与闸门只用稳定字段 |
-| `plugin_scan_report` | 永久保留（含红线与失败行）：放行、审计与"当时为什么拦/放"都要靠它；`plugin_version.scan_report_id` 指向最新一条 |
-| `plugin_scan_waiver` | 永久保留（含已撤销行），撤销不删行 |
+| `plugin_scan_report` | 永久保留（含红线与失败行）：用于审计和追溯拦截原因；`plugin_version.scan_report_id` 指向最新一条 |
 | `plugin_submission` | **不删行**，只清大字段：终态 180 天后把 `source_payload` 置 `'{}'`、`error_detail` 置 NULL、`staged_tarball_key` 置 NULL，保留 `package_name/version/status/created_at/submitted_by` 作为追溯索引。原因：`plugin_scan_report` 以 `ON DELETE CASCADE` 挂在提交上，而版本又通过 `scan_report_id` 指向报告，删提交会连带删报告并被版本外键挡住（RESTRICT），清理任务必然失败 |
 | `plugin_stat_event` | 保留 90 天（只用于去重与短期回算），长期看 `plugin_stat_daily` |
-| `plugin_report` | 永久保留（含已处置行）。举报是合规留痕：需要证明"某次下架/驳回是因为有人报了什么、谁在什么时候怎么处理的"。不因插件软删而清空，`ON DELETE CASCADE` 只在物理删插件时生效（本设计不物理删） |
 | `tarball` | 永久保留（追溯用）。key 内含 `sha512` 前缀，内容寻址，天然幂等。**审核拒绝后也不删本站留存的暂存包**（按 90 天清理策略处理）：本站留的是"当时审的是什么"的证据，删除会让事后追溯断链 |
 | `dsh/index/v{gen}.json` | 保留最近 10 个 `gen`，更早的由清理任务删除；永不删除 `current_key` 指向的对象 |
 
@@ -24,10 +22,10 @@
 |---|---|---|---|---|
 | `RECEIVED` / `MATERIALIZING` | 无（还没物化） | **否** | — | 树不渲染，只显示「包还在准备中」 |
 | `SCANNING` | `staged_tarball_key`（物化已完成） | **是** | — | 正常浏览；顶部提示仍常驻 |
-| `REVIEW_PENDING` / `SCAN_RED`（待放行） | `staged_tarball_key` | **是（必须）** | **不得清理**（清理任务只处理终态行，§5.3） | 正常浏览 |
+| `REVIEW_PENDING` | `staged_tarball_key` | **是（必须）** | **不得清理**（清理任务只处理终态行，§5.3） | 正常浏览 |
 | 已通过、代发中 / 代发失败 | `staged_tarball_key` | **是** | 代发成功前不清理 | 正常浏览 + 代发状态行 |
 | `LISTED` | 优先 `plugin_version.tarball_key`（永久留存、内容寻址），`sha512` 必须与库值相等；缺失时才回落 `staged_tarball_key` | **是（追溯用）** | 代发成功后 `staged_tarball_key` 可清；`plugin_version.tarball_key` 永久保留 | 正常浏览；此时内容已可由私服直接取，接口不因此扩大可见范围 |
-| `REVIEW_REJECTED` / `PUBLISH_FAILED` / `VALIDATION_FAILED` 且未满保留期 | `staged_tarball_key` | **是** | 满 `DSHHUB_PLUGIN_PUBLISH_RETENTION_DAYS`（默认 90 天）后删对象 | 正常浏览（"当时审的是什么"的证据） |
+| `SCAN_RED` / `REVIEW_REJECTED` / `PUBLISH_FAILED` / `VALIDATION_FAILED` 且未满保留期 | `staged_tarball_key` | **是** | 满 `DSHHUB_PLUGIN_PUBLISH_RETENTION_DAYS`（默认 90 天）后删对象 | 正常浏览（"当时审的是什么"的证据） |
 | 终态且已过保留期 | 对象已删 | **否** | 90 天删对象；180 天由 §6.3 的清字段任务把 `staged_tarball_key` 置 NULL | 树不渲染，显示「包内容已按保留策略清理（保留 {days} 天）」+ 仍展示 sha512/指纹/报告 |
 
 三条口径（与既有规则不冲突，是把它们对齐后的结果）：

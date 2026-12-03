@@ -13,15 +13,17 @@
 - 高位段：守卫的 `FORK_VERSION_FLOOR = 10000`，高位段只要求"无重复"（`highBand.distinct().count() == size`），**允许跳号**。已占用 `V10000`（`remove-github-sync`）。
 - 因此本变更只占一个号：**`V10001`**。不预留号段：仓库内没有任何号段预留约定，预留只在多个 fork 变更并行改迁移时才成立，本变更独占推进，空 100 个号只增加解释成本。若将来出现并行变更，各自取下一个可用高位号即可（高位段不要求连续）。
 
-文件粒度：**单文件**。10 张新表 + 循环外键 + seed + `review_task` 索引全部在一个文件内完成。理由是 Flyway 按文件提交事务：拆成多个文件时第 N 个失败会留下前 N-1 个已提交的半套 schema，必须 `flyway repair` 手工收敛；单文件让全新域的空库迁移要么全有、要么全无。循环外键在单文件内同样可解——先建两张表、再用 `ALTER TABLE ... ADD CONSTRAINT` 补约束。
+文件粒度：**单文件**。8 张业务所需新表 + 循环外键 + seed + `review_task` 索引全部在一个文件内完成。理由是 Flyway 按文件提交事务：拆成多个文件时第 N 个失败会留下前 N-1 个已提交的半套 schema，必须 `flyway repair` 手工收敛；单文件让全新域的空库迁移要么全有、要么全无。循环外键在单文件内同样可解——先建两张表、再用 `ALTER TABLE ... ADD CONSTRAINT` 补约束。
 
 | 顺序 | 文件 | 内容 | 依赖 |
 |---|---|---|---|
-| 1 | `V10001__plugin_market.sql` | 10 张表 + 循环 FK（建表后 ALTER 补）+ `plugin_index_state` seed + `review_task` 部分唯一索引与注释 | `namespace`、`review_task` |
+| 1 | `V10001__plugin_market.sql` | 8 张业务所需新表 + 循环 FK（建表后 ALTER 补）+ `plugin_index_state` seed + `review_task` 部分唯一索引与注释 | `namespace`、`review_task` |
 
-文件内顺序不可调换：`plugin` 先于 `plugin_label` 与 `plugin_version`；`plugin_scan_report` 先建表（`plugin_submission_id` 暂不加内联 FK），等 `plugin_submission` 建表后用 `ALTER` 补双向 FK；`plugin_scan_waiver` 依赖 `plugin_submission`；`plugin_report` 只依赖 `plugin`，放在 `review_task` 索引之前；`review_task` 的索引放在最后。空库从 V1 全量执行到 `V10001` 必须成功；`dirty` seed 值取 `TRUE`，让首次启动就生成一份合法的空索引。
+文件内顺序不可调换：`plugin` 先于 `plugin_label` 与 `plugin_version`；`plugin_scan_report` 先建表（`plugin_submission_id` 暂不加内联 FK），等 `plugin_submission` 建表后用 `ALTER` 补双向 FK；`review_task` 的索引放在最后。空库从 V1 全量执行到 `V10001` 必须成功；`dirty` seed 值取 `TRUE`，让首次启动就生成一份合法的空索引。
 
-### 6.2 DDL（可直接执行）
+### 6.2 目标数据模型 DDL
+
+> 以下描述当前业务范围所需的数据模型。仓库现有 `V10001` 保留早期迁移预留的字段和表。
 
 ```sql
 -- 文件：V10001__plugin_market.sql（单文件；PostgreSQL DDL 事务性，整体成功或整体回滚）
@@ -137,7 +139,6 @@ CREATE TABLE plugin_version (
     submission_source   VARCHAR(8)     NOT NULL,
     scan_verdict        VARCHAR(16),
     scan_report_id      BIGINT,
-    scan_waived         BOOLEAN        NOT NULL DEFAULT FALSE,
     publish_attempt     INT            NOT NULL DEFAULT 0,
     publish_error       VARCHAR(1000),
     next_attempt_at     TIMESTAMPTZ,
@@ -168,12 +169,10 @@ CREATE TABLE plugin_version (
         (source_type = 'git' AND git_commit IS NOT NULL AND git_branch IS NOT NULL
          AND git_resolved_at IS NOT NULL)
         OR (source_type = 'npm' AND git_commit IS NULL AND git_branch IS NULL
-            AND git_resolved_at IS NULL)),
-    CONSTRAINT ck_plugin_version_waived CHECK (scan_waived = FALSE OR scan_verdict = 'red')
+            AND git_resolved_at IS NULL))
 );
 
 COMMENT ON COLUMN plugin_version.scan_verdict IS '最近一次「成功」扫描的裁决；扫描失败不覆盖该列（失败写入 plugin_scan_report.status=FAILED）';
-COMMENT ON COLUMN plugin_version.scan_waived IS '冗余派生列：该版本当前的裁决指纹是否命中有效放行（真源是 plugin_scan_waiver，按 package_name+version+fingerprint 判定）；仅 red 可能为真';
 COMMENT ON COLUMN plugin_version.status IS 'SCAN_PASSED=扫描通过（待审或免审待代发）；REVIEW_PENDING=等待审核（制品只在暂存区）；APPROVED=审核通过待代发（免审空间不出现）；PUBLISHING=代发中可重试；LISTED=已上架；REJECTED=审核拒绝终态（制品从未推送）；YANKED=人工撤下';
 COMMENT ON COLUMN plugin_version.publish_attempt IS '代发尝试次数；PUBLISHING 自环重试的上限依据，耗尽后停在 APPROVED（需审核空间）或退回 SCAN_PASSED（免审空间），两者都可重试且不重走扫描与审核';
 COMMENT ON COLUMN plugin_version.publish_error IS '最后一次代发失败的脱敏原因（稳定错误码，不含 URL userinfo / token）；代发成功或重试成功后清空';
@@ -189,7 +188,7 @@ CREATE INDEX idx_plugin_version_publish_queue ON plugin_version (next_attempt_at
     WHERE status IN ('APPROVED', 'SCAN_PASSED') AND next_attempt_at IS NOT NULL;
 
 -- ============ 3. plugin_scan_report ============
--- 归属以「提交」为准：红线终止时不建版本，报告必须仍有挂载点，否则放行与追溯都无对象可绑。
+-- 归属以「提交」为准：红线终止时不建版本，报告必须仍有挂载点，否则追溯都无对象可绑。
 -- plugin_submission_id 的内联 FK 不写在这里（表还没建），在本文件第 4 段建完 plugin_submission 后用 ALTER 追加。
 CREATE TABLE plugin_scan_report (
     id                  BIGSERIAL      PRIMARY KEY,
@@ -222,7 +221,7 @@ CREATE TABLE plugin_scan_report (
 );
 
 COMMENT ON TABLE plugin_scan_report IS '一次扫描一行，不覆盖历史。归属以提交为单位（plugin_submission_id NOT NULL）：成功发布后才顺带挂上版本；红线/失败只有提交没有版本';
-COMMENT ON COLUMN plugin_scan_report.attempt_no IS '该提交内第几次扫描尝试（从 1 起）；与 submission_id 组成唯一键，重扫不覆盖旧行';
+COMMENT ON COLUMN plugin_scan_report.attempt_no IS '该提交内第几次扫描尝试（从 1 起）；与 submission_id 组成唯一键，旧行不覆盖';
 COMMENT ON COLUMN plugin_scan_report.plugin_version_id IS '可空：只有真正建出版本（review/clear 且代发+落库成功）后才回填，红线与失败恒为 NULL';
 COMMENT ON COLUMN plugin_scan_report.report IS '完整脱敏报告；超过 1 MiB 只存稳定字段 + summary，并置 report_truncated';
 COMMENT ON COLUMN plugin_scan_report.tarball_sha512 IS '与被扫产物对应，证明"扫的就是发的"；与 plugin_version.sha512 不等即视为供应链异常';
@@ -302,35 +301,7 @@ ALTER TABLE plugin_scan_report
     ADD CONSTRAINT fk_plugin_scan_report_submission
     FOREIGN KEY (plugin_submission_id) REFERENCES plugin_submission(id) ON DELETE CASCADE;
 
--- ============ 5. plugin_scan_waiver ============
--- 放行对象是「包名@版本 + 报告指纹」而不是某一行报告：重扫得到相同指纹仍然有效，
--- 内容一变指纹即变，白名单自动失效。撤销放行不删行，写 revoked_*。
-CREATE TABLE plugin_scan_waiver (
-    id                  BIGSERIAL      PRIMARY KEY,
-    package_name        VARCHAR(214)   NOT NULL,
-    version             VARCHAR(64)    NOT NULL,
-    fingerprint         VARCHAR(128)   NOT NULL,
-    first_submission_id BIGINT         NOT NULL REFERENCES plugin_submission(id) ON DELETE CASCADE,
-    red_line_codes      JSONB          NOT NULL DEFAULT '[]'::jsonb,
-    waived_by           VARCHAR(255)   NOT NULL,
-    waived_at           TIMESTAMPTZ    NOT NULL DEFAULT now(),
-    waive_reason        VARCHAR(1000)  NOT NULL,
-    revoked_by          VARCHAR(255),
-    revoked_at          TIMESTAMPTZ,
-    CONSTRAINT uq_plugin_scan_waiver UNIQUE (package_name, version, fingerprint),
-    CONSTRAINT ck_plugin_scan_waiver_reason CHECK (length(btrim(waive_reason)) >= 4),
-    CONSTRAINT ck_plugin_scan_waiver_revoked CHECK (
-        (revoked_by IS NULL AND revoked_at IS NULL)
-        OR (revoked_by IS NOT NULL AND revoked_at IS NOT NULL))
-);
-
-COMMENT ON TABLE plugin_scan_waiver IS '红线放行白名单（按指纹）。放行/撤销都写审计；内容变化导致指纹变化时旧放行自动不生效';
-COMMENT ON COLUMN plugin_scan_waiver.red_line_codes IS '放行时命中的红线 code 快照，供治理侧审核与审计回溯（红线条数不等于主机数）；用户侧本期不展示（PRD v2.20 ②）';
-COMMENT ON COLUMN plugin_scan_waiver.first_submission_id IS '首次触发放行的提交，便于从提交视角回溯';
-
-CREATE INDEX idx_plugin_scan_waiver_submission ON plugin_scan_waiver (first_submission_id);
-
--- ============ 6. plugin_stat_event / plugin_stat_daily ============
+-- ============ 5. plugin_stat_event / plugin_stat_daily ============
 CREATE TABLE plugin_stat_event (
     id                  BIGSERIAL      PRIMARY KEY,
     plugin_id           BIGINT         NOT NULL REFERENCES plugin(id) ON DELETE CASCADE,
@@ -357,7 +328,7 @@ CREATE TABLE plugin_stat_daily (
     CONSTRAINT ck_plugin_stat_daily_count CHECK (event_count >= 0)
 );
 
--- ============ 7. plugin_index_state ============
+-- ============ 6. plugin_index_state ============
 CREATE TABLE plugin_index_state (
     id                  SMALLINT       PRIMARY KEY DEFAULT 1,
     dirty               BOOLEAN        NOT NULL DEFAULT TRUE,
@@ -381,31 +352,7 @@ COMMENT ON COLUMN plugin_index_state.gen IS '每次认领 +1；构建完成时�
 
 INSERT INTO plugin_index_state (id, dirty) VALUES (1, TRUE);
 
--- ============ 8. plugin_report（举报：独立表，不复用 skill_report；**只记录，不做处置流转**） ============
--- 为什么不复用 skill_report：该表 skill_id NOT NULL，且 SkillReportService.submit 会断言 skill 存在并触发 skill 领域事件，
--- 挂插件需要改表 + 改服务 + 改既有举报查询，风险高于新建一张窄表。
--- 为什么不建处置状态机：本期只承诺"入口"（PRD §1.2/§5.1），处置流程与责任方不在范围内。
--- 表里刻意没有状态列、也没有处理人/处理时间/处理备注列：没有状态列，就不可能出现"半套处置流程"。
-CREATE TABLE plugin_report (
-    id              BIGSERIAL     PRIMARY KEY,
-    plugin_id       BIGINT        NOT NULL REFERENCES plugin(id) ON DELETE CASCADE,
-    plugin_version  VARCHAR(64),
-    reporter_id     VARCHAR(255)  NOT NULL,
-    reason_code     VARCHAR(32)   NOT NULL,
-    details         VARCHAR(2000),
-    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
-    CONSTRAINT ck_plugin_report_reason CHECK (reason_code IN (
-        'misleading', 'malicious', 'license', 'spam', 'other'))
-);
-
-COMMENT ON TABLE plugin_report IS '插件举报记录（只读可见，不做处置流转）；与 skill_report 零共享，只复用"理由码 → 文案"';
-COMMENT ON COLUMN plugin_report.plugin_version IS '可空：举报可以只针对插件整体（如简介误导），不必绑定版本';
-
--- 后台只读列表按时间倒序看，按插件聚合看
-CREATE INDEX idx_plugin_report_created ON plugin_report (created_at DESC);
-CREATE INDEX idx_plugin_report_plugin ON plugin_report (plugin_id, created_at DESC);
-
--- ============ 9. review_task（既有表：部分唯一索引 + 列注释） ============
+-- ============ 7. review_task（既有表：部分唯一索引 + 列注释） ============
 -- subject_type 是 VARCHAR(32) 且无 CHECK 约束（见 V1/V50），新增枚举值不需要改表结构。
 COMMENT ON COLUMN review_task.subject_type IS
     '审核主题类型：SKILL_VERSION / SKILL_METADATA / SUITE_VERSION / PLUGIN_VERSION（插件市场 v1.0 新增）';
@@ -419,13 +366,10 @@ DDL 自检要点：
 - **`plugin.visibility` 不建独立索引，也不加 DEFAULT**。不建索引的理由：索引生成只扫 `status='LISTED'` 的候选集（已被部分索引 `idx_plugin_listed` 收窄，插件总量 ≤ 数千），`visibility = 'PUBLIC'` 是候选集上的逐行等值过滤，选择性接近 1（大多数插件就是 `PUBLIC`），单独建索引反而多一次回表；`NAMESPACE_ONLY`/`PRIVATE` 是少数派，用 `idx_plugin_listed` 扫完再过滤的总代价远低于维护第三个索引。运维侧若要按可见范围统计，用 `plugin_stat_daily` 的聚合即可。**不加 DEFAULT 的理由**见列注释：产品口径"必选无留空"，漏传必须被 `NOT NULL` 顶回 400，不能静默落成 `PUBLIC`。存量无数据、迁移仍是同一个 `V10001` 单文件，加列无回填风险。
 - `search_vector` 必须用 `to_tsvector('simple', ...)` 这种**显式 regconfig** 形式才是 IMMUTABLE，生成列才被接受（与 `V2__phase2_skill_tables.sql:93-99` 一致）。单参数 `to_tsvector(x)` 会被 PostgreSQL 拒绝。
 - `plugin.latest_version_id` **不加**外键：会与 `plugin_version.plugin_id` 形成循环依赖并阻塞插入顺序；改为应用层不变量 + 生成期断言（`latest_version_id` 必须属于本 `plugin_id`）。
-- **报告归属以提交为准**：`plugin_scan_report.plugin_submission_id` 是 `NOT NULL`，`plugin_version_id` 可空。红线路径（不建版本）因此仍然有挂载点，放行与追溯都不再依赖版本行；`plugin_version_id` 只在代发+落库成功后才回填。
-- 报告的唯一性是 `(plugin_submission_id, attempt_no)`：同一提交的每次重扫新增一行，旧行不覆盖；不再有"每版本一份最新报告"的唯一约束（版本视角改为 `plugin_version.scan_report_id` 指向最新一条）。
+- **报告归属以提交为准**：`plugin_scan_report.plugin_submission_id` 是 `NOT NULL`，`plugin_version_id` 可空。红线路径（不建版本）因此仍然有挂载点，追溯都不再依赖版本行；`plugin_version_id` 只在代发+落库成功后才回填。
+- 报告的唯一性是 `(plugin_submission_id, attempt_no)`：同一提交的每次扫描尝试新增一行，旧行不覆盖；不再有"每版本一份最新报告"的唯一约束（版本视角改为 `plugin_version.scan_report_id` 指向最新一条）。
 - `plugin_version.scan_report_id` 的外键在本文件内、`plugin_scan_report` 建表之后用 `ALTER TABLE` 追加；`plugin_scan_report.plugin_submission_id` 的外键则在 `plugin_submission` 建表之后补（两处都是循环依赖，只能 ALTER）。
 - `ck_plugin_scan_report_success_has_verdict` 保证 `SUCCESS` 必有裁决、`FAILED` 必无裁决，让"失败不覆盖裁决"在库层可验证；**故意不加**"成功必有版本"的约束——红线正是 `SUCCESS + RED + 无版本`。
-- 放行不在报告行上记（原 `waived_by/waived_at/waive_reason` 三列已移出报告表），改由 `plugin_scan_waiver` 以 `(package_name, version, fingerprint)` 为键承载：同指纹重扫仍然有效，指纹变化自动失效，撤销放行写 `revoked_*` 而不删行。
 - `ck_plugin_version_publish_retry_coherence` 把"重试线索"与"版本状态"绑在一起：只有 `SCAN_PASSED`/`APPROVED` 允许带 `next_attempt_at`，已上架或已撤下的行不允许残留待重试字段——否则运维看队列会以为还有活没干完。
 - **代发是唯一的重试链**：`publish_attempt` / `next_attempt_at` / `publish_error` 三个字段就是代发的全部重试状态。v2.2 的 `revoke_*` 一整套（列、约束、索引、worker）随链路反转删除，不再有第二条重试链需要区分。
-- `plugin_report` 是**独立表**，不扩 `skill_report`：后者 `skill_id NOT NULL` 且服务层会断言 skill 存在并抛 skill 领域事件，泛型化要同时改表、改服务、改既有后台查询三处，而举报是一张窄表就能承载的（§3.5 给了边界）。
-- `plugin_report` **没有 `status` / `handled_*` 列**，也**没有**唯一索引：本期只做「记录 + 只读可见」，不承诺处置（`PRD §1.2`）。刻意不加 `(plugin_id, reporter_id)` 唯一索引——没有处置态就无法判定「是否已处理」，全唯一会把「同一人后来再次举报」永久挡掉；防重靠限流（5 次/小时/用户）。
 

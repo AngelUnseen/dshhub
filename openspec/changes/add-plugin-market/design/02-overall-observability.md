@@ -15,7 +15,6 @@
 | `plugin.submission.retry` | counter | `stage` | 重试次数 |
 | `plugin.scan.verdict` | counter | `verdict` | 裁决分布（clear/review/red/error） |
 | `plugin.scan.duration` | timer | `source` | 扫描耗时 |
-| `plugin.scan.waiver` | counter | — | 放行次数 |
 | `plugin.publish.result` | counter | `result` | 代发成功/失败 |
 | `plugin.review.pending.age` | gauge | — | 待审的最老时长（审核 SLA 的直接指标） |
 | `plugin.review.approved.age` | gauge | — | 已通过但未上架的最老时长（= 代发卡住的最长等待，链路反转后新增的关键指标） |
@@ -72,7 +71,6 @@
 | 列表接口严重超时 | 同上 P95 > 1s 持续 5min | P1 |
 | 索引 304 率异常低 | `dsh.index.request{status="200"}` 占比 > 50% 持续 10min | P2（多为 ETag 失效或代理剥离缓存头） |
 | 扫描 red 突增 | `plugin.scan.verdict{verdict=red}` 1h 环比 > 3× | P2 |
-| `clear→red` 漂移 | 单次重扫任务内 ≥ 1 例 | P1（附版本清单） |
 | 队列积压 | 最老 `RECEIVED` 年龄 > 15min（`max(created_at)` 差值） | P2 |
 | 代发失败率 | `plugin.publish.result{result=failure}` > 20%（5min 窗口，≥5 次） | P1 |
 | 审核通过后代发失败 | `plugin.publish.failure{stage="retry"}` ≥ 1 且该版本 `publish_attempt >= maxAttempts` | P1（附 `name@version`，需人工介入：凭据/保留策略/网络） |
@@ -101,14 +99,7 @@
 2. 已在途 submission 会按 backoff 重试，`maxAttempts` 耗尽后 `PUBLISH_FAILED`（可让作者重提）。
 3. 恢复后**不要**手工改状态，让重试自然消化；若已终态，作者重提即可（`name@version` 未被占用）。
 
-**C. 扫描器升级导致结论漂移**
-
-1. 按扫描工具的版本策略（本设计 §9.2）只在 CHANGELOG「Affects catalog results」不为 None 时升级。
-2. 升级后跑 `PluginScanBackfillTask`（手动触发：`POST /api/v1/admin/plugins/scan-backfill`，仅 `SUPER_ADMIN`）。
-3. 比对 `report.fingerprint` 与 `verdict` 差异清单，`clear→red` 的版本自动 `HIDDEN` 并告警。
-4. 差异清单进发布说明；不是"自动接受新结论"，仍可人工放行。
-
-**D. 队列积压**
+**C. 队列积压**
 
 1. 看 `plugin.submission.terminal{status=RECEIVED}` 年龄与 scanner 的 503 率。
 2. 若是扫描慢：检查 scanner 并发是否被技能扫描占满 → 调 `DSHHUB_SCANNER_MAX_CONCURRENT_SCANS` 或临时只处理插件。
@@ -127,7 +118,7 @@
 
 ```sql
 -- 仅代码回滚后清理用；执行前确认无新的 plugin 写入
-TRUNCATE plugin_report, plugin_scan_waiver, plugin_stat_event, plugin_stat_daily,
+TRUNCATE plugin_stat_event, plugin_stat_daily,
          plugin_scan_report, plugin_submission, plugin_version, plugin,
          plugin_index_state RESTART IDENTITY CASCADE;
 ```

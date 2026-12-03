@@ -96,7 +96,6 @@ classDiagram
         +PluginSubmissionSource submissionSource
         +PluginScanVerdict scanVerdict
         +Long scanReportId
-        +boolean scanWaived
         +int publishAttempt
         +String publishError
         +Instant nextAttemptAt
@@ -158,37 +157,6 @@ classDiagram
         +String errorMessage
     }
 
-    class PluginScanWaiver {
-        +Long id
-        +String packageName
-        +String version
-        +String fingerprint
-        +Long firstSubmissionId
-        +List redLineCodes
-        +String waivedBy
-        +Instant waivedAt
-        +String waiveReason
-        +String revokedBy
-        +Instant revokedAt
-        +isEffective() boolean
-        +revoke(actor)
-    }
-
-    class PluginReport {
-        +Long id
-        +Long pluginId
-        +String pluginVersion
-        +String reporterId
-        +PluginReportReason reasonCode
-        +String details
-        +Instant createdAt
-    }
-
-    class PluginReportService {
-        <<service>>
-        +submit(namespaceSlug, pluginSlug, reporterId, reasonCode, details, version) PluginReport
-        +list(filter) Page~PluginReport~
-    }
 
     class PluginIndexState {
         +short id
@@ -223,7 +191,7 @@ classDiagram
     class PluginScanDecision {
         <<service>>
         +verdict(TrustCheckReport report) PluginScanVerdict
-        +isIndexable(verdict, waived) boolean
+        +isIndexable(verdict) boolean
         +requiresDisclosure(verdict) boolean
     }
 
@@ -344,15 +312,12 @@ classDiagram
     Plugin "0..1" --> "0..1" PluginVersion : latestVersion
     PluginSubmission "1" --> "0..*" PluginScanReport : reports_by_submission
     PluginVersion "0..1" --> "0..1" PluginScanReport : latest_report
-    PluginVersion "1" --> "0..1" PluginScanWaiver : waiver_by_fingerprint
-    Plugin "1" --> "0..*" PluginReport : reports_abuse
     PluginVisibilityPolicy ..> VisibilityDecision : returns
     PluginIndexState "1" --> "0..1" PluginIndexPublisherPort : pointer
     PluginIndexAssembler ..> Plugin : reads
     PluginIndexAssembler ..> PluginVersion : reads
     PluginPackageInspector ..> PluginSubmission : validates
     PluginScanDecision ..> PluginScanReport : decides
-    PluginReportService ..> PluginReport : manages
     PluginStagedFileService ..> PluginSubmission : asserts_visibility
     PluginStagedFileService ..> PluginStagedFileIndexCache : caches_listing
     PluginStagedFileService ..> PluginArchiveReaderPort : reads_staged_tarball

@@ -407,7 +407,7 @@ paths:
       security: [{ sessionCookie: [] }]
       description: >-
         撤下 / 恢复单个版本。权限：空间 ADMIN、插件作者、SKILL_ADMIN、SUPER_ADMIN。
-        YANK 前置 status=LISTED；UNYANK 前置 status=YANKED 且该版本最近一次成功报告裁决非 red（或被按指纹放行），
+        YANK 前置 status=LISTED；UNYANK 前置 status=YANKED 且该版本最近一次成功报告裁决非 red，
         且私服仍能取到该制品。两个方向都幂等（重复调用 200，不改首次审计的 reasonCode）。
       requestBody:
         content:
@@ -501,34 +501,6 @@ paths:
         '200': { description: 完整（必要时已截断标记）报告 }
         '403': { $ref: '#/components/responses/PluginError' }
 
-  /api/v1/plugins/{namespace}/{slug}/versions/{version}/rescan:
-    post:
-      security: [{ sessionCookie: [] }]
-      description: 重新扫描，限流 5 次/小时/版本；新增 report 行，不改版本状态（除 red 自动下架）
-      responses:
-        '202': { description: 已排队 }
-        '429': { $ref: '#/components/responses/PluginError' }
-
-  /api/v1/plugins/scan-reports/{id}/waiver:
-    post:
-      security: [{ sessionCookie: [] }]
-      description: >-
-        红线放行 / 撤销放行（SKILL_ADMIN / SUPER_ADMIN）；必填理由；写审计（含放行者、时间、指纹、红线码）。
-        撤销放行若导致某版本从"已放行"变为"未放行且 red"，该版本随插件自动下架，
-        并在**同一次审计里**记录撤销原因、新结论与受影响版本，同时**站内通知作者与该次放行的判定人**
-        （说明撤销原因、新结论指向、重新提交/重新判定路径）。沿用现有站内通知渠道，不新增通道；
-        通知发送失败不回滚业务，但要在审计 detail 里写 `notifyFailed=true` 以便补发。
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [waived, reason]
-              properties:
-                waived: { type: boolean }
-                reason: { type: string, minLength: 4, maxLength: 1000 }
-      responses:
-        '200': { description: 已记录；若触发自动下架，返回 affectedVersions 与 notificationsSent }
         '403': { $ref: '#/components/responses/PluginError' }
 ```
 
@@ -545,52 +517,6 @@ paths:
 | 7 | 包内文件的 `Content-Disposition` 只有两种合法组合：内容端点 `inline` **且** `Content-Type` 必须是 `text/plain; charset=utf-8`；下载端点 `attachment` **且** `application/octet-stream`。**禁止** `inline` 与任何可渲染类型同时出现 | `inline` + `text/html` 是最经典的一击：浏览器直接把它当页面打开，且 URL 还是我们域名下的 |
 
 第 6 条不是"建议"：`PluginFileBrowser` 里的高亮如果用第三方库，必须是"先转义再做标记、输出到 `textContent`"的方案；任何引入 `innerHTML` 的实现视为不通过评审。
-
-举报（**只做入口 + 只读可见，本期不做处置流程**）：
-
-> 口径来源：PRD 只要求"详情页有举报入口"（`PRD §1.2`/`PRD §5.1` 明确处置流程与责任方不在本期）。**只读列表是设计补齐的运营底线**——举报写进去连运营都看不见，这个入口就是骗用户。但这不等于承诺处置：没有状态、没有"已处理/已忽略"、没有处置动作端点。
-
-```yaml
-paths:
-  /api/v1/plugins/{namespace}/{slug}/report:
-    post:
-      security: [{ sessionCookie: [] }]
-      description: >-
-        详情页举报入口。权限：任意登录用户（作者举报自己无意义但不必拦）。
-        只落一行 plugin_report 并写审计；**不阻断、不自动下架、不改任何插件状态**。
-        限流 5 次/小时/用户；刻意不做"同一人同一插件只留一条"的唯一约束（没有处置态可以判定"是否已处理"，
-        全唯一会把"同一人后来再次举报"永久挡掉）。
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reasonCode]
-              properties:
-                reasonCode: { type: string, enum: [misleading, malicious, license, spam, other] }
-                details: { type: string, maxLength: 2000, description: reasonCode=other 时必填 }
-                version: { type: string, description: 可选；不传表示针对插件整体 }
-      responses:
-        '200': { description: 已受理（同一人重复点只多出一行，不影响插件） }
-        '403': { $ref: '#/components/responses/PluginError' }
-        '404': { $ref: '#/components/responses/PluginError' }
-        '429': { $ref: '#/components/responses/RateLimited' }
-
-  /api/v1/plugins/reports:
-    get:
-      security: [{ sessionCookie: [] }]
-      description: >-
-        举报**只读**列表（SKILL_ADMIN / SUPER_ADMIN）。复用既有"举报管理"页的列表外壳加一个 tab，
-        只读、按时间倒序，**不提供任何状态筛选以外的写操作**（无 PATCH、无处置端点）。
-      parameters:
-        - { name: pluginId, in: query, schema: { type: integer, format: int64 } }
-        - { name: since, in: query, schema: { type: string, format: date } }
-        - { name: page, in: query, schema: { type: integer, default: 0 } }
-        - { name: size, in: query, schema: { type: integer, default: 20 } }
-      responses:
-        '200': { description: 分页列表（插件摘要 + 举报人脱敏标识 + 理由码 + 时间）；无处置字段 } 
-        '403': { $ref: '#/components/responses/PluginError' }
-```
 
 审核决定（**复用既有端点**，只补插件语义；路径与请求体不变，仍由既有 `ReviewController` 提供）：
 
@@ -610,7 +536,7 @@ paths:
         ① `PLUGIN_VERSION` → **只允许该空间的空间管理员**（`PluginPermissionChecker.assertSpaceAdmin(namespaceId)`）；
         平台管理员（`SKILL_ADMIN` / `SUPER_ADMIN`）**403 `plugin.error.noPermission`**——`PRD §9` 矩阵
         「审核插件版本（团队空间）」该行对平台管理员是 `—`，且平台管理员按同一矩阵**没有包内文件读取权**（§7.6.6），
-        若允许其审批就是**无依据盲批**；平台管理员的正当入口是红线放行 / 黑名单 / 释放包名，不是审核通过。
+        若允许其审批就是**无依据盲批**；平台管理员的正当入口是黑名单 / 释放包名，不是审核通过。
         ② `SKILL_METADATA` 等**既有 subjectType → 保持既有行为完全不变**（既有技能审核允许平台管理员，
         本轮不得收紧）：实现必须**先判 `subjectType` 再断言**，禁止把插件分支的权限收紧扩散到技能侧。
         ③ **允许自审（用户裁决），但必须留痕**：`submitted_by == actor` **不拦截**，正常通过；审计
@@ -712,7 +638,7 @@ paths:
 
 #### 7.2.2 结构化错误码：每种同步校验失败都必须有稳定 `errorCode`（本次新增）
 
-**总则（硬约束，不是建议）**：`POST /plugins/submissions`、`POST /plugins/{ns}/{slug}/versions/{v}/{yank,unyank,publish,rescan}`、五个审核接口、三个预览接口——**每一类"同步校验失败"都必须返回**：
+**总则（硬约束，不是建议）**：`POST /plugins/submissions`、`POST /plugins/{ns}/{slug}/versions/{v}/{yank,unyank,publish}`、五个审核接口、三个预览接口——**每一类"同步校验失败"都必须返回**：
 
 1. **稳定 `errorCode`**：`SCREAMING_SNAKE` 常量，随 `error`（i18n key）一起返回。**`errorCode` 是契约，`message` 不是**——文案可以随时改、可以四语言不同，`errorCode` 一旦发布不得改名（要改就新增并在 §13 记录）。
 2. **结构化 `details`**：机器可读的上下文字段（哪个字段、哪个值、哪个冲突对象、剩余额度、重试提示），前端据此决定**渲染什么控件**（如"跳到原空间"按钮、"改版本号"指引），而不是靠读文案。

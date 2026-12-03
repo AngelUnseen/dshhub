@@ -127,9 +127,6 @@ components:
         size: { type: integer, format: int64 }
         detectedType: { type: string, example: image/png, description: 判定依据命中的类型（扩展名或魔数），仅用于展示 }
         magicHex: { type: string, example: '89504e470d0a1a0a', description: 前 8 字节十六进制，给人判断用，不是内容 }
-    PluginReportReason:
-      type: string
-      enum: [misleading, malicious, license, spam, other]
     DshIndexDocument:
       type: object
       required: [format, title, plugins]

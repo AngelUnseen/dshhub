@@ -37,10 +37,7 @@
 | 扫描服务不可用 / 排队超时（未耗尽重试） | 202（内部重试） | — | 异步（`RECEIVED` + backoff） |
 | 代发私服失败（不可重试） | 202→终态 | `plugin.error.registryPublishFailed` | 异步（`PUBLISH_FAILED`） |
 | 异步复核包名/版本与声明不符 | 202→终态 | `plugin.error.packageNameMismatch` | 异步（`VALIDATION_FAILED`） |
-| 重扫超限 | 429 | `plugin.error.scanRateLimited` | 同步 |
 | 提交频率超限 | 429 | `plugin.error.submitRateLimited` | 同步 |
-| 举报频率超限 | 429 | `plugin.error.reportRateLimited` | 同步 |
-| 举报理由为 `other` 但未填 `details` | 422 | `plugin.error.reportDetailsRequired` | 同步 |
 | 审核通过后代发失败（不可重试） | 202→版本停 `APPROVED` | `plugin.error.registryPublishFailed` | 异步（`PUBLISH_FAILED`，提交侧） |
 | 代发重试的前置状态不符 | 409 | `plugin.error.publishNotRetryable` | 同步（`.../publish {RETRY}`） |
 | 审核决定时版本已不在待审态 | 409 | `plugin.error.versionNotReviewable` | 同步 |
@@ -74,7 +71,6 @@
 | `PLUGIN_VALIDATION_ICON_INVALID` | 422 | `plugin.error.iconInvalid` | `{reason, actualType, limitBytes}` · `FIX_PACKAGE_JSON` | 图标类型/大小/SVG 含脚本或外链 |
 | `PLUGIN_VALIDATION_NAME_MISMATCH` | 202→终态 | `plugin.error.packageNameMismatch` | `{declared, expected}` · `NONE` | 异步复核：包内 name ≠ 提交声明 |
 | `PLUGIN_VALIDATION_VERSION_MISMATCH` | 202→终态 | `plugin.error.packageNameMismatch` | `{declared, frozen}` · `NONE` | 异步复核：包内 version ≠ 提交时冻结版本 |
-| `PLUGIN_VALIDATION_REPORT_DETAILS_REQUIRED` | 422 | `plugin.error.reportDetailsRequired` | `{reasonCode}` · `NONE` | 举报理由 `other` 未填 `details` |
 | `PLUGIN_VALIDATION_VISIBILITY_INVALID` | 400 | `plugin.error.visibilityInvalid` | `{field, allowedValues[]}` · `NONE` | 可见范围缺失或不在 `{PUBLIC, NAMESPACE_ONLY, PRIVATE}` 内（四种来源同一条）。**`guidance` 只能是 `NONE`**：这是表单必选字段，服务端不提供"猜一个"的自修动作 |
 
 **B. 唯一性与状态冲突（`PLUGIN_CONFLICT_*`，全部 409）**
@@ -144,8 +140,6 @@
 | `PLUGIN_AUTH_PUBLISH_DISABLED` | 403 | `plugin.error.uploadSourceDisabled` | `{reasonCode: publishDisabled}` · `CONTACT_ADMIN` | 全局止血开关关闭时绕过 UI 直连 |
 | `PLUGIN_AUTH_REVIEW_NOT_READY` | 403 | `plugin.error.uploadSourceDisabled` | `{reasonCode: reviewNotReady}` · `NONE` | 团队空间在 P1 就绪前绕过 UI 直连 |
 | `PLUGIN_RATE_SUBMIT_LIMITED` | 429 | `plugin.error.submitRateLimited` | `{limit, windowSeconds, retryAfterSeconds}` · `RETRY_LATER` | 提交频率超限 |
-| `PLUGIN_RATE_REPORT_LIMITED` | 429 | `plugin.error.reportRateLimited` | `{limit, windowSeconds, retryAfterSeconds}` · `RETRY_LATER` | 举报频率超限 |
-| `PLUGIN_RATE_SCAN_LIMITED` | 429 | `plugin.error.scanRateLimited` | `{limit, windowSeconds, retryAfterSeconds}` · `RETRY_LATER` | 重扫频率超限 |
 
 **异步扫描终态（`GET /submissions/{id}` 的 `errorCode`，与上表共用同一命名空间）**
 

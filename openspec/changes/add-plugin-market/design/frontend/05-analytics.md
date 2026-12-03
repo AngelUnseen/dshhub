@@ -20,7 +20,6 @@
 | `plugin.review.files.open` | 审核页展开「包内文件（只读）」 |
 | `plugin.review.file.open` | 审核页点开单个文件（含 `binary` 标记，不含 `path`——路径可能含内网信息，不进埋点） |
 | `plugin.namespace.tab.open` | 空间插件 tab 挂载 |
-| `plugin.report.open` / `plugin.report.submitted` | 打开举报弹窗 / 提交成功 |
 | `navigation.owned.plugins` | 侧栏入口点击（沿用既有命名） |
 
 `plugin.prompt.copy` 同时触发 `POST .../stats`；两者独立，埋点失败不影响统计，统计失败不阻断复制。

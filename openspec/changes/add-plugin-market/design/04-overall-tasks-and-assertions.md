@@ -121,7 +121,6 @@
 | `web/src/app/router.tsx` | 加 5 条路由 | 见 §10.1；**不动** `dashboardPublishRoute.validateSearch` 的 6 个参数（§10.1 回归红线） |
 | `web/src/features/plugin/confirm-submit-dialog.tsx` | 新增 | `ConfirmSubmitDialog`：两步提交第二步确认弹窗，与技能发布页 `publish.tsx` 同款五行（显示名称 / `@namespace/name@version` / 可见性与表单联动 / 简介 / 末行审核说明文案复用 `publish.reviewNotice.description`）；「返回编辑」outline +「确认发布」primary；**只有确认发布发 POST**（PRD §6.3 v2.19 ⑨、§16 S25） |
 | `web/src/features/plugin/submit-back-button.tsx` | 新增 | 页头 ghost + ArrowLeft 返回按钮；**固定返回「我的插件」`/dashboard/plugins`，不读 `returnTo`、不依赖浏览器后退、不按来源改目标**（PRD §6.1 v2.20 ③；v2.19 的 normalizeSkillDetailReturnTo 口径作废；真实发布页是否覆盖 header 决定见 §14.2 Q13，产品意图不写成已实现） |
-| `web/src/features/report/report-text.ts` | 复用不改 | 举报理由码文案与插件侧共用（`misleading/malicious/license/spam/other`） |
 | `web/src/features/plugin/review-files.tsx` | 新增（**薄层**） | `PluginFileBrowser`：数据接入 + 布局 + 安全约束。树/高亮/类型判定**复用** `features/skill/{file-tree*,code-renderer.tsx,file-type-utils.ts}`，不重写；**禁 `innerHTML` / `dangerouslySetInnerHTML` / `iframe` / `object` / `embed`**（§10.2、§16 S4） |
 | `server/dshhub-app/.../controller/PluginSubmissionFileController.java` | 新增 | 三个只读端点。响应头三件套（`text/plain; charset=utf-8` / `nosniff` / `CSP default-src 'none'; sandbox` / `no-store`）在控制器上写死，不依赖全局默认——全局一处改动就能把它们抹掉（§7.2、§16 S1–S3） |
 | `server/dshhub-infra/.../plugin/PluginTarballArchiveReader.java` | 新增 | `PluginArchiveReaderPort` 实现：tgz **顺序遍历**（无随机访问）+ 六项上限 + 二进制判定 + 流式读取（不整包进内存）（§7.6.2/§7.6.3） |
