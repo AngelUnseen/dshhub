@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoints that let authenticated users report a skill for moderation.
+ * 技能举报控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/skills", "/api/web/skills"})
@@ -30,6 +30,9 @@ public class SkillReportController extends BaseApiController {
     private final SkillReportService skillReportService;
     private final SkillSlugResolutionService skillSlugResolutionService;
 
+    /**
+     * 创建技能举报控制器。
+     */
     public SkillReportController(NamespaceRepository namespaceRepository,
                                  SkillReportService skillReportService,
                                  SkillSlugResolutionService skillSlugResolutionService,
@@ -40,6 +43,9 @@ public class SkillReportController extends BaseApiController {
         this.skillSlugResolutionService = skillSlugResolutionService;
     }
 
+    /**
+     * 提交技能举报。
+     */
     @PostMapping("/{namespace}/{slug}/reports")
     public ApiResponse<SkillReportMutationResponse> submitReport(@PathVariable String namespace,
                                                                  @PathVariable String slug,
@@ -58,6 +64,9 @@ public class SkillReportController extends BaseApiController {
         return ok("response.success.created", new SkillReportMutationResponse(report.getId(), report.getStatus().name()));
     }
 
+    /**
+     * 查找被举报的技能。
+     */
     private Skill findSkill(String namespaceSlug, String skillSlug, String currentUserId) {
         String cleanNamespace = namespaceSlug.startsWith("@") ? namespaceSlug.substring(1) : namespaceSlug;
         Namespace namespace = namespaceRepository.findBySlug(cleanNamespace)

@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * Endpoints for reading and mutating named tags that point to skill versions.
+ * 技能版本标签管理控制器。
  */
 @RestController
 @RequestMapping({
@@ -28,12 +28,18 @@ public class SkillTagController extends BaseApiController {
 
     private final SkillTagService skillTagService;
 
+    /**
+     * 创建技能版本标签管理控制器。
+     */
     public SkillTagController(SkillTagService skillTagService,
                               ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.skillTagService = skillTagService;
     }
 
+    /**
+     * 列出版本标签。
+     */
     @GetMapping
     public ApiResponse<List<TagResponse>> listTags(
             @PathVariable String namespace,
@@ -55,6 +61,9 @@ public class SkillTagController extends BaseApiController {
         return ok("response.success.read", response);
     }
 
+    /**
+     * 创建或移动版本标签。
+     */
     @PutMapping("/{tagName}")
     public ApiResponse<TagResponse> createOrMoveTag(
             @PathVariable String namespace,
@@ -74,6 +83,9 @@ public class SkillTagController extends BaseApiController {
         return ok("response.success.updated", TagResponse.from(tag));
     }
 
+    /**
+     * 删除版本标签。
+     */
     @DeleteMapping("/{tagName}")
     public ApiResponse<MessageResponse> deleteTag(
             @PathVariable String namespace,

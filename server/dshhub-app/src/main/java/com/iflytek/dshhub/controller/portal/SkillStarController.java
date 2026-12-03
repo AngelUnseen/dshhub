@@ -12,7 +12,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Endpoints for starring, unstarring, and checking star state on a skill.
+ * 技能收藏控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/skills", "/api/web/skills"})
@@ -21,6 +21,9 @@ public class SkillStarController extends BaseApiController {
     private final SkillStarService skillStarService;
     private final SkillSocialAppService socialAppService;
 
+    /**
+     * 创建技能收藏控制器。
+     */
     public SkillStarController(ApiResponseFactory responseFactory,
                                SkillStarService skillStarService,
                                SkillSocialAppService socialAppService) {
@@ -29,6 +32,9 @@ public class SkillStarController extends BaseApiController {
         this.socialAppService = socialAppService;
     }
 
+    /**
+     * 收藏技能。
+     */
     @PutMapping("/{skillId}/star")
     public ApiResponse<Void> starSkill(
             @PathVariable Long skillId,
@@ -38,6 +44,9 @@ public class SkillStarController extends BaseApiController {
         return ok("response.success.updated", null);
     }
 
+    /**
+     * 取消收藏技能。
+     */
     @DeleteMapping("/{skillId}/star")
     public ApiResponse<Void> unstarSkill(
             @PathVariable Long skillId,
@@ -46,6 +55,9 @@ public class SkillStarController extends BaseApiController {
         return ok("response.success.updated", null);
     }
 
+    /**
+     * 查询技能收藏状态。
+     */
     @GetMapping("/{skillId}/star")
     public ApiResponse<Boolean> checkStarred(
             @PathVariable Long skillId,

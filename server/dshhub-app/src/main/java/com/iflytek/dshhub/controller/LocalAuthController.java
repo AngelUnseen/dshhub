@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * HTTP endpoints for local account registration, login, and password changes.
+ * 本地账号认证控制器。
  */
 @RestController
 @RequestMapping("/api/v1/auth/local")
@@ -45,6 +45,9 @@ public class LocalAuthController extends BaseApiController {
     private final AuthMeResponseAssembler authMeResponseAssembler;
     private final LocalAuthSettingsService authSettings;
 
+    /**
+     * 创建本地账号认证控制器。
+     */
     public LocalAuthController(ApiResponseFactory responseFactory,
                                LocalAuthService localAuthService,
                                DSHHubMetrics dshHubMetrics,
@@ -63,6 +66,9 @@ public class LocalAuthController extends BaseApiController {
         this.authSettings = authSettings;
     }
 
+    /**
+     * 查询本地认证能力。
+     */
     @GetMapping("/capabilities")
     public ApiResponse<LocalAuthCapabilitiesResponse> capabilities() {
         var current = authSettings.current();
@@ -70,6 +76,9 @@ public class LocalAuthController extends BaseApiController {
                 current.passwordLoginEnabled(), current.selfRegistrationEnabled(), current.registrationAvailable()));
     }
 
+    /**
+     * 注册本地账号。
+     */
     @PostMapping("/register")
     @RateLimit(category = "auth-register", authenticated = 10, anonymous = 5, windowSeconds = 300)
     public ApiResponse<AuthMeResponse> register(@Valid @RequestBody LocalRegisterRequest request,
@@ -80,6 +89,9 @@ public class LocalAuthController extends BaseApiController {
         return ok("response.success.created", authMeResponseAssembler.from(principal));
     }
 
+    /**
+     * 登录本地账号。
+     */
     @PostMapping("/login")
     @RateLimit(category = "auth-local-login", authenticated = 20, anonymous = 10, windowSeconds = 60)
     public ApiResponse<AuthMeResponse> login(@Valid @RequestBody LocalLoginRequest request,
@@ -104,6 +116,9 @@ public class LocalAuthController extends BaseApiController {
         return ok("response.success.read", authMeResponseAssembler.from(principal));
     }
 
+    /**
+     * 修改密码。
+     */
     @PostMapping("/change-password")
     @RateLimit(category = "auth-change-password", authenticated = 5, anonymous = 20, windowSeconds = 300)
     public ApiResponse<Void> changePassword(@AuthenticationPrincipal PlatformPrincipal principal,
@@ -115,6 +130,9 @@ public class LocalAuthController extends BaseApiController {
         return ok("response.success.updated", null);
     }
 
+    /**
+     * 请求重置密码。
+     */
     @PostMapping("/password-reset/request")
     @RateLimit(category = "auth-password-reset-request", authenticated = 8, anonymous = 5, windowSeconds = 300)
     public ApiResponse<Void> requestPasswordReset(@Valid @RequestBody PasswordResetRequestDto request) {
@@ -122,6 +140,9 @@ public class LocalAuthController extends BaseApiController {
         return ok("response.auth.password.reset.requested", null);
     }
 
+    /**
+     * 确认重置密码。
+     */
     @PostMapping("/password-reset/confirm")
     @RateLimit(category = "auth-password-reset-confirm", authenticated = 10, anonymous = 10, windowSeconds = 300)
     public ApiResponse<Void> confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmRequest request) {
@@ -129,6 +150,9 @@ public class LocalAuthController extends BaseApiController {
         return ok("response.auth.password.reset.confirmed", null);
     }
 
+    /**
+     * 获取客户端地址。
+     */
     private String resolveClientIp(HttpServletRequest request) {
         String ip = request.getHeader("X-Forwarded-For");
         if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {

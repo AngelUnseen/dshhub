@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/**
+ * 通知偏好设置控制器。
+ */
 @RestController
 @Validated
 @RequestMapping({"/api/v1/notification-preferences", "/api/web/notification-preferences"})
@@ -20,12 +23,18 @@ public class NotificationPreferenceController extends BaseApiController {
 
     private final NotificationPreferenceService preferenceService;
 
+    /**
+     * 创建通知偏好设置控制器。
+     */
     public NotificationPreferenceController(NotificationPreferenceService preferenceService,
                                             ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.preferenceService = preferenceService;
     }
 
+    /**
+     * 获取通知偏好。
+     */
     @GetMapping
     public ApiResponse<List<NotificationPreferenceResponse>> getPreferences(
             @RequestAttribute("userId") String userId) {
@@ -35,6 +44,9 @@ public class NotificationPreferenceController extends BaseApiController {
         return ok("response.success.read", prefs);
     }
 
+    /**
+     * 更新通知偏好。
+     */
     @PutMapping
     public ApiResponse<List<NotificationPreferenceResponse>> updatePreferences(
             @RequestAttribute("userId") String userId,
@@ -56,6 +68,9 @@ public class NotificationPreferenceController extends BaseApiController {
         return ok("response.success.updated", prefs);
     }
 
+    /**
+     * 解析通知类别。
+     */
     private NotificationCategory parseCategory(String category) {
         try {
             return NotificationCategory.valueOf(category);
@@ -64,6 +79,9 @@ public class NotificationPreferenceController extends BaseApiController {
         }
     }
 
+    /**
+     * 解析通知渠道。
+     */
     private NotificationChannel parseChannel(String channel) {
         try {
             return NotificationChannel.valueOf(channel);
@@ -72,6 +90,9 @@ public class NotificationPreferenceController extends BaseApiController {
         }
     }
 
+    /**
+     * 转换通知偏好响应。
+     */
     private NotificationPreferenceResponse toResponse(PreferenceView pv) {
         return new NotificationPreferenceResponse(
                 pv.category().name(),

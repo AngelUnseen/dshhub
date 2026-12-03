@@ -37,6 +37,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * 技能安全扫描与审计控制器。
+ */
 @RestController
 @RequestMapping("/api/v1/skills/{skillId}/versions/{versionId}/security-audit")
 public class SecurityAuditController extends BaseApiController {
@@ -48,6 +51,9 @@ public class SecurityAuditController extends BaseApiController {
     private final ObjectMapper objectMapper;
     private final SecurityScanRetryAppService securityScanRetryAppService;
 
+    /**
+     * 创建技能安全扫描与审计控制器。
+     */
     public SecurityAuditController(SecurityAuditRepository securityAuditRepository,
                                    SkillRepository skillRepository,
                                    SkillVersionRepository skillVersionRepository,
@@ -64,6 +70,9 @@ public class SecurityAuditController extends BaseApiController {
         this.securityScanRetryAppService = securityScanRetryAppService;
     }
 
+    /**
+     * 重试技能安全扫描。
+     */
     @PostMapping("/retry")
     public ApiResponse<SkillLifecycleMutationResponse> retrySecurityScan(
             @PathVariable Long skillId,
@@ -82,6 +91,9 @@ public class SecurityAuditController extends BaseApiController {
         return ok("security_audit.retry.started", result);
     }
 
+    /**
+     * 查询技能安全审计记录。
+     */
     @GetMapping
     public ApiResponse<List<SecurityAuditResponse>> getSecurityAudits(
             @PathVariable Long skillId,
@@ -118,6 +130,9 @@ public class SecurityAuditController extends BaseApiController {
         return ok("security_audit.found", responses);
     }
 
+    /**
+     * 判断是否可查看审计记录。
+     */
     private boolean canViewAudit(Skill skill,
                                  PlatformPrincipal principal,
                                  Map<Long, NamespaceRole> userNsRoles) {
@@ -136,6 +151,9 @@ public class SecurityAuditController extends BaseApiController {
         return visibilityChecker.canAccess(skill, principal.userId(), namespaceRoles);
     }
 
+    /**
+     * 转换安全审计响应。
+     */
     private SecurityAuditResponse toResponse(SecurityAudit audit) {
         return new SecurityAuditResponse(
                 audit.getId(),
@@ -153,6 +171,9 @@ public class SecurityAuditController extends BaseApiController {
         );
     }
 
+    /**
+     * 解析安全扫描发现。
+     */
     private List<SecurityFinding> deserializeFindings(String findingsJson) {
         if (findingsJson == null || findingsJson.isBlank()) {
             return Collections.emptyList();

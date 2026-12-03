@@ -18,6 +18,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 站内通知控制器。
+ */
 @RestController
 @Validated
 @RequestMapping({"/api/v1/notifications", "/api/web/notifications"})
@@ -26,6 +29,9 @@ public class NotificationController extends BaseApiController {
     private final NotificationService notificationService;
     private final ObjectMapper objectMapper;
 
+    /**
+     * 创建站内通知控制器。
+     */
     public NotificationController(NotificationService notificationService,
                                   ObjectMapper objectMapper,
                                   ApiResponseFactory responseFactory) {
@@ -34,6 +40,9 @@ public class NotificationController extends BaseApiController {
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * 查询通知。
+     */
     @GetMapping
     public ApiResponse<PageResponse<NotificationResponse>> list(
             @RequestAttribute("userId") String userId,
@@ -47,12 +56,18 @@ public class NotificationController extends BaseApiController {
         return ok("response.success.read", PageResponse.from(mapped));
     }
 
+    /**
+     * 统计未读通知。
+     */
     @GetMapping("/unread-count")
     public ApiResponse<Map<String, Long>> unreadCount(@RequestAttribute("userId") String userId) {
         long count = notificationService.getUnreadCount(userId);
         return ok("response.success.read", Map.of("count", count));
     }
 
+    /**
+     * 标记通知已读。
+     */
     @PutMapping("/{id}/read")
     public ApiResponse<Void> markRead(@PathVariable Long id,
                                       @RequestAttribute("userId") String userId) {
@@ -60,12 +75,18 @@ public class NotificationController extends BaseApiController {
         return ok("response.success.updated", null);
     }
 
+    /**
+     * 标记全部通知已读。
+     */
     @PutMapping("/read-all")
     public ApiResponse<Map<String, Integer>> markAllRead(@RequestAttribute("userId") String userId) {
         int updated = notificationService.markAllRead(userId);
         return ok("response.success.updated", Map.of("updated", updated));
     }
 
+    /**
+     * 删除已读通知。
+     */
     @DeleteMapping("/{id}")
     public ApiResponse<Void> deleteRead(@PathVariable Long id,
                                         @RequestAttribute("userId") String userId) {
@@ -73,6 +94,9 @@ public class NotificationController extends BaseApiController {
         return ok("response.success.deleted", null);
     }
 
+    /**
+     * 转换通知响应。
+     */
     private NotificationResponse toResponse(Notification n) {
         NotificationTarget target = resolveTarget(n);
         return new NotificationResponse(
@@ -92,6 +116,9 @@ public class NotificationController extends BaseApiController {
         );
     }
 
+    /**
+     * 解析通知跳转目标。
+     */
     private NotificationTarget resolveTarget(Notification notification) {
         String eventType = notification.getEventType();
         String entityType = notification.getEntityType();
@@ -122,6 +149,9 @@ public class NotificationController extends BaseApiController {
         return new NotificationTarget(entityType, entityId, "/dashboard/notifications");
     }
 
+    /**
+     * 解析通知内容。
+     */
     private Map<String, Object> parseBody(String bodyJson) {
         if (bodyJson == null || bodyJson.isBlank()) {
             return Collections.emptyMap();
@@ -133,6 +163,9 @@ public class NotificationController extends BaseApiController {
         }
     }
 
+    /**
+     * 解析通知类别。
+     */
     private NotificationCategory parseCategory(String category) {
         if (category == null || category.isBlank()) {
             return null;

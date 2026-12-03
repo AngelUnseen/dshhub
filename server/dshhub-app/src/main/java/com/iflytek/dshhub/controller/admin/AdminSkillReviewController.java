@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 技能评价管理控制器。
+ */
 @RestController
 @RequestMapping("/api/v1/admin/skill-reviews")
 @PreAuthorize("hasAnyRole('SKILL_ADMIN', 'SUPER_ADMIN')")
@@ -25,12 +28,18 @@ public class AdminSkillReviewController extends BaseApiController {
 
     private final SkillReviewAppService reviewAppService;
 
+    /**
+     * 创建技能评价管理控制器。
+     */
     public AdminSkillReviewController(ApiResponseFactory responseFactory,
                                       SkillReviewAppService reviewAppService) {
         super(responseFactory);
         this.reviewAppService = reviewAppService;
     }
 
+    /**
+     * 隐藏技能评价。
+     */
     @PostMapping("/{reviewId}/hide")
     public ApiResponse<SkillReviewResponse> hide(
             @PathVariable Long reviewId,
@@ -45,6 +54,9 @@ public class AdminSkillReviewController extends BaseApiController {
         ));
     }
 
+    /**
+     * 恢复技能评价。
+     */
     @PostMapping("/{reviewId}/restore")
     public ApiResponse<SkillReviewResponse> restore(
             @PathVariable Long reviewId,

@@ -18,8 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Administrative endpoints for listing users and mutating user roles or
- * account status.
+ * 平台用户管理控制器。
  */
 @RestController
 @RequestMapping("/api/v1/admin/users")
@@ -28,6 +27,9 @@ public class UserManagementController extends BaseApiController {
     private final AdminUserAppService adminUserAppService;
     private final PasswordResetService passwordResetService;
 
+    /**
+     * 创建平台用户管理控制器。
+     */
     public UserManagementController(AdminUserAppService adminUserAppService,
                                     PasswordResetService passwordResetService,
                                     ApiResponseFactory responseFactory) {
@@ -36,6 +38,9 @@ public class UserManagementController extends BaseApiController {
         this.passwordResetService = passwordResetService;
     }
 
+    /**
+     * 列出用户。
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<PageResponse<AdminUserSummaryResponse>> listUsers(
@@ -46,6 +51,9 @@ public class UserManagementController extends BaseApiController {
         return ok("response.success.read", adminUserAppService.listUsers(search, status, page, size));
     }
 
+    /**
+     * 更新用户角色。
+     */
     @PutMapping("/{userId}/role")
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<AdminUserMutationResponse> updateUserRole(
@@ -56,6 +64,9 @@ public class UserManagementController extends BaseApiController {
                 adminUserAppService.updateUserRole(userId, request.role(), principal.platformRoles()));
     }
 
+    /**
+     * 更新账号状态。
+     */
     @PutMapping("/{userId}/status")
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<AdminUserMutationResponse> updateUserStatus(
@@ -64,24 +75,36 @@ public class UserManagementController extends BaseApiController {
         return ok("response.success.updated", adminUserAppService.updateUserStatus(userId, request.status()));
     }
 
+    /**
+     * 审批用户。
+     */
     @PostMapping("/{userId}/approve")
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<AdminUserMutationResponse> approveUser(@PathVariable String userId) {
         return ok("response.success.updated", adminUserAppService.updateUserStatus(userId, "ACTIVE"));
     }
 
+    /**
+     * 禁用账号。
+     */
     @PostMapping("/{userId}/disable")
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<AdminUserMutationResponse> disableUser(@PathVariable String userId) {
         return ok("response.success.updated", adminUserAppService.updateUserStatus(userId, "DISABLED"));
     }
 
+    /**
+     * 启用账号。
+     */
     @PostMapping("/{userId}/enable")
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<AdminUserMutationResponse> enableUser(@PathVariable String userId) {
         return ok("response.success.updated", adminUserAppService.updateUserStatus(userId, "ACTIVE"));
     }
 
+    /**
+     * 发起密码重置。
+     */
     @PostMapping("/{userId}/password-reset")
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<Void> triggerPasswordReset(@PathVariable String userId,

@@ -23,12 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 手动重试发布端点（design §5.2 / §7.2，tasks.md T13）：
- * {@code POST /api/v1/plugins/{ns}/{slug}/versions/{version}/publish}，body {@code {action: "RETRY"}}。
- *
- * <p>控制器只做三件事：取可信身份、校验动作取值、转发给
- * {@link PluginPublishRetryService}（权限、前置、幂等与审计都在那里）。
- * 控制器<b>不手写错误体</b>（design §7.4.1 硬规则 1），一律抛结构化异常交统一处理器。
+ * 插件发布重试控制器。
  */
 @RestController
 @RequestMapping("/api/v1/plugins")
@@ -36,12 +31,18 @@ public class PluginPublishController extends BaseApiController {
 
     private final PluginPublishRetryService publishRetryService;
 
+    /**
+     * 创建插件发布重试控制器。
+     */
     public PluginPublishController(PluginPublishRetryService publishRetryService,
                                    ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.publishRetryService = publishRetryService;
     }
 
+    /**
+     * 重试发布插件版本。
+     */
     @PostMapping("/{namespace}/{slug}/versions/{version}/publish")
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ApiResponse<Void> retryPublish(

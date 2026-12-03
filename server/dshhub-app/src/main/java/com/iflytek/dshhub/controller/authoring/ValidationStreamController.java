@@ -17,10 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 /**
- * Server-sent events for validation runs. Browsers authenticate via the session
- * cookie (EventSource cannot send headers); token clients use the /api/v1 variant.
- * Event ids are the per-run sequence numbers, so reconnecting clients resume from
- * Last-Event-ID without gaps or duplicates.
+ * 技能校验事件流控制器。
  */
 @Tag(name = "Skill authoring")
 @RestController
@@ -30,12 +27,18 @@ public class ValidationStreamController {
     private final ValidationRunService runService;
     private final ValidationEventBroadcaster broadcaster;
 
+    /**
+     * 创建技能校验事件流控制器。
+     */
     public ValidationStreamController(ValidationRunService runService,
                                       ValidationEventBroadcaster broadcaster) {
         this.runService = runService;
         this.broadcaster = broadcaster;
     }
 
+    /**
+     * 订阅校验事件流。
+     */
     @Operation(operationId = "streamValidationEvents",
             summary = "Stream run events over SSE; resumes from Last-Event-ID")
     @GetMapping(value = "/runs/{runId}/events/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -51,6 +54,9 @@ public class ValidationStreamController {
                 () -> runService.listEvents(run.getId(), lastSeq));
     }
 
+    /**
+     * 解析事件游标。
+     */
     private int resolveCursor(Integer afterSeq, String lastEventId) {
         int fromParam = afterSeq == null ? 0 : Math.max(0, afterSeq);
         int fromHeader = 0;
@@ -58,7 +64,6 @@ public class ValidationStreamController {
             try {
                 fromHeader = Math.max(0, Integer.parseInt(lastEventId.trim()));
             } catch (NumberFormatException ignored) {
-                // malformed Last-Event-ID restarts from the beginning
             }
         }
         return Math.max(fromParam, fromHeader);

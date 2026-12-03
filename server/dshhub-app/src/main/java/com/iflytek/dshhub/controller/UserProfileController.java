@@ -37,10 +37,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * REST controller for user profile management.
- *
- * <p>Provides endpoints for viewing and updating the current user's profile.
- * All endpoints require authentication — users can only manage their own profile.
+ * 用户资料管理控制器。
  */
 @RestController
 @RequestMapping("/api/v1/user/profile")
@@ -56,6 +53,9 @@ public class UserProfileController extends BaseApiController {
     private final ProfileFieldPolicyConfig fieldPolicyConfig;
     private final RequestIdAccessor requestIdAccessor;
 
+    /**
+     * 创建用户资料管理控制器。
+     */
     public UserProfileController(ApiResponseFactory responseFactory,
                                   UserProfileService userProfileService,
                                   UserAccountRepository userAccountRepository,
@@ -73,7 +73,7 @@ public class UserProfileController extends BaseApiController {
     }
 
     /**
-     * Get the current user's profile, including any pending change request.
+     * 获取当前用户资料及变更申请。
      */
     @GetMapping
     public ApiResponse<UserProfileResponse> getProfile(
@@ -83,7 +83,6 @@ public class UserProfileController extends BaseApiController {
         UserAccount user = userAccountRepository.findById(principal.userId())
                 .orElseThrow(() -> new UnauthorizedException("error.auth.required"));
 
-        // Look up the most recent PENDING or REJECTED change request
         PendingChangesResponse pendingChanges = changeRequestRepository
                 .findFirstByUserIdAndStatusInOrderByCreatedAtDesc(
                         principal.userId(),
@@ -98,7 +97,6 @@ public class UserProfileController extends BaseApiController {
             avatarUrl = pendingChanges.changes().getOrDefault("avatarUrl", avatarUrl);
         }
 
-        // Build field policies for the frontend
         Map<String, FieldPolicyResponse> fieldPolicies = new LinkedHashMap<>();
         fieldPolicyConfig.fieldPolicies().forEach((field, policy) ->
                 fieldPolicies.put(field, new FieldPolicyResponse(policy.editable(), policy.requiresReview())));
@@ -114,10 +112,7 @@ public class UserProfileController extends BaseApiController {
     }
 
     /**
-     * Update the current user's profile fields.
-     *
-     * <p>Depending on moderation configuration, changes may be applied
-     * immediately or queued for human review.
+     * 更新当前用户资料。
      */
     @PatchMapping
     public ApiResponse<UpdateProfileResponse> updateProfile(
@@ -127,23 +122,19 @@ public class UserProfileController extends BaseApiController {
             HttpServletRequest httpRequest) {
         requireAuth(principal);
 
-        // Ensure at least one field is provided
         if (!request.hasChanges()) {
             throw new IllegalArgumentException("error.profile.noChanges");
         }
 
-        // Trim displayName if present
         String displayName = request.displayName() != null
                 ? request.displayName().trim()
                 : null;
 
-        // Build changes map from non-null fields
         Map<String, String> changes = new LinkedHashMap<>();
         if (displayName != null) {
             changes.put("displayName", displayName);
         }
 
-        // Delegate to domain service
         UpdateProfileResult result = userProfileService.updateProfile(
                 principal.userId(),
                 changes,
@@ -152,10 +143,8 @@ public class UserProfileController extends BaseApiController {
                 httpRequest.getHeader("User-Agent")
         );
 
-        // Refresh session if changes were applied immediately
         var response = switch (result) {
             case UpdateProfileResult.Applied() -> {
-                // Rebuild principal with updated displayName and refresh session
                 refreshSession(principal, authentication, changes, httpRequest);
                 yield new UpdateProfileResponse(
                         ProfileUpdateStatus.APPLIED,
@@ -167,7 +156,6 @@ public class UserProfileController extends BaseApiController {
                     "response.profile.pendingReview"
             );
             case UpdateProfileResult.Mixed(var appliedFields, var pendingFields) -> {
-                // Refresh session with the immediately-applied fields
                 refreshSession(principal, authentication, appliedFields, httpRequest);
                 yield new UpdateProfileResponse(
                         ProfileUpdateStatus.PARTIALLY_APPLIED,
@@ -182,8 +170,7 @@ public class UserProfileController extends BaseApiController {
     }
 
     /**
-     * Refresh the session principal after profile changes are applied.
-     * Mirrors the role-refresh pattern in AuthController.me().
+     * 刷新会话身份。
      */
     private void refreshSession(PlatformPrincipal principal,
                                  Authentication authentication,
@@ -205,7 +192,7 @@ public class UserProfileController extends BaseApiController {
     }
 
     /**
-     * Convert a ProfileChangeRequest entity to the pending changes response DTO.
+     * 转换资料变更响应。
      */
     private PendingChangesResponse toPendingChangesResponse(ProfileChangeRequest request) {
         try {
@@ -217,12 +204,13 @@ public class UserProfileController extends BaseApiController {
                     request.getCreatedAt()
             );
         } catch (Exception e) {
-            // Malformed JSON in DB — return null rather than breaking the GET endpoint
             return null;
         }
     }
 
-    /** Resolve client IP from proxy headers or direct connection. */
+    /**
+     * 获取客户端地址。
+     */
     private String resolveClientIp(HttpServletRequest request) {
         String ip = request.getHeader("X-Forwarded-For");
         if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
@@ -237,7 +225,9 @@ public class UserProfileController extends BaseApiController {
         return ip;
     }
 
-    /** Guard — throw 401 if principal is missing. */
+    /**
+     * 校验登录身份。
+     */
     private void requireAuth(PlatformPrincipal principal) {
         if (principal == null) {
             throw new UnauthorizedException("error.auth.required");

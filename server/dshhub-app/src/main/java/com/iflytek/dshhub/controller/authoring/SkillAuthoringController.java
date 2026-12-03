@@ -34,11 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST endpoints for skill draft authoring and structure validation. Drafts
- * own a SKILL.md scaffold and arbitrary resource files; validation runs
- * execute the STRUCTURE layer and report findings with fix suggestions.
- * Runtime binding, behavior execution and the publish integration arrive with
- * the later layers.
+ * 技能草稿创作与校验控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/authoring", "/api/web/authoring"})
@@ -48,6 +44,9 @@ public class SkillAuthoringController extends BaseApiController {
     private final ValidationRunService runService;
     private final ValidationRunOrchestrator orchestrator;
 
+    /**
+     * 创建技能草稿创作与校验控制器。
+     */
     public SkillAuthoringController(com.iflytek.dshhub.dto.ApiResponseFactory responseFactory,
                                     SkillDraftService draftService,
                                     ValidationRunService runService,
@@ -58,8 +57,10 @@ public class SkillAuthoringController extends BaseApiController {
         this.orchestrator = orchestrator;
     }
 
-    // ---------------------------------------------------------------- drafts
 
+    /**
+     * 创建草稿。
+     */
     @Operation(operationId = "createAuthoringDraft", summary = "Create a draft seeded with a SKILL.md scaffold")
     @PostMapping("/drafts")
     public ApiResponse<DraftResponse> createDraft(@Valid
@@ -72,6 +73,9 @@ public class SkillAuthoringController extends BaseApiController {
         return ok("response.success.created", DraftResponse.from(draft));
     }
 
+    /**
+     * 列出草稿。
+     */
     @Operation(operationId = "listAuthoringDrafts", summary = "List the current user's drafts")
     @GetMapping("/drafts")
     public ApiResponse<List<DraftResponse>> listDrafts(@RequestAttribute("userId") String userId) {
@@ -80,6 +84,9 @@ public class SkillAuthoringController extends BaseApiController {
                 .toList());
     }
 
+    /**
+     * 获取草稿。
+     */
     @Operation(operationId = "getAuthoringDraft", summary = "Get one draft owned by the current user")
     @GetMapping("/drafts/{draftId}")
     public ApiResponse<DraftResponse> getDraft(@PathVariable Long draftId,
@@ -90,6 +97,9 @@ public class SkillAuthoringController extends BaseApiController {
                 DraftResponse.from(draftService.getOwnedDraft(draftId, userId, platformRoles)));
     }
 
+    /**
+     * 删除草稿。
+     */
     @Operation(operationId = "deleteAuthoringDraft", summary = "Delete a draft and its files")
     @DeleteMapping("/drafts/{draftId}")
     public ApiResponse<Void> deleteDraft(@PathVariable Long draftId,
@@ -100,8 +110,10 @@ public class SkillAuthoringController extends BaseApiController {
         return ok("response.success.deleted", null);
     }
 
-    // ---------------------------------------------------------------- draft files
 
+    /**
+     * 列出草稿文件。
+     */
     @Operation(operationId = "listDraftFiles", summary = "List a draft's files with metadata")
     @GetMapping("/drafts/{draftId}/files")
     public ApiResponse<List<DraftFileResponse>> listFiles(@PathVariable Long draftId,
@@ -114,6 +126,9 @@ public class SkillAuthoringController extends BaseApiController {
                 .toList());
     }
 
+    /**
+     * 保存草稿文件。
+     */
     @Operation(operationId = "saveDraftFile", summary = "Create or update one draft file")
     @PutMapping("/drafts/{draftId}/files")
     public ApiResponse<SaveDraftFileResponse> saveFile(@PathVariable Long draftId,
@@ -130,6 +145,9 @@ public class SkillAuthoringController extends BaseApiController {
                         request.contentType(), request.expectedRevision(), platformRoles)));
     }
 
+    /**
+     * 读取草稿文件。
+     */
     @Operation(operationId = "readDraftFile", summary = "Read one draft file's content")
     @GetMapping("/drafts/{draftId}/files/content")
     public ApiResponse<DraftFileContentResponse> readFile(@PathVariable Long draftId,
@@ -142,6 +160,9 @@ public class SkillAuthoringController extends BaseApiController {
         return ok("response.success", DraftFileContentResponse.from(content));
     }
 
+    /**
+     * 删除草稿文件。
+     */
     @Operation(operationId = "deleteDraftFile", summary = "Delete one draft file")
     @DeleteMapping("/drafts/{draftId}/files")
     public ApiResponse<Void> deleteFile(@PathVariable Long draftId,
@@ -155,8 +176,10 @@ public class SkillAuthoringController extends BaseApiController {
         return ok("response.success.deleted", null);
     }
 
-    // ---------------------------------------------------------------- validation runs
 
+    /**
+     * 启动校验。
+     */
     @Operation(operationId = "startValidationRun", summary = "Start a validation run for the draft's current revision")
     @PostMapping("/drafts/{draftId}/runs")
     public ApiResponse<ValidationRunResponse> startRun(@PathVariable Long draftId,
@@ -168,6 +191,9 @@ public class SkillAuthoringController extends BaseApiController {
         return ok("response.success.created", ValidationRunResponse.from(run));
     }
 
+    /**
+     * 列出校验运行。
+     */
     @Operation(operationId = "listValidationRuns", summary = "List the draft's validation runs")
     @GetMapping("/drafts/{draftId}/runs")
     public ApiResponse<List<ValidationRunResponse>> listRuns(@PathVariable Long draftId,
@@ -180,6 +206,9 @@ public class SkillAuthoringController extends BaseApiController {
                 .toList());
     }
 
+    /**
+     * 获取校验运行。
+     */
     @Operation(operationId = "getValidationRun", summary = "Get one validation run")
     @GetMapping("/runs/{runId}")
     public ApiResponse<ValidationRunResponse> getRun(@PathVariable Long runId,
@@ -190,6 +219,9 @@ public class SkillAuthoringController extends BaseApiController {
         return ok("response.success", ValidationRunResponse.from(run));
     }
 
+    /**
+     * 取消校验运行。
+     */
     @Operation(operationId = "cancelValidationRun", summary = "Request cooperative cancellation of a run")
     @PostMapping("/runs/{runId}/cancel")
     public ApiResponse<ValidationRunResponse> cancelRun(@PathVariable Long runId,
@@ -200,8 +232,10 @@ public class SkillAuthoringController extends BaseApiController {
         return ok("response.success.updated", ValidationRunResponse.from(run));
     }
 
-    // ---------------------------------------------------------------- events & findings
 
+    /**
+     * 列出校验事件。
+     */
     @Operation(operationId = "listValidationEvents", summary = "List run events after a sequence cursor (polling)")
     @GetMapping("/runs/{runId}/events")
     public ApiResponse<List<ValidationEventResponse>> listEvents(
@@ -216,6 +250,9 @@ public class SkillAuthoringController extends BaseApiController {
                 .toList());
     }
 
+    /**
+     * 列出校验发现。
+     */
     @Operation(operationId = "listValidationFindings", summary = "List a run's findings with fix suggestions")
     @GetMapping("/runs/{runId}/findings")
     public ApiResponse<List<ValidationFindingResponse>> listFindings(

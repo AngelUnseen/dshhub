@@ -37,7 +37,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.List;
 
-/** Transport-only endpoints for Suite creation, publication, and review decisions. */
+/**
+ * 技能套件管理控制器。
+ */
 @RestController
 @Tag(name = "Skill Suites")
 @RequestMapping({"/api/v1/suites", "/api/web/suites"})
@@ -45,11 +47,17 @@ public class SkillSuiteController extends BaseApiController {
 
     private final SkillSuiteAppService appService;
 
+    /**
+     * 创建技能套件管理控制器。
+     */
     public SkillSuiteController(SkillSuiteAppService appService, ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.appService = appService;
     }
 
+    /**
+     * 获取套件详情。
+     */
     @GetMapping("/{namespace}/{slug}")
     @Operation(operationId = "getSkillSuite", summary = "Get one visible Suite version")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite version returned")
@@ -65,6 +73,9 @@ public class SkillSuiteController extends BaseApiController {
                 namespace, slug, version, userId, roles(roles), platformRoles(principal)));
     }
 
+    /**
+     * 列出套件版本。
+     */
     @GetMapping("/{namespace}/{slug}/versions")
     @Operation(operationId = "listSkillSuiteVersions", summary = "List visible Suite versions")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite version history returned")
@@ -79,6 +90,9 @@ public class SkillSuiteController extends BaseApiController {
                 namespace, slug, userId, roles(roles), platformRoles(principal)));
     }
 
+    /**
+     * 搜索候选技能。
+     */
     @GetMapping("/member-candidates")
     @Operation(operationId = "searchSkillSuiteMemberCandidates", summary = "Search exact Skill versions eligible for a Suite draft")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Eligible member candidates returned")
@@ -95,6 +109,9 @@ public class SkillSuiteController extends BaseApiController {
                 suiteNamespace, visibility, q, size, userId, roles(roles), platformRoles(principal)));
     }
 
+    /**
+     * 生成套件安装计划。
+     */
     @PostMapping("/{namespace}/{slug}/install-plan")
     @Operation(operationId = "createSkillSuiteInstallPlan", summary = "Issue an idempotent exact-member Suite install plan")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Install plan issued")
@@ -114,6 +131,9 @@ public class SkillSuiteController extends BaseApiController {
                 clientRequestId, request));
     }
 
+    /**
+     * 创建技能套件。
+     */
     @PostMapping
     @Operation(operationId = "createSkillSuite", summary = "Create a Suite and its first draft version")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite draft created")
@@ -128,6 +148,9 @@ public class SkillSuiteController extends BaseApiController {
                 request, userId, roles(roles), platformRoles(principal), httpRequest));
     }
 
+    /**
+     * 创建套件版本。
+     */
     @PostMapping("/{suiteId}/versions")
     @Operation(operationId = "createSkillSuiteVersion", summary = "Create a new draft version for a Suite")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite version draft created")
@@ -143,6 +166,9 @@ public class SkillSuiteController extends BaseApiController {
                 suiteId, request, userId, roles(roles), platformRoles(principal), httpRequest));
     }
 
+    /**
+     * 更新套件草稿。
+     */
     @PutMapping("/{suiteId}/versions/{versionId}")
     @Operation(operationId = "updateSkillSuiteDraft", summary = "Update an editable Suite draft")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite draft updated")
@@ -159,6 +185,9 @@ public class SkillSuiteController extends BaseApiController {
                 suiteId, versionId, request, userId, roles(roles), platformRoles(principal), httpRequest));
     }
 
+    /**
+     * 提交套件版本审核。
+     */
     @PostMapping("/{suiteId}/versions/{versionId}/submit")
     @Operation(operationId = "submitSkillSuiteReview", summary = "Submit a public or namespace Suite draft for review")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite draft submitted")
@@ -175,6 +204,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite submitted for review"));
     }
 
+    /**
+     * 发布私有套件版本。
+     */
     @PostMapping("/{suiteId}/versions/{versionId}/publish")
     @Operation(operationId = "publishPrivateSkillSuite", summary = "Publish a private Suite draft directly")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Private Suite published")
@@ -191,6 +223,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite published"));
     }
 
+    /**
+     * 批准套件版本。
+     */
     @PostMapping("/reviews/{reviewTaskId}/approve")
     @Operation(operationId = "approveSkillSuiteReview", summary = "Approve a pending Suite review")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite review approved")
@@ -208,6 +243,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite review approved"));
     }
 
+    /**
+     * 驳回套件版本。
+     */
     @PostMapping("/reviews/{reviewTaskId}/reject")
     @Operation(operationId = "rejectSkillSuiteReview", summary = "Reject a pending Suite review")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite review rejected")
@@ -225,6 +263,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite review rejected"));
     }
 
+    /**
+     * 重新打开套件草稿。
+     */
     @PostMapping("/{suiteId}/versions/{versionId}/reopen")
     @Operation(operationId = "reopenSkillSuiteDraft", summary = "Reopen a rejected Suite version as a draft")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite draft reopened")
@@ -241,6 +282,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite draft reopened"));
     }
 
+    /**
+     * 撤回套件版本。
+     */
     @PostMapping("/{suiteId}/versions/{versionId}/yank")
     @Operation(operationId = "yankSkillSuiteVersion", summary = "Yank a published Suite version")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite version yanked")
@@ -259,6 +303,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite version yanked"));
     }
 
+    /**
+     * 隐藏套件版本。
+     */
     @PostMapping("/{suiteId}/hide")
     @Operation(operationId = "hideSkillSuite", summary = "Hide a Suite from discovery")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite hidden")
@@ -273,6 +320,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite hidden"));
     }
 
+    /**
+     * 恢复套件版本。
+     */
     @PostMapping("/{suiteId}/restore")
     @Operation(operationId = "restoreSkillSuite", summary = "Restore a hidden Suite")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite restored")
@@ -287,6 +337,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite restored"));
     }
 
+    /**
+     * 归档套件。
+     */
     @PostMapping("/{suiteId}/archive")
     @Operation(operationId = "archiveSkillSuite", summary = "Archive a Suite container")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite archived")
@@ -301,6 +354,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite archived"));
     }
 
+    /**
+     * 取消套件归档。
+     */
     @PostMapping("/{suiteId}/unarchive")
     @Operation(operationId = "unarchiveSkillSuite", summary = "Restore an archived Suite container")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite unarchived")
@@ -315,6 +371,9 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite unarchived"));
     }
 
+    /**
+     * 删除套件。
+     */
     @DeleteMapping("/{suiteId}")
     @Operation(operationId = "deleteSkillSuite", summary = "Delete a Suite without changing member Skills")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite deleted")
@@ -329,10 +388,16 @@ public class SkillSuiteController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Suite deleted"));
     }
 
+    /**
+     * 获取命名空间角色。
+     */
     private Map<Long, NamespaceRole> roles(Map<Long, NamespaceRole> roles) {
         return roles == null ? Map.of() : roles;
     }
 
+    /**
+     * 获取平台角色。
+     */
     private Set<String> platformRoles(PlatformPrincipal principal) {
         return principal == null || principal.platformRoles() == null
                 ? Set.of()

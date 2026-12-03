@@ -36,8 +36,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Namespace portal endpoints for discovery, membership management, and
- * namespace governance operations.
+ * 命名空间与成员管理控制器。
  */
 @RestController
 @RequestMapping({"/api/v1", "/api/web"})
@@ -48,6 +47,9 @@ public class NamespaceController extends BaseApiController {
     private final NamespaceMemberCandidateService namespaceMemberCandidateService;
     private final GovernanceWorkflowAppService governanceWorkflowAppService;
 
+    /**
+     * 创建命名空间与成员管理控制器。
+     */
     public NamespaceController(NamespacePortalQueryAppService namespacePortalQueryAppService,
                                NamespacePortalCommandAppService namespacePortalCommandAppService,
                                NamespaceMemberCandidateService namespaceMemberCandidateService,
@@ -60,6 +62,9 @@ public class NamespaceController extends BaseApiController {
         this.governanceWorkflowAppService = governanceWorkflowAppService;
     }
 
+    /**
+     * 列出命名空间。
+     */
     @GetMapping("/namespaces")
     public ApiResponse<PageResponse<NamespaceResponse>> listNamespaces(
             Pageable pageable,
@@ -69,6 +74,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalQueryAppService.listNamespaces(pageable, userNsRoles, platformRoles(principal)));
     }
 
+    /**
+     * 列出我的命名空间。
+     */
     @GetMapping("/me/namespaces")
     public ApiResponse<List<MyNamespaceResponse>> listMyNamespaces(
             @RequestAttribute("userId") String userId,
@@ -78,6 +86,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalQueryAppService.listMyNamespaces(userNsRoles, platformRoles(principal)));
     }
 
+    /**
+     * 分页查询我的命名空间。
+     */
     @GetMapping("/me/namespaces/page")
     public ApiResponse<PageResponse<MyNamespaceResponse>> listMyNamespacesPage(
             Pageable pageable,
@@ -87,6 +98,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalQueryAppService.listMyNamespacesPage(pageable, userNsRoles, platformRoles(principal)));
     }
 
+    /**
+     * 获取命名空间详情。
+     */
     @GetMapping("/namespaces/{slug}")
     public ApiResponse<NamespaceResponse> getNamespace(@PathVariable String slug,
                                                        @RequestAttribute("userId") String userId,
@@ -96,6 +110,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalQueryAppService.getNamespace(slug, userId, userNsRoles, platformRoles(principal)));
     }
 
+    /**
+     * 创建命名空间。
+     */
     @PostMapping("/namespaces")
     public ApiResponse<NamespaceResponse> createNamespace(
             @Valid @RequestBody NamespaceRequest request,
@@ -104,6 +121,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalCommandAppService.createNamespace(request, principal));
     }
 
+    /**
+     * 更新命名空间。
+     */
     @PutMapping("/namespaces/{slug}")
     public ApiResponse<NamespaceResponse> updateNamespace(
             @PathVariable String slug,
@@ -113,6 +133,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalCommandAppService.updateNamespace(slug, request, userId));
     }
 
+    /**
+     * 删除命名空间。
+     */
     @DeleteMapping("/namespaces/{slug}")
     public ApiResponse<MessageResponse> deleteNamespace(
             @PathVariable String slug,
@@ -121,6 +144,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalCommandAppService.deleteNamespace(slug, userId));
     }
 
+    /**
+     * 冻结命名空间。
+     */
     @PostMapping("/namespaces/{slug}/freeze")
     public ApiResponse<NamespaceResponse> freezeNamespace(@PathVariable String slug,
                                                           @RequestBody(required = false) NamespaceLifecycleRequest request,
@@ -134,6 +160,9 @@ public class NamespaceController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 解冻命名空间。
+     */
     @PostMapping("/namespaces/{slug}/unfreeze")
     public ApiResponse<NamespaceResponse> unfreezeNamespace(@PathVariable String slug,
                                                             @RequestAttribute("userId") String userId,
@@ -145,6 +174,9 @@ public class NamespaceController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 归档命名空间。
+     */
     @PostMapping("/namespaces/{slug}/archive")
     public ApiResponse<NamespaceResponse> archiveNamespace(@PathVariable String slug,
                                                            @RequestBody(required = false) NamespaceLifecycleRequest request,
@@ -158,6 +190,9 @@ public class NamespaceController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 恢复命名空间。
+     */
     @PostMapping("/namespaces/{slug}/restore")
     public ApiResponse<NamespaceResponse> restoreNamespace(@PathVariable String slug,
                                                            @RequestAttribute("userId") String userId,
@@ -169,6 +204,9 @@ public class NamespaceController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 列出成员。
+     */
     @GetMapping("/namespaces/{slug}/members")
     public ApiResponse<PageResponse<MemberResponse>> listMembers(@PathVariable String slug,
                                                                  Pageable pageable,
@@ -178,18 +216,27 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalQueryAppService.listMembers(slug, pageable, userId, platformRoles(principal)));
     }
 
+    /**
+     * 校验浏览器会话。
+     */
     private void requireBrowserSession(PlatformPrincipal principal, HttpServletRequest request) {
         if (principal == null || "api_token".equals(principal.oauthProvider()) || request.getSession(false) == null) {
             throw new UnauthorizedException("error.auth.required");
         }
     }
 
+    /**
+     * 获取平台角色。
+     */
     private Set<String> platformRoles(PlatformPrincipal principal) {
         return principal != null && principal.platformRoles() != null
                 ? principal.platformRoles()
                 : Set.of();
     }
 
+    /**
+     * 搜索候选成员。
+     */
     @GetMapping("/namespaces/{slug}/member-candidates")
     public ApiResponse<List<NamespaceCandidateUserResponse>> searchMemberCandidates(
             @PathVariable String slug,
@@ -199,6 +246,9 @@ public class NamespaceController extends BaseApiController {
         return ok("response.success.read", namespaceMemberCandidateService.searchCandidates(slug, search, userId, size));
     }
 
+    /**
+     * 添加成员。
+     */
     @PostMapping("/namespaces/{slug}/members")
     public ApiResponse<MemberResponse> addMember(
             @PathVariable String slug,
@@ -208,6 +258,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalCommandAppService.addMember(slug, request.userId(), request.role(), userId));
     }
 
+    /**
+     * 批量添加成员。
+     */
     @PostMapping("/namespaces/{slug}/members/batch")
     public ApiResponse<BatchMemberResponse> batchAddMembers(
             @PathVariable String slug,
@@ -217,6 +270,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalCommandAppService.batchAddMembers(slug, request.members(), userId));
     }
 
+    /**
+     * 移除成员。
+     */
     @DeleteMapping("/namespaces/{slug}/members/{userId}")
     public ApiResponse<MessageResponse> removeMember(
             @PathVariable String slug,
@@ -226,6 +282,9 @@ public class NamespaceController extends BaseApiController {
                 namespacePortalCommandAppService.removeMember(slug, memberUserId, operatorUserId));
     }
 
+    /**
+     * 更新成员角色。
+     */
     @PutMapping("/namespaces/{slug}/members/{userId}/role")
     public ApiResponse<MemberResponse> updateMemberRole(
             @PathVariable String slug,
@@ -237,8 +296,7 @@ public class NamespaceController extends BaseApiController {
     }
 
     /**
-     * Session-only management of team-only automatic publication. API tokens are rejected by the
-     * route policy and again here, so no token scope can grant or revoke this permission.
+     * 更新团队自动发布权限。
      */
     @PutMapping("/namespaces/{slug}/members/{userId}/team-auto-publication")
     public ApiResponse<MemberResponse> updateTeamAutoPublication(
@@ -257,6 +315,9 @@ public class NamespaceController extends BaseApiController {
                         operatorUserId));
     }
 
+    /**
+     * 转移命名空间所有权。
+     */
     @PostMapping("/namespaces/{slug}/transfer-ownership")
     public ApiResponse<MessageResponse> transferOwnership(
             @PathVariable String slug,

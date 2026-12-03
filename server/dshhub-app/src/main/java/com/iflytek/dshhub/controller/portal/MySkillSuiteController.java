@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Current-user dashboard transport for manageable Suite drafts and published versions. */
+/**
+ * 个人技能套件工作台控制器。
+ */
 @RestController
 @Tag(name = "My Skill Suites")
 @RequestMapping({"/api/v1/me/suites", "/api/web/me/suites"})
@@ -25,11 +27,17 @@ public class MySkillSuiteController extends BaseApiController {
 
     private final SkillSuiteAppService appService;
 
+    /**
+     * 创建个人技能套件工作台控制器。
+     */
     public MySkillSuiteController(SkillSuiteAppService appService, ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.appService = appService;
     }
 
+    /**
+     * 列出我可管理的技能套件。
+     */
     @GetMapping
     @Operation(operationId = "listMySkillSuites", summary = "List Suite versions manageable by the current user")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Manageable Suite page returned")
@@ -44,6 +52,9 @@ public class MySkillSuiteController extends BaseApiController {
                 userId, roles == null ? Map.of() : roles, q, page, size));
     }
 
+    /**
+     * 获取我的套件工作区。
+     */
     @GetMapping("/workspace")
     @Operation(operationId = "listMySkillSuiteWorkspace", summary = "List owner workbench with merged Suite creation progress")
     public ApiResponse<MySkillSuiteWorkspaceResponse> workspace(

@@ -33,6 +33,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 平台命名空间治理控制器。
+ */
 @RestController
 @RequestMapping("/api/v1/admin/namespaces")
 @PreAuthorize("hasRole('SUPER_ADMIN')")
@@ -40,12 +43,18 @@ public class AdminNamespaceController extends BaseApiController {
 
     private final AdminNamespaceAppService adminNamespaceAppService;
 
+    /**
+     * 创建平台命名空间治理控制器。
+     */
     public AdminNamespaceController(AdminNamespaceAppService adminNamespaceAppService,
                                     ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.adminNamespaceAppService = adminNamespaceAppService;
     }
 
+    /**
+     * 列出命名空间。
+     */
     @GetMapping
     public ApiResponse<AdminNamespaceListResponse> listNamespaces(
             @RequestParam(required = false) String keyword,
@@ -58,12 +67,18 @@ public class AdminNamespaceController extends BaseApiController {
                 adminNamespaceAppService.list(keyword, status, type, page, size, principal.userId()));
     }
 
+    /**
+     * 获取命名空间详情。
+     */
     @GetMapping("/{slug}")
     public ApiResponse<AdminNamespaceDetailResponse> getNamespace(@PathVariable String slug,
                                                                   @AuthenticationPrincipal PlatformPrincipal principal) {
         return ok("response.success.read", adminNamespaceAppService.detail(slug, principal.userId()));
     }
 
+    /**
+     * 列出成员。
+     */
     @GetMapping("/{slug}/members")
     public ApiResponse<PageResponse<MemberResponse>> listMembers(@PathVariable String slug,
                                                                  @RequestParam(defaultValue = "0") int page,
@@ -71,6 +86,9 @@ public class AdminNamespaceController extends BaseApiController {
         return ok("response.success.read", adminNamespaceAppService.listMembers(slug, page, size));
     }
 
+    /**
+     * 搜索候选成员。
+     */
     @GetMapping("/{slug}/member-candidates")
     public ApiResponse<List<NamespaceCandidateUserResponse>> searchMemberCandidates(
             @PathVariable String slug,
@@ -79,6 +97,9 @@ public class AdminNamespaceController extends BaseApiController {
         return ok("response.success.read", adminNamespaceAppService.searchMemberCandidates(slug, search, size));
     }
 
+    /**
+     * 添加成员。
+     */
     @PostMapping("/{slug}/members")
     public ApiResponse<MemberResponse> addMember(@PathVariable String slug,
                                                  @Valid @RequestBody MemberRequest request,
@@ -86,6 +107,9 @@ public class AdminNamespaceController extends BaseApiController {
         return ok("response.success.created", adminNamespaceAppService.addMember(slug, request, principal.userId()));
     }
 
+    /**
+     * 批量添加成员。
+     */
     @PostMapping("/{slug}/members/batch")
     public ApiResponse<BatchMemberResponse> batchAddMembers(@PathVariable String slug,
                                                             @Valid @RequestBody BatchMemberRequest request,
@@ -93,6 +117,9 @@ public class AdminNamespaceController extends BaseApiController {
         return ok("response.success.created", adminNamespaceAppService.batchAddMembers(slug, request, principal.userId()));
     }
 
+    /**
+     * 更新成员角色。
+     */
     @PutMapping("/{slug}/members/{userId}/role")
     public ApiResponse<MemberResponse> updateMemberRole(@PathVariable String slug,
                                                         @PathVariable String userId,
@@ -101,6 +128,9 @@ public class AdminNamespaceController extends BaseApiController {
         return ok("response.success.updated", adminNamespaceAppService.updateMemberRole(slug, userId, request, principal.userId()));
     }
 
+    /**
+     * 移除成员。
+     */
     @DeleteMapping("/{slug}/members/{userId}")
     public ApiResponse<MessageResponse> removeMember(@PathVariable String slug,
                                                      @PathVariable String userId,
@@ -108,6 +138,9 @@ public class AdminNamespaceController extends BaseApiController {
         return ok("response.success.deleted", adminNamespaceAppService.removeMember(slug, userId, principal.userId()));
     }
 
+    /**
+     * 转移命名空间所有权。
+     */
     @PostMapping("/{slug}/transfer-ownership")
     public ApiResponse<MessageResponse> transferOwnership(@PathVariable String slug,
                                                           @Valid @RequestBody TransferOwnershipRequest request,
@@ -115,6 +148,9 @@ public class AdminNamespaceController extends BaseApiController {
         return ok("response.success.updated", adminNamespaceAppService.transferOwnership(slug, request.newOwnerId(), principal.userId()));
     }
 
+    /**
+     * 冻结命名空间。
+     */
     @PostMapping("/{slug}/freeze")
     public ApiResponse<AdminNamespaceDetailResponse> freezeNamespace(@PathVariable String slug,
                                                                      @RequestBody(required = false) NamespaceLifecycleRequest request,
@@ -124,6 +160,9 @@ public class AdminNamespaceController extends BaseApiController {
                 adminNamespaceAppService.freeze(slug, request, principal.userId(), AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 解冻命名空间。
+     */
     @PostMapping("/{slug}/unfreeze")
     public ApiResponse<AdminNamespaceDetailResponse> unfreezeNamespace(@PathVariable String slug,
                                                                        @AuthenticationPrincipal PlatformPrincipal principal,
@@ -132,6 +171,9 @@ public class AdminNamespaceController extends BaseApiController {
                 adminNamespaceAppService.unfreeze(slug, principal.userId(), AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 归档命名空间。
+     */
     @PostMapping("/{slug}/archive")
     public ApiResponse<AdminNamespaceDetailResponse> archiveNamespace(@PathVariable String slug,
                                                                       @RequestBody(required = false) NamespaceLifecycleRequest request,
@@ -141,6 +183,9 @@ public class AdminNamespaceController extends BaseApiController {
                 adminNamespaceAppService.archive(slug, request, principal.userId(), AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 恢复命名空间。
+     */
     @PostMapping("/{slug}/restore")
     public ApiResponse<AdminNamespaceDetailResponse> restoreNamespace(@PathVariable String slug,
                                                                       @AuthenticationPrincipal PlatformPrincipal principal,

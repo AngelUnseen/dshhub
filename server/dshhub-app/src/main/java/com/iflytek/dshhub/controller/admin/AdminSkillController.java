@@ -17,8 +17,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Administrative skill-governance endpoints reserved for platform-level
- * moderation actions such as hide and unhide.
+ * 平台技能治理控制器。
  */
 @RestController
 @RequestMapping("/api/v1/admin/skills")
@@ -26,12 +25,18 @@ public class AdminSkillController extends BaseApiController {
 
     private final SkillGovernanceService skillGovernanceService;
 
+    /**
+     * 创建平台技能治理控制器。
+     */
     public AdminSkillController(ApiResponseFactory responseFactory,
                                 SkillGovernanceService skillGovernanceService) {
         super(responseFactory);
         this.skillGovernanceService = skillGovernanceService;
     }
 
+    /**
+     * 隐藏技能。
+     */
     @PostMapping("/{skillId}/hide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<AdminSkillMutationResponse> hideSkill(@PathVariable Long skillId,
@@ -48,6 +53,9 @@ public class AdminSkillController extends BaseApiController {
         return ok("response.success.updated", new AdminSkillMutationResponse(skillId, null, "HIDE", skill.getStatus().name()));
     }
 
+    /**
+     * 恢复隐藏的技能。
+     */
     @PostMapping("/{skillId}/unhide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<AdminSkillMutationResponse> unhideSkill(@PathVariable Long skillId,
@@ -62,6 +70,9 @@ public class AdminSkillController extends BaseApiController {
         return ok("response.success.updated", new AdminSkillMutationResponse(skillId, null, "UNHIDE", skill.getStatus().name()));
     }
 
+    /**
+     * 撤回技能版本。
+     */
     @PostMapping("/versions/{versionId}/yank")
     @PreAuthorize("hasAnyRole('SKILL_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<AdminSkillMutationResponse> yankVersion(@PathVariable Long versionId,

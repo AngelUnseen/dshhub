@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * API endpoints for the CLI-style device authorization flow.
+ * 设备授权控制器。
  */
 @RestController
 @RequestMapping("/api/v1/auth/device")
@@ -19,16 +19,25 @@ public class DeviceAuthController extends BaseApiController {
 
     private final DeviceAuthService deviceAuthService;
 
+    /**
+     * 创建设备授权控制器。
+     */
     public DeviceAuthController(ApiResponseFactory responseFactory, DeviceAuthService deviceAuthService) {
         super(responseFactory);
         this.deviceAuthService = deviceAuthService;
     }
 
+    /**
+     * 申请设备码。
+     */
     @PostMapping("/code")
     public ApiResponse<DeviceCodeResponse> requestDeviceCode() {
         return ok("response.success.created", deviceAuthService.generateDeviceCode());
     }
 
+    /**
+     * 轮询设备令牌。
+     */
     @PostMapping("/token")
     public ApiResponse<DeviceTokenResponse> pollToken(@RequestBody TokenRequest request) {
         return ok("response.success.read", deviceAuthService.pollToken(request.deviceCode()));

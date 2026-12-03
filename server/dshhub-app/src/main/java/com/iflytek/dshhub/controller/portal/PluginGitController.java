@@ -21,12 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Git 来源预检（design §7.2 / backend/10）。
- *
- * <p>只做 {@code ls-remote} 级别的检查：地址/host 白名单、DNS 安全、SSH 握手与 host key 校验、
- * 读权限、默认分支存在。<b>不克隆、不读 package.json、不解析用户指定 ref/SHA</b>。
- * 控制器不手写错误体：字段夹带由冻结契约抛 400 结构化异常，其余失败以
- * {@code ok=false + errorCode} 的检查报告返回。
+ * 插件 Git 来源预检控制器。
  */
 @RestController
 @RequestMapping("/api/v1/plugins/git")
@@ -36,6 +31,9 @@ public class PluginGitController extends BaseApiController {
     private final GitSourceConfig gitConfig;
     private final ApiResponseFactory responseFactory;
 
+    /**
+     * 创建插件 Git 来源预检控制器。
+     */
     public PluginGitController(GitSourceResolver gitResolver,
                                GitSourceConfig gitConfig,
                                ApiResponseFactory responseFactory) {
@@ -45,6 +43,9 @@ public class PluginGitController extends BaseApiController {
         this.responseFactory = responseFactory;
     }
 
+    /**
+     * 预检 Git 仓库。
+     */
     @PostMapping("/preflight")
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ApiResponse<PluginGitPreflightResponse> preflight(
@@ -64,6 +65,9 @@ public class PluginGitController extends BaseApiController {
         return ok("response.success.read", PluginGitPreflightResponse.from(gitResolver.preflight(url)));
     }
 
+    /**
+     * 获取已登录的操作者标识。
+     */
     private String requireActor(PlatformPrincipal principal) {
         if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
             throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated",

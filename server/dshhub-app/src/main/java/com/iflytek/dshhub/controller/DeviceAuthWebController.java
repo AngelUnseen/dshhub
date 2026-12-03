@@ -16,8 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Browser-side endpoint that lets an authenticated user authorize a pending
- * device code and records the operation in the audit log.
+ * 浏览器设备授权控制器。
  */
 @RestController
 @RequestMapping("/api/v1/device")
@@ -27,6 +26,9 @@ public class DeviceAuthWebController extends BaseApiController {
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
 
+    /**
+     * 创建浏览器设备授权控制器。
+     */
     public DeviceAuthWebController(ApiResponseFactory responseFactory,
                                    DeviceAuthService deviceAuthService,
                                    AuditLogService auditLogService,
@@ -37,6 +39,9 @@ public class DeviceAuthWebController extends BaseApiController {
         this.requestIdAccessor = requestIdAccessor;
     }
 
+    /**
+     * 授权设备登录。
+     */
     @PostMapping("/authorize")
     public ApiResponse<MessageResponse> authorizeDevice(
         @RequestBody AuthorizeRequest request,

@@ -36,8 +36,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoints for submitting, browsing, approving, rejecting, and withdrawing
- * review tasks.
+ * 发布审核控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/reviews", "/api/web/reviews"})
@@ -45,12 +44,18 @@ public class ReviewController extends BaseApiController {
 
     private final GovernanceWorkflowAppService governanceWorkflowAppService;
 
+    /**
+     * 创建发布审核控制器。
+     */
     public ReviewController(GovernanceWorkflowAppService governanceWorkflowAppService,
                             ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.governanceWorkflowAppService = governanceWorkflowAppService;
     }
 
+    /**
+     * 列出可审核范围。
+     */
     @GetMapping("/scopes")
     @Operation(summary = "List namespace scopes the caller is authorized to review")
     public ApiResponse<List<com.iflytek.dshhub.dto.ReviewScopeResponse>> listScopes(
@@ -59,6 +64,9 @@ public class ReviewController extends BaseApiController {
         return ok("response.success.read", governanceWorkflowAppService.listReviewScopes(userId, userNsRoles));
     }
 
+    /**
+     * 提交审核申请。
+     */
     @PostMapping
     public ApiResponse<ReviewTaskResponse> submitReview(@RequestBody ReviewTaskRequest request,
                                                         @RequestAttribute("userId") String userId,
@@ -74,6 +82,9 @@ public class ReviewController extends BaseApiController {
         );
     }
 
+    /**
+     * 批准审核申请。
+     */
     @PostMapping("/{id}/approve")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "Review decision recorded",
@@ -92,6 +103,9 @@ public class ReviewController extends BaseApiController {
         return ok("response.success.updated", result);
     }
 
+    /**
+     * 驳回审核申请。
+     */
     @PostMapping("/{id}/reject")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
             description = "Review decision recorded",
@@ -118,6 +132,9 @@ public class ReviewController extends BaseApiController {
             @Schema(anyOf = {ReviewTaskResponse.class, PluginReviewStatus.class}) Object data,
             Instant timestamp, String requestId) {}
 
+    /**
+     * 撤回审核申请。
+     */
     @PostMapping("/{id}/withdraw")
     public ApiResponse<Void> withdrawReview(@PathVariable Long id,
                                             @RequestAttribute("userId") String userId,
@@ -129,6 +146,9 @@ public class ReviewController extends BaseApiController {
         return ok("response.success.updated", null);
     }
 
+    /**
+     * 查询审核任务。
+     */
     @GetMapping
     public ApiResponse<PageResponse<ReviewTaskResponse>> listReviews(@RequestParam(defaultValue = "PENDING") String status,
                                                                      @RequestParam(required = false) Long namespaceId,
@@ -146,6 +166,9 @@ public class ReviewController extends BaseApiController {
         );
     }
 
+    /**
+     * 列出待审核任务。
+     */
     @GetMapping("/pending")
     public ApiResponse<PageResponse<ReviewTaskResponse>> listPendingReviews(@RequestParam Long namespaceId,
                                                                             @RequestParam(defaultValue = "0") int page,
@@ -158,6 +181,9 @@ public class ReviewController extends BaseApiController {
         );
     }
 
+    /**
+     * 列出我的审核申请。
+     */
     @GetMapping("/my-submissions")
     public ApiResponse<PageResponse<ReviewTaskResponse>> listMySubmissions(@RequestParam(defaultValue = "0") int page,
                                                                            @RequestParam(defaultValue = "20") int size,
@@ -165,6 +191,9 @@ public class ReviewController extends BaseApiController {
         return ok("response.success.read", governanceWorkflowAppService.listMyReviewSubmissions(page, size, userId));
     }
 
+    /**
+     * 查询我的审核进度。
+     */
     @GetMapping("/my-progress")
     public ApiResponse<ReviewProgressPageResponse> listMyProgress(
             @RequestParam(required = false) String subjectType,
@@ -179,6 +208,9 @@ public class ReviewController extends BaseApiController {
         );
     }
 
+    /**
+     * 列出我的审核尝试记录。
+     */
     @GetMapping("/my-progress/{id}/attempts")
     public ApiResponse<List<ReviewTaskResponse>> listMyAttempts(
             @PathVariable Long id,
@@ -186,6 +218,9 @@ public class ReviewController extends BaseApiController {
         return ok("response.success.read", governanceWorkflowAppService.listMyReviewAttempts(id, userId));
     }
 
+    /**
+     * 列出审核任务的尝试记录。
+     */
     @GetMapping("/{id}/attempts")
     public ApiResponse<List<ReviewTaskResponse>> listReviewAttempts(
             @PathVariable Long id,
@@ -198,6 +233,9 @@ public class ReviewController extends BaseApiController {
         );
     }
 
+    /**
+     * 获取审核任务详情。
+     */
     @GetMapping("/{id}")
     public ApiResponse<ReviewTaskResponse> getReviewDetail(@PathVariable Long id,
                                                            @RequestAttribute("userId") String userId,
@@ -205,6 +243,9 @@ public class ReviewController extends BaseApiController {
         return ok("response.success.read", governanceWorkflowAppService.getReviewDetail(id, userId, userNsRoles));
     }
 
+    /**
+     * 获取待审技能详情。
+     */
     @GetMapping("/{id}/skill-detail")
     public ApiResponse<ReviewSkillDetailResponse> getReviewSkillDetail(@PathVariable Long id,
                                                                        @Parameter(description = "是否包含 README.md/SKILL.md 正文；缺省 true，false 仅返回元数据")
@@ -220,9 +261,7 @@ public class ReviewController extends BaseApiController {
     }
 
     /**
-     * Reads a single file's content from the review-bound skill version.
-     * Supports both text preview and single-file download use cases.
-     * Path traversal is blocked by validating that path contains no ".." or absolute segments.
+     * 获取待审版本的文件内容。
      */
     @GetMapping("/{id}/file")
     public ResponseEntity<InputStreamResource> getReviewFile(
@@ -233,7 +272,6 @@ public class ReviewController extends BaseApiController {
             @RequestAttribute("userId") String userId,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
 
-        // Validate path to prevent directory traversal
         if (path == null || path.isBlank() || path.contains("..") || path.startsWith("/")) {
             return ResponseEntity.badRequest().build();
         }
@@ -247,6 +285,9 @@ public class ReviewController extends BaseApiController {
                 .body(new InputStreamResource(content));
     }
 
+    /**
+     * 下载待审技能版本。
+     */
     @GetMapping("/{id}/download")
     public ResponseEntity<InputStreamResource> downloadReviewVersion(@PathVariable Long id,
                                                                      HttpServletRequest request,
@@ -260,6 +301,9 @@ public class ReviewController extends BaseApiController {
         return buildDownloadResponse(request, result);
     }
 
+    /**
+     * 构建下载响应。
+     */
     private ResponseEntity<InputStreamResource> buildDownloadResponse(HttpServletRequest request, SkillDownloadService.DownloadResult result) {
         if (shouldRedirectToPresignedUrl(request, result.presignedUrl())) {
             return ResponseEntity.status(HttpStatus.FOUND)
@@ -273,6 +317,9 @@ public class ReviewController extends BaseApiController {
                 .body(new InputStreamResource(result.openContent()));
     }
 
+    /**
+     * 判断是否可跳转到预签名地址。
+     */
     private boolean shouldRedirectToPresignedUrl(HttpServletRequest request, String presignedUrl) {
         if (presignedUrl == null || presignedUrl.isBlank()) {
             return false;
@@ -287,6 +334,9 @@ public class ReviewController extends BaseApiController {
         }
     }
 
+    /**
+     * 判断请求是否使用安全协议。
+     */
     private boolean isSecureRequest(HttpServletRequest request) {
         String forwardedProto = request.getHeader("X-Forwarded-Proto");
         if (forwardedProto != null && !forwardedProto.isBlank()) {

@@ -17,6 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 组织查询控制器。
+ */
 @RestController
 @RequestMapping("/api/v1/organizations")
 @PreAuthorize("isAuthenticated()")
@@ -24,6 +27,9 @@ public class OrganizationController extends BaseApiController {
 
     private final OrganizationPortalQueryAppService organizationQueryAppService;
 
+    /**
+     * 创建组织查询控制器。
+     */
     public OrganizationController(
             OrganizationPortalQueryAppService organizationQueryAppService,
             ApiResponseFactory responseFactory
@@ -32,6 +38,9 @@ public class OrganizationController extends BaseApiController {
         this.organizationQueryAppService = organizationQueryAppService;
     }
 
+    /**
+     * 列出组织。
+     */
     @GetMapping
     public ApiResponse<PageResponse<OrganizationSummaryResponse>> listOrganizations(
             @RequestParam(defaultValue = "0") int page,
@@ -44,6 +53,9 @@ public class OrganizationController extends BaseApiController {
         );
     }
 
+    /**
+     * 获取组织详情。
+     */
     @GetMapping("/{organizationId}")
     public ApiResponse<OrganizationDetailResponse> getOrganization(
             @PathVariable String organizationId,
@@ -55,6 +67,9 @@ public class OrganizationController extends BaseApiController {
         );
     }
 
+    /**
+     * 列出登录连接。
+     */
     @GetMapping("/{organizationId}/login-connections")
     public ApiResponse<PageResponse<LoginConnectionSummaryResponse>> listLoginConnections(
             @PathVariable String organizationId,

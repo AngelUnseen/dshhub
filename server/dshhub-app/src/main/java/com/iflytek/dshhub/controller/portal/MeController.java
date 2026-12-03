@@ -18,8 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Portal endpoints scoped to the current authenticated user, such as owned and
- * starred skill listings.
+ * 当前用户的技能列表控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/me", "/api/web/me"})
@@ -27,11 +26,17 @@ public class MeController extends BaseApiController {
 
     private final MySkillAppService mySkillAppService;
 
+    /**
+     * 创建当前用户的技能列表控制器。
+     */
     public MeController(MySkillAppService mySkillAppService, ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.mySkillAppService = mySkillAppService;
     }
 
+    /**
+     * 列出我的技能。
+     */
     @GetMapping("/skills")
     public ApiResponse<PageResponse<SkillSummaryResponse>> listMySkills(
             @RequestParam(defaultValue = "0") int page,
@@ -50,6 +55,9 @@ public class MeController extends BaseApiController {
         );
     }
 
+    /**
+     * 列出我收藏的技能。
+     */
     @GetMapping("/stars")
     public ApiResponse<PageResponse<SkillSummaryResponse>> listMyStars(
             @RequestParam(defaultValue = "0") int page,
@@ -63,6 +71,9 @@ public class MeController extends BaseApiController {
         return ok("response.success.read", mySkillAppService.listMyStars(principal.userId(), page, size, namespaceRoles, principal.platformRoles()));
     }
 
+    /**
+     * 列出我订阅的技能。
+     */
     @GetMapping("/subscriptions")
     public ApiResponse<PageResponse<SkillSummaryResponse>> listMySubscriptions(
             @RequestParam(defaultValue = "0") int page,

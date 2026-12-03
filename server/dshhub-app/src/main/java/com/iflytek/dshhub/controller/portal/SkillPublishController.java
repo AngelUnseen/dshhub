@@ -26,10 +26,7 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * Upload endpoints for skill packages.
- *
- * <p>The controller is responsible for archive extraction and request shaping,
- * while the domain service owns all publication validation and state changes.
+ * 技能包预览与发布控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/skills", "/api/web/skills"})
@@ -40,6 +37,9 @@ public class SkillPublishController extends BaseApiController {
     private final DSHHubMetrics dshHubMetrics;
     private final SkillPackagePreviewService packagePreview;
 
+    /**
+     * 预览技能包。
+     */
     @PostMapping(value = "/package-preview", consumes = "multipart/form-data")
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ApiResponse<SkillPackagePreviewResponse> previewPackage(
@@ -56,6 +56,9 @@ public class SkillPublishController extends BaseApiController {
         }
     }
 
+    /**
+     * 创建技能包预览与发布控制器。
+     */
     public SkillPublishController(SkillPublishAppService skillPublishService,
                                   SkillPackageArchiveExtractor skillPackageArchiveExtractor,
                                   ApiResponseFactory responseFactory,
@@ -69,8 +72,7 @@ public class SkillPublishController extends BaseApiController {
     }
 
     /**
-     * Publishes an uploaded package into the target namespace after archive
-     * extraction and visibility parsing.
+     * 发布技能包。
      */
     @PostMapping("/{namespace}/publish")
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)

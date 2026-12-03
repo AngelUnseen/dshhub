@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * API-token-friendly hard-delete endpoint reserved for super administrators.
+ * 技能彻底删除控制器。
  */
 @RestController
 @RequestMapping("/api/v1/skills")
@@ -25,12 +25,18 @@ public class SkillDeleteController extends BaseApiController {
 
     private final SkillDeleteAppService skillDeleteAppService;
 
+    /**
+     * 创建技能彻底删除控制器。
+     */
     public SkillDeleteController(SkillDeleteAppService skillDeleteAppService,
                                  ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.skillDeleteAppService = skillDeleteAppService;
     }
 
+    /**
+     * 按标识彻底删除技能。
+     */
     @DeleteMapping("/id/{skillId}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<SkillDeleteResponse> deleteSkillById(@PathVariable Long skillId,
@@ -49,6 +55,9 @@ public class SkillDeleteController extends BaseApiController {
         ));
     }
 
+    /**
+     * 按命名空间和名称彻底删除技能。
+     */
     @DeleteMapping("/{namespace}/{slug}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<SkillDeleteResponse> deleteSkill(@PathVariable String namespace,

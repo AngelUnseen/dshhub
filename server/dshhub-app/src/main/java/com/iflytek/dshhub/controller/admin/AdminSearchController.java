@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Administrative maintenance endpoints for search-index operations reserved for super administrators.
+ * 搜索索引管理控制器。
  */
 @RestController
 @RequestMapping("/api/v1/admin/search")
@@ -26,6 +26,9 @@ public class AdminSearchController extends BaseApiController {
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
 
+    /**
+     * 创建搜索索引管理控制器。
+     */
     public AdminSearchController(ApiResponseFactory responseFactory,
                                  SearchRebuildService searchRebuildService,
                                  AuditLogService auditLogService,
@@ -36,6 +39,9 @@ public class AdminSearchController extends BaseApiController {
         this.requestIdAccessor = requestIdAccessor;
     }
 
+    /**
+     * 重建全部搜索索引。
+     */
     @PostMapping("/rebuild")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<Void> rebuildAll(@AuthenticationPrincipal PlatformPrincipal principal,

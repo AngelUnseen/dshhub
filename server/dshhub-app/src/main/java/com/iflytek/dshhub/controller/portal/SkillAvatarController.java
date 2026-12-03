@@ -38,18 +38,27 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+/**
+ * 技能头像管理与审核控制器。
+ */
 @RestController
 @RequestMapping({"/api/v1/skills", "/api/web/skills"})
 public class SkillAvatarController extends BaseApiController {
     private final SkillAvatarAppService service;
     private final SkillAvatarUploadService uploads;
 
+    /**
+     * 创建技能头像管理与审核控制器。
+     */
     public SkillAvatarController(SkillAvatarAppService service, SkillAvatarUploadService uploads, ApiResponseFactory responses) {
         super(responses);
         this.service = service;
         this.uploads = uploads;
     }
 
+    /**
+     * 上传技能头像。
+     */
     @PostMapping(value = "/avatar-uploads", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ApiResponse<SkillAvatarUploadResponse> upload(@RequestParam("file") MultipartFile file,
@@ -60,12 +69,18 @@ public class SkillAvatarController extends BaseApiController {
         return ok("response.success.created", uploads.upload(userId(principal), file.getBytes()));
     }
 
+    /**
+     * 预览上传的头像。
+     */
     @GetMapping("/avatar-uploads/{uploadId}/image")
     public ResponseEntity<InputStreamResource> uploadPreview(@PathVariable String uploadId,
             @AuthenticationPrincipal PlatformPrincipal principal) {
         return png(uploads.preview(uploadId, userId(principal)));
     }
 
+    /**
+     * 提交已上传的头像。
+     */
     @PostMapping(value = "/{namespace}/{slug}/avatar", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ApiResponse<SkillAvatarStatusResponse> submitUpload(@PathVariable String namespace, @PathVariable String slug,
             @Valid @RequestBody SkillAvatarSubmitRequest input, @AuthenticationPrincipal PlatformPrincipal principal,
@@ -74,6 +89,9 @@ public class SkillAvatarController extends BaseApiController {
                 AuditRequestContext.from(request)));
     }
 
+    /**
+     * 获取当前头像。
+     */
     @GetMapping("/{namespace}/{slug}/avatar")
     public ResponseEntity<InputStreamResource> current(@PathVariable String namespace, @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -82,6 +100,9 @@ public class SkillAvatarController extends BaseApiController {
         return png(image);
     }
 
+    /**
+     * 提交头像。
+     */
     @PostMapping(value = "/{namespace}/{slug}/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<SkillAvatarStatusResponse> submit(@PathVariable String namespace, @PathVariable String slug,
             @RequestParam("file") MultipartFile file, @AuthenticationPrincipal PlatformPrincipal principal,
@@ -97,12 +118,18 @@ public class SkillAvatarController extends BaseApiController {
         return ok("response.success.created", created);
     }
 
+    /**
+     * 获取头像审核状态。
+     */
     @GetMapping("/{namespace}/{slug}/avatar/status")
     public ApiResponse<SkillAvatarStatusResponse> status(@PathVariable String namespace, @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal) {
         return ok("response.success.read", service.ownerStatus(namespace, slug, userId(principal)));
     }
 
+    /**
+     * 获取待审头像。
+     */
     @GetMapping("/{namespace}/{slug}/avatar/candidates/{candidateId}/image")
     public ResponseEntity<InputStreamResource> candidate(@PathVariable String namespace, @PathVariable String slug,
             @PathVariable long candidateId, @AuthenticationPrincipal PlatformPrincipal principal,
@@ -110,6 +137,9 @@ public class SkillAvatarController extends BaseApiController {
         return png(service.readCandidate(namespace, slug, candidateId, userId(principal), roles, platformRoles(principal)));
     }
 
+    /**
+     * 提交头像申诉。
+     */
     @PostMapping("/{namespace}/{slug}/avatar/candidates/{candidateId}/appeal")
     public ApiResponse<SkillAvatarStatusResponse> appeal(@PathVariable String namespace, @PathVariable String slug,
             @PathVariable long candidateId, @AuthenticationPrincipal PlatformPrincipal principal,
@@ -118,6 +148,9 @@ public class SkillAvatarController extends BaseApiController {
                 userId(principal), AuditRequestContext.from(request)));
     }
 
+    /**
+     * 重试头像审核。
+     */
     @PostMapping("/{namespace}/{slug}/avatar/candidates/{candidateId}/retry")
     public ApiResponse<SkillAvatarStatusResponse> retry(@PathVariable String namespace, @PathVariable String slug,
             @PathVariable long candidateId, @AuthenticationPrincipal PlatformPrincipal principal,
@@ -126,6 +159,9 @@ public class SkillAvatarController extends BaseApiController {
         return ok("response.success.updated", service.processMachine(candidateId, AuditRequestContext.from(request)));
     }
 
+    /**
+     * 查询头像审核队列。
+     */
     @Deprecated
     public ApiResponse<List<SkillAvatarStatusResponse>> queue(
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -133,6 +169,9 @@ public class SkillAvatarController extends BaseApiController {
         return ok("response.success.read", service.reviewQueue(userId(principal), roles, platformRoles(principal)));
     }
 
+    /**
+     * 提交头像审核决定。
+     */
     @Deprecated
     public ApiResponse<SkillAvatarStatusResponse> decide(@PathVariable String namespace, @PathVariable String slug,
             @PathVariable long candidateId, @Valid @RequestBody SkillAvatarDecisionRequest decision,
@@ -144,6 +183,9 @@ public class SkillAvatarController extends BaseApiController {
                 AuditRequestContext.from(request)));
     }
 
+    /**
+     * 删除头像。
+     */
     @DeleteMapping("/{namespace}/{slug}/avatar")
     public ApiResponse<Void> delete(@PathVariable String namespace, @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -154,6 +196,9 @@ public class SkillAvatarController extends BaseApiController {
         return ok("response.success.updated", null);
     }
 
+    /**
+     * 下架头像。
+     */
     @PostMapping("/{namespace}/{slug}/avatar/takedown")
     public ApiResponse<Void> takedown(@PathVariable String namespace, @PathVariable String slug,
             @Valid @RequestBody SkillAvatarReasonRequest input, @AuthenticationPrincipal PlatformPrincipal principal,
@@ -164,15 +209,24 @@ public class SkillAvatarController extends BaseApiController {
         return ok("response.success.updated", null);
     }
 
+    /**
+     * 构建PNG图片响应。
+     */
     private ResponseEntity<InputStreamResource> png(InputStream input) {
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noStore())
                 .body(new InputStreamResource(input));
     }
 
+    /**
+     * 获取用户标识。
+     */
     private String userId(PlatformPrincipal principal) {
         return principal == null ? null : principal.userId();
     }
 
+    /**
+     * 获取平台角色。
+     */
     private Set<String> platformRoles(PlatformPrincipal principal) {
         return principal == null || principal.platformRoles() == null ? Set.of() : principal.platformRoles();
     }

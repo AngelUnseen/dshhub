@@ -21,16 +21,25 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 插件可见性管理控制器。
+ */
 @RestController
 public class PluginVisibilityController {
     private final PluginVisibilityAppService visibility;
     private final ApiResponseFactory responses;
 
+    /**
+     * 创建插件可见性管理控制器。
+     */
     public PluginVisibilityController(PluginVisibilityAppService visibility, ApiResponseFactory responses) {
         this.visibility = visibility;
         this.responses = responses;
     }
 
+    /**
+     * 收窄插件可见范围。
+     */
     @PatchMapping("/api/v1/plugins/{namespace}/{slug}/visibility")
     @Operation(operationId = "narrowPluginVisibility")
     public ApiResponse<VisibilityResponse> narrow(@PathVariable String namespace, @PathVariable String slug,
@@ -44,12 +53,14 @@ public class PluginVisibilityController {
         return responses.ok("response.success", new VisibilityResponse(requested));
     }
 
+    /**
+     * 解析插件可见性。
+     */
     private static PluginVisibility parse(String value) {
         if (value != null) {
             try {
                 return PluginVisibility.valueOf(value);
             } catch (IllegalArgumentException ignored) {
-                // Render invalid values through the plugin error contract.
             }
         }
         throw new PluginApiException("PLUGIN_VALIDATION_VISIBILITY_INVALID", "plugin.error.visibilityInvalid");

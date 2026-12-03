@@ -15,18 +15,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 门户技能删除控制器。
+ */
 @RestController
 @RequestMapping("/api/web/skills")
 public class SkillLifecycleDeleteController extends BaseApiController {
 
     private final SkillDeleteAppService skillDeleteAppService;
 
+    /**
+     * 创建门户技能删除控制器。
+     */
     public SkillLifecycleDeleteController(SkillDeleteAppService skillDeleteAppService,
                                           ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.skillDeleteAppService = skillDeleteAppService;
     }
 
+    /**
+     * 按标识删除技能。
+     */
     @DeleteMapping("/id/{skillId}")
     public ApiResponse<SkillDeleteResponse> deleteSkillById(@PathVariable Long skillId,
                                                             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -44,6 +53,9 @@ public class SkillLifecycleDeleteController extends BaseApiController {
         ));
     }
 
+    /**
+     * 按命名空间和名称删除技能。
+     */
     @DeleteMapping("/{namespace}/{slug}")
     public ApiResponse<SkillDeleteResponse> deleteSkill(@PathVariable String namespace,
                                                         @PathVariable String slug,

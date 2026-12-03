@@ -24,18 +24,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 技能评价控制器。
+ */
 @RestController
 @RequestMapping({"/api/v1/skills", "/api/web/skills"})
 public class SkillReviewController extends BaseApiController {
 
     private final SkillReviewAppService reviewAppService;
 
+    /**
+     * 创建技能评价控制器。
+     */
     public SkillReviewController(ApiResponseFactory responseFactory,
                                  SkillReviewAppService reviewAppService) {
         super(responseFactory);
         this.reviewAppService = reviewAppService;
     }
 
+    /**
+     * 列出技能评价。
+     */
     @GetMapping("/{skillId}/reviews")
     public ApiResponse<PageResponse<SkillReviewResponse>> list(
             @PathVariable Long skillId,
@@ -53,6 +62,9 @@ public class SkillReviewController extends BaseApiController {
         ));
     }
 
+    /**
+     * 获取我的技能评价。
+     */
     @GetMapping("/{skillId}/reviews/me")
     public ApiResponse<SkillReviewMeResponse> getMine(
             @PathVariable Long skillId,
@@ -62,6 +74,9 @@ public class SkillReviewController extends BaseApiController {
                 skillId, principal.userId(), namespaceRoles, roles(principal)));
     }
 
+    /**
+     * 新增或更新技能评价。
+     */
     @PutMapping("/{skillId}/reviews/me")
     public ApiResponse<SkillReviewMeResponse> upsert(
             @PathVariable Long skillId,
@@ -78,6 +93,9 @@ public class SkillReviewController extends BaseApiController {
         ));
     }
 
+    /**
+     * 清除我的技能评价。
+     */
     @DeleteMapping("/{skillId}/reviews/me")
     public ApiResponse<SkillReviewMeResponse> clear(
             @PathVariable Long skillId,
@@ -87,6 +105,9 @@ public class SkillReviewController extends BaseApiController {
                 skillId, principal.userId(), namespaceRoles, roles(principal)));
     }
 
+    /**
+     * 获取平台角色。
+     */
     private Set<String> roles(PlatformPrincipal principal) {
         return principal != null && principal.platformRoles() != null
                 ? principal.platformRoles()

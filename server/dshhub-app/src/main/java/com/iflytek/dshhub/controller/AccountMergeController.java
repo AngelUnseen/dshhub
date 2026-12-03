@@ -20,8 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoints for initiating, verifying, and confirming account merge flows
- * across multiple identities owned by the same user.
+ * 账号合并控制器。
  */
 @RestController
 @RequestMapping("/api/v1/account/merge")
@@ -29,12 +28,18 @@ public class AccountMergeController extends BaseApiController {
 
     private final AccountMergeService accountMergeService;
 
+    /**
+     * 创建账号合并控制器。
+     */
     public AccountMergeController(ApiResponseFactory responseFactory,
                                   AccountMergeService accountMergeService) {
         super(responseFactory);
         this.accountMergeService = accountMergeService;
     }
 
+    /**
+     * 发起账号合并。
+     */
     @PostMapping("/initiate")
     public ApiResponse<MergeInitiateResponse> initiate(@AuthenticationPrincipal PlatformPrincipal principal,
                                                        @Valid @RequestBody MergeInitiateRequest request) {
@@ -49,6 +54,9 @@ public class AccountMergeController extends BaseApiController {
         ));
     }
 
+    /**
+     * 查询合并审批详情。
+     */
     @GetMapping("/requests/{mergeRequestId}")
     public ApiResponse<MergeApprovalDetailsResponse> approvalDetails(
         @AuthenticationPrincipal PlatformPrincipal principal,
@@ -63,6 +71,9 @@ public class AccountMergeController extends BaseApiController {
         ));
     }
 
+    /**
+     * 验证账号合并。
+     */
     @PostMapping("/verify")
     public ApiResponse<MessageResponse> verify(@AuthenticationPrincipal PlatformPrincipal principal,
                                                @Valid @RequestBody MergeVerifyRequest request) {
@@ -76,6 +87,9 @@ public class AccountMergeController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Account merge verified"));
     }
 
+    /**
+     * 确认账号合并。
+     */
     @PostMapping("/confirm")
     public ApiResponse<MessageResponse> confirm(@AuthenticationPrincipal PlatformPrincipal principal,
                                                 @Valid @RequestBody ConfirmMergeRequest request) {
@@ -86,6 +100,9 @@ public class AccountMergeController extends BaseApiController {
         return ok("response.success.updated", new MessageResponse("Account merge completed"));
     }
 
+    /**
+     * 取消账号合并。
+     */
     @PostMapping("/cancel")
     public ApiResponse<MessageResponse> cancel(@AuthenticationPrincipal PlatformPrincipal principal,
                                                @Valid @RequestBody CancelMergeRequest request) {

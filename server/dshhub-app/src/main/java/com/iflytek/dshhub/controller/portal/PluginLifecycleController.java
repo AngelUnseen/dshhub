@@ -32,17 +32,26 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 插件生命周期治理控制器。
+ */
 @RestController
 @RequestMapping("/api/v1/plugins/{namespace}/{slug}")
 public class PluginLifecycleController {
     private final PluginGovernanceService governance;
     private final ApiResponseFactory responses;
 
+    /**
+     * 创建插件生命周期治理控制器。
+     */
     public PluginLifecycleController(PluginGovernanceService governance, ApiResponseFactory responses) {
         this.governance = governance;
         this.responses = responses;
     }
 
+    /**
+     * 变更插件生命周期状态。
+     */
     @PostMapping("/lifecycle")
     @Operation(operationId = "changePluginLifecycle")
     public ApiResponse<PluginGovernanceResult> lifecycle(@PathVariable String namespace, @PathVariable String slug,
@@ -53,6 +62,9 @@ public class PluginLifecycleController {
                 body.reasonCode(), actor(principal, roles), AuditRequestContext.from(request)));
     }
 
+    /**
+     * 变更版本撤回状态。
+     */
     @PostMapping("/versions/{version}/yank")
     @RateLimit(category = "plugin-lifecycle", authenticated = 20, anonymous = 0, windowSeconds = 3600)
     @Operation(operationId = "changePluginVersionYank")
@@ -65,6 +77,9 @@ public class PluginLifecycleController {
                 body.action(), body.reasonCode().name(), actor(principal, roles), AuditRequestContext.from(request)));
     }
 
+    /**
+     * 列出可治理的插件版本。
+     */
     @GetMapping("/governance/versions")
     @Operation(operationId = "listGovernablePluginVersions")
     public ApiResponse<List<PluginGovernableVersion>> versions(@PathVariable String namespace, @PathVariable String slug,
@@ -74,6 +89,9 @@ public class PluginLifecycleController {
                 actor(principal, roles)));
     }
 
+    /**
+     * 移除插件。
+     */
     @PostMapping("/delete")
     @RateLimit(category = "plugin-lifecycle", authenticated = 20, anonymous = 0, windowSeconds = 3600)
     @Operation(operationId = "removePlugin")
@@ -85,6 +103,9 @@ public class PluginLifecycleController {
                 actor(principal, roles), AuditRequestContext.from(request)));
     }
 
+    /**
+     * 释放插件名称。
+     */
     @PostMapping("/release-name")
     @RateLimit(category = "plugin-lifecycle", authenticated = 20, anonymous = 0, windowSeconds = 3600)
     @Operation(operationId = "releasePluginName")
@@ -96,6 +117,9 @@ public class PluginLifecycleController {
                 actor(principal, roles), AuditRequestContext.from(request)));
     }
 
+    /**
+     * 变更插件黑名单状态。
+     */
     @PostMapping("/blacklist")
     @Operation(operationId = "changePluginBlacklist")
     public ApiResponse<PluginGovernanceResult> blacklist(@PathVariable String namespace, @PathVariable String slug,
@@ -106,6 +130,9 @@ public class PluginLifecycleController {
                 body.reason(), actor(principal, roles), AuditRequestContext.from(request)));
     }
 
+    /**
+     * 构建插件治理操作者身份。
+     */
     private static Actor actor(PlatformPrincipal principal, Map<Long, NamespaceRole> roles) {
         if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
             throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated");

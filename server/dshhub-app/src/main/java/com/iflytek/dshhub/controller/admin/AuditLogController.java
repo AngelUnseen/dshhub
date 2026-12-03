@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Instant;
 
 /**
- * Read-only audit log endpoints for auditors and super administrators.
+ * 审计日志查询控制器。
  */
 @RestController
 @RequestMapping("/api/v1/admin/audit-logs")
@@ -20,12 +20,18 @@ public class AuditLogController extends BaseApiController {
 
     private final AdminAuditLogAppService adminAuditLogAppService;
 
+    /**
+     * 创建审计日志查询控制器。
+     */
     public AuditLogController(AdminAuditLogAppService adminAuditLogAppService,
                               ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.adminAuditLogAppService = adminAuditLogAppService;
     }
 
+    /**
+     * 查询审计日志。
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('AUDITOR', 'SUPER_ADMIN')")
     public ApiResponse<PageResponse<AuditLogItemResponse>> listAuditLogs(

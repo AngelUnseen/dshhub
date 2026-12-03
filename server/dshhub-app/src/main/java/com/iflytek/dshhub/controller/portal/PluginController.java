@@ -31,18 +31,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 插件市场的公开读端点（design §7.1 匿名段）。
- *
- * <p>四条口径：
- * <ol>
- *   <li><b>匿名可读</b>：{@code /api/v1/plugins/market}、详情、版本列表都在安全链里
- *       {@code permitAll}（见 {@code RouteSecurityPolicyRegistry}）；</li>
- *   <li><b>403 与 404 不合并</b>：详情页"私有空间你看不了"是 403，"没有这个东西 / 未上架"是 404；
- *       {@code /dsh/*} 侧则统一 404（不泄漏存在性）；</li>
- *   <li><b>{@code installPrompt} 是唯一复制入口</b>：句中的两处版本由服务端同一变量拼两次，
- *       前端不得拼、不得替换；因此详情响应 {@code Cache-Control: no-store}；</li>
- *   <li><b>索引源地址由后端生成</b>：前端不拼 URL（子路径部署下前端拼接必然错位）。</li>
- * </ol>
+ * 公开插件市场控制器。
  */
 @RestController
 @RequestMapping("/api/v1/plugins")
@@ -56,6 +45,9 @@ public class PluginController extends BaseApiController {
     private final PluginPublicUrlBuilder urls;
     private final ApiResponseFactory responseFactory;
 
+    /**
+     * 创建公开插件市场控制器。
+     */
     public PluginController(PluginQueryService queryService,
                             PluginIndexService indexService,
                             PluginPageQueryRepository pageQueryRepository,
@@ -70,17 +62,7 @@ public class PluginController extends BaseApiController {
     }
 
     /**
-     * 市场插件列表（匿名可读；{@code design §7.1}）。
-     *
-     * <p>四条口径：
-     * <ol>
-     *   <li>只列"公开空间 + {@code PUBLIC}"的插件：判定由
-     *       {@link PluginPageQueryRepository} 走可见性策略，查询里不拼可见性条件；</li>
-     *   <li>卡片可显示 {@code promptCopyCount}，<b>不</b>下发浏览数与任何裁决字段；</li>
-     *   <li>{@code sort} 未知取值直接 400：静默降级成 {@code newest} 会让前端"排序点了没反应"
-     *       却查不出原因；{@code page}/{@code size} 则截断（上限 48），因为越界分页没有语义歧义；</li>
-     *   <li>{@code label} 使用与技能市场共用的标签词表。</li>
-     * </ol>
+     * 查询市场插件列表。
      */
     @GetMapping
     public ResponseEntity<ApiResponse<PluginPage>> market(
@@ -96,15 +78,11 @@ public class PluginController extends BaseApiController {
                 .orElseThrow(() -> new DomainBadRequestException("error.badRequest"));
         PluginPage result = pageQueryRepository.loadMarketPage(q, label, parsedSort,
                 page == null ? 0 : page, size == null ? PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE : size);
-        // 计数会随复制变化：缓存一分钟就会出现"卡片 128、详情 131"（三处同源的要求）。
         return withNoStore(ok("response.success.read", result));
     }
 
     /**
-     * 市场页「索引源」段所需的运行时信息（{@code PRD §4} v2.19 ⑦）。
-     *
-     * <p>{@code indexUrl} / {@code installIndexDocUrl} 都由 {@link PluginPublicUrlBuilder} 生成，
-     * 因此与 {@code /dsh/*} 实际路由同源，不会出现"页面上写一个地址、后端是另一个"。
+     * 查询插件市场信息。
      */
     @GetMapping("/market")
     public ApiResponse<PluginMarketInfoResponse> market() {
@@ -119,7 +97,9 @@ public class PluginController extends BaseApiController {
         return ok("response.success.read", response);
     }
 
-    /** 插件详情（匿名可读；范围外 403，未上架 404）。 */
+    /**
+     * 获取插件详情。
+     */
     @GetMapping("/{namespace}/{slug}")
     public ResponseEntity<ApiResponse<PluginDetailResponse>> detail(
             @PathVariable String namespace,
@@ -137,7 +117,9 @@ public class PluginController extends BaseApiController {
         return withNoStore(ok("response.success.read", lookup.value()));
     }
 
-    /** 版本列表（只读历史；与详情响应的 {@code versions[]} 同一份数据）。 */
+    /**
+     * 列出插件版本。
+     */
     @GetMapping("/{namespace}/{slug}/versions")
     public ResponseEntity<ApiResponse<List<PluginVersionSummaryResponse>>> versions(
             @PathVariable String namespace,
@@ -156,10 +138,7 @@ public class PluginController extends BaseApiController {
     }
 
     /**
-     * 详情与版本列表一律 {@code no-store}。
-     *
-     * <p>理由不是性能洁癖：{@code installPrompt} 可能已撤版，缓存一分钟就会让用户复制到一个
-     * 已经 404 的安装文档，而他会以为是站点坏了（§7.2.1）。
+     * 构建禁止缓存的响应。
      */
     private <T> ResponseEntity<ApiResponse<T>> withNoStore(ApiResponse<T> body) {
         return ResponseEntity.ok()

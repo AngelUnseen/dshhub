@@ -39,7 +39,9 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.Set;
 
-/** Transport-only endpoints for the two-stage Suite Bundle import workflow. */
+/**
+ * 技能套件包导入控制器。
+ */
 @RestController
 @Tag(name = "Skill Suite Bundles")
 @RequestMapping({"/api/v1/suite-bundles", "/api/web/suite-bundles"})
@@ -51,6 +53,9 @@ public class SkillSuiteBundleController extends BaseApiController {
     private final SkillSuiteBundleOperationCommandService operationCommandService;
     private final SkillSuiteBundleResponseMapper responseMapper;
 
+    /**
+     * 创建技能套件包导入控制器。
+     */
     public SkillSuiteBundleController(
             SkillSuiteBundlePreviewAppService previewService,
             SkillSuiteBundleConfirmationAppService confirmationService,
@@ -67,6 +72,9 @@ public class SkillSuiteBundleController extends BaseApiController {
         this.responseMapper = responseMapper;
     }
 
+    /**
+     * 预览套件包。
+     */
     @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(
             operationId = "previewSkillSuiteBundle",
@@ -84,6 +92,9 @@ public class SkillSuiteBundleController extends BaseApiController {
                 file, userId, roles == null ? Map.of() : roles, platformRoles(principal))));
     }
 
+    /**
+     * 确认导入套件包。
+     */
     @PostMapping("/previews/{previewToken}/confirm")
     @Operation(operationId = "confirmSkillSuiteBundle", summary = "Confirm one exact Suite Bundle preview")
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
@@ -102,6 +113,9 @@ public class SkillSuiteBundleController extends BaseApiController {
                 principal == null ? null : principal.tokenCapabilities())));
     }
 
+    /**
+     * 查询导入操作详情。
+     */
     @GetMapping("/operations/{operationId}")
     @Operation(operationId = "getSkillSuiteBundleOperation", summary = "Get one authorized Suite Bundle operation")
     public ApiResponse<SkillSuiteBundleOperationDetailResponse> getOperation(
@@ -114,6 +128,9 @@ public class SkillSuiteBundleController extends BaseApiController {
                 operationId, userId, roles == null ? Map.of() : roles, platformRoles(principal)));
     }
 
+    /**
+     * 查询进行中的导入操作。
+     */
     @GetMapping("/operations/active")
     @Operation(operationId = "listActiveSkillSuiteBundleOperations", summary = "List active Bundle operations started by the current user")
     public ApiResponse<PageResponse<SkillSuiteBundleOperationSummaryResponse>> listActiveOperations(
@@ -124,6 +141,9 @@ public class SkillSuiteBundleController extends BaseApiController {
         return ok("response.success.read", operationQueryService.listActive(userId, page, size));
     }
 
+    /**
+     * 查询我的导入操作。
+     */
     @GetMapping("/operations/mine")
     @Operation(operationId = "listMySkillSuiteBundleOperations", summary = "List current and completed Bundle operations started by the current user")
     public ApiResponse<SkillSuiteBundleOperationPageResponse> listMyOperations(
@@ -134,6 +154,9 @@ public class SkillSuiteBundleController extends BaseApiController {
         return ok("response.success.read", operationQueryService.listMine(userId, page, size));
     }
 
+    /**
+     * 取消导入操作。
+     */
     @PostMapping("/operations/{operationId}/cancel")
     @Operation(operationId = "cancelSkillSuiteBundleOperation", summary = "Cancel one active Suite Bundle operation")
     public ApiResponse<SkillSuiteBundleOperationResponse> cancelOperation(
@@ -146,6 +169,9 @@ public class SkillSuiteBundleController extends BaseApiController {
                 operationId, userId, roles == null ? Map.of() : roles, platformRoles(principal)));
     }
 
+    /**
+     * 重试导入操作。
+     */
     @PostMapping("/operations/{operationId}/retry")
     @Operation(operationId = "retrySkillSuiteBundleOperation", summary = "Retry one blocked Suite Bundle operation")
     public ApiResponse<SkillSuiteBundleOperationResponse> retryOperation(
@@ -158,6 +184,9 @@ public class SkillSuiteBundleController extends BaseApiController {
                 operationId, userId, roles == null ? Map.of() : roles, platformRoles(principal)));
     }
 
+    /**
+     * 获取平台角色。
+     */
     private Set<String> platformRoles(PlatformPrincipal principal) {
         return principal == null || principal.platformRoles() == null
                 ? Set.of()

@@ -24,8 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Administrative endpoints for reviewing and resolving user-submitted skill
- * reports.
+ * 技能举报管理控制器。
  */
 @RestController
 @RequestMapping("/api/v1/admin/skill-reports")
@@ -34,6 +33,9 @@ public class AdminSkillReportController extends BaseApiController {
     private final AdminSkillReportAppService adminSkillReportAppService;
     private final SkillReportService skillReportService;
 
+    /**
+     * 创建技能举报管理控制器。
+     */
     public AdminSkillReportController(AdminSkillReportAppService adminSkillReportAppService,
                                       SkillReportService skillReportService,
                                       ApiResponseFactory responseFactory) {
@@ -42,6 +44,9 @@ public class AdminSkillReportController extends BaseApiController {
         this.skillReportService = skillReportService;
     }
 
+    /**
+     * 列出技能举报。
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('SKILL_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<PageResponse<AdminSkillReportSummaryResponse>> listReports(
@@ -51,6 +56,9 @@ public class AdminSkillReportController extends BaseApiController {
         return ok("response.success", adminSkillReportAppService.listReports(status, page, size));
     }
 
+    /**
+     * 处理举报。
+     */
     @PostMapping("/{reportId}/resolve")
     @PreAuthorize("hasAnyRole('SKILL_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<SkillReportMutationResponse> resolveReport(@PathVariable Long reportId,
@@ -74,6 +82,9 @@ public class AdminSkillReportController extends BaseApiController {
         return ok("response.success.updated", new SkillReportMutationResponse(report.getId(), report.getStatus().name()));
     }
 
+    /**
+     * 驳回举报。
+     */
     @PostMapping("/{reportId}/dismiss")
     @PreAuthorize("hasAnyRole('SKILL_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<SkillReportMutationResponse> dismissReport(@PathVariable Long reportId,

@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Optional;
 
 /**
- * Endpoints for reading and mutating the current user's rating on a skill.
+ * 技能评分控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/skills", "/api/web/skills"})
@@ -23,12 +23,18 @@ public class SkillRatingController extends BaseApiController {
 
     private final SkillSocialAppService socialAppService;
 
+    /**
+     * 创建技能评分控制器。
+     */
     public SkillRatingController(ApiResponseFactory responseFactory,
                                  SkillSocialAppService socialAppService) {
         super(responseFactory);
         this.socialAppService = socialAppService;
     }
 
+    /**
+     * 提交技能评分。
+     */
     @PutMapping("/{skillId}/rating")
     public ApiResponse<Void> rateSkill(
             @PathVariable Long skillId,
@@ -39,6 +45,9 @@ public class SkillRatingController extends BaseApiController {
         return ok("response.success.updated", null);
     }
 
+    /**
+     * 获取当前用户的技能评分。
+     */
     @GetMapping("/{skillId}/rating")
     public ApiResponse<SkillRatingStatusResponse> getUserRating(
             @PathVariable Long skillId,

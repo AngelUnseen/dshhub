@@ -15,12 +15,18 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 站点展示控制器。
+ */
 @RestController
 @RequestMapping("/api/v1/site-presentation")
 public class SitePresentationController extends BaseApiController {
     private final SitePresentationService service;
     private final SitePresentationAssetService assets;
 
+    /**
+     * 创建站点展示控制器。
+     */
     public SitePresentationController(SitePresentationService service, SitePresentationAssetService assets,
                                       ApiResponseFactory responses) {
         super(responses);
@@ -28,6 +34,9 @@ public class SitePresentationController extends BaseApiController {
         this.assets = assets;
     }
 
+    /**
+     * 获取当前站点展示配置。
+     */
     @GetMapping
     @Operation(summary = "Read public site presentation settings")
     public ResponseEntity<ApiResponse<SitePresentationResponse>> current() {
@@ -35,6 +44,9 @@ public class SitePresentationController extends BaseApiController {
                 .body(ok("response.success.read", service.current()));
     }
 
+    /**
+     * 获取站点展示资源。
+     */
     @GetMapping("/assets/{assetId}")
     @Operation(summary = "Read a normalized public branding image")
     public ResponseEntity<byte[]> asset(@PathVariable String assetId) {

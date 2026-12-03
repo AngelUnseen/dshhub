@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * CLI namespace-scoped read endpoints.
+ * CLI 命名空间查询控制器。
  */
 @RestController
 @RequestMapping("/api/cli/v1/namespaces")
@@ -28,11 +28,17 @@ public class CliNamespaceController extends BaseApiController {
 
     private final CliSkillAppService cliSkillAppService;
 
+    /**
+     * 创建CLI 命名空间查询控制器。
+     */
     public CliNamespaceController(CliSkillAppService cliSkillAppService, ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.cliSkillAppService = cliSkillAppService;
     }
 
+    /**
+     * 列出空间内的技能。
+     */
     @GetMapping("/{namespace}/skills")
     @RateLimit(category = "skills", authenticated = 60, anonymous = 0)
     public ApiResponse<CliNamespaceSyncResponse> listSkills(
@@ -52,6 +58,9 @@ public class CliNamespaceController extends BaseApiController {
         ));
     }
 
+    /**
+     * 解析分页游标。
+     */
     private int parseCursor(String cursor) {
         if (cursor == null || cursor.isBlank()) {
             return 0;

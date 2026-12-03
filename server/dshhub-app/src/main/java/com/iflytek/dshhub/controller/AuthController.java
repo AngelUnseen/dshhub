@@ -40,11 +40,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Authentication-facing HTTP endpoints.
- *
- * <p>This controller keeps transport concerns at the boundary and delegates the
- * actual authentication, session bootstrap, and direct-login workflows to
- * dedicated application or auth services.
+ * 认证与会话控制器。
  */
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -59,6 +55,9 @@ public class AuthController extends BaseApiController {
     private final UserAccountRepository userAccountRepository;
     private final AuthMeResponseAssembler authMeResponseAssembler;
 
+    /**
+     * 创建认证与会话控制器。
+     */
     public AuthController(ApiResponseFactory responseFactory,
                           AuthMethodCatalog authMethodCatalog,
                           SessionBootstrapService sessionBootstrapService,
@@ -80,8 +79,7 @@ public class AuthController extends BaseApiController {
     }
 
     /**
-     * Returns the current authenticated principal and refreshes the session if
-     * the persisted user state has diverged from the in-session snapshot.
+     * 获取当前登录用户。
      */
     @GetMapping("/me")
     public ApiResponse<AuthMeResponse> me(@AuthenticationPrincipal PlatformPrincipal principal,
@@ -100,7 +98,6 @@ public class AuthController extends BaseApiController {
                         .map(binding -> binding.getRole().getCode())
                         .collect(Collectors.toSet()));
 
-        // Detect stale session: check if roles or profile fields have changed
         boolean rolesChanged = !freshRoles.equals(principal.platformRoles());
         boolean displayNameChanged = !user.getDisplayName().equals(principal.displayName());
         boolean avatarChanged = !java.util.Objects.equals(user.getAvatarUrl(), principal.avatarUrl());
@@ -108,9 +105,9 @@ public class AuthController extends BaseApiController {
         if (rolesChanged || displayNameChanged || avatarChanged) {
             principal = new PlatformPrincipal(
                     principal.userId(),
-                    user.getDisplayName(),    // use DB value (may have been updated via profile)
+                    user.getDisplayName(),
                     principal.email(),
-                    user.getAvatarUrl(),      // use DB value
+                    user.getAvatarUrl(),
                     principal.oauthProvider(),
                     freshRoles, principal.tokenCapabilities(), principal.legacyCompat(), principal.tokenExpiresAt());
             if (principal.tokenCapabilities() == null) {
@@ -121,8 +118,7 @@ public class AuthController extends BaseApiController {
     }
 
     /**
-     * Lists browser-based authentication providers that can initiate an OAuth
-     * login flow for the current client.
+     * 列出浏览器认证提供方。
      */
     @GetMapping("/providers")
     public ApiResponse<List<AuthProviderResponse>> providers(
@@ -131,8 +127,7 @@ public class AuthController extends BaseApiController {
     }
 
     /**
-     * Lists all authentication methods exposed to the UI, including direct and
-     * OAuth-based flows.
+     * 列出可用认证方式。
      */
     @GetMapping("/methods")
     public ApiResponse<List<AuthMethodResponse>> methods(
@@ -141,10 +136,7 @@ public class AuthController extends BaseApiController {
     }
 
     /**
-     * Rebuilds an authenticated session from an upstream identity assertion.
-     *
-     * <p>This endpoint is used by trusted frontends or gateway flows that have
-     * already authenticated the user elsewhere.
+     * 建立登录会话。
      */
     @PostMapping("/session/bootstrap")
     @RateLimit(category = "auth-session-bootstrap", authenticated = 30, anonymous = 15, windowSeconds = 60)
@@ -157,8 +149,7 @@ public class AuthController extends BaseApiController {
     }
 
     /**
-     * Executes a direct-login flow and establishes a first-party web session on
-     * success.
+     * 执行直接登录。
      */
     @PostMapping("/direct/login")
     @RateLimit(category = "auth-direct-login", authenticated = 20, anonymous = 10, windowSeconds = 60)
@@ -188,6 +179,9 @@ public class AuthController extends BaseApiController {
         );
     }
 
+    /**
+     * 获取客户端地址。
+     */
     private String resolveClientIp(HttpServletRequest request) {
         String ip = request.getHeader("X-Forwarded-For");
         if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {

@@ -25,8 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Endpoints that mutate skill lifecycle state, including archive, unarchive,
- * withdraw-review, delete-version, yank-version, and rerelease operations.
+ * 技能生命周期管理控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/skills", "/api/web/skills"})
@@ -34,12 +33,18 @@ public class SkillLifecycleController extends BaseApiController {
 
     private final GovernanceWorkflowAppService governanceWorkflowAppService;
 
+    /**
+     * 创建技能生命周期管理控制器。
+     */
     public SkillLifecycleController(GovernanceWorkflowAppService governanceWorkflowAppService,
                                     ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.governanceWorkflowAppService = governanceWorkflowAppService;
     }
 
+    /**
+     * 归档技能。
+     */
     @PostMapping("/{namespace}/{slug}/archive")
     public ApiResponse<SkillLifecycleMutationResponse> archiveSkill(@PathVariable String namespace,
                                                                     @PathVariable String slug,
@@ -57,6 +62,9 @@ public class SkillLifecycleController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 取消技能归档。
+     */
     @PostMapping("/{namespace}/{slug}/unarchive")
     public ApiResponse<SkillLifecycleMutationResponse> unarchiveSkill(@PathVariable String namespace,
                                                                       @PathVariable String slug,
@@ -72,6 +80,9 @@ public class SkillLifecycleController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 删除技能版本。
+     */
     @DeleteMapping("/{namespace}/{slug}/versions/{version}")
     public ApiResponse<SkillLifecycleMutationResponse> deleteVersion(@PathVariable String namespace,
                                                                      @PathVariable String slug,
@@ -89,6 +100,9 @@ public class SkillLifecycleController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 撤回技能版本。
+     */
     @PostMapping("/{namespace}/{slug}/versions/{version}/yank")
     public ApiResponse<SkillLifecycleMutationResponse> yankVersion(@PathVariable String namespace,
                                                                   @PathVariable String slug,
@@ -108,6 +122,9 @@ public class SkillLifecycleController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 撤回审核申请。
+     */
     @PostMapping("/{namespace}/{slug}/versions/{version}/withdraw-review")
     public ApiResponse<SkillLifecycleMutationResponse> withdrawReview(@PathVariable String namespace,
                                                                      @PathVariable String slug,
@@ -123,6 +140,9 @@ public class SkillLifecycleController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 重新发布版本。
+     */
     @PostMapping("/{namespace}/{slug}/versions/{version}/rerelease")
     public ApiResponse<SkillLifecycleMutationResponse> rereleaseVersion(@PathVariable String namespace,
                                                                         @PathVariable String slug,
@@ -143,6 +163,9 @@ public class SkillLifecycleController extends BaseApiController {
                         AuditRequestContext.from(httpRequest), principal == null ? null : principal.tokenCapabilities()));
     }
 
+    /**
+     * 提交版本审核。
+     */
     @PostMapping("/{namespace}/{slug}/submit-review")
     public ApiResponse<SkillLifecycleMutationResponse> submitForReview(@PathVariable String namespace,
                                                                         @PathVariable String slug,
@@ -161,6 +184,9 @@ public class SkillLifecycleController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
+    /**
+     * 确认版本发布。
+     */
     @PostMapping("/{namespace}/{slug}/confirm-publish")
     public ApiResponse<SkillLifecycleMutationResponse> confirmPublish(@PathVariable String namespace,
                                                                        @PathVariable String slug,

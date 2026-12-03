@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Type-explicit discovery endpoint for clients that understand both Skills and Suites. */
+/**
+ * 技能与技能套件发现控制器。
+ */
 @RestController
 @Tag(name = "Resource discovery")
 @RequestMapping({"/api/v1/resources", "/api/web/resources"})
@@ -25,6 +27,9 @@ public class ResourceDiscoveryController extends BaseApiController {
 
     private final ResourceDiscoveryAppService appService;
 
+    /**
+     * 创建技能与技能套件发现控制器。
+     */
     public ResourceDiscoveryController(
             ResourceDiscoveryAppService appService,
             ApiResponseFactory responseFactory
@@ -33,6 +38,9 @@ public class ResourceDiscoveryController extends BaseApiController {
         this.appService = appService;
     }
 
+    /**
+     * 搜索指定类型的资源。
+     */
     @GetMapping
     @Operation(operationId = "searchResources", summary = "Search Skills and Suites with explicit resource types")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Resource page returned")

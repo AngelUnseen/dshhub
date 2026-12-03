@@ -16,6 +16,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 平台组织管理控制器。
+ */
 @RestController
 @RequestMapping("/api/v1/admin/organizations")
 @PreAuthorize("hasRole('SUPER_ADMIN')")
@@ -23,6 +26,9 @@ public class PlatformOrganizationController extends BaseApiController {
 
     private final PlatformOrganizationCreateAppService appService;
 
+    /**
+     * 创建平台组织管理控制器。
+     */
     public PlatformOrganizationController(
             PlatformOrganizationCreateAppService appService,
             ApiResponseFactory responseFactory
@@ -31,6 +37,9 @@ public class PlatformOrganizationController extends BaseApiController {
         this.appService = appService;
     }
 
+    /**
+     * 创建组织。
+     */
     @PostMapping
     @Operation(operationId = "createOrganization", summary = "Create an organization with an initial owner")
     public ApiResponse<OrganizationCreateResponse> create(

@@ -35,11 +35,7 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 import org.springframework.web.util.WebUtils;
 
 /**
- * 插件提交受理入口（design §4.1 / §7.2）。**本端点是唯一受理入口**。
- *
- * <p>控制器只做三件事：取可信身份与请求追踪 id、把 HTTP 载荷翻译成命令、返回 202。
- * 所有校验与状态变化都在 app service 与 domain 里；控制器<b>不手写错误体</b>（design §7.4.1 硬规则 1），
- * 一律抛结构化异常交给统一处理器。
+ * 插件提交控制器。
  */
 @RestController
 @RequestMapping("/api/v1/plugins")
@@ -48,6 +44,9 @@ public class PluginSubmissionController extends BaseApiController {
     private final PluginSubmissionService submissionService;
     private final ApiResponseFactory responseFactory;
 
+    /**
+     * 创建插件提交控制器。
+     */
     public PluginSubmissionController(PluginSubmissionService submissionService,
                                       ApiResponseFactory responseFactory) {
         super(responseFactory);
@@ -56,23 +55,19 @@ public class PluginSubmissionController extends BaseApiController {
     }
 
     /**
-     * 提交入口可用性的唯一判定来源（design §7.2，tasks.md T04）。
-     *
-     * <p>控制器只转发：判定规则在 {@code PluginSubmitCapabilityRules}，配置读取与空间枚举在
-     * {@code PluginSubmissionService.resolveCapability}，错误体由统一异常处理器渲染。
-     * 三处入口（{@code /plugins}、{@code /dashboard/plugins}、命名空间插件 tab）与提交页的
-     * 空间选择器都读这一个接口，前端不得自建分期常量。
+     * 查询插件提交能力。
      */
     @GetMapping("/submit-capabilities")
     public ApiResponse<PluginSubmitCapabilitiesResponse> submitCapabilities(
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
-        // 未登录：抛结构化异常 → 401 + PLUGIN_AUTH_UNAUTHENTICATED（与 POST 同一口径）。
         requireActor(principal);
         return ok("response.success.read", submissionService.resolveCapability(roles));
     }
 
-    /** npm / git 来源（JSON）：只有包名或仓库地址一个输入。 */
+    /**
+     * 提交来自软件包仓库或Git仓库的插件。
+     */
     @PostMapping(value = "/submissions", consumes = MediaType.APPLICATION_JSON_VALUE)
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> submitJson(
@@ -90,7 +85,9 @@ public class PluginSubmissionController extends BaseApiController {
         return accepted(submissionService.accept(command, actorId, roles, AuditRequestContext.from(request)));
     }
 
-    /** zip / folder 来源（multipart）：{@code visibility} 同样必带。 */
+    /**
+     * 提交压缩包或目录形式的插件。
+     */
     @PostMapping(value = "/submissions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> submitMultipart(
@@ -112,12 +109,18 @@ public class PluginSubmissionController extends BaseApiController {
         return accepted(submissionService.accept(command, actorId, roles, AuditRequestContext.from(request)));
     }
 
+    /**
+     * 校验提交中的标签字段。
+     */
     private static void rejectLabelFields(Map<String, ?> fields) {
         if (fields.containsKey("category") || fields.containsKey("labels")) {
             throw new DomainBadRequestException("error.badRequest");
         }
     }
 
+    /**
+     * 构建提交受理响应。
+     */
     private ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> accepted(
             PluginSubmissionAccepted result) {
         PluginSubmissionAcceptedResponse payload = new PluginSubmissionAcceptedResponse(
@@ -126,6 +129,9 @@ public class PluginSubmissionController extends BaseApiController {
                 .body(responseFactory.ok("response.success.accepted", payload));
     }
 
+    /**
+     * 获取已登录的提交人标识。
+     */
     private String requireActor(PlatformPrincipal principal) {
         if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
             throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated",
@@ -134,6 +140,9 @@ public class PluginSubmissionController extends BaseApiController {
         return principal.userId();
     }
 
+    /**
+     * 提取文本值。
+     */
     private String text(Object value) {
         return value == null ? null : String.valueOf(value);
     }

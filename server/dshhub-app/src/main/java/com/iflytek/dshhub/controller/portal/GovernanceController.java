@@ -24,8 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Portal endpoints that expose governance dashboards, inbox items, activity,
- * and user-facing governance notifications.
+ * 治理工作台控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/governance", "/api/web/governance"})
@@ -35,6 +34,9 @@ public class GovernanceController extends BaseApiController {
     private final RbacService rbacService;
     private final GovernanceNotificationService governanceNotificationService;
 
+    /**
+     * 创建治理工作台控制器。
+     */
     public GovernanceController(GovernanceWorkbenchAppService governanceWorkbenchAppService,
                                 RbacService rbacService,
                                 GovernanceNotificationService governanceNotificationService,
@@ -45,6 +47,9 @@ public class GovernanceController extends BaseApiController {
         this.governanceNotificationService = governanceNotificationService;
     }
 
+    /**
+     * 获取治理概览。
+     */
     @GetMapping("/summary")
     public ApiResponse<GovernanceSummaryResponse> summary(
             @RequestAttribute("userId") String userId,
@@ -55,6 +60,9 @@ public class GovernanceController extends BaseApiController {
         );
     }
 
+    /**
+     * 查询治理待办。
+     */
     @GetMapping("/inbox")
     public ApiResponse<PageResponse<GovernanceInboxItemResponse>> inbox(
             @RequestAttribute("userId") String userId,
@@ -75,6 +83,9 @@ public class GovernanceController extends BaseApiController {
         );
     }
 
+    /**
+     * 查询治理动态。
+     */
     @GetMapping("/activity")
     public ApiResponse<PageResponse<GovernanceActivityItemResponse>> activity(
             @RequestAttribute("userId") String userId,
@@ -83,6 +94,9 @@ public class GovernanceController extends BaseApiController {
         return ok("response.success.read", governanceWorkbenchAppService.listActivity(roles(userId), page, size));
     }
 
+    /**
+     * 查询治理通知。
+     */
     @GetMapping("/notifications")
     public ApiResponse<PageResponse<GovernanceNotificationResponse>> notifications(
             @RequestAttribute("userId") String userId,
@@ -95,6 +109,9 @@ public class GovernanceController extends BaseApiController {
         );
     }
 
+    /**
+     * 标记治理通知已读。
+     */
     @PostMapping("/notifications/{id}/read")
     public ApiResponse<GovernanceNotificationResponse> markNotificationRead(
             @PathVariable Long id,
@@ -102,10 +119,16 @@ public class GovernanceController extends BaseApiController {
         return ok("response.success.updated", toNotificationResponse(governanceNotificationService.markRead(id, userId)));
     }
 
+    /**
+     * 获取命名空间角色。
+     */
     private Set<String> roles(String userId) {
         return rbacService.getUserRoleCodes(userId);
     }
 
+    /**
+     * 转换治理通知响应。
+     */
     private GovernanceNotificationResponse toNotificationResponse(UserNotification notification) {
         return new GovernanceNotificationResponse(
                 notification.getId(),

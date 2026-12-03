@@ -18,10 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Admin REST controller for reviewing user profile change requests.
- *
- * <p>Provides list, approve, and reject endpoints. All endpoints
- * require USER_ADMIN or SUPER_ADMIN role.
+ * 用户资料变更审核控制器。
  */
 @RestController
 @RequestMapping("/api/v1/admin/profile-reviews")
@@ -31,6 +28,9 @@ public class AdminProfileReviewController extends BaseApiController {
     private final ProfileReviewService reviewService;
     private final RequestIdAccessor requestIdAccessor;
 
+    /**
+     * 创建用户资料变更审核控制器。
+     */
     public AdminProfileReviewController(ApiResponseFactory responseFactory,
                                         AdminProfileReviewAppService appService,
                                         ProfileReviewService reviewService,
@@ -41,7 +41,9 @@ public class AdminProfileReviewController extends BaseApiController {
         this.requestIdAccessor = requestIdAccessor;
     }
 
-    /** List profile change requests filtered by status (default: PENDING). */
+    /**
+     * 查询资料变更申请。
+     */
     @GetMapping
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<PageResponse<ProfileReviewSummaryResponse>> list(
@@ -52,7 +54,9 @@ public class AdminProfileReviewController extends BaseApiController {
         return ok("response.success", appService.list(status, page, size, sortDirection));
     }
 
-    /** Approve a PENDING profile change request — applies changes to user account. */
+    /**
+     * 批准资料变更。
+     */
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<ProfileReviewMutationResponse> approve(
@@ -69,7 +73,9 @@ public class AdminProfileReviewController extends BaseApiController {
                 new ProfileReviewMutationResponse(result.getId(), result.getStatus().name()));
     }
 
-    /** Reject a PENDING profile change request with a mandatory comment. */
+    /**
+     * 驳回资料变更。
+     */
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<ProfileReviewMutationResponse> reject(
@@ -88,6 +94,9 @@ public class AdminProfileReviewController extends BaseApiController {
                 new ProfileReviewMutationResponse(result.getId(), result.getStatus().name()));
     }
 
+    /**
+     * 获取客户端地址。
+     */
     private String resolveClientIp(HttpServletRequest request) {
         var ip = request.getHeader("X-Forwarded-For");
         if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {

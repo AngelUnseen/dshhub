@@ -25,7 +25,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Self-service API token management endpoints for authenticated users.
+ * 个人 API 令牌管理控制器。
  */
 @RestController
 @RequestMapping("/api/v1/tokens")
@@ -35,6 +35,9 @@ public class TokenController extends BaseApiController {
     private final ObjectMapper objectMapper;
     private final ApiTokenScopeService scopeService;
 
+    /**
+     * 创建个人 API 令牌管理控制器。
+     */
     public TokenController(ApiTokenService apiTokenService, ApiResponseFactory responseFactory,
                            ObjectMapper objectMapper, ApiTokenScopeService scopeService) {
         super(responseFactory);
@@ -43,6 +46,9 @@ public class TokenController extends BaseApiController {
         this.scopeService = scopeService;
     }
 
+    /**
+     * 创建令牌。
+     */
     @PostMapping
     public ApiResponse<TokenCreateResponse> create(
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -74,6 +80,9 @@ public class TokenController extends BaseApiController {
         ));
     }
 
+    /**
+     * 列出令牌。
+     */
     @GetMapping
     public ApiResponse<PageResponse<TokenSummaryResponse>> list(
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -95,6 +104,9 @@ public class TokenController extends BaseApiController {
         return ok("response.success.read", PageResponse.from(result));
     }
 
+    /**
+     * 撤销令牌。
+     */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> revoke(
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -103,6 +115,9 @@ public class TokenController extends BaseApiController {
         return ResponseEntity.noContent().build();
     }
 
+    /**
+     * 更新令牌到期时间。
+     */
     @PutMapping("/{id}/expiration")
     public ApiResponse<TokenSummaryResponse> updateExpiration(
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -123,14 +138,23 @@ public class TokenController extends BaseApiController {
         ));
     }
 
+    /**
+     * 获取令牌能力。
+     */
     private List<String> capabilities(ApiToken token) {
         return scopeService.effectiveCapabilities(token.getScopeJson()).stream().sorted().toList();
     }
 
+    /**
+     * 判断令牌是否兼容旧版。
+     */
     private boolean legacyCompat(ApiToken token) {
         return scopeService.parseScopes(token.getScopeJson()).contains(ApiTokenScopes.LEGACY_PUBLISH);
     }
 
+    /**
+     * 格式化时间。
+     */
     private String formatInstant(Instant value) {
         return value == null ? "" : value.toString();
     }

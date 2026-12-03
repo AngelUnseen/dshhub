@@ -18,22 +18,34 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 头像审核设置控制器。
+ */
 @RestController
 @RequestMapping("/api/v1/admin/system-config/avatar-review")
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class AvatarReviewSettingsController extends BaseApiController {
     private final AvatarReviewSettingsService service;
 
+    /**
+     * 创建头像审核设置控制器。
+     */
     public AvatarReviewSettingsController(AvatarReviewSettingsService service, ApiResponseFactory responses) {
         super(responses);
         this.service = service;
     }
 
+    /**
+     * 查询头像审核设置。
+     */
     @GetMapping
     public ApiResponse<AvatarReviewSettingsResponse> current() {
         return ok("response.success.read", service.current());
     }
 
+    /**
+     * 更新头像审核设置。
+     */
     @PutMapping
     public ApiResponse<AvatarReviewSettingsResponse> update(@Valid @RequestBody AvatarReviewSettingsUpdateRequest request,
             @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest httpRequest) {

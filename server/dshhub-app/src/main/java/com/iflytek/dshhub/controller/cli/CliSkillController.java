@@ -25,12 +25,18 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * CLI 技能操作控制器。
+ */
 @RestController
 @RequestMapping("/api/cli/v1/skills")
 public class CliSkillController extends BaseApiController {
     private final CliSkillAppService cliSkillAppService;
     private final SkillPackageArchiveExtractor archiveExtractor;
 
+    /**
+     * 创建CLI 技能操作控制器。
+     */
     public CliSkillController(CliSkillAppService cliSkillAppService,
                               SkillPackageArchiveExtractor archiveExtractor,
                               ApiResponseFactory responseFactory) {
@@ -39,6 +45,9 @@ public class CliSkillController extends BaseApiController {
         this.archiveExtractor = archiveExtractor;
     }
 
+    /**
+     * 搜索技能。
+     */
     @GetMapping("/search")
     @RateLimit(category = "search", authenticated = 60, anonymous = 20)
     public ApiResponse<CliSearchResponse> search(
@@ -56,6 +65,9 @@ public class CliSkillController extends BaseApiController {
         ));
     }
 
+    /**
+     * 解析技能版本。
+     */
     @GetMapping("/{namespace}/{slug}/resolve")
     public ApiResponse<CliResolveResponse> resolve(
             @PathVariable String namespace,
@@ -66,6 +78,9 @@ public class CliSkillController extends BaseApiController {
         return ok("response.success.read", cliSkillAppService.resolve(namespace, slug, version, userId, userNsRoles));
     }
 
+    /**
+     * 下载最新版本。
+     */
     @GetMapping("/{namespace}/{slug}/download")
     @RateLimit(category = "download", authenticated = 120, anonymous = 30)
     public ResponseEntity<InputStreamResource> downloadLatest(
@@ -75,6 +90,9 @@ public class CliSkillController extends BaseApiController {
         return cliSkillAppService.downloadLatest(namespace, slug, request);
     }
 
+    /**
+     * 下载指定版本。
+     */
     @GetMapping("/{namespace}/{slug}/versions/{version}/download")
     @RateLimit(category = "download", authenticated = 120, anonymous = 30)
     public ResponseEntity<InputStreamResource> downloadVersion(
@@ -85,6 +103,9 @@ public class CliSkillController extends BaseApiController {
         return cliSkillAppService.downloadVersion(namespace, slug, version, request);
     }
 
+    /**
+     * 删除远程技能。
+     */
     @DeleteMapping("/{namespace}/{slug}")
     public ApiResponse<CliDeleteResponse> deleteRemote(
             @PathVariable String namespace,
@@ -95,6 +116,9 @@ public class CliSkillController extends BaseApiController {
                 namespace, slug, principal.userId(), AuditRequestContext.from(request)));
     }
 
+    /**
+     * 预检技能发布。
+     */
     @PostMapping(value = "/{namespace}/publish/validate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ApiResponse<CliDryRunResponse> validatePublish(
@@ -119,6 +143,9 @@ public class CliSkillController extends BaseApiController {
         return ok("response.success.read", result);
     }
 
+    /**
+     * 发布技能。
+     */
     @PostMapping(value = "/{namespace}/publish", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ApiResponse<CliPublishResponse> publish(

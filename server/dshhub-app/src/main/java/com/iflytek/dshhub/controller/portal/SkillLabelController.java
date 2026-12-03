@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
+/**
+ * 技能分类标签管理控制器。
+ */
 @RestController
 @RequestMapping({
         "/api/v1/skills/{namespace}/{slug}/labels",
@@ -22,12 +25,18 @@ public class SkillLabelController extends BaseApiController {
 
     private final SkillLabelAppService skillLabelAppService;
 
+    /**
+     * 创建技能分类标签管理控制器。
+     */
     public SkillLabelController(SkillLabelAppService skillLabelAppService,
                                 ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.skillLabelAppService = skillLabelAppService;
     }
 
+    /**
+     * 列出技能分类标签。
+     */
     @GetMapping
     public ApiResponse<List<SkillLabelDto>> listLabels(@PathVariable String namespace,
                                                        @PathVariable String slug,
@@ -37,6 +46,9 @@ public class SkillLabelController extends BaseApiController {
                 skillLabelAppService.listSkillLabels(namespace, slug, userId, userNsRoles != null ? userNsRoles : Map.of()));
     }
 
+    /**
+     * 添加技能分类标签。
+     */
     @PutMapping("/{labelSlug}")
     public ApiResponse<SkillLabelDto> attachLabel(@PathVariable String namespace,
                                                   @PathVariable String slug,
@@ -55,6 +67,9 @@ public class SkillLabelController extends BaseApiController {
                 ));
     }
 
+    /**
+     * 移除技能分类标签。
+     */
     @DeleteMapping("/{labelSlug}")
     public ApiResponse<MessageResponse> detachLabel(@PathVariable String namespace,
                                                     @PathVariable String slug,

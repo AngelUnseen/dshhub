@@ -24,8 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Promotion workflow endpoints that expose submission, review, and query
- * operations for cross-namespace promotion requests.
+ * 跨命名空间提升申请控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/promotions", "/api/web/promotions"})
@@ -33,12 +32,18 @@ public class PromotionController extends BaseApiController {
 
     private final GovernanceWorkflowAppService governanceWorkflowAppService;
 
+    /**
+     * 创建跨命名空间提升申请控制器。
+     */
     public PromotionController(GovernanceWorkflowAppService governanceWorkflowAppService,
                                ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.governanceWorkflowAppService = governanceWorkflowAppService;
     }
 
+    /**
+     * 提交提升申请。
+     */
     @PostMapping
     public ApiResponse<PromotionResponseDto> submitPromotion(@RequestBody PromotionRequestDto request,
                                                              @RequestAttribute("userId") String userId,
@@ -56,6 +61,9 @@ public class PromotionController extends BaseApiController {
         );
     }
 
+    /**
+     * 批准提升申请。
+     */
     @PostMapping("/{id}/approve")
     public ApiResponse<PromotionResponseDto> approvePromotion(@PathVariable Long id,
                                                               @RequestBody(required = false) PromotionActionRequest request,
@@ -68,6 +76,9 @@ public class PromotionController extends BaseApiController {
         );
     }
 
+    /**
+     * 驳回提升申请。
+     */
     @PostMapping("/{id}/reject")
     public ApiResponse<PromotionResponseDto> rejectPromotion(@PathVariable Long id,
                                                              @RequestBody(required = false) PromotionActionRequest request,
@@ -80,6 +91,9 @@ public class PromotionController extends BaseApiController {
         );
     }
 
+    /**
+     * 查询提升申请。
+     */
     @GetMapping
     public ApiResponse<PageResponse<PromotionResponseDto>> listPromotions(@Parameter(schema = @Schema(allowableValues = {"PENDING", "APPROVED", "REJECTED"}, defaultValue = "PENDING"))
                                                                           @RequestParam(required = false) String status,
@@ -96,6 +110,9 @@ public class PromotionController extends BaseApiController {
         );
     }
 
+    /**
+     * 列出待审核的提升申请。
+     */
     @GetMapping("/pending")
     public ApiResponse<PageResponse<PromotionResponseDto>> listPendingPromotions(@RequestParam(defaultValue = "0") int page,
                                                                                  @RequestParam(defaultValue = "20") int size,
@@ -103,12 +120,18 @@ public class PromotionController extends BaseApiController {
         return ok("response.success.read", governanceWorkflowAppService.listPendingPromotions(page, size, userId));
     }
 
+    /**
+     * 获取提升申请详情。
+     */
     @GetMapping("/{id}")
     public ApiResponse<PromotionResponseDto> getPromotionDetail(@PathVariable Long id,
                                                                 @RequestAttribute("userId") String userId) {
         return ok("response.success.read", governanceWorkflowAppService.getPromotionDetail(id, userId));
     }
 
+    /**
+     * 查询来源技能的提升状态。
+     */
     @GetMapping("/source/{sourceSkillId}/state")
     public ApiResponse<com.iflytek.dshhub.domain.review.PromotionState> getPromotionSourceState(
             @PathVariable Long sourceSkillId,

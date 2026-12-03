@@ -29,33 +29,29 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 审核页包内文件浏览的三个只读端点（design §7.2 / §7.6，tasks.md T12）。
- *
- * <p>独立成类而不是塞进 {@code PluginSubmissionController}：这一组端点的响应头三件套
- * （{@code nosniff} + {@code CSP default-src 'none'; sandbox} + {@code no-store}）、审计与限流
- * 都与提交轮询完全不同（§7.2）。
- *
- * <p>控制器只做四件事：提取可信身份、执行清单/内容/下载调用、统一附加安全响应头、
- * 返回结果。所有校验（开关、权限、一致性、上限、审计 fail-closed）都在
- * {@link PluginStagedFileService}；控制器<b>不手写错误体</b>（design §7.4.1 硬规则 1）。
+ * 待审插件文件浏览与下载控制器。
  */
 @RestController
 @RequestMapping("/api/v1/plugins")
 public class PluginSubmissionFileController extends BaseApiController {
 
-    /** content 端点写死的 Content-Type：绝不返回 text/html、svg、javascript 等可渲染类型（S2）。 */
     private static final MediaType TEXT_PLAIN_UTF8 = new MediaType("text", "plain", StandardCharsets.UTF_8);
     private static final MediaType OCTET_STREAM = MediaType.APPLICATION_OCTET_STREAM;
 
     private final PluginStagedFileService stagedFiles;
 
+    /**
+     * 创建待审插件文件浏览与下载控制器。
+     */
     public PluginSubmissionFileController(PluginStagedFileService stagedFiles,
                                           ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.stagedFiles = stagedFiles;
     }
 
-    /** 完整扁平清单；不接受 {@code dir}/{@code path} 参数，一次返回全部条目。 */
+    /**
+     * 获取待审插件文件清单。
+     */
     @GetMapping("/submissions/{submissionId}/files")
     @RateLimit(category = "plugin-file-browse", authenticated = 60, anonymous = 0)
     public ResponseEntity<PluginStagedFileListingResponse> listing(
@@ -70,7 +66,9 @@ public class PluginSubmissionFileController extends BaseApiController {
                 .body(toListingResponse(stagedFiles.list(submissionId, actor)));
     }
 
-    /** 单文件内容：文本 {@code text/plain; charset=utf-8}，二进制返回 200 + 元信息 JSON。 */
+    /**
+     * 获取待审插件文件内容。
+     */
     @GetMapping("/submissions/{submissionId}/files/content")
     @RateLimit(category = "plugin-file-browse", authenticated = 120, anonymous = 0)
     public ResponseEntity<?> content(
@@ -90,7 +88,6 @@ public class PluginSubmissionFileController extends BaseApiController {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(meta);
         }
-        // S2：无论扩展名是什么（evil.html/svg/js），一律 text/plain + 逐字节原始文本。
         return ResponseEntity.ok()
                 .headers(securityHeaders())
                 .contentType(TEXT_PLAIN_UTF8)
@@ -99,7 +96,9 @@ public class PluginSubmissionFileController extends BaseApiController {
                 .body(payload.bytes());
     }
 
-    /** 单文件字节下载：application/octet-stream + attachment + nosniff（S3）。 */
+    /**
+     * 下载待审插件文件。
+     */
     @GetMapping("/submissions/{submissionId}/files/download")
     @RateLimit(category = "plugin-file-browse", authenticated = 10, anonymous = 0)
     public ResponseEntity<byte[]> download(
@@ -119,7 +118,7 @@ public class PluginSubmissionFileController extends BaseApiController {
     }
 
     /**
-     * 响应头三件套（S1）：nosniff + CSP sandbox + no-store；外加 same-origin 资源隔离。
+     * 构建文件响应的安全头。
      */
     private static HttpHeaders securityHeaders() {
         HttpHeaders headers = new HttpHeaders();
@@ -130,10 +129,12 @@ public class PluginSubmissionFileController extends BaseApiController {
         return headers;
     }
 
+    /**
+     * 获取文件访问者身份。
+     */
     private PluginStagedFileService.Actor requireActor(PlatformPrincipal principal,
                                                        Map<Long, NamespaceRole> roles,
                                                        HttpServletRequest request) {
-        // 未登录：统一 401 PLUGIN_AUTH_UNAUTHENTICATED（与提交入口同一口径）。
         if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
             throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated",
                     Map.of(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
@@ -142,6 +143,9 @@ public class PluginSubmissionFileController extends BaseApiController {
                 AuditRequestContext.from(request));
     }
 
+    /**
+     * 转换文件清单响应。
+     */
     private static PluginStagedFileListingResponse toListingResponse(StagedFileListing listing) {
         var limits = listing.limits();
         List<PluginStagedFileListingResponse.Entry> entries = listing.entries().stream()
@@ -156,6 +160,9 @@ public class PluginSubmissionFileController extends BaseApiController {
                 listing.entryCount(), listing.totalBytes(), limitsResponse, entries);
     }
 
+    /**
+     * 编码下载文件名。
+     */
     private static String encodedFileName(String path) {
         int lastSlash = path.lastIndexOf('/');
         String name = lastSlash >= 0 ? path.substring(lastSlash + 1) : path;

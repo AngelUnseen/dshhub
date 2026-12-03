@@ -8,16 +8,22 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Minimal liveness endpoint used by tests, probes, and basic uptime checks.
+ * 服务健康检查控制器。
  */
 @RestController
 @RequestMapping("/api/v1")
 public class HealthController extends BaseApiController {
 
+    /**
+     * 创建服务健康检查控制器。
+     */
     public HealthController(ApiResponseFactory responseFactory) {
         super(responseFactory);
     }
 
+    /**
+     * 查询服务存活状态。
+     */
     @GetMapping("/health")
     public ApiResponse<MessageResponse> health() {
         return ok("response.success.health", new MessageResponse("UP"));

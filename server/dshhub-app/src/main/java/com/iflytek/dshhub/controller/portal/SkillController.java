@@ -54,8 +54,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Read-oriented skill endpoints for detail pages, lifecycle inspection, file
- * browsing, version resolution, and download delivery.
+ * 技能详情、版本、文件与下载控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/skills", "/api/web/skills"})
@@ -70,6 +69,9 @@ public class SkillController extends BaseApiController {
 
     private final SkillWebUrls skillWebUrls;
 
+    /**
+     * 创建技能详情、版本、文件与下载控制器。
+     */
     public SkillController(
             SkillQueryService skillQueryService,
             SkillDownloadService skillDownloadService,
@@ -84,6 +86,9 @@ public class SkillController extends BaseApiController {
                 new SkillWebUrls(""));
     }
 
+    /**
+     * 创建技能详情、版本、文件与下载控制器。
+     */
     @Autowired
     public SkillController(
             SkillQueryService skillQueryService,
@@ -107,8 +112,7 @@ public class SkillController extends BaseApiController {
     }
 
     /**
-     * Returns the viewer-specific projection of a skill, including lifecycle
-     * pointers and interaction permissions derived from the caller context.
+     * 获取技能详情。
      */
     @GetMapping("/{namespace}/{slug}")
     public ApiResponse<SkillDetailResponse> getSkillDetail(
@@ -168,7 +172,9 @@ public class SkillController extends BaseApiController {
         return ok("response.success.read", response);
     }
 
-    /** Returns a bounded page of visible current Suite snapshots containing this Skill. */
+    /**
+     * 查询包含该技能的可见套件。
+     */
     @GetMapping("/{namespace}/{slug}/suite-memberships")
     public ApiResponse<PageResponse<SkillSuiteReferenceResponse>>
             listSuiteMemberships(
@@ -190,8 +196,7 @@ public class SkillController extends BaseApiController {
     }
 
     /**
-     * Lists versions visible to the caller rather than every persisted version
-     * of the skill.
+     * 列出可见版本。
      */
     @GetMapping("/{namespace}/{slug}/versions")
     public ApiResponse<PageResponse<SkillVersionResponse>> listVersions(
@@ -228,8 +233,7 @@ public class SkillController extends BaseApiController {
     }
 
     /**
-     * Returns metadata for a concrete version that the current caller is
-     * allowed to inspect.
+     * 获取指定版本详情。
      */
     @GetMapping("/{namespace}/{slug}/versions/{version}")
     public ApiResponse<SkillVersionDetailResponse> getVersionDetail(
@@ -262,6 +266,9 @@ public class SkillController extends BaseApiController {
         return ok("response.success.read", response);
     }
 
+    /**
+     * 比较技能版本。
+     */
     @GetMapping("/{namespace}/{slug}/versions/compare")
     public ApiResponse<SkillVersionCompareResponse> compareVersions(
             @PathVariable String namespace,
@@ -284,8 +291,7 @@ public class SkillController extends BaseApiController {
     }
 
     /**
-     * Lists packaged files for a concrete version after visibility checks have
-     * been applied.
+     * 列出指定版本的文件。
      */
     @GetMapping("/{namespace}/{slug}/versions/{version}/files")
     public ApiResponse<List<SkillFileResponse>> listFiles(
@@ -316,6 +322,9 @@ public class SkillController extends BaseApiController {
         return ok("response.success.read", response);
     }
 
+    /**
+     * 列出标签所指版本的文件。
+     */
     @GetMapping("/{namespace}/{slug}/tags/{tagName}/files")
     public ApiResponse<List<SkillFileResponse>> listFilesByTag(
             @PathVariable String namespace,
@@ -346,8 +355,7 @@ public class SkillController extends BaseApiController {
     }
 
     /**
-     * Streams a single packaged file directly from object storage through the
-     * application API.
+     * 获取指定版本的文件内容。
      */
     @GetMapping("/{namespace}/{slug}/versions/{version}/file")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
@@ -376,6 +384,9 @@ public class SkillController extends BaseApiController {
                 .body(new InputStreamResource(content));
     }
 
+    /**
+     * 获取标签所指版本的文件内容。
+     */
     @GetMapping("/{namespace}/{slug}/tags/{tagName}/file")
     public ResponseEntity<InputStreamResource> getFileContentByTag(
             @PathVariable String namespace,
@@ -400,8 +411,7 @@ public class SkillController extends BaseApiController {
     }
 
     /**
-     * Resolves a human-facing version selector to the exact version that would
-     * be downloaded by the caller.
+     * 解析技能版本。
      */
     @GetMapping("/{namespace}/{slug}/resolve")
     public ApiResponse<ResolveVersionResponse> resolveVersion(
@@ -437,6 +447,9 @@ public class SkillController extends BaseApiController {
         return ok("response.success.read", response);
     }
 
+    /**
+     * 下载最新版本。
+     */
     @GetMapping("/{namespace}/{slug}/download")
     @RateLimit(category = "download", authenticated = 120, anonymous = 30)
     public ResponseEntity<InputStreamResource> downloadLatest(
@@ -452,6 +465,9 @@ public class SkillController extends BaseApiController {
         return buildDownloadResponse(request, result);
     }
 
+    /**
+     * 下载指定版本。
+     */
     @GetMapping("/{namespace}/{slug}/versions/{version}/download")
     @ApiResponses({
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
@@ -478,6 +494,9 @@ public class SkillController extends BaseApiController {
         return buildDownloadResponse(request, result);
     }
 
+    /**
+     * 下载标签所指版本。
+     */
     @GetMapping("/{namespace}/{slug}/tags/{tagName}/download")
     @RateLimit(category = "download", authenticated = 120, anonymous = 30)
     public ResponseEntity<InputStreamResource> downloadByTag(
@@ -494,6 +513,9 @@ public class SkillController extends BaseApiController {
         return buildDownloadResponse(request, result);
     }
 
+    /**
+     * 构建下载响应。
+     */
     private ResponseEntity<InputStreamResource> buildDownloadResponse(HttpServletRequest request, SkillDownloadService.DownloadResult result) {
         if (shouldRedirectToPresignedUrl(request, result.presignedUrl())) {
             metrics.recordDownloadDelivery("redirect", result.fallbackBundle());
@@ -516,6 +538,9 @@ public class SkillController extends BaseApiController {
                 .body(new InputStreamResource(result.openContent()));
     }
 
+    /**
+     * 判断是否可跳转到预签名地址。
+     */
     private boolean shouldRedirectToPresignedUrl(HttpServletRequest request, String presignedUrl) {
         if (presignedUrl == null || presignedUrl.isBlank()) {
             return false;
@@ -530,6 +555,9 @@ public class SkillController extends BaseApiController {
         }
     }
 
+    /**
+     * 判断请求是否使用安全协议。
+     */
     private boolean isSecureRequest(HttpServletRequest request) {
         String forwardedProto = request.getHeader("X-Forwarded-Proto");
         if (forwardedProto != null && !forwardedProto.isBlank()) {
@@ -538,6 +566,9 @@ public class SkillController extends BaseApiController {
         return request.isSecure();
     }
 
+    /**
+     * 转换版本生命周期响应。
+     */
     private SkillLifecycleVersionResponse toLifecycleVersion(SkillLifecycleProjectionService.VersionProjection projection) {
         if (projection == null) {
             return null;
@@ -546,6 +577,9 @@ public class SkillController extends BaseApiController {
                 projection.displayName(), projection.summary());
     }
 
+    /**
+     * 转换版本比较响应。
+     */
     private SkillVersionCompareResponse toCompareResponse(SkillQueryService.SkillVersionCompareDTO compare) {
         return new SkillVersionCompareResponse(
                 compare.from(),
@@ -562,6 +596,9 @@ public class SkillController extends BaseApiController {
         );
     }
 
+    /**
+     * 转换文件差异响应。
+     */
     private SkillVersionCompareFileResponse toCompareFileResponse(SkillQueryService.SkillVersionCompareFileDTO file) {
         return new SkillVersionCompareFileResponse(
                 file.path(),
@@ -574,6 +611,9 @@ public class SkillController extends BaseApiController {
         );
     }
 
+    /**
+     * 转换差异块响应。
+     */
     private SkillVersionCompareHunkResponse toCompareHunkResponse(SkillQueryService.SkillVersionCompareHunkDTO hunk) {
         return new SkillVersionCompareHunkResponse(
                 hunk.oldStart(),
@@ -584,6 +624,9 @@ public class SkillController extends BaseApiController {
         );
     }
 
+    /**
+     * 转换差异行响应。
+     */
     private SkillVersionCompareLineResponse toCompareLineResponse(SkillQueryService.SkillVersionCompareLineDTO line) {
         return new SkillVersionCompareLineResponse(
                 line.type(),

@@ -19,15 +19,24 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 插件分类标签管理控制器。
+ */
 @RestController
 @RequestMapping("/api/v1/plugins/{namespace}/{slug}/labels/{labelSlug}")
 public class PluginLabelController {
     private final PluginLabelAppService labels;
 
+    /**
+     * 创建插件分类标签管理控制器。
+     */
     public PluginLabelController(PluginLabelAppService labels) {
         this.labels = labels;
     }
 
+    /**
+     * 添加插件分类标签。
+     */
     @PutMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "attachPluginLabel")
@@ -40,6 +49,9 @@ public class PluginLabelController {
                 true, AuditRequestContext.from(request));
     }
 
+    /**
+     * 移除插件分类标签。
+     */
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "detachPluginLabel")

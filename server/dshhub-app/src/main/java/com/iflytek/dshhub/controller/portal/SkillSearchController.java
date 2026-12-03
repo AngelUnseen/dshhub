@@ -19,8 +19,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Portal search endpoint that adapts HTTP query parameters to the search
- * application service and visibility scope.
+ * 技能搜索控制器。
  */
 @RestController
 @RequestMapping({"/api/web/skills"})
@@ -33,6 +32,9 @@ public class SkillSearchController extends BaseApiController {
     private final SkillSearchAppService skillSearchAppService;
     private final SkillLabelProjectionService skillLabelProjectionService;
 
+    /**
+     * 创建技能搜索控制器。
+     */
     public SkillSearchController(SkillSearchAppService skillSearchAppService,
                                  SkillLabelProjectionService skillLabelProjectionService,
                                  ApiResponseFactory responseFactory) {
@@ -41,6 +43,9 @@ public class SkillSearchController extends BaseApiController {
         this.skillLabelProjectionService = skillLabelProjectionService;
     }
 
+    /**
+     * 搜索技能。
+     */
     @GetMapping
     @RateLimit(category = "search", authenticated = 60, anonymous = 20)
     public ApiResponse<SkillSearchAppService.SearchResponse> search(
@@ -73,6 +78,9 @@ public class SkillSearchController extends BaseApiController {
         return ok("response.success.read", includeLabels ? withLabels(response) : response);
     }
 
+    /**
+     * 补充搜索结果的分类标签。
+     */
     private SkillSearchAppService.SearchResponse withLabels(SkillSearchAppService.SearchResponse response) {
         Map<Long, List<SkillLabelDto>> labelsBySkillId = skillLabelProjectionService.labelsBySkillIds(
                 response.items().stream().map(SkillSummaryResponse::id).toList());
@@ -84,6 +92,9 @@ public class SkillSearchController extends BaseApiController {
         return new SkillSearchAppService.SearchResponse(items, response.total(), response.page(), response.size());
     }
 
+    /**
+     * 规范化排序参数。
+     */
     private String normalizeSort(String sort) {
         if (sort == null || sort.isBlank()) {
             return DEFAULT_SORT;
@@ -91,6 +102,9 @@ public class SkillSearchController extends BaseApiController {
         return sort.trim();
     }
 
+    /**
+     * 解析非负整数。
+     */
     private int parseNonNegativeInt(String rawValue, int defaultValue) {
         if (rawValue == null || rawValue.isBlank()) {
             return defaultValue;
@@ -106,6 +120,9 @@ public class SkillSearchController extends BaseApiController {
         }
     }
 
+    /**
+     * 解析正整数。
+     */
     private int parsePositiveInt(String rawValue, int defaultValue) {
         int parsed = parseNonNegativeInt(rawValue, defaultValue);
         return parsed > 0 ? parsed : defaultValue;

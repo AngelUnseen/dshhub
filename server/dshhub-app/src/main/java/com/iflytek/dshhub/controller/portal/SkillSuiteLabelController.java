@@ -24,7 +24,9 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Transport-only endpoints for direct Suite-to-Label associations. */
+/**
+ * 技能套件分类标签管理控制器。
+ */
 @RestController
 @Tag(name = "Skill Suite Labels")
 @RequestMapping({
@@ -35,6 +37,9 @@ public class SkillSuiteLabelController extends BaseApiController {
 
     private final SkillSuiteLabelAppService appService;
 
+    /**
+     * 创建技能套件分类标签管理控制器。
+     */
     public SkillSuiteLabelController(
             SkillSuiteLabelAppService appService,
             ApiResponseFactory responseFactory
@@ -43,6 +48,9 @@ public class SkillSuiteLabelController extends BaseApiController {
         this.appService = appService;
     }
 
+    /**
+     * 列出套件分类标签。
+     */
     @GetMapping
     @Operation(operationId = "listSkillSuiteLabels", summary = "List direct labels on one visible Suite")
     public ApiResponse<List<SkillLabelDto>> listLabels(
@@ -56,6 +64,9 @@ public class SkillSuiteLabelController extends BaseApiController {
                 namespace, slug, userId, roles(namespaceRoles), platformRoles(principal)));
     }
 
+    /**
+     * 添加套件分类标签。
+     */
     @PutMapping("/{labelSlug}")
     @Operation(operationId = "attachSkillSuiteLabel", summary = "Attach an existing Registry label to a Suite")
     public ApiResponse<SkillLabelDto> attachLabel(
@@ -72,6 +83,9 @@ public class SkillSuiteLabelController extends BaseApiController {
                 platformRoles(principal), AuditRequestContext.from(request)));
     }
 
+    /**
+     * 移除套件分类标签。
+     */
     @DeleteMapping("/{labelSlug}")
     @Operation(operationId = "detachSkillSuiteLabel", summary = "Detach a Registry label from a Suite")
     public ApiResponse<MessageResponse> detachLabel(
@@ -88,10 +102,16 @@ public class SkillSuiteLabelController extends BaseApiController {
                 platformRoles(principal), AuditRequestContext.from(request)));
     }
 
+    /**
+     * 获取命名空间角色。
+     */
     private Map<Long, NamespaceRole> roles(Map<Long, NamespaceRole> roles) {
         return roles == null ? Map.of() : roles;
     }
 
+    /**
+     * 获取平台角色。
+     */
     private Set<String> platformRoles(PlatformPrincipal principal) {
         return principal == null || principal.platformRoles() == null
                 ? Set.of()
