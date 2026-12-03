@@ -32,15 +32,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.context.support.StaticMessageSource;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
 
 /**
  * 扫描两端点的控制器纪律（{@code design §7.1} / {@code §7.2}，{@code §16} S26 ③）。
  *
  * <p>三条断言：
  * <ol>
- *   <li>匿名摘要端点只回 {@code scanStatus} 且带 {@code no-store}；</li>
+ *   <li>匿名摘要端点只回 {@code scanStatus}；</li>
  *   <li>任何未命中都映射成 <b>404</b>（含范围外用户），不泄漏存在性；</li>
  *   <li>治理端点的 403 与 404 分开映射，且调用方投影把治理身份一起传下去
  *       （只传成员集合会让空间 ADMIN 看不了私有插件）。</li>
@@ -61,18 +59,15 @@ class PluginSecurityScanControllerTest {
     }
 
     @Test
-    @DisplayName("匿名摘要：200 + no-store + 只有一个 scanStatus")
+    @DisplayName("匿名摘要：200 + 只有一个 scanStatus")
     void securityScanReturnsOnlyScanStatus() {
         when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any()))
                 .thenReturn(PluginQueryService.Lookup.found(PluginScanSummaryResponse.succeeded()));
 
-        ResponseEntity<ApiResponse<PluginScanSummaryResponse>> response =
+        ApiResponse<PluginScanSummaryResponse> response =
                 controller.securityScan("team-a", "hello", "1.1.0", null, Map.of());
 
-        assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
-        assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().data().scanStatus())
+        assertThat(response.data().scanStatus())
                 .isEqualTo(PluginScanSummaryResponse.SUCCEEDED);
     }
 
@@ -111,7 +106,7 @@ class PluginSecurityScanControllerTest {
     }
 
     @Test
-    @DisplayName("治理面：200 + 完整证据 + no-store")
+    @DisplayName("治理面：200 + 完整证据")
     void scanReportReturnsTheFullEvidence() {
         ObjectMapper objectMapper = new ObjectMapper();
         PluginScanReportResponse evidence = new PluginScanReportResponse(9L, 501L, 77L, 1, "SUCCESS",
@@ -122,14 +117,11 @@ class PluginSecurityScanControllerTest {
         when(scanSummaryService.governanceReport(eq(9L), eq("user-1"), anySet(), anySet()))
                 .thenReturn(PluginQueryService.Lookup.found(evidence));
 
-        ResponseEntity<ApiResponse<PluginScanReportResponse>> response =
+        ApiResponse<PluginScanReportResponse> response =
                 controller.scanReport(9L, principal, Map.of(42L, NamespaceRole.MEMBER));
 
-        assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
-        assertThat(response.getBody()).isNotNull();
-        assertThat(response.getBody().data().verdict()).isEqualTo("red");
-        assertThat(response.getBody().data().reportTruncated()).isTrue();
+        assertThat(response.data().verdict()).isEqualTo("red");
+        assertThat(response.data().reportTruncated()).isTrue();
     }
 
     @Test

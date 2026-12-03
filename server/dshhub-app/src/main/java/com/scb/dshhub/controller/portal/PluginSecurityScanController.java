@@ -12,8 +12,6 @@ import com.scb.dshhub.dto.PluginScanSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginScanSummaryService;
 import java.util.Map;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,8 +25,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginSecurityScanController extends BaseApiController {
-
-    private static final String NO_STORE = "no-store";
 
     private final PluginScanSummaryService scanSummaryService;
 
@@ -45,7 +41,7 @@ public class PluginSecurityScanController extends BaseApiController {
      * 查询插件版本的扫描状态。
      */
     @GetMapping("/{namespace}/{slug}/versions/{version}/security-scan")
-    public ResponseEntity<ApiResponse<PluginScanSummaryResponse>> securityScan(
+    public ApiResponse<PluginScanSummaryResponse> securityScan(
             @PathVariable String namespace,
             @PathVariable String slug,
             @PathVariable String version,
@@ -56,16 +52,14 @@ public class PluginSecurityScanController extends BaseApiController {
         if (!lookup.isFound()) {
             throw new DomainNotFoundException("error.notFound");
         }
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
-                .body(ok("response.success.read", lookup.value()));
+        return ok("response.success.read", lookup.value());
     }
 
     /**
      * 获取插件完整扫描报告。
      */
     @GetMapping("/scan-reports/{id}")
-    public ResponseEntity<ApiResponse<PluginScanReportResponse>> scanReport(
+    public ApiResponse<PluginScanReportResponse> scanReport(
             @PathVariable Long id,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
@@ -79,8 +73,6 @@ public class PluginSecurityScanController extends BaseApiController {
         if (lookup.denial() == PluginQueryService.Denial.NOT_FOUND) {
             throw new DomainNotFoundException("error.notFound");
         }
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
-                .body(ok("response.success.read", lookup.value()));
+        return ok("response.success.read", lookup.value());
     }
 }
