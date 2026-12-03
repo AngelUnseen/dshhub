@@ -77,7 +77,7 @@ class PluginDetailControllerTest {
 
     @Test
     void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
-        when(pageQueryRepository.loadMarketPage(any(), any(), any(), any(), eq(0),
+        when(pageQueryRepository.loadSearchPage(any(), any(), any(), any(), eq(0),
                 eq(PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE), eq(false), any()))
                 .thenReturn(PluginPage.empty());
         when(query.versionList(eq("team"), eq("demo"), any()))
@@ -104,9 +104,23 @@ class PluginDetailControllerTest {
                         .param("userId", "client-supplied"))
                 .andExpect(status().isOk());
 
-        verify(pageQueryRepository).loadMarketPage(null, null, null,
+        verify(pageQueryRepository).loadSearchPage(null, null, null,
                 PluginPageQueryRepository.MarketSort.NEWEST, 0, PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE,
                 false, PluginVisibilityActor.of("member-1", Set.of(10L, 20L), Set.of(20L), false));
+
+        var admin = new PlatformPrincipal("member-1", "Member", "member@example.com", null, "session", Set.of("SUPER_ADMIN"));
+        var adminAuth = new UsernamePasswordAuthenticationToken(admin, null,
+                List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN")));
+        mvc.perform(get("/api/web/plugins").with(authentication(adminAuth))
+                        .param("namespace", "team").param("include", "labels"))
+                .andExpect(status().isOk());
+        verify(pageQueryRepository).loadSearchPage(null, "team", null,
+                PluginPageQueryRepository.MarketSort.NEWEST, 0, PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE,
+                true, PluginVisibilityActor.of("member-1", Set.of(10L, 20L), Set.of(20L), true));
+
+        mvc.perform(get("/api/web/plugins").with(authentication(adminAuth))
+                        .param("namespace", "team").param("include", "management"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

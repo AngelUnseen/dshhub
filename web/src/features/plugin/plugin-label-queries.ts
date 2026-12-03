@@ -19,16 +19,30 @@ export const pluginLabelQueryKeys = {
 }
 
 export function usePluginLabelMarket({
-  label, q, sort, size, locale,
-}: { label?: PluginLabelSlug; q: string; sort: string; size: number; locale: string }) {
+  label, q, sort, size, locale, management,
+}: {
+  label?: PluginLabelSlug
+  q: string
+  sort: string
+  size: number
+  locale: string
+  management?: { namespace: string; userId?: string }
+}) {
   return useInfiniteQuery({
-    queryKey: [...pluginLabelQueryKeys.list, { label, q, sort, size, locale }],
+    queryKey: [
+      ...(management ? pluginLabelQueryKeys.namespace(management.namespace) : pluginLabelQueryKeys.list),
+      { label, q, sort, size, locale, userId: management?.userId },
+    ],
+    enabled: !management || !!management.userId,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => {
       const params = new URLSearchParams({ page: String(pageParam), size: String(size) })
       if (label) params.set('label', label)
       if (q) params.set('q', q)
       if (sort !== 'newest') params.set('sort', sort)
+      if (management) {
+        params.set('namespace', management.namespace)
+      }
       return fetchJson<PluginPage>(`${WEB_API_PREFIX}/plugins?${params}`, { signal })
     },
     getNextPageParam: (last, pages) => pages.length * size < (last.total ?? 0) ? pages.length : undefined,

@@ -646,13 +646,11 @@ class RouteSecurityPolicyRegistryTest {
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("GET", "/api/v1/plugins/scan-reports/42"));
         for (String prefix : List.of("/api/v1/me", "/api/web/me")) {
-            for (String suffix : List.of("/plugins", "/namespaces/team/plugins")) {
-                String route = prefix + suffix;
-                assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
-                        registry.accessLevel("GET", route), route);
-                assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
-                assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);
-            }
+            String route = prefix + "/plugins";
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                    registry.accessLevel("GET", route), route);
+            assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
+            assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);
         }
         // 插件市场维持 session / 匿名口径。
         for (String route : List.of(

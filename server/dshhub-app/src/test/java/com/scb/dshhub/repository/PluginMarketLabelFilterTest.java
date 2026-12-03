@@ -28,6 +28,7 @@ import java.util.Map;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class PluginMarketLabelFilterTest {
@@ -72,11 +73,13 @@ class PluginMarketLabelFilterTest {
             when(labels.findByPluginIds(List.of(matching.getId()))).thenReturn(Map.of(
                     matching.getId(), List.of(new SkillLabelDto("colorful", "RECOMMENDED", "Colorful"))));
             var pages = new PluginPageQueryRepository(session, namespaces,
-                    mock(PluginVersionRepository.class), new PluginNamespaceContexts(), query, labels);
+                    mock(PluginVersionRepository.class), new PluginNamespaceContexts(), query, labels, mock(NamespacePluginQueryRepository.class));
             var responses = new ApiResponseFactory(new StaticMessageSource(),
                     Clock.systemUTC(), mock(RequestIdAccessor.class));
             var mvc = MockMvcBuilders.standaloneSetup(new PluginSearchController(
-                    pages, mock(NamespacePluginQueryRepository.class), responses)).build();
+                    pages, responses))
+                    .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
+                    .build();
 
             for (String path : List.of("/api/v1/plugins", "/api/web/plugins")) {
                 mvc.perform(get(path).param("namespace", "sample").param("label", " COLORFUL ").param("size", "1"))

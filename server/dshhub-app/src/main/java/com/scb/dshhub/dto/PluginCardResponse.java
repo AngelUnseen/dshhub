@@ -1,6 +1,7 @@
 package com.scb.dshhub.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import java.util.List;
 
@@ -49,5 +50,12 @@ public record PluginCardResponse(String namespace,
                                  boolean namespaceIsPublic,
                                  String statusKey,
                                  String noticeKey,
-                                 @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels) {
+                                 @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels,
+                                 @JsonInclude(JsonInclude.Include.NON_NULL) Management management) {
+    public record Management(PluginStatus status, IndexStatus indexStatus, boolean canManageVisibility,
+                             boolean driftHit) {}
+
+    public enum IndexStatus {
+        listed, pending, privateNamespace, notPublic, redLine, noListedVersion
+    }
 }

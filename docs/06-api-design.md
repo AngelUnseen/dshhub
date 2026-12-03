@@ -261,7 +261,8 @@ Public API 的可见性规则：
 | GET | `/api/v1/me/skills`、`/api/web/me/skills` | 我发布的技能列表 |
 | GET | `/api/v1/me/subscriptions`、`/api/web/me/subscriptions` | 我的订阅列表 |
 | GET | `/api/v1/me/plugins`、`/api/web/me/plugins` | 我提交的插件列表 |
-| GET | `/api/v1/me/namespaces/{slug}/plugins`、`/api/web/me/namespaces/{slug}/plugins` | 我在指定命名空间内可查看的插件列表 |
+
+空间管理页使用 `GET /api/web/plugins?namespace={slug}` 搜索。对应的版本化路径为 `GET /api/v1/plugins`。对该空间的成员，服务端按插件可见性筛选，并在结果项的 `management` 字段返回生命周期、索引状态与管理能力。其他调用方只获得公开市场结果。搜索支持关键词、标签和分页，`include` 仅支持 `labels`。
 
 收藏与评分同样支持 `/api/web` 路由。上述 `GET` / `PUT star`、`GET` / `PUT rating`
 在读取状态或写入前，按技能详情的对象可见性策略检查当前用户、空间角色和平台角色。

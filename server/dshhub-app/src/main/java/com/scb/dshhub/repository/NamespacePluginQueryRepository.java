@@ -1,91 +1,46 @@
 package com.scb.dshhub.repository;
 
-import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.plugin.PluginStatus;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
-import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+import com.scb.dshhub.dto.PluginCardResponse.IndexStatus;
+import com.scb.dshhub.dto.PluginCardResponse.Management;
 import com.scb.dshhub.service.plugin.PluginIndexService;
-import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class NamespacePluginQueryRepository {
     private final EntityManager entities;
-    private final NamespaceRepository namespaces;
-    private final PluginNamespaceContexts contexts;
-    private final PluginVersionRepository versions;
     private final PluginIndexService index;
 
-    public enum IndexStatus {
-        listed, pending, privateNamespace, notPublic, redLine, noListedVersion
-    }
-
-    public record NamespacePluginRow(String slug, String packageName, String title, PluginStatus status,
-                      PluginVisibility visibility, String statusKey, String noticeKey, IndexStatus indexStatus,
-                      boolean canManageVisibility, boolean driftHit) {}
-
-    public NamespacePluginQueryRepository(EntityManager entities, NamespaceRepository namespaces,
-                                          PluginNamespaceContexts contexts, PluginVersionRepository versions,
-                                          PluginIndexService index) {
+    public NamespacePluginQueryRepository(EntityManager entities, PluginIndexService index) {
         this.entities = entities;
-        this.namespaces = namespaces;
-        this.contexts = contexts;
-        this.versions = versions;
         this.index = index;
     }
 
-    @Transactional(readOnly = true)
-    public List<NamespacePluginRow> load(String slug, String label, PluginVisibilityActor actor) {
-        var namespace = namespaces.findBySlug(slug)
-                .orElseThrow(() -> new DomainNotFoundException("error.notFound"));
-        var context = contexts.contextOf(namespace);
-        if (!actor.isMemberOf(context)) {
-            throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
-        }
-        String jpql = "select p from Plugin p where p.namespaceId = :namespaceId and p.nameReleasedAt is null";
-        if (label != null && !label.isBlank()) {
-            jpql += " and exists (select l.id from PluginLabel l, LabelDefinition d"
-                    + " where l.pluginId = p.id and l.labelId = d.id and d.slug = :label"
-                    + " and d.visibleInFilter = true)";
-        }
-        var query = entities.createQuery(jpql + " order by p.updatedAt desc, p.id desc", Plugin.class)
-                .setParameter("namespaceId", namespace.getId());
-        if (label != null && !label.isBlank()) {
-            query.setParameter("label", label);
-        }
-        List<Plugin> plugins = query.getResultList().stream()
-                .filter(plugin -> PluginVisibilityPolicy.evaluate(plugin, context, actor).canView())
-                .toList();
+    Map<Long, Management> managementByPlugin(List<Plugin> plugins, PluginNamespaceContext context,
+                                             PluginVisibilityActor actor, Set<Long> listed) {
         if (plugins.isEmpty()) {
-            return List.of();
+            return Map.of();
         }
-        Set<Long> listed = versions.findListedByPluginIdIn(plugins.stream().map(Plugin::getId).toList())
-                .stream().map(PluginVersion::getPluginId).collect(Collectors.toSet());
         Set<Long> drifted = loadDriftedPluginIds(plugins.stream().map(Plugin::getId).toList());
         var state = index.state();
-        return plugins.stream().map(plugin -> {
+        return plugins.stream().collect(Collectors.toMap(Plugin::getId, plugin -> {
             var visibility = PluginVisibilityPolicy.evaluate(plugin, context, actor);
-            return new NamespacePluginRow(plugin.getSlug(), plugin.getPackageName(), plugin.getTitleZh(), plugin.getStatus(),
-                    plugin.getVisibility(), visibility.statusKey(), visibility.noticeKey(),
-                    indexStatus(plugin, context, visibility, listed, state),
+            return new Management(plugin.getStatus(), indexStatus(plugin, context, visibility, listed, state),
                     plugin.getStatus() == PluginStatus.LISTED && PluginLabelService.canManage(plugin, actor),
                     drifted.contains(plugin.getId()));
-        }).toList();
+        }));
     }
 
     private Set<Long> loadDriftedPluginIds(List<Long> pluginIds) {

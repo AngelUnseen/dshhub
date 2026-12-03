@@ -57,8 +57,6 @@ public class RouteSecurityPolicyRegistry {
             // 两个前缀的这两类列表均使用登录会话。
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/me/plugins"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/me/plugins"),
-            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/me/namespaces/*/plugins"),
-            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/me/namespaces/*/plugins"),
             // 市场运行时信息与插件详情/版本列表（design §7.1 `security: []`）。
             // 单段的市场列表单独一条：`/api/v1/plugins/*/*` 是两段通配，匹配不到 `/api/v1/plugins`
             // （Ant 里 `*` 至少要吃一段），漏了这一条，市场页就会落到 "未声明 ⇒ authenticated" 的兜底上，
@@ -408,8 +406,6 @@ public class RouteSecurityPolicyRegistry {
             "ANY /api/v1/plugins/submissions/**",
             // 逐条列出（与授权表里的插件条目一一对应）：门禁测试用 routeKey 精确匹配，
             // 只有 "GET <pattern>" 这种精确键才能被它识别为"已登记"。
-            "GET /api/v1/me/namespaces/*/plugins",
-            "GET /api/web/me/namespaces/*/plugins",
             "PATCH /api/v1/plugins/*/*/visibility",
             "PUT /api/v1/plugins/*/*/labels/*",
             "DELETE /api/v1/plugins/*/*/labels/*",

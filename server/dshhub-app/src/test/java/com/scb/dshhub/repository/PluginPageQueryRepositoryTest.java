@@ -59,7 +59,7 @@ class PluginPageQueryRepositoryTest {
         versions = mock(PluginVersionRepository.class);
         queryService = mock(PluginQueryService.class);
         repository = new PluginPageQueryRepository(mock(EntityManager.class), namespaces, versions,
-                new PluginNamespaceContexts(), queryService, mock(PluginLabelQueryRepository.class));
+                new PluginNamespaceContexts(), queryService, mock(PluginLabelQueryRepository.class), mock(NamespacePluginQueryRepository.class));
         when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of());
     }
 

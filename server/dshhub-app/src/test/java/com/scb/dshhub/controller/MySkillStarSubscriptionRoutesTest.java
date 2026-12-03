@@ -67,9 +67,10 @@ class MySkillStarSubscriptionRoutesTest {
             assertThat(paths.path(path).path("get").path("parameters")).as(path).isEqualTo(skillSearchParameters);
         }
         for (String prefix : List.of("/api/v1/me", "/api/web/me")) {
-            for (String suffix : List.of("/skills", "/stars", "/subscriptions", "/plugins", "/namespaces/{slug}/plugins")) {
+            for (String suffix : List.of("/skills", "/stars", "/subscriptions", "/plugins")) {
                 assertThat(paths.path(prefix + suffix).has("get")).as(prefix + suffix).isTrue();
             }
+            assertThat(paths.has(prefix + "/namespaces/{slug}/plugins")).isFalse();
         }
         assertThat(paths.has("/api/v1/dashboard/plugins")).isFalse();
         assertThat(paths.has("/api/v1/dashboard/namespaces/{slug}/plugins")).isFalse();

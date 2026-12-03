@@ -9,7 +9,6 @@ import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginPage;
 import com.scb.dshhub.ratelimit.RateLimit;
-import com.scb.dshhub.repository.NamespacePluginQueryRepository;
 import com.scb.dshhub.repository.PluginPageQueryRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -17,8 +16,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
-
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -32,17 +31,14 @@ public class PluginSearchController extends BaseApiController {
     private static final int DEFAULT_SIZE = 20;
 
     private final PluginPageQueryRepository pageQueryRepository;
-    private final NamespacePluginQueryRepository namespacePluginQueryRepository;
 
     /**
      * 创建插件列表查询控制器。
      */
     public PluginSearchController(PluginPageQueryRepository pageQueryRepository,
-                                  NamespacePluginQueryRepository namespacePluginQueryRepository,
                                   ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pageQueryRepository = pageQueryRepository;
-        this.namespacePluginQueryRepository = namespacePluginQueryRepository;
     }
 
     /**
@@ -64,27 +60,19 @@ public class PluginSearchController extends BaseApiController {
             @Parameter(schema = @Schema(type = "integer", defaultValue = "20", minimum = "1"))
             @RequestParam(required = false) String size,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
         boolean includeLabels = IncludeOptions.includesLabels(include);
         PluginPageQueryRepository.MarketSort parsedSort = PluginPageQueryRepository.MarketSort
                 .parse(sort)
                 .orElseThrow(() -> new DomainBadRequestException("error.badRequest"));
-        PluginPage result = pageQueryRepository.loadMarketPage(q, namespace, labels, parsedSort,
-                parseNonNegativeInt(page, DEFAULT_PAGE),  parsePositiveInt(size, DEFAULT_SIZE), includeLabels,
-                PluginActorProjections.marketActor(userId, userNsRoles));
+        int pageNumber = parseNonNegativeInt(page, DEFAULT_PAGE);
+        int pageSize = parsePositiveInt(size, DEFAULT_SIZE);
+        var actor = principal == null ? PluginActorProjections.marketActor(userId, userNsRoles)
+                : PluginActorProjections.actor(principal, userNsRoles);
+        PluginPage result = pageQueryRepository.loadSearchPage(q, namespace, labels, parsedSort, pageNumber, pageSize,
+                includeLabels, actor);
         return ok("response.success.read", result);
-    }
-
-    /**
-     * 列出命名空间内的插件。
-     */
-    @GetMapping({"/api/v1/me/namespaces/{slug}/plugins", "/api/web/me/namespaces/{slug}/plugins"})
-    @Operation(operationId = "listNamespacePlugins")
-    public ApiResponse<List<NamespacePluginQueryRepository.NamespacePluginRow>> listNamespacePlugins(
-            @PathVariable String slug, @RequestParam(required = false) String label,
-            @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
-        return ok("response.success.read", namespacePluginQueryRepository.load(slug, label, PluginActorProjections.actor(principal, roles)));
     }
 
     /**

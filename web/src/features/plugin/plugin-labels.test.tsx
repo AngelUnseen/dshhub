@@ -34,6 +34,23 @@ function renderWithQueries(component: React.ReactNode) {
 }
 
 describe('plugin labels', () => {
+  it('uses the shared plugin search for namespace management and forwards pagination', async () => {
+    const request = vi.fn(async () => Response.json({ code: 0, data: { items: [], total: 0 } }))
+    vi.stubGlobal('fetch', request)
+    function NamespaceManagement() {
+      usePluginLabelMarket({
+        q: 'demo', label: 'verified', sort: 'newest', size: 24, locale: 'en',
+        management: { namespace: 'team', userId: 'member' },
+      })
+      return null
+    }
+    renderWithQueries(<NamespaceManagement />)
+    await waitFor(() => expect(request).toHaveBeenCalledWith(
+      '/api/web/plugins?page=0&size=24&label=verified&q=demo&namespace=team',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    ))
+  })
+
   it('uses the skills catalog and forwards one label to the market API', async () => {
     const request = vi.fn(async (url: string) => Response.json({
       code: 0,

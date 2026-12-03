@@ -6619,38 +6619,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/me/namespaces/{slug}/plugins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listNamespacePlugins"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/me/namespaces/{slug}/plugins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listNamespacePlugins_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/providers": {
         parameters: {
             query?: never;
@@ -10799,6 +10767,14 @@ export interface components {
             ru?: string;
             blank?: boolean;
         };
+        Management: {
+            /** @enum {string} */
+            status?: "DRAFT" | "PENDING" | "LISTED" | "HIDDEN" | "BLOCKED" | "REMOVED";
+            /** @enum {string} */
+            indexStatus?: "listed" | "pending" | "privateNamespace" | "notPublic" | "redLine" | "noListedVersion";
+            canManageVisibility?: boolean;
+            driftHit?: boolean;
+        };
         PluginCardResponse: {
             namespace?: string;
             slug?: string;
@@ -10815,6 +10791,7 @@ export interface components {
             statusKey?: string;
             noticeKey?: string;
             labels?: components["schemas"]["SkillLabelDto"][];
+            management?: components["schemas"]["Management"];
         };
         PluginPage: {
             items?: components["schemas"]["PluginCardResponse"][];
@@ -11170,32 +11147,6 @@ export interface components {
             items?: components["schemas"]["PluginDashboardItemResponse"][];
             /** Format: int64 */
             total?: number;
-        };
-        ApiResponseListNamespacePluginRow: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["NamespacePluginRow"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        NamespacePluginRow: {
-            slug?: string;
-            packageName?: string;
-            title?: string;
-            /** @enum {string} */
-            status?: "DRAFT" | "PENDING" | "LISTED" | "HIDDEN" | "BLOCKED" | "REMOVED";
-            /** @enum {string} */
-            visibility?: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
-            statusKey?: string;
-            noticeKey?: string;
-            /** @enum {string} */
-            indexStatus?: "listed" | "pending" | "privateNamespace" | "notPublic" | "redLine" | "noListedVersion";
-            canManageVisibility?: boolean;
-            driftHit?: boolean;
         };
         ApiResponseListAuthProviderResponse: {
             /** Format: int32 */
@@ -23244,54 +23195,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginDashboardPage"];
-                };
-            };
-        };
-    };
-    listNamespacePlugins: {
-        parameters: {
-            query?: {
-                label?: string;
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListNamespacePluginRow"];
-                };
-            };
-        };
-    };
-    listNamespacePlugins_1: {
-        parameters: {
-            query?: {
-                label?: string;
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListNamespacePluginRow"];
                 };
             };
         };

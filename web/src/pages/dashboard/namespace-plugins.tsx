@@ -1,24 +1,24 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ApiError, fetchJson, WEB_API_PREFIX } from '@/api/client'
-import type { components } from '@/api/generated/schema'
+import { ApiError } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
-import { pluginLabelQueryKeys } from '@/features/plugin/plugin-label-queries'
+import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
+import { pluginText } from '@/features/plugin/plugin-page-display'
 import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
-import { PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
+import { isPluginVisibility, PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import { useVisibleLabels } from '@/shared/hooks/use-label-queries'
+import { useDebounce } from '@/shared/hooks/use-debounce'
 import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
-type Plugin = components['schemas']['NamespacePluginRow']
 const statuses = ['DRAFT', 'PENDING', 'LISTED', 'HIDDEN', 'BLOCKED', 'REMOVED']
 const listPrefix = 'plugin.visibility.namespaceList'
+const PAGE_SIZE = 24
 
 export function NamespacePluginsPage() {
   const { slug } = useParams({ from: '/dashboard/namespaces/$slug/plugins' })
@@ -46,7 +46,8 @@ export function NamespacePluginsPage() {
 }
 
 function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespaceAdmin: boolean }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = i18n.resolvedLanguage ?? i18n.language
   const { user } = useAuth()
   const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
   const canManage = namespaceAdmin || superAdmin || (user?.platformRoles?.includes('SKILL_ADMIN') ?? false)
@@ -55,17 +56,17 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
   const [label, setLabel] = useState('')
   const [driftOnly, setDriftOnly] = useState(false)
   const labels = useVisibleLabels()
-  const plugins = useQuery({
-    queryKey: [...pluginLabelQueryKeys.namespace(namespace), user?.userId, label],
-    queryFn: ({ signal }) => {
-      const query = label ? '?' + new URLSearchParams({ label }) : ''
-      return fetchJson<Plugin[]>(`${WEB_API_PREFIX}/me/namespaces/${encodeURIComponent(namespace)}/plugins${query}`, { signal })
-    },
+  const plugins = usePluginLabelMarket({
+    q: useDebounce(keyword.trim()),
+    label: label || undefined,
+    sort: 'newest',
+    size: PAGE_SIZE,
+    locale,
+    management: { namespace, userId: user?.userId },
   })
-  const q = keyword.trim().toLocaleLowerCase()
-  const filtered = !!(q || status || label || driftOnly)
-  const rows = plugins.data?.filter(row => (!status || row.status === status) && (!driftOnly || row.driftHit)
-    && (!q || [row.title, row.packageName, row.slug].some(value => value?.toLocaleLowerCase().includes(q))))
+  const filtered = !!(keyword.trim() || status || label || driftOnly)
+  const rows = plugins.data?.pages.flatMap(page => page.items ?? [])
+    .filter(row => (!status || row.management?.status === status) && (!driftOnly || row.management?.driftHit))
   const indexLabel = t('plugin.visibility.indexStatus.label')
 
   function clearFilters() {
@@ -100,10 +101,12 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
         </label>
         {filtered && <Button variant="outline" onClick={clearFilters}>{t(listPrefix + '.clearFilters')}</Button>}
       </div>
-      {plugins.isPending ? <p role="status">{t('common.loading')}</p> : plugins.isError ? (
+      {plugins.isPending ? <p role="status">{t('common.loading')}</p> : plugins.isLoadingError ? (
         <p role="alert">{t(plugins.error instanceof ApiError && plugins.error.status === 403
           ? 'plugin.pages.spaceUnavailable' : 'plugin.labels.marketFailed')}</p>
-      ) : !rows?.length ? <p role="status">{t(listPrefix + (filtered ? '.noMatches' : '.empty'))}</p> : (
+      ) : !rows?.length ? (
+        !plugins.hasNextPage && <p role="status">{t(listPrefix + (filtered ? '.noMatches' : '.empty'))}</p>
+      ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b text-muted-foreground">
@@ -115,29 +118,43 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
               </tr>
             </thead>
             <tbody>
-              {rows.map(row => row.slug && <tr key={row.slug} className="border-b">
-                <th scope="row" className="p-2 font-medium">
-                  {row.status === 'LISTED' ? (
-                    <Link className="text-primary underline" to="/plugins/$namespace/$slug" params={{ namespace, slug: row.slug }}>
-                      {row.title || row.packageName || row.slug}
-                    </Link>
-                  ) : row.title || row.packageName || row.slug}
-                </th>
-                <td className="p-2">
-                  {row.status === 'LISTED' && row.statusKey ? t(row.statusKey) : t(listPrefix + '.status.' + row.status)}
-                  {row.status === 'LISTED' && row.noticeKey && <p className="text-muted-foreground">{t(row.noticeKey)}</p>}
-                </td>
-                <td className="p-2">{t('plugin.visibility.indexStatus.' + row.indexStatus)}</td>
-                <td className="p-2">
-                  {row.canManageVisibility && row.visibility && <PluginVisibilityControl
-                    namespace={namespace} slug={row.slug} visibility={row.visibility} name={row.title || row.slug} />}
-                  <PluginGovernanceControl namespace={namespace} slug={row.slug} name={row.title || row.slug}
-                    status={row.status} canManage={canManage} canManageVersions={canManage} superAdmin={superAdmin} />
-                </td>
-              </tr>)}
+              {rows.map(row => {
+                const { slug, management } = row
+                if (!slug || !management?.status) return null
+                const { status: rowStatus, indexStatus, canManageVisibility } = management
+                const title = pluginText(row.title, locale) || row.packageName || slug
+                return (
+                  <tr key={slug} className="border-b">
+                    <th scope="row" className="p-2 font-medium">
+                      {rowStatus === 'LISTED' ? (
+                        <Link className="text-primary underline" to="/plugins/$namespace/$slug" params={{ namespace, slug }}>
+                          {title}
+                        </Link>
+                      ) : title}
+                    </th>
+                    <td className="p-2">
+                      {rowStatus === 'LISTED' && row.statusKey ? t(row.statusKey) : t(listPrefix + '.status.' + rowStatus)}
+                      {rowStatus === 'LISTED' && row.noticeKey && <p className="text-muted-foreground">{t(row.noticeKey)}</p>}
+                    </td>
+                    <td className="p-2">{t('plugin.visibility.indexStatus.' + indexStatus)}</td>
+                    <td className="p-2">
+                      {canManageVisibility && isPluginVisibility(row.visibility) && <PluginVisibilityControl
+                        namespace={namespace} slug={slug} visibility={row.visibility} name={title} />}
+                      <PluginGovernanceControl namespace={namespace} slug={slug} name={title}
+                        status={rowStatus} canManage={canManage} canManageVersions={canManage} superAdmin={superAdmin} />
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
+      )}
+      {plugins.isFetchNextPageError && <p role="alert">{t('plugin.labels.marketFailed')}</p>}
+      {plugins.hasNextPage && (
+        <Button variant="outline" disabled={plugins.isFetchingNextPage} onClick={() => void plugins.fetchNextPage()}>
+          {t('plugin.pages.more')}
+        </Button>
       )}
     </section>
   )
