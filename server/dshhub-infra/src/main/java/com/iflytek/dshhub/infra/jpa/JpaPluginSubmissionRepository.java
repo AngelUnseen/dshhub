@@ -22,11 +22,6 @@ public interface JpaPluginSubmissionRepository
         extends JpaRepository<PluginSubmission, Long>, PluginSubmissionRepository {
 
     @Override
-    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
-    @Query("select s from PluginSubmission s where s.id = :id")
-    Optional<PluginSubmission> findLockedById(@Param("id") Long id);
-
-    @Override
     @Query("""
             select s from PluginSubmission s
             where s.packageName = :packageName and s.version = :version

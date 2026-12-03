@@ -49,7 +49,6 @@ public interface JpaPluginVersionRepository
     @Query(value = """
             select * from plugin_version
             where next_attempt_at <= :now
-              and (scan_verdict is distinct from 'red' or scan_waived)
               and submission_source in ('zip', 'folder')
               and (status = 'APPROVED'
                    or (status = 'SCAN_PASSED' and next_attempt_at is not null))

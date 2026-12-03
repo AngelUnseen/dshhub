@@ -93,11 +93,6 @@ public class PluginGovernanceService {
                 throw new DomainConflictException("plugin.error.noInstallableVersions");
             }
             PluginVersion latest = listed.getFirst();
-            for (PluginVersion candidate : listed) {
-                if (!candidate.getId().equals(latest.getId()) && candidate.hasUnwaivedRedFinding()) {
-                    requireAllowedReport(plugin, candidate);
-                }
-            }
             PluginScanReport report = requireAllowedReport(plugin, latest);
             plugin.restore(actor.identity().id());
             plugin.pointToLatestVersion(latest.getId(), report.getVerdict());

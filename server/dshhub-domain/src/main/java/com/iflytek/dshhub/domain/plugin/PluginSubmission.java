@@ -322,15 +322,6 @@ public class PluginSubmission {
         clearLease();
     }
 
-    public void requeueAfterWaiver(Instant now) {
-        requireStatus(PluginSubmissionStatus.SCAN_RED);
-        this.status = PluginSubmissionStatus.RECEIVED.name();
-        this.nextAttemptAt = Objects.requireNonNull(now);
-        this.finishedAt = null;
-        this.errorCode = null;
-        this.errorDetail = null;
-    }
-
     public void toPublished(Long pluginId, Long versionId) {
         requireStatus(PluginSubmissionStatus.SCANNING, PluginSubmissionStatus.PUBLISHING, PluginSubmissionStatus.REVIEW_PENDING);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");

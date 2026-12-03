@@ -106,7 +106,7 @@ public class PluginLifecycleController {
                 body.reason(), actor(principal, roles), AuditRequestContext.from(request)));
     }
 
-    static Actor actor(PlatformPrincipal principal, Map<Long, NamespaceRole> roles) {
+    private static Actor actor(PlatformPrincipal principal, Map<Long, NamespaceRole> roles) {
         if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
             throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated");
         }

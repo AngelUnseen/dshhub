@@ -315,13 +315,7 @@ public class PluginSubmissionWorker {
             }
         }
         boolean requiresReview = state.isReviewRequired(submission.getNamespaceId());
-        boolean listed;
-        try {
-            listed = state.markScanPassed(submissionId, staged, reportId, judgement, waived, requiresReview);
-        } catch (PluginSubmissionStateService.ScanWaiverChangedException changed) {
-            state.markScanRed(submissionId, reportId, PluginScanDecision.RED_LINE_CODE, judgement);
-            return;
-        }
+        boolean listed = state.markScanPassed(submissionId, staged, reportId, judgement, waived, requiresReview);
         if (listed) {
             return;
         }

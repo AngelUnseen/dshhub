@@ -69,18 +69,6 @@ POST /scan-plugin-upload          (multipart/form-data)
 镜像体积/启动影响（需写入发布说明）：Node 22 运行时约 +45–55 MB（解压后约 120 MB），镜像总体积预计
 从 ~220 MB 增至 ~280 MB（以构建实测为准）；启动时延不变（Node 只在请求内 spawn）。
 
-### 插件扫描工具升级后的重扫
-
-1. 部署新 scanner 镜像后，用一次扫描响应核对 `toolVersion` 的完整值，包括工具名等前缀（如果有）。
-2. 使用平台超级管理员会话调用 `POST /api/v1/admin/plugins/scan-backfill`，JSON 请求体为
-   `{"targetToolVersion":"dsh-trust-check@0.2.1"}`（示例值）。202 响应的 `queued` 为本次新加入的版本数。
-   如要让后端持续发现尚未按目标版本重扫的已上架版本，可将应用环境变量
-   `DSHHUB_PLUGIN_SCAN_RESCAN_TARGET_TOOL_VERSION` 设为同一值。默认留空。
-3. 同版本的任务依序执行。升级作业失败最多尝试四次，每次写入独立报告，保留原结论。耗尽时日志记录任务目标和最后一份报告 ID，可针对该版本手动重扫。
-4. 在 Prometheus 用 `increase(plugin_scan_drift_red_total[5m]) > 0` 识别 P1 漂移事件。
-   `PLUGIN_AUTO_HIDDEN_SCAN_DRIFT` 审计和 P1 日志带受影响版本、旧/新裁决、命中码及报告入口，
-   命名空间插件列表可筛选漂移命中。告警接收沿用部署环境的监控路由。
-
 ### 启动服务
 
 ```bash

@@ -7,7 +7,6 @@ import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { PluginLabelPanel } from '@/features/plugin/plugin-label-panel'
 import { toPluginLabels, usePluginLabelDetail } from '@/features/plugin/plugin-label-queries'
 import { PluginCopyButton, pluginText } from '@/features/plugin/plugin-page-display'
-import { PluginReportDialog } from '@/features/plugin/plugin-report-dialog'
 import { Button } from '@/shared/ui/button'
 
 export function PluginDetailPage() {
@@ -50,8 +49,6 @@ export function PluginDetailPage() {
             {detail.data.noticeKey && <p className="text-sm text-muted-foreground">{t(detail.data.noticeKey)}</p>}
             <p className="whitespace-pre-wrap break-words">{pluginText(detail.data.description, locale)}</p>
             <PluginHeaderLabels labels={labels} />
-            <PluginReportDialog key={JSON.stringify([user?.userId, namespace, slug])}
-              namespace={namespace} slug={slug} authenticated={Boolean(user)} />
           </header>
           {detail.data.gitCommit && (
             <section className="space-y-1 border-b border-border pb-4 text-sm" data-testid="plugin-git-source">

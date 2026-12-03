@@ -213,16 +213,6 @@ public class PluginSubmissionStateService {
         if (existing.isPresent()) {
             return existing.get().getId();
         }
-        PluginScanReport entity = buildReport(submissionId, attemptNo, report, judgement, tarballSha512, durationMs);
-        PluginScanReport saved = reports.save(entity);
-        submission.attachScanReport(saved.getId(), judgement.verdict());
-        submissions.save(submission);
-        return saved.getId();
-    }
-
-    PluginScanReport buildReport(Long submissionId, int attemptNo, TrustCheckReport report,
-                                 PluginScanDecision.ScanJudgement judgement, String tarballSha512,
-                                 Integer durationMs) {
         ScanReportStatus status = judgement.isError() ? ScanReportStatus.FAILED : ScanReportStatus.SUCCESS;
         String toolVersion = report.toolVersion() == null || report.toolVersion().isBlank()
                 ? "unknown" : report.toolVersion();
@@ -240,7 +230,10 @@ public class PluginSubmissionStateService {
         String reportJson = toJson(reportDocument(report, judgement));
         boolean truncated = reportJson.length() > MAX_REPORT_JSON_CHARS;
         entity.setReport(truncated ? reportJson.substring(0, MAX_REPORT_JSON_CHARS) : reportJson, truncated);
-        return entity;
+        PluginScanReport saved = reports.save(entity);
+        submission.attachScanReport(saved.getId(), judgement.verdict());
+        submissions.save(submission);
+        return saved.getId();
     }
 
     /**
@@ -265,8 +258,7 @@ public class PluginSubmissionStateService {
     }
 
     @Transactional
-    public boolean hasEffectiveWaiver(PluginSubmission submission, String fingerprint) {
-        if (fingerprint == null || fingerprint.isBlank()) {
+    public boolean hasEffectiveWaiver(PluginSubmission submission, String fingerprint) {        if (fingerprint == null || fingerprint.isBlank()) {
             return false;
         }
         return waivers.findByFingerprint(submission.getPackageName(), submission.getVersion(), fingerprint)
@@ -274,21 +266,12 @@ public class PluginSubmissionStateService {
                 .orElse(false);
     }
 
-    public static final class ScanWaiverChangedException extends RuntimeException {}
-
     /** 裁决通过 + 免审：npm/git 直接 {@code LISTED}；上传型来源先进 {@code PUBLISHING}。 */
     @Transactional
     public boolean markScanPassed(Long submissionId, StagedPackage staged, Long reportId,
                                   PluginScanDecision.ScanJudgement judgement, boolean waived,
                                   boolean requiresReview) {
         PluginSubmission submission = requireSubmission(submissionId);
-        if (judgement.isRed()) {
-            waivers.lockCoordinate(submission.getPackageName(), submission.getVersion());
-            String fingerprint = reports.findById(reportId).map(PluginScanReport::getFingerprint).orElse(null);
-            if (!waived || !hasEffectiveWaiver(submission, fingerprint)) {
-                throw new ScanWaiverChangedException();
-            }
-        }
         Plugin plugin = ensurePlugin(submission, staged);
         PluginVersion version = createVersion(plugin, submission, staged, reportId, judgement, waived);
         String audit = "PLUGIN_SCAN_PASSED";
@@ -342,10 +325,7 @@ public class PluginSubmissionStateService {
     public void markPublishedAfterUpload(Long submissionId, StagedPackage staged, Long reportId,
                                          PluginScanDecision.ScanJudgement judgement, boolean waived) {
         PluginSubmission submission = requireSubmission(submissionId);
-        if (judgement.isRed()) {
-            waivers.lockCoordinate(submission.getPackageName(), submission.getVersion());
-        }
-        Plugin plugin = plugins.findLockedById(submission.getPluginId())
+        Plugin plugin = plugins.findById(submission.getPluginId())
                 .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
         PluginVersion version = versions.findById(submission.getPluginVersionId())
                 .orElseThrow(() -> new IllegalStateException("version disappeared during publication"));
@@ -396,10 +376,6 @@ public class PluginSubmissionStateService {
      */
     @Transactional
     public void markQueuedVersionListed(Long versionId, StagedPackage staged) {
-        PluginSubmission submission = submissions.findByPluginVersionId(versionId).orElse(null);
-        if (submission != null) {
-            waivers.lockCoordinate(submission.getPackageName(), submission.getVersion());
-        }
         PluginVersion version = requireVersion(versionId);
         Plugin plugin = plugins.findLockedById(version.getPluginId())
                 .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
@@ -420,6 +396,7 @@ public class PluginSubmissionStateService {
         plugins.save(plugin);
         markIndexDirty();
 
+        PluginSubmission submission = submissions.findByPluginVersionId(versionId).orElse(null);
         Long auditSubjectId = versionId;
         if (submission != null) {
             auditSubjectId = submission.getId();

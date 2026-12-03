@@ -48,7 +48,6 @@ public class PluginVersion {
     @Column(name = "git_url", length = 1000)
     private String gitUrl;
 
-    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "git_commit", length = 40)
     private String gitCommit;
 
@@ -321,14 +320,7 @@ public class PluginVersion {
         this.status = PluginVersionStatus.PUBLISHING;
     }
 
-    public boolean hasUnwaivedRedFinding() {
-        return getScanVerdict() == PluginScanVerdict.RED && !scanWaived;
-    }
-
     public void markListed(long publishTimestamp) {
-        if (hasUnwaivedRedFinding()) {
-            throw new com.iflytek.dshhub.domain.shared.exception.DomainConflictException("plugin.error.scanWaiverUnavailable");
-        }
         requireStatus(PluginVersionStatus.SCAN_PASSED, PluginVersionStatus.APPROVED,
                 PluginVersionStatus.PUBLISHING, PluginVersionStatus.YANKED, PluginVersionStatus.REVIEW_PENDING);
         this.status = PluginVersionStatus.LISTED;
@@ -442,10 +434,6 @@ public class PluginVersion {
      * 标记"该版本的红线裁决已被有效放行"（冗余派生列，真源是 {@code plugin_scan_waiver}）。
      * 只有 red 可能为真——{@code ck_plugin_version_waived} 会拒绝其他组合。
      */
-    public void clearScanWaiver() {
-        scanWaived = false;
-    }
-
     public void markWaivedRed() {
         if (getScanVerdict() != PluginScanVerdict.RED) {
             throw new IllegalStateException("only a red verdict can be waived");

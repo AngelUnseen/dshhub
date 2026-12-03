@@ -2944,22 +2944,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/rescan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["rescan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/plugins/{namespace}/{slug}/versions/{version}/publish": {
         parameters: {
             query?: never;
@@ -2970,22 +2954,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["retryPublish"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/{namespace}/{slug}/report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["submitPluginReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3066,22 +3034,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["submitMultipart_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/scan-reports/{id}/waiver": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["waiver"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3532,22 +3484,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["approve_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/plugins/scan-backfill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["scanBackfill"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6475,38 +6411,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/submissions/{id}/scan-governance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["submissionScanGovernance"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/submissions/scan-governance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ownRedScans"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/plugins/scan-reports/{id}": {
         parameters: {
             query?: never;
@@ -6515,38 +6419,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["scanReport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/scan-governance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["latestRedScans"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listPluginReports"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8726,27 +8598,6 @@ export interface components {
         PluginPublishRetryRequest: {
             action?: string;
         };
-        PluginReportSubmitRequest: {
-            /** @enum {string} */
-            reasonCode: "misleading" | "malicious" | "license" | "spam" | "other";
-            details?: string;
-            version?: string;
-        };
-        ApiResponsePluginReportSubmitResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PluginReportSubmitResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PluginReportSubmitResponse: {
-            /** Format: int64 */
-            id?: number;
-        };
         PluginGovernanceReasonRequest: {
             reason: string;
         };
@@ -8793,26 +8644,6 @@ export interface components {
             status?: string;
             /** Format: int64 */
             pollAfterMs?: number;
-        };
-        WaiverRequest: {
-            waived: boolean;
-            reason: string;
-        };
-        ApiResponseWaiverResult: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["WaiverResult"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        WaiverResult: {
-            waived?: boolean;
-            affectedVersions?: string[];
-            notificationsSent?: boolean;
         };
         ApiResponsePluginGitPreflightResponse: {
             /** Format: int32 */
@@ -9024,24 +8855,6 @@ export interface components {
             /** Format: int64 */
             id?: number;
             status?: string;
-        };
-        BackfillRequest: {
-            targetToolVersion: string;
-        };
-        ApiResponseBackfillAccepted: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["BackfillAccepted"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        BackfillAccepted: {
-            /** Format: int32 */
-            queued?: number;
         };
         OrganizationCreateRequest: {
             slug: string;
@@ -11056,41 +10869,6 @@ export interface components {
             limits?: components["schemas"]["Limits"];
             entries?: components["schemas"]["Entry"][];
         };
-        ApiResponseScanGovernanceSummary: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["ScanGovernanceSummary"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        ScanGovernanceSummary: {
-            /** Format: int64 */
-            submissionId?: number;
-            /** Format: int64 */
-            reportId?: number;
-            packageName?: string;
-            version?: string;
-            verdict?: string;
-            toolVersion?: string;
-            waived?: boolean;
-            waiverReason?: string;
-            waiverRevoked?: boolean;
-        };
-        ApiResponseListScanGovernanceSummary: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["ScanGovernanceSummary"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
         ApiResponsePluginScanReportResponse: {
             /** Format: int32 */
             code?: number;
@@ -11127,38 +10905,6 @@ export interface components {
             /** Format: int32 */
             durationMs?: number;
             errorMessage?: string;
-            /** Format: date-time */
-            createdAt?: string;
-        };
-        ApiResponsePageResponsePluginReportSummaryResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponsePluginReportSummaryResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PageResponsePluginReportSummaryResponse: {
-            items?: components["schemas"]["PluginReportSummaryResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        PluginReportSummaryResponse: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            pluginId?: number;
-            packageName?: string;
-            version?: string;
-            reporter?: string;
-            reasonCode?: string;
             /** Format: date-time */
             createdAt?: string;
         };
@@ -17777,39 +17523,6 @@ export interface operations {
             };
         };
     };
-    rescan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-                version: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Rescan queued */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
-            };
-            /** @description Hourly version rescan limit reached */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
-            };
-        };
-    };
     retryPublish: {
         parameters: {
             query?: never;
@@ -17834,33 +17547,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
-                };
-            };
-        };
-    };
-    submitPluginReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PluginReportSubmitRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePluginReportSubmitResponse"];
                 };
             };
         };
@@ -17998,32 +17684,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginSubmissionAcceptedResponse"];
-                };
-            };
-        };
-    };
-    waiver: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WaiverRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseWaiverResult"];
                 };
             };
         };
@@ -18711,30 +18371,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseProfileReviewMutationResponse"];
-                };
-            };
-        };
-    };
-    scanBackfill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BackfillRequest"];
-            };
-        };
-        responses: {
-            /** @description Accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseBackfillAccepted"];
                 };
             };
         };
@@ -23221,50 +22857,6 @@ export interface operations {
             };
         };
     };
-    submissionScanGovernance: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseScanGovernanceSummary"];
-                };
-            };
-        };
-    };
-    ownRedScans: {
-        parameters: {
-            query?: {
-                beforeReportId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListScanGovernanceSummary"];
-                };
-            };
-        };
-    };
     scanReport: {
         parameters: {
             query?: never;
@@ -23283,53 +22875,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginScanReportResponse"];
-                };
-            };
-        };
-    };
-    latestRedScans: {
-        parameters: {
-            query?: {
-                beforeReportId?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListScanGovernanceSummary"];
-                };
-            };
-        };
-    };
-    listPluginReports: {
-        parameters: {
-            query?: {
-                pluginId?: number;
-                since?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponsePluginReportSummaryResponse"];
                 };
             };
         };

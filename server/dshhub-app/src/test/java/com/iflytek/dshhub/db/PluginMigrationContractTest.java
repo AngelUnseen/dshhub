@@ -113,18 +113,6 @@ class PluginMigrationContractTest {
     }
 
     @Test
-    void pluginReportTableHasNoDispositionFields() throws IOException {
-        String sql = migration();
-        int start = sql.indexOf("CREATE TABLE plugin_report (");
-        assertThat(start).isNotNegative();
-        int end = sql.indexOf(");", start);
-        assertThat(end).isGreaterThan(start);
-        assertThat(sql.substring(start, end))
-                .contains("plugin_id", "reporter_id", "reason_code", "created_at")
-                .doesNotContainPattern("(?im)^\\s*(status|handled_by|handled_at|resolution)\\s");
-    }
-
-    @Test
     void generatedSearchVectorUsesExplicitRegConfig() throws IOException {
         String sql = migration();
         assertThat(sql).contains("setweight(to_tsvector('simple', coalesce(package_name, '')), 'A')");

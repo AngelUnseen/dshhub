@@ -17,15 +17,9 @@ public interface JpaPluginScanWaiverRepository
         extends JpaRepository<PluginScanWaiver, Long>, PluginScanWaiverRepository {
 
     @Override
-    @Query(value = """
-            select 1 from pg_advisory_xact_lock(hashtextextended(
-                concat('plugin-waiver:', :packageName, ':', :version), 0))
-            """, nativeQuery = true)
-    int lockCoordinate(@Param("packageName") String packageName, @Param("version") String version);
-
-    @Override
     @Query("select w from PluginScanWaiver w where w.packageName = :packageName "
-            + "and w.version = :version and w.fingerprint = :fingerprint")
+            + "and w.version = :version and w.fingerprint = :fingerprint "
+            + "and w.revokedBy is null and w.revokedAt is null")
     Optional<PluginScanWaiver> findByFingerprint(@Param("packageName") String packageName,
                                                  @Param("version") String version,
                                                  @Param("fingerprint") String fingerprint);

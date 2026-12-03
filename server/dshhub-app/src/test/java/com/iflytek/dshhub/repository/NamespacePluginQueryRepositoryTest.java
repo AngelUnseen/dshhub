@@ -26,7 +26,6 @@ import com.iflytek.dshhub.service.plugin.PluginIndexService;
 import com.iflytek.dshhub.service.plugin.PluginNamespaceContexts;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.List;
 import java.util.Set;
 import org.hibernate.Session;
 import org.hibernate.cfg.Configuration;
@@ -55,19 +54,6 @@ class NamespacePluginQueryRepositoryTest {
             report(session, drift, 1, PluginScanVerdict.CLEAR, "1");
             report(session, drift, 2, PluginScanVerdict.RED, "2");
             report(session, firstRed, 1, PluginScanVerdict.RED, "2");
-            var indexTag = new LabelDefinition("index", LabelType.RECOMMENDED, true, 2, "owner");
-            session.persist(indexTag);
-            var waived = plugin(session, "waived", PluginVisibility.PUBLIC, indexTag);
-            var unwaived = plugin(session, "unwaived", PluginVisibility.PUBLIC, indexTag);
-            for (var version : List.of(waived, unwaived)) {
-                version.markListed(1000);
-                var red = new PluginScanReport(version.getId(), 1, ScanReportStatus.SUCCESS, PluginScanVerdict.RED, "2", 1);
-                red.setPluginVersionId(version.getId());
-                session.persist(red);
-                version.attachScanReport(red.getId(), PluginScanVerdict.RED);
-                session.get(Plugin.class, version.getPluginId()).pointToLatestVersion(version.getId(), PluginScanVerdict.RED);
-            }
-            waived.markWaivedRed();
             transaction.commit();
 
             var namespaces = mock(NamespaceRepository.class);
@@ -78,11 +64,8 @@ class NamespacePluginQueryRepositoryTest {
             when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
             var index = mock(PluginIndexService.class);
             when(index.state()).thenReturn(new PluginIndexService.IndexStateView(false, 1, Instant.EPOCH, 0));
-            var versions = mock(PluginVersionRepository.class);
-            when(versions.findListedByPluginIdIn(org.mockito.ArgumentMatchers.anyList()))
-                    .thenReturn(List.of(waived, unwaived));
             var query = new NamespacePluginQueryRepository(session, namespaces, new PluginNamespaceContexts(),
-                    versions, index);
+                    mock(PluginVersionRepository.class), index);
 
             var member = PluginVisibilityActor.of("member", Set.of(1L), false);
             var rows = query.load("team", "pick", member);
@@ -95,12 +78,6 @@ class NamespacePluginQueryRepositoryTest {
                 assertThat(row.driftHit()).isEqualTo(row.slug().equals("drift"));
                 assertThat(row.canManageVisibility()).isFalse();
             });
-            assertThat(query.load("team", "index", member))
-                    .extracting(NamespacePluginQueryRepository.NamespacePluginRow::slug,
-                            NamespacePluginQueryRepository.NamespacePluginRow::indexStatus)
-                    .containsExactlyInAnyOrder(
-                            org.assertj.core.groups.Tuple.tuple("waived", NamespacePluginQueryRepository.IndexStatus.listed),
-                            org.assertj.core.groups.Tuple.tuple("unwaived", NamespacePluginQueryRepository.IndexStatus.redLine));
             assertThat(query.load("team", "missing", member)).isEmpty();
             assertThatThrownBy(() -> query.load("team", null, PluginVisibilityActor.of("outsider", Set.of(), false)))
                     .isInstanceOfSatisfying(PluginApiException.class, error -> assertThat(error.statusCode()).isEqualTo(403));

@@ -9,7 +9,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Propagation;
 
 /**
  * Persists and manages governance notifications delivered to end users.
@@ -42,17 +41,6 @@ public class GovernanceNotificationService {
                 bodyJson,
                 createdAt
         ));
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    public boolean notifyUserBestEffort(String userId,
-                                        String category,
-                                        String entityType,
-                                        Long entityId,
-                                        String title,
-                                        String bodyJson) {
-        return userNotificationRepository.saveBestEffort(new UserNotification(userId, category,
-                entityType, entityId, title, bodyJson, Instant.now(clock)));
     }
 
     @Transactional(readOnly = true)

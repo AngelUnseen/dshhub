@@ -74,18 +74,15 @@ public class NamespacePluginQueryRepository {
         if (plugins.isEmpty()) {
             return List.of();
         }
-        List<Long> pluginIds = plugins.stream().map(Plugin::getId).toList();
-        List<PluginVersion> listedVersions = versions.findListedByPluginIdIn(pluginIds);
-        Set<Long> listed = listedVersions.stream().map(PluginVersion::getPluginId).collect(Collectors.toSet());
-        Set<Long> waivedVersionIds = listedVersions.stream().filter(PluginVersion::isScanWaived)
-                .map(PluginVersion::getId).collect(Collectors.toSet());
-        Set<Long> drifted = loadDriftedPluginIds(pluginIds);
+        Set<Long> listed = versions.findListedByPluginIdIn(plugins.stream().map(Plugin::getId).toList())
+                .stream().map(PluginVersion::getPluginId).collect(Collectors.toSet());
+        Set<Long> drifted = loadDriftedPluginIds(plugins.stream().map(Plugin::getId).toList());
         var state = index.state();
         return plugins.stream().map(plugin -> {
             var visibility = PluginVisibilityPolicy.evaluate(plugin, context, actor);
             return new NamespacePluginRow(plugin.getSlug(), plugin.getPackageName(), plugin.getTitleZh(), plugin.getStatus(),
                     plugin.getVisibility(), visibility.statusKey(), visibility.noticeKey(),
-                    indexStatus(plugin, context, visibility, listed, waivedVersionIds.contains(plugin.getLatestVersionId()), state),
+                    indexStatus(plugin, context, visibility, listed, state),
                     plugin.getStatus() == PluginStatus.LISTED && PluginLabelService.canManage(plugin, actor),
                     drifted.contains(plugin.getId()));
         }).toList();
@@ -107,11 +104,11 @@ public class NamespacePluginQueryRepository {
 
     private static IndexStatus indexStatus(Plugin plugin, PluginNamespaceContext context,
                                             VisibilityDecision visibility, Set<Long> listed,
-                                            boolean latestWaived, PluginIndexService.IndexStateView state) {
+                                            PluginIndexService.IndexStateView state) {
         if (!visibility.inIndex()) {
             return context.isPublic() ? IndexStatus.notPublic : IndexStatus.privateNamespace;
         }
-        if (plugin.getLatestScanVerdict() == PluginScanVerdict.RED && !latestWaived) {
+        if (plugin.getLatestScanVerdict() == PluginScanVerdict.RED) {
             return IndexStatus.redLine;
         }
         if (plugin.getStatus() != PluginStatus.LISTED || !listed.contains(plugin.getId())) {
