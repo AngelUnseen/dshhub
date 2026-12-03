@@ -18,10 +18,10 @@ const listing = {
   ],
 }
 
-function setup(canView = true) {
+function setup(submissionId: number | null = 42) {
   const client = new QueryClient()
   return render(<QueryClientProvider client={client}>
-    <PluginFileBrowser submissionId={42} canView={canView} />
+    <PluginFileBrowser submissionId={submissionId} />
   </QueryClientProvider>)
 }
 
@@ -56,11 +56,11 @@ describe('PluginFileBrowser', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
-  it('leaves the file browser visible without fetching when access is denied', () => {
+  it('leaves the file browser visible without fetching when the submission is missing', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
-    setup(false)
-    expect(screen.getByText('plugin.review.files.denied')).toBeTruthy()
+    setup(null)
+    expect(screen.getByText('plugin.review.files.pending')).toBeTruthy()
     expect(fetch).not.toHaveBeenCalled()
   })
 })

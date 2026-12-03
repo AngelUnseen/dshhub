@@ -152,5 +152,5 @@ features/plugin/
 1. **`StagedFileNoticeBar` 常驻在预览区顶部、不随滚动消失、不可关闭**。它承担的是"审核人必须知道自己在看什么"：内容是**本次提交的暂存包字节**（不是线上版本、不是上一次同名包），且**只读不执行**。这句话与 `StagedPackageBadge` 是一对——一个说对象没推上去，一个说内容没被执行。
 2. **只渲染文本节点**：`<pre>{content}</pre>`（React 自动转义），高亮走 `CodeRenderer`（它输出的是高亮 span，不是 HTML 字符串）；**禁止** `dangerouslySetInnerHTML`、`innerHTML`、`<iframe src>` 指向包内文件、`<object>`/`<embed>`、把 `.svg` 当 `<img>`。这条写进 §16 回归断言（S4），用 lint + 单测双保险。
 3. **不预取**：树节点**不自动加载内容**，用户点击才请求（`enabled: false` 的懒查询）。否则一个 2000 文件的包会让审核页在一个请求周期里打出 2000 次内容请求，把限流打满、把对象存储打穿。二进制节点点击只请求元信息（`files/content`），下载必须再点一次（`files/download`），两次都要过审计。
-4. **审批按钮、文件树入口与"你是作者"提示都由服务端下发的字段决定，前端不做角色推断**：审核页从审核队列项/详情项读 `canReview` / `canReviewReasonCode` / `canViewStagedFiles` / `isAuthor`（§7.2），据此**置灰 + 显示原因**，既不隐藏入口、也不自己判断"我是不是空间管理员"或"这是不是我提交的"。四者相互独立：作者本人 `canViewStagedFiles=true`、`canReview=true`（自审允许）、`isAuthor=true`（按钮旁渲染中性提示「你是本次提交的作者」，灰色说明文字、不用警示色、不阻断）；平台管理员 `canViewStagedFiles=false`、`canReview=false`。**前端隐藏 + 后端放开 = 直连可绕**，所以后端断言是唯一权威，字段只负责把结果提前说清。
+4. **审批操作与文件浏览**：待审且 `canReview=true` 时显示审批操作。其他情况沿用审核详情页的只读或审核结果展示。所有能查看插件审核详情的用户都能打开暂存文件页签（§7.6.6）。
 

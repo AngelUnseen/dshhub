@@ -158,9 +158,6 @@ plugin.review.files.limitExceeded         → 该包超出可浏览上限（{lim
 plugin.review.files.mismatch              → 暂存包内容与记录的 sha512 不一致，已阻止浏览并告警
 plugin.review.files.loading / .error      → 加载中 / 无法读取包内文件
 plugin.review.files.pending               → 包还在准备中，稍后刷新
-plugin.review.authorSelfNotice            → 你是本次提交的作者（中性提示，不阻断操作）
-plugin.review.canReview.reason.notSpaceAdmin → 仅该空间的空间管理员可审核
-plugin.review.canReview.reason.notPending   → 该插件版本已不在待审状态
 plugin.review.reject.dialogTitle / .reasonLabel / .reasonRequired
 
 plugin.error.packageNameTaken / .versionExists / .submissionInFlight

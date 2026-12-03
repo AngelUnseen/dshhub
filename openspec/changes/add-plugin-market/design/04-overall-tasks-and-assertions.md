@@ -54,14 +54,14 @@
 | S5 | **路径穿越 400**：`path=../../etc/passwd`、`path=/etc/passwd`、`path=C:\Windows\win.ini`、`path=a\b`、`path=a%00b`、`path=%2e%2e%2fpackage.json`、`path=%252e%252e%252fpackage.json`、`path=Package.json`（大小写不同）→ 全部 **400 `stagedFilePathInvalid`** 或 **404 `stagedFileNotFound`**，**绝不 200** | 参数化测试 8 条（§7.6.1 的三种绕过变体必须都有用例） |
 | S6 | **白名单精确命中**：`path` 必须是清单条目之一；`path=package.json/../package.json`（规范化后等于合法条目但字符串不等）也拒绝 | 单测 + 一条"用符号链接构造的恶意包"物化测试（应整包 422 `archiveUnsafe`，不入清单） |
 | S7 | **超限拒绝而非截断**：文件数 2001 / 整包解压 201 MiB / 单文件 9 MiB / 文本 513 KiB / 压缩比 11:1 的夹具 → 分别 **422 `stagedArchiveLimitExceeded`** 与 **413 `stagedFileTooLarge`**；响应体里**不得**出现部分清单或部分内容 | 五条夹具各一条测试；断言 body 不是 `entries` 数组也不是文本片段 |
-| S8 | **非审核人 403 / 提交不存在 404 / 已清理 410**：普通空间成员 403、非成员 403、未登录 401、`submissionId` 不存在 404、`staged_tarball_key` 置空或对象已删 410 | 权限矩阵参数化测试（5 种身份 × 3 个端点） |
+| S8 | **文件访问与审核详情一致**：有权查看对应审核详情的提交者、所属空间管理员及平台审核管理员可读取清单、内容和下载；无查看权限 403，未登录 401，提交不存在 404，已清理 410 | 三个文件端点分别验证允许、拒绝与保留策略 |
 | S9 | **一致性 409**：把暂存对象替换成另一份字节（sha512 不同）后请求内容 → **409 `stagedPackageMismatch`**，且**不返回字节**、触发告警计数 | 集成测试：mock 对象存储返回被篡改的字节，断言状态码 + 响应体为空 + 指标 `result=mismatch` |
 | S10 | **审计写入**：三个动作各产生一条 `PLUGIN_SUBMISSION_FILES_VIEWED` / `PLUGIN_SUBMISSION_FILE_VIEWED` / `PLUGIN_SUBMISSION_FILE_DOWNLOADED`，含 `submissionId`、（单文件/下载时）`path`、`result`；且**审计 fail 时返回 503 而不是内容** | 审计服务 mock 抛异常 → 断言 503 且响应体不含文件内容 |
 | S11 | **不回退数据源**：暂存包缺失时，断言**没有**任何对 `NpmRegistryPort` / 私服的调用（spy 调用次数为 0），返回 410 | 单测：spy `NpmRegistryPort`，触发 410 路径 |
 | S12 | **缓存键正确**：同一提交连续两次清单请求只遍历 tar 一次（`PluginArchiveReaderPort.readIndex` 调用次数 == 1）；sha512 变化后必须重新遍历（缓存不复用旧清单） | 单测 + 计数器断言（含 single-flight 并发合并：10 并发 → 1 次遍历） |
-| S13 | **i18n 齐平且无废弃键**：`plugin.review.files.*`、`plugin.review.authorSelfNotice`、`plugin.review.canReview.reason.*`（仅 `notSpaceAdmin` / `notPending`）、`plugin.error.staged*`、`plugin.error.fileBrowseDisabled` 四语言齐全；**不得出现"自审被拒"类错误码或 `canReview.reason.selfReview` 键**（该规则已按用户裁决作废，残留即为缺陷） | 既有 i18n 键一致性测试覆盖（§10.5 清单自动比对），并对四语言做"无多余键"双向断言 |
+| S13 | **i18n 齐平且无废弃键**：`plugin.review.files.*`、`plugin.error.staged*`、`plugin.error.fileBrowseDisabled` 四语言齐全；**不得出现"自审被拒"类错误码或 `canReview.reason.selfReview` 键**（该规则已按用户裁决作废，残留即为缺陷） | 既有 i18n 键一致性测试覆盖（§10.5 清单自动比对），并对四语言做"无多余键"双向断言 |
 | S14 | **平台管理员审批 `PLUGIN_VERSION` → 403 `noPermission`**：approve 与 reject 各一条；同一 `taskId` 换空间管理员调用 → 200（证明不是"谁都过不去"） | 权限矩阵参数化测试；断言 403 body 的 `error` 为 `plugin.error.noPermission`，且**版本状态未变**（`REVIEW_PENDING` 仍是 `REVIEW_PENDING`） |
-| S15 | **自审允许且留痕**：构造"提交者本人 == 该空间空间管理员"，approve 自己的提交 → **200**（不是 403），断言审计 `PLUGIN_REVIEW_APPROVED` 的 detailJson 里 `selfReview=true`；再换另一个空间管理员 approve 同一类提交 → 200 且 `selfReview=false`；reject 方向同样各一条（200 + `selfReview=true`） | 集成测试；同时断言响应体不含任何"禁止"类错误码，且 `canReview=true`、`isAuthor=true` 由服务端下发 |
+| S15 | **自审允许且留痕**：构造"提交者本人 == 该空间空间管理员"，approve 自己的提交 → **200**（不是 403），断言审计 `PLUGIN_REVIEW_APPROVED` 的 detailJson 里 `selfReview=true`；再换另一个空间管理员 approve 同一类提交 → 200 且 `selfReview=false`；reject 方向同样各一条（200 + `selfReview=true`） | 集成测试；同时断言响应体不含任何"禁止"类错误码，且待审详情的 `canReview=true` 由服务端下发 |
 | S16 | **技能侧回归：平台管理员 approve `SKILL_METADATA` → 仍按既有行为成功**（与 S14 成对，证明权限分流没误伤技能审核） | 一条既有技能审批用例保持全绿；断言 `ReviewService` 对 `SKILL_METADATA` 的断言路径未进入插件分支（用 spy 或分支覆盖），且 200 响应结构与改造前一致 |
 
 ### 其余硬规则的回归断言（S17–S22，与对应功能同批落地）

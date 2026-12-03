@@ -269,7 +269,7 @@ describe('ReviewDetailPage', () => {
   it('shows frozen plugin evidence and uses the server decision permission', () => {
     const data = {
       id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
-      version: '1.2.0', status: 'PENDING', canReview: true, isAuthor: true, canViewStagedFiles: true,
+      version: '1.2.0', status: 'PENDING', canReview: true,
       submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
       pluginVersion: {
         submissionId: 42, report: '{"evidence":[]}',
@@ -292,10 +292,17 @@ describe('ReviewDetailPage', () => {
     expect(screen.queryByRole('tab', { name: 'review.tabSourceSecurity' })).toBeNull()
     expect(useReviewSkillDetailMock.mock.calls.every(([, enabled]) => enabled === false)).toBe(true)
     expect((screen.getByRole('button', { name: 'plugin.review.approve' }) as HTMLButtonElement).disabled).toBe(false)
+    useQueryMock.mockClear()
     useReviewDetailMock.mockReturnValue({ data: { ...data, canReview: false }, isLoading: false })
     rerender(<ReviewDetailPage />)
-    expect(screen.getByText('plugin.review.authorSelfNotice')).toBeTruthy()
-    expect((screen.getByRole('button', { name: 'plugin.review.approve' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('reviewWorkbench.viewOnly')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'plugin.review.approve' })).toBeNull()
+    expect(useQueryMock).toHaveBeenCalledWith(expect.objectContaining({
+      queryKey: ['plugin-review-files', 42], enabled: true,
+    }))
+    useReviewDetailMock.mockReturnValue({ data: { ...data, status: 'APPROVED' }, isLoading: false })
+    rerender(<ReviewDetailPage />)
+    expect(screen.queryByRole('button', { name: 'plugin.review.approve' })).toBeNull()
   })
 
   it('clears comment, reject form and confirmation when the route switches to another review', () => {

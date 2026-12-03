@@ -8184,9 +8184,6 @@ export interface components {
             autoPublicationGrantId?: string;
             scanVerdict?: string;
             pluginVersion?: components["schemas"]["PluginVersionReview"];
-            isAuthor?: boolean;
-            canReviewReasonCode?: string;
-            canViewStagedFiles?: boolean;
         };
         BatchReviewRequest: {
             ids: number[];

@@ -3978,13 +3978,6 @@
     },
     "review": {
       "reportTruncated": "扫描报告已截断",
-      "authorSelfNotice": "你是本次提交的作者",
-      "canReview": {
-        "reason": {
-          "notSpaceAdmin": "只有该空间的管理员可以审核此版本。",
-          "notPending": "该插件版本已不在待审状态"
-        }
-      },
       "notListed": "该版本尚未上架，通过后才会进入插件市场与索引",
       "awaitingPublish": "已通过审核，等待发布",
       "awaitingPublishReason": "上次失败：{{reason}}",
@@ -4019,8 +4012,7 @@
         "pending": "包还在准备中，请稍后刷新",
         "chooseFile": "选择一个文件查看",
         "retry": "重试",
-        "folderSummary": "{{count}} 个文件 · {{size}}",
-        "denied": "你没有权限浏览此包的文件。"
+        "folderSummary": "{{count}} 个文件 · {{size}}"
       }
     },
     "versionStatus": {

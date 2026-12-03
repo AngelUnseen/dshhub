@@ -612,9 +612,6 @@ export interface SkillDeleteResult {
 }
 
 export interface ReviewTask {
-  isAuthor?: boolean
-  canViewStagedFiles?: boolean
-  canReviewReasonCode?: string | null
   pluginVersion?: (Pick<components['schemas']['PluginVersionReview'], 'submissionId' | 'report' | 'reportTruncated'> & {
     packageName: string
     version: string

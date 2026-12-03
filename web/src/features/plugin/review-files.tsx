@@ -46,13 +46,13 @@ function errorKey(error: unknown) {
   return error.errorCode ? resolvePluginError(error.errorCode).i18nKey : 'plugin.review.files.error'
 }
 
-export function PluginFileBrowser({ submissionId, canView }: { submissionId?: number | null; canView: boolean }) {
+export function PluginFileBrowser({ submissionId }: { submissionId?: number | null }) {
   const { t } = useTranslation()
   const [selectedPath, setSelectedPath] = useState<string>()
   const url = buildApiUrl(`${WEB_API_PREFIX}/plugins/submissions/${submissionId}/files`)
   const listing = useQuery({
     queryKey: ['plugin-review-files', submissionId],
-    enabled: canView && submissionId != null,
+    enabled: submissionId != null,
     queryFn: async ({ signal }) => (await readStaged(url, signal)).json() as Promise<StagedListing>,
     retry: false,
     gcTime: 0,
@@ -69,7 +69,7 @@ export function PluginFileBrowser({ submissionId, canView }: { submissionId?: nu
   const canPreview = selected != null && !selected.binary && !tooLarge && canPreviewFile(selected.path, selected.size).canPreview
   const content = useQuery({
     queryKey: ['plugin-review-file-content', submissionId, listing.data?.sha512, selected?.path],
-    enabled: canView && !listing.isError && (canPreview || selected?.binary === true),
+    enabled: !listing.isError && (canPreview || selected?.binary === true),
     queryFn: async ({ signal }) => {
       const response = await readStaged(`${url}/content?${query}`, signal)
       const mediaType = response.headers.get('content-type')?.split(';')[0].trim()
@@ -90,8 +90,7 @@ export function PluginFileBrowser({ submissionId, canView }: { submissionId?: nu
       <h2 className="text-base font-semibold">{t('plugin.review.files.title')}</h2>
       <p role="note" className="text-sm text-muted-foreground">{t('plugin.review.files.notice')}</p>
     </div>
-    {!canView ? <p className="text-sm text-muted-foreground">{t('plugin.review.files.denied')}</p>
-      : submissionId == null ? <p className="text-sm">{t('plugin.review.files.pending')}</p>
+    {submissionId == null ? <p className="text-sm">{t('plugin.review.files.pending')}</p>
       : listing.isError ? <div className="space-y-2">
         <p role="alert" className="text-sm">{t(errorKey(listing.error))}</p>
         <Button variant="outline" size="sm" onClick={() => void listing.refetch()}>{t('plugin.review.files.retry')}</Button>

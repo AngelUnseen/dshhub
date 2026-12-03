@@ -26,7 +26,9 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
+import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.observability.RequestIdAccessor;
+import com.scb.dshhub.service.ReviewPortalAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.ByteArrayInputStream;
@@ -76,6 +78,8 @@ class PluginStagedFileServiceSecurityTest {
             new PluginStagedFileService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
 
     private final PluginSubmitRepository submissions = mock(PluginSubmitRepository.class);
+    private final ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
+    private final ReviewPortalAppService reviewPortal = mock(ReviewPortalAppService.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
     private final PluginSubmit submission = mock(PluginSubmit.class);
     private final PluginVersion version = mock(PluginVersion.class);
@@ -91,7 +95,7 @@ class PluginStagedFileServiceSecurityTest {
     void setUp() {
         var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
                 Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
-        service = new PluginStagedFileService(submissions, versions, storage, archive,
+        service = new PluginStagedFileService(submissions, versions, reviewTasks, reviewPortal, storage, archive,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
                 requestIds, meters, CLOCK);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));

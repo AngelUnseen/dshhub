@@ -196,13 +196,8 @@ paths:
         **审核用包内文件清单**（只返回清单，不返回任何文件内容）。数据源只有一处：
         `plugin_submission.staged_tarball_key` 指向的暂存 tarball——审核发生在代发之前，私服里没有这个包，
         **任何情况下不得回退**去私服或上游 npm 拉同名同版本（否则就成了"审 A 看 B"）。
-        可见范围：**该空间的空间管理员（空间 `ADMIN`）+ 提交者本人**（看自己的提交），
-        **平台管理员（`SKILL_ADMIN` / `SUPER_ADMIN`）不在其列**——`PRD §9` 矩阵「审核插件版本（团队空间）」
-        一行是访客—/空间成员—/空间管理员✓/**平台管理员—**，他们查看扫描结论走矩阵「查看完整扫描报告与证据」
-        那一行，与包内文件浏览是两件事（v2.14 `PRD §6.5` 第 6 条按矩阵收紧）。
-        **其他空间成员（非 ADMIN）、他空间成员、平台管理员与非成员一律 403** `plugin.error.noPermission`
-        （与私有空间对非成员的口径一致，不泄漏存在性）。注意与 `GET /submissions/{id}` 的区别：那个接口空间成员可看
-        "状态"，本组接口空间成员**不能**看"内容"——包内容是审核材料，不是空间公共资产（§7.6.6）。
+        已关联审核任务的暂存包沿用对应审核详情的查看权限，包括有权查看详情的平台管理员。
+        未关联审核任务的暂存包仍由提交者或所属空间管理员访问（§7.6.6）。
         提交不存在返回 **404**。
         返回 `entries[]` + 包级 `sha512` + 服务端**实际生效的上限**（`limits`），
         前端据此决定"可预览 / 只能下载 / 已清理"，不得自己硬编码上限。
@@ -214,7 +209,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/StagedFileListing' }
-        '403': { $ref: '#/components/responses/PluginError', description: '既非该空间空间管理员也非提交者本人（平台管理员 SKILL_ADMIN / SUPER_ADMIN 亦在此列，§7.6.6）' }
+        '403': { $ref: '#/components/responses/PluginError', description: '当前用户无权查看该提交的暂存文件（§7.6.6）' }
         '404': { $ref: '#/components/responses/PluginError', description: 'plugin.error.stagedSubmissionNotFound' }
         '410': { $ref: '#/components/responses/PluginError', description: 'plugin.error.stagedPackagePurged——包内容已按保留策略清理（§6.4）' }
         '422': { $ref: '#/components/responses/PluginError', description: 'plugin.error.stagedArchiveLimitExceeded——文件数/总解压量/压缩比/预算超限' }
@@ -534,9 +529,7 @@ paths:
         （审核页不需要知道平台内部何时推送，§7.2 五条硬规则 1）。
         **权限按 subjectType 分流，两套语义不许合并**：
         ① `PLUGIN_VERSION` → **只允许该空间的空间管理员**（`PluginPermissionChecker.assertSpaceAdmin(namespaceId)`）；
-        平台管理员（`SKILL_ADMIN` / `SUPER_ADMIN`）**403 `plugin.error.noPermission`**——`PRD §9` 矩阵
-        「审核插件版本（团队空间）」该行对平台管理员是 `—`，且平台管理员按同一矩阵**没有包内文件读取权**（§7.6.6），
-        若允许其审批就是**无依据盲批**；平台管理员的正当入口是黑名单 / 释放包名，不是审核通过。
+        仅拥有平台角色的管理员在审批端点返回 **403 `plugin.error.noPermission`**。详情和暂存包仍按查看权限开放（§7.6.6）。
         ② `SKILL_METADATA` 等**既有 subjectType → 保持既有行为完全不变**（既有技能审核允许平台管理员，
         本轮不得收紧）：实现必须**先判 `subjectType` 再断言**，禁止把插件分支的权限收紧扩散到技能侧。
         ③ **允许自审（用户裁决），但必须留痕**：`submitted_by == actor` **不拦截**，正常通过；审计
@@ -583,25 +576,16 @@ paths:
 
 1. **通过 = 落库即生效；是否需要代发由来源决定**。`approve` 接口内不调用私服（`publish` 是外部网络调用，可能几十秒）。**zip/folder**：版本 `REVIEW_PENDING → APPROVED`、review_task 结案、写审计，代发交给 worker，作者侧显示"已通过审核，等待发布"；**npm/git**：版本 `REVIEW_PENDING → LISTED` **直接上架**（同一事务写 `publish_timestamp` + `markDirty`），作者侧看到的就是「已上架」，**没有"等待发布"这一态**。响应体**只有** `status`。
 2. **拒绝 = 终态，无任何撤销动作**。制品从未推送，`REJECTED` 就是结束；审核人不需要为"撤销已发布"再等一个异步结果（v2.2 的 `revokeState` 字段与整条撤包链路已删除）。
-3. **审核决定权与包内文件读取权必须同源（本次新增）**。`PLUGIN_VERSION` 的 approve/reject 与 §7.2 的三个文件浏览端点用**同一条判定**：该空间空间管理员；平台管理员两处都 403。原因不是权限美学，而是**后果**：若允许"看不到包却能批"，审批就退化成盲签，审计里也查不出他到底看没看（§14.1 A18）。注意这条只约束"**谁能进审核**"，不约束"作者能不能批自己的包"——后者见第 4 条。
-4. **允许自审，但必须留痕（本次新增，用户裁决）**：`submitted_by == actor` 时 approve **与** reject 都**不拦截**，正常执行；审计 `PLUGIN_REVIEW_APPROVED` / `PLUGIN_VERSION_REJECTED` 各带一个必填字段 `selfReview: true|false`（`actor == submitted_by` 时为 `true`）。为什么允许：单人空间、或空间只有一个管理员时，拦掉自审等于审核永远做不了，功能直接失效；为什么必须留痕：不加字段就无法区分"这条结论是别人审的"还是"提交人自己批的"，出事后复盘没有依据。审核页在裁决按钮旁显示一行**中性**提示「你是本次提交的作者」（灰色说明文字，不用警示色、不阻断操作），让审核人知道自己正在批自己的包——告知不等于禁止。
-5. **自审与权限是两个正交的轴**：能进审核（第 3 条）≠ 不能审自己（第 4 条允许）≠ 能看包（§7.6.6）。三者组合出的四种身份（他空间管理员、本空间管理员、作者兼管理员、平台管理员）在 §7.6.6 表里逐行写清了结果。
+3. **暂存文件沿用审核详情的访问权限**。待审插件的审批决定仍由该空间的空间管理员执行。
+4. **允许自审，但必须留痕（本次新增，用户裁决）**：`submitted_by == actor` 时 approve **与** reject 都**不拦截**，正常执行；审计 `PLUGIN_REVIEW_APPROVED` / `PLUGIN_VERSION_REJECTED` 各带一个必填字段 `selfReview: true|false`（`actor == submitted_by` 时为 `true`）。为什么允许：单人空间、或空间只有一个管理员时，拦掉自审等于审核永远做不了，功能直接失效；为什么必须留痕：不加字段就无法区分"这条结论是别人审的"还是"提交人自己批的"，出事后复盘没有依据。
+5. **审批与查看使用各自的规则**。审批依据空间角色及审核任务状态，自审按第 4 条记录审计。查看审核详情及其暂存包依据 §7.6.6。
 6. **审核面只谈"上架 / 未上架"，不谈平台内部动作（本次新增，`PRD §6.5` v2.15）**：审核页（含审核队列项、审核详情、approve/reject 响应、拒绝弹窗文案）**不得出现**"代发""内部源""私服""推送"等平台内部动作或内部分发通道的说法，也**不得下发任何发布状态字段**（`publishState` / `published` / `publishAttempt` / `publishError` / `nextAttemptAt`）。理由不是保密，而是**口径必须唯一**：审核人要回答的问题只有一个——"这个版本能不能进插件市场"；一旦页面告诉他"已推送到某处"，他就会开始按"制品是否到位"做判断，而不是按"包内容是否可信"做判断，审核依据被悄悄换掉了。固定文案「该版本尚未上架，通过后才会进入插件市场与索引」常驻，四语言齐平（§16 S20 有静态门禁）。
 
-**审核队列项新增三个只读字段**（前端按钮与提示的唯一依据，服务端计算，实现不得让前端推断角色）：`GET /api/v1/reviews?subjectType=PLUGIN_VERSION` 的每一项与详情项返回
-
-| 字段 | 类型 | 含义 |
-|---|---|---|
-| `canReview` | `boolean` | 当前用户能否对该项 approve/reject。**只由"是否该空间空间管理员"与"是否仍在待审态"决定，不因"是作者"而为 false**。`false` 时前端置灰按钮并显示 `canReviewReasonCode` 对应文案，**不得隐藏入口**（与 §10.1 能力开关同一原则：隐藏会让人以为功能不存在） |
-| `canReviewReasonCode` | `string \| null` | `notSpaceAdmin`（非该空间空间管理员，含平台管理员）/ `notPending`（已不在待审态）；`canReview=true` 时为 `null`。前端不认识的值降级为通用文案、不报错 |
-| `canViewStagedFiles` | `boolean` | 当前用户能否浏览该项的暂存包文件。与 `canReview` 独立：作者本人两者皆 `true`（能看、也能批自己的包，批时页面有中性提示）；平台管理员两者皆 `false` |
-| `isAuthor` | `boolean` | 当前用户是否就是本次提交的作者（`actor == submitted_by`）。**唯一用途是渲染那行中性提示「你是本次提交的作者」**，不参与任何拦截；与审计字段 `selfReview` 同一取值来源，避免前端和后端各算一次 |
-
-服务端**必须**用同一个 `assertSpaceAdmin` + 同一份 `actor == submitted_by` 判定来计算这些字段与接口的实际校验，不允许"接口一套、字段一套"：字段只是把接口的判定结果提前告诉前端，**不是第二套规则**。
+审核队列项与详情项沿用 `canReview` 和 `status`。前端在待审且 `canReview=true` 时显示审批操作。
 
 **通过后发布失败的恢复路径**（链路反转后唯一的新故障面，**只在 zip/folder 上存在**）：版本停在 `APPROVED`、审核结论不回滚、`POST .../publish {action: RETRY}` 由作者或管理员重试；连续失败超阈值（`publish_attempt >= 5` 或同一 `name` 24h 内失败 ≥3 次）触发 P1 告警。完整语义见 §4.6 附表。
 
-审核页字段（前端必须取到，见 §10.2）：暂存包 `sha512` + 扫描指纹 + 报告时间/工具版本 + 版本与包名 + **固定文案「该版本尚未上架，通过后才会进入插件市场与索引」** + 四个只读能力字段（`canReview` / `canReviewReasonCode` / `canViewStagedFiles` / `isAuthor`）。**不得出现任何发布/代发状态字段**（硬规则 6）。
+审核页字段（前端必须取到，见 §10.2）：暂存包 `sha512` + 扫描指纹 + 报告时间/工具版本 + 版本与包名 + **固定文案「该版本尚未上架，通过后才会进入插件市场与索引」** + `canReview` 和 `status`。**不得出现任何发布/代发状态字段**（硬规则 6）。
 
 **提交入口可用性（能力开关，不吃分期常量）**——`PRD §6.1` 把这条写成了通用规则，因此服务端必须能表达"某空间此刻是否开放提交"，而不是让前端记住"P0 团队空间不能提交"：
 

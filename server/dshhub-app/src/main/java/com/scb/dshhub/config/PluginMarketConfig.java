@@ -404,6 +404,8 @@ public class PluginMarketConfig {
     public com.scb.dshhub.service.plugin.PluginStagedFileService pluginStagedFileService(
             com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions,
             com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
+            com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks,
+            com.scb.dshhub.service.ReviewPortalAppService reviewPortal,
             ObjectStorageService objectStorage,
             PluginArchiveReaderPort pluginArchiveReader,
             PluginStagedFileIndexCache pluginStagedFileIndexCache,
@@ -414,7 +416,7 @@ public class PluginMarketConfig {
             RequestIdAccessor requestIdAccessor,
             MeterRegistry meterRegistry,
             Clock clock) {
-        return new com.scb.dshhub.service.plugin.PluginStagedFileService(submissions, versions,
+        return new com.scb.dshhub.service.plugin.PluginStagedFileService(submissions, versions, reviewTasks, reviewPortal,
                 objectStorage, pluginArchiveReader, pluginStagedFileIndexCache,
                 pluginStagedFileProperties, pluginArchiveLimits, auditLogService, objectMapper,
                 requestIdAccessor, meterRegistry, clock);

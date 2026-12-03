@@ -3980,13 +3980,6 @@
     },
     "review": {
       "reportTruncated": "The scan report was truncated",
-      "authorSelfNotice": "You are the author of this submission.",
-      "canReview": {
-        "reason": {
-          "notSpaceAdmin": "Only administrators of this namespace can review this version.",
-          "notPending": "This plugin version is no longer pending review."
-        }
-      },
       "notListed": "This version is not listed yet. It can enter the plugin marketplace and index only after approval.",
       "awaitingPublish": "Approved — waiting to be published",
       "awaitingPublishReason": "Last failure: {{reason}}",
@@ -4021,8 +4014,7 @@
         "pending": "The package is being prepared. Refresh later.",
         "chooseFile": "Select a file to view it.",
         "retry": "Retry",
-        "folderSummary": "{{count}} files · {{size}}",
-        "denied": "You do not have permission to browse this package."
+        "folderSummary": "{{count}} files · {{size}}"
       }
     },
     "versionStatus": {

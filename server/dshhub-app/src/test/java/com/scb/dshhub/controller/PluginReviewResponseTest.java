@@ -47,7 +47,7 @@ class PluginReviewResponseTest {
             }
             case DETAIL -> {
                 when(workflow.getReviewDetail(91L, "author", Map.of()))
-                        .thenReturn(task.withPluginVersion(review, true));
+                        .thenReturn(task.withPluginVersion(review));
                 yield controller.getReviewDetail(91L, "author", Map.of());
             }
             case APPROVE -> {
@@ -64,6 +64,9 @@ class PluginReviewResponseTest {
 
         var data = mapper.valueToTree(response).path("data");
         assertThat(data.isObject()).isTrue();
+        for (String field : List.of("isAuthor", "canReviewReasonCode", "canViewStagedFiles")) {
+            assertThat(data.findValue(field)).as("%s exposes %s", surface, field).isNull();
+        }
         if (surface == Surface.APPROVE || surface == Surface.REJECT) {
             assertThat(data.size()).isEqualTo(1);
             assertThat(data.path("status").asText()).isEqualTo(task.status());

@@ -41,7 +41,7 @@
 | 审核通过后代发失败（不可重试） | 202→版本停 `APPROVED` | `plugin.error.registryPublishFailed` | 异步（`PUBLISH_FAILED`，提交侧） |
 | 代发重试的前置状态不符 | 409 | `plugin.error.publishNotRetryable` | 同步（`.../publish {RETRY}`） |
 | 审核决定时版本已不在待审态 | 409 | `plugin.error.versionNotReviewable` | 同步 |
-| 审核决定：非该空间空间管理员（含平台管理员 `SKILL_ADMIN` / `SUPER_ADMIN`，`PLUGIN_VERSION`） | 403 | `plugin.error.noPermission` | 同步（与包内文件浏览同一行依据，§7.6.6）。**自审不在此列**：作者是空间管理员时正常通过，审计记 `selfReview: true`（§4.6 硬规则 4） |
+| 审核决定：非该空间空间管理员（含平台管理员 `SKILL_ADMIN` / `SUPER_ADMIN`，`PLUGIN_VERSION`） | 403 | `plugin.error.noPermission` | 同步。**自审不在此列**：作者是空间管理员时正常通过，审计记 `selfReview: true`（§4.6 硬规则 4） |
 | 预览接口：提交不存在 | 404 | `plugin.error.stagedSubmissionNotFound` | 同步（包内文件浏览） |
 | 预览接口：`path` 不合法（`..` 段 / 绝对路径 / 盘符 / NUL / 反斜杠 / 编码绕过） | 400 | `plugin.error.stagedFilePathInvalid` | 同步（包内文件浏览） |
 | 预览接口：路径不在本次提交的包内（清单白名单未命中） | 404 | `plugin.error.stagedFileNotFound` | 同步（包内文件浏览） |

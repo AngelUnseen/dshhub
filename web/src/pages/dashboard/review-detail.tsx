@@ -165,7 +165,7 @@ function ReviewDetailScreen({
   const isComparisonUnverified = hasBaseline && (comparisonQuery.isLoading || Boolean(comparisonQuery.error))
   const isApprovalBlocked = isDocumentationUnverified || isComparisonUnverified || isApprovalBlockedByScanning || isApprovalBlockedByAvatar || isAvatarOverrideReasonRequired
     || (isSuiteReview && !reviewSuiteDetail)
-    || (isPluginReview && (!review?.pluginVersion || (review.canViewStagedFiles === true && review.pluginVersion.submissionId == null)))
+    || (isPluginReview && review?.pluginVersion?.submissionId == null)
     || (isSkillReview && (isLoadingReviewSkillDetail || !!reviewSkillDetailError || !reviewSkillDetail))
 
   const handleApprove = async () => {
@@ -328,7 +328,7 @@ function ReviewDetailScreen({
             : <Card className="p-4 text-sm text-muted-foreground">{t('review.scanUnavailable')}</Card>}
         </TabsContent>}
         {isPluginReview && <TabsContent value="plugin-files" className="motion-reduce:animate-none">
-          <PluginFileBrowser key={review.pluginVersion?.submissionId} submissionId={review.pluginVersion?.submissionId} canView={review.canViewStagedFiles === true} />
+          <PluginFileBrowser key={review.pluginVersion?.submissionId} submissionId={review.pluginVersion?.submissionId} />
         </TabsContent>}
         <TabsContent value="history" className="space-y-4 motion-reduce:animate-none">
           <section className="space-y-3">
@@ -362,14 +362,6 @@ function ReviewDetailScreen({
       </div>
 
       <div className="sticky bottom-0 z-20 -mx-3 mt-auto border-t border-border bg-background px-3 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-5px_16px_-12px_rgb(0_0_0/0.28)] sm:-mx-4 sm:px-4">
-        {isPluginReview && review.isAuthor && <p className="mb-2 text-xs text-muted-foreground">{t('plugin.review.authorSelfNotice')}</p>}
-        {isPluginReview && review.status === 'PENDING' && review.canReview !== true && (
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Button size="sm" variant="outline" disabled>{t('review.reject')}</Button>
-            <Button size="sm" disabled>{t('plugin.review.approve')}</Button>
-            <p>{t(review.canReviewReasonCode === 'notSpaceAdmin' ? 'plugin.review.canReview.reason.notSpaceAdmin' : 'reviewWorkbench.viewOnly')}</p>
-          </div>
-        )}
         {review.status === 'PENDING' && review.canReview === true ? (
           <div className="flex flex-col gap-2 lg:flex-row lg:items-end">
             <div className="min-w-0 flex-1 space-y-1">
@@ -449,7 +441,7 @@ function ReviewDetailScreen({
               </div>
             )}
           </div>
-        ) : (!isPluginReview || review.status !== 'PENDING') && <div className="flex flex-wrap items-center gap-2 text-xs">
+        ) : <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="font-semibold">{t('review.reviewResult')}:</span>
           <span>{review.status === 'PENDING' ? t('reviewWorkbench.viewOnly') : t(review.status === 'APPROVED' ? 'review.statusApproved' : review.status === 'REJECTED' ? 'review.statusRejected' : 'review.statusSuperseded')}</span>
           {review.reviewComment && <span className="min-w-0 break-words text-muted-foreground">{review.reviewComment}</span>}

@@ -16,8 +16,11 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
+import com.scb.dshhub.domain.review.ReviewSubjectType;
+import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
+import com.scb.dshhub.service.ReviewPortalAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
@@ -73,6 +76,8 @@ public class PluginStagedFileService {
 
     private final PluginSubmitRepository submissions;
     private final PluginVersionRepository versions;
+    private final ReviewTaskRepository reviewTasks;
+    private final ReviewPortalAppService reviewPortal;
     private final ObjectStorageService storage;
     private final PluginArchiveReaderPort archive;
     private final PluginStagedFileIndexCache cache;
@@ -87,6 +92,8 @@ public class PluginStagedFileService {
 
     public PluginStagedFileService(PluginSubmitRepository submissions,
                                    PluginVersionRepository versions,
+                                   ReviewTaskRepository reviewTasks,
+                                   ReviewPortalAppService reviewPortal,
                                    ObjectStorageService storage,
                                    PluginArchiveReaderPort archive,
                                    PluginStagedFileIndexCache cache,
@@ -99,6 +106,8 @@ public class PluginStagedFileService {
                                    Clock clock) {
         this.submissions = submissions;
         this.versions = versions;
+        this.reviewTasks = reviewTasks;
+        this.reviewPortal = reviewPortal;
         this.storage = storage;
         this.archive = archive;
         this.cache = cache;
@@ -271,10 +280,6 @@ public class PluginStagedFileService {
         return submission;
     }
 
-    /**
-     * §7.6.6：唯一判定依据是 PRD §9 矩阵——该空间空间管理员（OWNER/ADMIN 同列）+ 提交者本人；
-     * 平台管理员不在其列，普通成员/非成员一律 403。
-     */
     private void requireAuthorized(PluginSubmit submission, Actor actor, Operation operation) {
         if (actor == null || actor.userId() == null || actor.userId().isBlank()) {
             auditQuietly(operation, actor, submission.getId(),
@@ -282,15 +287,33 @@ public class PluginStagedFileService {
             meter("denied");
             throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated");
         }
-        NamespaceRole role = actor.namespaceRoles().get(submission.getNamespaceId());
-        boolean namespaceAdmin = role == NamespaceRole.ADMIN || role == NamespaceRole.OWNER;
-        boolean submitter = actor.userId().equals(submission.getSubmittedBy());
-        if (!namespaceAdmin && !submitter) {
+        if (!canViewSubmission(submission, actor)) {
             auditQuietly(operation, actor, submission.getId(),
                     detail(submission.getId(), clock.millis()).putAll(Map.of("result", "denied")));
             meter("denied");
             throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
         }
+    }
+
+    private boolean canViewSubmission(PluginSubmit submission, Actor actor) {
+        // A converged submission can point to a version reviewed for another submission.
+        if (submission.getPluginId() != null && submission.getPluginVersionId() != null
+                && submission.getScanReportId() != null
+                && versions.findById(submission.getPluginVersionId())
+                        .map(PluginVersion::getScanReportId).filter(submission.getScanReportId()::equals).isPresent()) {
+            var review = reviewTasks.findBySubjectTypeAndSubjectIdAndSubjectVersionOrderBySubmittedAtDescIdDesc(
+                            ReviewSubjectType.PLUGIN_VERSION, submission.getPluginId(), submission.getVersion()).stream()
+                    .filter(task -> submission.getPluginVersionId().equals(task.getSubjectVersionId()))
+                    .filter(task -> submission.getNamespaceId().equals(task.getNamespaceId()))
+                    .filter(task -> submission.getSubmittedBy().equals(task.getSubmittedBy()))
+                    .findFirst();
+            if (review.isPresent()) {
+                return reviewPortal.canViewReview(review.get(), actor.userId(), actor.namespaceRoles());
+            }
+        }
+        NamespaceRole role = actor.namespaceRoles().get(submission.getNamespaceId());
+        return role == NamespaceRole.ADMIN || role == NamespaceRole.OWNER
+                || actor.userId().equals(submission.getSubmittedBy());
     }
 
     /**

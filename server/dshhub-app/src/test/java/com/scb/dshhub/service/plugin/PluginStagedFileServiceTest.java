@@ -27,7 +27,11 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
+import com.scb.dshhub.domain.review.ReviewSubjectType;
+import com.scb.dshhub.domain.review.ReviewTask;
+import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.observability.RequestIdAccessor;
+import com.scb.dshhub.service.ReviewPortalAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.ByteArrayInputStream;
@@ -65,6 +69,8 @@ class PluginStagedFileServiceTest {
             new PluginStagedFileService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
 
     private final PluginSubmitRepository submissions = mock(PluginSubmitRepository.class);
+    private final ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
+    private final ReviewPortalAppService reviewPortal = mock(ReviewPortalAppService.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
     private final PluginSubmit submission = mock(PluginSubmit.class);
     private final PluginVersion version = mock(PluginVersion.class);
@@ -80,7 +86,7 @@ class PluginStagedFileServiceTest {
     void setUp() {
         var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
                 Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
-        service = new PluginStagedFileService(submissions, versions, storage, archive,
+        service = new PluginStagedFileService(submissions, versions, reviewTasks, reviewPortal, storage, archive,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
                 requestIds, meters, CLOCK);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
@@ -117,6 +123,31 @@ class PluginStagedFileServiceTest {
         when(storage.exists(KEY)).thenReturn(false);
         assertStatus(410, () -> call(operation, ADMIN));
         verifyNoInteractions(archive);
+    }
+
+    @ParameterizedTest
+    @EnumSource(Operation.class)
+    void stagedFilesFollowReviewDetailAccessForEveryOperation(Operation operation) {
+        var reviewer = new PluginStagedFileService.Actor("platform-admin", Map.of(), null);
+        var task = ReviewTask.forPluginVersion(VERSION_ID, 14L, NAMESPACE_ID, "1.0.0", "author");
+        when(submission.getPluginId()).thenReturn(14L);
+        when(submission.getVersion()).thenReturn("1.0.0");
+        when(submission.getScanReportId()).thenReturn(15L);
+        when(version.getScanReportId()).thenReturn(16L);
+
+        assertStatus(403, () -> call(operation, reviewer));
+        verifyNoInteractions(reviewPortal, archive, storage);
+
+        when(version.getScanReportId()).thenReturn(15L);
+        when(reviewTasks.findBySubjectTypeAndSubjectIdAndSubjectVersionOrderBySubmittedAtDescIdDesc(
+                ReviewSubjectType.PLUGIN_VERSION, 14L, "1.0.0")).thenReturn(List.of(task));
+
+        assertStatus(403, () -> call(operation, reviewer));
+        verifyNoInteractions(archive, storage);
+
+        when(reviewPortal.canViewReview(task, reviewer.userId(), reviewer.namespaceRoles())).thenReturn(true);
+        call(operation, reviewer);
+        verify(storage).exists(KEY);
     }
 
     @Test

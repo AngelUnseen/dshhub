@@ -244,22 +244,16 @@ public class ReviewPortalAppService {
                     ReviewTaskResponse response = responses.get(index)
                             .withPresentation(row.displayName(), row.summary(), row.reviewKind(), row.scanVerdict());
                     return row.task().getSubjectType() == ReviewSubjectType.PLUGIN_VERSION
-                            ? pluginPermissions(response, row.task(), userId, roles, null)
+                            ? response.withReviewPermission(canReviewPlugin(row.task(), roles))
                             : response;
                 }).toList();
         return new PageResponse<>(entries, result.getTotalElements(), result.getNumber(), result.getSize());
     }
 
-    private ReviewTaskResponse pluginPermissions(ReviewTaskResponse response, ReviewTask task, String userId,
-            Map<Long, NamespaceRole> roles,
-            ReviewTaskResponse.PluginVersionReview detail) {
+    private boolean canReviewPlugin(ReviewTask task, Map<Long, NamespaceRole> roles) {
         NamespaceRole role = roles.get(task.getNamespaceId());
-        boolean spaceAdmin = role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN;
-        boolean pending = task.getStatus() == ReviewTaskStatus.PENDING;
-        boolean author = task.getSubmittedBy().equals(userId);
-        return response.withPluginVersion(detail, author,
-                        !spaceAdmin ? "notSpaceAdmin" : pending ? null : "notPending", author || spaceAdmin)
-                .withReviewPermission(spaceAdmin && pending);
+        return (role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN)
+                && task.getStatus() == ReviewTaskStatus.PENDING;
     }
 
     private String normalizeFilter(String value, Set<String> allowed) {
@@ -444,31 +438,31 @@ public class ReviewPortalAppService {
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewTaskId));
         Namespace namespace = namespaceRepository.findById(task.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
-        if (!reviewService.canViewReview(
-                task,
-                userId,
-                namespace.getType(),
-                normalizeRoles(userNsRoles),
-                platformRoles(userId))) {
+        if (!canViewReview(task, userId, userNsRoles, namespace)) {
             throw new DomainForbiddenException("review.no_permission");
         }
+        ReviewTaskResponse response = governanceQueryRepository.getReviewTaskResponse(task);
         if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            ReviewTaskResponse response = governanceQueryRepository.getReviewTaskResponse(task);
-            return pluginPermissions(response, task, userId, normalizeRoles(userNsRoles),
-                    pluginReviewDecisions.detail(task));
+            return response.withPluginVersion(pluginReviewDecisions.detail(task))
+                    .withReviewPermission(canReviewPlugin(task, normalizeRoles(userNsRoles)));
         }
-        return governanceQueryRepository.getReviewTaskResponse(task).withReviewPermission(
+        return response.withReviewPermission(
                 reviewPermissionChecker.canReview(task, userId, namespace.getType(), normalizeRoles(userNsRoles), platformRoles(userId)));
     }
 
-    private boolean canViewReview(ReviewTask task, String userId, Map<Long, NamespaceRole> namespaceRoles) {
+    public boolean canViewReview(ReviewTask task, String userId, Map<Long, NamespaceRole> namespaceRoles) {
         Namespace namespace = namespaceRepository.findById(task.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
+        return canViewReview(task, userId, namespaceRoles, namespace);
+    }
+
+    private boolean canViewReview(ReviewTask task, String userId, Map<Long, NamespaceRole> namespaceRoles,
+                                  Namespace namespace) {
         return reviewService.canViewReview(
                 task,
                 userId,
                 namespace.getType(),
-                namespaceRoles,
+                normalizeRoles(namespaceRoles),
                 platformRoles(userId)
         );
     }

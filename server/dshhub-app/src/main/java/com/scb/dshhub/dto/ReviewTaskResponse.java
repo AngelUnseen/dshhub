@@ -33,13 +33,7 @@ public record ReviewTaskResponse(
         String autoPublicationGrantId,
         String scanVerdict,
         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        PluginVersionReview pluginVersion,
-        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        Boolean isAuthor,
-        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        String canReviewReasonCode,
-        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
-        Boolean canViewStagedFiles
+        PluginVersionReview pluginVersion
 ) {
     public ReviewTaskResponse(Long id, Long skillVersionId, String namespace, String skillSlug,
             String version, String status, String submittedBy, String submittedByName,
@@ -51,7 +45,7 @@ public record ReviewTaskResponse(
                 reviewedBy, reviewedByName, reviewComment, submittedAt, reviewedAt, subjectType,
                 subjectId, subjectVersionId, subjectSlug, avatarCandidateId, avatarRemoval,
                 previousVisibility, requestedVisibility, null, null, null, false,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null);
     }
 
     public record PluginVersionReview(String packageName, String version, String tarballSha512,
@@ -59,18 +53,13 @@ public record ReviewTaskResponse(
             java.util.List<String> capabilities, java.util.List<String> redLines,
             Long submissionId, String report, boolean reportTruncated) {}
 
-    public ReviewTaskResponse withPluginVersion(PluginVersionReview detail, Boolean author) {
-        return withPluginVersion(detail, author, null, null);
-    }
-
-    public ReviewTaskResponse withPluginVersion(PluginVersionReview detail, Boolean author,
-            String reasonCode, Boolean viewFiles) {
+    public ReviewTaskResponse withPluginVersion(PluginVersionReview detail) {
         return new ReviewTaskResponse(id, skillVersionId, namespace, skillSlug, version, status,
                 submittedBy, submittedByName, reviewedBy, reviewedByName, reviewComment,
                 submittedAt, reviewedAt, subjectType, subjectId, subjectVersionId, subjectSlug,
                 avatarCandidateId, avatarRemoval, previousVisibility, requestedVisibility,
                 displayName, summary, reviewKind, canReview,
-                decisionMethod, decisionScanTaskId, autoPublicationGrantId, scanVerdict, detail, author, reasonCode, viewFiles);
+                decisionMethod, decisionScanTaskId, autoPublicationGrantId, scanVerdict, detail);
     }
 
     public ReviewTaskResponse withReviewPermission(boolean allowed) {
@@ -79,7 +68,7 @@ public record ReviewTaskResponse(
                 submittedAt, reviewedAt, subjectType, subjectId, subjectVersionId, subjectSlug,
                 avatarCandidateId, avatarRemoval, previousVisibility, requestedVisibility,
                 displayName, summary, reviewKind, allowed,
-                decisionMethod, decisionScanTaskId, autoPublicationGrantId, scanVerdict, pluginVersion, isAuthor, canReviewReasonCode, canViewStagedFiles);
+                decisionMethod, decisionScanTaskId, autoPublicationGrantId, scanVerdict, pluginVersion);
     }
 
     public ReviewTaskResponse withPresentation(String displayName, String summary, String reviewKind, String scanVerdict) {
@@ -88,7 +77,7 @@ public record ReviewTaskResponse(
                 submittedAt, reviewedAt, subjectType, subjectId, subjectVersionId, subjectSlug,
                 avatarCandidateId, avatarRemoval, previousVisibility, requestedVisibility,
                 displayName, summary, reviewKind, canReview,
-                decisionMethod, decisionScanTaskId, autoPublicationGrantId, scanVerdict, pluginVersion, isAuthor, canReviewReasonCode, canViewStagedFiles);
+                decisionMethod, decisionScanTaskId, autoPublicationGrantId, scanVerdict, pluginVersion);
     }
 
     /**
@@ -101,7 +90,7 @@ public record ReviewTaskResponse(
                 submittedAt, reviewedAt, subjectType, subjectId, subjectVersionId, subjectSlug,
                 avatarCandidateId, avatarRemoval, previousVisibility, requestedVisibility,
                 displayName, summary, reviewKind, canReview,
-                method, scanTaskId, grantId, scanVerdict, pluginVersion, isAuthor, canReviewReasonCode, canViewStagedFiles);
+                method, scanTaskId, grantId, scanVerdict, pluginVersion);
     }
 
     public ReviewTaskResponse(Long id, Long skillVersionId, String namespace, String skillSlug, String version, String status, String submittedBy, String submittedByName, String reviewedBy, String reviewedByName, String reviewComment, Instant submittedAt, Instant reviewedAt, String subjectType, Long subjectId, Long subjectVersionId, String subjectSlug) {

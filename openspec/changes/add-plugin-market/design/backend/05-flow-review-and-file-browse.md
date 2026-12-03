@@ -120,7 +120,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    actor RV as 空间管理员 / 提交者本人
+    actor RV as 有权查看插件审核详情的用户
     participant UI as 审核页 PluginFileBrowser
     participant FC as PluginSubmitFileController
     participant FS as PluginStagedFileService
@@ -139,10 +139,10 @@ sequenceDiagram
         FC-->>UI: 404
     end
     FS->>FS: assertVisible(submission, actor)
-    alt 既非该空间的空间管理员（空间 ADMIN），也非提交者本人
+    alt 无权访问该提交的暂存文件
         FS-->>FC: Forbidden(plugin.error.noPermission)
         FC-->>UI: 403
-        Note over FS: 平台管理员（SKILL_ADMIN / SUPER_ADMIN）**不在其列**：<br/>`PRD §9` 矩阵「审核插件版本（团队空间）」一行是<br/>访客—/空间成员—/空间管理员✓/平台管理员—，<br/>他们看证据走「查看完整扫描报告与证据」那一行，<br/>与包内文件浏览是两件事（§7.6.6）
+        Note over FS: 已关联审核任务的暂存文件沿用对应审核详情的查看权限（§7.6.6）
     end
     FS->>FS: resolveArchive(submission)
     alt staged_tarball_key 为空（已按保留策略清理）或对象不存在
