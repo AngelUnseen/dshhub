@@ -145,14 +145,28 @@ class PluginMarketLabelFilterTest {
             assertThat(alternatePage.items()).extracting(PluginSummaryResponse::slug)
                     .containsExactly("matching", "first");
             assertThat(alternatePage.total()).isEqualTo(2);
-            var workspace = new PluginPageQueryRepository(session, namespaces, versions,
-                    new PluginNamespaceContexts(), query, labels, mock(NamespacePluginQueryRepository.class));
-            var personalPage = workspace.loadOwnPage("owner", null, 1, 1);
-            assertThat(personalPage.items()).hasSize(1);
-            assertThat(personalPage.total()).isEqualTo(3);
-            assertThat(personalPage.page()).isEqualTo(1);
-            assertThat(personalPage.size()).isEqualTo(1);
-            assertThat(workspace.loadOwnPage("someone-else", null, 0, 10).items()).isEmpty();
+            var domainPlugins = new org.springframework.data.jpa.repository.support.JpaRepositoryFactory(session)
+                    .getRepository(com.scb.dshhub.infra.jpa.JpaPluginRepository.class);
+            var firstOwnPage = domainPlugins.findByCreatedBy("owner", org.springframework.data.domain.PageRequest.of(0, 1));
+            var secondOwnPage = domainPlugins.findByCreatedBy("owner", org.springframework.data.domain.PageRequest.of(1, 1));
+            assertThat(firstOwnPage.getTotalElements()).isEqualTo(3);
+            assertThat(secondOwnPage.getContent()).hasSize(1).doesNotContainAnyElementsOf(firstOwnPage.getContent());
+            assertThat(domainPlugins.findByCreatedBy("someone-else",
+                    org.springframework.data.domain.PageRequest.of(0, 10)).getTotalElements()).isZero();
+            var workspace = new JpaMyPluginQueryRepository(session, namespaces, versions,
+                    new PluginNamespaceContexts(), query);
+            var personalPage = workspace.findOwnPlugins("owner", "dsh-", org.springframework.data.domain.PageRequest.of(1, 1));
+            assertThat(personalPage.getContent()).hasSize(1);
+            assertThat(personalPage.getTotalElements()).isEqualTo(3);
+            assertThat(personalPage.getNumber()).isEqualTo(1);
+            assertThat(personalPage.getSize()).isEqualTo(1);
+            assertThat(workspace.findOwnPlugins("someone-else", "dsh-",
+                    org.springframework.data.domain.PageRequest.of(0, 10)).getContent()).isEmpty();
+            assertThat(workspace.findOwnPlugins("owner", "MATCHING",
+                    org.springframework.data.domain.PageRequest.of(0, 10)).getContent())
+                    .extracting(Plugin::getSlug).containsExactly("matching");
+            assertThat(workspace.findOwnPlugins("owner", "%", org.springframework.data.domain.PageRequest.of(0, 10))
+                    .getTotalElements()).isZero();
         }
     }
 

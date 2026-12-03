@@ -10,6 +10,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /**
  * {@code plugin} 聚合的 JPA 适配器。
@@ -55,4 +57,8 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Plugin p where p.packageName = :packageName and p.nameReleasedAt is null")
     Optional<Plugin> findLockedActiveByPackageName(@Param("packageName") String packageName);
+
+    @Override
+    @Query("select p from Plugin p where p.createdBy = :createdBy order by p.updatedAt desc nulls last, p.id desc")
+    Page<Plugin> findByCreatedBy(@Param("createdBy") String createdBy, Pageable pageable);
 }

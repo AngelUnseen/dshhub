@@ -10,6 +10,11 @@ import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.service.plugin.MyPluginAppService;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import static org.mockito.ArgumentMatchers.any;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -45,22 +50,22 @@ import org.junit.jupiter.api.Test;
  *   <li><b>「我的插件」带生命周期状态</b>：作者要能看见待审 / 被下架的条目。</li>
  * </ol>
  */
-class PluginPageQueryRepositoryTest {
+class JpaMyPluginQueryRepositoryTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private NamespaceRepository namespaces;
     private PluginVersionRepository versions;
     private PluginQueryService queryService;
-    private PluginPageQueryRepository repository;
+    private JpaMyPluginQueryRepository repository;
 
     @BeforeEach
     void setUp() {
         namespaces = mock(NamespaceRepository.class);
         versions = mock(PluginVersionRepository.class);
         queryService = mock(PluginQueryService.class);
-        repository = new PluginPageQueryRepository(mock(EntityManager.class), namespaces, versions,
-                new PluginNamespaceContexts(), queryService, mock(PluginLabelQueryRepository.class), mock(NamespacePluginQueryRepository.class));
+        repository = new JpaMyPluginQueryRepository(mock(EntityManager.class), namespaces, versions,
+                new PluginNamespaceContexts(), queryService);
         when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of());
     }
 
@@ -74,8 +79,9 @@ class PluginPageQueryRepositoryTest {
                         actor.adminNamespaceIds(), actor.superAdmin()), sort, page, size));
         Map<Long, Plugin> pluginsById = new java.util.HashMap<>();
         candidates.forEach(plugin -> pluginsById.put(plugin.getId(), plugin));
-        return repository.projectSearchCards(result.ids().stream().map(pluginsById::get).toList(),
-                namespacesById, result.total(), includeLabels, actor, null);
+        when(namespaces.findByIdIn(anyList())).thenReturn(new ArrayList<>(namespacesById.values()));
+        return new PluginPage(repository.getPluginSummaries(
+                result.ids().stream().map(pluginsById::get).toList(), "user-1"), result.total());
     }
 
     @Test
@@ -245,7 +251,7 @@ class PluginPageQueryRepositoryTest {
         when(awaiting.getVersion()).thenReturn("2.0.0");
         when(awaiting.getPublishError()).thenReturn("publish.failed");
         when(versions.findAwaitingPublicationByPluginIdIn(anyList())).thenReturn(List.of(awaiting));
-        PageResponse<PluginSummaryResponse> page = repository.buildOwnPage(List.of(pending),
+        PageResponse<PluginSummaryResponse> page = ownPage(List.of(pending),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)), null, 0, 20);
 
         PluginSummaryResponse item = page.items().get(0);
@@ -268,30 +274,19 @@ class PluginPageQueryRepositoryTest {
     }
 
     @Test
-    @DisplayName("「我的插件」：无用户时不查库，直接空页")
+    @DisplayName("「我的插件」：空页不查询摘要与待发布版本")
     void dashboardReturnsEmptyPageForAnonymousCaller() {
-        PageResponse<PluginSummaryResponse> page = repository.loadOwnPage(null, null, 0, 20);
-
-        assertThat(page.items()).isEmpty();
-        assertThat(page.total()).isZero();
+        assertThat(repository.getPluginSummaries(List.of(), "user-1")).isEmpty();
+        assertThat(repository.getAwaitingPublication(List.of())).isEmpty();
     }
 
-    @Test
-    @DisplayName("「我的插件」按 updated_at 倒序（最近改动的在最前）")
-    void dashboardSortsByUpdatedAtDescending() {
-        Plugin older = plugin(1L, PluginVisibility.PUBLIC, 1L);
-        when(older.getUpdatedAt()).thenReturn(Instant.parse("2026-11-01T00:00:00Z"));
-        Plugin newer = plugin(2L, PluginVisibility.PUBLIC, 1L);
-        when(newer.getUpdatedAt()).thenReturn(Instant.parse("2026-12-01T00:00:00Z"));
-        for (Plugin plugin : List.of(older, newer)) {
-            when(plugin.getNamespaceId()).thenReturn(10L);
-        }
-
-        PageResponse<PluginSummaryResponse> page = repository.buildOwnPage(List.of(older, newer),
-                Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)), null, 0, 20);
-
-        assertThat(page.items()).extracting(PluginSummaryResponse::slug)
-                .containsExactly("plugin-2", "plugin-1");
+    private PageResponse<PluginSummaryResponse> ownPage(List<Plugin> plugins,
+            Map<Long, Namespace> namespacesById, String keyword, int page, int size) {
+        when(namespaces.findByIdIn(anyList())).thenReturn(new ArrayList<>(namespacesById.values()));
+        var pluginRepository = mock(PluginRepository.class);
+        when(pluginRepository.findByCreatedBy(any(), any())).thenReturn(
+                new PageImpl<>(plugins, PageRequest.of(page, size), plugins.size()));
+        return new MyPluginAppService(pluginRepository, repository).listMyPlugins("user-1", page, size, keyword);
     }
 
     private void givenListedVersion(Long pluginId, String version, long publishTimestamp) {

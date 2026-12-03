@@ -2,6 +2,8 @@ package com.scb.dshhub.domain.plugin;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /** 插件聚合的持久化契约，具体实现在 infra 模块。 */
 public interface PluginRepository {
@@ -20,6 +22,8 @@ public interface PluginRepository {
     boolean existsByPackageNameAndBlockedAtIsNotNull(String packageName);
 
     List<Plugin> findByIdIn(List<Long> ids);
+
+    Page<Plugin> findByCreatedBy(String createdBy, Pageable pageable);
 
     Plugin save(Plugin plugin);
 
