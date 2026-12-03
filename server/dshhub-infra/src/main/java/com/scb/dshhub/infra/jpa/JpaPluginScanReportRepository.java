@@ -1,7 +1,7 @@
 package com.scb.dshhub.infra.jpa;
 
-import com.scb.dshhub.domain.plugin.PluginScanReport;
-import com.scb.dshhub.domain.plugin.PluginScanReportRepository;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;

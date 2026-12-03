@@ -3,7 +3,7 @@ package com.scb.dshhub.infra.plugin.archive;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.scb.dshhub.domain.plugin.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;

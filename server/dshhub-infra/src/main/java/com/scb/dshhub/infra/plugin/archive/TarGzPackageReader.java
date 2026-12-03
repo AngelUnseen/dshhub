@@ -1,6 +1,6 @@
 package com.scb.dshhub.infra.plugin.archive;
 
-import com.scb.dshhub.domain.plugin.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import java.io.ByteArrayOutputStream;

@@ -13,11 +13,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.portal.PluginSubmissionFileController;
-import com.scb.dshhub.domain.plugin.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
-import com.scb.dshhub.domain.plugin.StagedFileEntry;
-import com.scb.dshhub.domain.plugin.StagedFileListing;
+import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
+import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.exception.GlobalExceptionHandler;
 import com.scb.dshhub.metrics.DSHHubMetrics;

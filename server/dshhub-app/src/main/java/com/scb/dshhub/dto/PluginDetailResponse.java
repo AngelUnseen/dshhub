@@ -1,6 +1,6 @@
 package com.scb.dshhub.dto;
 
-import com.scb.dshhub.domain.plugin.LocalizedText;
+import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import java.util.List;
 
 /**

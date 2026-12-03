@@ -19,7 +19,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
-import com.scb.dshhub.domain.plugin.PluginSubmitCapabilityConfig;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;

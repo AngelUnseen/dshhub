@@ -4,10 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.scb.dshhub.domain.plugin.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.GitErrors;
-import com.scb.dshhub.domain.plugin.GitSourceConfig;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
+import com.scb.dshhub.domain.plugin.source.GitErrors;
+import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.infra.plugin.archive.PackageArchive;
 import java.nio.file.Files;

@@ -1,6 +1,6 @@
 package com.scb.dshhub.infra.plugin.git;
 
-import com.scb.dshhub.domain.plugin.GitErrors;
+import com.scb.dshhub.domain.plugin.source.GitErrors;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import java.util.Locale;
 

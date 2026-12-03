@@ -1,9 +1,9 @@
 package com.scb.dshhub.infra.plugin.git;
 
-import com.scb.dshhub.domain.plugin.GitSourceConfig;
-import com.scb.dshhub.domain.plugin.GitSourceResolver;
-import com.scb.dshhub.domain.plugin.GitTransport;
-import com.scb.dshhub.domain.plugin.PluginGitStartupContract;
+import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
+import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
+import com.scb.dshhub.domain.plugin.source.GitTransport;
+import com.scb.dshhub.domain.plugin.source.PluginGitStartupContract;
 import java.nio.file.Files;
 import java.nio.file.Path;
 

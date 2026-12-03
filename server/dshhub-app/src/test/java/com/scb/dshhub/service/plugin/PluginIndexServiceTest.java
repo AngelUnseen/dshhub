@@ -8,17 +8,17 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.scb.dshhub.domain.plugin.DshIndexCategory;
-import com.scb.dshhub.domain.plugin.IndexPointer;
-import com.scb.dshhub.domain.plugin.LocalizedText;
+import com.scb.dshhub.domain.plugin.index.DshIndexCategory;
+import com.scb.dshhub.domain.plugin.index.IndexPointer;
+import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginIndexAssembler;
-import com.scb.dshhub.domain.plugin.PluginIndexEntry;
-import com.scb.dshhub.domain.plugin.PluginIndexPublisherPort;
-import com.scb.dshhub.domain.plugin.PluginIndexState;
-import com.scb.dshhub.domain.plugin.PluginIndexStateRepository;
+import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
+import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
+import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
+import com.scb.dshhub.domain.plugin.index.PluginIndexState;
+import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.PluginPublicUrlBuilder;
+import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.SitePresentationResponse;
 import com.scb.dshhub.dto.SitePresentationSection;
@@ -222,7 +222,7 @@ class PluginIndexServiceTest {
     }
 
     private PluginIndexAssembler assembler() {
-        return new PluginIndexAssembler(mock(com.scb.dshhub.domain.plugin.PluginDistributionSourceResolver.class),
+        return new PluginIndexAssembler(mock(com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver.class),
                 new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }

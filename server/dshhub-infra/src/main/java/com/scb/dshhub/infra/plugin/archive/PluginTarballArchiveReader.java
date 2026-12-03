@@ -1,12 +1,12 @@
 package com.scb.dshhub.infra.plugin.archive;
 
-import com.scb.dshhub.domain.plugin.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.BinaryVerdict;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginArchiveReaderPort;
-import com.scb.dshhub.domain.plugin.StagedEntryBytes;
-import com.scb.dshhub.domain.plugin.StagedFileEntry;
-import com.scb.dshhub.domain.plugin.StagedFileListing;
+import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
+import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
+import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
+import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;

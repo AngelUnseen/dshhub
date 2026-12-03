@@ -1,7 +1,7 @@
 package com.scb.dshhub.infra.jpa;
 
-import com.scb.dshhub.domain.plugin.PluginIndexState;
-import com.scb.dshhub.domain.plugin.PluginIndexStateRepository;
+import com.scb.dshhub.domain.plugin.index.PluginIndexState;
+import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import java.util.Optional;
 import org.springframework.stereotype.Repository;
 

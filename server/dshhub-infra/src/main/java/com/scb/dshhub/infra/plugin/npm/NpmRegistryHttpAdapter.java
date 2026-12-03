@@ -1,12 +1,12 @@
 package com.scb.dshhub.infra.plugin.npm;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.scb.dshhub.domain.plugin.NpmPackageMetadata;
-import com.scb.dshhub.domain.plugin.NpmRegistryPort;
+import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
+import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
-import com.scb.dshhub.domain.plugin.RegistryProbe;
-import com.scb.dshhub.domain.plugin.TarballRef;
+import com.scb.dshhub.domain.plugin.source.RegistryProbe;
+import com.scb.dshhub.domain.plugin.source.TarballRef;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.HttpClientException;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;

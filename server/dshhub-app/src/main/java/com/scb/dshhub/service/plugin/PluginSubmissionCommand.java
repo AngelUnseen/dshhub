@@ -1,6 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
 import java.util.Map;
 
 /**

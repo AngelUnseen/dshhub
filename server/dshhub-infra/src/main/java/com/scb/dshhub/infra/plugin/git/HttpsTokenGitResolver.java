@@ -1,10 +1,10 @@
 package com.scb.dshhub.infra.plugin.git;
 
-import com.scb.dshhub.domain.plugin.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.GitPreflightResult;
-import com.scb.dshhub.domain.plugin.GitResolvedRef;
-import com.scb.dshhub.domain.plugin.GitSourceResolver;
-import com.scb.dshhub.domain.plugin.GitTransport;
+import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
+import com.scb.dshhub.domain.plugin.source.GitPreflightResult;
+import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
+import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
+import com.scb.dshhub.domain.plugin.source.GitTransport;
 import java.nio.file.Path;
 import java.time.Duration;
 

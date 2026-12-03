@@ -1,7 +1,7 @@
 package com.scb.dshhub.infra.jpa;
 
-import com.scb.dshhub.domain.plugin.PluginScanWaiver;
-import com.scb.dshhub.domain.plugin.PluginScanWaiverRepository;
+import com.scb.dshhub.domain.plugin.scan.PluginScanWaiver;
+import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;

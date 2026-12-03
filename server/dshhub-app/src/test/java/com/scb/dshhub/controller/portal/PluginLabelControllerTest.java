@@ -22,7 +22,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.PluginLabelRepository;
-import com.scb.dshhub.domain.plugin.PluginLabelService;
+import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.ApiResponseFactory;

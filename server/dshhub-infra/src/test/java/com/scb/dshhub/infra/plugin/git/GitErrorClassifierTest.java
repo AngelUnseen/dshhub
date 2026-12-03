@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.scb.dshhub.domain.plugin.GitErrors;
-import com.scb.dshhub.domain.plugin.GitSourceConfig;
+import com.scb.dshhub.domain.plugin.source.GitErrors;
+import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import java.io.IOException;
 import java.nio.file.Files;

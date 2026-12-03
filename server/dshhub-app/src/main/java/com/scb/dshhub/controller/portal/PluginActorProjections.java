@@ -2,7 +2,7 @@ package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.PluginVisibilityActor;
+import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;

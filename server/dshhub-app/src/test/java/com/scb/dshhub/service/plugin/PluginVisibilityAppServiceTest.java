@@ -16,7 +16,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.PluginVisibilityActor;
+import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
 import java.time.Clock;

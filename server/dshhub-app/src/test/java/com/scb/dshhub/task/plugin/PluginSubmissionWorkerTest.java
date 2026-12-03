@@ -12,19 +12,19 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.scb.dshhub.domain.plugin.NpmRegistryPort;
+import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginScanAdapterException;
-import com.scb.dshhub.domain.plugin.PluginScanDecision;
-import com.scb.dshhub.domain.plugin.PluginScanVerdict;
+import com.scb.dshhub.domain.plugin.scan.PluginScanAdapterException;
+import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
-import com.scb.dshhub.domain.plugin.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
 import com.scb.dshhub.domain.plugin.PluginSubmissionStatus;
-import com.scb.dshhub.domain.plugin.PluginTrustScanPort;
+import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.TrustCheckReport;
+import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
 import com.scb.dshhub.service.plugin.PluginSubmissionStateService;
 import com.scb.dshhub.service.plugin.StagedPackage;
@@ -387,7 +387,7 @@ class PluginSubmissionWorkerTest {
                 "plugin.error.versionExists", Map.of()))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
         when(npmRegistry.resolveMetadata("demo", "1.0.0"))
-                .thenReturn(new com.scb.dshhub.domain.plugin.NpmPackageMetadata(
+                .thenReturn(new com.scb.dshhub.domain.plugin.source.NpmPackageMetadata(
                         "demo", "1.0.0", Map.of(), "https://registry.example/demo/-/demo-1.0.0.tgz",
                         "shasum", Map.of(), List.of()));
 

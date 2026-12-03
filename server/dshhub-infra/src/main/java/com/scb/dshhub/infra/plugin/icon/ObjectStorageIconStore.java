@@ -1,7 +1,7 @@
 package com.scb.dshhub.infra.plugin.icon;
 
-import com.scb.dshhub.domain.plugin.IconAsset;
-import com.scb.dshhub.domain.plugin.PluginIconStorePort;
+import com.scb.dshhub.domain.plugin.index.IconAsset;
+import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.ByteArrayInputStream;

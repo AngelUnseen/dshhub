@@ -7,8 +7,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.scb.dshhub.domain.plugin.IconAsset;
-import com.scb.dshhub.domain.plugin.PluginIconStorePort;
+import com.scb.dshhub.domain.plugin.index.IconAsset;
+import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.service.plugin.PluginIndexReadCache;
 import com.scb.dshhub.service.plugin.PluginIndexService;

@@ -2,12 +2,12 @@ package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
-import com.scb.dshhub.domain.plugin.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.GitSourceConfig;
-import com.scb.dshhub.domain.plugin.GitSourceResolver;
+import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
+import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
+import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
-import com.scb.dshhub.domain.plugin.PluginSubmissionFieldContract;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmissionFieldContract;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginGitPreflightResponse;

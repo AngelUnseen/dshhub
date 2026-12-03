@@ -1,12 +1,12 @@
 package com.scb.dshhub.infra.plugin.git;
 
-import com.scb.dshhub.domain.plugin.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.GitErrors;
-import com.scb.dshhub.domain.plugin.GitPreflightResult;
-import com.scb.dshhub.domain.plugin.GitResolvedRef;
-import com.scb.dshhub.domain.plugin.GitSourceConfig;
-import com.scb.dshhub.domain.plugin.GitSourceResolver;
-import com.scb.dshhub.domain.plugin.GitTransport;
+import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
+import com.scb.dshhub.domain.plugin.source.GitErrors;
+import com.scb.dshhub.domain.plugin.source.GitPreflightResult;
+import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
+import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
+import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
+import com.scb.dshhub.domain.plugin.source.GitTransport;
 import java.io.File;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -226,7 +226,7 @@ public class SshKeyGitResolver implements GitSourceResolver {
 
     private void requireEnabled() {
         if (!config.gitEnabled()) {
-            throw com.scb.dshhub.domain.plugin.GitErrors.unreachable("", "disabled");
+            throw com.scb.dshhub.domain.plugin.source.GitErrors.unreachable("", "disabled");
         }
     }
 

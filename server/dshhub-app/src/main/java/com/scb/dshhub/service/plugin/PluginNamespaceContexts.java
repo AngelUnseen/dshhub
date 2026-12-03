@@ -2,7 +2,7 @@ package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
-import com.scb.dshhub.domain.plugin.PluginNamespaceContext;
+import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import org.springframework.stereotype.Component;
 
 /**

@@ -3,7 +3,7 @@ package com.scb.dshhub.infra.plugin.git;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.scb.dshhub.domain.plugin.GitSourceConfig;
+import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

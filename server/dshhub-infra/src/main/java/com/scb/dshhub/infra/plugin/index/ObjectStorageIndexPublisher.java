@@ -2,11 +2,11 @@ package com.scb.dshhub.infra.plugin.index;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.scb.dshhub.domain.plugin.IndexPointer;
-import com.scb.dshhub.domain.plugin.IndexPointerWriter;
-import com.scb.dshhub.domain.plugin.PluginIndexPublisherPort;
+import com.scb.dshhub.domain.plugin.index.IndexPointer;
+import com.scb.dshhub.domain.plugin.index.IndexPointerWriter;
+import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.PublishedIndexRef;
+import com.scb.dshhub.domain.plugin.index.PublishedIndexRef;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

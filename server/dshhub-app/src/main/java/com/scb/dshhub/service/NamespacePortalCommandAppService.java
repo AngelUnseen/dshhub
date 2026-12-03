@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.namespace.NamespaceMember;
 import com.scb.dshhub.domain.namespace.NamespaceMemberService;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceService;
-import com.scb.dshhub.domain.plugin.PluginSubmitCapabilityConfig;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;
 import com.scb.dshhub.dto.BatchMemberRequest;

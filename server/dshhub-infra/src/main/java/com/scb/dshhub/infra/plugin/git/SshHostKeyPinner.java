@@ -1,6 +1,6 @@
 package com.scb.dshhub.infra.plugin.git;
 
-import com.scb.dshhub.domain.plugin.GitSourceConfig;
+import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;

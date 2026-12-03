@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.scb.dshhub.domain.plugin.GitSourceConfig;
-import com.scb.dshhub.domain.plugin.GitSourceResolver;
+import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
+import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -87,7 +87,7 @@ class GitTransportSelectorTest {
         Map<String, String> environment = new LinkedHashMap<>(original.startupEnvironment());
         environment.put("GIT_SSH_COMMAND", "ssh -o StrictHostKeyChecking=no");
         assertThrows(IllegalStateException.class,
-                () -> com.scb.dshhub.domain.plugin.PluginGitStartupContract.validate(environment));
+                () -> com.scb.dshhub.domain.plugin.source.PluginGitStartupContract.validate(environment));
     }
 
     @Test

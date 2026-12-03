@@ -1,14 +1,14 @@
 package com.scb.dshhub.task.plugin;
 
 import com.scb.dshhub.config.PluginIndexSchedulingConfig;
-import com.scb.dshhub.domain.plugin.PluginIndexAssembler;
-import com.scb.dshhub.domain.plugin.PluginIndexBuildException;
-import com.scb.dshhub.domain.plugin.PluginIndexPublisherPort;
-import com.scb.dshhub.domain.plugin.PluginIndexState;
-import com.scb.dshhub.domain.plugin.PluginIndexStateRepository;
+import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
+import com.scb.dshhub.domain.plugin.index.PluginIndexBuildException;
+import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
+import com.scb.dshhub.domain.plugin.index.PluginIndexState;
+import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.ProbeContext;
-import com.scb.dshhub.domain.plugin.PublishedIndexRef;
+import com.scb.dshhub.domain.plugin.source.ProbeContext;
+import com.scb.dshhub.domain.plugin.index.PublishedIndexRef;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import io.micrometer.core.instrument.Counter;
@@ -212,7 +212,7 @@ public class PluginIndexRebuildWorker {
      * @param cause 原始异常（用于兜底文案区分异常类型）
      */
     private void failBuild(Claim claim,
-                           com.scb.dshhub.domain.plugin.IndexValidationError error,
+                           com.scb.dshhub.domain.plugin.index.IndexValidationError error,
                            RuntimeException cause) {
         buildFailureCounter.increment();
         String lastError = error != null

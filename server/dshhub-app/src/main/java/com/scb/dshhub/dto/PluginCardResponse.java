@@ -1,6 +1,6 @@
 package com.scb.dshhub.dto;
 
-import com.scb.dshhub.domain.plugin.LocalizedText;
+import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 
 /**
  * 市场卡片的一张卡（{@code design §7.1} {@code GET /api/v1/plugins} 的 {@code items[]}）。

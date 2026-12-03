@@ -1,7 +1,7 @@
 package com.scb.dshhub.dto;
 
-import com.scb.dshhub.domain.plugin.GitPreflightResult;
-import com.scb.dshhub.domain.plugin.GitResolvedRef;
+import com.scb.dshhub.domain.plugin.source.GitPreflightResult;
+import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import java.util.LinkedHashMap;
 import java.util.Map;
 

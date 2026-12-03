@@ -1,6 +1,6 @@
 package com.scb.dshhub.controller.portal;
 
-import com.scb.dshhub.domain.plugin.PluginIconStorePort;
+import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.service.plugin.PluginIndexReadCache;
 import com.scb.dshhub.service.plugin.PluginIndexService;

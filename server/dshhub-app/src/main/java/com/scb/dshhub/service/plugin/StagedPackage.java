@@ -1,8 +1,8 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.GitResolvedRef;
+import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Map;

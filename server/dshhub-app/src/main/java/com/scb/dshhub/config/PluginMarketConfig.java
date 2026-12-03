@@ -1,14 +1,14 @@
 package com.scb.dshhub.config;
 
-import com.scb.dshhub.domain.plugin.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.PluginArchiveReaderPort;
-import com.scb.dshhub.domain.plugin.PluginIndexStateRepository;
-import com.scb.dshhub.domain.plugin.PluginPackageInspector;
-import com.scb.dshhub.domain.plugin.PluginScanDecision;
-import com.scb.dshhub.domain.plugin.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
-import com.scb.dshhub.domain.plugin.PluginTrustScanPort;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
+import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
+import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
+import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
+import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.WebClientHttpClient;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
@@ -158,10 +158,10 @@ public class PluginMarketConfig {
      * 但一旦要产出索引就会在装配阶段失败——这是刻意的：索引里不允许出现相对 homepage。
      */
     @Bean
-    public com.scb.dshhub.domain.plugin.PluginPublicUrlBuilder pluginPublicUrlBuilder(
+    public com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder pluginPublicUrlBuilder(
             @Value("${dshhub.public.base-url:}") String publicBaseUrl,
             @Value("${dshhub.web.base-path:/}") String webBasePath) {
-        return new com.scb.dshhub.domain.plugin.PluginPublicUrlBuilder(publicBaseUrl, webBasePath);
+        return new com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder(publicBaseUrl, webBasePath);
     }
 
     /**
@@ -172,33 +172,33 @@ public class PluginMarketConfig {
      * 因此这里再建一个只用于探测的适配器：读写同一份 registry 配置，但超时预算不同。
      */
     @Bean
-    public com.scb.dshhub.domain.plugin.PluginDistributionSourceResolver pluginDistributionSourceResolver(
+    public com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver pluginDistributionSourceResolver(
             @Qualifier("pluginIndexProbeHttpClient") HttpClient pluginIndexProbeHttpClient,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
             @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
             @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword) {
         NpmRegistryHttpAdapter probeAdapter = new NpmRegistryHttpAdapter(pluginIndexProbeHttpClient,
                 registryUrl, registryUsername, registryPassword);
-        return new com.scb.dshhub.domain.plugin.DefaultPluginDistributionSourceResolver(
+        return new com.scb.dshhub.domain.plugin.source.DefaultPluginDistributionSourceResolver(
                 probeAdapter, registryUrl);
     }
 
     @Bean
-    public com.scb.dshhub.domain.plugin.PluginInstallDocRenderer pluginInstallDocRenderer() {
-        return new com.scb.dshhub.domain.plugin.PluginInstallDocRenderer();
+    public com.scb.dshhub.domain.plugin.index.PluginInstallDocRenderer pluginInstallDocRenderer() {
+        return new com.scb.dshhub.domain.plugin.index.PluginInstallDocRenderer();
     }
 
     @Bean
-    public com.scb.dshhub.domain.plugin.PluginIndexAssembler pluginIndexAssembler(
-            com.scb.dshhub.domain.plugin.PluginDistributionSourceResolver resolver,
-            com.scb.dshhub.domain.plugin.PluginPublicUrlBuilder pluginPublicUrlBuilder,
+    public com.scb.dshhub.domain.plugin.index.PluginIndexAssembler pluginIndexAssembler(
+            com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver resolver,
+            com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder pluginPublicUrlBuilder,
             java.time.Clock clock) {
-        return new com.scb.dshhub.domain.plugin.PluginIndexAssembler(
+        return new com.scb.dshhub.domain.plugin.index.PluginIndexAssembler(
                 resolver, pluginPublicUrlBuilder, clock);
     }
 
     @Bean
-    public com.scb.dshhub.domain.plugin.PluginIndexPublisherPort pluginIndexPublisher(
+    public com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort pluginIndexPublisher(
             ObjectStorageService objectStorage, java.time.Clock clock) {
         return new com.scb.dshhub.infra.plugin.index.ObjectStorageIndexPublisher(objectStorage, clock);
     }
@@ -235,7 +235,7 @@ public class PluginMarketConfig {
      * Git 来源配置（design §11.1）。键名与冻结契约一致；白名单为空即 Git 来源下线。
      */
     @Bean
-    public com.scb.dshhub.domain.plugin.GitSourceConfig gitSourceConfig(
+    public com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig(
             @Value("${dshhub.plugin.git.transport:ssh}") String transport,
             @Value("${dshhub.plugin.git.allowed-hosts:}") String allowedHosts,
             @Value("${dshhub.plugin.git.allowed-path-prefixes:}") String allowedPathPrefixes,
@@ -246,21 +246,21 @@ public class PluginMarketConfig {
             @Value("${dshhub.plugin.git.known-hosts:}") String knownHosts,
             @Value("${dshhub.plugin.git.host-key-pins:}") String hostKeyPins) {
         Map<String, String> properties = new LinkedHashMap<>();
-        properties.put(com.scb.dshhub.domain.plugin.GitSourceConfig.PREFIX + "transport", transport);
-        properties.put(com.scb.dshhub.domain.plugin.GitSourceConfig.PREFIX + "allowed-hosts", allowedHosts);
-        properties.put(com.scb.dshhub.domain.plugin.GitSourceConfig.PREFIX + "allowed-path-prefixes", allowedPathPrefixes);
-        properties.put(com.scb.dshhub.domain.plugin.GitSourceConfig.PREFIX + "url-templates", urlTemplates);
-        properties.put(com.scb.dshhub.domain.plugin.GitSourceConfig.PREFIX + "ssh-user", sshUser);
-        properties.put(com.scb.dshhub.domain.plugin.GitSourceConfig.PREFIX + "ssh-key-path", sshKeyPath);
-        properties.put(com.scb.dshhub.domain.plugin.GitSourceConfig.PREFIX + "ssh-key-path-next", sshKeyPathNext);
-        properties.put(com.scb.dshhub.domain.plugin.GitSourceConfig.PREFIX + "known-hosts", knownHosts);
-        properties.put(com.scb.dshhub.domain.plugin.GitSourceConfig.PREFIX + "host-key-pins", hostKeyPins);
-        return com.scb.dshhub.domain.plugin.GitSourceConfig.from(properties);
+        properties.put(com.scb.dshhub.domain.plugin.source.GitSourceConfig.PREFIX + "transport", transport);
+        properties.put(com.scb.dshhub.domain.plugin.source.GitSourceConfig.PREFIX + "allowed-hosts", allowedHosts);
+        properties.put(com.scb.dshhub.domain.plugin.source.GitSourceConfig.PREFIX + "allowed-path-prefixes", allowedPathPrefixes);
+        properties.put(com.scb.dshhub.domain.plugin.source.GitSourceConfig.PREFIX + "url-templates", urlTemplates);
+        properties.put(com.scb.dshhub.domain.plugin.source.GitSourceConfig.PREFIX + "ssh-user", sshUser);
+        properties.put(com.scb.dshhub.domain.plugin.source.GitSourceConfig.PREFIX + "ssh-key-path", sshKeyPath);
+        properties.put(com.scb.dshhub.domain.plugin.source.GitSourceConfig.PREFIX + "ssh-key-path-next", sshKeyPathNext);
+        properties.put(com.scb.dshhub.domain.plugin.source.GitSourceConfig.PREFIX + "known-hosts", knownHosts);
+        properties.put(com.scb.dshhub.domain.plugin.source.GitSourceConfig.PREFIX + "host-key-pins", hostKeyPins);
+        return com.scb.dshhub.domain.plugin.source.GitSourceConfig.from(properties);
     }
 
     @Bean
     public com.scb.dshhub.infra.plugin.git.SshHostKeyPinner sshHostKeyPinner(
-            com.scb.dshhub.domain.plugin.GitSourceConfig gitSourceConfig) {
+            com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig) {
         if (!gitSourceConfig.gitEnabled()) {
             return com.scb.dshhub.infra.plugin.git.SshHostKeyPinner.rejectAll();
         }
@@ -277,8 +277,8 @@ public class PluginMarketConfig {
      * 从设计风险变成运行期事实。唯一 Bean 就是本方法返回的被选中实现。
      */
     @Bean
-    public com.scb.dshhub.domain.plugin.GitSourceResolver gitSourceResolver(
-            com.scb.dshhub.domain.plugin.GitSourceConfig gitSourceConfig,
+    public com.scb.dshhub.domain.plugin.source.GitSourceResolver gitSourceResolver(
+            com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig,
             com.scb.dshhub.infra.plugin.git.SshHostKeyPinner sshHostKeyPinner,
             java.time.Clock clock) {
         com.scb.dshhub.infra.plugin.git.SshKeyGitResolver ssh =
@@ -297,8 +297,8 @@ public class PluginMarketConfig {
             ArchiveLimits pluginArchiveLimits,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
             @Value("${dshhub.plugin.staging.work-root:}") String workRoot,
-            com.scb.dshhub.domain.plugin.GitSourceResolver gitSourceResolver,
-            com.scb.dshhub.domain.plugin.GitSourceConfig gitSourceConfig) {
+            com.scb.dshhub.domain.plugin.source.GitSourceResolver gitSourceResolver,
+            com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig) {
         Path root = workRoot == null || workRoot.isBlank()
                 ? Path.of(System.getProperty("java.io.tmpdir"), "dshhub-plugin-staging")
                 : Path.of(workRoot);
@@ -313,10 +313,10 @@ public class PluginMarketConfig {
      * P1 打开同一个开关即开放，前端零改动。
      */
     @Bean
-    public com.scb.dshhub.domain.plugin.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig(
+    public com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig(
             @Value("${dshhub.plugin.publish.enabled:true}") boolean globalPublishEnabled,
             @Value("${dshhub.plugin.publish.team-space-enabled:false}") boolean teamSpaceSubmitEnabled) {
-        return new com.scb.dshhub.domain.plugin.PluginSubmitCapabilityConfig(globalPublishEnabled,
+        return new com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig(globalPublishEnabled,
                 teamSpaceSubmitEnabled);
     }
 
@@ -338,8 +338,8 @@ public class PluginMarketConfig {
             com.scb.dshhub.domain.audit.AuditLogService auditLogService,
             com.scb.dshhub.observability.RequestIdAccessor requestIdAccessor,
             ArchiveLimits pluginArchiveLimits,
-            com.scb.dshhub.domain.plugin.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig,
-            com.scb.dshhub.domain.plugin.GitSourceConfig gitSourceConfig,
+            com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig,
+            com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig,
             java.time.Clock clock) {
         return new com.scb.dshhub.service.plugin.PluginSubmissionService(submissions, plugins,
                 versions, namespaces, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
@@ -357,7 +357,7 @@ public class PluginMarketConfig {
             PluginIndexStateRepository indexStates,
             com.scb.dshhub.domain.namespace.NamespaceRepository namespaces,
             com.scb.dshhub.domain.namespace.NamespaceMemberRepository namespaceMembers,
-            com.scb.dshhub.domain.plugin.PluginIconStorePort iconStore,
+            com.scb.dshhub.domain.plugin.index.PluginIconStorePort iconStore,
             PluginScanDecision pluginScanDecision,
             com.scb.dshhub.domain.audit.AuditLogService auditLogService,
             com.scb.dshhub.observability.RequestIdAccessor requestIdAccessor,

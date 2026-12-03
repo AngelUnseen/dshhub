@@ -1,15 +1,15 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.DshIndexCategory;
-import com.scb.dshhub.domain.plugin.IndexPointer;
-import com.scb.dshhub.domain.plugin.LocalizedText;
-import com.scb.dshhub.domain.plugin.PluginIndexAssembler;
-import com.scb.dshhub.domain.plugin.PluginIndexInput;
-import com.scb.dshhub.domain.plugin.PluginIndexPublisherPort;
-import com.scb.dshhub.domain.plugin.PluginIndexState;
-import com.scb.dshhub.domain.plugin.PluginIndexStateRepository;
+import com.scb.dshhub.domain.plugin.index.DshIndexCategory;
+import com.scb.dshhub.domain.plugin.index.IndexPointer;
+import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
+import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
+import com.scb.dshhub.domain.plugin.index.PluginIndexInput;
+import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
+import com.scb.dshhub.domain.plugin.index.PluginIndexState;
+import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.PluginPublicUrlBuilder;
+import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.repository.PluginIndexQueryRepository;
 import com.scb.dshhub.service.SitePresentationService;
 import java.time.Clock;

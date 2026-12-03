@@ -1,5 +1,7 @@
 package com.scb.dshhub.domain.plugin;
 
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
+import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

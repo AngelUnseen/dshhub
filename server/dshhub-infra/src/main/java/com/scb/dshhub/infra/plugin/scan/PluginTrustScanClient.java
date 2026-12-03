@@ -2,11 +2,11 @@ package com.scb.dshhub.infra.plugin.scan;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.scb.dshhub.domain.plugin.PluginScanAdapterException;
-import com.scb.dshhub.domain.plugin.PluginScanDecision;
-import com.scb.dshhub.domain.plugin.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.PluginTrustScanPort;
-import com.scb.dshhub.domain.plugin.TrustCheckReport;
+import com.scb.dshhub.domain.plugin.scan.PluginScanAdapterException;
+import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
+import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
+import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.HttpClientException;
 import java.net.URI;

@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.scb.dshhub.domain.plugin.IndexPointer;
+import com.scb.dshhub.domain.plugin.index.IndexPointer;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.PublishedIndexRef;
+import com.scb.dshhub.domain.plugin.index.PublishedIndexRef;
 import com.scb.dshhub.storage.ObjectMetadata;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.ByteArrayInputStream;

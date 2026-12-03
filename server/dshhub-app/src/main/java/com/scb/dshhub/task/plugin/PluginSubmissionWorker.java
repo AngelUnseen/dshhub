@@ -1,15 +1,15 @@
 package com.scb.dshhub.task.plugin;
 
-import com.scb.dshhub.domain.plugin.NpmRegistryPort;
+import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginScanAdapterException;
-import com.scb.dshhub.domain.plugin.PluginScanDecision;
+import com.scb.dshhub.domain.plugin.scan.PluginScanAdapterException;
+import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.PluginSubmissionPayload;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRetryPolicy;
-import com.scb.dshhub.domain.plugin.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmissionPayload;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.TrustCheckReport;
+import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
 import com.scb.dshhub.service.plugin.PluginSubmissionStateService;
 import com.scb.dshhub.service.plugin.StagedPackage;
@@ -47,7 +47,7 @@ public class PluginSubmissionWorker {
 
     private final PluginSubmissionStateService state;
     private final PluginPackageMaterializer materializer;
-    private final com.scb.dshhub.domain.plugin.PluginTrustScanPort scanPort;
+    private final com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort scanPort;
     private final PluginScanDecision scanDecision;
     private final NpmRegistryPort npmRegistry;
     private final PluginSubmissionRetryPolicy retryPolicy;
@@ -56,7 +56,7 @@ public class PluginSubmissionWorker {
 
     public PluginSubmissionWorker(PluginSubmissionStateService state,
                                   PluginPackageMaterializer materializer,
-                                  com.scb.dshhub.domain.plugin.PluginTrustScanPort scanPort,
+                                  com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort scanPort,
                                   PluginScanDecision scanDecision,
                                   NpmRegistryPort npmRegistry,
                                   PluginSubmissionRetryPolicy retryPolicy,
@@ -269,9 +269,9 @@ public class PluginSubmissionWorker {
             TrustCheckReport report;
             try {
                 String scanSpec = staged.hasGitRef()
-                        ? com.scb.dshhub.domain.plugin.PluginScanSpec.git(
+                        ? com.scb.dshhub.domain.plugin.scan.PluginScanSpec.git(
                                 staged.gitUrl(), staged.gitCommit())
-                        : com.scb.dshhub.domain.plugin.PluginScanSpec.npm(
+                        : com.scb.dshhub.domain.plugin.scan.PluginScanSpec.npm(
                                 staged.packageName(), staged.version());
                 report = scanPort.scan(staged.tarballPath(), staged.packageName(), staged.version(), scanSpec);
             } catch (PluginScanAdapterException e) {

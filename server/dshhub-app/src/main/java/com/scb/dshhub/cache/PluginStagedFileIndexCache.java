@@ -2,7 +2,7 @@ package com.scb.dshhub.cache;
 
 import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.StagedFileListing;
+import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;

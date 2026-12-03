@@ -15,17 +15,17 @@ import com.scb.dshhub.cache.PluginStagedFileIndexCache;
 import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.BinaryVerdict;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginArchiveReaderPort;
+import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.PluginSubmission;
 import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.StagedEntryBytes;
-import com.scb.dshhub.domain.plugin.StagedFileEntry;
-import com.scb.dshhub.domain.plugin.StagedFileListing;
+import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
+import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
+import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -202,7 +202,7 @@ class PluginStagedFileServiceSecurityTest {
         verifyNoInteractions(archive);
         // 结构性保证：服务与缓存的字段里不存在任何 NpmRegistryPort（或其实现）依赖，
         // "410 后回退私服/上游"在类型上不可能发生。
-        assertThat(fieldsAssignableTo(com.scb.dshhub.domain.plugin.NpmRegistryPort.class,
+        assertThat(fieldsAssignableTo(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class,
                 PluginStagedFileService.class, PluginStagedFileIndexCache.class)).isEmpty();
     }
 

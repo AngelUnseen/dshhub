@@ -1,9 +1,9 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.PluginIndexEntry;
-import com.scb.dshhub.domain.plugin.PluginIndexVersionRow;
-import com.scb.dshhub.domain.plugin.PluginInstallDocRenderer;
-import com.scb.dshhub.domain.plugin.PluginPublicUrlBuilder;
+import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
+import com.scb.dshhub.domain.plugin.index.PluginIndexVersionRow;
+import com.scb.dshhub.domain.plugin.index.PluginInstallDocRenderer;
+import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.repository.PluginIndexQueryRepository;
 import com.scb.dshhub.service.SitePresentationService;
 import java.util.ArrayList;

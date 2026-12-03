@@ -5,7 +5,7 @@ import com.scb.dshhub.domain.namespace.NamespaceAccessPolicy;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
-import com.scb.dshhub.domain.plugin.PluginSubmitCapabilityRules;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityRules;
 
 import java.time.Instant;
 

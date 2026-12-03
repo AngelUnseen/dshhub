@@ -1,7 +1,7 @@
 package com.scb.dshhub.infra.plugin.git;
 
-import com.scb.dshhub.domain.plugin.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.GitErrors;
+import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
+import com.scb.dshhub.domain.plugin.source.GitErrors;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.List;

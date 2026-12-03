@@ -5,7 +5,7 @@ import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
-import com.scb.dshhub.domain.plugin.StagedFileListing;
+import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginStagedFileBinaryMetaResponse;
 import com.scb.dshhub.dto.PluginStagedFileListingResponse;

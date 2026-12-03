@@ -1,5 +1,7 @@
 package com.scb.dshhub.domain.plugin;
 
+import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
+
 /**
  * 提交时选择的可见范围，逐字写入 {@code plugin.visibility}。
  *
