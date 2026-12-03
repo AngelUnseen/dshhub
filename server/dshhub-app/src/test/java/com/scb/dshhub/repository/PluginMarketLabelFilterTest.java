@@ -7,7 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.scb.dshhub.controller.portal.PluginController;
+import com.scb.dshhub.controller.portal.PluginSearchController;
 import com.scb.dshhub.domain.label.LabelDefinition;
 import com.scb.dshhub.domain.label.LabelType;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -15,12 +15,10 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginLabel;
-import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import java.time.Clock;
@@ -69,13 +67,14 @@ class PluginMarketLabelFilterTest {
                     mock(PluginVersionRepository.class), new PluginNamespaceContexts(), query);
             var responses = new ApiResponseFactory(new StaticMessageSource(),
                     Clock.systemUTC(), mock(RequestIdAccessor.class));
-            var mvc = MockMvcBuilders.standaloneSetup(new PluginController(query,
-                    mock(PluginIndexService.class), pages, new PluginPublicUrlBuilder("https://example.test", "/"),
-                    responses)).build();
+            var mvc = MockMvcBuilders.standaloneSetup(new PluginSearchController(
+                    pages, mock(NamespacePluginQueryRepository.class), responses)).build();
 
-            mvc.perform(get("/api/v1/plugins").param("label", "colorful").param("size", "1"))
-                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
-                    .andExpect(jsonPath("$.data.items[0].slug").value("matching"));
+            for (String path : List.of("/api/v1/plugins", "/api/web/plugins")) {
+                mvc.perform(get(path).param("label", "colorful").param("size", "1"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                        .andExpect(jsonPath("$.data.items[0].slug").value("matching"));
+            }
             mvc.perform(get("/api/v1/plugins").param("label", "hidden"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
             mvc.perform(get("/api/v1/plugins"))

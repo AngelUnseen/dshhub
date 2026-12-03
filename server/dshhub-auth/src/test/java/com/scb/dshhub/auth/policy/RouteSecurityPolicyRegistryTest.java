@@ -637,6 +637,8 @@ class RouteSecurityPolicyRegistryTest {
         // 漏了这条声明就会落到 "未声明 ⇒ AUTHENTICATED" 的兜底上，表现是"未登录打不开市场"。
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/v1/plugins"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/web/plugins"));
         // 扫描摘要是五段路径，既不吃两段通配也不吃 `*/*/versions`，必须显式声明。
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo/versions/1.0.0/security-scan"));
@@ -655,6 +657,7 @@ class RouteSecurityPolicyRegistryTest {
         // 插件市场维持 session / 匿名口径。
         for (String route : List.of(
                 "/api/v1/plugins",
+                "/api/web/plugins",
                 "/api/v1/plugins/team/foo/versions/1.0.0/security-scan")) {
             assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
             assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);

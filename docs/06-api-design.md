@@ -97,6 +97,7 @@ Token 错误保留原信封并增加 `errorCode`、`errorArgs`：缺能力为
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/v1/skills` | 搜索/列表（匿名仅返回 PUBLIC 技能） |
+| GET | `/api/v1/plugins`、`/api/web/plugins` | 搜索插件市场的公开插件，支持关键词、标签、排序和分页 |
 | GET | `/api/v1/skills/{namespace}/{slug}` | 技能详情（PUBLIC 匿名可访问） |
 | GET | `/api/v1/skills/{namespace}/{slug}/versions` | 版本列表 |
 | GET | `/api/v1/skills/{namespace}/{slug}/versions/{version}` | 版本详情 |

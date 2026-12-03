@@ -50,7 +50,7 @@ describe('plugin labels', () => {
     const verified = await screen.findByRole('button', { name: 'Verified' })
     expect(verified.getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'Featured' }).getAttribute('aria-pressed')).toBe('false')
-    expect(request.mock.calls.map(([url]) => url)).toContain('/api/v1/plugins?page=0&size=24&label=verified')
+    expect(request.mock.calls.map(([url]) => url)).toContain('/api/web/plugins?page=0&size=24&label=verified')
     fireEvent.click(screen.getByRole('button', { name: 'Featured' }))
     fireEvent.click(screen.getByRole('button', { name: 'plugin.labels.all' }))
     expect(select.mock.calls).toEqual([['featured'], [undefined]])

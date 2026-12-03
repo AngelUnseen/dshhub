@@ -4,20 +4,15 @@ import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
-import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginMarketInfoResponse;
-import com.scb.dshhub.dto.PluginPage;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
-import com.scb.dshhub.repository.PluginPageQueryRepository;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,7 +20,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -37,7 +31,6 @@ public class PluginController extends BaseApiController {
 
     private final PluginQueryService queryService;
     private final PluginIndexService indexService;
-    private final PluginPageQueryRepository pageQueryRepository;
     private final PluginPublicUrlBuilder urls;
 
     /**
@@ -45,34 +38,12 @@ public class PluginController extends BaseApiController {
      */
     public PluginController(PluginQueryService queryService,
                             PluginIndexService indexService,
-                            PluginPageQueryRepository pageQueryRepository,
                             PluginPublicUrlBuilder urls,
                             ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.queryService = queryService;
         this.indexService = indexService;
-        this.pageQueryRepository = pageQueryRepository;
         this.urls = urls;
-    }
-
-    /**
-     * 查询市场插件列表。
-     */
-    @GetMapping
-    public ApiResponse<PluginPage> market(
-            @RequestParam(required = false) String q,
-            @RequestParam(required = false) @Parameter(
-                    schema = @Schema(ref = "#/components/schemas/PluginLabelSlug"))
-            String label,
-            @RequestParam(required = false) String sort,
-            @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
-        PluginPageQueryRepository.MarketSort parsedSort = PluginPageQueryRepository.MarketSort
-                .parse(sort)
-                .orElseThrow(() -> new DomainBadRequestException("error.badRequest"));
-        PluginPage result = pageQueryRepository.loadMarketPage(q, label, parsedSort,
-                page == null ? 0 : page, size == null ? PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE : size);
-        return ok("response.success.read", result);
     }
 
     /**

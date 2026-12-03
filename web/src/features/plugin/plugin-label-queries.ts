@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { fetchJson } from '@/api/client'
+import { fetchJson, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import type { LabelItem } from '@/api/types'
 
@@ -29,7 +29,7 @@ export function usePluginLabelMarket({
       if (label) params.set('label', label)
       if (q) params.set('q', q)
       if (sort !== 'newest') params.set('sort', sort)
-      return fetchJson<PluginPage>(`/api/v1/plugins?${params}`, { signal })
+      return fetchJson<PluginPage>(`${WEB_API_PREFIX}/plugins?${params}`, { signal })
     },
     getNextPageParam: (last, pages) => pages.length * size < (last.total ?? 0) ? pages.length : undefined,
   })
