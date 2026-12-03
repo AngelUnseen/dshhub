@@ -29,7 +29,6 @@ public class PluginGitController extends BaseApiController {
 
     private final GitSourceResolver gitResolver;
     private final GitSourceConfig gitConfig;
-    private final ApiResponseFactory responseFactory;
 
     /**
      * 创建插件 Git 来源预检控制器。
@@ -40,7 +39,6 @@ public class PluginGitController extends BaseApiController {
         super(responseFactory);
         this.gitResolver = gitResolver;
         this.gitConfig = gitConfig;
-        this.responseFactory = responseFactory;
     }
 
     /**

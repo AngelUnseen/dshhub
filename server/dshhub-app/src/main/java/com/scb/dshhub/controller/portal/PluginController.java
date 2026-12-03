@@ -20,8 +20,6 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,16 +32,13 @@ import org.springframework.web.bind.annotation.RestController;
  * 公开插件市场控制器。
  */
 @RestController
-@RequestMapping("/api/v1/plugins")
+@RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginController extends BaseApiController {
-
-    private static final String NO_STORE = "no-store";
 
     private final PluginQueryService queryService;
     private final PluginIndexService indexService;
     private final PluginPageQueryRepository pageQueryRepository;
     private final PluginPublicUrlBuilder urls;
-    private final ApiResponseFactory responseFactory;
 
     /**
      * 创建公开插件市场控制器。
@@ -58,14 +53,13 @@ public class PluginController extends BaseApiController {
         this.indexService = indexService;
         this.pageQueryRepository = pageQueryRepository;
         this.urls = urls;
-        this.responseFactory = responseFactory;
     }
 
     /**
      * 查询市场插件列表。
      */
     @GetMapping
-    public ResponseEntity<ApiResponse<PluginPage>> market(
+    public ApiResponse<PluginPage> market(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) @Parameter(
                     schema = @Schema(ref = "#/components/schemas/PluginLabelSlug"))
@@ -78,7 +72,7 @@ public class PluginController extends BaseApiController {
                 .orElseThrow(() -> new DomainBadRequestException("error.badRequest"));
         PluginPage result = pageQueryRepository.loadMarketPage(q, label, parsedSort,
                 page == null ? 0 : page, size == null ? PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE : size);
-        return withNoStore(ok("response.success.read", result));
+        return ok("response.success.read", result);
     }
 
     /**
@@ -101,7 +95,7 @@ public class PluginController extends BaseApiController {
      * 获取插件详情。
      */
     @GetMapping("/{namespace}/{slug}")
-    public ResponseEntity<ApiResponse<PluginDetailResponse>> detail(
+    public ApiResponse<PluginDetailResponse> detail(
             @PathVariable String namespace,
             @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -114,14 +108,14 @@ public class PluginController extends BaseApiController {
         if (lookup.denial() == PluginQueryService.Denial.NOT_FOUND) {
             throw new DomainNotFoundException("error.notFound");
         }
-        return withNoStore(ok("response.success.read", lookup.value()));
+        return ok("response.success.read", lookup.value());
     }
 
     /**
      * 列出插件版本。
      */
     @GetMapping("/{namespace}/{slug}/versions")
-    public ResponseEntity<ApiResponse<List<PluginVersionSummaryResponse>>> versions(
+    public ApiResponse<List<PluginVersionSummaryResponse>> listVersions(
             @PathVariable String namespace,
             @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -134,15 +128,6 @@ public class PluginController extends BaseApiController {
         if (lookup.denial() == PluginQueryService.Denial.NOT_FOUND) {
             throw new DomainNotFoundException("error.notFound");
         }
-        return withNoStore(ok("response.success.read", lookup.value()));
-    }
-
-    /**
-     * 构建禁止缓存的响应。
-     */
-    private <T> ResponseEntity<ApiResponse<T>> withNoStore(ApiResponse<T> body) {
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CACHE_CONTROL, NO_STORE)
-                .body(body);
+        return ok("response.success.read", lookup.value());
     }
 }

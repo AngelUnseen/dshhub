@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 插件分类标签管理控制器。
  */
 @RestController
-@RequestMapping("/api/v1/plugins/{namespace}/{slug}/labels/{labelSlug}")
+@RequestMapping({"/api/v1/plugins/{namespace}/{slug}/labels/{labelSlug}", "/api/web/plugins/{namespace}/{slug}/labels/{labelSlug}"})
 public class PluginLabelController {
     private final PluginLabelAppService labels;
 

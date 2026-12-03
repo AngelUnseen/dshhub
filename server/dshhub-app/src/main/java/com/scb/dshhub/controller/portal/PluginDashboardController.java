@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class PluginDashboardController extends BaseApiController {
 
     private final PluginPageQueryRepository pageQueryRepository;
-    private final ApiResponseFactory responseFactory;
 
     /**
      * 创建个人插件工作台控制器。
@@ -29,7 +28,6 @@ public class PluginDashboardController extends BaseApiController {
                                      ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pageQueryRepository = pageQueryRepository;
-        this.responseFactory = responseFactory;
     }
 
     /**

@@ -15,16 +15,13 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestAttribute;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 插件可见性管理控制器。
  */
 @RestController
+@RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginVisibilityController {
     private final PluginVisibilityAppService visibility;
     private final ApiResponseFactory responses;
@@ -40,7 +37,7 @@ public class PluginVisibilityController {
     /**
      * 收窄插件可见范围。
      */
-    @PatchMapping("/api/v1/plugins/{namespace}/{slug}/visibility")
+    @PatchMapping("/{namespace}/{slug}/visibility")
     @Operation(operationId = "narrowPluginVisibility")
     public ApiResponse<VisibilityResponse> narrow(@PathVariable String namespace, @PathVariable String slug,
                        @Valid @RequestBody VisibilityRequest body,

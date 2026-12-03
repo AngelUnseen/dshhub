@@ -1,62 +1,74 @@
 package com.scb.dshhub.controller.portal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.scb.dshhub.dto.ApiResponseFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.dto.PluginDetailResponse;
-import com.scb.dshhub.observability.RequestIdAccessor;
+import com.scb.dshhub.dto.PluginPage;
+import com.scb.dshhub.repository.PluginPageQueryRepository;
 import com.scb.dshhub.service.plugin.PluginQueryService;
-import java.security.MessageDigest;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.context.support.StaticMessageSource;
-import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
 
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
 class PluginDetailControllerTest {
+    @Autowired private MockMvc mvc;
+    @Autowired private ObjectMapper mapper;
+    @MockBean private PluginQueryService query;
+    @MockBean private PluginPageQueryRepository pageQueryRepository;
 
     @Test
     void ignoresVersionQueryAndReturnsTheLatestPromptWithNoStore() throws Exception {
-        var query = mock(PluginQueryService.class);
-        var requestIds = mock(RequestIdAccessor.class);
-        when(requestIds.current()).thenReturn("fixed-test-request");
-        var clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
-        var responses = new ApiResponseFactory(new StaticMessageSource(), clock, requestIds);
         String prompt = "Install demo@2.0.0 using the document for 2.0.0";
         var detail = new PluginDetailResponse(
                 "team", "demo", "demo", null, null, null, "author", null, null,
                 "PUBLIC", true, "plugin.visibility.status.listed", null, 0, "2.0.0", prompt, null,
                 null, null, null, List.of(), List.of(), false, null);
         when(query.detail(eq("team"), eq("demo"), any())).thenReturn(PluginQueryService.Lookup.found(detail));
-        var mvc = MockMvcBuilders.standaloneSetup(new PluginController(query, null, null, null, responses))
-                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
-                .build();
-
         String path = "/api/v1/plugins/team/demo";
         byte[] body = mvc.perform(get(path))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))))
                 .andReturn().getResponse().getContentAsByteArray();
         byte[] bodyWithIgnoredVersion = mvc.perform(get(path).queryParam("version", "1.0.0"))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))))
                 .andExpect(jsonPath("$.data.latestVersion").value("2.0.0"))
                 .andExpect(jsonPath("$.data.installPrompt").value(prompt))
                 .andReturn().getResponse().getContentAsByteArray();
 
-        // Freeze the response envelope's timestamp and request ID to isolate the query parameter.
-        var sha256 = MessageDigest.getInstance("SHA-256");
-        assertThat(sha256.digest(bodyWithIgnoredVersion)).isEqualTo(sha256.digest(body));
+        assertThat(mapper.readTree(bodyWithIgnoredVersion).path("data"))
+                .isEqualTo(mapper.readTree(body).path("data"));
+    }
+
+    @Test
+    void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
+        when(pageQueryRepository.loadMarketPage(any(), any(), any(), eq(0), eq(PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE)))
+                .thenReturn(PluginPage.empty());
+        when(query.versionList(eq("team"), eq("demo"), any()))
+                .thenReturn(PluginQueryService.Lookup.found(List.of()));
+
+        for (String path : List.of("/api/v1/plugins", "/api/v1/plugins/team/demo/versions")) {
+            mvc.perform(get(path))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))));
+        }
     }
 }

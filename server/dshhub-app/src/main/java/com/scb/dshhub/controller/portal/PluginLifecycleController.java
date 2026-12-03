@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 插件生命周期治理控制器。
  */
 @RestController
-@RequestMapping("/api/v1/plugins/{namespace}/{slug}")
+@RequestMapping({"/api/v1/plugins/{namespace}/{slug}", "/api/web/plugins/{namespace}/{slug}"})
 public class PluginLifecycleController {
     private final PluginGovernanceService governance;
     private final ApiResponseFactory responses;

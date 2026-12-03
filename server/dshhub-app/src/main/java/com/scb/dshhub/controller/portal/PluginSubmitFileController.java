@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 待审插件文件浏览与下载控制器。
  */
 @RestController
-@RequestMapping("/api/v1/plugins")
+@RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginSubmitFileController extends BaseApiController {
 
     private static final MediaType TEXT_PLAIN_UTF8 = new MediaType("text", "plain", StandardCharsets.UTF_8);

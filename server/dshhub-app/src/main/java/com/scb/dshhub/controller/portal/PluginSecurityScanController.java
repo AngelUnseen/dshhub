@@ -25,13 +25,12 @@ import org.springframework.web.bind.annotation.RestController;
  * 插件安全扫描查询控制器。
  */
 @RestController
-@RequestMapping("/api/v1/plugins")
+@RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginSecurityScanController extends BaseApiController {
 
     private static final String NO_STORE = "no-store";
 
     private final PluginScanSummaryService scanSummaryService;
-    private final ApiResponseFactory responseFactory;
 
     /**
      * 创建插件安全扫描查询控制器。
@@ -40,7 +39,6 @@ public class PluginSecurityScanController extends BaseApiController {
                                         ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.scanSummaryService = scanSummaryService;
-        this.responseFactory = responseFactory;
     }
 
     /**

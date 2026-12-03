@@ -38,7 +38,7 @@ import org.springframework.web.util.WebUtils;
  * 插件提交控制器。
  */
 @RestController
-@RequestMapping("/api/v1/plugins")
+@RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginSubmitController extends BaseApiController {
 
     private final PluginSubmitService submissionService;

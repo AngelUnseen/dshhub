@@ -26,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 插件发布重试控制器。
  */
 @RestController
-@RequestMapping("/api/v1/plugins")
+@RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginPublishController extends BaseApiController {
 
     private final PluginPublishRetryService publishRetryService;
