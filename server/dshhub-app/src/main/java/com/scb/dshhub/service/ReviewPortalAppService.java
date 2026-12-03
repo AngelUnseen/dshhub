@@ -103,7 +103,7 @@ public class ReviewPortalAppService {
         ReviewTask existing = findReview(reviewTaskId);
         if (existing.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
             return governanceQueryRepository.getReviewTaskResponse(pluginReviewDecisionService.decide(
-                    existing, true, comment, userId, normalizeRoles(userNsRoles), auditContext));
+                    existing, true, comment, userId, normalizeRoles(userNsRoles), platformRoles(userId), auditContext));
         }
         if (existing.getSubjectType() == ReviewSubjectType.SUITE_VERSION) {
             ReviewTask task = suiteLifecycleService.approveReview(
@@ -130,7 +130,7 @@ public class ReviewPortalAppService {
         ReviewTask existing = findReview(reviewTaskId);
         if (existing.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
             return governanceQueryRepository.getReviewTaskResponse(pluginReviewDecisionService.decide(
-                    existing, false, comment, userId, normalizeRoles(userNsRoles), auditContext));
+                    existing, false, comment, userId, normalizeRoles(userNsRoles), platformRoles(userId), auditContext));
         }
         if (existing.getSubjectType() == ReviewSubjectType.SUITE_VERSION) {
             ReviewTask task = suiteLifecycleService.rejectReview(
@@ -237,22 +237,22 @@ public class ReviewPortalAppService {
                 platformReviewer, managed, pageable);
         List<ReviewTaskResponse> responses = governanceQueryRepository.getReviewTaskResponses(
                 result.getContent().stream().map(ReviewQueueQueryRepository.Entry::task).toList());
+        List<Long> namespaceIds = result.getContent().stream()
+                .map(row -> row.task().getNamespaceId()).distinct().toList();
+        Map<Long, Namespace> namespaces = namespaceIds.isEmpty() ? Map.of()
+                : namespaceRepository.findByIdIn(namespaceIds).stream()
+                        .collect(java.util.stream.Collectors.toMap(Namespace::getId, namespace -> namespace));
         List<ReviewTaskResponse> entries = java.util.stream.IntStream.range(0, responses.size())
                 .mapToObj(index -> {
                     ReviewQueueQueryRepository.Entry row = result.getContent().get(index);
-                    ReviewTaskResponse response = responses.get(index)
-                            .withPresentation(row.displayName(), row.summary(), row.reviewKind(), row.scanVerdict());
-                    return row.task().getSubjectType() == ReviewSubjectType.PLUGIN_VERSION
-                            ? response.withReviewPermission(canReviewPlugin(row.task(), roles))
-                            : response;
+                    ReviewTask task = row.task();
+                    Namespace namespace = namespaces.get(task.getNamespaceId());
+                    return responses.get(index)
+                            .withPresentation(row.displayName(), row.summary(), row.reviewKind(), row.scanVerdict())
+                            .withReviewPermission(namespace != null && reviewPermissionChecker.canReview(
+                                    task, userId, namespace.getType(), roles, platform));
                 }).toList();
         return new PageResponse<>(entries, result.getTotalElements(), result.getNumber(), result.getSize());
-    }
-
-    private boolean canReviewPlugin(ReviewTask task, Map<Long, NamespaceRole> roles) {
-        NamespaceRole role = roles.get(task.getNamespaceId());
-        return (role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN)
-                && task.getStatus() == ReviewTaskStatus.PENDING;
     }
 
     private String normalizeFilter(String value, Set<String> allowed) {
@@ -442,8 +442,7 @@ public class ReviewPortalAppService {
         }
         ReviewTaskResponse response = governanceQueryRepository.getReviewTaskResponse(task);
         if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            return response.withPluginVersion(pluginReviewDecisionService.detail(task))
-                    .withReviewPermission(canReviewPlugin(task, normalizeRoles(userNsRoles)));
+            response = response.withPluginVersion(pluginReviewDecisionService.detail(task));
         }
         return response.withReviewPermission(
                 reviewPermissionChecker.canReview(task, userId, namespace.getType(), normalizeRoles(userNsRoles), platformRoles(userId)));

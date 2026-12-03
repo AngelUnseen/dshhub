@@ -2,12 +2,15 @@ package com.scb.dshhub.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.review.ReviewService;
@@ -19,20 +22,25 @@ import com.scb.dshhub.dto.ReviewTaskResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.repository.GovernanceQueryRepository;
 import com.scb.dshhub.repository.ReviewProgressQueryRepository;
+import com.scb.dshhub.repository.ReviewQueueQueryRepository;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
 
 @ExtendWith(MockitoExtension.class)
 class ReviewPortalAppServiceTest {
 
-    @Mock private com.scb.dshhub.repository.ReviewQueueQueryRepository reviewQueueQueryRepository;
+    @Mock private ReviewQueueQueryRepository reviewQueueQueryRepository;
     @Mock private com.scb.dshhub.domain.review.ReviewPermissionChecker reviewPermissionChecker;
     @Mock private ReviewService reviewService;
     @Mock private ReviewTaskRepository reviewTaskRepository;
@@ -140,8 +148,32 @@ class ReviewPortalAppServiceTest {
     }
 
     @Test
-    void readableOwnTaskUsesDomainPermissionForApprovalControls() {
-        ReviewTask task = suiteTask(91L);
+    void queueUsesDomainPermissionForEachReviewSubject() {
+        var plugin = ReviewTask.forPluginVersion(31L, 21L, 7L, "1.0.0", "other-author");
+        var suite = suiteTask(92L);
+        var namespace = new Namespace("team", "Team", "owner");
+        setField(namespace, "id", 7L);
+        var platformRoles = Set.of("SKILL_ADMIN");
+        when(rbacService.getUserRoleCodes("author")).thenReturn(platformRoles);
+        when(reviewQueueQueryRepository.list(any(), eq(true), eq(Set.of()), any())).thenReturn(new PageImpl<>(List.of(
+                new ReviewQueueQueryRepository.Entry(plugin, "Plugin", null, "PLUGIN_VERSION", null),
+                new ReviewQueueQueryRepository.Entry(suite, "Suite", null, "SUITE_PUBLISH", null))));
+        when(namespaceRepository.findByIdIn(List.of(7L))).thenReturn(List.of(namespace));
+        when(governanceQueryRepository.getReviewTaskResponses(List.of(plugin, suite)))
+                .thenReturn(List.of(response(91L), response(92L)));
+        when(reviewPermissionChecker.canReview(plugin, "author", namespace.getType(), Map.of(), platformRoles))
+                .thenReturn(true);
+
+        var queue = service.listReviewQueue("PENDING", null, null, null, null, 0, 20, "ASC", "author", Map.of());
+
+        assertThat(queue.items()).extracting(ReviewTaskResponse::canReview).containsExactly(true, false);
+        verify(reviewPermissionChecker).canReview(suite, "author", namespace.getType(), Map.of(), platformRoles);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void readableOwnTaskUsesDomainPermissionForApprovalControls(boolean plugin) {
+        ReviewTask task = plugin ? ReviewTask.forPluginVersion(31L, 21L, 7L, "1.0.0", "author") : suiteTask(91L);
         var namespace = new com.scb.dshhub.domain.namespace.Namespace("team", "Team", "owner");
         when(reviewTaskRepository.findById(91L)).thenReturn(Optional.of(task));
         when(namespaceRepository.findById(7L)).thenReturn(Optional.of(namespace));

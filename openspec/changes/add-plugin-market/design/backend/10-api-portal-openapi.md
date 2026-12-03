@@ -527,15 +527,9 @@ paths:
         `publish_timestamp` 与 `markDirty` 一并写入——npm 的包本来就在源上、git 按仓库地址 + 提交号分发，**都不需要代发**
         （`PRD §6.2`/`§11` 第 17 项）。响应体**只有** `status`，**不得**再返回 `publishScheduled` 之类发布/代发状态字段
         （审核页不需要知道平台内部何时推送，§7.2 五条硬规则 1）。
-        **权限按 subjectType 分流，两套语义不许合并**：
-        ① `PLUGIN_VERSION` → **只允许该空间的空间管理员**（`PluginPermissionChecker.assertSpaceAdmin(namespaceId)`）；
-        仅拥有平台角色的管理员在审批端点返回 **403 `plugin.error.noPermission`**。详情和暂存包仍按查看权限开放（§7.6.6）。
-        ② `SKILL_METADATA` 等**既有 subjectType → 保持既有行为完全不变**（既有技能审核允许平台管理员，
-        本轮不得收紧）：实现必须**先判 `subjectType` 再断言**，禁止把插件分支的权限收紧扩散到技能侧。
-        ③ **允许自审（用户裁决），但必须留痕**：`submitted_by == actor` **不拦截**，正常通过；审计
+        **审批权限**沿用通用 `ReviewPermissionChecker.canReview`，按命名空间类型、当前用户的角色及是否自审判定。
+        具有通用自审权限时可审批自己的提交，并记录审计。
         `PLUGIN_REVIEW_APPROVED` 增加必填字段 `selfReview: true|false`（`actor == submitted_by` 时为 `true`）。
-        这是**审计字段、不是拦截条件**：允许自审是因为单人空间/唯一管理员场景下没有别的审核人，拦掉等于审核永远做不了；
-        但"谁批的、是不是自己批的"必须可事后区分，否则复盘时无法识别"这条结论只有提交人自己看过"。
       responses:
         '200':
           description: 已通过。zip/folder 的发布已入队（上架通常在分钟级完成，端到端 ≤2 分钟见 §8.3）；npm/git 此刻已是 `LISTED`
@@ -546,7 +540,7 @@ paths:
                 required: [status]
                 properties:
                   status: { type: string, example: APPROVED, description: 'review_task 的结论，两种来源都一样；版本的 status 见 GET 审核项/提交详情' }
-        '403': { $ref: '#/components/responses/PluginError', description: 'plugin.error.noPermission（非该空间空间管理员，含平台管理员）——自审不在此列，不拦截（§4.6 硬规则 3）' }
+        '403': { $ref: '#/components/responses/PluginError', description: 'plugin.error.noPermission（通用审核规则拒绝本次审批）' }
         '409': { $ref: '#/components/responses/PluginError', description: 乐观锁冲突 / 版本已不在 REVIEW_PENDING }
 
   /api/v1/reviews/{taskId}/reject:
@@ -555,9 +549,8 @@ paths:
       description: >-
         拒绝（必填理由）。对 subjectType=PLUGIN_VERSION：版本 REVIEW_PENDING → REJECTED（终态），review_task 结案。
         **没有任何"撤销已发布制品"的动作**——制品从未离开暂存区，私服上本来就没有 name@version。
-        **权限与 approve 完全同源**（同一条 `subjectType` 分流）：`PLUGIN_VERSION` 只允许该空间空间管理员
-        （平台管理员 403 `noPermission`），`SKILL_METADATA` 等既有 subjectType 行为不变。
-        自审同样**不拦截**，但审计 `PLUGIN_VERSION_REJECTED` 同样带 `selfReview: true|false`——
+        **权限与 approve 一致**，复用通用审核权限。
+        获得自审权限时，审计 `PLUGIN_VERSION_REJECTED` 同样带 `selfReview: true|false`——
         通过权与拒绝权必须对称（只给通过留痕、不给拒绝留痕，等于让"自审拒绝"消失在审计里）。
       responses:
         '200':
@@ -576,9 +569,9 @@ paths:
 
 1. **通过 = 落库即生效；是否需要代发由来源决定**。`approve` 接口内不调用私服（`publish` 是外部网络调用，可能几十秒）。**zip/folder**：版本 `REVIEW_PENDING → APPROVED`、review_task 结案、写审计，代发交给 worker，作者侧显示"已通过审核，等待发布"；**npm/git**：版本 `REVIEW_PENDING → LISTED` **直接上架**（同一事务写 `publish_timestamp` + `markDirty`），作者侧看到的就是「已上架」，**没有"等待发布"这一态**。响应体**只有** `status`。
 2. **拒绝 = 终态，无任何撤销动作**。制品从未推送，`REJECTED` 就是结束；审核人不需要为"撤销已发布"再等一个异步结果（v2.2 的 `revokeState` 字段与整条撤包链路已删除）。
-3. **暂存文件沿用审核详情的访问权限**。待审插件的审批决定仍由该空间的空间管理员执行。
-4. **允许自审，但必须留痕（本次新增，用户裁决）**：`submitted_by == actor` 时 approve **与** reject 都**不拦截**，正常执行；审计 `PLUGIN_REVIEW_APPROVED` / `PLUGIN_VERSION_REJECTED` 各带一个必填字段 `selfReview: true|false`（`actor == submitted_by` 时为 `true`）。为什么允许：单人空间、或空间只有一个管理员时，拦掉自审等于审核永远做不了，功能直接失效；为什么必须留痕：不加字段就无法区分"这条结论是别人审的"还是"提交人自己批的"，出事后复盘没有依据。
-5. **审批与查看使用各自的规则**。审批依据空间角色及审核任务状态，自审按第 4 条记录审计。查看审核详情及其暂存包依据 §7.6.6。
+3. **暂存文件沿用审核详情的访问权限**。审批使用通用审核权限。
+4. **自审审计**。获准自审时，`PLUGIN_REVIEW_APPROVED` 与 `PLUGIN_VERSION_REJECTED` 记录 `selfReview: true`。其他审批记录 `false`。
+5. **审批与查看使用各自的规则**。审批依据通用审核权限及审核任务状态，自审按第 4 条记录审计。查看审核详情及其暂存包依据 §7.6.6。
 6. **审核面只谈"上架 / 未上架"，不谈平台内部动作（本次新增，`PRD §6.5` v2.15）**：审核页（含审核队列项、审核详情、approve/reject 响应、拒绝弹窗文案）**不得出现**"代发""内部源""私服""推送"等平台内部动作或内部分发通道的说法，也**不得下发任何发布状态字段**（`publishState` / `published` / `publishAttempt` / `publishError` / `nextAttemptAt`）。理由不是保密，而是**口径必须唯一**：审核人要回答的问题只有一个——"这个版本能不能进插件市场"；一旦页面告诉他"已推送到某处"，他就会开始按"制品是否到位"做判断，而不是按"包内容是否可信"做判断，审核依据被悄悄换掉了。固定文案「该版本尚未上架，通过后才会进入插件市场与索引」常驻，四语言齐平（§16 S20 有静态门禁）。
 
 审核队列项与详情项沿用 `canReview` 和 `status`。前端在待审且 `canReview=true` 时显示审批操作。

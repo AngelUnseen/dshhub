@@ -15,7 +15,10 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.Namespace;
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
@@ -26,11 +29,14 @@ import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskStatus;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -55,17 +61,26 @@ class PluginReviewDecisionServiceTest {
     private final PluginIndexService index = mock(PluginIndexService.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
+    private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final PluginReviewDecisionService service =
-            new PluginReviewDecisionService(plugins, versions, reports, submissions, index, audit, requestIds, mapper);
+            new PluginReviewDecisionService(plugins, versions, reports, submissions, index, audit, requestIds, mapper,
+                    namespaces, new ReviewPermissionChecker());
+
+    @BeforeEach
+    void loadTeamNamespace() {
+        Namespace namespace = mock(Namespace.class);
+        when(namespace.getType()).thenReturn(NamespaceType.TEAM);
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+    }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
-    void platformAdministratorWithoutNamespaceAuthorityCannotDecide(boolean approve) {
+    void userWithoutReviewAuthorityCannotDecide(boolean approve) {
         ReviewTask task = task();
 
         var failure = assertThrows(PluginApiException.class,
-                () -> service.decide(task, approve, "reason", "platform-admin", Map.of(), null));
+                () -> service.decide(task, approve, "reason", "ordinary-user", Map.of(), Set.of(), null));
 
         assertThat(failure.statusCode()).isEqualTo(403);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_AUTH_NO_PERMISSION");
@@ -75,8 +90,9 @@ class PluginReviewDecisionServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"true,author,true", "false,author,true", "true,other-admin,false", "false,other-admin,false"})
-    void namespaceAdministratorCanDecideAndAuditRecordsSelfReview(boolean approve, String reviewer,
+    @CsvSource({"true,author,true", "false,author,true", "true,other-admin,false", "false,other-admin,false",
+            "true,platform-admin,false", "false,platform-admin,false"})
+    void authorizedReviewerCanDecideAndAuditRecordsSelfReview(boolean approve, String reviewer,
             boolean selfReview) throws Exception {
         ReviewTask task = task();
         Plugin plugin = mock(Plugin.class);
@@ -97,8 +113,10 @@ class PluginReviewDecisionServiceTest {
         when(submission.getSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
+        boolean platformAdmin = reviewer.equals("platform-admin");
         ReviewTask result = service.decide(task, approve, "reason", reviewer,
-                Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
+                platformAdmin ? Map.of() : Map.of(NAMESPACE_ID, NamespaceRole.ADMIN),
+                platformAdmin ? Set.of("SKILL_ADMIN") : Set.of(), null);
 
         assertThat(result.getStatus()).isEqualTo(approve ? ReviewTaskStatus.APPROVED : ReviewTaskStatus.REJECTED);
         assertThat(result.getReviewedBy()).isEqualTo(reviewer);
@@ -140,7 +158,7 @@ class PluginReviewDecisionServiceTest {
         when(requestIds.current()).thenReturn("request-test");
 
         ReviewTask result = service.decide(task, true, null, "admin",
-                Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
+                Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);
 
         assertThat(result.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
         // APPROVED 不落库：只有 markListed 这一条状态迁移。
@@ -177,7 +195,7 @@ class PluginReviewDecisionServiceTest {
         when(requestIds.current()).thenReturn("request-test");
 
         ReviewTask result = service.decide(task, true, null, "author",
-                Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
+                Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);
 
         assertThat(result.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
         verify(version).markApproved("author");
@@ -209,7 +227,7 @@ class PluginReviewDecisionServiceTest {
         when(submission.getSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
-        service.decide(task, false, "bad bundle", "admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
+        service.decide(task, false, "bad bundle", "admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);
 
         verify(version).reject("PLUGIN_REVIEW_REJECTED");
         verify(index, never()).markDirty();

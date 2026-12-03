@@ -27,9 +27,6 @@ public class ReviewPermissionChecker {
                              NamespaceType namespaceType,
                              Map<Long, NamespaceRole> userNamespaceRoles,
                              Set<String> platformRoles) {
-        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            return canSelfReviewNamespace(task.getNamespaceId(), namespaceType, userNamespaceRoles);
-        }
         if (task.getSubmittedBy().equals(userId)) {
             return platformRoles.contains("SUPER_ADMIN")
                     || canSelfReviewNamespace(task.getNamespaceId(), namespaceType, userNamespaceRoles);
@@ -57,9 +54,6 @@ public class ReviewPermissionChecker {
                                  NamespaceType namespaceType,
                                  Map<Long, NamespaceRole> userNamespaceRoles,
                                  Set<String> platformRoles) {
-        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION && hasPlatformReviewRole(platformRoles)) {
-            return true;
-        }
         if (task.getSubmittedBy().equals(userId)) {
             return true;
         }

@@ -8,7 +8,7 @@
 ```mermaid
 sequenceDiagram
     autonumber
-    actor RV as 该空间空间管理员（审核人）
+    actor RV as 审核人
     participant UI as 审核页
     participant RC as ReviewController
     participant RS as ReviewService
@@ -30,8 +30,8 @@ sequenceDiagram
     RS->>RS: task.subjectType == PLUGIN_VERSION ?
     alt 是插件主题
         RS->>PR: approve(taskId, reviewer, comment, roles)
-        PR->>PR: 断言：该空间空间管理员（平台管理员 → 403 noPermission）<br/>自审**不拦截**（用户裁决）——actor == submitted_by 时审计记 selfReview=true
-        alt 非该空间空间管理员（含平台管理员）
+        PR->>PR: 断言：通用审核权限
+        alt 通用审核权限拒绝
             PR-->>RS: ForbiddenException（不写任何审计、不改状态）
         end
         PR->>RT: updateStatusWithVersion(APPROVED)
@@ -79,7 +79,7 @@ sequenceDiagram
     UI->>RC: POST /api/v1/reviews/{taskId}/reject
     RC->>RS: rejectReview(taskId, reviewer, comment, roles, platformRoles)
     RS->>PR: reject(taskId, reviewer, comment, roles)
-    Note over PR: 与 approve 同一条断言（该空间空间管理员）<br/>自审同样不拦截，审计同样记 selfReview=true——通过/拒绝对称，两个方向都能事后复盘
+    Note over PR: 与 approve 复用同一通用审核权限<br/>获准自审时审计记 selfReview=true
     PR->>V: reject() : REVIEW_PENDING → REJECTED
     PR->>RT: updateStatusWithVersion(REJECTED)
     PR->>A: record(PLUGIN_VERSION_REJECTED)

@@ -33,7 +33,7 @@
 |---|---|---|
 | 1 | `/dashboard/publish` 的 6 个查询参数（`namespace/visibility/updateName/updateSkill/resubmitSkill/resubmitVersion`）与发布技能链路 | 6 条深链的路由级测试：断言 `validateSearch` 解析结果、页面预填值与"更新/重新提交"分支不变；并断言 `/dashboard/plugins/submit` 与它互不影响 |
 | 2 | nginx 的 SPA fallback 与既有 `/api/` 代理 | 请求 `/plugins`、`/dashboard/plugins` 仍返回 `index.html`；`/api/v1/**` 行为不变；`/dsh/**` 命中新 `location ^~`（三条断言同一条 nginx 配置测试） |
-| 3 | 既有 `/api/v1/skills/**`、`/api/v1/reviews/**` 契约 | `ReviewService` 入口新增的 `PLUGIN_VERSION` 拒绝不得影响 `SKILL_VERSION`/`SKILL_METADATA`/`SUITE_VERSION` 三类既有路径（每个类型各一条 approve/reject 回归用例）。**另加一条**：平台管理员对 `SKILL_METADATA` 的 approve 必须**仍然成功**（§16 S16）——本轮按 `subjectType` 收紧的只是插件侧，技能侧允许平台管理员审核的既有行为不变 |
+| 3 | 既有 `/api/v1/skills/**`、`/api/v1/reviews/**` 契约 | `ReviewService` 入口新增的 `PLUGIN_VERSION` 拒绝不得影响 `SKILL_VERSION`/`SKILL_METADATA`/`SUITE_VERSION` 三类既有路径（每个类型各一条 approve/reject 回归用例）。**另加一条**：平台管理员对 `SKILL_METADATA` 的 approve 必须**仍然成功**（§16 S16） |
 | 4 | `review_task` 既有查询与索引 | 新增的部分唯一索引只作用于 `subject_type='PLUGIN_VERSION'`，既有类型的审核列表分页结果不变 |
 | 5 | 迁移守卫 | 空库 `V1 → V10001` 全量执行成功；`FlywayMigrationGuardrailTest` 现有断言全绿（低段仍连续、高位段无重复） |
 | 6 | 首页/导航 | 新增"插件"入口不改变既有"技能"入口的高亮与排序；未登录用户看不到插件提交入口 |
@@ -60,9 +60,9 @@
 | S11 | **不回退数据源**：暂存包缺失时，断言**没有**任何对 `NpmRegistryPort` / 私服的调用（spy 调用次数为 0），返回 410 | 单测：spy `NpmRegistryPort`，触发 410 路径 |
 | S12 | **缓存键正确**：同一提交连续两次清单请求只遍历 tar 一次（`PluginArchiveReaderPort.readIndex` 调用次数 == 1）；sha512 变化后必须重新遍历（缓存不复用旧清单） | 单测 + 计数器断言（含 single-flight 并发合并：10 并发 → 1 次遍历） |
 | S13 | **i18n 齐平且无废弃键**：`plugin.review.files.*`、`plugin.error.staged*`、`plugin.error.fileBrowseDisabled` 四语言齐全；**不得出现"自审被拒"类错误码或 `canReview.reason.selfReview` 键**（该规则已按用户裁决作废，残留即为缺陷） | 既有 i18n 键一致性测试覆盖（§10.5 清单自动比对），并对四语言做"无多余键"双向断言 |
-| S14 | **平台管理员审批 `PLUGIN_VERSION` → 403 `noPermission`**：approve 与 reject 各一条；同一 `taskId` 换空间管理员调用 → 200（证明不是"谁都过不去"） | 权限矩阵参数化测试；断言 403 body 的 `error` 为 `plugin.error.noPermission`，且**版本状态未变**（`REVIEW_PENDING` 仍是 `REVIEW_PENDING`） |
+| S14 | **插件审批复用通用审核权限**。具备审核权限的平台管理员和团队空间管理员可通过或拒绝，无审核权限的用户收到 403。 | 分别验证 approve、reject 和拒绝时的版本状态 |
 | S15 | **自审允许且留痕**：构造"提交者本人 == 该空间空间管理员"，approve 自己的提交 → **200**（不是 403），断言审计 `PLUGIN_REVIEW_APPROVED` 的 detailJson 里 `selfReview=true`；再换另一个空间管理员 approve 同一类提交 → 200 且 `selfReview=false`；reject 方向同样各一条（200 + `selfReview=true`） | 集成测试；同时断言响应体不含任何"禁止"类错误码，且待审详情的 `canReview=true` 由服务端下发 |
-| S16 | **技能侧回归：平台管理员 approve `SKILL_METADATA` → 仍按既有行为成功**（与 S14 成对，证明权限分流没误伤技能审核） | 一条既有技能审批用例保持全绿；断言 `ReviewService` 对 `SKILL_METADATA` 的断言路径未进入插件分支（用 spy 或分支覆盖），且 200 响应结构与改造前一致 |
+| S16 | **技能侧回归：平台管理员 approve `SKILL_METADATA` → 仍按既有行为成功**（与 S14 对照，确认两类审核使用同一权限规则） | 一条既有技能审批用例保持全绿；断言 `ReviewService` 对 `SKILL_METADATA` 的断言路径未进入插件分支（用 spy 或分支覆盖），且 200 响应结构与改造前一致 |
 
 ### 其余硬规则的回归断言（S17–S22，与对应功能同批落地）
 
