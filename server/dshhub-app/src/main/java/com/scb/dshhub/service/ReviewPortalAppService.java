@@ -53,7 +53,6 @@ public class ReviewPortalAppService {
     private final RequestIdAccessor requestIdAccessor;
     private final SkillSuiteLifecycleService suiteLifecycleService;
     private final PluginReviewDecisionService pluginReviewDecisionService;
-    private final ReviewPluginDetailAppService reviewPluginDetailAppService;
 
     public ReviewPortalAppService(ReviewService reviewService,
                                   ReviewTaskRepository reviewTaskRepository,
@@ -66,8 +65,7 @@ public class ReviewPortalAppService {
                                   SkillSuiteLifecycleService suiteLifecycleService,
                                   ReviewQueueQueryRepository reviewQueueQueryRepository,
                                   ReviewPermissionChecker reviewPermissionChecker,
-                                  PluginReviewDecisionService pluginReviewDecisionService,
-                                  ReviewPluginDetailAppService reviewPluginDetailAppService) {
+                                  PluginReviewDecisionService pluginReviewDecisionService) {
         this.reviewService = reviewService;
         this.reviewTaskRepository = reviewTaskRepository;
         this.namespaceRepository = namespaceRepository;
@@ -80,7 +78,6 @@ public class ReviewPortalAppService {
         this.reviewQueueQueryRepository = reviewQueueQueryRepository;
         this.reviewPermissionChecker = reviewPermissionChecker;
         this.pluginReviewDecisionService = pluginReviewDecisionService;
-        this.reviewPluginDetailAppService = reviewPluginDetailAppService;
     }
 
     @Transactional
@@ -444,11 +441,7 @@ public class ReviewPortalAppService {
         if (!canViewReview(task, userId, userNsRoles, namespace)) {
             throw new DomainForbiddenException("review.no_permission");
         }
-        ReviewTaskResponse response = governanceQueryRepository.getReviewTaskResponse(task);
-        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            response = response.withPluginVersion(reviewPluginDetailAppService.getReviewPluginDetail(task));
-        }
-        return response.withReviewPermission(
+        return governanceQueryRepository.getReviewTaskResponse(task).withReviewPermission(
                 reviewPermissionChecker.canReview(task, userId, namespace.getType(), normalizeRoles(userNsRoles), platformRoles(userId)));
     }
 

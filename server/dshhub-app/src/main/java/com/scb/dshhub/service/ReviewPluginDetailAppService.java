@@ -27,8 +27,9 @@ import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
-import com.scb.dshhub.dto.ReviewTaskResponse.PluginVersionReview;
+import com.scb.dshhub.dto.PluginVersionReview;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -145,7 +146,16 @@ public class ReviewPluginDetailAppService {
                                     String detectedType) {
     }
 
-    public PluginVersionReview getReviewPluginDetail(ReviewTask task) {
+    public PluginVersionReview getReviewPluginDetail(Long reviewId, String userId, Map<Long, NamespaceRole> roles) {
+        ReviewTask task = reviewTasks.findById(reviewId)
+                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewId));
+        if (!canViewReview(task, userId, roles == null ? Map.of() : roles)) {
+            throw new DomainForbiddenException("review.no_permission");
+        }
+        if (task.getSubjectType() != ReviewSubjectType.PLUGIN_VERSION) {
+            throw new DomainNotFoundException("review_task.not_found", reviewId);
+        }
+
         PluginVersion version = version(task);
         PluginScanReport report = report(version);
         return new PluginVersionReview(plugin(task).getPackageName(), version.getVersion(),
@@ -348,15 +358,18 @@ public class ReviewPluginDetailAppService {
                     .filter(task -> submission.getSubmittedBy().equals(task.getSubmittedBy()))
                     .findFirst();
             if (review.isPresent()) {
-                var namespace = namespaces.findById(submission.getNamespaceId())
-                        .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", submission.getNamespaceId()));
-                return reviewPermissions.canViewReview(review.get(), actor.userId(), namespace.getType(),
-                        actor.namespaceRoles(), rbac.getUserRoleCodes(actor.userId()));
+                return canViewReview(review.get(), actor.userId(), actor.namespaceRoles());
             }
         }
         NamespaceRole role = actor.namespaceRoles().get(submission.getNamespaceId());
         return role == NamespaceRole.ADMIN || role == NamespaceRole.OWNER
                 || actor.userId().equals(submission.getSubmittedBy());
+    }
+
+    private boolean canViewReview(ReviewTask task, String userId, Map<Long, NamespaceRole> roles) {
+        var namespace = namespaces.findById(task.getNamespaceId())
+                .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
+        return reviewPermissions.canViewReview(task, userId, namespace.getType(), roles, rbac.getUserRoleCodes(userId));
     }
 
     /**

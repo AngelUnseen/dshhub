@@ -4737,6 +4737,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/{id}/plugin-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReviewPluginDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/reviews/{id}/plugin-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReviewPluginDetail_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/reviews/{id}/file": {
         parameters: {
             query?: never;
@@ -8120,22 +8152,6 @@ export interface components {
         PluginReviewStatus: {
             status?: string;
         };
-        PluginVersionReview: {
-            packageName?: string;
-            version?: string;
-            tarballSha512?: string;
-            scanFingerprint?: string;
-            scanToolVersion?: string;
-            /** Format: date-time */
-            scannedAt?: string;
-            verdict?: string;
-            capabilities?: string[];
-            redLines?: string[];
-            /** Format: int64 */
-            submissionId?: number;
-            report?: string;
-            reportTruncated?: boolean;
-        };
         /** @description Review decision envelope. Plugin version decisions expose only the status in data. */
         ReviewDecisionResponseSchema: {
             /** Format: int32 */
@@ -8183,7 +8199,6 @@ export interface components {
             decisionScanTaskId?: string;
             autoPublicationGrantId?: string;
             scanVerdict?: string;
-            pluginVersion?: components["schemas"]["PluginVersionReview"];
         };
         BatchReviewRequest: {
             ids: number[];
@@ -9632,6 +9647,33 @@ export interface components {
             requestedVisibility?: string;
             scanStatus?: string;
             readyForApproval?: boolean;
+        };
+        ApiResponsePluginVersionReview: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginVersionReview"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginVersionReview: {
+            packageName?: string;
+            version?: string;
+            tarballSha512?: string;
+            scanFingerprint?: string;
+            scanToolVersion?: string;
+            /** Format: date-time */
+            scannedAt?: string;
+            verdict?: string;
+            capabilities?: string[];
+            redLines?: string[];
+            /** Format: int64 */
+            submissionId?: number;
+            report?: string;
+            reportTruncated?: boolean;
         };
         ApiResponseListReviewTaskResponse: {
             /** Format: int32 */
@@ -20426,6 +20468,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseReviewSkillDetailResponse"];
+                };
+            };
+        };
+    };
+    getReviewPluginDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginVersionReview"];
+                };
+            };
+        };
+    };
+    getReviewPluginDetail_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginVersionReview"];
                 };
             };
         };

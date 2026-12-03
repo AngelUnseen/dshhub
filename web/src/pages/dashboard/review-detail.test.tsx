@@ -73,6 +73,7 @@ const useReviewDetailMock = vi.fn<() => unknown>(() => ({
   isLoading: false,
 }))
 
+const useReviewPluginDetailMock = vi.fn<(...args: unknown[]) => unknown>(() => ({}))
 const useReviewSkillDetailMock = vi.fn<(...args: unknown[]) => unknown>(() => ({
   data: {
     skill: {
@@ -142,6 +143,7 @@ vi.mock('@/shared/components/confirm-dialog', () => ({
 
 vi.mock('@/features/review/use-review-detail', () => ({
   useReviewDetail: () => useReviewDetailMock(),
+  useReviewPluginDetail: (...args: unknown[]) => useReviewPluginDetailMock(...args),
   useReviewSkillDetail: (...args: unknown[]) => useReviewSkillDetailMock(...args),
   useReviewAttempts: () => useReviewAttemptsMock(),
   useGithubSyncReviewSource: () => ({ data: undefined, isLoading: false, isError: false }),
@@ -185,6 +187,7 @@ describe('ReviewDetailPage', () => {
     reviewFileMock.mockReset().mockReturnValue({ data: null, isLoading: false, error: null })
     userMock.platformRoles = ['SKILL_ADMIN']
     useReviewDetailMock.mockReset()
+    useReviewPluginDetailMock.mockReset().mockReturnValue({})
     useReviewSkillDetailMock.mockReset()
     useReviewAttemptsMock.mockReset()
     useSuiteDetailMock.mockReset()
@@ -271,15 +274,16 @@ describe('ReviewDetailPage', () => {
       id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
       version: '1.2.0', status: 'PENDING', canReview: true,
       submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
-      pluginVersion: {
-        submissionId: 42, report: '{"evidence":[]}',
-        packageName: '@example/demo-plugin', version: '1.2.0', tarballSha512: 'sha512-of-staged-package',
-        scanFingerprint: 'scan-fingerprint', scanToolVersion: '1.0.0', scannedAt: '2026-03-19T00:00:01Z',
-        verdict: 'clear', capabilities: ['network'], redLines: [],
-      },
     }
+    useReviewPluginDetailMock.mockReturnValue({ data: {
+      submissionId: 42, report: '{"evidence":[]}',
+      packageName: '@example/demo-plugin', version: '1.2.0', tarballSha512: 'sha512-of-staged-package',
+      scanFingerprint: 'scan-fingerprint', scanToolVersion: '1.0.0', scannedAt: '2026-03-19T00:00:01Z',
+      verdict: 'clear', capabilities: ['network'], redLines: [],
+    } })
     useReviewDetailMock.mockReturnValue({ data, isLoading: false })
     const { rerender } = render(<ReviewDetailPage />)
+    expect(useReviewPluginDetailMock).toHaveBeenCalledWith(13, true)
     expect(screen.getByRole('note').textContent).toBe('plugin.review.notListed')
     expect(screen.getByText('@example/demo-plugin')).toBeTruthy()
     expect(screen.getByText('sha512-of-staged-package')).toBeTruthy()
@@ -303,6 +307,26 @@ describe('ReviewDetailPage', () => {
     useReviewDetailMock.mockReturnValue({ data: { ...data, status: 'APPROVED' }, isLoading: false })
     rerender(<ReviewDetailPage />)
     expect(screen.queryByRole('button', { name: 'plugin.review.approve' })).toBeNull()
+  })
+
+  it('keeps the review task visible and retries when the plugin evidence fails to load', () => {
+    const refetch = vi.fn()
+    const data = {
+      id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
+      displayName: 'Demo plugin', version: '1.2.0', status: 'PENDING', canReview: true,
+      submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
+    }
+    useReviewDetailMock.mockReturnValue({ data, isLoading: false })
+    useReviewPluginDetailMock.mockReturnValue({ isLoading: true, refetch })
+    const { rerender } = render(<ReviewDetailPage />)
+    expect(screen.getByText('common.loading')).toBeTruthy()
+    useReviewPluginDetailMock.mockReturnValue({ isError: true, refetch })
+    rerender(<ReviewDetailPage />)
+    expect(screen.getByText('Demo plugin')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('review.scanLoadFailed')
+    expect((screen.getByRole('button', { name: 'plugin.review.approve' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'plugin.review.files.retry' }))
+    expect(refetch).toHaveBeenCalledOnce()
   })
 
   it('clears comment, reject form and confirmation when the route switches to another review', () => {

@@ -18,7 +18,7 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginPublishRetryRequest;
-import com.scb.dshhub.dto.ReviewTaskResponse;
+import com.scb.dshhub.dto.PluginVersionReview;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import java.time.Clock;
 import java.time.Instant;
@@ -105,7 +105,7 @@ class PluginPublishControllerTest {
     void reviewFaceRecordsCarryNoPublishStateFields() {
         Set<String> banned = Set.of("publishState", "published", "publishAttempt", "publishError",
                 "nextAttemptAt");
-        for (var record : new Class<?>[]{ReviewTaskResponse.PluginVersionReview.class,
+        for (var record : new Class<?>[]{PluginVersionReview.class,
                 com.scb.dshhub.dto.PluginPublishRetryRequest.class}) {
             for (var component : record.getRecordComponents()) {
                 assertThat(banned).doesNotContain(component.getName());

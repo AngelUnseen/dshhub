@@ -39,6 +39,14 @@ export function useReviewDetail(taskId: number) {
   })
 }
 
+export function useReviewPluginDetail(taskId: number, enabled = true) {
+  return useQuery({
+    queryKey: ['reviews', taskId, 'plugin-detail'],
+    queryFn: () => reviewApi.getPluginDetail(taskId),
+    enabled: enabled && !!taskId,
+  })
+}
+
 export function useReviewSkillDetail(taskId: number, enabled = true, includeDocumentation = true) {
   return useQuery({
     queryKey: ['reviews', taskId, 'skill-detail', includeDocumentation],

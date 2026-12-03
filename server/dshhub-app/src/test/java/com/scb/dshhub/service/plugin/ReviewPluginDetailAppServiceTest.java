@@ -16,6 +16,7 @@ import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.cache.PluginStagedFileIndexCache;
 import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
@@ -38,6 +39,8 @@ import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.storage.ObjectStorageService;
@@ -55,6 +58,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
@@ -138,7 +142,15 @@ class ReviewPluginDetailAppServiceTest {
         when(report.getReport()).thenReturn("{}");
         when(report.isReportTruncated()).thenReturn(true);
 
-        var detail = service.getReviewPluginDetail(task);
+        var namespace = new Namespace("team", "Team", "owner");
+        var platformRoles = Set.of("SKILL_ADMIN");
+        when(reviewTasks.findById(91L)).thenReturn(Optional.of(task));
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(rbac.getUserRoleCodes("reviewer")).thenReturn(platformRoles);
+        when(reviewPermissions.canViewReview(task, "reviewer", namespace.getType(), Map.of(), platformRoles))
+                .thenReturn(true);
+
+        var detail = service.getReviewPluginDetail(91L, "reviewer", null);
 
         assertThat(detail.packageName()).isEqualTo("@example/plugin");
         assertThat(detail.version()).isEqualTo("1.0.0");
@@ -150,6 +162,31 @@ class ReviewPluginDetailAppServiceTest {
         assertThat(detail.report()).isEqualTo("{}");
         assertThat(detail.reportTruncated()).isTrue();
         verifyNoInteractions(storage, archive);
+    }
+
+    @Test
+    void pluginDetailChecksViewAccessBeforeReadingEvidence() {
+        var task = ReviewTask.forPluginVersion(VERSION_ID, 14L, NAMESPACE_ID, "1.0.0", "author");
+        var namespace = new Namespace("team", "Team", "owner");
+        when(reviewTasks.findById(91L)).thenReturn(Optional.of(task));
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(rbac.getUserRoleCodes("outsider")).thenReturn(Set.of());
+
+        assertThrows(DomainForbiddenException.class, () -> service.getReviewPluginDetail(91L, "outsider", Map.of()));
+        verifyNoInteractions(plugins, reports);
+    }
+
+    @Test
+    void pluginDetailReturnsNotFoundForOtherReviewSubjects() {
+        var task = ReviewTask.forSuiteVersion(VERSION_ID, 14L, NAMESPACE_ID, "1.0.0", "author");
+        var namespace = new Namespace("team", "Team", "owner");
+        when(reviewTasks.findById(91L)).thenReturn(Optional.of(task));
+        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
+        when(rbac.getUserRoleCodes("author")).thenReturn(Set.of());
+        when(reviewPermissions.canViewReview(task, "author", namespace.getType(), Map.of(), Set.of())).thenReturn(true);
+
+        assertThrows(DomainNotFoundException.class, () -> service.getReviewPluginDetail(91L, "author", Map.of()));
+        verifyNoInteractions(plugins, reports);
     }
 
     @ParameterizedTest

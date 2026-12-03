@@ -25,6 +25,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.dto.PluginDashboardItemResponse;
 import com.scb.dshhub.dto.PluginPublishRetryRequest;
+import com.scb.dshhub.dto.PluginVersionReview;
 import com.scb.dshhub.dto.ReviewTaskResponse;
 import com.scb.dshhub.infra.jpa.JpaPluginVersionRepository;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
@@ -77,7 +78,7 @@ class PluginPublishChainQaProbeTest {
     @DisplayName("S20：审核面 DTO（队列/详情/approve/reject/请求体）不带五个发布状态字段")
     void reviewFaceDtosCarryNoPublishStateFields() {
         for (Class<?> record : List.of(ReviewTaskResponse.class,
-                ReviewTaskResponse.PluginVersionReview.class, PluginPublishRetryRequest.class)) {
+                PluginVersionReview.class, PluginPublishRetryRequest.class)) {
             for (var component : record.getRecordComponents()) {
                 assertThat(component.getName())
                         .as("%s must not expose %s on the review face", record.getSimpleName(),

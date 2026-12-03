@@ -11,6 +11,7 @@ import com.scb.dshhub.dto.ReviewSkillDetailResponse;
 import com.scb.dshhub.dto.ReviewProgressPageResponse;
 import com.scb.dshhub.dto.ReviewTaskRequest;
 import com.scb.dshhub.dto.ReviewTaskResponse;
+import com.scb.dshhub.dto.PluginVersionReview;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.GovernanceWorkflowAppService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -241,6 +242,13 @@ public class ReviewController extends BaseApiController {
                                                            @RequestAttribute("userId") String userId,
                                                            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
         return ok("response.success.read", governanceWorkflowAppService.getReviewDetail(id, userId, userNsRoles));
+    }
+
+    @GetMapping("/{id}/plugin-detail")
+    public ApiResponse<PluginVersionReview> getReviewPluginDetail(@PathVariable Long id,
+            @RequestAttribute("userId") String userId,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+        return ok("response.success.read", governanceWorkflowAppService.getReviewPluginDetail(id, userId, userNsRoles));
     }
 
     /**

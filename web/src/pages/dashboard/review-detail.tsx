@@ -31,6 +31,7 @@ import { suiteBlockingReasonLabel } from '@/features/suite/suite-labels'
 import {
   useReviewAttempts,
   useReviewDetail,
+  useReviewPluginDetail,
   useReviewSkillDetail,
   useApproveReview,
   useRejectReview,
@@ -57,6 +58,8 @@ function ReviewDetailScreen({
   const isSuiteReview = review?.subjectType === 'SUITE_VERSION'
   const isPluginReview = review?.subjectType === 'PLUGIN_VERSION'
   const isSkillReview = !isSuiteReview && !isPluginReview
+  const { data: pluginDetail, isLoading: isPluginDetailLoading, isError: isPluginDetailError, refetch: refetchPluginDetail } =
+    useReviewPluginDetail(taskId, isPluginReview)
   const isMetadataReview = review?.subjectType === 'SKILL_METADATA' && !review.requestedVisibility
   const returnTo = backTo
   const [selectedTab, setSelectedTab] = useState<string | null>(null)
@@ -165,7 +168,7 @@ function ReviewDetailScreen({
   const isComparisonUnverified = hasBaseline && (comparisonQuery.isLoading || Boolean(comparisonQuery.error))
   const isApprovalBlocked = isDocumentationUnverified || isComparisonUnverified || isApprovalBlockedByScanning || isApprovalBlockedByAvatar || isAvatarOverrideReasonRequired
     || (isSuiteReview && !reviewSuiteDetail)
-    || (isPluginReview && review?.pluginVersion?.submissionId == null)
+    || (isPluginReview && (isPluginDetailError || pluginDetail?.submissionId == null))
     || (isSkillReview && (isLoadingReviewSkillDetail || !!reviewSkillDetailError || !reviewSkillDetail))
 
   const handleApprove = async () => {
@@ -219,6 +222,14 @@ function ReviewDetailScreen({
   }
 
 
+  const pluginDetailStatus = isPluginDetailLoading
+    ? <p role="status" className="text-sm">{t('common.loading')}</p>
+    : <div className="space-y-2">
+        <p role="alert" className="text-sm text-destructive">{t('review.scanLoadFailed')}</p>
+        <Button variant="outline" size="sm" onClick={() => void refetchPluginDetail()}>{t('plugin.review.files.retry')}</Button>
+      </div>
+  const hasPluginDetail = !!pluginDetail && !isPluginDetailError
+
   const title = isSuiteReview
     ? reviewSuiteDetail?.displayName || review.displayName || review.subjectSlug || t('review.detail')
     : reviewSkillDetail?.presentation?.displayName || reviewSkillDetail?.skill.displayName || review.displayName || review.subjectSlug || review.skillSlug || t('review.detail')
@@ -264,7 +275,7 @@ function ReviewDetailScreen({
         <TabsContent value="content" className="space-y-4 motion-reduce:animate-none">
           {reviewSkillDetail?.avatarChange && <ReviewAvatarChangeSection change={reviewSkillDetail.avatarChange} name={reviewSkillDetail.skill.displayName || review.skillSlug || ''} />}
 
-          {isPluginReview && <PluginReviewFields review={review} />}
+          {isPluginReview && (hasPluginDetail ? <PluginReviewFields details={pluginDetail} /> : pluginDetailStatus)}
 
           {isSuiteReview && (
             <Card className="space-y-4 p-4">
@@ -328,7 +339,7 @@ function ReviewDetailScreen({
             : <Card className="p-4 text-sm text-muted-foreground">{t('review.scanUnavailable')}</Card>}
         </TabsContent>}
         {isPluginReview && <TabsContent value="plugin-files" className="motion-reduce:animate-none">
-          <PluginFileBrowser key={review.pluginVersion?.submissionId} submissionId={review.pluginVersion?.submissionId} />
+          {hasPluginDetail ? <PluginFileBrowser key={pluginDetail.submissionId} submissionId={pluginDetail.submissionId} /> : pluginDetailStatus}
         </TabsContent>}
         <TabsContent value="history" className="space-y-4 motion-reduce:animate-none">
           <section className="space-y-3">

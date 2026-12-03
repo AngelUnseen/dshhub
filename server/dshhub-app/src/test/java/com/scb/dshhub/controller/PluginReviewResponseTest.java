@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.controller.portal.ReviewController;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
+import com.scb.dshhub.dto.PluginVersionReview;
 import com.scb.dshhub.dto.ReviewTaskResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.GovernanceWorkflowAppService;
@@ -23,7 +24,7 @@ import org.springframework.context.support.StaticMessageSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 class PluginReviewResponseTest {
-    enum Surface { QUEUE, DETAIL, APPROVE, REJECT }
+    enum Surface { QUEUE, DETAIL, PLUGIN_DETAIL, APPROVE, REJECT }
 
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
     private final GovernanceWorkflowAppService workflow = mock(GovernanceWorkflowAppService.class);
@@ -36,7 +37,7 @@ class PluginReviewResponseTest {
         ReviewTaskResponse task = new ReviewTaskResponse(
                 91L, null, "team", null, "1.0.0", "PENDING", "author", "Author",
                 null, null, null, null, null, "PLUGIN_VERSION", 21L, 31L, "example-plugin");
-        var review = new ReviewTaskResponse.PluginVersionReview(
+        var review = new PluginVersionReview(
                 "@team/example-plugin", "1.0.0", "sha512", "fingerprint", "1.0",
                 Instant.parse("2026-12-01T00:00:00Z"), "CLEAR", List.of("shell"), List.of(), 42L, "{}", false);
         Object response = switch (surface) {
@@ -47,8 +48,12 @@ class PluginReviewResponseTest {
             }
             case DETAIL -> {
                 when(workflow.getReviewDetail(91L, "author", Map.of()))
-                        .thenReturn(task.withPluginVersion(review));
+                        .thenReturn(task);
                 yield controller.getReviewDetail(91L, "author", Map.of());
+            }
+            case PLUGIN_DETAIL -> {
+                when(workflow.getReviewPluginDetail(91L, "author", Map.of())).thenReturn(review);
+                yield controller.getReviewPluginDetail(91L, "author", Map.of());
             }
             case APPROVE -> {
                 when(workflow.approveReview(eq(91L), eq(null), eq("author"), eq(Map.of()), any()))
@@ -72,7 +77,11 @@ class PluginReviewResponseTest {
             assertThat(data.path("status").asText()).isEqualTo(task.status());
         }
         if (surface == Surface.DETAIL) {
-            assertThat(data.path("pluginVersion").path("submissionId").asLong()).isEqualTo(42L);
+            assertThat(data.has("pluginVersion")).isFalse();
+            assertThat(data.path("subjectType").asText()).isEqualTo("PLUGIN_VERSION");
+        }
+        if (surface == Surface.PLUGIN_DETAIL) {
+            assertThat(data.path("submissionId").asLong()).isEqualTo(42L);
         }
         for (String field : List.of("publishState", "published", "publishAttempt", "publishError", "nextAttemptAt")) {
             assertThat(data.findValue(field)).as("%s exposes %s", surface, field).isNull();

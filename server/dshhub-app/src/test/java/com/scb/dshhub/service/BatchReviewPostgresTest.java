@@ -91,8 +91,7 @@ class BatchReviewPostgresTest {
                 new AuditLogService(auditLogs, Clock.systemUTC()), mock(RequestIdAccessor.class),
                 mock(com.scb.dshhub.domain.suite.SkillSuiteLifecycleService.class),
                 mock(com.scb.dshhub.repository.ReviewQueueQueryRepository.class), new ReviewPermissionChecker(),
-                mock(com.scb.dshhub.service.plugin.PluginReviewDecisionService.class),
-                mock(ReviewPluginDetailAppService.class)));
+                mock(com.scb.dshhub.service.plugin.PluginReviewDecisionService.class)));
         batch = new BatchReviewAppService(portal,reviews,skills,versions,audits,namespaces,members,
                 new ReviewPermissionChecker(),rbac,em,new StaticMessageSource(),manager);
     }

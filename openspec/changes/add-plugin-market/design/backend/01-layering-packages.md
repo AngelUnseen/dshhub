@@ -259,7 +259,7 @@ classDiagram
 
     class ReviewPluginDetailAppService {
         <<service>>
-        +getReviewPluginDetail(task) PluginVersionReview
+        +getReviewPluginDetail(reviewId, userId, roles) PluginVersionReview
         +list(submissionId, actor) StagedFileListing
         +readText(submissionId, path, actor) StagedFilePayload
         +openDownload(submissionId, path, actor) StagedFilePayload

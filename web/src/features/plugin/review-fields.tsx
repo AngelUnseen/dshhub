@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { ReviewTask } from '@/api/types'
+import type { PluginVersionReview } from '@/api/types'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Card } from '@/shared/ui/card'
 
@@ -11,12 +11,8 @@ function formatReport(report: string) {
   }
 }
 
-export function PluginReviewFields({ review }: { review: ReviewTask }) {
+export function PluginReviewFields({ details }: { details: PluginVersionReview }) {
   const { t, i18n } = useTranslation()
-  const details = review.pluginVersion
-  if (!details) {
-    return <p className="text-sm text-destructive">{t('review.scanLoadFailed')}</p>
-  }
 
   const rows = [
     [t('plugin.review.packageName'), details.packageName],

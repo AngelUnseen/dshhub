@@ -517,6 +517,19 @@ paths:
 
 ```yaml
 paths:
+  /api/v1/reviews/{id}/plugin-detail:
+    get:
+      security: [{ sessionCookie: [] }]
+      description: >-
+        读取插件审核任务绑定的版本、包哈希、扫描报告和暂存提交 ID。沿用对应审核任务的查看权限。
+        通用 GET /api/v1/reviews/{id} 返回任务和 canReview。前端从本端点单独读取插件审核材料。
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+      responses:
+        '200': { description: 'ApiResponsePluginVersionReview 的 data 为 PluginVersionReview' }
+        '403': { description: 'review.no_permission' }
+        '404': { description: '审核任务不存在、主题类型不是插件版本，或绑定的插件审核材料不存在' }
+
   /api/v1/reviews/{taskId}/approve:
     post:
       security: [{ sessionCookie: [] }]

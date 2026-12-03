@@ -10,6 +10,7 @@ import com.scb.dshhub.dto.PromotionResponseDto;
 import com.scb.dshhub.dto.ReviewSkillDetailResponse;
 import com.scb.dshhub.dto.ReviewProgressPageResponse;
 import com.scb.dshhub.dto.ReviewTaskResponse;
+import com.scb.dshhub.dto.PluginVersionReview;
 import com.scb.dshhub.dto.SkillLifecycleMutationResponse;
 import com.scb.dshhub.dto.SkillVersionRereleaseRequest;
 import java.io.InputStream;
@@ -31,17 +32,20 @@ public class GovernanceWorkflowAppService {
 
     private final ReviewPortalAppService reviewPortalAppService;
     private final ReviewSkillDetailAppService reviewSkillDetailAppService;
+    private final ReviewPluginDetailAppService reviewPluginDetailAppService;
     private final PromotionPortalAppService promotionPortalAppService;
     private final SkillLifecycleAppService skillLifecycleAppService;
     private final NamespacePortalCommandAppService namespacePortalCommandAppService;
 
     public GovernanceWorkflowAppService(ReviewPortalAppService reviewPortalAppService,
                                         ReviewSkillDetailAppService reviewSkillDetailAppService,
+                                        ReviewPluginDetailAppService reviewPluginDetailAppService,
                                         PromotionPortalAppService promotionPortalAppService,
                                         SkillLifecycleAppService skillLifecycleAppService,
                                         NamespacePortalCommandAppService namespacePortalCommandAppService) {
         this.reviewPortalAppService = reviewPortalAppService;
         this.reviewSkillDetailAppService = reviewSkillDetailAppService;
+        this.reviewPluginDetailAppService = reviewPluginDetailAppService;
         this.promotionPortalAppService = promotionPortalAppService;
         this.skillLifecycleAppService = skillLifecycleAppService;
         this.namespacePortalCommandAppService = namespacePortalCommandAppService;
@@ -137,6 +141,10 @@ public class GovernanceWorkflowAppService {
                                               String userId,
                                               Map<Long, NamespaceRole> userNsRoles) {
         return reviewPortalAppService.getReviewDetail(reviewTaskId, userId, userNsRoles);
+    }
+
+    public PluginVersionReview getReviewPluginDetail(Long reviewTaskId, String userId, Map<Long, NamespaceRole> userNsRoles) {
+        return reviewPluginDetailAppService.getReviewPluginDetail(reviewTaskId, userId, userNsRoles);
     }
 
     public ReviewSkillDetailResponse getReviewSkillDetail(Long reviewTaskId,
