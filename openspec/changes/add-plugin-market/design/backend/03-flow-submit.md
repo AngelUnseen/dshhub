@@ -12,11 +12,11 @@ sequenceDiagram
     autonumber
     actor U as 提交者
     participant W as Web 提交页
-    participant C as PluginSubmissionController
-    participant S as PluginSubmissionService
+    participant C as PluginSubmitController
+    participant S as PluginSubmitService
     participant P as PluginPackageInspector
     participant R as PluginRepository
-    participant Q as PluginSubmissionRepository
+    participant Q as PluginSubmitRepository
     participant A as AuditLogService
 
     U->>W: 第一步：选命名空间 / 可见范围 / 来源，填显示名称（**没有标签字段**：标签与技能侧同源，上架后在详情页挂，PRD §6.3/§8.3 v2.21）
@@ -109,8 +109,8 @@ sequenceDiagram
 sequenceDiagram
     autonumber
     participant SCH as @Scheduled (interval)
-    participant WK as PluginSubmissionWorker
-    participant Q as PluginSubmissionRepository
+    participant WK as PluginSubmitWorker
+    participant Q as PluginSubmitRepository
     participant M as PluginPackageMaterializer
     participant T as PluginTrustScanPort
     participant D as PluginScanDecision

@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/api/v1/plugins")
-public class PluginSubmissionFileController extends BaseApiController {
+public class PluginSubmitFileController extends BaseApiController {
 
     private static final MediaType TEXT_PLAIN_UTF8 = new MediaType("text", "plain", StandardCharsets.UTF_8);
     private static final MediaType OCTET_STREAM = MediaType.APPLICATION_OCTET_STREAM;
@@ -43,7 +43,7 @@ public class PluginSubmissionFileController extends BaseApiController {
     /**
      * 创建待审插件文件浏览与下载控制器。
      */
-    public PluginSubmissionFileController(PluginStagedFileService stagedFiles,
+    public PluginSubmitFileController(PluginStagedFileService stagedFiles,
                                           ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.stagedFiles = stagedFiles;

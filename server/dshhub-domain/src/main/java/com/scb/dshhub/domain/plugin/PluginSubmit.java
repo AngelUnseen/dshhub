@@ -1,7 +1,7 @@
 package com.scb.dshhub.domain.plugin;
 
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -27,7 +27,7 @@ import org.hibernate.type.SqlTypes;
  */
 @Entity
 @Table(name = "plugin_submission")
-public class PluginSubmission {
+public class PluginSubmit {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -100,17 +100,17 @@ public class PluginSubmission {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected PluginSubmission() {
+    protected PluginSubmit() {
     }
 
-    public PluginSubmission(Long namespaceId, String submittedBy, PluginSubmissionSource source,
+    public PluginSubmit(Long namespaceId, String submittedBy, PluginSubmitSource source,
                             String packageName, String version) {
         this.namespaceId = Objects.requireNonNull(namespaceId, "namespaceId must not be null");
         this.submittedBy = Objects.requireNonNull(submittedBy, "submittedBy must not be null");
         setSource(Objects.requireNonNull(source, "source must not be null"));
         this.packageName = Objects.requireNonNull(packageName, "packageName must not be null");
         this.version = Objects.requireNonNull(version, "version must not be null");
-        this.status = PluginSubmissionStatus.RECEIVED.name();
+        this.status = PluginSubmitStatus.RECEIVED.name();
         this.attemptCount = 0;
         this.nextAttemptAt = Instant.now(Clock.systemUTC());
         this.sourcePayload = "{}";
@@ -140,12 +140,12 @@ public class PluginSubmission {
         return submittedBy;
     }
 
-    public PluginSubmissionSource getSource() {
-        return PluginSubmissionSource.fromDbValue(source);
+    public PluginSubmitSource getSource() {
+        return PluginSubmitSource.fromDbValue(source);
     }
 
-    public PluginSubmissionStatus getStatus() {
-        return PluginSubmissionStatus.valueOf(status);
+    public PluginSubmitStatus getStatus() {
+        return PluginSubmitStatus.valueOf(status);
     }
 
     public String getPackageName() {
@@ -216,7 +216,7 @@ public class PluginSubmission {
         return createdAt;
     }
 
-    public void setSource(PluginSubmissionSource source) {
+    public void setSource(PluginSubmitSource source) {
         this.source = source.dbValue();
     }
 
@@ -242,11 +242,11 @@ public class PluginSubmission {
     public void updateGitCoordinates(String packageName, String version) {
         // worker 持有的内存对象仍是 RECEIVED（状态迁移发生在另一个短事务里），
         // 这里只要求"还没进入扫描"，两种状态都允许写回坐标。
-        if (getStatus() != PluginSubmissionStatus.MATERIALIZING
-                && getStatus() != PluginSubmissionStatus.RECEIVED) {
+        if (getStatus() != PluginSubmitStatus.MATERIALIZING
+                && getStatus() != PluginSubmitStatus.RECEIVED) {
             throw new IllegalStateException("git coordinates can only be refreshed before scanning");
         }
-        if (getSource() != PluginSubmissionSource.GIT) {
+        if (getSource() != PluginSubmitSource.GIT) {
             throw new IllegalStateException("coordinates can only be refreshed for git submissions");
         }
         if (packageName == null || packageName.isBlank() || version == null || version.isBlank()) {
@@ -261,7 +261,7 @@ public class PluginSubmission {
         Objects.requireNonNull(now, "now must not be null");
         Objects.requireNonNull(lease, "lease must not be null");
         requireNonBlank(owner, "owner");
-        requireStatus(PluginSubmissionStatus.RECEIVED);
+        requireStatus(PluginSubmitStatus.RECEIVED);
         if (nextAttemptAt.isAfter(now)) {
             return false;
         }
@@ -275,8 +275,8 @@ public class PluginSubmission {
     }
 
     public void toMaterializing() {
-        requireStatus(PluginSubmissionStatus.RECEIVED);
-        this.status = PluginSubmissionStatus.MATERIALIZING.name();
+        requireStatus(PluginSubmitStatus.RECEIVED);
+        this.status = PluginSubmitStatus.MATERIALIZING.name();
     }
 
     /**
@@ -284,8 +284,8 @@ public class PluginSubmission {
      * 因此报告挂载走 {@link #attachScanReport(Long, PluginScanVerdict)}。
      */
     public void toScanning() {
-        requireStatus(PluginSubmissionStatus.MATERIALIZING);
-        this.status = PluginSubmissionStatus.SCANNING.name();
+        requireStatus(PluginSubmitStatus.MATERIALIZING);
+        this.status = PluginSubmitStatus.SCANNING.name();
     }
 
     /** 报告落库后挂到提交上（红线与失败也有落点，放行与追溯才有对象可绑）。 */
@@ -296,18 +296,18 @@ public class PluginSubmission {
 
     /** 裁决通过且空间需审核：制品只在暂存区，私服上什么都没有。 */
     public void toReviewPending(Long pluginId, Long versionId) {
-        requireStatus(PluginSubmissionStatus.SCANNING);
+        requireStatus(PluginSubmitStatus.SCANNING);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
-        this.status = PluginSubmissionStatus.REVIEW_PENDING.name();
+        this.status = PluginSubmitStatus.REVIEW_PENDING.name();
     }
 
     /** 裁决通过且空间免审 + 上传型来源：进入代发队列。 */
     public void toPublishing(Long pluginId, Long versionId) {
-        requireStatus(PluginSubmissionStatus.SCANNING);
+        requireStatus(PluginSubmitStatus.SCANNING);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
-        this.status = PluginSubmissionStatus.PUBLISHING.name();
+        this.status = PluginSubmitStatus.PUBLISHING.name();
     }
 
     /**
@@ -315,20 +315,20 @@ public class PluginSubmission {
      * 该状态刻意不在活动唯一索引内，作者改包后可立即重提。
      */
     public void toScanRed(Long reportId, String errorCode) {
-        requireStatus(PluginSubmissionStatus.SCANNING);
+        requireStatus(PluginSubmitStatus.SCANNING);
         requireNonBlank(errorCode, "errorCode");
         this.scanReportId = Objects.requireNonNull(reportId, "reportId must not be null");
         this.verdict = PluginScanVerdict.RED.dbValue();
         this.errorCode = errorCode;
-        this.status = PluginSubmissionStatus.SCAN_RED.name();
+        this.status = PluginSubmitStatus.SCAN_RED.name();
         clearLease();
     }
 
     public void toPublished(Long pluginId, Long versionId) {
-        requireStatus(PluginSubmissionStatus.SCANNING, PluginSubmissionStatus.PUBLISHING, PluginSubmissionStatus.REVIEW_PENDING);
+        requireStatus(PluginSubmitStatus.SCANNING, PluginSubmitStatus.PUBLISHING, PluginSubmitStatus.REVIEW_PENDING);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
-        this.status = PluginSubmissionStatus.LISTED.name();
+        this.status = PluginSubmitStatus.LISTED.name();
         this.finishedAt = Instant.now(Clock.systemUTC());
         clearLease();
     }
@@ -340,12 +340,12 @@ public class PluginSubmission {
      * 提交必须跟上版本的事实（design §5.3 的 {@code PUBLISH_FAILED → PUBLISHING} 的收敛落点）。
      */
     public void convergeToListed(Long pluginId, Long versionId) {
-        requireStatus(PluginSubmissionStatus.RECEIVED, PluginSubmissionStatus.MATERIALIZING,
-                PluginSubmissionStatus.SCANNING, PluginSubmissionStatus.PUBLISHING,
-                PluginSubmissionStatus.PUBLISH_FAILED);
+        requireStatus(PluginSubmitStatus.RECEIVED, PluginSubmitStatus.MATERIALIZING,
+                PluginSubmitStatus.SCANNING, PluginSubmitStatus.PUBLISHING,
+                PluginSubmitStatus.PUBLISH_FAILED);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
-        this.status = PluginSubmissionStatus.LISTED.name();
+        this.status = PluginSubmitStatus.LISTED.name();
         this.finishedAt = Instant.now(Clock.systemUTC());
         clearLease();
     }
@@ -362,9 +362,9 @@ public class PluginSubmission {
     /** 审核拒绝（终态）：制品从未离开暂存区，因此没有可撤的包。 */
     public void toReviewRejected(String reasonCode) {
         requireNonBlank(reasonCode, "reasonCode");
-        requireStatus(PluginSubmissionStatus.REVIEW_PENDING);
+        requireStatus(PluginSubmitStatus.REVIEW_PENDING);
         this.errorCode = reasonCode;
-        this.status = PluginSubmissionStatus.REVIEW_REJECTED.name();
+        this.status = PluginSubmitStatus.REVIEW_REJECTED.name();
         this.finishedAt = Instant.now(Clock.systemUTC());
         clearLease();
     }
@@ -376,7 +376,7 @@ public class PluginSubmission {
             throw new DomainConflictException("PLUGIN_SUBMISSION_STATUS_CONFLICT", getStatus());
         }
         this.errorCode = reasonCode;
-        this.status = PluginSubmissionStatus.CANCELED.name();
+        this.status = PluginSubmitStatus.CANCELED.name();
         this.finishedAt = Instant.now(Clock.systemUTC());
         clearLease();
     }
@@ -386,7 +386,7 @@ public class PluginSubmission {
         Objects.requireNonNull(delay, "delay must not be null");
         this.errorCode = code;
         this.errorDetail = null;
-        this.status = PluginSubmissionStatus.RECEIVED.name();
+        this.status = PluginSubmitStatus.RECEIVED.name();
         this.nextAttemptAt = now.plus(delay);
         clearLease();
     }
@@ -400,9 +400,9 @@ public class PluginSubmission {
         this.leaseOwner = null;
     }
 
-    private void requireStatus(PluginSubmissionStatus... allowed) {
-        PluginSubmissionStatus current = getStatus();
-        for (PluginSubmissionStatus candidate : allowed) {
+    private void requireStatus(PluginSubmitStatus... allowed) {
+        PluginSubmitStatus current = getStatus();
+        for (PluginSubmitStatus candidate : allowed) {
             if (current == candidate) {
                 return;
             }
@@ -415,12 +415,12 @@ public class PluginSubmission {
      * 明确落到 {@code SCAN_FAILED}（而不是 {@code VALIDATION_FAILED}：后者表示"包信息与声明不一致"），
      * 因此 {@code PLUGIN_SCAN_INVALID_REPORT} 映射为 {@code SCAN_FAILED}。
      */
-    private static PluginSubmissionStatus terminalStatusFor(String code) {
+    private static PluginSubmitStatus terminalStatusFor(String code) {
         return switch (code) {
-            case "PLUGIN_SCAN_RED_LINE" -> PluginSubmissionStatus.SCAN_RED;
-            case "PLUGIN_SCAN_FAILED", "PLUGIN_SCAN_INVALID_REPORT" -> PluginSubmissionStatus.SCAN_FAILED;
-            case "PLUGIN_NPM_REGISTRY_PUBLISH_FAILED" -> PluginSubmissionStatus.PUBLISH_FAILED;
-            default -> PluginSubmissionStatus.VALIDATION_FAILED;
+            case "PLUGIN_SCAN_RED_LINE" -> PluginSubmitStatus.SCAN_RED;
+            case "PLUGIN_SCAN_FAILED", "PLUGIN_SCAN_INVALID_REPORT" -> PluginSubmitStatus.SCAN_FAILED;
+            case "PLUGIN_NPM_REGISTRY_PUBLISH_FAILED" -> PluginSubmitStatus.PUBLISH_FAILED;
+            default -> PluginSubmitStatus.VALIDATION_FAILED;
         };
     }
 

@@ -21,7 +21,7 @@ import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -344,7 +344,7 @@ class PluginQueryServiceTest {
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(listed));
         PluginVersion publishing = new PluginVersion(10L, "2.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "author-1");
+                PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(publishing, "id", 30L);
         publishing.attachScanReport(3L, null);
         when(versions.findByPluginId(10L)).thenReturn(List.of(listedVersion(20L, 10L, "1.0.0", 1_700_000_000L),
@@ -365,7 +365,7 @@ class PluginQueryServiceTest {
         String gitUrl = "ssh://git@git.corp.example/team/dsh-plugin.git";
         String commit = "0123456789abcdef0123456789abcdef01234567";
         PluginVersion gitVersion = new PluginVersion(10L, "2.0.0", PluginSourceType.GIT,
-                PluginSubmissionSource.GIT, "author-1");
+                PluginSubmitSource.GIT, "author-1");
         ReflectionTestUtils.setField(gitVersion, "id", 21L);
         gitVersion.setGitUrl(gitUrl);
         gitVersion.setGitCommit(commit);
@@ -494,7 +494,7 @@ class PluginQueryServiceTest {
 
     private static PluginVersion listedVersion(Long id, Long pluginId, String version, long publishTimestamp) {
         PluginVersion row = new PluginVersion(pluginId, version, PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "author-1");
+                PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
         row.attachScanReport(id + 100, null);
         row.markListed(publishTimestamp);
@@ -509,7 +509,7 @@ class PluginQueryServiceTest {
     }
 
     private static PluginVersion yankedVersion() {        PluginVersion row = new PluginVersion(10L, "0.9.0", PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "author-1");
+                PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", 19L);
         row.attachScanReport(119L, null);
         row.markListed(1_700_000_000L);

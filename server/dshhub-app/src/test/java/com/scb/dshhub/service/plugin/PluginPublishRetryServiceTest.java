@@ -21,7 +21,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -145,7 +145,7 @@ class PluginPublishRetryServiceTest {
     @DisplayName("npm/git 来源恒不可重试：固定文案业务错误（409）")
     void npmAndGitSourcesAreNeverRetryable(String source) {
         PluginVersion directVersion = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.valueOf(source), AUTHOR);
+                PluginSubmitSource.valueOf(source), AUTHOR);
         ReflectionTestUtils.setField(directVersion, "id", VERSION_ID);
         when(versions.findByPluginIdAndVersion(PLUGIN_ID, "1.0.0")).thenReturn(Optional.of(directVersion));
 
@@ -162,7 +162,7 @@ class PluginPublishRetryServiceTest {
     @DisplayName("版本不在 {APPROVED, SCAN_PASSED}：409 固定文案")
     void otherStatusesAreNotRetryable() {
         PluginVersion rejected = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.ZIP, AUTHOR);
+                PluginSubmitSource.ZIP, AUTHOR);
         ReflectionTestUtils.setField(rejected, "id", VERSION_ID);
         rejected.markAwaitingReview();
         rejected.reject("PLUGIN_REVIEW_REJECTED");
@@ -197,7 +197,7 @@ class PluginPublishRetryServiceTest {
 
     private PluginVersion approvedZipVersion() {
         PluginVersion zipVersion = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.ZIP, AUTHOR);
+                PluginSubmitSource.ZIP, AUTHOR);
         ReflectionTestUtils.setField(zipVersion, "id", VERSION_ID);
         zipVersion.markAwaitingReview();
         zipVersion.markApproved("reviewer-1");

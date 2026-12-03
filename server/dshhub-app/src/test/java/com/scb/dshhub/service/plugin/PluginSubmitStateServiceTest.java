@@ -22,11 +22,11 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
-import com.scb.dshhub.domain.plugin.PluginSubmissionStatus;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -62,32 +62,32 @@ import org.springframework.test.util.ReflectionTestUtils;
  *       （{@code ck_plugin_scan_report_verdict} 只收 {@code clear/review/red}）。</li>
  * </ol>
  */
-class PluginSubmissionStateServiceTest {
+class PluginSubmitStateServiceTest {
 
     private static final long SUBMISSION_ID = 5L;
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC);
 
-    private PluginSubmissionRepository submissions;
+    private PluginSubmitRepository submissions;
     private PluginRepository plugins;
     private PluginVersionRepository versions;
     private PluginScanReportRepository reports;
     private PluginIndexStateRepository indexStates;
     private ReviewTaskRepository reviewTasks;
     private AuditLogService auditLogService;
-    private PluginSubmissionStateService service;
-    private PluginSubmission submission;
+    private PluginSubmitStateService service;
+    private PluginSubmit submission;
 
     @BeforeEach
     void setUp() {
-        submissions = Mockito.mock(PluginSubmissionRepository.class);
+        submissions = Mockito.mock(PluginSubmitRepository.class);
         plugins = Mockito.mock(PluginRepository.class);
         versions = Mockito.mock(PluginVersionRepository.class);
         reports = Mockito.mock(PluginScanReportRepository.class);
         indexStates = Mockito.mock(PluginIndexStateRepository.class);
         reviewTasks = Mockito.mock(ReviewTaskRepository.class);
 
-        submission = new PluginSubmission(1L, "user-1", PluginSubmissionSource.NPM, "demo", "1.0.0");
+        submission = new PluginSubmit(1L, "user-1", PluginSubmitSource.NPM, "demo", "1.0.0");
         ReflectionTestUtils.setField(submission, "id", SUBMISSION_ID);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
         when(reports.findBySubmissionIdAndAttempt(anyLong(), anyInt())).thenReturn(Optional.empty());
@@ -101,12 +101,12 @@ class PluginSubmissionStateServiceTest {
         Environment environment = Mockito.mock(Environment.class);
         when(environment.getProperty("dshhub.plugin.npm.registry-url", "")).thenReturn("");
         auditLogService = Mockito.mock(AuditLogService.class);
-        service = new PluginSubmissionStateService(submissions, plugins, versions, reports,
+        service = new PluginSubmitStateService(submissions, plugins, versions, reports,
                 Mockito.mock(PluginScanWaiverRepository.class), indexStates,
                 Mockito.mock(NamespaceRepository.class), Mockito.mock(NamespaceMemberRepository.class),
                 Mockito.mock(PluginIconStorePort.class), new PluginScanDecision(),
                 auditLogService, Mockito.mock(RequestIdAccessor.class),
-                new PluginSubmissionRetryPolicy(5), environment, clock, reviewTasks);
+                new PluginSubmitRetryPolicy(5), environment, clock, reviewTasks);
     }
 
     @Test
@@ -125,7 +125,7 @@ class PluginSubmissionStateServiceTest {
         service.markScanRed(SUBMISSION_ID, reportId, PluginScanDecision.RED_LINE_CODE, judgement);
 
         assertThat(reportId).isEqualTo(88L);
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmissionStatus.SCAN_RED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.SCAN_RED);
         assertThat(submission.getPluginId()).isNull();
         assertThat(submission.getPluginVersionId()).isNull();
         assertThat(submission.getScanReportId()).isEqualTo(88L);
@@ -183,7 +183,7 @@ class PluginSubmissionStateServiceTest {
             return version;
         });
         var staged = new StagedPackage(SUBMISSION_ID, "demo", "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, null, "staged-package", 7L, "sha512-value",
+                PluginSubmitSource.NPM, null, "staged-package", 7L, "sha512-value",
                 null, null, Map.of(), null, null, null);
         var judgement = new PluginScanDecision().judge(TrustCheckReport.ok(null, List.of(), List.of(),
                 Map.of(), "fingerprint", "tool", 2, 7L));
@@ -198,7 +198,7 @@ class PluginSubmissionStateServiceTest {
         assertThat(task.getValue().getSubjectVersion()).isEqualTo("1.0.0");
         assertThat(task.getValue().getSubmittedBy()).isEqualTo("user-1");
         assertThat(task.getValue().getSkillVersionId()).isNull();
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmissionStatus.REVIEW_PENDING);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.REVIEW_PENDING);
         verify(versions, Mockito.atLeastOnce()).save(Mockito.argThat(
                 version -> version.getStatus() == PluginVersionStatus.REVIEW_PENDING));
         verify(indexStates, never()).save(any());
@@ -210,14 +210,14 @@ class PluginSubmissionStateServiceTest {
         when(submissions.findListedByPackageNameAndVersion("demo", "1.0.0")).thenReturn(Optional.empty());
 
         assertThat(service.convergeToListed(SUBMISSION_ID)).isFalse();
-        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmissionStatus.LISTED);
+        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmitStatus.LISTED);
     }
 
     @Test
     @DisplayName("免审 + git：与 npm 同一条直上分支（LISTED），绝不误入代发队列")
     void gitSourceListsDirectlyWithoutPublishing() {
-        PluginSubmission gitSubmission = new PluginSubmission(1L, "user-1",
-                PluginSubmissionSource.GIT, "demo", "1.0.0");
+        PluginSubmit gitSubmission = new PluginSubmit(1L, "user-1",
+                PluginSubmitSource.GIT, "demo", "1.0.0");
         ReflectionTestUtils.setField(gitSubmission, "id", SUBMISSION_ID);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(gitSubmission));
         gitSubmission.toMaterializing();
@@ -231,7 +231,7 @@ class PluginSubmissionStateServiceTest {
             return version;
         });
         var staged = new StagedPackage(SUBMISSION_ID, "demo", "1.0.0", PluginSourceType.GIT,
-                PluginSubmissionSource.GIT, null, "staged-package", 7L, "sha512-value",
+                PluginSubmitSource.GIT, null, "staged-package", 7L, "sha512-value",
                 null, null, Map.of(), null, null, null);
         var judgement = new PluginScanDecision().judge(TrustCheckReport.ok(null, List.of(), List.of(),
                 Map.of(), "fingerprint", "tool", 2, 7L));
@@ -240,7 +240,7 @@ class PluginSubmissionStateServiceTest {
 
         verify(versions, Mockito.atLeastOnce()).save(Mockito.argThat(
                 version -> version.getStatus() == PluginVersionStatus.LISTED));
-        assertThat(gitSubmission.getStatus()).isEqualTo(PluginSubmissionStatus.LISTED);
+        assertThat(gitSubmission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
     }
 
     @Test
@@ -256,7 +256,7 @@ class PluginSubmissionStateServiceTest {
         submission.toReviewPending(31L, 41L);
         when(submissions.findByPluginVersionId(41L)).thenReturn(Optional.of(submission));
         var staged = new StagedPackage(SUBMISSION_ID, "demo", "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.ZIP, null, "staged-package", 7L, "sha512-value",
+                PluginSubmitSource.ZIP, null, "staged-package", 7L, "sha512-value",
                 null, null, Map.of(), null, null, null);
 
         service.markQueuedVersionListed(41L, staged);
@@ -264,7 +264,7 @@ class PluginSubmissionStateServiceTest {
         verify(versions, Mockito.atLeastOnce()).save(Mockito.argThat(
                 v -> v.getStatus() == PluginVersionStatus.LISTED && v.getPublishTimestamp() != null));
         verify(indexStates).save(any(PluginIndexState.class));
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmissionStatus.LISTED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
         assertThat(plugin.getStatus()).isEqualTo(com.scb.dshhub.domain.plugin.PluginStatus.LISTED);
     }
 
@@ -304,7 +304,7 @@ class PluginSubmissionStateServiceTest {
 
     private PluginVersion approvedVersion() {
         PluginVersion version = new PluginVersion(31L, "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.ZIP, "user-1");
+                PluginSubmitSource.ZIP, "user-1");
         ReflectionTestUtils.setField(version, "id", 41L);
         version.markAwaitingReview();
         version.markApproved("reviewer-1");

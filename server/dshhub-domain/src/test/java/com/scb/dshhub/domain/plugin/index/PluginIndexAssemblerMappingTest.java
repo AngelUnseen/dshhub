@@ -12,7 +12,7 @@ import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,7 +52,7 @@ class PluginIndexAssemblerMappingTest {
 
     private static PluginVersion listedVersion(String version, long publishTimestamp) {
         PluginVersion entity = new PluginVersion(1L, version, PluginSourceType.GIT,
-                PluginSubmissionSource.FOLDER, "author-1");
+                PluginSubmitSource.FOLDER, "author-1");
         entity.setGitUrl("https://git.example.com/team/bar.git");
         entity.setGitCommit(COMMIT);
         entity.markListed(publishTimestamp);
@@ -159,11 +159,11 @@ class PluginIndexAssemblerMappingTest {
     void failsBuildWhenPublishTimestampIsMissing() {
         Plugin plugin = listedPlugin("bar");
         PluginVersion version = new PluginVersion(1L, "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "author-1");
+                PluginSubmitSource.NPM, "author-1");
         version.markListed(1_800_000_000L);
         // 撤版再上架不会清 publishTimestamp，这里直接构造"LISTED 但时间为空"的缺陷行。
         PluginVersion withoutTimestamp = new PluginVersion(1L, "1.0.1", PluginSourceType.GIT,
-                PluginSubmissionSource.FOLDER, "author-1");
+                PluginSubmitSource.FOLDER, "author-1");
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
                 List.of(PluginIndexVersionRow.of(version), PluginIndexVersionRow.of(withoutTimestamp)));
 

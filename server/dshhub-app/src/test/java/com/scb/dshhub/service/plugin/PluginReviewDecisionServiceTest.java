@@ -21,9 +21,9 @@ import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.review.ReviewTask;
@@ -51,7 +51,7 @@ class PluginReviewDecisionServiceTest {
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
     private final PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
-    private final PluginSubmissionRepository submissions = mock(PluginSubmissionRepository.class);
+    private final PluginSubmitRepository submissions = mock(PluginSubmitRepository.class);
     private final PluginIndexService index = mock(PluginIndexService.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
@@ -82,7 +82,7 @@ class PluginReviewDecisionServiceTest {
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
-        PluginSubmission submission = mock(PluginSubmission.class);
+        PluginSubmit submission = mock(PluginSubmit.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -94,7 +94,7 @@ class PluginReviewDecisionServiceTest {
         when(report.getPluginSubmissionId()).thenReturn(SUBMISSION_ID);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
         when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(submission.getSource()).thenReturn(PluginSubmissionSource.ZIP);
+        when(submission.getSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
         ReviewTask result = service.decide(task, approve, "reason", reviewer,
@@ -123,7 +123,7 @@ class PluginReviewDecisionServiceTest {
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
-        PluginSubmission submission = mock(PluginSubmission.class);
+        PluginSubmit submission = mock(PluginSubmit.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -136,7 +136,7 @@ class PluginReviewDecisionServiceTest {
         when(report.getPluginSubmissionId()).thenReturn(SUBMISSION_ID);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
         when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(submission.getSource()).thenReturn(PluginSubmissionSource.valueOf(source));
+        when(submission.getSource()).thenReturn(PluginSubmitSource.valueOf(source));
         when(requestIds.current()).thenReturn("request-test");
 
         ReviewTask result = service.decide(task, true, null, "admin",
@@ -161,7 +161,7 @@ class PluginReviewDecisionServiceTest {
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
-        PluginSubmission submission = mock(PluginSubmission.class);
+        PluginSubmit submission = mock(PluginSubmit.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -173,7 +173,7 @@ class PluginReviewDecisionServiceTest {
         when(report.getPluginSubmissionId()).thenReturn(SUBMISSION_ID);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
         when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(submission.getSource()).thenReturn(PluginSubmissionSource.ZIP);
+        when(submission.getSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
         ReviewTask result = service.decide(task, true, null, "author",
@@ -194,7 +194,7 @@ class PluginReviewDecisionServiceTest {
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
-        PluginSubmission submission = mock(PluginSubmission.class);
+        PluginSubmit submission = mock(PluginSubmit.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -206,7 +206,7 @@ class PluginReviewDecisionServiceTest {
         when(report.getPluginSubmissionId()).thenReturn(SUBMISSION_ID);
         when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
         when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(submission.getSource()).thenReturn(PluginSubmissionSource.ZIP);
+        when(submission.getSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
         service.decide(task, false, "bad bundle", "admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);

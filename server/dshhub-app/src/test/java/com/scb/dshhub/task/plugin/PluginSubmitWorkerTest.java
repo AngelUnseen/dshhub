@@ -18,15 +18,15 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanAdapterException;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
-import com.scb.dshhub.domain.plugin.PluginSubmissionStatus;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
 import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
-import com.scb.dshhub.service.plugin.PluginSubmissionStateService;
+import com.scb.dshhub.service.plugin.PluginSubmitStateService;
 import com.scb.dshhub.service.plugin.StagedPackage;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -53,7 +53,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  *   <li>唯一索引冲突 / 重复投递一律<b>幂等收敛为 {@code LISTED}</b>，而不是报错。</li>
  * </ul>
  */
-class PluginSubmissionWorkerTest {
+class PluginSubmitWorkerTest {
 
     private static final long SUBMISSION_ID = 7L;
     private static final long VERSION_ID = 77L;
@@ -62,30 +62,30 @@ class PluginSubmissionWorkerTest {
     @TempDir
     Path workRoot;
 
-    private PluginSubmissionStateService state;
+    private PluginSubmitStateService state;
     private PluginPackageMaterializer materializer;
     private PluginTrustScanPort scanPort;
     private NpmRegistryPort npmRegistry;
-    private PluginSubmissionWorker worker;
+    private PluginSubmitWorker worker;
 
     @BeforeEach
     void setUp() {
-        state = Mockito.mock(PluginSubmissionStateService.class);
+        state = Mockito.mock(PluginSubmitStateService.class);
         materializer = Mockito.mock(PluginPackageMaterializer.class);
         scanPort = Mockito.mock(PluginTrustScanPort.class);
         npmRegistry = Mockito.mock(NpmRegistryPort.class);
-        worker = new PluginSubmissionWorker(state, materializer, scanPort, new PluginScanDecision(),
-                npmRegistry, new PluginSubmissionRetryPolicy(MAX_ATTEMPTS), 20);
+        worker = new PluginSubmitWorker(state, materializer, scanPort, new PluginScanDecision(),
+                npmRegistry, new PluginSubmitRetryPolicy(MAX_ATTEMPTS), 20);
     }
 
     @Test
     @DisplayName("RED without a waiver only writes SCAN_RED: no version, no publish, no index dirt")
     void redBuildsNothing() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(report(List.of("install-script"), List.of()));
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
@@ -101,11 +101,11 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("RED with an effective waiver continues to the listing branch")
     void redWithWaiverContinues() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(report(List.of("install-script"), List.of()));
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
@@ -121,11 +121,11 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("CLEAR + npm lists directly and never reaches the publication step")
     void clearNpmListsDirectly() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(report(List.of(), List.of()));
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
@@ -145,9 +145,9 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("CLEAR + upload publishes the scanned bytes and then converges to LISTED")
     void clearUploadPublishes() {
-        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
+        PluginSubmit submission = submission(PluginSubmitSource.ZIP);
         claimTimes(submission, 1);
-        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
         when(materializer.materialize(submission)).thenReturn(staged);
@@ -167,11 +167,11 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("REVIEW still lists (capabilities are disclosed, not blocking)")
     void reviewStillLists() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(report(List.of(), List.of("fs-write")));
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
@@ -188,11 +188,11 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("an ERROR verdict retries with exponential backoff before the attempt budget runs out")
     void errorRetriesBeforeExhaustion() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 2);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(TrustCheckReport.incomplete(2, "tool", List.of("scanner reported errors")));
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
@@ -208,12 +208,12 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("an ERROR verdict becomes terminal once maxAttempts is reached")
     void errorFailsTerminalWhenExhausted() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, MAX_ATTEMPTS);
         assertThat(submission.getAttemptCount()).isEqualTo(MAX_ATTEMPTS);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(TrustCheckReport.incomplete(2, "tool", List.of("scanner reported errors")));
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
@@ -227,11 +227,11 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("a non-retryable scanner rejection terminates on the first attempt")
     void nonRetryableScanFailureTerminatesImmediately() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenThrow(PluginScanAdapterException.nonRetryable(
                         "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID", "package.json does not match"));
@@ -245,11 +245,11 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("a unique-index conflict converges to LISTED instead of failing")
     void uniqueIndexConflictConverges() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(report(List.of(), List.of()));
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
@@ -266,11 +266,11 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("a failed convergence retries instead of pretending the submission is LISTED")
     void failedConvergenceRetries() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(report(List.of(), List.of()));
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
@@ -285,17 +285,17 @@ class PluginSubmissionWorkerTest {
         verify(state).retryLater(eq(SUBMISSION_ID), any(), eq(PluginScanDecision.SCAN_FAILED_CODE));
         verify(state, never()).failTerminal(anyLong(), anyString(), anyString());
         verify(state, never()).markPublishedAfterUpload(anyLong(), any(), any(), any(), anyBoolean());
-        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmissionStatus.LISTED);
+        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmitStatus.LISTED);
     }
 
     @Test
     @DisplayName("a failed convergence on the last attempt becomes terminal")
     void failedConvergenceOnLastAttemptFailsTerminal() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, MAX_ATTEMPTS);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.empty());
-        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmissionSource.NPM));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.NPM));
         when(scanPort.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(report(List.of(), List.of()));
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
@@ -308,15 +308,15 @@ class PluginSubmissionWorkerTest {
         verify(state).convergeToListed(SUBMISSION_ID);
         verify(state, never()).retryLater(anyLong(), any(), anyString());
         verify(state).failTerminal(eq(SUBMISSION_ID), eq(PluginScanDecision.SCAN_FAILED_CODE), anyString());
-        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmissionStatus.LISTED);
+        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmitStatus.LISTED);
     }
 
     @Test
     @DisplayName("a duplicate delivery converges before any materialisation work happens")
     void duplicateDeliveryConvergesEarly() {
-        PluginSubmission submission = submission(PluginSubmissionSource.NPM);
+        PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
-        PluginSubmission alreadyListed = submission(PluginSubmissionSource.NPM);
+        PluginSubmit alreadyListed = submission(PluginSubmitSource.NPM);
         ReflectionTestUtils.setField(alreadyListed, "id", 99L);
         when(state.load(SUBMISSION_ID)).thenReturn(submission);
         when(state.findListed(anyString(), anyString())).thenReturn(Optional.of(alreadyListed));
@@ -332,7 +332,7 @@ class PluginSubmissionWorkerTest {
     @Test
     @DisplayName("the lease owner id always fits the 64 character column")
     void ownerIdFitsTheColumn() {
-        assertThat(PluginSubmissionWorker.ownerId()).isNotBlank().hasSizeLessThanOrEqualTo(64);
+        assertThat(PluginSubmitWorker.ownerId()).isNotBlank().hasSizeLessThanOrEqualTo(64);
     }
 
     // ---- 代发队列（design §4.6 / tasks.md T13）：审核通过 → APPROVED → worker 代发 ----
@@ -343,7 +343,7 @@ class PluginSubmissionWorkerTest {
         when(state.findPublishQueuedVersions(any(Instant.class), anyInt()))
                 .thenReturn(List.of(queuedVersion(0)));
         when(state.findSubmissionByVersion(VERSION_ID))
-                .thenReturn(Optional.of(submission(PluginSubmissionSource.NPM)));
+                .thenReturn(Optional.of(submission(PluginSubmitSource.NPM)));
 
         worker.dispatchPublishQueue();
 
@@ -358,8 +358,8 @@ class PluginSubmissionWorkerTest {
     @DisplayName("queue dispatch: 2xx lists the version with the very bytes it re-materialized")
     void queuePublishSuccessLists() {
         PluginVersion version = queuedVersion(0);
-        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
-        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        PluginSubmit submission = submission(PluginSubmitSource.ZIP);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
         when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
         when(materializer.materialize(submission)).thenReturn(staged);
@@ -378,8 +378,8 @@ class PluginSubmissionWorkerTest {
     @DisplayName("queue dispatch: a 409 duplicate publish converges via view-then-decide")
     void queueConflictConvergesThroughRegistryView() {
         PluginVersion version = queuedVersion(0);
-        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
-        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        PluginSubmit submission = submission(PluginSubmitSource.ZIP);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
         when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
         when(materializer.materialize(submission)).thenReturn(staged);
@@ -403,8 +403,8 @@ class PluginSubmissionWorkerTest {
     @DisplayName("queue dispatch: a 409 without the artifact on the registry stops the version")
     void queueConflictWithoutArtifactStops() {
         PluginVersion version = queuedVersion(0);
-        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
-        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        PluginSubmit submission = submission(PluginSubmitSource.ZIP);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
         when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
         when(materializer.materialize(submission)).thenReturn(staged);
@@ -425,8 +425,8 @@ class PluginSubmissionWorkerTest {
     @DisplayName("queue dispatch: a non-retryable 4xx stops the version with a sanitized reason")
     void queueNonRetryableFailureStops() {
         PluginVersion version = queuedVersion(0);
-        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
-        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        PluginSubmit submission = submission(PluginSubmitSource.ZIP);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
         when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
         when(materializer.materialize(submission)).thenReturn(staged);
@@ -446,8 +446,8 @@ class PluginSubmissionWorkerTest {
     @DisplayName("queue dispatch: an unreachable registry schedules a backoff retry")
     void queueRetryableFailureSchedulesBackoff() {
         PluginVersion version = queuedVersion(0);
-        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
-        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        PluginSubmit submission = submission(PluginSubmitSource.ZIP);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
         when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
         when(materializer.materialize(submission)).thenReturn(staged);
@@ -471,8 +471,8 @@ class PluginSubmissionWorkerTest {
     @DisplayName("queue dispatch: exhausting maxAttempts stops the version and warns")
     void queueExhaustionStopsWithAlert() {
         PluginVersion version = queuedVersion(MAX_ATTEMPTS - 1);
-        PluginSubmission submission = submission(PluginSubmissionSource.ZIP);
-        StagedPackage staged = staged(PluginSubmissionSource.ZIP);
+        PluginSubmit submission = submission(PluginSubmitSource.ZIP);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.findPublishQueuedVersions(any(Instant.class), anyInt())).thenReturn(List.of(version));
         when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
         when(materializer.materialize(submission)).thenReturn(staged);
@@ -503,7 +503,7 @@ class PluginSubmissionWorkerTest {
 
     private PluginVersion queuedVersion(int attemptCount) {
         PluginVersion version = new PluginVersion(1L, "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.ZIP, "user-1");
+                PluginSubmitSource.ZIP, "user-1");
         ReflectionTestUtils.setField(version, "id", VERSION_ID);
         version.markAwaitingReview();
         version.markApproved("reviewer-1");
@@ -513,20 +513,20 @@ class PluginSubmissionWorkerTest {
         return version;
     }
 
-    private PluginSubmission submission(PluginSubmissionSource source) {
-        PluginSubmission submission = new PluginSubmission(1L, "user-1", source, "demo", "1.0.0");
+    private PluginSubmit submission(PluginSubmitSource source) {
+        PluginSubmit submission = new PluginSubmit(1L, "user-1", source, "demo", "1.0.0");
         ReflectionTestUtils.setField(submission, "id", SUBMISSION_ID);
         return submission;
     }
 
-    private void claimTimes(PluginSubmission submission, int times) {
+    private void claimTimes(PluginSubmit submission, int times) {
         Instant now = Instant.now();
         for (int attempt = 0; attempt < times; attempt++) {
             assertThat(submission.claim(now, Duration.ZERO, "test-owner")).isTrue();
         }
     }
 
-    private StagedPackage staged(PluginSubmissionSource source) {
+    private StagedPackage staged(PluginSubmitSource source) {
         return new StagedPackage(SUBMISSION_ID, "demo", "1.0.0", PluginSourceType.NPM, source,
                 workRoot.resolve("submission-7-abc").resolve("package.tgz"), "staging/7/package.tgz",
                 1024L, "sha512-value", null, "# demo", Map.of("name", "demo"), null, null, null);

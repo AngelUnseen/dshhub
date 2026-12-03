@@ -4,14 +4,14 @@ import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.scan.PluginScanAdapterException;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionPayload;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
-import com.scb.dshhub.service.plugin.PluginSubmissionStateService;
+import com.scb.dshhub.service.plugin.PluginSubmitStateService;
 import com.scb.dshhub.service.plugin.StagedPackage;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
@@ -41,25 +41,25 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(prefix = "dshhub.plugin.submission", name = "worker-enabled",
         havingValue = "true", matchIfMissing = true)
-public class PluginSubmissionWorker {
+public class PluginSubmitWorker {
 
-    private static final Logger log = LoggerFactory.getLogger(PluginSubmissionWorker.class);
+    private static final Logger log = LoggerFactory.getLogger(PluginSubmitWorker.class);
 
-    private final PluginSubmissionStateService state;
+    private final PluginSubmitStateService state;
     private final PluginPackageMaterializer materializer;
     private final com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort scanPort;
     private final PluginScanDecision scanDecision;
     private final NpmRegistryPort npmRegistry;
-    private final PluginSubmissionRetryPolicy retryPolicy;
+    private final PluginSubmitRetryPolicy retryPolicy;
     private final int batchSize;
     private final String owner;
 
-    public PluginSubmissionWorker(PluginSubmissionStateService state,
+    public PluginSubmitWorker(PluginSubmitStateService state,
                                   PluginPackageMaterializer materializer,
                                   com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort scanPort,
                                   PluginScanDecision scanDecision,
                                   NpmRegistryPort npmRegistry,
-                                  PluginSubmissionRetryPolicy retryPolicy,
+                                  PluginSubmitRetryPolicy retryPolicy,
                                   @Value("${dshhub.plugin.submission.batch-size:20}") int batchSize) {
         this.state = state;
         this.materializer = materializer;
@@ -74,21 +74,21 @@ public class PluginSubmissionWorker {
     /**
      * 轮询一批可派发的提交。
      *
-     * <p>{@code scheduler} 指向 {@link com.scb.dshhub.config.PluginSubmissionSchedulingConfig#SCHEDULER_BEAN_NAME}：
+     * <p>{@code scheduler} 指向 {@link com.scb.dshhub.config.PluginSubmitSchedulingConfig#SCHEDULER_BEAN_NAME}：
      * 这批工作会在调度线程里停留数十分钟（下载 + 扫描），必须与技能扫描派发等既有
      * {@code @Scheduled} 分池，否则会把默认单线程调度池饿死。
      */
     @Scheduled(fixedDelayString = "${dshhub.plugin.submission.interval-ms:5000}",
-            scheduler = com.scb.dshhub.config.PluginSubmissionSchedulingConfig.SCHEDULER_BEAN_NAME)
+            scheduler = com.scb.dshhub.config.PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME)
     public void runOnce() {
-        List<PluginSubmission> claimed;
+        List<PluginSubmit> claimed;
         try {
             claimed = state.claimBatch(owner, batchSize);
         } catch (RuntimeException e) {
             log.warn("Failed to claim plugin submissions: {}", e.getClass().getSimpleName());
             claimed = List.of();
         }
-        for (PluginSubmission submission : claimed) {
+        for (PluginSubmit submission : claimed) {
             try {
                 process(submission);
             } catch (RuntimeException e) {
@@ -135,14 +135,14 @@ public class PluginSubmissionWorker {
             // 停机行：审核结论不回滚，只等手动重试重新入队。
             return;
         }
-        Optional<PluginSubmission> submissionOpt = state.findSubmissionByVersion(version.getId());
+        Optional<PluginSubmit> submissionOpt = state.findSubmissionByVersion(version.getId());
         if (submissionOpt.isEmpty() || !submissionOpt.get().getSource().requiresPublication()) {
             // 谓词外的防御：非上传型来源永远不该出现在队列里（npm/git 不经代发）。
             log.warn("Skipping a publish queue row without an upload-source submission: versionId={}",
                     version.getId());
             return;
         }
-        PluginSubmission submission = submissionOpt.get();
+        PluginSubmit submission = submissionOpt.get();
         StagedPackage staged;
         try {
             staged = materializer.materialize(submission);
@@ -219,12 +219,12 @@ public class PluginSubmissionWorker {
     }
 
     /**
-     * 处理一条已认领的提交。可测试的边界：所有持久化都走 {@link PluginSubmissionStateService}，
+     * 处理一条已认领的提交。可测试的边界：所有持久化都走 {@link PluginSubmitStateService}，
      * 所有网络都走端口，因此单测可以完全用替身驱动全链路。
      */
-    public void process(PluginSubmission claimed) {
+    public void process(PluginSubmit claimed) {
         Long submissionId = claimed.getId();
-        PluginSubmission submission = state.load(submissionId);
+        PluginSubmit submission = state.load(submissionId);
         if (submission == null) {
             return;
         }
@@ -260,7 +260,7 @@ public class PluginSubmissionWorker {
                 state.updateGitCoordinates(submissionId, staged.packageName(), staged.version(),
                         staged.gitCommit(), staged.gitBranch(), staged.gitResolvedAt());
                 submission.updateGitCoordinates(staged.packageName(), staged.version());
-                submission.setSourcePayload(PluginSubmissionPayload.withGitRef(
+                submission.setSourcePayload(PluginSubmitPayload.withGitRef(
                         submission.getSourcePayload(), staged.gitBranch(), staged.gitCommit(),
                         staged.gitResolvedAt()));
                 state.assertGitVersionAvailable(staged.packageName(), staged.version());
@@ -298,7 +298,7 @@ public class PluginSubmissionWorker {
         }
     }
 
-    private void distribute(PluginSubmission submission, StagedPackage staged, TrustCheckReport report,
+    private void distribute(PluginSubmit submission, StagedPackage staged, TrustCheckReport report,
                             PluginScanDecision.ScanJudgement judgement, Long reportId, int attemptCount) {
         Long submissionId = submission.getId();
         if (judgement.isError()) {

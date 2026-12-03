@@ -10,7 +10,7 @@ import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -248,7 +248,7 @@ class PluginIndexValidatorTest {
         Plugin plugin = new Plugin(1L, "bar", "bar", "author-1", PluginVisibility.PUBLIC);
         plugin.markListed(1L);
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
-                PluginSubmissionSource.FOLDER, "author-1");
+                PluginSubmitSource.FOLDER, "author-1");
         entity.markListed(PUBLISHED_AT);
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
                 List.of(PluginIndexVersionRow.of(entity)));
@@ -279,7 +279,7 @@ class PluginIndexValidatorTest {
         Plugin plugin = new Plugin(1L, "bar", "bar", "author-1", PluginVisibility.PUBLIC);
         plugin.markListed(1L);
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
-                PluginSubmissionSource.FOLDER, "author-1");
+                PluginSubmitSource.FOLDER, "author-1");
         entity.setSha512("recorded-sha512");
         entity.markListed(PUBLISHED_AT);
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
@@ -301,7 +301,7 @@ class PluginIndexValidatorTest {
         Plugin plugin = new Plugin(1L, "bar", "bar", "author-1", PluginVisibility.PUBLIC);
         plugin.markListed(1L);
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
-                PluginSubmissionSource.FOLDER, "author-1");
+                PluginSubmitSource.FOLDER, "author-1");
         entity.markListed(PUBLISHED_AT);
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
                 List.of(PluginIndexVersionRow.of(entity)));

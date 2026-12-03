@@ -18,7 +18,7 @@ import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
 import com.scb.dshhub.domain.plugin.PluginLabelRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
@@ -160,7 +160,7 @@ class S23IndexVisibilityFilterTest {
 
     private static PluginVersion listedVersion(Long id, Long pluginId, String version, long publishTimestamp) {
         PluginVersion row = new PluginVersion(pluginId, version, PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "author-1");
+                PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
         row.markListed(publishTimestamp);
         return row;

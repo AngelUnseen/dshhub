@@ -8,8 +8,8 @@
 | Controller | 路径前缀 | 说明 |
 |---|---|---|
 | `PluginController` | `/api/v1/plugins/**` | 目录列表、详情、版本列表、分类修改、上下架、撤版/恢复、软删、释放包名、**代发重试**、统计上报 |
-| `PluginSubmissionController` | `/api/v1/plugins/submissions/**`、`/api/v1/plugins/submit-capabilities` | 提交、提交状态轮询、**提交入口可用性**（`PRD §6.1` 能力开关，前端唯一判定来源，§7.2） |
-| `PluginSubmissionFileController` | `/api/v1/plugins/submissions/{id}/files`、`.../files/content`、`.../files/download` | **审核用包内文件只读浏览**（清单/单文件/下载）。独立成类而不是塞进 `PluginSubmissionController`：这一组端点的响应头、审计与限流都与提交轮询完全不同，混在一个类里最容易在改一处时把 `text/html` 漏出去（§7.2、§7.6） |
+| `PluginSubmitController` | `/api/v1/plugins/submissions/**`、`/api/v1/plugins/submit-capabilities` | 提交、提交状态轮询、**提交入口可用性**（`PRD §6.1` 能力开关，前端唯一判定来源，§7.2） |
+| `PluginSubmitFileController` | `/api/v1/plugins/submissions/{id}/files`、`.../files/content`、`.../files/download` | **审核用包内文件只读浏览**（清单/单文件/下载）。独立成类而不是塞进 `PluginSubmitController`：这一组端点的响应头、审计与限流都与提交轮询完全不同，混在一个类里最容易在改一处时把 `text/html` 漏出去（§7.2、§7.6） |
 | `PluginIndexController` | `/dsh/**` | `index.json`、`icons/**`、`install/**.md` |
 | `PluginSecurityScanController` | `/api/v1/plugins/scan-reports/**`、`.../versions/{v}/security-scan` | 披露、完整报告 |
 | `PluginDashboardController` | `/api/v1/dashboard/plugins`、`/api/v1/dashboard/namespaces/{slug}/plugins` | 我的插件、空间维度列表 |

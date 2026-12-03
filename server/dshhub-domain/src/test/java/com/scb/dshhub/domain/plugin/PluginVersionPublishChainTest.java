@@ -3,7 +3,7 @@ package com.scb.dshhub.domain.plugin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
@@ -165,7 +165,7 @@ class PluginVersionPublishChainTest {
     }
 
     private PluginVersion scanPassed() {
-        return new PluginVersion(1L, "1.0.0", PluginSourceType.NPM, PluginSubmissionSource.ZIP, "author");
+        return new PluginVersion(1L, "1.0.0", PluginSourceType.NPM, PluginSubmitSource.ZIP, "author");
     }
 
     private PluginVersion reviewPending() {

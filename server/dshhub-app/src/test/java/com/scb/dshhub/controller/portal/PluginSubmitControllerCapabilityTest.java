@@ -15,7 +15,7 @@ import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginSubmitCapabilitiesResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.service.plugin.PluginSubmissionService;
+import com.scb.dshhub.service.plugin.PluginSubmitService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -37,10 +37,10 @@ import org.springframework.context.support.StaticMessageSource;
  * <p>控制器只做两件事：确认身份、把结果塞进统一信封。判定规则不在这一层，
  * 错误体也不在这一层（硬规则 1）。
  */
-class PluginSubmissionControllerCapabilityTest {
+class PluginSubmitControllerCapabilityTest {
 
-    private final PluginSubmissionService submissionService = mock(PluginSubmissionService.class);
-    private final PluginSubmissionController controller = new PluginSubmissionController(
+    private final PluginSubmitService submissionService = mock(PluginSubmitService.class);
+    private final PluginSubmitController controller = new PluginSubmitController(
             submissionService, responseFactory());
 
     @Test

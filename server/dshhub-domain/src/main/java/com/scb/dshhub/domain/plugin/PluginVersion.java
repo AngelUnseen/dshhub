@@ -1,7 +1,7 @@
 package com.scb.dshhub.domain.plugin;
 
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -24,7 +24,7 @@ import org.hibernate.type.SqlTypes;
  * 不可变版本记录，采用 design §5.2 的七态状态机。
  *
  * <p>{@code PUBLISHING} 与发布重试只发生在上传型来源
- * （{@link PluginSubmissionSource#requiresPublication()}）；npm/git 审核通过后直接 LISTED。
+ * （{@link PluginSubmitSource#requiresPublication()}）；npm/git 审核通过后直接 LISTED。
  */
 @Entity
 @Table(name = "plugin_version")
@@ -119,7 +119,7 @@ public class PluginVersion {
     }
 
     public PluginVersion(Long pluginId, String version, PluginSourceType sourceType,
-                         PluginSubmissionSource submissionSource, String createdBy) {
+                         PluginSubmitSource submissionSource, String createdBy) {
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.version = Objects.requireNonNull(version, "version must not be null");
         setSourceType(Objects.requireNonNull(sourceType, "sourceType must not be null"));
@@ -212,8 +212,8 @@ public class PluginVersion {
         return status;
     }
 
-    public PluginSubmissionSource getSubmissionSource() {
-        return PluginSubmissionSource.fromDbValue(submissionSource);
+    public PluginSubmitSource getSubmissionSource() {
+        return PluginSubmitSource.fromDbValue(submissionSource);
     }
 
     public PluginScanVerdict getScanVerdict() {
@@ -252,7 +252,7 @@ public class PluginVersion {
         this.sourceType = sourceType.dbValue();
     }
 
-    public void setSubmissionSource(PluginSubmissionSource submissionSource) {
+    public void setSubmissionSource(PluginSubmitSource submissionSource) {
         this.submissionSource = submissionSource.dbValue();
     }
 

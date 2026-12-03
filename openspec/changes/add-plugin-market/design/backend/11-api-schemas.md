@@ -61,7 +61,7 @@ components:
       nullable: true
       enum: [clear, review, red]
       description: 四态中 error 不落库为 verdict——扫描失败表现为 report.status=FAILED
-    PluginSubmissionStatus:
+    PluginSubmitStatus:
       type: string
       enum: [RECEIVED, MATERIALIZING, SCANNING, SCAN_RED, REVIEW_PENDING, PUBLISHING,
              LISTED, SCAN_FAILED, REVIEW_REJECTED, PUBLISH_FAILED, VALIDATION_FAILED, CANCELED]

@@ -2,7 +2,7 @@ package com.scb.dshhub.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.scb.dshhub.task.plugin.PluginSubmissionWorker;
+import com.scb.dshhub.task.plugin.PluginSubmitWorker;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,17 +23,17 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
  * 第 2 条是这次改动的真实风险点：Spring 在"全容器只有一个 {@code TaskScheduler} 且不叫 {@code taskScheduler}"
  * 时会把所有未指定调度器的定时任务都挂到它上面，那等于把技能扫描派发塞进插件池。
  */
-class PluginSubmissionSchedulingConfigTest {
+class PluginSubmitSchedulingConfigTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withUserConfiguration(SchedulingConfig.class, PluginSubmissionSchedulingConfig.class);
+            .withUserConfiguration(SchedulingConfig.class, PluginSubmitSchedulingConfig.class);
 
     @Test
     @DisplayName("a dedicated plugin scheduler bean exists with its own thread budget")
     void pluginSchedulerIsItsOwnPool() {
         runner.run(context -> {
-            assertThat(context).hasBean(PluginSubmissionSchedulingConfig.SCHEDULER_BEAN_NAME);
-            Object bean = context.getBean(PluginSubmissionSchedulingConfig.SCHEDULER_BEAN_NAME);
+            assertThat(context).hasBean(PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME);
+            Object bean = context.getBean(PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME);
             assertThat(bean).isInstanceOf(ThreadPoolTaskScheduler.class);
 
             ThreadPoolTaskScheduler scheduler = (ThreadPoolTaskScheduler) bean;
@@ -53,7 +53,7 @@ class PluginSubmissionSchedulingConfigTest {
 
             TaskScheduler shared = context.getBean(SchedulingConfig.DEFAULT_SCHEDULER_BEAN_NAME,
                     TaskScheduler.class);
-            TaskScheduler plugin = context.getBean(PluginSubmissionSchedulingConfig.SCHEDULER_BEAN_NAME,
+            TaskScheduler plugin = context.getBean(PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME,
                     TaskScheduler.class);
             assertThat(plugin).isNotSameAs(shared);
         });
@@ -64,7 +64,7 @@ class PluginSubmissionSchedulingConfigTest {
     void poolSizeIsConfigurable() {
         runner.withPropertyValues("dshhub.plugin.submission.scheduler-pool-size=3").run(context -> {
             ThreadPoolTaskScheduler scheduler = context.getBean(
-                    PluginSubmissionSchedulingConfig.SCHEDULER_BEAN_NAME, ThreadPoolTaskScheduler.class);
+                    PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME, ThreadPoolTaskScheduler.class);
             assertThat(configuredPoolSize(scheduler)).isEqualTo(3);
         });
     }
@@ -73,19 +73,19 @@ class PluginSubmissionSchedulingConfigTest {
     @DisplayName("disabling the worker also disables its scheduler")
     void disabledWorkerHasNoPluginScheduler() {
         runner.withPropertyValues("dshhub.plugin.submission.worker-enabled=false").run(context -> {
-            assertThat(context).doesNotHaveBean(PluginSubmissionSchedulingConfig.SCHEDULER_BEAN_NAME);
+            assertThat(context).doesNotHaveBean(PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME);
             assertThat(context).hasBean(SchedulingConfig.DEFAULT_SCHEDULER_BEAN_NAME);
         });
     }
 
     @Test
-    @DisplayName("PluginSubmissionWorker.runOnce is bound to the dedicated scheduler by name")
+    @DisplayName("PluginSubmitWorker.runOnce is bound to the dedicated scheduler by name")
     void runOnceTargetsThePluginScheduler() throws NoSuchMethodException {
-        Method runOnce = PluginSubmissionWorker.class.getMethod("runOnce");
+        Method runOnce = PluginSubmitWorker.class.getMethod("runOnce");
         Scheduled scheduled = runOnce.getAnnotation(Scheduled.class);
 
         assertThat(scheduled).isNotNull();
-        assertThat(scheduled.scheduler()).isEqualTo(PluginSubmissionSchedulingConfig.SCHEDULER_BEAN_NAME);
+        assertThat(scheduled.scheduler()).isEqualTo(PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME);
         assertThat(scheduled.scheduler()).isEqualTo("pluginSubmissionTaskScheduler");
         assertThat(scheduled.fixedDelayString()).contains("dshhub.plugin.submission.interval-ms");
         assertThat(scheduled.fixedDelay()).isEqualTo(-1L);
@@ -95,14 +95,14 @@ class PluginSubmissionSchedulingConfigTest {
     @Test
     @DisplayName("no other @Scheduled in the worker accidentally relies on the default pool")
     void everyScheduledMethodInTheWorkerUsesThePluginScheduler() {
-        for (Method method : PluginSubmissionWorker.class.getDeclaredMethods()) {
+        for (Method method : PluginSubmitWorker.class.getDeclaredMethods()) {
             Scheduled scheduled = method.getAnnotation(Scheduled.class);
             if (scheduled == null) {
                 continue;
             }
             assertThat(scheduled.scheduler())
                     .as("@Scheduled on %s must name the plugin scheduler", method.getName())
-                    .isEqualTo(PluginSubmissionSchedulingConfig.SCHEDULER_BEAN_NAME);
+                    .isEqualTo(PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME);
         }
     }
 
@@ -111,7 +111,7 @@ class PluginSubmissionSchedulingConfigTest {
     void poolSizeIsClampedToAtLeastOne() {
         runner.withPropertyValues("dshhub.plugin.submission.scheduler-pool-size=0").run(context -> {
             ThreadPoolTaskScheduler scheduler = context.getBean(
-                    PluginSubmissionSchedulingConfig.SCHEDULER_BEAN_NAME, ThreadPoolTaskScheduler.class);
+                    PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME, ThreadPoolTaskScheduler.class);
             assertThat(configuredPoolSize(scheduler)).isEqualTo(1);
         });
     }

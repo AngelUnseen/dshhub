@@ -13,7 +13,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
  * <p>{@code taskScheduler} 这个 Bean 是**刻意显式声明**的，不是冗余：Spring 在
  * {@code @Scheduled} 未指定 {@code scheduler} 时会去找**唯一的** {@link org.springframework.scheduling.TaskScheduler} Bean；
  * 找不到就退回到内置的单线程调度器。插件提交 worker 需要自己的调度线程（见
- * {@link PluginSubmissionSchedulingConfig}），一旦容器里出现第二个 {@code TaskScheduler} 类型 Bean 而没有
+ * {@link PluginSubmitSchedulingConfig}），一旦容器里出现第二个 {@code TaskScheduler} 类型 Bean 而没有
  * 名为 {@code taskScheduler} 的那个，既有 14 个 {@code @Scheduled}（含技能扫描派发）的落点就会随解析规则漂移。
  * 因此这里把"默认池"固定成一个具名 Bean，谁都不许把它替换掉。
  *

@@ -15,7 +15,7 @@ sequenceDiagram
     participant PR as PluginReviewDecisionService
     participant RT as ReviewTaskRepository
     participant V as PluginVersionRepository
-    participant WK as PluginSubmissionWorker
+    participant WK as PluginSubmitWorker
     participant N as NpmRegistryPort
     participant I as PluginIndexService
     participant A as AuditLogService
@@ -122,9 +122,9 @@ sequenceDiagram
     autonumber
     actor RV as 空间管理员 / 提交者本人
     participant UI as 审核页 PluginFileBrowser
-    participant FC as PluginSubmissionFileController
+    participant FC as PluginSubmitFileController
     participant FS as PluginStagedFileService
-    participant Q as PluginSubmissionRepository
+    participant Q as PluginSubmitRepository
     participant C as PluginStagedFileIndexCache
     participant AR as PluginArchiveReaderPort
     participant ST as 对象存储（暂存 tarball）

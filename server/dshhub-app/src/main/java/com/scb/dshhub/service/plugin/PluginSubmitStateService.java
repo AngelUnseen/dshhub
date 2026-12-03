@@ -21,13 +21,13 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionPayload;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmissionStatus;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRouting;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
+import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRouting;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -58,13 +58,13 @@ import org.springframework.transaction.annotation.Transactional;
  * "索引该重建"两件事不会只落一半；跨步骤的长操作（下载、扫描、代发）刻意留在事务外，
  * 否则一次 120s 的扫描会一直占着数据库连接。
  */
-public class PluginSubmissionStateService {
+public class PluginSubmitStateService {
 
-    private static final Logger log = LoggerFactory.getLogger(PluginSubmissionStateService.class);
+    private static final Logger log = LoggerFactory.getLogger(PluginSubmitStateService.class);
 
     private static final int MAX_REPORT_JSON_CHARS = 1_000_000;
 
-    private final PluginSubmissionRepository submissions;
+    private final PluginSubmitRepository submissions;
     private final PluginRepository plugins;
     private final PluginVersionRepository versions;
     private final PluginScanReportRepository reports;
@@ -76,13 +76,13 @@ public class PluginSubmissionStateService {
     private final PluginScanDecision scanDecision;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
-    private final PluginSubmissionRetryPolicy retryPolicy;
+    private final PluginSubmitRetryPolicy retryPolicy;
     private final Environment environment;
     private final Clock clock;
     private final ReviewTaskRepository reviewTasks;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public PluginSubmissionStateService(PluginSubmissionRepository submissions,
+    public PluginSubmitStateService(PluginSubmitRepository submissions,
                                         PluginRepository plugins,
                                         PluginVersionRepository versions,
                                         PluginScanReportRepository reports,
@@ -94,7 +94,7 @@ public class PluginSubmissionStateService {
                                         PluginScanDecision scanDecision,
                                         AuditLogService auditLogService,
                                         RequestIdAccessor requestIdAccessor,
-                                        PluginSubmissionRetryPolicy retryPolicy,
+                                        PluginSubmitRetryPolicy retryPolicy,
                                         Environment environment,
                                         Clock clock,
                                         ReviewTaskRepository reviewTasks) {
@@ -117,11 +117,11 @@ public class PluginSubmissionStateService {
     }
 
     @Transactional
-    public List<PluginSubmission> claimBatch(String owner, int batchSize) {
+    public List<PluginSubmit> claimBatch(String owner, int batchSize) {
         Instant now = Instant.now(clock);
-        List<PluginSubmission> dispatchable = submissions.findDispatchable(now, Math.max(batchSize, 1));
-        List<PluginSubmission> claimed = new ArrayList<>();
-        for (PluginSubmission submission : dispatchable) {
+        List<PluginSubmit> dispatchable = submissions.findDispatchable(now, Math.max(batchSize, 1));
+        List<PluginSubmit> claimed = new ArrayList<>();
+        for (PluginSubmit submission : dispatchable) {
             if (!submission.claim(now, Duration.ofMinutes(5), owner)) {
                 continue;
             }
@@ -133,7 +133,7 @@ public class PluginSubmissionStateService {
     }
 
     @Transactional
-    public PluginSubmission load(Long submissionId) {
+    public PluginSubmit load(Long submissionId) {
         return submissions.findById(submissionId).orElse(null);
     }
 
@@ -157,7 +157,7 @@ public class PluginSubmissionStateService {
                                      String gitCommit, String gitBranch, Instant gitResolvedAt) {
         submissions.findById(submissionId).ifPresent(submission -> {
             submission.updateGitCoordinates(packageName, version);
-            submission.setSourcePayload(PluginSubmissionPayload.withGitRef(
+            submission.setSourcePayload(PluginSubmitPayload.withGitRef(
                     submission.getSourcePayload(), gitBranch, gitCommit, gitResolvedAt));
             submissions.save(submission);
         });
@@ -181,7 +181,7 @@ public class PluginSubmissionStateService {
             Map<String, Object> detail = new LinkedHashMap<>();
             detail.put("packageName", packageName);
             detail.put("version", version);
-            detail.put("sourceType", PluginSubmissionSource.GIT.dbValue());
+            detail.put("sourceType", PluginSubmitSource.GIT.dbValue());
             detail.put("existingStatus", "LISTED");
             detail.put(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.BUMP_VERSION.code());
             throw new com.scb.dshhub.domain.plugin.PluginApiException(
@@ -207,7 +207,7 @@ public class PluginSubmissionStateService {
     public Long saveReport(Long submissionId, TrustCheckReport report,
                            PluginScanDecision.ScanJudgement judgement, String tarballSha512,
                            Integer durationMs) {
-        PluginSubmission submission = requireSubmission(submissionId);
+        PluginSubmit submission = requireSubmission(submissionId);
         int attemptNo = Math.max(submission.getAttemptCount(), 1);
         Optional<PluginScanReport> existing = reports.findBySubmissionIdAndAttempt(submissionId, attemptNo);
         if (existing.isPresent()) {
@@ -242,7 +242,7 @@ public class PluginSubmissionStateService {
      */
     @Transactional
     public void saveFailureReport(Long submissionId, String errorCode, String errorDetail, int attemptCount) {
-        PluginSubmission submission = submissions.findById(submissionId).orElse(null);
+        PluginSubmit submission = submissions.findById(submissionId).orElse(null);
         if (submission == null) {
             return;
         }
@@ -258,7 +258,7 @@ public class PluginSubmissionStateService {
     }
 
     @Transactional
-    public boolean hasEffectiveWaiver(PluginSubmission submission, String fingerprint) {        if (fingerprint == null || fingerprint.isBlank()) {
+    public boolean hasEffectiveWaiver(PluginSubmit submission, String fingerprint) {        if (fingerprint == null || fingerprint.isBlank()) {
             return false;
         }
         return waivers.findByFingerprint(submission.getPackageName(), submission.getVersion(), fingerprint)
@@ -271,7 +271,7 @@ public class PluginSubmissionStateService {
     public boolean markScanPassed(Long submissionId, StagedPackage staged, Long reportId,
                                   PluginScanDecision.ScanJudgement judgement, boolean waived,
                                   boolean requiresReview) {
-        PluginSubmission submission = requireSubmission(submissionId);
+        PluginSubmit submission = requireSubmission(submissionId);
         Plugin plugin = ensurePlugin(submission, staged);
         PluginVersion version = createVersion(plugin, submission, staged, reportId, judgement, waived);
         String audit = "PLUGIN_SCAN_PASSED";
@@ -300,8 +300,8 @@ public class PluginSubmissionStateService {
         }
         // npm 与 git 的制品本就在可分发位置（npm 冻结版本按 registry 地址分发、git 按地址+提交号），
         // 免审通过即上架——两种来源都必须走这一支，绝不能让 git 误入代发队列（design §5.2 来源分流）。
-        if (PluginSubmissionSource.NPM == submission.getSource()
-                || PluginSubmissionSource.GIT == submission.getSource()) {
+        if (PluginSubmitSource.NPM == submission.getSource()
+                || PluginSubmitSource.GIT == submission.getSource()) {
             listVersion(plugin, version, submission, staged, judgement, waived, reportId);
             submission.toPublished(plugin.getId(), version.getId());
             submissions.save(submission);
@@ -324,7 +324,7 @@ public class PluginSubmissionStateService {
     @Transactional
     public void markPublishedAfterUpload(Long submissionId, StagedPackage staged, Long reportId,
                                          PluginScanDecision.ScanJudgement judgement, boolean waived) {
-        PluginSubmission submission = requireSubmission(submissionId);
+        PluginSubmit submission = requireSubmission(submissionId);
         Plugin plugin = plugins.findById(submission.getPluginId())
                 .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
         PluginVersion version = versions.findById(submission.getPluginVersionId())
@@ -338,7 +338,7 @@ public class PluginSubmissionStateService {
     @Transactional
     public void markPublishFailed(Long submissionId, String errorCode, String errorDetail,
                                   boolean requiresReview) {
-        PluginSubmission submission = requireSubmission(submissionId);
+        PluginSubmit submission = requireSubmission(submissionId);
         Long versionId = submission.getPluginVersionId();
         if (versionId != null) {
             versions.findById(versionId).ifPresent(version -> {
@@ -365,7 +365,7 @@ public class PluginSubmissionStateService {
 
     /** 代发队列按版本回查提交（worker 领到版本后需要暂存包键与冻结的 name@version）。 */
     @Transactional(readOnly = true)
-    public Optional<PluginSubmission> findSubmissionByVersion(Long versionId) {
+    public Optional<PluginSubmit> findSubmissionByVersion(Long versionId) {
         return submissions.findByPluginVersionId(versionId);
     }
 
@@ -396,12 +396,12 @@ public class PluginSubmissionStateService {
         plugins.save(plugin);
         markIndexDirty();
 
-        PluginSubmission submission = submissions.findByPluginVersionId(versionId).orElse(null);
+        PluginSubmit submission = submissions.findByPluginVersionId(versionId).orElse(null);
         Long auditSubjectId = versionId;
         if (submission != null) {
             auditSubjectId = submission.getId();
-            if (submission.getStatus() == PluginSubmissionStatus.REVIEW_PENDING
-                    || submission.getStatus() == PluginSubmissionStatus.PUBLISHING) {
+            if (submission.getStatus() == PluginSubmitStatus.REVIEW_PENDING
+                    || submission.getStatus() == PluginSubmitStatus.PUBLISHING) {
                 submission.toPublished(plugin.getId(), versionId);
             } else {
                 // 终态提交（PUBLISH_FAILED 手动重试成功）按幂等收敛对齐事实，不重开流程。
@@ -450,7 +450,7 @@ public class PluginSubmissionStateService {
 
     private Long auditSubjectIdOf(PluginVersion version) {
         return submissions.findByPluginVersionId(version.getId())
-                .map(PluginSubmission::getId)
+                .map(PluginSubmit::getId)
                 .orElse(version.getId());
     }
 
@@ -466,7 +466,7 @@ public class PluginSubmissionStateService {
     @Transactional
     public void markScanRed(Long submissionId, Long reportId, String errorCode,
                             PluginScanDecision.ScanJudgement judgement) {
-        PluginSubmission submission = requireSubmission(submissionId);
+        PluginSubmit submission = requireSubmission(submissionId);
         submission.toScanRed(reportId, errorCode);
         submissions.save(submission);
         Map<String, Object> detail = new LinkedHashMap<>();
@@ -478,7 +478,7 @@ public class PluginSubmissionStateService {
 
     @Transactional
     public void failTerminal(Long submissionId, String errorCode, String errorDetail) {
-        PluginSubmission submission = requireSubmission(submissionId);
+        PluginSubmit submission = requireSubmission(submissionId);
         submission.failTerminal(errorCode, errorDetail);
         submissions.save(submission);
         record(submission.getSubmittedBy(), auditActionFor(errorCode), submissionId,
@@ -487,7 +487,7 @@ public class PluginSubmissionStateService {
 
     @Transactional
     public void retryLater(Long submissionId, Duration delay, String errorCode) {
-        PluginSubmission submission = requireSubmission(submissionId);
+        PluginSubmit submission = requireSubmission(submissionId);
         submission.retryLater(Instant.now(clock), delay, errorCode);
         submissions.save(submission);
         record(submission.getSubmittedBy(), "PLUGIN_SUBMISSION_RETRY", submissionId,
@@ -501,14 +501,14 @@ public class PluginSubmissionStateService {
                 .orElse(NamespaceType.TEAM);
         long memberCount = namespaceMembers.findByNamespaceId(namespaceId, PageRequest.of(0, 1))
                 .getTotalElements();
-        return PluginSubmissionRouting.requiresReview(type, memberCount);
+        return PluginSubmitRouting.requiresReview(type, memberCount);
     }
 
-    public PluginSubmissionRetryPolicy retryPolicy() {
+    public PluginSubmitRetryPolicy retryPolicy() {
         return retryPolicy;
     }
 
-    private void listVersion(Plugin plugin, PluginVersion version, PluginSubmission submission,
+    private void listVersion(Plugin plugin, PluginVersion version, PluginSubmit submission,
                              StagedPackage staged, PluginScanDecision.ScanJudgement judgement,
                              boolean waived, Long reportId) {
         long publishTimestamp = Instant.now(clock).toEpochMilli();
@@ -531,7 +531,7 @@ public class PluginSubmissionStateService {
         record(submission.getSubmittedBy(), "PLUGIN_LISTED", submission.getId(), detail);
     }
 
-    private Plugin ensurePlugin(PluginSubmission submission, StagedPackage staged) {
+    private Plugin ensurePlugin(PluginSubmit submission, StagedPackage staged) {
         return plugins.findLockedActiveByPackageName(staged.packageName()).map(plugin -> {
             requireAvailablePackage(plugin, submission.getNamespaceId());
             return plugin;
@@ -560,7 +560,7 @@ public class PluginSubmissionStateService {
         }
     }
 
-    private PluginVersion createVersion(Plugin plugin, PluginSubmission submission, StagedPackage staged,
+    private PluginVersion createVersion(Plugin plugin, PluginSubmit submission, StagedPackage staged,
                                         Long reportId, PluginScanDecision.ScanJudgement judgement,
                                         boolean waived) {
         PluginVersion version = new PluginVersion(plugin.getId(), staged.version(), staged.sourceType(),
@@ -599,8 +599,8 @@ public class PluginSubmissionStateService {
         return environment.getProperty("dshhub.plugin.npm.registry-url", "");
     }
 
-    private PluginVisibility visibilityOf(PluginSubmission submission) {
-        return PluginSubmissionPayload.visibility(submission.getSourcePayload())
+    private PluginVisibility visibilityOf(PluginSubmit submission) {
+        return PluginSubmitPayload.visibility(submission.getSourcePayload())
                 .orElseThrow(() -> new IllegalStateException("submission is missing its visibility"));
     }
 
@@ -615,7 +615,7 @@ public class PluginSubmissionStateService {
         }
     }
 
-    private Map<String, Object> auditDetail(PluginSubmission submission, StagedPackage staged,
+    private Map<String, Object> auditDetail(PluginSubmit submission, StagedPackage staged,
                                             PluginScanDecision.ScanJudgement judgement, boolean waived) {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("version", submission.getVersion());
@@ -667,7 +667,7 @@ public class PluginSubmissionStateService {
                 requestIdAccessor.current(), null, null, toJson(detail));
     }
 
-    private PluginSubmission requireSubmission(Long submissionId) {
+    private PluginSubmit requireSubmission(Long submissionId) {
         return submissions.findById(submissionId)
                 .orElseThrow(() -> new IllegalStateException("submission not found: " + submissionId));
     }
@@ -681,7 +681,7 @@ public class PluginSubmissionStateService {
 
     /** 供 worker 判断"是否已收敛为 LISTED"（重复投递幂等）。 */
     @Transactional
-    public Optional<PluginSubmission> findListed(String packageName, String version) {
+    public Optional<PluginSubmit> findListed(String packageName, String version) {
         return submissions.findListedByPackageNameAndVersion(packageName, version);
     }
 
@@ -692,8 +692,8 @@ public class PluginSubmissionStateService {
      */
     @Transactional
     public boolean convergeToListed(Long submissionId) {
-        PluginSubmission submission = requireSubmission(submissionId);
-        Optional<PluginSubmission> listed = submissions.findListedByPackageNameAndVersion(
+        PluginSubmit submission = requireSubmission(submissionId);
+        Optional<PluginSubmit> listed = submissions.findListedByPackageNameAndVersion(
                 submission.getPackageName(), submission.getVersion());
         if (listed.isEmpty() || listed.get().getPluginId() == null
                 || listed.get().getPluginVersionId() == null) {

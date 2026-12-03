@@ -9,7 +9,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 /**
  * 插件提交 worker 的**私有调度器**（design §4.2）。
  *
- * <p>为什么必须给它单独一个池：{@code PluginSubmissionWorker.runOnce} 在调度线程里串行处理一批提交，
+ * <p>为什么必须给它单独一个池：{@code PluginSubmitWorker.runOnce} 在调度线程里串行处理一批提交，
  * 每条都要下载 tarball（≤120s）再调扫描器（读超时 130s），一批 20 条可以占用调度线程几十分钟。
  * 默认调度池是单线程的，混用会把 {@code ScanTaskOutboxDispatcher}（5s）等既有 {@code @Scheduled}
  * 全部饿死——那是既有链路回归。分开之后插件提交再慢也只拖自己。
@@ -19,9 +19,9 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 @Configuration
 @ConditionalOnProperty(prefix = "dshhub.plugin.submission", name = "worker-enabled",
         havingValue = "true", matchIfMissing = true)
-public class PluginSubmissionSchedulingConfig {
+public class PluginSubmitSchedulingConfig {
 
-    /** 插件提交调度池的 Bean 名；{@code PluginSubmissionWorker} 的 {@code @Scheduled} 直接引用它。 */
+    /** 插件提交调度池的 Bean 名；{@code PluginSubmitWorker} 的 {@code @Scheduled} 直接引用它。 */
     public static final String SCHEDULER_BEAN_NAME = "pluginSubmissionTaskScheduler";
 
     /**

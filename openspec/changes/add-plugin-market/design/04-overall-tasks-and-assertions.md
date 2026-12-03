@@ -14,7 +14,7 @@
    - 扫描任务：四裁决分支的单测 + scanner 契约测试（503/504/400 各一条）。
    - 状态机任务：每个终态至少一条测试，含"重试耗尽"与"唯一索引冲突收敛为已上架"。
 3. **必须与其他任务同批的原子单元**（拆开会导致中间态不可用或不可验证）：
-   - `plugin_submission` 表 + `PluginSubmissionWorker` + scanner 新接口：拆开会出现"受理了但没人处理"的黑洞。
+   - `plugin_submission` 表 + `PluginSubmitWorker` + scanner 新接口：拆开会出现"受理了但没人处理"的黑洞。
    - 索引生成 + `PluginIndexRebuildWorker` + `/dsh/index.json` 读路径 + nginx：拆开会出现"生成了但拿不到"或"拿到了 HTML"。
    - `ReviewSubjectType.PLUGIN_VERSION` + `PluginReviewDecisionService` + `ReviewService` 的显式拒绝：拆开会让插件版本进入技能发布分支。
    - 审核通过 → `APPROVED` → worker 代发 → `LISTED` 这一整段：拆开会出现"审核通过了但没人发"的黑洞，作者永远停在「已通过审核，等待发布」而系统里没有一处会推进它。同批必须包含 `next_attempt_at` 的出队逻辑与「重试发布」端点。
@@ -122,7 +122,7 @@
 | `web/src/features/plugin/confirm-submit-dialog.tsx` | 新增 | `ConfirmSubmitDialog`：两步提交第二步确认弹窗，与技能发布页 `publish.tsx` 同款五行（显示名称 / `@namespace/name@version` / 可见性与表单联动 / 简介 / 末行审核说明文案复用 `publish.reviewNotice.description`）；「返回编辑」outline +「确认发布」primary；**只有确认发布发 POST**（PRD §6.3 v2.19 ⑨、§16 S25） |
 | `web/src/features/plugin/submit-back-button.tsx` | 新增 | 页头 ghost + ArrowLeft 返回按钮；**固定返回「我的插件」`/dashboard/plugins`，不读 `returnTo`、不依赖浏览器后退、不按来源改目标**（PRD §6.1 v2.20 ③；v2.19 的 normalizeSkillDetailReturnTo 口径作废；真实发布页是否覆盖 header 决定见 §14.2 Q13，产品意图不写成已实现） |
 | `web/src/features/plugin/review-files.tsx` | 新增（**薄层**） | `PluginFileBrowser`：数据接入 + 布局 + 安全约束。树/高亮/类型判定**复用** `features/skill/{file-tree*,code-renderer.tsx,file-type-utils.ts}`，不重写；**禁 `innerHTML` / `dangerouslySetInnerHTML` / `iframe` / `object` / `embed`**（§10.2、§16 S4） |
-| `server/dshhub-app/.../controller/PluginSubmissionFileController.java` | 新增 | 三个只读端点。响应头三件套（`text/plain; charset=utf-8` / `nosniff` / `CSP default-src 'none'; sandbox` / `no-store`）在控制器上写死，不依赖全局默认——全局一处改动就能把它们抹掉（§7.2、§16 S1–S3） |
+| `server/dshhub-app/.../controller/PluginSubmitFileController.java` | 新增 | 三个只读端点。响应头三件套（`text/plain; charset=utf-8` / `nosniff` / `CSP default-src 'none'; sandbox` / `no-store`）在控制器上写死，不依赖全局默认——全局一处改动就能把它们抹掉（§7.2、§16 S1–S3） |
 | `server/dshhub-infra/.../plugin/PluginTarballArchiveReader.java` | 新增 | `PluginArchiveReaderPort` 实现：tgz **顺序遍历**（无随机访问）+ 六项上限 + 二进制判定 + 流式读取（不整包进内存）（§7.6.2/§7.6.3） |
 | `web/src/app/layout.tsx` | 改 navItems | 移除 `publish`，新增 `plugins`；页脚保留发布链接 |
 | `web/src/pages/search.tsx` | 改页头 | 补「我的技能」+「发布技能」按钮组，与插件市场同构 |

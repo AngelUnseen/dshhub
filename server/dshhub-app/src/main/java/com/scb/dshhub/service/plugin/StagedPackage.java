@@ -2,7 +2,7 @@ package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Map;
@@ -18,7 +18,7 @@ public record StagedPackage(Long submissionId,
                             String packageName,
                             String version,
                             PluginSourceType sourceType,
-                            PluginSubmissionSource submissionSource,
+                            PluginSubmitSource submissionSource,
                             Path tarballPath,
                             String stagedTarballKey,
                             long sizeBytes,
@@ -44,7 +44,7 @@ public record StagedPackage(Long submissionId,
 
     /** 兼容既有 npm / zip / folder 调用方（无 Git 指纹）。 */
     public StagedPackage(Long submissionId, String packageName, String version,
-                         PluginSourceType sourceType, PluginSubmissionSource submissionSource,
+                         PluginSourceType sourceType, PluginSubmitSource submissionSource,
                          Path tarballPath, String stagedTarballKey, long sizeBytes, String sha512,
                          String enginesDsh, String readmeSnapshot, Map<String, Object> metadataSnapshot,
                          byte[] iconBytes, String iconExtension, String iconContentType) {

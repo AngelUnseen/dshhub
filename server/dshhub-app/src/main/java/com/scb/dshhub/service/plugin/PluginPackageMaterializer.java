@@ -13,9 +13,9 @@ import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionPayload;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.source.TarballRef;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
@@ -101,8 +101,8 @@ public class PluginPackageMaterializer {
         this.gitConfig = gitConfig == null ? GitSourceConfig.disabled() : gitConfig;
     }
 
-    public StagedPackage materialize(PluginSubmission submission) {
-        PluginSubmissionSource source = submission.getSource();
+    public StagedPackage materialize(PluginSubmit submission) {
+        PluginSubmitSource source = submission.getSource();
         Path workDir = createWorkDir(submission.getId());
         try {
             return switch (source) {
@@ -121,8 +121,8 @@ public class PluginPackageMaterializer {
         deleteQuietly(workDir);
     }
 
-    private StagedPackage materializeNpm(PluginSubmission submission, Path workDir) {
-        String frozenVersion = PluginSubmissionPayload.resolvedVersion(submission.getSourcePayload())
+    private StagedPackage materializeNpm(PluginSubmit submission, Path workDir) {
+        String frozenVersion = PluginSubmitPayload.resolvedVersion(submission.getSourcePayload())
                 .orElseThrow(() -> new IllegalStateException(
                         "npm submission is missing the frozen resolvedVersion"));
         Path target = workDir.resolve("package.tgz");
@@ -138,7 +138,7 @@ public class PluginPackageMaterializer {
         return staged(submission, inspection, archive, target, stagedKey, ref.sizeBytes(), ref.sha512());
     }
 
-    private StagedPackage materializeStagedArchive(PluginSubmission submission, Path workDir) {
+    private StagedPackage materializeStagedArchive(PluginSubmit submission, Path workDir) {
         String stagedKey = submission.getStagedTarballKey();
         if (stagedKey == null || stagedKey.isBlank()) {
             throw new PluginApiException("PLUGIN_FILE_PACKAGE_PURGED", "plugin.error.stagedPackagePurged",
@@ -179,11 +179,11 @@ public class PluginPackageMaterializer {
      * Git 来源物化（design §4.2 / §3.4.1）：只取默认分支最新提交、{@code depth=1} 浅克隆，
      * 之后<b>只</b>校验仓库根目录的 {@code package.json}；没有路径候选、没有自动探测。
      */
-    private StagedPackage materializeGit(PluginSubmission submission, Path workDir) {
+    private StagedPackage materializeGit(PluginSubmit submission, Path workDir) {
         if (gitResolver == null || !gitConfig.gitEnabled()) {
             throw GitErrors.unreachable("", "disabled");
         }
-        String repositoryUrl = PluginSubmissionPayload.repositoryUrl(submission.getSourcePayload())
+        String repositoryUrl = PluginSubmitPayload.repositoryUrl(submission.getSourcePayload())
                 .orElseThrow(() -> new IllegalStateException("git submission is missing its repository url"));
         GitCloneUrl url = GitCloneUrl.parse(repositoryUrl, gitConfig);
         GitResolvedRef ref = gitResolver.resolve(url);
@@ -223,14 +223,14 @@ public class PluginPackageMaterializer {
         return tarballNormalizerBean.normalize(archive);
     }
 
-    private StagedPackage staged(PluginSubmission submission, PluginPackageInspection inspection,
+    private StagedPackage staged(PluginSubmit submission, PluginPackageInspection inspection,
                                  PackageArchive archive, Path target, String stagedKey,
                                  long sizeBytes, String sha512) {
         return staged(submission, inspection, archive, target, stagedKey, sizeBytes, sha512,
                 null, null, null);
     }
 
-    private StagedPackage staged(PluginSubmission submission, PluginPackageInspection inspection,
+    private StagedPackage staged(PluginSubmit submission, PluginPackageInspection inspection,
                                  PackageArchive archive, Path target, String stagedKey,
                                  long sizeBytes, String sha512, String gitUrl, GitResolvedRef gitRef,
                                  Instant gitResolvedAt) {
@@ -255,7 +255,7 @@ public class PluginPackageMaterializer {
             metadata.put("enginesDsh", inspection.enginesDsh());
         }
         metadata.put("submissionSource", submission.getSource().dbValue());
-        PluginSourceType sourceType = submission.getSource() == PluginSubmissionSource.GIT
+        PluginSourceType sourceType = submission.getSource() == PluginSubmitSource.GIT
                 ? PluginSourceType.GIT
                 : PluginSourceType.NPM;
         return new StagedPackage(submission.getId(), inspection.packageName(), inspection.version(),
@@ -280,8 +280,8 @@ public class PluginPackageMaterializer {
         return file.map(PackageArchive.File::bytes).orElse(null);
     }
 
-    private void verifyCoordinate(PluginPackageInspection inspection, PluginSubmission submission) {
-        if (submission.getSource() == PluginSubmissionSource.GIT) {
+    private void verifyCoordinate(PluginPackageInspection inspection, PluginSubmit submission) {
+        if (submission.getSource() == PluginSubmitSource.GIT) {
             // Git 坐标在物化前还是占位值：worker 在 markScanning 前写回真实 name/version。
             return;
         }

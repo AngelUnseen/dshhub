@@ -15,8 +15,8 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -61,7 +61,7 @@ class PluginScanSummaryServiceTest {
     private PluginVersionRepository versions;
     private NamespaceRepository namespaces;
     private PluginScanReportRepository scanReports;
-    private PluginSubmissionRepository submissions;
+    private PluginSubmitRepository submissions;
     private PluginScanSummaryService service;
 
     @BeforeEach
@@ -70,7 +70,7 @@ class PluginScanSummaryServiceTest {
         versions = mock(PluginVersionRepository.class);
         namespaces = mock(NamespaceRepository.class);
         scanReports = mock(PluginScanReportRepository.class);
-        submissions = mock(PluginSubmissionRepository.class);
+        submissions = mock(PluginSubmitRepository.class);
         service = new PluginScanSummaryService(plugins, versions, namespaces, scanReports, submissions,
                 new PluginNamespaceContexts(), objectMapper);
     }
@@ -156,7 +156,7 @@ class PluginScanSummaryServiceTest {
     @DisplayName("治理面：提交者拿到完整证据，键集合逐键锁死")
     void governanceReportReturnsEveryEvidenceField() throws Exception {
         PluginScanReport report = succeededReport(9L);
-        PluginSubmission submission = submission();
+        PluginSubmit submission = submission();
         when(scanReports.findById(9L)).thenReturn(Optional.of(report));
         when(submissions.findById(501L)).thenReturn(Optional.of(submission));
 
@@ -200,7 +200,7 @@ class PluginScanSummaryServiceTest {
     @DisplayName("治理面：空间成员与 SKILL_ADMIN 可读，无关用户 403")
     void governanceReportAppliesTheAccessMatrix() {
         PluginScanReport report = succeededReport(9L);
-        PluginSubmission submission = submission();
+        PluginSubmit submission = submission();
         when(scanReports.findById(9L)).thenReturn(Optional.of(report));
         when(submissions.findById(501L)).thenReturn(Optional.of(submission));
 
@@ -230,7 +230,7 @@ class PluginScanSummaryServiceTest {
     void governanceReportDegradesUnparsableJson() {
         PluginScanReport report = succeededReport(9L);
         ReflectionTestUtils.setField(report, "capabilities", "not-json");
-        PluginSubmission submission = submission();
+        PluginSubmit submission = submission();
         when(scanReports.findById(9L)).thenReturn(Optional.of(report));
         when(submissions.findById(501L)).thenReturn(Optional.of(submission));
 
@@ -303,8 +303,8 @@ class PluginScanSummaryServiceTest {
         return report;
     }
 
-    private PluginSubmission submission() {
-        PluginSubmission submission = mock(PluginSubmission.class);
+    private PluginSubmit submission() {
+        PluginSubmit submission = mock(PluginSubmit.class);
         when(submission.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(submission.getSubmittedBy()).thenReturn(SUBMITTER);
         return submission;

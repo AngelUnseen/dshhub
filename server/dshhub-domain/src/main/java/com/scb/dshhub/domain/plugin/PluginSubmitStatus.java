@@ -1,7 +1,7 @@
 package com.scb.dshhub.domain.plugin;
 
 /** 异步提交生命周期；每个终态都会让派发谓词停止命中。 */
-public enum PluginSubmissionStatus {
+public enum PluginSubmitStatus {
     RECEIVED,
     MATERIALIZING,
     SCANNING,

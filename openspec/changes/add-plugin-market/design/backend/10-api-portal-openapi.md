@@ -135,7 +135,7 @@ paths:
                 required: [submissionId, status, pollAfterMs]
                 properties:
                   submissionId: { type: integer, format: int64 }
-                  status: { $ref: '#/components/schemas/PluginSubmissionStatus' }
+                  status: { $ref: '#/components/schemas/PluginSubmitStatus' }
                   pollAfterMs: { type: integer, example: 2000 }
         '403': { $ref: '#/components/responses/PluginError' }
         '409': { $ref: '#/components/responses/PluginError' }
@@ -173,7 +173,7 @@ paths:
                 required: [id, status, stage, terminal, attemptCount, pollAfterMs]
                 properties:
                   id: { type: integer, format: int64 }
-                  status: { $ref: '#/components/schemas/PluginSubmissionStatus' }
+                  status: { $ref: '#/components/schemas/PluginSubmitStatus' }
                   stage: { type: string, description: 与 status 同义的展示阶段标识 }
                   terminal: { type: boolean }
                   attemptCount: { type: integer }
@@ -616,7 +616,7 @@ paths:
 
 除"能力开关"外还有一处"不要硬编码"：**三处入口行为必须一致**（`/plugins` 页头、`/dashboard/plugins` 页头、命名空间插件 tab 页头），不得一处隐藏一处置灰（§10.1）。
 
-实现落点不新增类：`PluginSubmissionService.resolveCapability(currentUser)` 只读三处配置（全局开关 / 空间 `pluginSubmitEnabled` / 团队空间开关）并返回上面的结构，控制器直接转发；`POST /submissions` 在同步校验第一段复用同一方法，保证"入口置灰"与"接口 403"用的是同一判定（不会出现置灰了但接口能过，或反之）。
+实现落点不新增类：`PluginSubmitService.resolveCapability(currentUser)` 只读三处配置（全局开关 / 空间 `pluginSubmitEnabled` / 团队空间开关）并返回上面的结构，控制器直接转发；`POST /submissions` 在同步校验第一段复用同一方法，保证"入口置灰"与"接口 403"用的是同一判定（不会出现置灰了但接口能过，或反之）。
 
 #### 7.2.1 详情页安装提示词：全站只有一个（`PRD §5.2` v2.15）
 

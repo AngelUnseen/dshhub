@@ -9,8 +9,8 @@ import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
@@ -71,7 +71,7 @@ public class PluginStagedFileService {
     private static final int SHA512_PREFIX_LENGTH = 16;
     private static final int MAX_PATH_LENGTH = 1024;
 
-    private final PluginSubmissionRepository submissions;
+    private final PluginSubmitRepository submissions;
     private final PluginVersionRepository versions;
     private final ObjectStorageService storage;
     private final PluginArchiveReaderPort archive;
@@ -85,7 +85,7 @@ public class PluginStagedFileService {
     private final Clock clock;
     private final ExecutorService readExecutor;
 
-    public PluginStagedFileService(PluginSubmissionRepository submissions,
+    public PluginStagedFileService(PluginSubmitRepository submissions,
                                    PluginVersionRepository versions,
                                    ObjectStorageService storage,
                                    PluginArchiveReaderPort archive,
@@ -157,7 +157,7 @@ public class PluginStagedFileService {
     public StagedFileListing list(Long submissionId, Actor actor) {
         long startedAt = clock.millis();
         requireEnabled();
-        PluginSubmission submission = resolveReadableSubmission(submissionId, actor, Operation.LIST);
+        PluginSubmit submission = resolveReadableSubmission(submissionId, actor, Operation.LIST);
         try (VerifiedTarball tarball = materialize(submission, Operation.LIST)) {
             StagedFileListing listing = loadListing(submission, tarball.sha512(), tarball.path());
             meter("ok");
@@ -174,7 +174,7 @@ public class PluginStagedFileService {
     public StagedFilePayload readText(Long submissionId, String path, Actor actor) {
         long startedAt = clock.millis();
         requireEnabled();
-        PluginSubmission submission = resolveReadableSubmission(submissionId, actor, Operation.TEXT);
+        PluginSubmit submission = resolveReadableSubmission(submissionId, actor, Operation.TEXT);
         requireValidPath(path);
         try (VerifiedTarball tarball = materialize(submission, Operation.TEXT)) {
             StagedFileListing listing = loadListing(submission, tarball.sha512(), tarball.path());
@@ -211,7 +211,7 @@ public class PluginStagedFileService {
     public StagedFilePayload openDownload(Long submissionId, String path, Actor actor) {
         long startedAt = clock.millis();
         requireEnabled();
-        PluginSubmission submission = resolveReadableSubmission(submissionId, actor, Operation.DOWNLOAD);
+        PluginSubmit submission = resolveReadableSubmission(submissionId, actor, Operation.DOWNLOAD);
         requireValidPath(path);
         try (VerifiedTarball tarball = materialize(submission, Operation.DOWNLOAD)) {
             StagedFileListing listing = loadListing(submission, tarball.sha512(), tarball.path());
@@ -245,8 +245,8 @@ public class PluginStagedFileService {
         }
     }
 
-    private PluginSubmission resolveReadableSubmission(Long submissionId, Actor actor, Operation operation) {
-        PluginSubmission submission = submissions.findById(submissionId)
+    private PluginSubmit resolveReadableSubmission(Long submissionId, Actor actor, Operation operation) {
+        PluginSubmit submission = submissions.findById(submissionId)
                 .orElseThrow(() -> {
                     auditQuietly(operation, actor, submissionId,
                             detail(submissionId, clock.millis()).putAll(Map.of("result", "notfound")));
@@ -275,7 +275,7 @@ public class PluginStagedFileService {
      * §7.6.6：唯一判定依据是 PRD §9 矩阵——该空间空间管理员（OWNER/ADMIN 同列）+ 提交者本人；
      * 平台管理员不在其列，普通成员/非成员一律 403。
      */
-    private void requireAuthorized(PluginSubmission submission, Actor actor, Operation operation) {
+    private void requireAuthorized(PluginSubmit submission, Actor actor, Operation operation) {
         if (actor == null || actor.userId() == null || actor.userId().isBlank()) {
             auditQuietly(operation, actor, submission.getId(),
                     detail(submission.getId(), clock.millis()).putAll(Map.of("result", "denied")));
@@ -323,7 +323,7 @@ public class PluginStagedFileService {
     // 一致性校验与暂存包物化（§7.6.4）
     // ------------------------------------------------------------------
 
-    private StagedFileListing loadListing(PluginSubmission submission, String sha512, Path tarball) {
+    private StagedFileListing loadListing(PluginSubmit submission, String sha512, Path tarball) {
         StagedFileListing cached = cache.get(submission.getId(), sha512,
                 () -> withTimeout(properties.indexTimeout(),
                         () -> archive.readIndex(tarball, limits), "indexTimeout"));
@@ -344,7 +344,7 @@ public class PluginStagedFileService {
      * 从对象存储整包取回暂存 tarball，落临时文件并流式重算 sha512。
      * 与记录值不一致 → 409、不返回任何字节、P1 告警（S9）。
      */
-    private VerifiedTarball materialize(PluginSubmission submission, Operation operation) {
+    private VerifiedTarball materialize(PluginSubmit submission, Operation operation) {
         String stagedKey = submission.getStagedTarballKey();
         Path workDir;
         Path target;
@@ -383,7 +383,7 @@ public class PluginStagedFileService {
     }
 
     /** 记录在案的期望 sha512：提交行优先，缺失时回落到版本行（§7.6.4 的 LISTED 回落）。 */
-    private String recordedSha512(PluginSubmission submission) {
+    private String recordedSha512(PluginSubmit submission) {
         if (submission.getTarballSha512() != null && !submission.getTarballSha512().isBlank()) {
             return submission.getTarballSha512();
         }

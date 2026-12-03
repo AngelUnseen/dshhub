@@ -10,9 +10,9 @@ import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.review.ReviewDecisionMethod;
@@ -37,14 +37,14 @@ public class PluginReviewDecisionService {
     private final PluginRepository plugins;
     private final PluginVersionRepository versions;
     private final PluginScanReportRepository reports;
-    private final PluginSubmissionRepository submissions;
+    private final PluginSubmitRepository submissions;
     private final PluginIndexService index;
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
     private final ObjectMapper mapper;
 
     public PluginReviewDecisionService(PluginRepository plugins, PluginVersionRepository versions,
-            PluginScanReportRepository reports, PluginSubmissionRepository submissions,
+            PluginScanReportRepository reports, PluginSubmitRepository submissions,
             PluginIndexService index, AuditLogService audit, RequestIdAccessor requestIds, ObjectMapper mapper) {
         this.plugins = plugins;
         this.versions = versions;
@@ -78,7 +78,7 @@ public class PluginReviewDecisionService {
         if (approve && (plugin.getStatus() == PluginStatus.BLOCKED || plugin.getStatus() == PluginStatus.REMOVED)) {
             throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE", "plugin.error.versionNotReviewable");
         }
-        PluginSubmission submission = submissions.findById(report(version).getPluginSubmissionId())
+        PluginSubmit submission = submissions.findById(report(version).getPluginSubmissionId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
         if (!task.getNamespaceId().equals(plugin.getNamespaceId())
                 || !plugin.getId().equals(version.getPluginId())
@@ -99,8 +99,8 @@ public class PluginReviewDecisionService {
         if (!approve) {
             version.reject("PLUGIN_REVIEW_REJECTED");
             submission.toReviewRejected("PLUGIN_REVIEW_REJECTED");
-        } else if (submission.getSource() == PluginSubmissionSource.NPM
-                || submission.getSource() == PluginSubmissionSource.GIT) {
+        } else if (submission.getSource() == PluginSubmitSource.NPM
+                || submission.getSource() == PluginSubmitSource.GIT) {
             version.markListed(now.toEpochMilli());
             if (plugin.getStatus() == PluginStatus.DRAFT || plugin.getStatus() == PluginStatus.PENDING) {
                 plugin.markListed(version.getId());

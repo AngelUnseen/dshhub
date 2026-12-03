@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.WebClientHttpClient;
@@ -85,9 +85,9 @@ public class PluginMarketConfig {
     }
 
     @Bean
-    public PluginSubmissionRetryPolicy pluginSubmissionRetryPolicy(
+    public PluginSubmitRetryPolicy pluginSubmissionRetryPolicy(
             @Value("${dshhub.plugin.submission.max-attempts:5}") int maxAttempts) {
-        return new PluginSubmissionRetryPolicy(maxAttempts);
+        return new PluginSubmitRetryPolicy(maxAttempts);
     }
 
     @Bean
@@ -325,8 +325,8 @@ public class PluginMarketConfig {
      * 而不是散落在字段注入里。
      */
     @Bean
-    public com.scb.dshhub.service.plugin.PluginSubmissionService pluginSubmissionService(
-            com.scb.dshhub.domain.plugin.PluginSubmissionRepository submissions,
+    public com.scb.dshhub.service.plugin.PluginSubmitService pluginSubmissionService(
+            com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions,
             com.scb.dshhub.domain.plugin.PluginRepository plugins,
             com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
             com.scb.dshhub.domain.namespace.NamespaceRepository namespaces,
@@ -341,15 +341,15 @@ public class PluginMarketConfig {
             com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig,
             com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig,
             java.time.Clock clock) {
-        return new com.scb.dshhub.service.plugin.PluginSubmissionService(submissions, plugins,
+        return new com.scb.dshhub.service.plugin.PluginSubmitService(submissions, plugins,
                 versions, namespaces, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
                 pluginPackageInspector, objectStorage, auditLogService, requestIdAccessor,
                 pluginArchiveLimits, pluginSubmitCapabilityConfig, gitSourceConfig, clock);
     }
 
     @Bean
-    public com.scb.dshhub.service.plugin.PluginSubmissionStateService pluginSubmissionStateService(
-            com.scb.dshhub.domain.plugin.PluginSubmissionRepository submissions,
+    public com.scb.dshhub.service.plugin.PluginSubmitStateService pluginSubmissionStateService(
+            com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions,
             com.scb.dshhub.domain.plugin.PluginRepository plugins,
             com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
             PluginScanReportRepository reports,
@@ -361,11 +361,11 @@ public class PluginMarketConfig {
             PluginScanDecision pluginScanDecision,
             com.scb.dshhub.domain.audit.AuditLogService auditLogService,
             com.scb.dshhub.observability.RequestIdAccessor requestIdAccessor,
-            PluginSubmissionRetryPolicy retryPolicy,
+            PluginSubmitRetryPolicy retryPolicy,
             org.springframework.core.env.Environment environment,
             java.time.Clock clock,
             com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks) {
-        return new com.scb.dshhub.service.plugin.PluginSubmissionStateService(submissions, plugins,
+        return new com.scb.dshhub.service.plugin.PluginSubmitStateService(submissions, plugins,
                 versions, reports, waivers, indexStates, namespaces, namespaceMembers, iconStore,
                 pluginScanDecision, auditLogService, requestIdAccessor, retryPolicy, environment, clock, reviewTasks);
     }
@@ -400,7 +400,7 @@ public class PluginMarketConfig {
      */
     @Bean
     public com.scb.dshhub.service.plugin.PluginStagedFileService pluginStagedFileService(
-            com.scb.dshhub.domain.plugin.PluginSubmissionRepository submissions,
+            com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions,
             com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
             ObjectStorageService objectStorage,
             PluginArchiveReaderPort pluginArchiveReader,

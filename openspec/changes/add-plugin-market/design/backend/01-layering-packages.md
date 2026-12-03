@@ -12,7 +12,7 @@
 | `dshhub-domain` | `domain/plugin` | 实体、枚举、值对象、仓储接口、纯业务服务（索引拼装、包检查、裁决函数、版本撤下/软删/包名释放的状态断言）、端口接口；**`PluginVisibilityPolicy`**（见下表） |
 | `dshhub-app` | `controller/plugin` | 6 个 Controller（见 §3.3） |
 | `dshhub-app` | `service/plugin` | 应用服务（提交同步校验、提交编排、索引、查询、扫描治理、统计聚合） |
-| `dshhub-app` | `task/plugin` | `PluginSubmissionWorker`（扫描 + 代发 + 重试同一条链）、`PluginIndexRebuildWorker` |
+| `dshhub-app` | `task/plugin` | `PluginSubmitWorker`（扫描 + 代发 + 重试同一条链）、`PluginIndexRebuildWorker` |
 | `dshhub-app` | `repository/plugin` | 目录投影查询（复杂 join / 列表过滤） |
 | `dshhub-infra` | `infra/plugin/npm` | `HttpNpmRegistryClient`、`NpmRegistryPublishAdapter` |
 | `dshhub-infra` | `infra/plugin/git` | `GitTransportSelector`、`SshKeyGitResolver`（**v1 唯一交付**）、`SshHostKeyPinner`；`HttpsTokenGitResolver` 仅留端口空实现、**不进 P0/P1 范围** |
@@ -93,7 +93,7 @@ classDiagram
         +Map metadataSnapshot
         +long publishTimestamp
         +PluginVersionStatus status
-        +PluginSubmissionSource submissionSource
+        +PluginSubmitSource submissionSource
         +PluginScanVerdict scanVerdict
         +Long scanReportId
         +int publishAttempt
@@ -112,12 +112,12 @@ classDiagram
         +isIndexable()
     }
 
-    class PluginSubmission {
+    class PluginSubmit {
         +Long id
         +Long namespaceId
         +String submittedBy
-        +PluginSubmissionSource source
-        +PluginSubmissionStatus status
+        +PluginSubmitSource source
+        +PluginSubmitStatus status
         +String packageName
         +String version
         +Map sourcePayload
@@ -310,15 +310,15 @@ classDiagram
 
     Plugin "1" --> "0..*" PluginVersion : versions
     Plugin "0..1" --> "0..1" PluginVersion : latestVersion
-    PluginSubmission "1" --> "0..*" PluginScanReport : reports_by_submission
+    PluginSubmit "1" --> "0..*" PluginScanReport : reports_by_submission
     PluginVersion "0..1" --> "0..1" PluginScanReport : latest_report
     PluginVisibilityPolicy ..> VisibilityDecision : returns
     PluginIndexState "1" --> "0..1" PluginIndexPublisherPort : pointer
     PluginIndexAssembler ..> Plugin : reads
     PluginIndexAssembler ..> PluginVersion : reads
-    PluginPackageInspector ..> PluginSubmission : validates
+    PluginPackageInspector ..> PluginSubmit : validates
     PluginScanDecision ..> PluginScanReport : decides
-    PluginStagedFileService ..> PluginSubmission : asserts_visibility
+    PluginStagedFileService ..> PluginSubmit : asserts_visibility
     PluginStagedFileService ..> PluginStagedFileIndexCache : caches_listing
     PluginStagedFileService ..> PluginArchiveReaderPort : reads_staged_tarball
     PluginArchiveReaderPort ..> PluginStagedArchive : opens

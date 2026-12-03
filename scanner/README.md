@@ -109,7 +109,7 @@ Cisco skill-scanner API
 插件扫描链路：
 
 ```
-PluginSubmissionWorker
+PluginSubmitWorker
     ↓
 PluginTrustScanClient (multipart)
     ↓

@@ -20,11 +20,11 @@ import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionFieldContract;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionPayload;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitFieldContract;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityRules;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -70,16 +70,16 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>红线之外的失败也必须是稳定 {@code errorCode}，不手写错误体。</li>
  * </ol>
  */
-public class PluginSubmissionService {
+public class PluginSubmitService {
 
-    private static final Logger log = LoggerFactory.getLogger(PluginSubmissionService.class);
+    private static final Logger log = LoggerFactory.getLogger(PluginSubmitService.class);
 
     public static final String AUDIT_ACTION_CREATED = "PLUGIN_SUBMISSION_CREATED";
 
     /** 上传包上限 50 MiB（design §14 / PRD §6.2）。 */
     public static final long MAX_UPLOAD_BYTES = 50L * 1024L * 1024L;
 
-    private final PluginSubmissionRepository submissions;
+    private final PluginSubmitRepository submissions;
     private final PluginRepository plugins;
     private final PluginVersionRepository versions;
     private final NamespaceRepository namespaces;
@@ -97,7 +97,7 @@ public class PluginSubmissionService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /** 既有调用方（未装配 Git）保持原构造器形状。 */
-    public PluginSubmissionService(PluginSubmissionRepository submissions,
+    public PluginSubmitService(PluginSubmitRepository submissions,
                                    PluginRepository plugins,
                                    PluginVersionRepository versions,
                                    NamespaceRepository namespaces,
@@ -116,7 +116,7 @@ public class PluginSubmissionService {
                 capabilityConfig, GitSourceConfig.disabled(), clock);
     }
 
-    public PluginSubmissionService(PluginSubmissionRepository submissions,
+    public PluginSubmitService(PluginSubmitRepository submissions,
                                    PluginRepository plugins,
                                    PluginVersionRepository versions,
                                    NamespaceRepository namespaces,
@@ -149,7 +149,7 @@ public class PluginSubmissionService {
     }
 
     @Transactional
-    public PluginSubmissionAccepted accept(PluginSubmissionCommand command,
+    public PluginSubmitAccepted accept(PluginSubmitCommand command,
                                            String actorId,
                                            Map<Long, NamespaceRole> namespaceRoles,
                                            AuditRequestContext auditContext) {
@@ -158,7 +158,7 @@ public class PluginSubmissionService {
         // 能力开关是同步校验的第一段：与 GET /submit-capabilities 用同一规则（T04）。
         requireSubmitCapability(namespace);
         PluginVisibility visibility = requireVisibility(command.visibility());
-        PluginSubmissionSource source = requireSource(command.sourceType());
+        PluginSubmitSource source = requireSource(command.sourceType());
 
         return switch (source) {
             case NPM -> acceptNpm(command, namespace, visibility, actorId, auditContext);
@@ -280,7 +280,7 @@ public class PluginSubmissionService {
                 details(PluginErrorGuidance.NONE, "reasonCode", reasonCode));
     }
 
-    private PluginSubmissionAccepted acceptNpm(PluginSubmissionCommand command, Namespace namespace,
+    private PluginSubmitAccepted acceptNpm(PluginSubmitCommand command, Namespace namespace,
                                                PluginVisibility visibility, String actorId,
                                                AuditRequestContext auditContext) {
         rejectUnsupportedFields("npm", command.rawPayload());
@@ -293,17 +293,17 @@ public class PluginSubmissionService {
             throw new PluginApiException("PLUGIN_NPM_PRERELEASE_ONLY", "plugin.error.npmPrereleaseOnly",
                     details(PluginErrorGuidance.NONE, "packageName", packageName, "latestPrerelease", ""));
         }
-        Map<String, Object> payload = PluginSubmissionPayload.npm(
+        Map<String, Object> payload = PluginSubmitPayload.npm(
                 packageName, resolvedVersion, frozenAt, visibility);
-        PluginSubmission submission = new PluginSubmission(namespace.getId(), actorId,
-                PluginSubmissionSource.NPM, packageName, resolvedVersion);
+        PluginSubmit submission = new PluginSubmit(namespace.getId(), actorId,
+                PluginSubmitSource.NPM, packageName, resolvedVersion);
         submission.setSourcePayload(payload);
-        return persistAccepted(submission, namespace, PluginSubmissionSource.NPM, auditContext);
+        return persistAccepted(submission, namespace, PluginSubmitSource.NPM, auditContext);
     }
 
-    private PluginSubmissionAccepted acceptUpload(PluginSubmissionCommand command, Namespace namespace,
+    private PluginSubmitAccepted acceptUpload(PluginSubmitCommand command, Namespace namespace,
                                                   PluginVisibility visibility,
-                                                  PluginSubmissionSource source, String actorId,
+                                                  PluginSubmitSource source, String actorId,
                                                   AuditRequestContext auditContext) {
         requireUploadPayload(command);
         if (command.uploadedSize() > MAX_UPLOAD_BYTES) {
@@ -321,16 +321,16 @@ public class PluginSubmissionService {
         PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
         NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer.normalize(archive);
 
-        PluginSubmission submission = new PluginSubmission(namespace.getId(), actorId, source,
+        PluginSubmit submission = new PluginSubmit(namespace.getId(), actorId, source,
                 inspection.packageName(), inspection.version());
-        submission.setSourcePayload(PluginSubmissionPayload.archive(
+        submission.setSourcePayload(PluginSubmitPayload.archive(
                 safeFileName(command.uploadedFileName()), visibility));
         submission.setTarballSha512(normalized.sha512());
-        PluginSubmissionAccepted accepted = persistAccepted(submission, namespace, source, auditContext);
+        PluginSubmitAccepted accepted = persistAccepted(submission, namespace, source, auditContext);
 
         String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(accepted.submissionId()));
         storeStagedPackage(stagedKey, normalized);
-        PluginSubmission persisted = submissions.findById(accepted.submissionId())
+        PluginSubmit persisted = submissions.findById(accepted.submissionId())
                 .orElseThrow(() -> new IllegalStateException("submission disappeared after insert"));
         persisted.setStagedTarballKey(stagedKey);
         submissions.save(persisted);
@@ -339,8 +339,8 @@ public class PluginSubmissionService {
         return accepted;
     }
 
-    private PluginSubmissionAccepted persistAccepted(PluginSubmission submission, Namespace namespace,
-                                                     PluginSubmissionSource source,
+    private PluginSubmitAccepted persistAccepted(PluginSubmit submission, Namespace namespace,
+                                                     PluginSubmitSource source,
                                                      AuditRequestContext auditContext) {
         String packageName = submission.getPackageName();
         String version = submission.getVersion();
@@ -358,7 +358,7 @@ public class PluginSubmissionService {
                             "submissionId", inFlight.getId(),
                             "status", inFlight.getStatus().name()));
         });
-        PluginSubmission saved;
+        PluginSubmit saved;
         try {
             saved = submissions.save(submission);
             submissions.flush();
@@ -371,7 +371,7 @@ public class PluginSubmissionService {
                             "status", "RECEIVED"));
         }
         recordCreated(saved, auditContext);
-        return PluginSubmissionAccepted.of(saved.getId());
+        return PluginSubmitAccepted.of(saved.getId());
     }
 
     /**
@@ -417,7 +417,7 @@ public class PluginSubmissionService {
      * 由 {@code details.sourceType} 决定，<b>绝不由文案反推来源</b>（design §7.4.1 B 族）。
      */
     private PluginApiException versionExists(String packageName, String version,
-                                             PluginSubmissionSource source, String existingStatus) {
+                                             PluginSubmitSource source, String existingStatus) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("packageName", packageName);
         details.put("version", version);
@@ -463,12 +463,12 @@ public class PluginSubmissionService {
                 "plugin.error.visibilityInvalid", details);
     }
 
-    private PluginSubmissionSource requireSource(String raw) {
+    private PluginSubmitSource requireSource(String raw) {
         if (raw == null || raw.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
         try {
-            return PluginSubmissionSource.fromDbValue(raw.trim().toLowerCase(java.util.Locale.ROOT));
+            return PluginSubmitSource.fromDbValue(raw.trim().toLowerCase(java.util.Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new DomainBadRequestException("error.badRequest");
         }
@@ -489,13 +489,13 @@ public class PluginSubmissionService {
     }
 
     private void rejectUnsupportedFields(String source, Map<String, Object> payload) {
-        List<String> forbidden = PluginSubmissionFieldContract.findUnsupportedFields(source, payload);
+        List<String> forbidden = PluginSubmitFieldContract.findUnsupportedFields(source, payload);
         if (forbidden.isEmpty()) {
             return;
         }
         String errorCode = "git".equals(source)
-                ? PluginSubmissionFieldContract.GIT_FIELD_ERROR_CODE
-                : PluginSubmissionFieldContract.NPM_VERSION_ERROR_CODE;
+                ? PluginSubmitFieldContract.GIT_FIELD_ERROR_CODE
+                : PluginSubmitFieldContract.NPM_VERSION_ERROR_CODE;
         String i18nKey = "git".equals(source)
                 ? "plugin.error.gitFieldNotSupported"
                 : "plugin.error.versionFieldNotSupported";
@@ -509,19 +509,19 @@ public class PluginSubmissionService {
      *
      * <p>{@code plugin_submission.package_name/version} 非空，而版本只能从克隆出的
      * package.json 得知；因此这里写入由规范化仓库地址派生的稳定占位坐标，异步物化后
-     * 由 {@code PluginSubmissionStateService#updateGitCoordinates} 写回真实坐标与版本指纹。
+     * 由 {@code PluginSubmitStateService#updateGitCoordinates} 写回真实坐标与版本指纹。
      */
-    private PluginSubmissionAccepted acceptGit(PluginSubmissionCommand command, Namespace namespace,
+    private PluginSubmitAccepted acceptGit(PluginSubmitCommand command, Namespace namespace,
                                                PluginVisibility visibility, String actorId,
                                                AuditRequestContext auditContext) {
         rejectUnsupportedFields("git", command.rawPayload());
         GitCloneUrl url = GitCloneUrl.parse(command.repositoryUrl(), gitConfig);
-        Map<String, Object> payload = PluginSubmissionPayload.git(url.canonicalUrl(), visibility);
+        Map<String, Object> payload = PluginSubmitPayload.git(url.canonicalUrl(), visibility);
         String[] coordinates = gitPlaceholderCoordinates(url.canonicalUrl());
-        PluginSubmission submission = new PluginSubmission(namespace.getId(), actorId,
-                PluginSubmissionSource.GIT, coordinates[0], coordinates[1]);
+        PluginSubmit submission = new PluginSubmit(namespace.getId(), actorId,
+                PluginSubmitSource.GIT, coordinates[0], coordinates[1]);
         submission.setSourcePayload(payload);
-        return persistAccepted(submission, namespace, PluginSubmissionSource.GIT, auditContext);
+        return persistAccepted(submission, namespace, PluginSubmitSource.GIT, auditContext);
     }
 
     /** 从规范化地址派生稳定占位坐标；同步阶段绝不猜包内 name/version。 */
@@ -559,7 +559,7 @@ public class PluginSubmissionService {
         return new String[]{name, "0.0.0+git." + hash.substring(0, 12)};
     }
 
-    private void requireUploadPayload(PluginSubmissionCommand command) {
+    private void requireUploadPayload(PluginSubmitCommand command) {
         if (!command.isUpload() || command.uploadedSize() == 0) {
             throw new DomainBadRequestException("error.badRequest");
         }
@@ -583,7 +583,7 @@ public class PluginSubmissionService {
         }
     }
 
-    private void recordCreated(PluginSubmission submission, AuditRequestContext auditContext) {
+    private void recordCreated(PluginSubmit submission, AuditRequestContext auditContext) {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("packageName", submission.getPackageName());
         detail.put("version", submission.getVersion());

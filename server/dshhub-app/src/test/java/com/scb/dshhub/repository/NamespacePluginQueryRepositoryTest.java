@@ -16,7 +16,7 @@ import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
@@ -89,7 +89,7 @@ class NamespacePluginQueryRepositoryTest {
         var plugin = new Plugin(1L, slug, "dsh-" + slug, "owner", visibility);
         session.persist(plugin);
         var version = new PluginVersion(plugin.getId(), "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "owner");
+                PluginSubmitSource.NPM, "owner");
         session.persist(version);
         plugin.markListed(version.getId());
         session.persist(new PluginLabel(plugin.getId(), label.getId(), "owner"));

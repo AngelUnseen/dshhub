@@ -12,7 +12,7 @@ import com.scb.dshhub.domain.plugin.index.PluginInstallDocRenderer;
 import com.scb.dshhub.domain.plugin.index.PluginInstallDocTemplate;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.SitePresentationResponse;
@@ -216,7 +216,7 @@ class PluginInstallDocServiceTest {
         Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 10L);
         PluginVersion version = new PluginVersion(10L, "1.1.0", PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "author-1");
+                PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(version, "id", 21L);
         version.setEnginesDsh(enginesDsh);
         version.markListed(1_700_000_200L);
@@ -228,7 +228,7 @@ class PluginInstallDocServiceTest {
     private static PluginIndexEntry entry(String slug, String version) {
         Plugin plugin = new Plugin(1L, slug, "dsh-plugin-" + slug, "author-1", PluginVisibility.PUBLIC);
         PluginVersion row = new PluginVersion(10L, version, PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "author-1");
+                PluginSubmitSource.NPM, "author-1");
         row.markListed(1_700_000_000L);
         return new PluginIndexEntry(plugin, "team-a", "Team A", null, null,
                 List.of(PluginIndexVersionRow.of(row)));

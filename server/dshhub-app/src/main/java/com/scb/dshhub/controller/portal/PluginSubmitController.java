@@ -12,9 +12,9 @@ import com.scb.dshhub.dto.PluginSubmissionAcceptedResponse;
 import com.scb.dshhub.dto.PluginSubmitCapabilitiesResponse;
 import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.AuditRequestContext;
-import com.scb.dshhub.service.plugin.PluginSubmissionAccepted;
-import com.scb.dshhub.service.plugin.PluginSubmissionCommand;
-import com.scb.dshhub.service.plugin.PluginSubmissionService;
+import com.scb.dshhub.service.plugin.PluginSubmitAccepted;
+import com.scb.dshhub.service.plugin.PluginSubmitCommand;
+import com.scb.dshhub.service.plugin.PluginSubmitService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.Map;
@@ -39,15 +39,15 @@ import org.springframework.web.util.WebUtils;
  */
 @RestController
 @RequestMapping("/api/v1/plugins")
-public class PluginSubmissionController extends BaseApiController {
+public class PluginSubmitController extends BaseApiController {
 
-    private final PluginSubmissionService submissionService;
+    private final PluginSubmitService submissionService;
     private final ApiResponseFactory responseFactory;
 
     /**
      * 创建插件提交控制器。
      */
-    public PluginSubmissionController(PluginSubmissionService submissionService,
+    public PluginSubmitController(PluginSubmitService submissionService,
                                       ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.submissionService = submissionService;
@@ -77,7 +77,7 @@ public class PluginSubmissionController extends BaseApiController {
             HttpServletRequest request) {
         String actorId = requireActor(principal);
         rejectLabelFields(body);
-        PluginSubmissionCommand command = PluginSubmissionCommand.json(
+        PluginSubmitCommand command = PluginSubmitCommand.json(
                 text(body.get("namespace")),
                 text(body.get("visibility")),
                 text(body.get("sourceType")),
@@ -104,7 +104,7 @@ public class PluginSubmissionController extends BaseApiController {
         if (multipart != null) {
             rejectLabelFields(multipart.getMultiFileMap());
         }
-        PluginSubmissionCommand command = PluginSubmissionCommand.multipart(namespace, visibility,
+        PluginSubmitCommand command = PluginSubmitCommand.multipart(namespace, visibility,
                 sourceType, packageFile.getOriginalFilename(), packageFile.getBytes());
         return accepted(submissionService.accept(command, actorId, roles, AuditRequestContext.from(request)));
     }
@@ -122,7 +122,7 @@ public class PluginSubmissionController extends BaseApiController {
      * 构建提交受理响应。
      */
     private ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> accepted(
-            PluginSubmissionAccepted result) {
+            PluginSubmitAccepted result) {
         PluginSubmissionAcceptedResponse payload = new PluginSubmissionAcceptedResponse(
                 result.submissionId(), result.status(), result.pollAfterMs());
         return ResponseEntity.status(HttpStatus.ACCEPTED)

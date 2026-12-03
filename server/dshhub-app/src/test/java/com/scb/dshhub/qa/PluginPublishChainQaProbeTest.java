@@ -15,10 +15,10 @@ import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
-import com.scb.dshhub.domain.plugin.PluginSubmissionStatus;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
 import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -28,9 +28,9 @@ import com.scb.dshhub.dto.PluginPublishRetryRequest;
 import com.scb.dshhub.dto.ReviewTaskResponse;
 import com.scb.dshhub.infra.jpa.JpaPluginVersionRepository;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
-import com.scb.dshhub.service.plugin.PluginSubmissionStateService;
+import com.scb.dshhub.service.plugin.PluginSubmitStateService;
 import com.scb.dshhub.service.plugin.StagedPackage;
-import com.scb.dshhub.task.plugin.PluginSubmissionWorker;
+import com.scb.dshhub.task.plugin.PluginSubmitWorker;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -138,7 +138,7 @@ class PluginPublishChainQaProbeTest {
     @Test
     @DisplayName("approve 必带 next_attempt_at；npm/git 直上 LISTED 后无重试残留（coherence 语义）")
     void approvalEntersTheQueueAndDirectListingLeavesNoRetryResidue() {
-        PluginVersion zipVersion = newVersion(PluginSubmissionSource.ZIP);
+        PluginVersion zipVersion = newVersion(PluginSubmitSource.ZIP);
         zipVersion.markAwaitingReview();
         zipVersion.markApproved("reviewer-1");
         assertThat(zipVersion.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
@@ -146,7 +146,7 @@ class PluginPublishChainQaProbeTest {
 
         // npm/git 审核 → 同事务直接 LISTED：APPROVED 不落库，重试线索必须清空，
         // 否则 ck_plugin_version_publish_retry_coherence 会拒绝这行。
-        PluginVersion npmVersion = newVersion(PluginSubmissionSource.NPM);
+        PluginVersion npmVersion = newVersion(PluginSubmitSource.NPM);
         npmVersion.markAwaitingReview();
         npmVersion.markApproved("reviewer-1");
         npmVersion.markListed(Instant.now().toEpochMilli());
@@ -158,7 +158,7 @@ class PluginPublishChainQaProbeTest {
     @Test
     @DisplayName("REJECTED 是终态：拒绝后任何复活边都不可达（无撤包、无重新审核）")
     void rejectedIsTerminalWithNoUnRejectEdge() {
-        PluginVersion version = newVersion(PluginSubmissionSource.ZIP);
+        PluginVersion version = newVersion(PluginSubmitSource.ZIP);
         version.markAwaitingReview();
         version.reject("PLUGIN_REVIEW_REJECTED");
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.REJECTED);
@@ -177,7 +177,7 @@ class PluginPublishChainQaProbeTest {
     @Test
     @DisplayName("可重试失败绝不写 publish_error（自动链不能被停机标记掐断）；免审终停退回 SCAN_PASSED 且无重试线索")
     void retryableFailureNeverStopsTheChainAndExemptTerminalFallsBackCleanly() {
-        PluginVersion version = newVersion(PluginSubmissionSource.ZIP);
+        PluginVersion version = newVersion(PluginSubmitSource.ZIP);
         version.markAwaitingReview();
         version.markApproved("reviewer-1");
 
@@ -189,7 +189,7 @@ class PluginPublishChainQaProbeTest {
 
         // 免审空间走 PUBLISHING → 失败终停：SCAN_PASSED + next_attempt_at 置 null，
         // 等"手动重试"而非自动重发（design §5.2 的 PUBLISHING → SCAN_PASSED 边）。
-        PluginVersion exempt = newVersion(PluginSubmissionSource.ZIP);
+        PluginVersion exempt = newVersion(PluginSubmitSource.ZIP);
         exempt.markPublishing();
         exempt.markPublishStopped("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
         assertThat(exempt.getStatus()).isEqualTo(PluginVersionStatus.SCAN_PASSED);
@@ -202,16 +202,16 @@ class PluginPublishChainQaProbeTest {
     @Test
     @DisplayName("PUBLISH_FAILED 的提交在重试成功后收敛为 LISTED（手动重试成功路径）")
     void failedPublicationConvergesToListedWhenTheRetrySucceeds() {
-        PluginSubmission submission = new PluginSubmission(1L, "user-1",
-                PluginSubmissionSource.ZIP, "demo", "1.0.0");
+        PluginSubmit submission = new PluginSubmit(1L, "user-1",
+                PluginSubmitSource.ZIP, "demo", "1.0.0");
         submission.toMaterializing();
         submission.toScanning();
         submission.toPublishing(31L, 41L);
         submission.failTerminal("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED", "plugin.error.registryPublishFailed");
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmissionStatus.PUBLISH_FAILED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISH_FAILED);
 
         submission.convergeToListed(31L, 41L);
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmissionStatus.LISTED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
     }
 
     // ---------- 5. 4xx 脱敏 ----------
@@ -219,21 +219,21 @@ class PluginPublishChainQaProbeTest {
     @Test
     @DisplayName("4xx 不可重试：publish_error 只落稳定错误码，内部地址与凭据不外泄")
     void publishErrorIsSanitizedToTheStableErrorCode() {
-        PluginSubmissionStateService state = Mockito.mock(PluginSubmissionStateService.class);
+        PluginSubmitStateService state = Mockito.mock(PluginSubmitStateService.class);
         PluginPackageMaterializer materializer = Mockito.mock(PluginPackageMaterializer.class);
         NpmRegistryPort registry = Mockito.mock(NpmRegistryPort.class);
-        PluginSubmissionWorker worker = new PluginSubmissionWorker(state, materializer,
+        PluginSubmitWorker worker = new PluginSubmitWorker(state, materializer,
                 Mockito.mock(PluginTrustScanPort.class), new PluginScanDecision(), registry,
-                new PluginSubmissionRetryPolicy(5), 20);
+                new PluginSubmitRetryPolicy(5), 20);
 
         PluginVersion version = approvedQueueRow();
-        PluginSubmission submission = zipSubmission();
+        PluginSubmit submission = zipSubmission();
         when(state.findSubmissionByVersion(77L)).thenReturn(Optional.of(submission));
         when(state.claimBatch(any(), anyInt())).thenReturn(List.of());
         when(state.findPublishQueuedVersions(any(Instant.class), anyInt()))
                 .thenReturn(List.of(version));
         var staged = new StagedPackage(7L, "demo", "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.ZIP, null, "staged-package", 7L, "sha512-value",
+                PluginSubmitSource.ZIP, null, "staged-package", 7L, "sha512-value",
                 null, null, Map.of(), null, null, null);
         when(materializer.materialize(submission)).thenReturn(staged);
         Mockito.doThrow(new PluginApiException("PLUGIN_NPM_UNAUTHORIZED", "plugin.error.npmUnauthorized"))
@@ -307,21 +307,21 @@ class PluginPublishChainQaProbeTest {
         return query.value();
     }
 
-    private static PluginVersion newVersion(PluginSubmissionSource source) {
+    private static PluginVersion newVersion(PluginSubmitSource source) {
         return new PluginVersion(31L, "1.0.0", PluginSourceType.NPM, source, "author");
     }
 
     private static PluginVersion approvedQueueRow() {
-        PluginVersion version = newVersion(PluginSubmissionSource.ZIP);
+        PluginVersion version = newVersion(PluginSubmitSource.ZIP);
         ReflectionTestUtils.setField(version, "id", 77L);
         version.markAwaitingReview();
         version.markApproved("reviewer-1");
         return version;
     }
 
-    private static PluginSubmission zipSubmission() {
-        PluginSubmission submission = new PluginSubmission(7L, "author",
-                PluginSubmissionSource.ZIP, "demo", "1.0.0");
+    private static PluginSubmit zipSubmission() {
+        PluginSubmit submission = new PluginSubmit(7L, "author",
+                PluginSubmitSource.ZIP, "demo", "1.0.0");
         ReflectionTestUtils.setField(submission, "id", 7L);
         return submission;
     }

@@ -45,14 +45,14 @@
 |---|---|---|---|
 | D1 | 交付物为一份 proposal + 一份 design，落 `openspec/changes/add-plugin-market/` | 本文件 + `proposal.md` | 全文 |
 | D2 | npm registry 配置化，适配器接口先冻结；**强制匿名只读**为部署前置；凭据不进索引/文档/URL | `NpmRegistryPort` + `PluginRegistrySelfCheck` + 启动降级开关 | §3.4、§9.1、§11.4 |
-| D3 | 提交改全异步状态机，HTTP 内只做毫秒级校验 | `plugin_submission` 表 + `PluginSubmissionWorker` + 轮询接口 | §4.1、§5.3、§7 |
+| D3 | 提交改全异步状态机，HTTP 内只做毫秒级校验 | `plugin_submission` 表 + `PluginSubmitWorker` + 轮询接口 | §4.1、§5.3、§7 |
 | D4 | `/dsh/*` 唯一出口走后端；索引"版本化键 + 指针"；短 TTL 缓存 + ETag/304；安装文档实时渲染；无 CDN；无重定向 | `PluginIndexController` + `PluginIndexObjectStore` + `PluginIndexReadCache` | §4.3–4.5、§8 |
 | D5 | 两个 worker 复用 claim/lease；索引重建用单行脏标记 + `gen` | `plugin_submission` 派发索引 + `plugin_index_state` | §4.2–4.3、§5.3–5.4 |
 | D6 | 删除「仅收录」与 `download`；`package_name` 提交时 409 | `uq_plugin_package_name_active` | §6.2、§7.4 |
 | D7 | 不做协议 spike，风险由强校验 + CI 校验库 + P1 真机门禁兜底 | `PluginIndexAssembler.validate` + CI job + 出口条件 | §8.4、§11.6、§15 |
 | **D8** | **闸门顺序：扫描 → 审核（仅团队空间）→ 代发 → 上架**（用户第二次裁决，覆盖 v2.2 的"先代发后审核"）：审核人批的是**尚未推送的暂存包**，通过后才代发；拒绝即终态，**无撤包动作** | `plugin_version` 的 `REVIEW_PENDING` / `APPROVED`（审核结论落库即生效）+ 代发失败停 `APPROVED` 可重试 + `PUBLISHED` 与整条撤包链路删除 | §4.2、§4.6、§5.2、§5.3、§14.1 A11 |
 | **D9** | **提交入口可用性由服务端能力开关决定**（`PRD §6.1` 通用规则：不可用则置灰 + 说明，不隐藏）；前端不吃分期常量 | `GET /api/v1/plugins/submit-capabilities` + 空间侧 `pluginSubmitEnabled` + `DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED`（默认 false）+ 三处入口共用 `PluginSubmitButton` | §7.2、§10.1、§10.5、§11.1、§11.5、§15 |
-| **D10** | **审核页可只读浏览暂存包内文件，但内容永不进入浏览器执行上下文**：数据源只有 `staged_tarball_key`（审核在代发前，私服无此包，**不回退**）；文本只以 `text/plain; charset=utf-8` + `nosniff` + `CSP sandbox` + `no-store` 返回，前端只用文本节点；路径三层防护、六项上限、超限拒绝而不截断 | `PluginSubmissionFileController` + `PluginStagedFileService` + `PluginArchiveReaderPort`（tgz 顺序遍历）+ `PluginStagedFileIndexCache`（键 = submissionId + sha512）+ `PluginFileBrowser` | §4.7、§6.4、§7.2、§7.6、§10.2、§14.1 A17/A18、§16 |
+| **D10** | **审核页可只读浏览暂存包内文件，但内容永不进入浏览器执行上下文**：数据源只有 `staged_tarball_key`（审核在代发前，私服无此包，**不回退**）；文本只以 `text/plain; charset=utf-8` + `nosniff` + `CSP sandbox` + `no-store` 返回，前端只用文本节点；路径三层防护、六项上限、超限拒绝而不截断 | `PluginSubmitFileController` + `PluginStagedFileService` + `PluginArchiveReaderPort`（tgz 顺序遍历）+ `PluginStagedFileIndexCache`（键 = submissionId + sha512）+ `PluginFileBrowser` | §4.7、§6.4、§7.2、§7.6、§10.2、§14.1 A17/A18、§16 |
 
 ---
 

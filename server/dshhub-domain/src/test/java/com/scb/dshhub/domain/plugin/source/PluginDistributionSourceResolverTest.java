@@ -10,7 +10,7 @@ import static org.mockito.Mockito.when;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -29,7 +29,7 @@ class PluginDistributionSourceResolverTest {
 
     private static PluginVersion version(String value) {
         PluginVersion entity = new PluginVersion(1L, value, PluginSourceType.GIT,
-                PluginSubmissionSource.FOLDER, "author-1");
+                PluginSubmitSource.FOLDER, "author-1");
         entity.setGitUrl("https://git.example.com/team/bar.git");
         entity.setGitCommit(COMMIT);
         return entity;
@@ -98,7 +98,7 @@ class PluginDistributionSourceResolverTest {
         when(registry.resolveMetadata(anyString(), anyString()))
                 .thenThrow(npmError("PLUGIN_NPM_PACKAGE_NOT_FOUND"));
         PluginVersion withoutGit = new PluginVersion(1L, "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "author-1");
+                PluginSubmitSource.NPM, "author-1");
         DefaultPluginDistributionSourceResolver resolver =
                 new DefaultPluginDistributionSourceResolver(registry, "https://npm.example.com");
 

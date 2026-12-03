@@ -13,8 +13,8 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanReportAccessPolicy;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -57,7 +57,7 @@ public class PluginScanSummaryService {
     private final PluginVersionRepository versions;
     private final NamespaceRepository namespaces;
     private final PluginScanReportRepository scanReports;
-    private final PluginSubmissionRepository submissions;
+    private final PluginSubmitRepository submissions;
     private final PluginNamespaceContexts namespaceContexts;
     private final ObjectMapper objectMapper;
 
@@ -65,7 +65,7 @@ public class PluginScanSummaryService {
                                     PluginVersionRepository versions,
                                     NamespaceRepository namespaces,
                                     PluginScanReportRepository scanReports,
-                                    PluginSubmissionRepository submissions,
+                                    PluginSubmitRepository submissions,
                                     PluginNamespaceContexts namespaceContexts,
                                     ObjectMapper objectMapper) {
         this.plugins = Objects.requireNonNull(plugins, "plugins must not be null");
@@ -146,9 +146,9 @@ public class PluginScanSummaryService {
             return PluginQueryService.Lookup.notFound();
         }
         PluginScanReport row = report.get();
-        Optional<PluginSubmission> submission = submissions.findById(row.getPluginSubmissionId());
-        Long namespaceId = submission.map(PluginSubmission::getNamespaceId).orElse(null);
-        String submittedBy = submission.map(PluginSubmission::getSubmittedBy).orElse(null);
+        Optional<PluginSubmit> submission = submissions.findById(row.getPluginSubmissionId());
+        Long namespaceId = submission.map(PluginSubmit::getNamespaceId).orElse(null);
+        String submittedBy = submission.map(PluginSubmit::getSubmittedBy).orElse(null);
         if (!PluginScanReportAccessPolicy.canRead(namespaceId, submittedBy, userId,
                 memberNamespaceIds, platformRoles)) {
             return PluginQueryService.Lookup.forbidden();

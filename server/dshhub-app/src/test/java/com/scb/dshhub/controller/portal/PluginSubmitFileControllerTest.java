@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
-import com.scb.dshhub.controller.portal.PluginSubmissionFileController;
+import com.scb.dshhub.controller.portal.PluginSubmitFileController;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
@@ -53,7 +53,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
  *   <li><b>S9</b>：篡改 → 409 + 空 body（§7.6.4：不返回任何字节）。</li>
  * </ul>
  */
-class PluginSubmissionFileControllerTest {
+class PluginSubmitFileControllerTest {
 
     private static final Long SUBMISSION_ID = 11L;
     private static final String PATH = "evil.html";
@@ -71,7 +71,7 @@ class PluginSubmissionFileControllerTest {
                 Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC), new RequestIdAccessor());
         var handler = new GlobalExceptionHandler(responses, mock(SensitiveLogSanitizer.class),
                 mock(DSHHubMetrics.class), new RequestIdAccessor());
-        var controller = new PluginSubmissionFileController(stagedFiles, responses);
+        var controller = new PluginSubmitFileController(stagedFiles, responses);
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setControllerAdvice(handler)
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())

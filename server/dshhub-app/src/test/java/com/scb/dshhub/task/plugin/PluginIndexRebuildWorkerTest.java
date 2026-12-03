@@ -25,7 +25,7 @@ import com.scb.dshhub.domain.plugin.index.PluginIndexVersionRow;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.index.PublishedIndexRef;
@@ -292,7 +292,7 @@ class PluginIndexRebuildWorkerTest {
         plugin.setTitleEn("Hello plugin");
         plugin.markListed(21L);
         PluginVersion version = new PluginVersion(10L, "1.0.0", PluginSourceType.NPM,
-                PluginSubmissionSource.NPM, "author-1");
+                PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(version, "id", 21L);
         version.markListed(1_700_000_000L);
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team-a", "Team A", "dev-tools", null,

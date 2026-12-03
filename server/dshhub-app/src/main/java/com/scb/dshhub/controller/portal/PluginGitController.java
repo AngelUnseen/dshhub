@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionFieldContract;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitFieldContract;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginGitPreflightResponse;
@@ -53,9 +53,9 @@ public class PluginGitController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal) {
         requireActor(principal);
         Map<String, Object> payload = body == null ? Map.of() : body;
-        List<String> forbidden = PluginSubmissionFieldContract.findUnsupportedFields("git", payload);
+        List<String> forbidden = PluginSubmitFieldContract.findUnsupportedFields("git", payload);
         if (!forbidden.isEmpty()) {
-            throw new PluginApiException(PluginSubmissionFieldContract.GIT_FIELD_ERROR_CODE,
+            throw new PluginApiException(PluginSubmitFieldContract.GIT_FIELD_ERROR_CODE,
                     "plugin.error.gitFieldNotSupported",
                     Map.of("forbiddenFields", forbidden,
                             PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));

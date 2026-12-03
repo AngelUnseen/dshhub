@@ -28,11 +28,11 @@ import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionPayload;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionRetryPolicy;
-import com.scb.dshhub.domain.plugin.PluginSubmissionStatus;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -74,7 +74,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  * 上游在提交之后又发了新版本（{@code latest} 从 1.0.0 推到 1.0.1）时，本链路必须<b>完全不受影响</b>：
  * 下载的 tarball、落库的版本号、tarball 的 sha512、上架记录都还是 1.0.0。
  *
- * <p>这条测试直接对应 design §4.2 的不变量与 {@link PluginSubmissionPayload} 的注释：
+ * <p>这条测试直接对应 design §4.2 的不变量与 {@link PluginSubmitPayload} 的注释：
  * 用户路径只调一次 {@code resolveLatest}，{@code resolveMetadata} 在用户路径<b>恒不被调用</b>。
  */
 class PluginNpmFrozenVersionRegressionTest {
@@ -94,20 +94,20 @@ class PluginNpmFrozenVersionRegressionTest {
                     8L * 1024L * 1024L);
 
     private NpmRegistryPort npmRegistry;
-    private PluginSubmissionRepository submissions;
+    private PluginSubmitRepository submissions;
     private PluginRepository plugins;
     private PluginVersionRepository versions;
     private PluginIndexStateRepository indexStates;
 
-    private PluginSubmissionService submissionService;
+    private PluginSubmitService submissionService;
     private PluginPackageMaterializer materializer;
-    private PluginSubmissionStateService stateService;
-    private PluginSubmission persisted;
+    private PluginSubmitStateService stateService;
+    private PluginSubmit persisted;
 
     @BeforeEach
     void setUp() {
         npmRegistry = Mockito.mock(NpmRegistryPort.class);
-        submissions = Mockito.mock(PluginSubmissionRepository.class);
+        submissions = Mockito.mock(PluginSubmitRepository.class);
         plugins = Mockito.mock(PluginRepository.class);
         versions = Mockito.mock(PluginVersionRepository.class);
         indexStates = Mockito.mock(PluginIndexStateRepository.class);
@@ -121,7 +121,7 @@ class PluginNpmFrozenVersionRegressionTest {
         when(namespace.getStatus()).thenReturn(NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-alpha")).thenReturn(Optional.of(namespace));
 
-        submissionService = new PluginSubmissionService(submissions, plugins, versions, namespaces,
+        submissionService = new PluginSubmitService(submissions, plugins, versions, namespaces,
                 npmRegistry, new SafeZipExtractor(), new NpmTarballNormalizer(),
                 new PluginPackageInspector(), objectStorage, Mockito.mock(AuditLogService.class),
                 Mockito.mock(RequestIdAccessor.class), limits,
@@ -137,14 +137,14 @@ class PluginNpmFrozenVersionRegressionTest {
         when(environment.getProperty("dshhub.plugin.npm.registry-url", ""))
                 .thenReturn("https://registry.internal");
 
-        stateService = new PluginSubmissionStateService(submissions, plugins, versions,
+        stateService = new PluginSubmitStateService(submissions, plugins, versions,
                 Mockito.mock(PluginScanReportRepository.class),
                 Mockito.mock(PluginScanWaiverRepository.class),
                 indexStates, Mockito.mock(NamespaceRepository.class),
                 Mockito.mock(NamespaceMemberRepository.class),
                 Mockito.mock(PluginIconStorePort.class), new PluginScanDecision(),
                 Mockito.mock(AuditLogService.class), Mockito.mock(RequestIdAccessor.class),
-                new PluginSubmissionRetryPolicy(5), environment, clock,
+                new PluginSubmitRetryPolicy(5), environment, clock,
                 Mockito.mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class));
     }
 
@@ -154,8 +154,8 @@ class PluginNpmFrozenVersionRegressionTest {
         when(npmRegistry.resolveLatest("demo")).thenReturn(metadata("1.0.0"));
         when(submissions.findActiveByPackageNameAndVersion(anyString(), anyString()))
                 .thenReturn(Optional.empty());
-        when(submissions.save(any(PluginSubmission.class))).thenAnswer(invocation -> {
-            PluginSubmission saved = invocation.getArgument(0);
+        when(submissions.save(any(PluginSubmit.class))).thenAnswer(invocation -> {
+            PluginSubmit saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", SUBMISSION_ID);
             persisted = saved;
             return saved;
@@ -163,21 +163,21 @@ class PluginNpmFrozenVersionRegressionTest {
         when(submissions.findById(SUBMISSION_ID))
                 .thenAnswer(invocation -> Optional.ofNullable(persisted));
 
-        PluginSubmissionAccepted accepted = submissionService.accept(
-                PluginSubmissionCommand.json("team-alpha", "PUBLIC", "npm", Map.of("packageName", "demo")),
+        PluginSubmitAccepted accepted = submissionService.accept(
+                PluginSubmitCommand.json("team-alpha", "PUBLIC", "npm", Map.of("packageName", "demo")),
                 "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null);
 
         assertThat(accepted.submissionId()).isEqualTo(SUBMISSION_ID);
-        assertThat(accepted.status()).isEqualTo(PluginSubmissionStatus.RECEIVED.name());
+        assertThat(accepted.status()).isEqualTo(PluginSubmitStatus.RECEIVED.name());
         assertThat(accepted.pollAfterMs()).isPositive();
         verify(npmRegistry, times(1)).resolveLatest("demo");
         verify(npmRegistry, never()).resolveMetadata(anyString(), any());
 
-        PluginSubmission submission = persisted;
-        assertThat(PluginSubmissionPayload.resolvedVersion(submission.getSourcePayload()))
+        PluginSubmit submission = persisted;
+        assertThat(PluginSubmitPayload.resolvedVersion(submission.getSourcePayload()))
                 .contains("1.0.0");
-        assertThat(PluginSubmissionPayload.resolvedAt(submission.getSourcePayload())).contains(FROZEN_AT);
-        assertThat(PluginSubmissionPayload.visibility(submission.getSourcePayload()))
+        assertThat(PluginSubmitPayload.resolvedAt(submission.getSourcePayload())).contains(FROZEN_AT);
+        assertThat(PluginSubmitPayload.visibility(submission.getSourcePayload()))
                 .contains(PluginVisibility.PUBLIC);
 
         // 上游此刻发布了 1.0.1：任何"重新解析"的实现都会立刻拿到 1.0.1 并暴露出来。
@@ -223,7 +223,7 @@ class PluginNpmFrozenVersionRegressionTest {
         boolean listed = stateService.markScanPassed(SUBMISSION_ID, staged, 77L, judgement, false, false);
 
         assertThat(listed).isTrue();
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmissionStatus.LISTED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
         assertThat(submission.getPluginVersionId()).isEqualTo(VERSION_ID);
 
         ArgumentCaptor<PluginVersion> versionCaptor = ArgumentCaptor.forClass(PluginVersion.class);

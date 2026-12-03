@@ -25,7 +25,7 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -127,7 +127,7 @@ class PluginGovernanceServiceTest {
     }
 
     private PluginVersion listed(String number, long id) {
-        PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, PluginSubmissionSource.NPM, "author");
+        PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, PluginSubmitSource.NPM, "author");
         ReflectionTestUtils.setField(version, "id", id);
         version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
         version.markListed(id);

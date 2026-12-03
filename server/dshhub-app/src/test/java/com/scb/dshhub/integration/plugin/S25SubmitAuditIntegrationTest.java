@@ -36,13 +36,13 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
  *   -Ds25.db.jdbcUrl=jdbc:postgresql://localhost:5432/dshhub \
  *   -Ds25.db.user=dshhub -Ds25.db.password=*** \
  *   -Ds25.namespace=personal -Ds25.cookie=SESSION=*** -Ds25.xsrfToken=*** \
- *   -Dtest=S25SubmissionAuditIntegrationTest test
+ *   -Dtest=S25SubmitAuditIntegrationTest test
  * </pre>
  *
  * <p>测试使用随机包名且只新增数据，不删除任何提交或审计行；请在一次性隔离库上运行。
  */
 @EnabledIfSystemProperty(named = "s25.integration", matches = "true")
-class S25SubmissionAuditIntegrationTest {
+class S25SubmitAuditIntegrationTest {
 
     private static final String CREATED_AUDIT_ACTION = "PLUGIN_SUBMISSION_CREATED";
 

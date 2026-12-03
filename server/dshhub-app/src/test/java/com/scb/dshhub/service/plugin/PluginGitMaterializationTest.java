@@ -21,9 +21,9 @@ import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionPayload;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
 import com.scb.dshhub.storage.ObjectStorageService;
@@ -70,10 +70,10 @@ class PluginGitMaterializationTest {
         when(gitResolver.resolve(any())).thenReturn(new GitResolvedRef("refs/heads/main", COMMIT, RESOLVED_AT));
     }
 
-    private PluginSubmission submission() {
-        PluginSubmission submission = new PluginSubmission(1L, "author", PluginSubmissionSource.GIT,
+    private PluginSubmit submission() {
+        PluginSubmit submission = new PluginSubmit(1L, "author", PluginSubmitSource.GIT,
                 "placeholder", "0.0.0+git.placeholder");
-        submission.setSourcePayload(PluginSubmissionPayload.git(CANONICAL, PluginVisibility.PUBLIC));
+        submission.setSourcePayload(PluginSubmitPayload.git(CANONICAL, PluginVisibility.PUBLIC));
         return submission;
     }
 
@@ -91,7 +91,7 @@ class PluginGitMaterializationTest {
         cloneFixture("""
                 {"name":"@team/demo","version":"1.2.3","dsh":{"bundle":"dist/index.js"}}
                 """);
-        PluginSubmission submission = submission();
+        PluginSubmit submission = submission();
         StagedPackage staged = materializer.materialize(submission);
         assertEquals("@team/demo", staged.packageName());
         assertEquals("1.2.3", staged.version());

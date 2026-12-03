@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionPayload;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -70,15 +70,15 @@ class PluginGitSourceTest {
 
     @Test
     void gitFingerprintIsFrozenIntoPayload() {
-        Map<String, Object> payload = PluginSubmissionPayload.git("ssh://git@git.corp:2222/team/dsh-plugin.git",
+        Map<String, Object> payload = PluginSubmitPayload.git("ssh://git@git.corp:2222/team/dsh-plugin.git",
                 PluginVisibility.PUBLIC);
         Instant resolvedAt = Instant.parse("2026-12-02T00:00:00Z");
-        Map<String, Object> withRef = PluginSubmissionPayload.withGitRef(
+        Map<String, Object> withRef = PluginSubmitPayload.withGitRef(
                 payload, "refs/heads/main", "a".repeat(40), resolvedAt);
-        assertEquals("refs/heads/main", PluginSubmissionPayload.gitBranch(withRef).orElseThrow());
-        assertEquals("a".repeat(40), PluginSubmissionPayload.gitCommit(withRef).orElseThrow());
-        assertEquals(resolvedAt, PluginSubmissionPayload.gitResolvedAt(withRef).orElseThrow());
+        assertEquals("refs/heads/main", PluginSubmitPayload.gitBranch(withRef).orElseThrow());
+        assertEquals("a".repeat(40), PluginSubmitPayload.gitCommit(withRef).orElseThrow());
+        assertEquals(resolvedAt, PluginSubmitPayload.gitResolvedAt(withRef).orElseThrow());
         assertEquals("ssh://git@git.corp:2222/team/dsh-plugin.git",
-                PluginSubmissionPayload.repositoryUrl(withRef).orElseThrow());
+                PluginSubmitPayload.repositoryUrl(withRef).orElseThrow());
     }
 }

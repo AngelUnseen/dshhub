@@ -19,8 +19,8 @@ import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
-import com.scb.dshhub.domain.plugin.PluginSubmission;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
+import com.scb.dshhub.domain.plugin.PluginSubmit;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
@@ -75,9 +75,9 @@ class PluginStagedFileServiceSecurityTest {
     private static final PluginStagedFileService.Actor ADMIN =
             new PluginStagedFileService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
 
-    private final PluginSubmissionRepository submissions = mock(PluginSubmissionRepository.class);
+    private final PluginSubmitRepository submissions = mock(PluginSubmitRepository.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
-    private final PluginSubmission submission = mock(PluginSubmission.class);
+    private final PluginSubmit submission = mock(PluginSubmit.class);
     private final PluginVersion version = mock(PluginVersion.class);
     private final ObjectStorageService storage = mock(ObjectStorageService.class);
     private final PluginArchiveReaderPort archive = mock(PluginArchiveReaderPort.class);

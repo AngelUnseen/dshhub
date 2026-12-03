@@ -18,8 +18,8 @@ import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionFieldContract;
-import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitFieldContract;
+import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
@@ -37,9 +37,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /** 回归保护 8：绕过 UI 直连 API 夹带任何不支持字段必须 400（design §16 第 8 条）。 */
-class PluginGitSubmissionFieldTest {
+class PluginGitSubmitFieldTest {
 
-    private PluginSubmissionService service;
+    private PluginSubmitService service;
 
     @BeforeEach
     void setUp() {
@@ -52,8 +52,8 @@ class PluginGitSubmissionFieldTest {
         when(namespaces.findBySlug("personal")).thenReturn(Optional.of(namespace));
         ArchiveLimits limits = new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L,
                 512L * 1024L, 10, 8L * 1024L * 1024L);
-        service = new PluginSubmissionService(
-                mock(PluginSubmissionRepository.class), mock(PluginRepository.class),
+        service = new PluginSubmitService(
+                mock(PluginSubmitRepository.class), mock(PluginRepository.class),
                 mock(PluginVersionRepository.class), namespaces, mock(NpmRegistryPort.class),
                 new SafeZipExtractor(), new NpmTarballNormalizer(), new PluginPackageInspector(),
                 mock(ObjectStorageService.class), mock(AuditLogService.class),
@@ -64,19 +64,19 @@ class PluginGitSubmissionFieldTest {
 
     @Test
     void everyForbiddenFieldIsRejectedBeforeAnyNetworkOrPersistence() {
-        for (String field : PluginSubmissionFieldContract.GIT_FORBIDDEN_PAYLOAD_FIELDS) {
+        for (String field : PluginSubmitFieldContract.GIT_FORBIDDEN_PAYLOAD_FIELDS) {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("namespace", "personal");
             body.put("visibility", PluginVisibility.PUBLIC.name());
             body.put("sourceType", "git");
             body.put("url", "git@git.corp:team/dsh-plugin.git");
             body.put(field, "attack");
-            PluginSubmissionCommand command = PluginSubmissionCommand.json(
+            PluginSubmitCommand command = PluginSubmitCommand.json(
                     "personal", "PUBLIC", "git", body);
             PluginApiException error = assertThrows(PluginApiException.class,
                     () -> service.accept(command, "user-1",
                             Map.of(1L, NamespaceRole.OWNER), null));
-            assertEquals(PluginSubmissionFieldContract.GIT_FIELD_ERROR_CODE, error.errorCode());
+            assertEquals(PluginSubmitFieldContract.GIT_FIELD_ERROR_CODE, error.errorCode());
             assertEquals(400, error.statusCode());
         }
     }
@@ -89,7 +89,7 @@ class PluginGitSubmissionFieldTest {
         body.put("sourceType", "git");
         body.put("url", "git@git.corp:team/dsh-plugin.git");
         PluginApiException error = assertThrows(PluginApiException.class,
-                () -> service.accept(PluginSubmissionCommand.json("personal", "PUBLIC", "git", body),
+                () -> service.accept(PluginSubmitCommand.json("personal", "PUBLIC", "git", body),
                         "user-1", Map.of(1L, NamespaceRole.OWNER), null));
         assertEquals(GitErrors.HOST_NOT_ALLOWED, error.errorCode());
     }

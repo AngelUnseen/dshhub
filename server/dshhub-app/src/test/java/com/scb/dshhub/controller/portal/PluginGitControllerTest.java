@@ -18,7 +18,7 @@ import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
 import com.scb.dshhub.domain.plugin.source.GitTransport;
 import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmissionFieldContract;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitFieldContract;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginGitPreflightResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
@@ -88,13 +88,13 @@ class PluginGitControllerTest {
 
     @Test
     void forbiddenFieldsAreRejectedWithTheFrozenContract() {
-        for (String field : PluginSubmissionFieldContract.GIT_FORBIDDEN_PAYLOAD_FIELDS) {
+        for (String field : PluginSubmitFieldContract.GIT_FORBIDDEN_PAYLOAD_FIELDS) {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("url", "git@git.corp:team/dsh-plugin.git");
             body.put(field, "x");
             PluginApiException error = assertThrows(PluginApiException.class,
                     () -> controller.preflight(body, principal));
-            assertEquals(PluginSubmissionFieldContract.GIT_FIELD_ERROR_CODE, error.errorCode());
+            assertEquals(PluginSubmitFieldContract.GIT_FIELD_ERROR_CODE, error.errorCode());
         }
     }
 
