@@ -32,8 +32,10 @@ vi.mock('react-i18next', async () => {
   }
 })
 
+const useQueryMock = vi.fn((_options: unknown) => ({ data: undefined, isLoading: false, error: null }))
+
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: undefined, isLoading: false, error: null }),
+  useQuery: (options: unknown) => useQueryMock(options),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 
@@ -267,9 +269,10 @@ describe('ReviewDetailPage', () => {
   it('shows frozen plugin evidence and uses the server decision permission', () => {
     const data = {
       id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
-      version: '1.2.0', status: 'PENDING', canReview: true, isAuthor: true,
+      version: '1.2.0', status: 'PENDING', canReview: true, isAuthor: true, canViewStagedFiles: true,
       submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
       pluginVersion: {
+        submissionId: 42, report: '{"evidence":[]}',
         packageName: '@example/demo-plugin', version: '1.2.0', tarballSha512: 'sha512-of-staged-package',
         scanFingerprint: 'scan-fingerprint', scanToolVersion: '1.0.0', scannedAt: '2026-03-19T00:00:01Z',
         verdict: 'clear', capabilities: ['network'], redLines: [],
@@ -281,6 +284,11 @@ describe('ReviewDetailPage', () => {
     expect(screen.getByText('@example/demo-plugin')).toBeTruthy()
     expect(screen.getByText('sha512-of-staged-package')).toBeTruthy()
     expect(screen.getByText('scan-fingerprint')).toBeTruthy()
+    expect(screen.getByText(/"evidence": \[\]/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('tab', { name: 'plugin.review.files.title' }))
+    expect(useQueryMock).toHaveBeenCalledWith(expect.objectContaining({
+      queryKey: ['plugin-review-files', 42], enabled: true,
+    }))
     expect(screen.queryByRole('tab', { name: 'review.tabSourceSecurity' })).toBeNull()
     expect(useReviewSkillDetailMock.mock.calls.every(([, enabled]) => enabled === false)).toBe(true)
     expect((screen.getByRole('button', { name: 'plugin.review.approve' }) as HTMLButtonElement).disabled).toBe(false)

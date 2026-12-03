@@ -122,7 +122,7 @@ class PluginNpmFrozenVersionRegressionTest {
         when(namespaces.findBySlug("team-alpha")).thenReturn(Optional.of(namespace));
 
         submissionService = new PluginSubmitService(submissions, plugins, versions, namespaces,
-                npmRegistry, new SafeZipExtractor(), new NpmTarballNormalizer(),
+                Mockito.mock(com.scb.dshhub.domain.namespace.NamespaceMemberService.class), npmRegistry, new SafeZipExtractor(), new NpmTarballNormalizer(),
                 new PluginPackageInspector(), objectStorage, Mockito.mock(AuditLogService.class),
                 Mockito.mock(RequestIdAccessor.class), limits,
                 new PluginSubmitCapabilityConfig(true, false), clock);
@@ -145,7 +145,8 @@ class PluginNpmFrozenVersionRegressionTest {
                 Mockito.mock(PluginIconStorePort.class), new PluginScanDecision(),
                 Mockito.mock(AuditLogService.class), Mockito.mock(RequestIdAccessor.class),
                 new PluginSubmitRetryPolicy(5), environment, clock,
-                Mockito.mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class));
+                Mockito.mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class),
+                Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
     }
 
     @Test

@@ -1,6 +1,7 @@
 import { parseReviewCenterFilters, reviewCenterSearch, REVIEW_STATUSES, type ReviewCenterStatus, type ReviewCenterKind, type ReviewCenterFilters } from './review-center-filters'
 
 export interface ReviewRouteSearch {
+  fromProgress?: true
   memberStatus?: ReviewCenterStatus
   memberQ?: string
   reviewView?: 'rows' | 'snapshots'
@@ -21,6 +22,7 @@ export function validateReviewSearch(search: Record<string, unknown>): ReviewRou
   const candidate = typeof search.page === 'string' && search.page.trim() ? Number(search.page) : search.page
   const page = typeof candidate === 'number' && Number.isSafeInteger(candidate) && candidate > 0 ? candidate : 0
   return {
+    ...(search.fromProgress === true ? { fromProgress: true as const } : {}),
     ...reviewCenterSearch(parseReviewCenterFilters(search), page),
     memberStatus: REVIEW_STATUSES.find(status => status === search.memberStatus),
     memberQ: typeof search.memberQ === 'string' ? search.memberQ.trim().slice(0, 200) || undefined : undefined,
@@ -32,6 +34,7 @@ export function validateReviewSearch(search: Record<string, unknown>): ReviewRou
 }
 
 export function buildReviewReturnPath(search: Record<string, unknown>, namespaceSlug?: string): string {
+  if (search.fromProgress === true) return '/dashboard/review-progress?type=PLUGIN_VERSION'
   const normalized = validateReviewSearch({ ...search, namespace: search.namespace ?? namespaceSlug })
   const params = new URLSearchParams()
   for (const [key, value] of Object.entries(normalized)) {

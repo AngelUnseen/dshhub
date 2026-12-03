@@ -3306,6 +3306,10 @@
       "title": "套件审核提交",
       "description": "{{suiteName}}{{versionSuffix}} 已提交审核。"
     },
+    "PLUGIN_REVIEW_SUBMITTED": {
+      "title": "插件待审核",
+      "description": "{{pluginName}}{{versionSuffix}} 已提交审核"
+    },
     "REVIEW_SUBMITTED": {
       "title": "技能审核提交",
       "description": "{{skillName}}{{versionSuffix}} 已提交审核。"
@@ -3973,6 +3977,7 @@
       }
     },
     "review": {
+      "reportTruncated": "扫描报告已截断",
       "authorSelfNotice": "你是本次提交的作者",
       "canReview": {
         "reason": {

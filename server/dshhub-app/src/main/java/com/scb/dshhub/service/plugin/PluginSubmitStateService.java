@@ -80,6 +80,7 @@ public class PluginSubmitStateService {
     private final Environment environment;
     private final Clock clock;
     private final ReviewTaskRepository reviewTasks;
+    private final org.springframework.context.ApplicationEventPublisher events;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public PluginSubmitStateService(PluginSubmitRepository submissions,
@@ -97,7 +98,8 @@ public class PluginSubmitStateService {
                                         PluginSubmitRetryPolicy retryPolicy,
                                         Environment environment,
                                         Clock clock,
-                                        ReviewTaskRepository reviewTasks) {
+                                        ReviewTaskRepository reviewTasks,
+                                        org.springframework.context.ApplicationEventPublisher events) {
         this.submissions = submissions;
         this.plugins = plugins;
         this.versions = versions;
@@ -114,6 +116,7 @@ public class PluginSubmitStateService {
         this.environment = environment;
         this.clock = clock;
         this.reviewTasks = reviewTasks;
+        this.events = events;
     }
 
     @Transactional
@@ -227,9 +230,14 @@ public class PluginSubmitStateService {
         entity.setCapabilities(toJson(report.capabilities() == null ? List.of() : report.capabilities()));
         entity.setRedLineCodes(toJson(report.redLineCodes() == null ? List.of() : report.redLineCodes()));
         entity.setSummary(toJson(report.summary()));
-        String reportJson = toJson(reportDocument(report, judgement));
+        Map<String, Object> reportDocument = reportDocument(report, judgement);
+        String reportJson = toJson(reportDocument);
         boolean truncated = reportJson.length() > MAX_REPORT_JSON_CHARS;
-        entity.setReport(truncated ? reportJson.substring(0, MAX_REPORT_JSON_CHARS) : reportJson, truncated);
+        if (truncated) {
+            reportDocument.remove("scannerEvidence");
+            reportJson = toJson(reportDocument);
+        }
+        entity.setReport(reportJson.length() <= MAX_REPORT_JSON_CHARS ? reportJson : "{}", truncated);
         PluginScanReport saved = reports.save(entity);
         submission.attachScanReport(saved.getId(), judgement.verdict());
         submissions.save(submission);
@@ -291,9 +299,11 @@ public class PluginSubmitStateService {
             }
             submission.toReviewPending(plugin.getId(), version.getId());
             submissions.save(submission);
-            reviewTasks.save(ReviewTask.forPluginVersion(
+            ReviewTask task = reviewTasks.save(ReviewTask.forPluginVersion(
                     version.getId(), plugin.getId(), submission.getNamespaceId(),
                     version.getVersion(), submission.getSubmittedBy()));
+            events.publishEvent(new PluginReviewSubmittedEvent(task.getId(), submission.getNamespaceId(),
+                    plugin.getPackageName(), version.getVersion(), Instant.now(clock)));
             record(submission.getSubmittedBy(), "PLUGIN_VERSION_AWAITING_REVIEW", submissionId,
                     auditDetail(submission, staged, judgement, waived));
             return false;
@@ -499,6 +509,9 @@ public class PluginSubmitStateService {
         NamespaceType type = namespaces.findById(namespaceId)
                 .map(namespace -> namespace.getType())
                 .orElse(NamespaceType.TEAM);
+        if (type != NamespaceType.TEAM) {
+            return false;
+        }
         long memberCount = namespaceMembers.findByNamespaceId(namespaceId, PageRequest.of(0, 1))
                 .getTotalElements();
         return PluginSubmitRouting.requiresReview(type, memberCount);
@@ -651,6 +664,13 @@ public class PluginSubmitStateService {
         document.put("summary", report.summary());
         document.put("fingerprint", report.fingerprint());
         document.put("outcome", judgement.outcome().name());
+        if (report.evidenceJson() != null) {
+            try {
+                document.put("scannerEvidence", objectMapper.readTree(report.evidenceJson()));
+            } catch (JsonProcessingException exception) {
+                throw new IllegalStateException("Invalid scanner evidence JSON", exception);
+            }
+        }
         return document;
     }
 

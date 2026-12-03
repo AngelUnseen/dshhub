@@ -389,7 +389,7 @@ class PluginSubmitWorkerTest {
         when(npmRegistry.resolveMetadata("demo", "1.0.0"))
                 .thenReturn(new com.scb.dshhub.domain.plugin.source.NpmPackageMetadata(
                         "demo", "1.0.0", Map.of(), "https://registry.example/demo/-/demo-1.0.0.tgz",
-                        "shasum", Map.of(), List.of()));
+                        "sha512-" + java.util.Base64.getEncoder().encodeToString(new byte[64]), Map.of(), List.of()));
 
         worker.dispatchPublishQueue();
 
@@ -397,6 +397,25 @@ class PluginSubmitWorkerTest {
         verify(state).markQueuedVersionListed(VERSION_ID, null);
         verify(state, never()).markQueuedVersionFailed(anyLong(), anyString());
         verify(state, never()).markQueuedVersionRetry(anyLong(), anyString(), any());
+    }
+
+    @Test
+    void queueConflictWithDifferentBytesStaysUnlisted() {
+        PluginVersion version = queuedVersion(0);
+        PluginSubmit submission = submission(PluginSubmitSource.ZIP);
+        when(state.findSubmissionByVersion(VERSION_ID)).thenReturn(Optional.of(submission));
+        when(materializer.materialize(submission)).thenReturn(staged(PluginSubmitSource.ZIP));
+        doThrow(new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", Map.of()))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+        when(npmRegistry.resolveMetadata("demo", "1.0.0"))
+                .thenReturn(new com.scb.dshhub.domain.plugin.source.NpmPackageMetadata(
+                        "demo", "1.0.0", Map.of(), "https://registry.example/demo.tgz",
+                        "sha512-different", Map.of(), List.of()));
+
+        worker.publishQueuedVersion(version);
+
+        verify(state).markQueuedVersionFailed(VERSION_ID, "PLUGIN_CONFLICT_VERSION_EXISTS");
+        verify(state, never()).markQueuedVersionListed(anyLong(), any());
     }
 
     @Test
@@ -505,6 +524,7 @@ class PluginSubmitWorkerTest {
         PluginVersion version = new PluginVersion(1L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, "user-1");
         ReflectionTestUtils.setField(version, "id", VERSION_ID);
+        version.setSha512("00".repeat(64));
         version.markAwaitingReview();
         version.markApproved("reviewer-1");
         for (int attempt = 0; attempt < attemptCount; attempt++) {

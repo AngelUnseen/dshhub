@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { fetchJson } from '@/api/client'
-import type { components } from '@/api/generated/schema'
+import { usePluginMarketInfo } from '@/features/plugin/use-plugin-market-info'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import { useAuth } from '@/features/auth/use-auth'
 import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
@@ -39,10 +37,7 @@ export function PluginsPage() {
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const locale = i18n.resolvedLanguage ?? i18n.language
 
-  const index = useQuery({
-    queryKey: ['plugins', 'market-info'],
-    queryFn: ({ signal }) => fetchJson<components['schemas']['PluginMarketInfoResponse']>('/api/v1/plugins/market', { signal }),
-  })
+  const index = usePluginMarketInfo()
   const market = usePluginLabelMarket({ label, q, sort, size: PAGE_SIZE, locale })
   const items = (market.data?.pages.flatMap(page => page.items ?? []) ?? []).filter(
     item => !favoritesOnly || favorites.includes(`${item.namespace}/${item.slug}`),

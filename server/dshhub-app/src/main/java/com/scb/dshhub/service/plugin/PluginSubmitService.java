@@ -84,6 +84,7 @@ public class PluginSubmitService {
     private final PluginVersionRepository versions;
     private final NamespaceRepository namespaces;
     private final NpmRegistryPort npmRegistry;
+    private final com.scb.dshhub.domain.namespace.NamespaceMemberService namespaceMembers;
     private final SafeZipExtractor zipExtractor;
     private final NpmTarballNormalizer tarballNormalizer;
     private final PluginPackageInspector inspector;
@@ -101,6 +102,7 @@ public class PluginSubmitService {
                                    PluginRepository plugins,
                                    PluginVersionRepository versions,
                                    NamespaceRepository namespaces,
+                                   com.scb.dshhub.domain.namespace.NamespaceMemberService namespaceMembers,
                                    NpmRegistryPort npmRegistry,
                                    SafeZipExtractor zipExtractor,
                                    NpmTarballNormalizer tarballNormalizer,
@@ -111,7 +113,7 @@ public class PluginSubmitService {
                                    ArchiveLimits archiveLimits,
                                    PluginSubmitCapabilityConfig capabilityConfig,
                                    Clock clock) {
-        this(submissions, plugins, versions, namespaces, npmRegistry, zipExtractor, tarballNormalizer,
+        this(submissions, plugins, versions, namespaces, namespaceMembers, npmRegistry, zipExtractor, tarballNormalizer,
                 inspector, objectStorage, auditLogService, requestIdAccessor, archiveLimits,
                 capabilityConfig, GitSourceConfig.disabled(), clock);
     }
@@ -120,6 +122,7 @@ public class PluginSubmitService {
                                    PluginRepository plugins,
                                    PluginVersionRepository versions,
                                    NamespaceRepository namespaces,
+                                   com.scb.dshhub.domain.namespace.NamespaceMemberService namespaceMembers,
                                    NpmRegistryPort npmRegistry,
                                    SafeZipExtractor zipExtractor,
                                    NpmTarballNormalizer tarballNormalizer,
@@ -135,6 +138,7 @@ public class PluginSubmitService {
         this.plugins = plugins;
         this.versions = versions;
         this.namespaces = namespaces;
+        this.namespaceMembers = namespaceMembers;
         this.npmRegistry = npmRegistry;
         this.zipExtractor = zipExtractor;
         this.tarballNormalizer = tarballNormalizer;
@@ -190,10 +194,11 @@ public class PluginSubmitService {
             if (namespace == null) {
                 continue;
             }
-            PluginSubmitCapabilityRules.Capability capability = evaluateCapability(namespace);
+            boolean needsReview = needsReview(namespace);
+            PluginSubmitCapabilityRules.Capability capability = evaluateCapability(namespace, needsReview);
             capabilities.add(PluginSubmitCapabilitiesResponse.NamespaceCapability.of(
                     namespace.getSlug(),
-                    PluginSubmitCapabilityRules.kindOf(namespace.getType()),
+                    needsReview ? PluginSubmitCapabilityRules.KIND_TEAM : PluginSubmitCapabilityRules.KIND_PERSONAL,
                     capability));
         }
 
@@ -220,9 +225,14 @@ public class PluginSubmitService {
         return PluginSubmitCapabilityRules.REASON_SPACE_NOT_ENABLED;
     }
 
-    private PluginSubmitCapabilityRules.Capability evaluateCapability(Namespace namespace) {
+    private boolean needsReview(Namespace namespace) {
+        return PluginSubmitCapabilityRules.isTeam(namespace.getType())
+                && !namespaceMembers.isSingleMemberTeam(namespace);
+    }
+
+    private PluginSubmitCapabilityRules.Capability evaluateCapability(Namespace namespace, boolean needsReview) {
         return PluginSubmitCapabilityRules.evaluate(namespace.getType(), namespace.getStatus(),
-                capabilityConfig.globalPublishEnabled(), capabilityConfig.teamSpaceSubmitEnabled());
+                capabilityConfig.globalPublishEnabled(), capabilityConfig.teamSpaceSubmitEnabled() || !needsReview);
     }
 
     /**
@@ -241,7 +251,7 @@ public class PluginSubmitService {
      * </ul>
      */
     private void requireSubmitCapability(Namespace namespace) {
-        PluginSubmitCapabilityRules.Capability capability = evaluateCapability(namespace);
+        PluginSubmitCapabilityRules.Capability capability = evaluateCapability(namespace, needsReview(namespace));
         if (capability.available()) {
             return;
         }
@@ -305,6 +315,9 @@ public class PluginSubmitService {
                                                   PluginVisibility visibility,
                                                   PluginSubmitSource source, String actorId,
                                                   AuditRequestContext auditContext) {
+        if (!npmRegistry.supportsPublication()) {
+            throw new PluginApiException("PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED", "plugin.error.uploadSourceDisabled");
+        }
         requireUploadPayload(command);
         if (command.uploadedSize() > MAX_UPLOAD_BYTES) {
             throw new PluginApiException("PLUGIN_ARCHIVE_TOO_LARGE", "plugin.error.archiveTooLarge",

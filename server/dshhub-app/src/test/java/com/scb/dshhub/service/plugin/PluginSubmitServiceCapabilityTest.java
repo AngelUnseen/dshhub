@@ -228,8 +228,28 @@ class PluginSubmitServiceCapabilityTest {
         return service(config, namespaces);
     }
 
+    @Test
+    void oneMemberTeamUsesThePersonalSubmissionRule() {
+        NamespaceRepository namespaces = mock(NamespaceRepository.class);
+        Namespace team = namespace(NamespaceType.TEAM, NamespaceStatus.ACTIVE, SLUG);
+        when(namespaces.findByIdIn(Mockito.anyList())).thenReturn(List.of(team));
+        when(namespaces.findBySlug(SLUG)).thenReturn(Optional.of(team));
+        var members = mock(com.scb.dshhub.domain.namespace.NamespaceMemberService.class);
+        when(members.isSingleMemberTeam(team)).thenReturn(true);
+        PluginSubmitService service = service(new PluginSubmitCapabilityConfig(true, false), namespaces, members);
+
+        var capability = service.resolveCapability(Map.of(NAMESPACE_ID, NamespaceRole.OWNER));
+        assertThat(capability.available()).isTrue();
+        assertThat(capability.namespaces().getFirst().kind()).isEqualTo(PluginSubmitCapabilityRules.KIND_PERSONAL);
+    }
+
     private PluginSubmitService service(PluginSubmitCapabilityConfig config,
                                             NamespaceRepository namespaces) {
+        return service(config, namespaces, mock(com.scb.dshhub.domain.namespace.NamespaceMemberService.class));
+    }
+
+    private PluginSubmitService service(PluginSubmitCapabilityConfig config, NamespaceRepository namespaces,
+                                        com.scb.dshhub.domain.namespace.NamespaceMemberService members) {
         ArchiveLimits limits = new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L,
                 512L * 1024L, 10, 8L * 1024L * 1024L);
         return new PluginSubmitService(
@@ -237,6 +257,7 @@ class PluginSubmitServiceCapabilityTest {
                 mock(PluginRepository.class),
                 mock(PluginVersionRepository.class),
                 namespaces,
+                members,
                 mock(NpmRegistryPort.class),
                 new SafeZipExtractor(),
                 new NpmTarballNormalizer(),

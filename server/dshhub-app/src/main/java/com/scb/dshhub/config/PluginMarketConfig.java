@@ -330,6 +330,7 @@ public class PluginMarketConfig {
             com.scb.dshhub.domain.plugin.PluginRepository plugins,
             com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
             com.scb.dshhub.domain.namespace.NamespaceRepository namespaces,
+            com.scb.dshhub.domain.namespace.NamespaceMemberService namespaceMembers,
             NpmRegistryHttpAdapter npmRegistryPort,
             SafeZipExtractor safeZipExtractor,
             NpmTarballNormalizer npmTarballNormalizer,
@@ -342,7 +343,7 @@ public class PluginMarketConfig {
             com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig,
             java.time.Clock clock) {
         return new com.scb.dshhub.service.plugin.PluginSubmitService(submissions, plugins,
-                versions, namespaces, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
+                versions, namespaces, namespaceMembers, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
                 pluginPackageInspector, objectStorage, auditLogService, requestIdAccessor,
                 pluginArchiveLimits, pluginSubmitCapabilityConfig, gitSourceConfig, clock);
     }
@@ -364,10 +365,11 @@ public class PluginMarketConfig {
             PluginSubmitRetryPolicy retryPolicy,
             org.springframework.core.env.Environment environment,
             java.time.Clock clock,
-            com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks) {
+            com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks,
+            org.springframework.context.ApplicationEventPublisher events) {
         return new com.scb.dshhub.service.plugin.PluginSubmitStateService(submissions, plugins,
                 versions, reports, waivers, indexStates, namespaces, namespaceMembers, iconStore,
-                pluginScanDecision, auditLogService, requestIdAccessor, retryPolicy, environment, clock, reviewTasks);
+                pluginScanDecision, auditLogService, requestIdAccessor, retryPolicy, environment, clock, reviewTasks, events);
     }
 
     /**

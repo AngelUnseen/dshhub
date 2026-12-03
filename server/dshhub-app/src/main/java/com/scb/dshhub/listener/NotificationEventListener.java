@@ -138,6 +138,17 @@ public class NotificationEventListener {
 
     @Async("dshhubEventExecutor")
     @TransactionalEventListener
+    public void onPluginReviewSubmitted(com.scb.dshhub.service.plugin.PluginReviewSubmittedEvent event) {
+        String json = toJson(Map.of("pluginName", event.packageName(), "version", event.version()));
+        for (String admin : recipientResolver.resolveNamespaceAdmins(event.namespaceId()).stream().distinct().toList()) {
+            notificationService.create(admin, NotificationCategory.REVIEW, "PLUGIN_REVIEW_SUBMITTED",
+                    event.packageName() + " " + event.version(), json, "REVIEW", event.reviewId(),
+                    "plugin-review:" + event.reviewId(), event.occurredAt());
+        }
+    }
+
+    @Async("dshhubEventExecutor")
+    @TransactionalEventListener
     public void onProfileReviewSubmitted(ProfileReviewSubmittedEvent event) {
         String title = "Profile review submitted";
         Map<String, Object> body = new LinkedHashMap<>();

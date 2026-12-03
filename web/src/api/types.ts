@@ -615,8 +615,7 @@ export interface ReviewTask {
   isAuthor?: boolean
   canViewStagedFiles?: boolean
   canReviewReasonCode?: string | null
-  pluginVersion?: {
-    submissionId?: number | null
+  pluginVersion?: (Pick<components['schemas']['PluginVersionReview'], 'submissionId' | 'report' | 'reportTruncated'> & {
     packageName: string
     version: string
     tarballSha512: string | null
@@ -626,10 +625,10 @@ export interface ReviewTask {
     verdict: string | null
     capabilities: string[]
     redLines: string[]
-  } | null
+  }) | null
   displayName?: string | null
   summary?: string | null
-  reviewKind?: 'FIRST_PUBLISH' | 'VERSION_UPDATE' | 'SUITE_PUBLISH' | 'VISIBILITY_CHANGE' | 'AVATAR_CHANGE' | null
+  reviewKind?: 'FIRST_PUBLISH' | 'VERSION_UPDATE' | 'SUITE_PUBLISH' | 'PLUGIN_VERSION' | 'VISIBILITY_CHANGE' | 'AVATAR_CHANGE' | null
   canReview?: boolean
   id: number
   skillVersionId: number | null

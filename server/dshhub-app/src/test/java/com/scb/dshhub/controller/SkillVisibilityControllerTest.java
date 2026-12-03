@@ -50,7 +50,7 @@ class SkillVisibilityControllerTest {
     @Test
     void openApiDescribesVisibilityChangeAndReviewFields() throws Exception {
         String json = mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         var schema = mapper.readTree(json);
         assertThat(schema.path("paths").has("/api/web/skills/{namespace}/{slug}/visibility")).isTrue();
         assertThat(schema.path("components").path("schemas").path("ReviewTaskResponse")
@@ -59,6 +59,8 @@ class SkillVisibilityControllerTest {
                 .path("properties").has("managementState")).isTrue();
         assertThat(schema.path("components").path("schemas").path("ManagementState")
                 .path("properties").has("requestedVisibility")).isTrue();
+        assertThat(schema.path("components").path("schemas").path("PluginVersionReview")
+                .path("properties").has("submissionId")).isTrue();
         String output = System.getProperty("dshhub.openapi.output");
         if (output != null && !output.isBlank()) { Files.writeString(Path.of(output), json); }
     }

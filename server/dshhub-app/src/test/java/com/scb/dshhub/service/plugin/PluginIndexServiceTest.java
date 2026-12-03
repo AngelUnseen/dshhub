@@ -176,8 +176,8 @@ class PluginIndexServiceTest {
 
     @Test
     @DisplayName("裁决 D6：上传型来源开关在没有自检 bean 时返回 true（已登记偏离）")
-    void uploadSourcesEnabledIsTrueWithoutASelfCheckBean() {
-        assertThat(service.uploadSourcesEnabled()).isTrue();
+    void uploadSourcesAreDisabledWithoutARegistryWriter() {
+        assertThat(service.uploadSourcesEnabled()).isFalse();
     }
 
     @Test
@@ -192,7 +192,7 @@ class PluginIndexServiceTest {
     void maxBytesFallsBackToTheContractConstant() {
         PluginIndexService fallback = new PluginIndexService(queryRepository, assembler(), publisher,
                 stateRepository, readCache, sitePresentation(), new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
-                Clock.fixed(NOW, ZoneOffset.UTC), true, 0L);
+                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), true, 0L);
 
         assertThat(fallback.maxBytes()).isEqualTo(PluginMarketContract.INDEX_MAX_BYTES);
     }
@@ -218,7 +218,7 @@ class PluginIndexServiceTest {
     private PluginIndexService service(boolean marketEnabled) {
         return new PluginIndexService(queryRepository, assembler(), publisher, stateRepository, readCache,
                 sitePresentation(), new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
-                Clock.fixed(NOW, ZoneOffset.UTC), marketEnabled, PluginMarketContract.INDEX_MAX_BYTES);
+                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), marketEnabled, PluginMarketContract.INDEX_MAX_BYTES);
     }
 
     private PluginIndexAssembler assembler() {

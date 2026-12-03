@@ -173,10 +173,20 @@ public class PluginSubmitWorker {
     private void handlePublishError(PluginVersion version, String packageName, PluginApiException e) {
         if ("PLUGIN_CONFLICT_VERSION_EXISTS".equals(e.errorCode())) {
             // Q1 幂等收敛（design §4.4）：私服对同 name@version 重复发布返回 409 时，
-            // 先 view 再决定——能取到元数据说明"审过的这份"已经在私服上，收敛为已上架；
-            // 取不到说明冲突另有原因，停机交人工排查。
+            // 只有 registry 的完整性值与审批记录绑定的摘要一致，才收敛为已上架。
             try {
-                npmRegistry.resolveMetadata(packageName, version.getVersion());
+                var metadata = npmRegistry.resolveMetadata(packageName, version.getVersion());
+                String digest = version.getSha512();
+                if (digest == null || !digest.matches("[0-9a-fA-F]{128}")) {
+                    state.markQueuedVersionFailed(version.getId(), sanitized(e));
+                    return;
+                }
+                String integrity = "sha512-" + java.util.Base64.getEncoder()
+                        .encodeToString(java.util.HexFormat.of().parseHex(digest));
+                if (!integrity.equals(metadata.shasum())) {
+                    state.markQueuedVersionFailed(version.getId(), sanitized(e));
+                    return;
+                }
                 state.markQueuedVersionListed(version.getId(), null);
             } catch (RuntimeException viewFailure) {
                 state.markQueuedVersionFailed(version.getId(), sanitized(e));

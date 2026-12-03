@@ -3296,6 +3296,10 @@
       "title": "스킬 모음 검토 제출",
       "description": "{{suiteName}}{{versionSuffix}}의 검토를 요청했습니다."
     },
+    "PLUGIN_REVIEW_SUBMITTED": {
+      "title": "플러그인 검토 요청",
+      "description": "{{pluginName}}{{versionSuffix}} 검토가 요청되었습니다"
+    },
     "REVIEW_SUBMITTED": {
       "title": "스킬 검토 제출",
       "description": "{{skillName}}{{versionSuffix}}의 검토를 요청했습니다."
@@ -3973,6 +3977,7 @@
       }
     },
     "review": {
+      "reportTruncated": "검사 보고서가 잘렸습니다",
       "authorSelfNotice": "이 제출의 작성자는 본인입니다.",
       "canReview": {
         "reason": {

@@ -15,7 +15,7 @@ import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
 type ReviewStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
-type ReviewSubjectFilter = 'SKILL_VERSION' | 'SUITE_VERSION'
+type ReviewSubjectFilter = 'SKILL_VERSION' | 'SUITE_VERSION' | 'PLUGIN_VERSION'
 const PAGE_SIZE = 20
 
 const statusClassNames: Record<ReviewStatus, string> = {
@@ -103,6 +103,7 @@ export function ReviewProgressPage() {
                 <SelectContent>
                   <SelectItem data-analytics-id="review.progress.type" value="ALL">{t('reviewProgress.typeAll')}</SelectItem>
                   <SelectItem data-analytics-id="review.progress.type" value="SKILL_VERSION">{t('reviewProgress.typeSkill')}</SelectItem>
+                  <SelectItem data-analytics-id="review.progress.type" value="PLUGIN_VERSION">{t('plugin.review.kind')}</SelectItem>
                   <SelectItem data-analytics-id="review.progress.type" value="SUITE_VERSION">{t('reviewProgress.typeSuite')}</SelectItem>
                 </SelectContent>
               </Select>
@@ -217,6 +218,7 @@ function ProgressItem({
   const attemptsQuery = useMyReviewAttempts(expanded ? item.latestReviewTaskId : null)
   const status = item.latestStatus
   const isSuite = item.subjectType === 'SUITE_VERSION'
+  const isPlugin = item.subjectType === 'PLUGIN_VERSION'
   const isMetadata = item.subjectType === 'SKILL_METADATA'
   const slug = item.subjectSlug || item.skillSlug || ''
 
@@ -225,7 +227,10 @@ function ProgressItem({
       <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center md:justify-between md:p-5">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            {isSuite ? <Link data-analytics-id="suite.workspace.open"
+            {isPlugin ? <Link to="/dashboard/reviews/$id"
+              params={{ id: String(item.latestReviewTaskId) }} search={{ fromProgress: true }}
+              className="truncate font-semibold text-foreground underline-offset-4 hover:underline"
+            >{slug}</Link> : isSuite ? <Link data-analytics-id="suite.workspace.open"
               to="/dashboard/suites/$namespace/$slug"
               params={{ namespace: item.namespace, slug }} search={{ version: item.skillVersion }}
               className="truncate font-semibold text-foreground underline-offset-4 hover:underline"
@@ -237,7 +242,7 @@ function ProgressItem({
             >
               @{item.namespace}/{slug}
             </Link>}
-            <span className="text-xs text-muted-foreground">{t(isSuite ? 'suite.workspace.resourceSuite' : 'suite.workspace.resourceSkill')}</span>
+            <span className="text-xs text-muted-foreground">{t(isPlugin ? 'plugin.review.resourceType' : isSuite ? 'suite.workspace.resourceSuite' : 'suite.workspace.resourceSkill')}</span>
             <span className="rounded-full bg-secondary px-2.5 py-1 text-xs text-secondary-foreground">
               {isMetadata ? t('review.metadataChange') : `v${item.skillVersion}`}
             </span>
@@ -258,7 +263,7 @@ function ProgressItem({
         </div>
 
         <div className="flex shrink-0 flex-wrap gap-2">
-          {status === 'REJECTED' && !isSuite ? (
+          {status === 'REJECTED' && !isSuite && !isPlugin ? (
             <Link data-analytics-id="skill.resubmit.open"
               to="/dashboard/publish"
               search={{

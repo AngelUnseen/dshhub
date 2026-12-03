@@ -22,7 +22,15 @@ public record TrustCheckReport(PluginScanVerdict verdict,
                                int schemaVersion,
                                long durationMs,
                                List<String> errors,
-                               boolean mandatoryFieldsPresent) {
+                               boolean mandatoryFieldsPresent,
+                               String evidenceJson) {
+
+    public TrustCheckReport(PluginScanVerdict verdict, List<String> capabilities, List<String> redLineCodes,
+                            Map<String, Object> summary, String fingerprint, String toolVersion,
+                            int schemaVersion, long durationMs, List<String> errors, boolean mandatoryFieldsPresent) {
+        this(verdict, capabilities, redLineCodes, summary, fingerprint, toolVersion, schemaVersion,
+                durationMs, errors, mandatoryFieldsPresent, null);
+    }
 
     public TrustCheckReport {
         capabilities = capabilities == null ? null : List.copyOf(capabilities);

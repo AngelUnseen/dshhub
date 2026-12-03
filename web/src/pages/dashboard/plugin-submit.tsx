@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next'
 import { packageFolderAsZip } from '@/features/publish/folder-zip'
 import { ConfirmSubmitDialog, type ConfirmSubmitSummary } from '@/features/plugin/confirm-submit-dialog'
 import { PluginPublishSettings, usePluginSubmitCapability } from '@/features/plugin/publish-settings'
+import { usePluginMarketInfo } from '@/features/plugin/use-plugin-market-info'
 import { PluginSubmitBackButton } from '@/features/plugin/submit-back-button'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import {
@@ -48,6 +49,8 @@ export function PluginSubmitPage() {
   const queryClient = useQueryClient()
   const search = useSearch({ strict: false })
   const capability = usePluginSubmitCapability()
+  const market = usePluginMarketInfo()
+  const uploadEnabled = market.data?.uploadSourcesEnabled === true
   const spaces = capability.data?.namespaces ?? []
 
   const [sourceType, setSourceType] = useState<PluginSubmissionSourceType>('npm')
@@ -77,7 +80,8 @@ export function PluginSubmitPage() {
     : sourceType === 'git'
       ? repositoryUrl.trim()
       : packageFile?.name ?? ''
-  const canProceed = sourceValue.length > 0 && namespaceReady && !isPackaging
+  const isUpload = sourceType === 'zip' || sourceType === 'folder'
+  const canProceed = sourceValue.length > 0 && namespaceReady && !isPackaging && (!isUpload || uploadEnabled)
 
   const submitMutation = useMutation({
     mutationFn: submitPlugin,
@@ -122,7 +126,7 @@ export function PluginSubmitPage() {
 
   const handleConfirm = () => {
     setConfirmOpen(false)
-    submitMutation.mutate(request)
+    if (canProceed) submitMutation.mutate(request)
   }
 
   const handleFolderSelection = async (files: FileList | null) => {
@@ -202,9 +206,10 @@ export function PluginSubmitPage() {
               <TabsList className="w-full flex-wrap gap-4">
                 <TabsTrigger value="npm">{t('plugin.submit.source.tab.npm')}</TabsTrigger>
                 <TabsTrigger value="git">{t('plugin.submit.source.tab.git')}</TabsTrigger>
-                <TabsTrigger value="zip">{t('plugin.submit.source.tab.zip')}</TabsTrigger>
-                <TabsTrigger value="folder">{t('plugin.submit.source.tab.folder')}</TabsTrigger>
+                <TabsTrigger value="zip" disabled={!uploadEnabled}>{t('plugin.submit.source.tab.zip')}</TabsTrigger>
+                <TabsTrigger value="folder" disabled={!uploadEnabled}>{t('plugin.submit.source.tab.folder')}</TabsTrigger>
               </TabsList>
+              {market.data?.uploadSourcesEnabled === false && <p className="text-sm text-muted-foreground">{t('plugin.error.uploadSourceDisabled')}</p>}
               <TabsContent value="npm" className="space-y-2">
                 <Label htmlFor="plugin-source-npm-name">{t('plugin.submit.source.npm.name')}</Label>
                 <Input

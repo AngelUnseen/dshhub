@@ -86,6 +86,7 @@ class PluginSubmitStateServiceTest {
         reports = Mockito.mock(PluginScanReportRepository.class);
         indexStates = Mockito.mock(PluginIndexStateRepository.class);
         reviewTasks = Mockito.mock(ReviewTaskRepository.class);
+        when(reviewTasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         submission = new PluginSubmit(1L, "user-1", PluginSubmitSource.NPM, "demo", "1.0.0");
         ReflectionTestUtils.setField(submission, "id", SUBMISSION_ID);
@@ -106,7 +107,7 @@ class PluginSubmitStateServiceTest {
                 Mockito.mock(NamespaceRepository.class), Mockito.mock(NamespaceMemberRepository.class),
                 Mockito.mock(PluginIconStorePort.class), new PluginScanDecision(),
                 auditLogService, Mockito.mock(RequestIdAccessor.class),
-                new PluginSubmitRetryPolicy(5), environment, clock, reviewTasks);
+                new PluginSubmitRetryPolicy(5), environment, clock, reviewTasks, Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
     }
 
     @Test

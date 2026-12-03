@@ -3308,6 +3308,10 @@
       "title": "Suite review submitted",
       "description": "{{suiteName}}{{versionSuffix}} was submitted for review."
     },
+    "PLUGIN_REVIEW_SUBMITTED": {
+      "title": "Plugin review requested",
+      "description": "{{pluginName}}{{versionSuffix}} was submitted for review"
+    },
     "REVIEW_SUBMITTED": {
       "title": "Review submitted",
       "description": "{{skillName}}{{versionSuffix}} was submitted for review."
@@ -3975,6 +3979,7 @@
       }
     },
     "review": {
+      "reportTruncated": "The scan report was truncated",
       "authorSelfNotice": "You are the author of this submission.",
       "canReview": {
         "reason": {

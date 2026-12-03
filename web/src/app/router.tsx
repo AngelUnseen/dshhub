@@ -592,14 +592,14 @@ const dashboardReviewProgressRoute = createRoute({
   beforeLoad: requireAuth,
   validateSearch: (search: Record<string, unknown>): {
     status?: 'PENDING' | 'APPROVED' | 'REJECTED'
-    type?: 'SKILL_VERSION' | 'SUITE_VERSION'
+    type?: 'SKILL_VERSION' | 'SUITE_VERSION' | 'PLUGIN_VERSION'
     q?: string
     page?: number
   } => ({
     status: search.status === 'PENDING' || search.status === 'APPROVED' || search.status === 'REJECTED'
       ? search.status
       : undefined,
-    type: search.type === 'SKILL_VERSION' || search.type === 'SUITE_VERSION'
+    type: search.type === 'SKILL_VERSION' || search.type === 'SUITE_VERSION' || search.type === 'PLUGIN_VERSION'
       ? search.type
       : undefined,
     q: typeof search.q === 'string' && search.q.trim() ? search.q.trim() : undefined,

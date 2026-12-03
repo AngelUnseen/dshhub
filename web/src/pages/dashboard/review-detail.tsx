@@ -165,7 +165,7 @@ function ReviewDetailScreen({
   const isComparisonUnverified = hasBaseline && (comparisonQuery.isLoading || Boolean(comparisonQuery.error))
   const isApprovalBlocked = isDocumentationUnverified || isComparisonUnverified || isApprovalBlockedByScanning || isApprovalBlockedByAvatar || isAvatarOverrideReasonRequired
     || (isSuiteReview && !reviewSuiteDetail)
-    || (isPluginReview && !review?.pluginVersion)
+    || (isPluginReview && (!review?.pluginVersion || (review.canViewStagedFiles === true && review.pluginVersion.submissionId == null)))
     || (isSkillReview && (isLoadingReviewSkillDetail || !!reviewSkillDetailError || !reviewSkillDetail))
 
   const handleApprove = async () => {
@@ -247,7 +247,7 @@ function ReviewDetailScreen({
           </div>}
         </ReviewTaskHeader>
       </div>
-      {isPluginReview && <p role="note" className="rounded-lg bg-muted p-3 text-sm">{t('plugin.review.notListed')}</p>}
+      {isPluginReview && review.status === 'PENDING' && <p role="note" className="rounded-lg bg-muted p-3 text-sm">{t('plugin.review.notListed')}</p>}
       <div data-testid="review-detail-layout" className="min-w-0">
       <div className="min-w-0">
       <Tabs data-testid="review-detail-workbench" ref={tabsRef} value={availableTab} onValueChange={selectTab} className="min-h-[28rem] min-w-0 rounded-xl border border-border/60 bg-card text-card-foreground [overflow-anchor:none]">

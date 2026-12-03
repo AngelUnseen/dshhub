@@ -157,8 +157,15 @@ public class PluginTrustScanClient implements PluginTrustScanPort {
                 ? derivedFingerprint(packageNameOf(first), versionOf(first), toolVersion, redLines, capabilities)
                 : fingerprint;
         long durationMs = payload.path("durationMs").isNumber() ? payload.path("durationMs").asLong() : 0L;
+        // The scanner sanitizes evidence snippets and destinations before returning them.
+        var evidence = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+        for (String field : List.of("evidence", "destinations")) {
+            if (first.path(field).isArray()) {
+                evidence.set(field, first.path(field));
+            }
+        }
         return new TrustCheckReport(null, capabilities, redLines, summary, resolvedFingerprint,
-                toolVersion, schemaVersion, durationMs, errorTexts, true);
+                toolVersion, schemaVersion, durationMs, errorTexts, true, evidence.toString());
     }
 
     private PluginScanAdapterException translate(HttpClientException e) {

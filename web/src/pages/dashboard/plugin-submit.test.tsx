@@ -65,6 +65,7 @@ function jsonResponse(body: unknown, status: number) {
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
+  if (url.endsWith('/api/v1/plugins/market')) return jsonResponse({ uploadSourcesEnabled: false }, 200)
   if (url.includes('/api/v1/plugins/submissions') && init?.method === 'POST') {
     return jsonResponse(ACCEPTED, 202)
   }
@@ -106,6 +107,13 @@ afterEach(() => {
 })
 
 describe('T05 / S25 two-step submission', () => {
+  it('disables upload sources when the registry writer is unavailable', async () => {
+    mount()
+    await screen.findByText('plugin.error.uploadSourceDisabled')
+    expect((screen.getByRole('tab', { name: 'plugin.submit.source.tab.zip' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('tab', { name: 'plugin.submit.source.tab.folder' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('shows a forbidden alert for a namespace outside the member capability list', async () => {
     capabilities.mockResolvedValue({
       available: true,

@@ -54,7 +54,7 @@ class PluginGitSubmitFieldTest {
                 512L * 1024L, 10, 8L * 1024L * 1024L);
         service = new PluginSubmitService(
                 mock(PluginSubmitRepository.class), mock(PluginRepository.class),
-                mock(PluginVersionRepository.class), namespaces, mock(NpmRegistryPort.class),
+                mock(PluginVersionRepository.class), namespaces, mock(com.scb.dshhub.domain.namespace.NamespaceMemberService.class), mock(NpmRegistryPort.class),
                 new SafeZipExtractor(), new NpmTarballNormalizer(), new PluginPackageInspector(),
                 mock(ObjectStorageService.class), mock(AuditLogService.class),
                 mock(RequestIdAccessor.class), limits,

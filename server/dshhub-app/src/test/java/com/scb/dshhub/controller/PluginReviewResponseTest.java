@@ -38,7 +38,7 @@ class PluginReviewResponseTest {
                 null, null, null, null, null, "PLUGIN_VERSION", 21L, 31L, "example-plugin");
         var review = new ReviewTaskResponse.PluginVersionReview(
                 "@team/example-plugin", "1.0.0", "sha512", "fingerprint", "1.0",
-                Instant.parse("2026-12-01T00:00:00Z"), "CLEAR", List.of("shell"), List.of());
+                Instant.parse("2026-12-01T00:00:00Z"), "CLEAR", List.of("shell"), List.of(), 42L, "{}", false);
         Object response = switch (surface) {
             case QUEUE -> {
                 when(workflow.listReviewQueue("PENDING", null, "", null, null, 0, 20, "DESC", "author", Map.of()))
@@ -67,6 +67,9 @@ class PluginReviewResponseTest {
         if (surface == Surface.APPROVE || surface == Surface.REJECT) {
             assertThat(data.size()).isEqualTo(1);
             assertThat(data.path("status").asText()).isEqualTo(task.status());
+        }
+        if (surface == Surface.DETAIL) {
+            assertThat(data.path("pluginVersion").path("submissionId").asLong()).isEqualTo(42L);
         }
         for (String field : List.of("publishState", "published", "publishAttempt", "publishError", "nextAttemptAt")) {
             assertThat(data.findValue(field)).as("%s exposes %s", surface, field).isNull();

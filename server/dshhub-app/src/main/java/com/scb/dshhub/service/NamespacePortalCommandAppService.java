@@ -70,7 +70,7 @@ public class NamespacePortalCommandAppService {
                 request.description(),
                 principal.userId()
         );
-        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
+        return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace));
     }
 
     @Transactional
@@ -83,7 +83,7 @@ public class NamespacePortalCommandAppService {
                 null,
                 userId
         );
-        return NamespaceResponse.from(updated, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
+        return NamespaceResponse.from(updated, teamSpaceSubmitEnabled(updated));
     }
 
     @Transactional
@@ -105,7 +105,7 @@ public class NamespacePortalCommandAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent()
         );
-        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
+        return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace));
     }
 
     @Transactional
@@ -117,7 +117,7 @@ public class NamespacePortalCommandAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent()
         );
-        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
+        return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace));
     }
 
     @Transactional
@@ -133,7 +133,7 @@ public class NamespacePortalCommandAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent()
         );
-        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
+        return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace));
     }
 
     @Transactional
@@ -145,7 +145,7 @@ public class NamespacePortalCommandAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent()
         );
-        return NamespaceResponse.from(namespace, pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled());
+        return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace));
     }
 
     @Transactional
@@ -237,6 +237,11 @@ public class NamespacePortalCommandAppService {
     private boolean canCreateNamespace(PlatformPrincipal principal) {
         return principal.platformRoles().contains("SKILL_ADMIN")
                 || principal.platformRoles().contains("SUPER_ADMIN");
+    }
+
+    private boolean teamSpaceSubmitEnabled(Namespace namespace) {
+        return pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled()
+                || namespaceMemberService.isSingleMemberTeam(namespace);
     }
 
     private Long namespaceId(String slug) {

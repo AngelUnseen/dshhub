@@ -56,7 +56,8 @@ public record ReviewTaskResponse(
 
     public record PluginVersionReview(String packageName, String version, String tarballSha512,
             String scanFingerprint, String scanToolVersion, Instant scannedAt, String verdict,
-            java.util.List<String> capabilities, java.util.List<String> redLines) {}
+            java.util.List<String> capabilities, java.util.List<String> redLines,
+            Long submissionId, String report, boolean reportTruncated) {}
 
     public ReviewTaskResponse withPluginVersion(PluginVersionReview detail, Boolean author) {
         return withPluginVersion(detail, author, null, null);

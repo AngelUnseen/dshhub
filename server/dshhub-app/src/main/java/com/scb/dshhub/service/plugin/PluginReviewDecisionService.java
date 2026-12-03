@@ -124,7 +124,8 @@ public class PluginReviewDecisionService {
         return new PluginVersionReview(plugin(task).getPackageName(), version.getVersion(),
                 version.getSha512(),
                 report.getFingerprint(), report.getToolVersion(), report.getCreatedAt(),
-                report.getVerdict().dbValue(), summary(report.getCapabilities()), summary(report.getRedLineCodes()));
+                report.getVerdict().dbValue(), summary(report.getCapabilities()), summary(report.getRedLineCodes()),
+                report.getPluginSubmissionId(), report.getReport(), report.isReportTruncated());
     }
 
     private PluginVersion version(ReviewTask task) {

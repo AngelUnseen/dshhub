@@ -8131,6 +8131,10 @@ export interface components {
             verdict?: string;
             capabilities?: string[];
             redLines?: string[];
+            /** Format: int64 */
+            submissionId?: number;
+            report?: string;
+            reportTruncated?: boolean;
         };
         /** @description Review decision envelope. Plugin version decisions expose only the status in data. */
         ReviewDecisionResponseSchema: {

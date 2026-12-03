@@ -173,6 +173,12 @@ public class NamespaceMemberService {
                 .map(NamespaceMember::getRole);
     }
 
+    public boolean isSingleMemberTeam(Namespace namespace) {
+        return namespace.getType() == NamespaceType.TEAM
+                && listMembers(namespace.getId(), org.springframework.data.domain.PageRequest.of(0, 1))
+                        .getTotalElements() == 1;
+    }
+
     public Page<NamespaceMember> listMembers(Long namespaceId, Pageable pageable) {
         return namespaceMemberRepository.findByNamespaceId(namespaceId, pageable);
     }

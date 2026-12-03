@@ -3,6 +3,14 @@ import type { ReviewTask } from '@/api/types'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Card } from '@/shared/ui/card'
 
+function formatReport(report: string) {
+  try {
+    return JSON.stringify(JSON.parse(report), null, 2)
+  } catch {
+    return report
+  }
+}
+
 export function PluginReviewFields({ review }: { review: ReviewTask }) {
   const { t, i18n } = useTranslation()
   const details = review.pluginVersion
@@ -31,5 +39,10 @@ export function PluginReviewFields({ review }: { review: ReviewTask }) {
         </div>
       ))}
     </dl>
+    {details.report && <details className="mt-4">
+      <summary className="cursor-pointer font-medium">{t('reviewWorkbench.viewScanEvidence')}</summary>
+      {details.reportTruncated && <p role="note" className="text-sm">{t('plugin.review.reportTruncated')}</p>}
+      <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">{formatReport(details.report)}</pre>
+    </details>}
   </Card>
 }

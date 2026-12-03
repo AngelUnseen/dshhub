@@ -12,6 +12,10 @@ public interface NpmRegistryPort {
 
     TarballRef downloadTarball(String packageName, String version, Path target);
 
+    default boolean supportsPublication() {
+        return false;
+    }
+
     void publish(Path tarball, String packageName, String version);
 
     RegistryProbe probeAnonymousRead();

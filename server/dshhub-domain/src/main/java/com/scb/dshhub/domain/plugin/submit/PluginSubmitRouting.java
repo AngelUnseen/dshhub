@@ -28,7 +28,7 @@ public final class PluginSubmitRouting {
         if (namespaceType != NamespaceType.TEAM) {
             return false;
         }
-        return memberCount > 1;
+        return memberCount != 1;
     }
 
     /**

@@ -3302,6 +3302,10 @@
       "title": "Набор отправлен на проверку",
       "description": "{{suiteName}}{{versionSuffix}} отправлен на проверку."
     },
+    "PLUGIN_REVIEW_SUBMITTED": {
+      "title": "Запрошена проверка плагина",
+      "description": "Плагин {{pluginName}}{{versionSuffix}} отправлен на проверку"
+    },
     "REVIEW_SUBMITTED": {
       "title": "Проверка отправлена",
       "description": "{{skillName}}{{versionSuffix}} отправлен на проверку."
@@ -3979,6 +3983,7 @@
       }
     },
     "review": {
+      "reportTruncated": "Отчёт сканирования усечён",
       "authorSelfNotice": "Вы автор этой заявки.",
       "canReview": {
         "reason": {

@@ -17,7 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
-import jakarta.annotation.PostConstruct;
+import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -61,6 +61,7 @@ public class PluginIndexService {
     private final PluginPublicUrlBuilder urls;
     private final Clock clock;
     private final boolean marketEnabled;
+    private final NpmRegistryPort npmRegistry;
     private final int maxPlugins;
     private final long maxBytes;
 
@@ -75,6 +76,7 @@ public class PluginIndexService {
                               SitePresentationService sitePresentation,
                               PluginPublicUrlBuilder urls,
                               Clock clock,
+                              NpmRegistryPort npmRegistry,
                               @Value("${dshhub.plugin.market.enabled:true}") boolean marketEnabled,
                               @Value("${dshhub.plugin.index.max-bytes:33554432}") long maxBytes) {
         this.queryRepository = queryRepository;
@@ -86,29 +88,14 @@ public class PluginIndexService {
         this.urls = urls;
         this.clock = clock;
         this.marketEnabled = marketEnabled;
+        this.npmRegistry = npmRegistry;
         // 裁决 D5：候选项上限是常量，不新增配置键——调大它只会把 2 分钟的发布时延承诺一起调没。
         this.maxPlugins = PluginMarketContract.INDEX_MAX_PLUGINS;
         this.maxBytes = maxBytes <= 0 ? PluginMarketContract.INDEX_MAX_BYTES : maxBytes;
     }
 
-    /**
-     * 上传型来源（zip / 文件夹）此刻是否可用。
-     *
-     * <p><b>登记偏离（裁决 D6）</b>：design §11.4 要求本开关取"私服匿名只读自检"的结果并 fail-closed，
-     * 但当前容器里<b>不存在</b>该自检 bean（T03 只交付了 {@code NpmRegistryPort.probeAnonymousRead()}
-     * 这一能力，没有独立的启动自检组件）。按裁决不在本任务新建自检组件，因此这里返回 {@code true}
-     * 并只在启动时 warn 一次——这是**已知的临时口径**，不是"自检通过"。
-     * 自检组件落地后，把本方法换成读它的结果即可，端点与前端字段都不变。
-     */
     public boolean uploadSourcesEnabled() {
-        return true;
-    }
-
-    /** 启动时把上面的临时口径打一条 warn，避免运维误以为自检真的跑过。 */
-    @PostConstruct
-    void warnAboutMissingRegistrySelfCheck() {
-        log.warn("Plugin registry anonymous-read self-check bean is absent;"
-                + " uploadSourcesEnabled reports true without a self-check (temporary deviation from design §11.4)");
+        return npmRegistry.supportsPublication();
     }
 
     /** 市场开关：关闭时 {@code /dsh/index.json} 返回 503（market 关闭），绝不重定向。 */

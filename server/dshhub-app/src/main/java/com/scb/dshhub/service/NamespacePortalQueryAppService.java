@@ -64,7 +64,7 @@ public class NamespacePortalQueryAppService {
                                                           Set<String> platformRoles) {
         if (isSuperAdmin(platformRoles)) {
             return PageResponse.from(namespaceRepository.findByStatus(NamespaceStatus.ACTIVE, pageable)
-                    .map(namespace -> NamespaceResponse.from(namespace, teamSpaceSubmitEnabled())));
+                    .map(namespace -> NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace))));
         }
 
         Map<Long, NamespaceRole> namespaceRoles = userNamespaceRoles != null ? userNamespaceRoles : Map.of();
@@ -85,7 +85,7 @@ public class NamespacePortalQueryAppService {
         int toIndex = Math.min(fromIndex + pageable.getPageSize(), scopedNamespaces.size());
         Page<NamespaceResponse> page = new PageImpl<>(
                 scopedNamespaces.subList(fromIndex, toIndex).stream()
-                        .map(namespace -> NamespaceResponse.from(namespace, teamSpaceSubmitEnabled()))
+                        .map(namespace -> NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace)))
                         .toList(),
                 pageable,
                 scopedNamespaces.size()
@@ -133,7 +133,8 @@ public class NamespacePortalQueryAppService {
                                           Map<Long, NamespaceRole> userNamespaceRoles,
                                           Set<String> platformRoles) {
         if (isSuperAdmin(platformRoles)) {
-            return NamespaceResponse.from(namespaceService.getNamespaceBySlug(slug), teamSpaceSubmitEnabled());
+            Namespace namespace = namespaceService.getNamespaceBySlug(slug);
+            return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace));
         }
 
         Map<Long, NamespaceRole> namespaceRoles = userNamespaceRoles != null ? userNamespaceRoles : Map.of();
@@ -144,7 +145,7 @@ public class NamespacePortalQueryAppService {
         if (!namespaceRoles.containsKey(namespace.getId())) {
             throw new DomainForbiddenException("error.namespace.membership.required");
         }
-        return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled());
+        return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace));
     }
 
     @Transactional(readOnly = true)
@@ -180,12 +181,12 @@ public class NamespacePortalQueryAppService {
                 role,
                 namespaceAccessPolicy,
                 role != null && namespaceService.canDelete(namespace, role),
-                teamSpaceSubmitEnabled());
+                teamSpaceSubmitEnabled(namespace));
     }
 
-    /** 团队空间提交开关；个人空间（{@code GLOBAL}）恒不受它影响。 */
-    private boolean teamSpaceSubmitEnabled() {
-        return pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled();
+    private boolean teamSpaceSubmitEnabled(Namespace namespace) {
+        return pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled()
+                || namespaceMemberService.isSingleMemberTeam(namespace);
     }
 
     private boolean isSuperAdmin(Set<String> platformRoles) {
