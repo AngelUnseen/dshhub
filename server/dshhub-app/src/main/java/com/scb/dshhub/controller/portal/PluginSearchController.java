@@ -6,7 +6,6 @@ import com.scb.dshhub.controller.support.IncludeOptions;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.PluginPage;
 import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,7 +45,7 @@ public class PluginSearchController extends BaseApiController {
     @GetMapping({"/api/v1/plugins", "/api/web/plugins"})
     @Operation(operationId = "searchPlugins")
     @RateLimit(category = "plugin-search", authenticated = 60, anonymous = 20)
-    public ApiResponse<PluginPage> search(
+    public ApiResponse<PluginSearchAppService.SearchResponse> search(
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String namespace,
             @RequestParam(name = "label", required = false) List<String> labels,
@@ -63,7 +62,7 @@ public class PluginSearchController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal) {
         boolean includeLabels = IncludeOptions.includesLabels(include);
         String callerId = principal == null ? userId : principal.userId();
-        var result = pluginSearchAppService.search(
+        PluginSearchAppService.SearchResponse result = pluginSearchAppService.search(
                 q,
                 namespace,
                 sortBy,
@@ -74,7 +73,7 @@ public class PluginSearchController extends BaseApiController {
                 userNsRoles,
                 includeLabels
         );
-        return ok("response.success.read", new PluginPage(result.items(), result.total()));
+        return ok("response.success.read", result);
     }
 
     /**

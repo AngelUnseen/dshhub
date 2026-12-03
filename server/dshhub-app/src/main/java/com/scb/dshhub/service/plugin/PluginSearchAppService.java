@@ -12,6 +12,7 @@ import com.scb.dshhub.search.SearchQuery;
 import com.scb.dshhub.search.SearchQueryService;
 import com.scb.dshhub.search.SearchResult;
 import com.scb.dshhub.search.SearchVisibilityScope;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,25 +43,20 @@ public class PluginSearchAppService {
         this.namespaceContexts = namespaceContexts;
     }
 
-    public record SearchResponse(List<PluginSummaryResponse> items, long total, int page, int size) {}
+    public record SearchResponse(
+            List<PluginSummaryResponse> items,
+            long total,
+            int page,
+            int size
+    ) {}
 
     @Transactional(readOnly = true)
     public SearchResponse search(String keyword, String namespaceSlug, String sortBy, int page, int size,
                                  List<String> labelSlugs, String userId, Map<Long, NamespaceRole> userNsRoles,
                                  boolean includeLabels) {
-        String normalizedSort = sortBy == null || sortBy.isBlank() ? "newest" : sortBy.trim();
-        if (!SUPPORTED_SORTS.contains(normalizedSort)) {
-            throw new DomainBadRequestException("error.badRequest");
-        }
-
-        Map<Long, NamespaceRole> roles = userNsRoles == null ? Map.of() : userNsRoles;
-        Namespace namespace = resolveNamespace(namespaceSlug, userId, roles);
-        Long namespaceId = namespace == null ? null : namespace.getId();
-        SearchVisibilityScope scope = buildVisibilityScope(userId, roles);
-        SearchResult result = searchQueryService.search(new SearchQuery(
-                keyword, namespaceId, scope, normalizedSort, page, size, normalizeLabelSlugs(labelSlugs)));
-        return new SearchResponse(mapVisiblePluginSummaries(result, namespace, scope, includeLabels),
-                result.total(), result.page(), result.size());
+        Namespace namespace = resolveNamespace(namespaceSlug, userId, userNsRoles);
+        SearchVisibilityScope scope = buildVisibilityScope(userId, userNsRoles);
+        return searchVisiblePlugins(keyword, namespace, sortBy != null ? sortBy : "newest", page, size, labelSlugs, scope, includeLabels);
     }
 
     private Namespace resolveNamespace(String namespaceSlug, String userId, Map<Long, NamespaceRole> roles) {
@@ -82,6 +78,15 @@ public class PluginSearchAppService {
                 rbacService.getUserRoleCodes(userId).contains("SUPER_ADMIN"));
     }
 
+    private SearchResponse searchVisiblePlugins(String keyword, Long namespaceId, String sortBy, int page, int size,
+                                                List<String> labelSlugs, SearchVisibilityScope scope,
+                                                boolean includeLabels) {
+        SearchResult result = searchQueryService.search(new SearchQuery(
+                keyword, namespaceId, scope, sortBy, page, size, normalizeLabelSlugs(labelSlugs)));
+        List<PluginSummaryResponse> items = mapVisiblePluginSummaries(result, namespaceId, scope, includeLabels);
+        return new SearchResponse(items, result.total(), result.page(), result.size());
+    }
+
     private List<String> normalizeLabelSlugs(List<String> labels) {
         if (labels == null || labels.isEmpty()) {
             return List.of();
@@ -93,9 +98,8 @@ public class PluginSearchAppService {
                 .toList();
     }
 
-    private List<PluginSummaryResponse> mapVisiblePluginSummaries(SearchResult result, Namespace namespace,
+    private List<PluginSummaryResponse> mapVisiblePluginSummaries(SearchResult result, Long namespaceId,
                                                                   SearchVisibilityScope scope, boolean includeLabels) {
-        Long namespaceId = namespace == null ? null : namespace.getId();
         var actor = new PluginVisibilityActor(scope.userId(), scope.memberNamespaceIds(),
                 scope.adminNamespaceIds(), scope.platformWideAccess());
         var managedNamespace = namespaceId != null && scope.memberNamespaceIds().contains(namespaceId)

@@ -3,7 +3,7 @@ import { fetchJson, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import type { LabelItem } from '@/api/types'
 
-type PluginPage = components['schemas']['PluginPage']
+type PluginSearchResponse = components['schemas']['PluginSearchResponse']
 // 生成 schema 尚未同步 Git 溯源字段（T13/T14 先例：前端手写扩展，不直接编辑生成文件）。
 type PluginDetail = components['schemas']['PluginDetailResponse'] & {
   gitUrl?: string | null
@@ -43,7 +43,7 @@ export function usePluginLabelMarket({
       if (management) {
         params.set('namespace', management.namespace)
       }
-      return fetchJson<PluginPage>(`${WEB_API_PREFIX}/plugins?${params}`, { signal })
+      return fetchJson<PluginSearchResponse>(`${WEB_API_PREFIX}/plugins?${params}`, { signal })
     },
     getNextPageParam: (last, pages) => pages.length * size < (last.total ?? 0) ? pages.length : undefined,
   })

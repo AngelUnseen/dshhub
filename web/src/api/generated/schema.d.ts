@@ -10749,11 +10749,11 @@ export interface components {
             match?: components["schemas"]["VersionInfo"];
             latestVersion?: components["schemas"]["VersionInfo"];
         };
-        ApiResponsePluginPage: {
+        ApiResponsePluginSearchResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["PluginPage"];
+            data?: components["schemas"]["PluginSearchResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
@@ -10805,10 +10805,14 @@ export interface components {
             /** Format: int64 */
             publishTimestamp?: number;
         };
-        PluginPage: {
+        PluginSearchResponse: {
             items?: components["schemas"]["PluginSummaryResponse"][];
             /** Format: int64 */
             total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
         };
         ApiResponsePluginDetailResponse: {
             /** Format: int32 */
@@ -22771,7 +22775,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginPage"];
+                    "*/*": components["schemas"]["ApiResponsePluginSearchResponse"];
                 };
             };
         };
@@ -22800,7 +22804,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginPage"];
+                    "*/*": components["schemas"]["ApiResponsePluginSearchResponse"];
                 };
             };
         };

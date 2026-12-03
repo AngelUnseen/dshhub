@@ -97,6 +97,8 @@ class PluginMarketLabelFilterTest {
             for (String path : List.of("/api/v1/plugins", "/api/web/plugins")) {
                 mvc.perform(get(path).param("namespace", "sample").param("label", " COLORFUL ").param("size", "1"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                        .andExpect(jsonPath("$.data.page").value(0))
+                        .andExpect(jsonPath("$.data.size").value(1))
                         .andExpect(jsonPath("$.data.items[0].slug").value("matching"))
                         .andExpect(jsonPath("$.data.items[0].labels").doesNotHaveJsonPath());
                 mvc.perform(get(path).param("label", "colorful", "classic").param("size", "1").param("sortBy", "name"))

@@ -7,6 +7,7 @@
 
 ### 7.1 公开（匿名）
 
+市场搜索响应包含 `items`、`total`、`page` 和 `size`。
 市场摘要返回插件生命周期状态 `status` 和当前最新已上架版本 `publishedVersion`。
 版本摘要包含 `id`、`version`、`status`、`publishTimestamp`。兼容字段 `latestVersion`
 取同一版本的版本号。没有已上架版本时，两个版本字段均为 `null`。
@@ -26,7 +27,7 @@ paths:
         - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
         - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 48, default: 24 } }
       responses:
-        '200': { $ref: '#/components/responses/PluginPage' }
+        '200': { $ref: '#/components/responses/PluginSearchResponse' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
   /api/v1/plugins/{namespace}/{slug}:

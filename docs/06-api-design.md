@@ -113,7 +113,7 @@ Token 错误保留原信封并增加 `errorCode`、`errorArgs`：缺能力为
 | GET | `/api/v1/namespaces` | 公开命名空间列表 |
 | GET | `/api/v1/namespaces/{slug}` | 命名空间详情 |
 
-插件市场搜索使用查询参数 `q`、`namespace`、`label`、`include`、`sortBy`、`page` 和 `size`。重复传入 `label` 时匹配任一可筛选标签。传入 `include=labels` 时返回本页卡片的标签。分页从 0 开始，默认每页 20 条，插件市场上限为 48 条。`sortBy` 支持 `newest`、`name` 和 `copyCount`。
+插件市场搜索使用查询参数 `q`、`namespace`、`label`、`include`、`sortBy`、`page` 和 `size`。重复传入 `label` 时匹配任一可筛选标签。传入 `include=labels` 时返回本页卡片的标签。响应数据包含 `items`、`total`、`page` 和 `size`。分页从 0 开始，默认每页 20 条，插件市场上限为 48 条。`sortBy` 支持 `newest`、`name` 和 `copyCount`。
 
 版本列表支持 `page`（从 0 开始）、`size` 和可选 `downloadableOnly`（缺省 `false`）。`true` 仅返回已发布、下载就绪且未撤回的版本，先过滤和排序后分页，`total` 为过滤后的数量。公开列表按发布时间倒序、空时间靠后，再按创建时间和 ID 倒序稳定排序。管理者缺省读取保留生命周期分组和未发布历史。过滤不探测对象存储，实际下载仍可能因文件缺失或网络错误失败。
 
