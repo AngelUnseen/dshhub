@@ -228,8 +228,8 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
     }
 
     private ReviewTaskResponse toReviewTaskResponse(ReviewTask task, ReviewReadBundle bundle) {
-        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            var plugin = require(bundle.pluginsById(), task.getSubjectId(), "review_task.not_found");
+        if (isPluginReview(task)) {
+            Plugin plugin = require(bundle.pluginsById(), task.getSubjectId(), "error.plugin.notFound");
             Namespace namespace = require(bundle.namespacesById(), task.getNamespaceId(), "namespace.not_found");
             UserAccount author = bundle.usersById().get(task.getSubmittedBy());
             UserAccount reviewer = task.getReviewedBy() == null ? null : bundle.usersById().get(task.getReviewedBy());
@@ -240,6 +240,7 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
                     task.getSubjectId(), task.getSubjectVersionId(), plugin.getSlug())
                     .withPresentation(plugin.getPackageName(), null, "PLUGIN_VERSION", null);
         }
+
         if (isSuiteReview(task)) {
             SkillSuite suite = require(bundle.suitesById(), task.getSubjectId(), "error.suite.notFound");
             Namespace namespace = require(bundle.namespacesById(), task.getNamespaceId(), "namespace.not_found");
@@ -254,6 +255,7 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
                     task.getSubjectType().name(), task.getSubjectId(),
                     task.getSubjectVersionId(), suite.getSlug());
         }
+
         Long skillId = task.getSkillId() != null
                 ? task.getSkillId()
                 : require(bundle.versionsById(), task.getSkillVersionId(), "skill_version.not_found").getSkillId();
@@ -432,6 +434,10 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
 
     private boolean isSuiteReview(ReviewTask task) {
         return task.getSubjectType() == ReviewSubjectType.SUITE_VERSION;
+    }
+
+    private boolean isPluginReview(ReviewTask task) {
+        return task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION;
     }
 
     private String subjectType(ReviewTask task) {

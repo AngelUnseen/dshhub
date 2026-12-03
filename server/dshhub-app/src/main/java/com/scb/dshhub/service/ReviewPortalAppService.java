@@ -39,8 +39,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReviewPortalAppService {
 
-    private final PluginReviewDecisionService pluginReviewDecisions;
-
     private final ReviewQueueQueryRepository reviewQueueQueryRepository;
     private final ReviewPermissionChecker reviewPermissionChecker;
 
@@ -53,6 +51,7 @@ public class ReviewPortalAppService {
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final SkillSuiteLifecycleService suiteLifecycleService;
+    private final PluginReviewDecisionService pluginReviewDecisionService;
 
     public ReviewPortalAppService(ReviewService reviewService,
                                   ReviewTaskRepository reviewTaskRepository,
@@ -65,7 +64,7 @@ public class ReviewPortalAppService {
                                   SkillSuiteLifecycleService suiteLifecycleService,
                                   ReviewQueueQueryRepository reviewQueueQueryRepository,
                                   ReviewPermissionChecker reviewPermissionChecker,
-                                  PluginReviewDecisionService pluginReviewDecisions) {
+                                  PluginReviewDecisionService pluginReviewDecisionService) {
         this.reviewService = reviewService;
         this.reviewTaskRepository = reviewTaskRepository;
         this.namespaceRepository = namespaceRepository;
@@ -77,7 +76,7 @@ public class ReviewPortalAppService {
         this.suiteLifecycleService = suiteLifecycleService;
         this.reviewQueueQueryRepository = reviewQueueQueryRepository;
         this.reviewPermissionChecker = reviewPermissionChecker;
-        this.pluginReviewDecisions = pluginReviewDecisions;
+        this.pluginReviewDecisionService = pluginReviewDecisionService;
     }
 
     @Transactional
@@ -103,7 +102,7 @@ public class ReviewPortalAppService {
                                             AuditRequestContext auditContext) {
         ReviewTask existing = findReview(reviewTaskId);
         if (existing.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            return governanceQueryRepository.getReviewTaskResponse(pluginReviewDecisions.decide(
+            return governanceQueryRepository.getReviewTaskResponse(pluginReviewDecisionService.decide(
                     existing, true, comment, userId, normalizeRoles(userNsRoles), auditContext));
         }
         if (existing.getSubjectType() == ReviewSubjectType.SUITE_VERSION) {
@@ -130,7 +129,7 @@ public class ReviewPortalAppService {
                                            AuditRequestContext auditContext) {
         ReviewTask existing = findReview(reviewTaskId);
         if (existing.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            return governanceQueryRepository.getReviewTaskResponse(pluginReviewDecisions.decide(
+            return governanceQueryRepository.getReviewTaskResponse(pluginReviewDecisionService.decide(
                     existing, false, comment, userId, normalizeRoles(userNsRoles), auditContext));
         }
         if (existing.getSubjectType() == ReviewSubjectType.SUITE_VERSION) {
@@ -443,7 +442,7 @@ public class ReviewPortalAppService {
         }
         ReviewTaskResponse response = governanceQueryRepository.getReviewTaskResponse(task);
         if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            return response.withPluginVersion(pluginReviewDecisions.detail(task))
+            return response.withPluginVersion(pluginReviewDecisionService.detail(task))
                     .withReviewPermission(canReviewPlugin(task, normalizeRoles(userNsRoles)));
         }
         return response.withReviewPermission(
