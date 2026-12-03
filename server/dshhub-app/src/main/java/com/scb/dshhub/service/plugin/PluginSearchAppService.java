@@ -6,6 +6,9 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.skill.Skill;
+import com.scb.dshhub.domain.skill.service.SkillLifecycleProjectionService;
+import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.repository.PluginPageQueryRepository;
 import com.scb.dshhub.search.SearchQuery;
@@ -17,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -54,16 +58,16 @@ public class PluginSearchAppService {
     public SearchResponse search(String keyword, String namespaceSlug, String sortBy, int page, int size,
                                  List<String> labelSlugs, String userId, Map<Long, NamespaceRole> userNsRoles,
                                  boolean includeLabels) {
-        Namespace namespace = resolveNamespace(namespaceSlug, userId, userNsRoles);
+        Long namespaceId = resolveNamespaceId(namespaceSlug, userId, userNsRoles);
         SearchVisibilityScope scope = buildVisibilityScope(userId, userNsRoles);
-        return searchVisiblePlugins(keyword, namespace, sortBy != null ? sortBy : "newest", page, size, labelSlugs, scope, includeLabels);
+        return searchVisiblePlugins(keyword, namespaceId, sortBy != null ? sortBy : "newest", page, size, labelSlugs, scope, includeLabels);
     }
 
-    private Namespace resolveNamespace(String namespaceSlug, String userId, Map<Long, NamespaceRole> roles) {
+    private Long resolveNamespaceId(String namespaceSlug, String userId, Map<Long, NamespaceRole> userNsRoles) {
         if (namespaceSlug == null || namespaceSlug.isBlank()) {
             return null;
         }
-        return namespaceService.getNamespaceBySlugForRead(namespaceSlug.trim(), userId, roles);
+        return namespaceService.getNamespaceBySlugForRead(namespaceSlug, userId, userNsRoles != null ? userNsRoles : Map.of()).getId();
     }
 
     private SearchVisibilityScope buildVisibilityScope(String userId, Map<Long, NamespaceRole> roles) {
@@ -83,8 +87,8 @@ public class PluginSearchAppService {
                                                 boolean includeLabels) {
         SearchResult result = searchQueryService.search(new SearchQuery(
                 keyword, namespaceId, scope, sortBy, page, size, normalizeLabelSlugs(labelSlugs)));
-        List<PluginSummaryResponse> items = mapVisiblePluginSummaries(result, namespaceId, scope, includeLabels);
-        return new SearchResponse(items, result.total(), result.page(), result.size());
+        List<PluginSummaryResponse> pageItems = mapVisiblePluginSummaries(result.ids(), scope.userId());
+        return new SearchResponse(pageItems, result.total(), page, size);
     }
 
     private List<String> normalizeLabelSlugs(List<String> labels) {
@@ -98,13 +102,42 @@ public class PluginSearchAppService {
                 .toList();
     }
 
-    private List<PluginSummaryResponse> mapVisiblePluginSummaries(SearchResult result, Long namespaceId,
-                                                                  SearchVisibilityScope scope, boolean includeLabels) {
-        var actor = new PluginVisibilityActor(scope.userId(), scope.memberNamespaceIds(),
-                scope.adminNamespaceIds(), scope.platformWideAccess());
-        var managedNamespace = namespaceId != null && scope.memberNamespaceIds().contains(namespaceId)
-                ? namespaceContexts.contextOf(namespace) : null;
-        return pages.loadSearchCards(result.ids(), result.total(), includeLabels, actor, namespaceId,
-                managedNamespace).items();
+    private List<PluginSummaryResponse> mapVisiblePluginSummaries(List<Long> pluginIds, String userId) {
+        if (pluginIds.isEmpty()) {
+            return List.of();
+        }
+
+        List<Skill> matchedSkills = skillRepository.findByIdIn(pluginIds);
+        Map<Long, Skill> skillsById = matchedSkills.stream()
+                .collect(Collectors.toMap(Skill::getId, Function.identity()));
+
+        List<Long> namespaceIds = matchedSkills.stream()
+                .map(Skill::getNamespaceId)
+                .distinct()
+                .toList();
+        Map<Long, Namespace> namespacesById = namespaceIds.isEmpty()
+                ? Map.of()
+                : namespaceRepository.findByIdIn(namespaceIds).stream()
+                .collect(Collectors.toMap(Namespace::getId, Function.identity()));
+        Map<Long, String> namespaceSlugsById = namespacesById.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().getSlug()));
+        Map<String, UserAccount> ownersById = userAccountRepository == null
+                ? Map.of()
+                : userAccountRepository.findByIdIn(matchedSkills.stream().map(Skill::getOwnerId).distinct().toList())
+                .stream().collect(Collectors.toMap(UserAccount::getId, Function.identity()));
+        Map<Long, SkillLifecycleProjectionService.Projection> projectionsBySkillId =
+                skillLifecycleProjectionService.projectPublishedSummaries(matchedSkills);
+
+        return skillIds.stream()
+                .map(skillsById::get)
+                .filter(java.util.Objects::nonNull)
+                .map(skill -> toSummaryResponse(
+                        skill,
+                        namespaceSlugsById,
+                        ownersById,
+                        projectionsBySkillId.get(skill.getId()),
+                        userId
+                ))
+                .toList();
     }
 }
