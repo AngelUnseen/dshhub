@@ -1,6 +1,7 @@
 package com.scb.dshhub.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
@@ -40,7 +41,8 @@ import java.util.List;
  * @param noticeKey 稳定说明句 i18n key；完全公开时为 {@code null}
  * @param labels 显式请求 {@code include=labels} 时返回的标签
  */
-public record PluginSummaryResponse(String namespace,
+public record PluginSummaryResponse(@JsonIgnore Long id,
+                                    String namespace,
                                     String slug,
                                     String packageName,
                                     LocalizedText title,
@@ -57,6 +59,12 @@ public record PluginSummaryResponse(String namespace,
                                     String noticeKey,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) Management management) {
+    public PluginSummaryResponse withLabels(List<SkillLabelDto> labels) {
+        return new PluginSummaryResponse(id, namespace, slug, packageName, title, description, iconUrl, author,
+                latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
+                statusKey, noticeKey, labels, management);
+    }
+
     public record PublishedVersion(Long id, String version, PluginVersionStatus status, Long publishTimestamp) {}
 
     public record Management(PluginStatus status, IndexStatus indexStatus, boolean canManageVisibility,

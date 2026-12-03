@@ -160,6 +160,7 @@ public class PluginPageQueryRepository {
             var publishedVersion = published == null ? null : new PluginSummaryResponse.PublishedVersion(
                     published.getId(), published.getVersion(), published.getStatus(), published.getPublishTimestamp());
             items.add(new PluginSummaryResponse(
+                    plugin.getId(),
                     namespace.getSlug(),
                     plugin.getSlug(),
                     plugin.getPackageName(),

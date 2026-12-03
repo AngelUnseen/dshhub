@@ -77,7 +77,7 @@ class PluginDetailControllerTest {
 
     @Test
     void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
-        when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any(), eq(false)))
+        when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any()))
                 .thenReturn(new PluginSearchAppService.SearchResponse(List.of(), 0, 0, 20));
         when(query.versionList(eq("team"), eq("demo"), any()))
                 .thenReturn(PluginQueryService.Lookup.found(List.of()));
@@ -91,7 +91,7 @@ class PluginDetailControllerTest {
 
     @Test
     void marketUsesRequestAttributesForTheCallerContext() throws Exception {
-        when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any(), anyBoolean()))
+        when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any()))
                 .thenReturn(new PluginSearchAppService.SearchResponse(List.of(), 0, 0, 20));
         var principal = new PlatformPrincipal("member-1", "Member", "member@example.com", null, "session", Set.of("USER"));
         var auth = new UsernamePasswordAuthenticationToken(principal, null,
@@ -106,7 +106,7 @@ class PluginDetailControllerTest {
                 .andExpect(status().isOk());
 
         verify(pluginSearch).search(null, null, null, 0, 20, null, "member-1",
-                Map.of(10L, NamespaceRole.MEMBER, 20L, NamespaceRole.ADMIN), false);
+                Map.of(10L, NamespaceRole.MEMBER, 20L, NamespaceRole.ADMIN));
 
         var admin = new PlatformPrincipal("member-1", "Member", "member@example.com", null, "session", Set.of("SUPER_ADMIN"));
         var adminAuth = new UsernamePasswordAuthenticationToken(admin, null,
@@ -115,7 +115,7 @@ class PluginDetailControllerTest {
                         .param("namespace", "team").param("include", "labels"))
                 .andExpect(status().isOk());
         verify(pluginSearch).search(null, "team", null, 0, 20, null, "member-1",
-                Map.of(10L, NamespaceRole.MEMBER, 20L, NamespaceRole.ADMIN), true);
+                Map.of(10L, NamespaceRole.MEMBER, 20L, NamespaceRole.ADMIN));
 
         mvc.perform(get("/api/web/plugins").with(authentication(adminAuth))
                         .param("namespace", "team").param("include", "management"))

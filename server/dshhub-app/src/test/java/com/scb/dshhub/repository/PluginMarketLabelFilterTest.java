@@ -19,8 +19,12 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.service.plugin.PluginLabelProjectionService;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginSummaryResponse;
@@ -82,15 +86,27 @@ class PluginMarketLabelFilterTest {
             var labels = mock(PluginLabelQueryRepository.class);
             when(labels.findByPluginIds(List.of(matching.getId()))).thenReturn(Map.of(
                     matching.getId(), List.of(new SkillLabelDto("colorful", "RECOMMENDED", "Colorful"))));
-            var pages = new PluginPageQueryRepository(session, namespaces,
-                    mock(PluginVersionRepository.class), new PluginNamespaceContexts(), query, labels, mock(NamespacePluginQueryRepository.class));
+            var versions = mock(PluginVersionRepository.class);
+            var published = mock(PluginVersion.class);
+            when(published.getId()).thenReturn(91L);
+            when(published.getPluginId()).thenReturn(matching.getId());
+            when(published.getVersion()).thenReturn("1.2.3");
+            when(published.getStatus()).thenReturn(PluginVersionStatus.LISTED);
+            when(published.getPublishTimestamp()).thenReturn(1_800_000_000L);
+            when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of(published));
+            var plugins = mock(PluginRepository.class);
+            when(plugins.findByIdIn(anyList())).thenAnswer(invocation ->
+                    session.createQuery("select p from Plugin p where p.id in :ids", Plugin.class)
+                            .setParameter("ids", invocation.getArgument(0)).getResultList());
             var responses = new ApiResponseFactory(new StaticMessageSource(),
                     Clock.systemUTC(), mock(RequestIdAccessor.class));
             var mvc = MockMvcBuilders.standaloneSetup(new PluginSearchController(
                     new PluginSearchAppService(
                             new PostgresPluginFullTextQueryService(session, namespaces,
                                     mock(PluginVersionRepository.class), new PluginNamespaceContexts()),
-                            namespaceService, mock(RbacService.class), pages, new PluginNamespaceContexts()), responses))
+                            namespaceService, mock(RbacService.class), plugins, namespaces,
+                            versions, mock(NamespacePluginQueryRepository.class), query,
+                            new PluginNamespaceContexts()), new PluginLabelProjectionService(labels), responses))
                     .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                     .build();
 
@@ -100,6 +116,10 @@ class PluginMarketLabelFilterTest {
                         .andExpect(jsonPath("$.data.page").value(0))
                         .andExpect(jsonPath("$.data.size").value(1))
                         .andExpect(jsonPath("$.data.items[0].slug").value("matching"))
+                        .andExpect(jsonPath("$.data.items[0].id").doesNotHaveJsonPath())
+                        .andExpect(jsonPath("$.data.items[0].publishedVersion.id").value(91))
+                        .andExpect(jsonPath("$.data.items[0].publishedVersion.status").value("LISTED"))
+                        .andExpect(jsonPath("$.data.items[0].latestVersion").value("1.2.3"))
                         .andExpect(jsonPath("$.data.items[0].labels").doesNotHaveJsonPath());
                 mvc.perform(get(path).param("label", "colorful", "classic").param("size", "1").param("sortBy", "name"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
@@ -118,8 +138,10 @@ class PluginMarketLabelFilterTest {
             var alternateSearch = new PluginSearchAppService(
                     criteria -> new SearchResult(List.of(matching.getId(), hidden.getId(), first.getId()), 2,
                             criteria.page(), criteria.size()),
-                    namespaceService, mock(RbacService.class), pages, new PluginNamespaceContexts());
-            var alternatePage = alternateSearch.search(null, null, "newest", 0, 20, List.of(), null, Map.of(), false);
+                    namespaceService, mock(RbacService.class), plugins, namespaces,
+                            mock(PluginVersionRepository.class), mock(NamespacePluginQueryRepository.class), query,
+                            new PluginNamespaceContexts());
+            var alternatePage = alternateSearch.search(null, null, "newest", 0, 20, List.of(), null, Map.of());
             assertThat(alternatePage.items()).extracting(PluginSummaryResponse::slug)
                     .containsExactly("matching", "first");
             assertThat(alternatePage.total()).isEqualTo(2);

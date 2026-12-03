@@ -8,6 +8,9 @@ import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
+import com.scb.dshhub.service.plugin.PluginLabelProjectionService;
+import com.scb.dshhub.dto.PluginSummaryResponse;
+import com.scb.dshhub.dto.SkillLabelDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -29,14 +32,17 @@ public class PluginSearchController extends BaseApiController {
     private static final int DEFAULT_SIZE = 20;
 
     private final PluginSearchAppService pluginSearchAppService;
+    private final PluginLabelProjectionService pluginLabelProjectionService;
 
     /**
      * 创建插件列表查询控制器。
      */
     public PluginSearchController(PluginSearchAppService pluginSearchAppService,
+                                  PluginLabelProjectionService pluginLabelProjectionService,
                                   ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pluginSearchAppService = pluginSearchAppService;
+        this.pluginLabelProjectionService = pluginLabelProjectionService;
     }
 
     /**
@@ -70,10 +76,18 @@ public class PluginSearchController extends BaseApiController {
                 parsePositiveInt(size, DEFAULT_SIZE),
                 labels,
                 callerId,
-                userNsRoles,
-                includeLabels
+                userNsRoles
         );
-        return ok("response.success.read", result);
+        return ok("response.success.read", includeLabels ? withLabels(result) : result);
+    }
+
+    private PluginSearchAppService.SearchResponse withLabels(PluginSearchAppService.SearchResponse response) {
+        Map<Long, List<SkillLabelDto>> labelsByPluginId = pluginLabelProjectionService.labelsByPluginIds(
+                response.items().stream().map(PluginSummaryResponse::id).toList());
+        List<PluginSummaryResponse> items = response.items().stream()
+                .map(item -> item.withLabels(labelsByPluginId.getOrDefault(item.id(), List.of())))
+                .toList();
+        return new PluginSearchAppService.SearchResponse(items, response.total(), response.page(), response.size());
     }
 
     /**

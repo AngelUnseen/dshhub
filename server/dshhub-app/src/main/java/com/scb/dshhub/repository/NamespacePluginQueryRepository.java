@@ -28,7 +28,7 @@ public class NamespacePluginQueryRepository {
         this.index = index;
     }
 
-    Map<Long, Management> managementByPlugin(List<Plugin> plugins, PluginNamespaceContext context,
+    public Map<Long, Management> managementByPlugin(List<Plugin> plugins, PluginNamespaceContext context,
                                              PluginVisibilityActor actor, Set<Long> listed) {
         if (plugins.isEmpty()) {
             return Map.of();

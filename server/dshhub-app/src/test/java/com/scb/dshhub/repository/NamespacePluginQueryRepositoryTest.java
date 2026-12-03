@@ -16,6 +16,8 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.service.plugin.PluginLabelProjectionService;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
@@ -77,17 +79,19 @@ class NamespacePluginQueryRepositoryTest {
             when(namespaces.findByIdIn(anyList())).thenReturn(List.of(namespace));
             var index = mock(PluginIndexService.class);
             when(index.state()).thenReturn(new PluginIndexService.IndexStateView(false, 1, Instant.EPOCH, 0));
-            var query = new PluginPageQueryRepository(session, namespaces, mock(PluginVersionRepository.class),
-                    new PluginNamespaceContexts(), mock(PluginQueryService.class),
-                    mock(PluginLabelQueryRepository.class), new NamespacePluginQueryRepository(session, index));
+            var plugins = mock(PluginRepository.class);
+            when(plugins.findByIdIn(anyList())).thenAnswer(invocation ->
+                    session.createQuery("select p from Plugin p where p.id in :ids", Plugin.class)
+                            .setParameter("ids", invocation.getArgument(0)).getResultList());
 
             var memberRoles = Map.of(1L, NamespaceRole.MEMBER);
             var search = new PluginSearchAppService(
                     new PostgresPluginFullTextQueryService(session, namespaces, mock(PluginVersionRepository.class),
-                            new PluginNamespaceContexts()), namespaceService, mock(RbacService.class), query,
-                    new PluginNamespaceContexts());
+                            new PluginNamespaceContexts()), namespaceService, mock(RbacService.class), plugins, namespaces,
+                    mock(PluginVersionRepository.class), new NamespacePluginQueryRepository(session, index),
+                    mock(PluginQueryService.class), new PluginNamespaceContexts());
             String sort = "newest";
-            var rows = search.search(null, "team", sort, 0, 20, List.of("pick"), "member", memberRoles, false).items();
+            var rows = search.search(null, "team", sort, 0, 20, List.of("pick"), "member", memberRoles).items();
             assertThat(rows).extracting(PluginSummaryResponse::slug)
                     .containsExactlyInAnyOrder("drift", "first-red");
             assertThat(rows).allSatisfy(row -> {
@@ -97,15 +101,15 @@ class NamespacePluginQueryRepositoryTest {
                 assertThat(row.management().driftHit()).isEqualTo(row.slug().equals("drift"));
                 assertThat(row.management().canManageVisibility()).isFalse();
             });
-            var filtered = search.search("first", "team", sort, 0, 1, List.of("pick"), "member", memberRoles, false);
+            var filtered = search.search("first", "team", sort, 0, 1, List.of("pick"), "member", memberRoles);
             assertThat(filtered.total()).isEqualTo(1);
             assertThat(filtered.items()).extracting(PluginSummaryResponse::slug).containsExactly("first-red");
-            assertThat(search.search(null, "team", sort, 0, 20, List.of("missing"), "member", memberRoles, false)
+            assertThat(search.search(null, "team", sort, 0, 20, List.of("missing"), "member", memberRoles)
                     .items()).isEmpty();
             for (var actor : List.of(PluginVisibilityActor.anonymous(),
                     PluginVisibilityActor.of("outsider", Set.of(2L), false))) {
                 var publicRows = search.search(null, "team", sort, 0, 20, null, actor.id(),
-                        actor.id() == null ? Map.of() : Map.of(2L, NamespaceRole.MEMBER), false).items();
+                        actor.id() == null ? Map.of() : Map.of(2L, NamespaceRole.MEMBER)).items();
                 assertThat(publicRows).extracting(PluginSummaryResponse::slug).containsExactly("public");
                 assertThat(publicRows).allSatisfy(row -> assertThat(row.management()).isNull());
             }

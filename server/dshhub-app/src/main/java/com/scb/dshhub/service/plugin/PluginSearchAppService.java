@@ -2,23 +2,29 @@ package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.domain.namespace.Namespace;
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceService;
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.domain.plugin.PluginStatus;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
+import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
-import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.skill.Skill;
-import com.scb.dshhub.domain.skill.service.SkillLifecycleProjectionService;
-import com.scb.dshhub.domain.user.UserAccount;
+import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.dto.PluginSummaryResponse;
-import com.scb.dshhub.repository.PluginPageQueryRepository;
+import com.scb.dshhub.repository.NamespacePluginQueryRepository;
 import com.scb.dshhub.search.SearchQuery;
 import com.scb.dshhub.search.SearchQueryService;
 import com.scb.dshhub.search.SearchResult;
 import com.scb.dshhub.search.SearchVisibilityScope;
-import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -29,21 +35,29 @@ import org.springframework.transaction.annotation.Transactional;
 /** Resolves the search scope, then projects ordered search hits into plugin summaries. */
 @Service
 public class PluginSearchAppService {
-    private static final Set<String> SUPPORTED_SORTS = Set.of("newest", "name", "copyCount");
-
     private final SearchQueryService searchQueryService;
     private final NamespaceService namespaceService;
     private final RbacService rbacService;
-    private final PluginPageQueryRepository pages;
+    private final PluginRepository pluginRepository;
+    private final NamespaceRepository namespaceRepository;
+    private final PluginVersionRepository versionRepository;
+    private final NamespacePluginQueryRepository managementQuery;
+    private final PluginQueryService pluginQueryService;
     private final PluginNamespaceContexts namespaceContexts;
 
     public PluginSearchAppService(@Qualifier("postgresPluginFullTextQueryService") SearchQueryService searchQueryService,
                                   NamespaceService namespaceService, RbacService rbacService,
-                                  PluginPageQueryRepository pages, PluginNamespaceContexts namespaceContexts) {
+                                  PluginRepository pluginRepository, NamespaceRepository namespaceRepository,
+                                  PluginVersionRepository versionRepository, NamespacePluginQueryRepository managementQuery,
+                                  PluginQueryService pluginQueryService, PluginNamespaceContexts namespaceContexts) {
         this.searchQueryService = searchQueryService;
         this.namespaceService = namespaceService;
         this.rbacService = rbacService;
-        this.pages = pages;
+        this.pluginRepository = pluginRepository;
+        this.namespaceRepository = namespaceRepository;
+        this.versionRepository = versionRepository;
+        this.managementQuery = managementQuery;
+        this.pluginQueryService = pluginQueryService;
         this.namespaceContexts = namespaceContexts;
     }
 
@@ -56,11 +70,10 @@ public class PluginSearchAppService {
 
     @Transactional(readOnly = true)
     public SearchResponse search(String keyword, String namespaceSlug, String sortBy, int page, int size,
-                                 List<String> labelSlugs, String userId, Map<Long, NamespaceRole> userNsRoles,
-                                 boolean includeLabels) {
+                                 List<String> labelSlugs, String userId, Map<Long, NamespaceRole> userNsRoles) {
         Long namespaceId = resolveNamespaceId(namespaceSlug, userId, userNsRoles);
         SearchVisibilityScope scope = buildVisibilityScope(userId, userNsRoles);
-        return searchVisiblePlugins(keyword, namespaceId, sortBy != null ? sortBy : "newest", page, size, labelSlugs, scope, includeLabels);
+        return searchVisiblePlugins(keyword, namespaceId, sortBy != null ? sortBy : "newest", page, size, labelSlugs, scope);
     }
 
     private Long resolveNamespaceId(String namespaceSlug, String userId, Map<Long, NamespaceRole> userNsRoles) {
@@ -71,6 +84,7 @@ public class PluginSearchAppService {
     }
 
     private SearchVisibilityScope buildVisibilityScope(String userId, Map<Long, NamespaceRole> roles) {
+        roles = roles == null ? Map.of() : roles;
         if (userId == null) {
             return SearchVisibilityScope.anonymous();
         }
@@ -83,11 +97,10 @@ public class PluginSearchAppService {
     }
 
     private SearchResponse searchVisiblePlugins(String keyword, Long namespaceId, String sortBy, int page, int size,
-                                                List<String> labelSlugs, SearchVisibilityScope scope,
-                                                boolean includeLabels) {
+                                                List<String> labelSlugs, SearchVisibilityScope scope) {
         SearchResult result = searchQueryService.search(new SearchQuery(
                 keyword, namespaceId, scope, sortBy, page, size, normalizeLabelSlugs(labelSlugs)));
-        List<PluginSummaryResponse> pageItems = mapVisiblePluginSummaries(result.ids(), scope.userId());
+        List<PluginSummaryResponse> pageItems = mapVisiblePluginSummaries(result.ids(), namespaceId, scope);
         return new SearchResponse(pageItems, result.total(), page, size);
     }
 
@@ -102,42 +115,73 @@ public class PluginSearchAppService {
                 .toList();
     }
 
-    private List<PluginSummaryResponse> mapVisiblePluginSummaries(List<Long> pluginIds, String userId) {
+    private List<PluginSummaryResponse> mapVisiblePluginSummaries(
+            List<Long> pluginIds, Long namespaceId, SearchVisibilityScope scope) {
         if (pluginIds.isEmpty()) {
             return List.of();
         }
 
-        List<Skill> matchedSkills = skillRepository.findByIdIn(pluginIds);
-        Map<Long, Skill> skillsById = matchedSkills.stream()
-                .collect(Collectors.toMap(Skill::getId, Function.identity()));
-
-        List<Long> namespaceIds = matchedSkills.stream()
-                .map(Skill::getNamespaceId)
-                .distinct()
-                .toList();
-        Map<Long, Namespace> namespacesById = namespaceIds.isEmpty()
-                ? Map.of()
+        List<Plugin> matchedPlugins = pluginRepository.findByIdIn(pluginIds);
+        Map<Long, Plugin> pluginsById = matchedPlugins.stream()
+                .collect(Collectors.toMap(Plugin::getId, Function.identity()));
+        List<Long> namespaceIds = matchedPlugins.stream().map(Plugin::getNamespaceId).distinct().toList();
+        Map<Long, Namespace> namespacesById = namespaceIds.isEmpty() ? Map.of()
                 : namespaceRepository.findByIdIn(namespaceIds).stream()
-                .collect(Collectors.toMap(Namespace::getId, Function.identity()));
-        Map<Long, String> namespaceSlugsById = namespacesById.entrySet().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, entry -> entry.getValue().getSlug()));
-        Map<String, UserAccount> ownersById = userAccountRepository == null
-                ? Map.of()
-                : userAccountRepository.findByIdIn(matchedSkills.stream().map(Skill::getOwnerId).distinct().toList())
-                .stream().collect(Collectors.toMap(UserAccount::getId, Function.identity()));
-        Map<Long, SkillLifecycleProjectionService.Projection> projectionsBySkillId =
-                skillLifecycleProjectionService.projectPublishedSummaries(matchedSkills);
+                        .collect(Collectors.toMap(Namespace::getId, Function.identity()));
 
-        return skillIds.stream()
-                .map(skillsById::get)
-                .filter(java.util.Objects::nonNull)
-                .map(skill -> toSummaryResponse(
-                        skill,
-                        namespaceSlugsById,
-                        ownersById,
-                        projectionsBySkillId.get(skill.getId()),
-                        userId
-                ))
-                .toList();
+        Map<Long, List<PluginVersion>> versionsByPluginId = versionRepository.findListedByPluginIdIn(pluginIds).stream()
+                .collect(Collectors.groupingBy(PluginVersion::getPluginId));
+        Comparator<PluginVersion> latestFirst = Comparator
+                .comparing(PluginVersion::getPublishTimestamp, Comparator.nullsLast(Comparator.reverseOrder()))
+                .thenComparing(PluginVersion::getId, Comparator.reverseOrder());
+        versionsByPluginId.values().forEach(versions -> versions.sort(latestFirst));
+
+        var actor = new PluginVisibilityActor(scope.userId(), scope.memberNamespaceIds(),
+                scope.adminNamespaceIds(), scope.platformWideAccess());
+        Namespace managedNamespace = namespaceId != null && scope.memberNamespaceIds().contains(namespaceId)
+                ? namespacesById.get(namespaceId) : null;
+        PluginNamespaceContext managedContext = managedNamespace == null ? null
+                : namespaceContexts.contextOf(managedNamespace);
+        List<Plugin> pagePlugins = pluginIds.stream().map(pluginsById::get).filter(Objects::nonNull)
+                .filter(plugin -> namespacesById.containsKey(plugin.getNamespaceId()))
+                .filter(plugin -> namespaceId == null || namespaceId.equals(plugin.getNamespaceId()))
+                .filter(plugin -> {
+                    var decision = PluginVisibilityPolicy.evaluate(plugin,
+                            namespaceContexts.contextOf(namespacesById.get(plugin.getNamespaceId())), actor);
+                    return managedContext == null
+                            ? plugin.getStatus() == PluginStatus.LISTED && plugin.getRemovedAt() == null
+                                    && plugin.getNameReleasedAt() == null && decision.inIndex()
+                            : plugin.getNameReleasedAt() == null && decision.canView();
+                }).toList();
+        Map<Long, PluginSummaryResponse.Management> managementByPluginId = managedContext == null ? Map.of()
+                : managementQuery.managementByPlugin(pagePlugins, managedContext, actor, versionsByPluginId.keySet());
+
+        return pagePlugins.stream().map(plugin -> toSummaryResponse(plugin,
+                namespacesById.get(plugin.getNamespaceId()), versionsByPluginId.getOrDefault(plugin.getId(), List.of()),
+                actor, managementByPluginId.get(plugin.getId()))).toList();
+    }
+
+    private PluginSummaryResponse toSummaryResponse(Plugin plugin, Namespace namespace,
+            List<PluginVersion> versions, PluginVisibilityActor actor, PluginSummaryResponse.Management management) {
+        var context = namespaceContexts.contextOf(namespace);
+        var decision = PluginVisibilityPolicy.evaluate(plugin, context, actor);
+        PluginVersion published = versions.isEmpty() ? null : versions.getFirst();
+        var publishedVersion = published == null ? null : new PluginSummaryResponse.PublishedVersion(
+                published.getId(), published.getVersion(), published.getStatus(), published.getPublishTimestamp());
+        return new PluginSummaryResponse(plugin.getId(), namespace.getSlug(), plugin.getSlug(), plugin.getPackageName(),
+                localizedText(plugin.getTitleZh(), plugin.getTitleEn()),
+                localizedText(plugin.getSummaryZh(), plugin.getSummaryEn()),
+                pluginQueryService.iconUrl(plugin.getIconKey()),
+                plugin.getAuthorDisplay() == null || plugin.getAuthorDisplay().isBlank()
+                        ? namespace.getDisplayName() : plugin.getAuthorDisplay(),
+                publishedVersion == null ? null : publishedVersion.version(), plugin.getStatus(), publishedVersion,
+                plugin.getPromptCopyCount(), plugin.getVisibility().name(), context.isPublic(),
+                decision.statusKey(), decision.noticeKey(), null, management);
+    }
+
+    private LocalizedText localizedText(String zh, String en) {
+        String chinese = zh == null || zh.isBlank() ? null : zh.trim();
+        String english = en == null || en.isBlank() ? null : en.trim();
+        return chinese == null && english == null ? null : new LocalizedText(chinese, english, null, null);
     }
 }
