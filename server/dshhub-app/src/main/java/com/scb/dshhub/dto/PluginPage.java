@@ -12,7 +12,7 @@ import java.util.List;
  * @param items 本页卡片
  * @param total 过滤后的总数（不含可见性过滤之外的客户端筛选）
  */
-public record PluginPage(List<PluginCardResponse> items, long total) {
+public record PluginPage(List<PluginSummaryResponse> items, long total) {
 
     /** 空页：调用方不必自己判空构造。 */
     public static PluginPage empty() {

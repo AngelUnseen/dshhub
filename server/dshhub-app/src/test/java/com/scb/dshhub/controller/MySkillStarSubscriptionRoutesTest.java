@@ -9,6 +9,7 @@ import com.scb.dshhub.dto.SkillLifecycleVersionResponse;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.service.MySkillAppService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -63,8 +64,14 @@ class MySkillStarSubscriptionRoutesTest {
         var paths = mapper.readTree(document).path("paths");
         var skillSearchParameters = paths.path("/api/web/skills").path("get").path("parameters");
         assertThat(skillSearchParameters.size()).isEqualTo(7);
+        var pluginSearchParameters = skillSearchParameters.deepCopy();
+        for (var parameter : pluginSearchParameters) {
+            if ("sort".equals(parameter.path("name").asText())) {
+                ((ObjectNode) parameter).put("name", "sortBy");
+            }
+        }
         for (String path : List.of("/api/v1/plugins", "/api/web/plugins")) {
-            assertThat(paths.path(path).path("get").path("parameters")).as(path).isEqualTo(skillSearchParameters);
+            assertThat(paths.path(path).path("get").path("parameters")).as(path).isEqualTo(pluginSearchParameters);
         }
         for (String prefix : List.of("/api/v1/me", "/api/web/me")) {
             for (String suffix : List.of("/skills", "/stars", "/subscriptions", "/plugins")) {

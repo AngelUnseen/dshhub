@@ -7,9 +7,11 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
+import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.skill.service.SkillLifecycleProjectionService;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;
+import com.scb.dshhub.dto.SkillLifecycleVersionResponse;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.search.SearchQuery;
 import com.scb.dshhub.search.SearchQueryService;
@@ -195,7 +197,7 @@ public class SkillSearchAppService {
                 normalizeLabelSlugs(labelSlugs),
                 requireInstallableLatest
         ));
-        List<SkillSummaryResponse> pageItems = mapVisibleSkillSummaries(result.skillIds(), scope.userId());
+        List<SkillSummaryResponse> pageItems = mapVisibleSkillSummaries(result.ids(), scope.userId());
         if (suiteMembershipProjection != null) {
             pageItems = suiteMembershipProjection.enrich(pageItems, scope.userId());
         }
@@ -288,17 +290,17 @@ public class SkillSearchAppService {
                         ? complianceSnapshotProjectionService.fromParsedMetadataJson(headlineVersion.parsedMetadataJson())
                         : null,
                 null,
-                skill.getVisibility() == com.scb.dshhub.domain.skill.SkillVisibility.PRIVATE
+                skill.getVisibility() == SkillVisibility.PRIVATE
                         && !skill.getOwnerId().equals(userId) ? null : SkillAvatarUrls.current(skill, namespaceSlug)
         );
     }
 
-    private com.scb.dshhub.dto.SkillLifecycleVersionResponse toLifecycleVersion(
+    private SkillLifecycleVersionResponse toLifecycleVersion(
             SkillLifecycleProjectionService.VersionProjection projection) {
         if (projection == null) {
             return null;
         }
-        return new com.scb.dshhub.dto.SkillLifecycleVersionResponse(
+        return new SkillLifecycleVersionResponse(
                 projection.id(),
                 projection.version(),
                 projection.status(),

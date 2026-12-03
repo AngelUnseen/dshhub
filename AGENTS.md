@@ -34,6 +34,8 @@ Read [README](./README.md) for setup and [CONTRIBUTING](./CONTRIBUTING.md) for c
 
 - Controllers handle transport and trusted identity extraction; application
   services orchestrate use cases; domain services own business rules.
+- Controllers must not inject or call repositories. Delegate queries and writes
+  to services.
 - Put complex joins and presentation projections in app query repositories.
   Domain services return domain objects, not app DTOs.
 - Domain repository interfaces belong in domain; persistence adapters belong

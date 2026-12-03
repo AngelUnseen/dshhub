@@ -20,6 +20,12 @@ public interface SearchRebuildService {
 }
 ```
 
+### 插件搜索
+
+插件市场通过 `SearchQueryService` 查询。应用服务解析命名空间和可信调用方范围，搜索后端返回按指定顺序排列的插件 ID 及过滤后的总数。应用服务随后批量读取本页数据，按命中顺序组装卡片。
+
+`dshhub.search.plugin.provider` 默认是 `postgres`。PostgreSQL 适配器读取当前插件、标签和发布版本数据，沿用插件市场的子串匹配及排序规则。可见性由 `PluginVisibilityPolicy` 在分页前裁决，卡片加载时基于当前记录再次校验。接入其他实现时，配置不同的 provider 值并注册带 `@Qualifier("pluginSearch")` 的 `SearchQueryService` Bean。
+
 ## 2 SearchQuery 模型
 
 ```java

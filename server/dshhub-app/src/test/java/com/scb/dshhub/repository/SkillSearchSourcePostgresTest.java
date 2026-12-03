@@ -82,9 +82,9 @@ class SkillSearchSourcePostgresTest {
             var beyond = search(sort, 2, SearchVisibilityScope.anonymous());
             assertThat(first.total()).isEqualTo(2);
             assertThat(second.total()).isEqualTo(2);
-            assertThat(first.skillIds()).hasSize(1);
-            assertThat(second.skillIds()).hasSize(1).doesNotContainAnyElementsOf(first.skillIds());
-            assertThat(beyond.skillIds()).isEmpty();
+            assertThat(first.ids()).hasSize(1);
+            assertThat(second.ids()).hasSize(1).doesNotContainAnyElementsOf(first.ids());
+            assertThat(beyond.ids()).isEmpty();
             assertThat(beyond.total()).isEqualTo(2);
         }
     }
@@ -95,7 +95,7 @@ class SkillSearchSourcePostgresTest {
             for (String sort : List.of("newest", "downloads", "relevance")) {
                 var result = query.search(new SearchQuery("shared", team.getId(),
                         SearchVisibilityScope.anonymous(), sort, page, 20, List.of(), false));
-                assertThat(result.skillIds()).isEmpty();
+                assertThat(result.ids()).isEmpty();
                 assertThat(result.total()).isEqualTo(2);
                 assertThat(result.page()).isEqualTo(page);
             }

@@ -39,14 +39,14 @@ describe('plugin labels', () => {
     vi.stubGlobal('fetch', request)
     function NamespaceManagement() {
       usePluginLabelMarket({
-        q: 'demo', label: 'verified', sort: 'newest', size: 24, locale: 'en',
+        q: 'demo', label: 'verified', sort: 'name', size: 24, locale: 'en',
         management: { namespace: 'team', userId: 'member' },
       })
       return null
     }
     renderWithQueries(<NamespaceManagement />)
     await waitFor(() => expect(request).toHaveBeenCalledWith(
-      '/api/web/plugins?page=0&size=24&label=verified&q=demo&namespace=team',
+      '/api/web/plugins?page=0&size=24&label=verified&q=demo&sortBy=name&namespace=team',
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     ))
   })

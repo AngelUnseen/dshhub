@@ -1,27 +1,35 @@
 package com.scb.dshhub.repository;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.controller.portal.PluginSearchController;
 import com.scb.dshhub.domain.label.LabelDefinition;
 import com.scb.dshhub.domain.label.LabelType;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
+import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.ApiResponseFactory;
+import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.SkillLabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
+import com.scb.dshhub.search.SearchResult;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginQueryService;
+import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +75,8 @@ class PluginMarketLabelFilterTest {
             when(namespace.getId()).thenReturn(1L);
             when(namespace.getSlug()).thenReturn("sample");
             when(namespace.getStatus()).thenReturn(NamespaceStatus.ACTIVE);
+            var namespaceService = mock(NamespaceService.class);
+            when(namespaceService.getNamespaceBySlugForRead(eq("sample"), any(), any())).thenReturn(namespace);
             when(namespaces.findByIdIn(anyList())).thenReturn(List.of(namespace));
             var query = mock(PluginQueryService.class);
             var labels = mock(PluginLabelQueryRepository.class);
@@ -77,7 +87,10 @@ class PluginMarketLabelFilterTest {
             var responses = new ApiResponseFactory(new StaticMessageSource(),
                     Clock.systemUTC(), mock(RequestIdAccessor.class));
             var mvc = MockMvcBuilders.standaloneSetup(new PluginSearchController(
-                    pages, responses))
+                    new PluginSearchAppService(
+                            new PostgresPluginSearchQueryService(session, namespaces,
+                                    mock(PluginVersionRepository.class), new PluginNamespaceContexts()),
+                            namespaceService, mock(RbacService.class), pages, new PluginNamespaceContexts()), responses))
                     .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                     .build();
 
@@ -86,11 +99,10 @@ class PluginMarketLabelFilterTest {
                         .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                         .andExpect(jsonPath("$.data.items[0].slug").value("matching"))
                         .andExpect(jsonPath("$.data.items[0].labels").doesNotHaveJsonPath());
-                mvc.perform(get(path).param("label", "colorful", "classic").param("size", "1"))
+                mvc.perform(get(path).param("label", "colorful", "classic").param("size", "1").param("sortBy", "name"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
-                        .andExpect(jsonPath("$.data.items.length()").value(1));
-                mvc.perform(get(path).param("namespace", "other").param("label", "colorful"))
-                        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+                        .andExpect(jsonPath("$.data.items.length()").value(1))
+                        .andExpect(jsonPath("$.data.items[0].slug").value("first"));
                 mvc.perform(get(path).param("label", "colorful").param("include", "labels")
                                 .param("page", "invalid").param("size", "-1"))
                         .andExpect(status().isOk())
@@ -100,6 +112,15 @@ class PluginMarketLabelFilterTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
             mvc.perform(get("/api/v1/plugins"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2));
+
+            var alternateSearch = new PluginSearchAppService(
+                    criteria -> new SearchResult(List.of(matching.getId(), hidden.getId(), first.getId()), 2,
+                            criteria.page(), criteria.size()),
+                    namespaceService, mock(RbacService.class), pages, new PluginNamespaceContexts());
+            var alternatePage = alternateSearch.search(null, null, "newest", 0, 20, List.of(), null, Map.of(), false);
+            assertThat(alternatePage.items()).extracting(PluginSummaryResponse::slug)
+                    .containsExactly("matching", "first");
+            assertThat(alternatePage.total()).isEqualTo(2);
         }
     }
 

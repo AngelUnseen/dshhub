@@ -1,7 +1,9 @@
 package com.scb.dshhub.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -10,6 +12,9 @@ import com.scb.dshhub.domain.label.LabelType;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
+import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.namespace.NamespaceService;
+import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
@@ -21,13 +26,14 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.scan.ScanReportStatus;
-import com.scb.dshhub.dto.PluginCardResponse;
+import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginQueryService;
+import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
 import org.hibernate.Session;
 import org.hibernate.cfg.Configuration;
@@ -66,7 +72,8 @@ class NamespacePluginQueryRepositoryTest {
             when(namespace.getId()).thenReturn(1L);
             when(namespace.getSlug()).thenReturn("team");
             when(namespace.getStatus()).thenReturn(NamespaceStatus.ACTIVE);
-            when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
+            var namespaceService = mock(NamespaceService.class);
+            when(namespaceService.getNamespaceBySlugForRead(eq("team"), any(), any())).thenReturn(namespace);
             when(namespaces.findByIdIn(anyList())).thenReturn(List.of(namespace));
             var index = mock(PluginIndexService.class);
             when(index.state()).thenReturn(new PluginIndexService.IndexStateView(false, 1, Instant.EPOCH, 0));
@@ -74,27 +81,32 @@ class NamespacePluginQueryRepositoryTest {
                     new PluginNamespaceContexts(), mock(PluginQueryService.class),
                     mock(PluginLabelQueryRepository.class), new NamespacePluginQueryRepository(session, index));
 
-            var member = PluginVisibilityActor.of("member", Set.of(1L), false);
-            var sort = PluginPageQueryRepository.MarketSort.NEWEST;
-            var rows = query.loadSearchPage(null, "team", List.of("pick"), sort, 0, 20, false, member).items();
-            assertThat(rows).extracting(PluginCardResponse::slug)
+            var memberRoles = Map.of(1L, NamespaceRole.MEMBER);
+            var search = new PluginSearchAppService(
+                    new PostgresPluginSearchQueryService(session, namespaces, mock(PluginVersionRepository.class),
+                            new PluginNamespaceContexts()), namespaceService, mock(RbacService.class), query,
+                    new PluginNamespaceContexts());
+            String sort = "newest";
+            var rows = search.search(null, "team", sort, 0, 20, List.of("pick"), "member", memberRoles, false).items();
+            assertThat(rows).extracting(PluginSummaryResponse::slug)
                     .containsExactlyInAnyOrder("drift", "first-red");
             assertThat(rows).allSatisfy(row -> {
                 assertThat(row.statusKey()).isEqualTo("plugin.visibility.status.namespaceOnly");
                 assertThat(row.noticeKey()).isEqualTo("plugin.visibility.notice.namespaceOnly");
-                assertThat(row.management().indexStatus()).isEqualTo(PluginCardResponse.IndexStatus.notPublic);
+                assertThat(row.management().indexStatus()).isEqualTo(PluginSummaryResponse.IndexStatus.notPublic);
                 assertThat(row.management().driftHit()).isEqualTo(row.slug().equals("drift"));
                 assertThat(row.management().canManageVisibility()).isFalse();
             });
-            var filtered = query.loadSearchPage("first", "team", List.of("pick"), sort, 0, 1, false, member);
+            var filtered = search.search("first", "team", sort, 0, 1, List.of("pick"), "member", memberRoles, false);
             assertThat(filtered.total()).isEqualTo(1);
-            assertThat(filtered.items()).extracting(PluginCardResponse::slug).containsExactly("first-red");
-            assertThat(query.loadSearchPage(null, "team", List.of("missing"), sort, 0, 20, false, member)
+            assertThat(filtered.items()).extracting(PluginSummaryResponse::slug).containsExactly("first-red");
+            assertThat(search.search(null, "team", sort, 0, 20, List.of("missing"), "member", memberRoles, false)
                     .items()).isEmpty();
             for (var actor : List.of(PluginVisibilityActor.anonymous(),
                     PluginVisibilityActor.of("outsider", Set.of(2L), false))) {
-                var publicRows = query.loadSearchPage(null, "team", null, sort, 0, 20, false, actor).items();
-                assertThat(publicRows).extracting(PluginCardResponse::slug).containsExactly("public");
+                var publicRows = search.search(null, "team", sort, 0, 20, null, actor.id(),
+                        actor.id() == null ? Map.of() : Map.of(2L, NamespaceRole.MEMBER), false).items();
+                assertThat(publicRows).extracting(PluginSummaryResponse::slug).containsExactly("public");
                 assertThat(publicRows).allSatisfy(row -> assertThat(row.management()).isNull());
             }
         }

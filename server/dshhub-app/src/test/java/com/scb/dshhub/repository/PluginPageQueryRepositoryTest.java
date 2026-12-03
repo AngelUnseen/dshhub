@@ -16,10 +16,12 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
-import com.scb.dshhub.dto.PluginCardResponse;
+import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.PluginDashboardItemResponse;
 import com.scb.dshhub.dto.PluginDashboardPage;
 import com.scb.dshhub.dto.PluginPage;
+import com.scb.dshhub.search.SearchQuery;
+import com.scb.dshhub.search.SearchVisibilityScope;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import jakarta.persistence.EntityManager;
@@ -63,10 +65,24 @@ class PluginPageQueryRepositoryTest {
         when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of());
     }
 
+    private PluginPage searchMarket(List<Plugin> candidates, Map<Long, Namespace> namespacesById,
+                                    String keyword, String sort, int page, int size,
+                                    boolean includeLabels, PluginVisibilityActor actor) {
+        var backend = new PostgresPluginSearchQueryService(mock(EntityManager.class), namespaces, versions,
+                new PluginNamespaceContexts());
+        var result = backend.match(candidates, namespacesById,
+                new SearchQuery(keyword, null, new SearchVisibilityScope(actor.id(), actor.memberNamespaceIds(),
+                        actor.adminNamespaceIds(), actor.superAdmin()), sort, page, size));
+        Map<Long, Plugin> pluginsById = new java.util.HashMap<>();
+        candidates.forEach(plugin -> pluginsById.put(plugin.getId(), plugin));
+        return repository.projectSearchCards(result.ids().stream().map(pluginsById::get).toList(),
+                namespacesById, result.total(), includeLabels, actor, null);
+    }
+
     @Test
     @DisplayName("查询里不出现 visibility / is_public：可见性只由策略判定")
     void marketCandidatesNeverFilterOnVisibility() {
-        String jpql = PluginPageQueryRepository.MARKET_CANDIDATE_JPQL.toLowerCase();
+        String jpql = PostgresPluginSearchQueryService.MARKET_CANDIDATE_JPQL.toLowerCase();
 
         assertThat(jpql).doesNotContain("visibility");
         assertThat(jpql).doesNotContain("is_public");
@@ -88,13 +104,13 @@ class PluginPageQueryRepositoryTest {
         when(namespaceOnly.getNamespaceId()).thenReturn(10L);
         when(inPrivateSpace.getNamespaceId()).thenReturn(11L);
 
-        PluginPage page = repository.buildMarketPage(
+        PluginPage page = searchMarket(
                 List.of(listed, namespaceOnly, inPrivateSpace), namespacesById,
-                null, null, PluginPageQueryRepository.MarketSort.NEWEST, 0, 24, false,
+                null, "newest", 0, 24, false,
                 PluginVisibilityActor.of("member", Set.of(10L, 11L), false));
 
         assertThat(page.total()).isEqualTo(1L);
-        assertThat(page.items()).extracting(PluginCardResponse::packageName)
+        assertThat(page.items()).extracting(PluginSummaryResponse::packageName)
                 .containsExactly("dsh-plugin-1");
     }
 
@@ -106,13 +122,16 @@ class PluginPageQueryRepositoryTest {
         when(queryService.iconUrl("icon-key")).thenReturn("https://hub.example.com/dsh/icons/k.svg");
         givenListedVersion(1L, "1.2.3", 1_800_000_000L);
 
-        PluginPage page = repository.buildMarketPage(List.of(listed),
+        PluginPage page = searchMarket(List.of(listed),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
-                null, null, PluginPageQueryRepository.MarketSort.NEWEST, 0, 24, false, PluginVisibilityActor.anonymous());
+                null, "newest", 0, 24, false, PluginVisibilityActor.anonymous());
 
-        PluginCardResponse card = page.items().get(0);
+        PluginSummaryResponse card = page.items().get(0);
         assertThat(card.promptCopyCount()).isEqualTo(128L);
         assertThat(card.latestVersion()).isEqualTo("1.2.3");
+        assertThat(card.status()).isEqualTo(PluginStatus.LISTED);
+        assertThat(card.publishedVersion()).isEqualTo(new PluginSummaryResponse.PublishedVersion(
+                501L, "1.2.3", PluginVersionStatus.LISTED, 1_800_000_000L));
         assertThat(card.iconUrl()).isEqualTo("https://hub.example.com/dsh/icons/k.svg");
         assertThat(card.visibility()).isEqualTo("PUBLIC");
         assertThat(card.namespaceIsPublic()).isTrue();
@@ -121,7 +140,7 @@ class PluginPageQueryRepositoryTest {
 
         Set<String> keys = keysOf(card);
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "title",
-                "description", "iconUrl", "author", "latestVersion", "promptCopyCount",
+                "description", "iconUrl", "author", "latestVersion", "status", "publishedVersion", "promptCopyCount",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey");
         assertThat(keys).doesNotContain("viewCount", "verdict", "latestScanVerdict",
                 "capabilities", "redLineCodes", "summary", "installPrompt");
@@ -147,18 +166,18 @@ class PluginPageQueryRepositoryTest {
             when(plugin.getNamespaceId()).thenReturn(10L);
         }
 
-        PluginPage page = repository.buildMarketPage(
+        PluginPage page = searchMarket(
                 List.of(byPackage, bySummary, bySlug, unrelated),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
-                "  hello ", null, PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 24, false, PluginVisibilityActor.anonymous());
+                "  hello ", "copyCount", 0, 24, false, PluginVisibilityActor.anonymous());
 
         assertThat(page.total()).isEqualTo(3L);
-        assertThat(page.items()).extracting(PluginCardResponse::slug)
+        assertThat(page.items()).extracting(PluginSummaryResponse::slug)
                 .containsExactly("hello-helper", "beta", "alpha");
     }
 
     @Test
-    @DisplayName("sort=copyCount 按 plugin.prompt_copy_count 倒序（与详情页同源同字段）")
+    @DisplayName("sortBy=copyCount 按 plugin.prompt_copy_count 倒序（与详情页同源同字段）")
     void marketSortsByCopyCount() {
         Plugin low = plugin(1L, PluginVisibility.PUBLIC, 3L);
         Plugin high = plugin(2L, PluginVisibility.PUBLIC, 128L);
@@ -167,11 +186,11 @@ class PluginPageQueryRepositoryTest {
             when(plugin.getNamespaceId()).thenReturn(10L);
         }
 
-        PluginPage page = repository.buildMarketPage(List.of(low, high, mid),
+        PluginPage page = searchMarket(List.of(low, high, mid),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
-                null, null, PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 24, false, PluginVisibilityActor.anonymous());
+                null, "copyCount", 0, 24, false, PluginVisibilityActor.anonymous());
 
-        assertThat(page.items()).extracting(PluginCardResponse::promptCopyCount)
+        assertThat(page.items()).extracting(PluginSummaryResponse::promptCopyCount)
                 .containsExactly(128L, 42L, 3L);
     }
 
@@ -186,19 +205,19 @@ class PluginPageQueryRepositoryTest {
         }
         Map<Long, Namespace> namespacesById = Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE));
 
-        PluginPage first = repository.buildMarketPage(candidates, namespacesById, null, null,
-                PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 24, false, PluginVisibilityActor.anonymous());
-        PluginPage second = repository.buildMarketPage(candidates, namespacesById, null, null,
-                PluginPageQueryRepository.MarketSort.COPY_COUNT, 1, 24, false, PluginVisibilityActor.anonymous());
-        PluginPage clamped = repository.buildMarketPage(candidates, namespacesById, null, null,
-                PluginPageQueryRepository.MarketSort.COPY_COUNT, 0, 1_000, false, PluginVisibilityActor.anonymous());
+        PluginPage first = searchMarket(candidates, namespacesById, null,
+                "copyCount", 0, 24, false, PluginVisibilityActor.anonymous());
+        PluginPage second = searchMarket(candidates, namespacesById, null,
+                "copyCount", 1, 24, false, PluginVisibilityActor.anonymous());
+        PluginPage clamped = searchMarket(candidates, namespacesById, null,
+                "copyCount", 0, 1_000, false, PluginVisibilityActor.anonymous());
 
         assertThat(first.total()).isEqualTo(60L);
         assertThat(first.items()).hasSize(24);
         assertThat(second.items()).hasSize(24);
         assertThat(second.items().get(0).promptCopyCount()).isEqualTo(36L);
-        assertThat(clamped.items()).hasSize(PluginPageQueryRepository.MAX_PAGE_SIZE);
-        assertThat(PluginPageQueryRepository.MAX_PAGE_SIZE).isEqualTo(48);
+        assertThat(clamped.items()).hasSize(PluginPageSelection.MAX_PAGE_SIZE);
+        assertThat(PluginPageSelection.MAX_PAGE_SIZE).isEqualTo(48);
     }
 
     @Test
@@ -207,8 +226,8 @@ class PluginPageQueryRepositoryTest {
         Plugin orphan = plugin(1L, PluginVisibility.PUBLIC, 1L);
         when(orphan.getNamespaceId()).thenReturn(99L);
 
-        PluginPage page = repository.buildMarketPage(List.of(orphan), Map.of(),
-                null, null, PluginPageQueryRepository.MarketSort.NEWEST, 0, 24, false, PluginVisibilityActor.anonymous());
+        PluginPage page = searchMarket(List.of(orphan), Map.of(),
+                null, "newest", 0, 24, false, PluginVisibilityActor.anonymous());
 
         assertThat(page.items()).isEmpty();
         assertThat(page.total()).isZero();

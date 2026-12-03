@@ -4,12 +4,11 @@ import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.controller.support.IncludeOptions;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginPage;
 import com.scb.dshhub.ratelimit.RateLimit;
-import com.scb.dshhub.repository.PluginPageQueryRepository;
+import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -30,15 +29,15 @@ public class PluginSearchController extends BaseApiController {
     private static final int DEFAULT_PAGE = 0;
     private static final int DEFAULT_SIZE = 20;
 
-    private final PluginPageQueryRepository pageQueryRepository;
+    private final PluginSearchAppService pluginSearchAppService;
 
     /**
      * 创建插件列表查询控制器。
      */
-    public PluginSearchController(PluginPageQueryRepository pageQueryRepository,
+    public PluginSearchController(PluginSearchAppService pluginSearchAppService,
                                   ApiResponseFactory responseFactory) {
         super(responseFactory);
-        this.pageQueryRepository = pageQueryRepository;
+        this.pluginSearchAppService = pluginSearchAppService;
     }
 
     /**
@@ -54,7 +53,7 @@ public class PluginSearchController extends BaseApiController {
             @Parameter(description = "Optional response expansions. Supported value: labels")
             @RequestParam(name = "include", required = false) List<String> include,
             @Parameter(schema = @Schema(defaultValue = DEFAULT_SORT))
-            @RequestParam(required = false) String sort,
+            @RequestParam(name = "sortBy", required = false) String sortBy,
             @Parameter(schema = @Schema(type = "integer", defaultValue = "0", minimum = "0"))
             @RequestParam(required = false) String page,
             @Parameter(schema = @Schema(type = "integer", defaultValue = "20", minimum = "1"))
@@ -63,16 +62,19 @@ public class PluginSearchController extends BaseApiController {
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             @AuthenticationPrincipal PlatformPrincipal principal) {
         boolean includeLabels = IncludeOptions.includesLabels(include);
-        PluginPageQueryRepository.MarketSort parsedSort = PluginPageQueryRepository.MarketSort
-                .parse(sort)
-                .orElseThrow(() -> new DomainBadRequestException("error.badRequest"));
-        int pageNumber = parseNonNegativeInt(page, DEFAULT_PAGE);
-        int pageSize = parsePositiveInt(size, DEFAULT_SIZE);
-        var actor = principal == null ? PluginActorProjections.marketActor(userId, userNsRoles)
-                : PluginActorProjections.actor(principal, userNsRoles);
-        PluginPage result = pageQueryRepository.loadSearchPage(q, namespace, labels, parsedSort, pageNumber, pageSize,
-                includeLabels, actor);
-        return ok("response.success.read", result);
+        String callerId = principal == null ? userId : principal.userId();
+        var result = pluginSearchAppService.search(
+                q,
+                namespace,
+                sortBy,
+                parseNonNegativeInt(page, DEFAULT_PAGE),
+                parsePositiveInt(size, DEFAULT_SIZE),
+                labels,
+                callerId,
+                userNsRoles,
+                includeLabels
+        );
+        return ok("response.success.read", new PluginPage(result.items(), result.total()));
     }
 
     /**

@@ -45,7 +45,7 @@ class PostgresFullTextQueryServiceTest {
         }
         assertThat(sql.getAllValues().get(1)).doesNotContain("LIMIT", "OFFSET", "ORDER BY");
         assertThat(result.total()).isEqualTo(3L);
-        assertThat(result.skillIds()).containsExactly(7L);
+        assertThat(result.ids()).containsExactly(7L);
     }
 
     @Test
@@ -466,7 +466,7 @@ class PostgresFullTextQueryServiceTest {
                 .contains("AND latest.yanked_at IS NULL")
                 .doesNotContain("LIMIT :limit")
                 .doesNotContain("ORDER BY");
-        assertThat(result.skillIds()).containsExactly(2L);
+        assertThat(result.ids()).containsExactly(2L);
         assertThat(result.total()).isEqualTo(1L);
     }
 
@@ -670,7 +670,7 @@ class PostgresFullTextQueryServiceTest {
 
         verify(nativeQuery).setParameter("limit", 16);
         verify(nativeQuery).setParameter("offset", 0L);
-        assertThat(result.skillIds()).containsExactly(1L, 2L);
+        assertThat(result.ids()).containsExactly(1L, 2L);
     }
 
     @Test
@@ -711,7 +711,7 @@ class PostgresFullTextQueryServiceTest {
         verify(nativeQuery).setParameter("limit", 10);
         verify(nativeQuery).setParameter("offset", 200L);
         verify(repository, never()).findBySkillIdIn(org.mockito.ArgumentMatchers.anyList());
-        assertThat(result.skillIds()).containsExactly(201L, 202L);
+        assertThat(result.ids()).containsExactly(201L, 202L);
         assertThat(result.total()).isEqualTo(1000L);
     }
 

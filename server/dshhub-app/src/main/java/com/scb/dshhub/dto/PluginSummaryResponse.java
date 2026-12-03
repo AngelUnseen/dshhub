@@ -2,6 +2,7 @@ package com.scb.dshhub.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.scb.dshhub.domain.plugin.PluginStatus;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import java.util.List;
 
@@ -30,6 +31,8 @@ import java.util.List;
  * @param iconUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
  * @param author 作者展示名；可为 {@code null}
  * @param latestVersion 当前最新已上架版本；无 {@code LISTED} 版本时为 {@code null}
+ * @param status 插件生命周期状态
+ * @param publishedVersion 当前最新已上架版本的生命周期摘要
  * @param promptCopyCount 复制提示词次数（与详情页、「我的插件」同源同字段）
  * @param visibility 可见范围（市场页只列 {@code PUBLIC}）
  * @param namespaceIsPublic 所属空间是否公开（市场页只列公开空间）
@@ -37,21 +40,25 @@ import java.util.List;
  * @param noticeKey 稳定说明句 i18n key；完全公开时为 {@code null}
  * @param labels 显式请求 {@code include=labels} 时返回的标签
  */
-public record PluginCardResponse(String namespace,
-                                 String slug,
-                                 String packageName,
-                                 LocalizedText title,
-                                 LocalizedText description,
-                                 String iconUrl,
-                                 String author,
-                                 String latestVersion,
-                                 long promptCopyCount,
-                                 String visibility,
-                                 boolean namespaceIsPublic,
-                                 String statusKey,
-                                 String noticeKey,
-                                 @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels,
-                                 @JsonInclude(JsonInclude.Include.NON_NULL) Management management) {
+public record PluginSummaryResponse(String namespace,
+                                    String slug,
+                                    String packageName,
+                                    LocalizedText title,
+                                    LocalizedText description,
+                                    String iconUrl,
+                                    String author,
+                                    String latestVersion,
+                                    PluginStatus status,
+                                    PublishedVersion publishedVersion,
+                                    long promptCopyCount,
+                                    String visibility,
+                                    boolean namespaceIsPublic,
+                                    String statusKey,
+                                    String noticeKey,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) Management management) {
+    public record PublishedVersion(Long id, String version, PluginVersionStatus status, Long publishTimestamp) {}
+
     public record Management(PluginStatus status, IndexStatus indexStatus, boolean canManageVisibility,
                              boolean driftHit) {}
 

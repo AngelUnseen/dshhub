@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -19,16 +20,15 @@ import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.domain.namespace.NamespaceMember;
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.dto.PluginDetailResponse;
-import com.scb.dshhub.dto.PluginPage;
 import com.scb.dshhub.dto.PluginScanReportResponse;
 import com.scb.dshhub.dto.PluginScanSummaryResponse;
-import com.scb.dshhub.repository.PluginPageQueryRepository;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginScanSummaryService;
+import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,7 +47,7 @@ class PluginDetailControllerTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper mapper;
     @MockBean private PluginQueryService query;
-    @MockBean private PluginPageQueryRepository pageQueryRepository;
+    @MockBean private PluginSearchAppService pluginSearch;
     @MockBean private PluginScanSummaryService scanSummaryService;
     @MockBean private NamespaceMemberRepository namespaceMembers;
 
@@ -77,9 +77,8 @@ class PluginDetailControllerTest {
 
     @Test
     void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
-        when(pageQueryRepository.loadSearchPage(any(), any(), any(), any(), eq(0),
-                eq(PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE), eq(false), any()))
-                .thenReturn(PluginPage.empty());
+        when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any(), eq(false)))
+                .thenReturn(new PluginSearchAppService.SearchResponse(List.of(), 0, 0, 20));
         when(query.versionList(eq("team"), eq("demo"), any()))
                 .thenReturn(PluginQueryService.Lookup.found(List.of()));
 
@@ -92,6 +91,8 @@ class PluginDetailControllerTest {
 
     @Test
     void marketUsesRequestAttributesForTheCallerContext() throws Exception {
+        when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any(), anyBoolean()))
+                .thenReturn(new PluginSearchAppService.SearchResponse(List.of(), 0, 0, 20));
         var principal = new PlatformPrincipal("member-1", "Member", "member@example.com", null, "session", Set.of("USER"));
         var auth = new UsernamePasswordAuthenticationToken(principal, null,
                 List.of(new SimpleGrantedAuthority("ROLE_USER")));
@@ -104,9 +105,8 @@ class PluginDetailControllerTest {
                         .param("userId", "client-supplied"))
                 .andExpect(status().isOk());
 
-        verify(pageQueryRepository).loadSearchPage(null, null, null,
-                PluginPageQueryRepository.MarketSort.NEWEST, 0, PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE,
-                false, PluginVisibilityActor.of("member-1", Set.of(10L, 20L), Set.of(20L), false));
+        verify(pluginSearch).search(null, null, null, 0, 20, null, "member-1",
+                Map.of(10L, NamespaceRole.MEMBER, 20L, NamespaceRole.ADMIN), false);
 
         var admin = new PlatformPrincipal("member-1", "Member", "member@example.com", null, "session", Set.of("SUPER_ADMIN"));
         var adminAuth = new UsernamePasswordAuthenticationToken(admin, null,
@@ -114,9 +114,8 @@ class PluginDetailControllerTest {
         mvc.perform(get("/api/web/plugins").with(authentication(adminAuth))
                         .param("namespace", "team").param("include", "labels"))
                 .andExpect(status().isOk());
-        verify(pageQueryRepository).loadSearchPage(null, "team", null,
-                PluginPageQueryRepository.MarketSort.NEWEST, 0, PluginPageQueryRepository.DEFAULT_MARKET_PAGE_SIZE,
-                true, PluginVisibilityActor.of("member-1", Set.of(10L, 20L), Set.of(20L), true));
+        verify(pluginSearch).search(null, "team", null, 0, 20, null, "member-1",
+                Map.of(10L, NamespaceRole.MEMBER, 20L, NamespaceRole.ADMIN), true);
 
         mvc.perform(get("/api/web/plugins").with(authentication(adminAuth))
                         .param("namespace", "team").param("include", "management"))

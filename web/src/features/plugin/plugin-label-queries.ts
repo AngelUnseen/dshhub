@@ -39,7 +39,7 @@ export function usePluginLabelMarket({
       const params = new URLSearchParams({ page: String(pageParam), size: String(size) })
       if (label) params.set('label', label)
       if (q) params.set('q', q)
-      if (sort !== 'newest') params.set('sort', sort)
+      if (sort !== 'newest') params.set('sortBy', sort)
       if (management) {
         params.set('namespace', management.namespace)
       }

@@ -128,7 +128,7 @@ class SkillVisibilityPostgresTest {
         });
         assertThat(search(fixture, null, Set.of()).total()).isEqualTo(1);
         visibility.change(fixture.skillId(), SkillVisibility.NAMESPACE_ONLY, fixture.owner(), Map.of(), Set.of());
-        assertThat(search(fixture, null, Set.of()).skillIds()).isEmpty();
+        assertThat(search(fixture, null, Set.of()).ids()).isEmpty();
         assertThat(search(fixture, null, Set.of()).total()).isZero();
         assertThat(search(fixture, "outsider", Set.of()).total()).isZero();
         Long namespaceId = ((SkillRepository) skills).findById(fixture.skillId()).orElseThrow().getNamespaceId();

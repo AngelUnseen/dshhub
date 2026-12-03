@@ -10775,7 +10775,7 @@ export interface components {
             canManageVisibility?: boolean;
             driftHit?: boolean;
         };
-        PluginCardResponse: {
+        PluginSummaryResponse: {
             namespace?: string;
             slug?: string;
             packageName?: string;
@@ -10784,6 +10784,9 @@ export interface components {
             iconUrl?: string;
             author?: string;
             latestVersion?: string;
+            /** @enum {string} */
+            status?: "DRAFT" | "PENDING" | "LISTED" | "HIDDEN" | "BLOCKED" | "REMOVED";
+            publishedVersion?: components["schemas"]["PublishedVersion"];
             /** Format: int64 */
             promptCopyCount?: number;
             visibility?: string;
@@ -10793,8 +10796,17 @@ export interface components {
             labels?: components["schemas"]["SkillLabelDto"][];
             management?: components["schemas"]["Management"];
         };
+        PublishedVersion: {
+            /** Format: int64 */
+            id?: number;
+            version?: string;
+            /** @enum {string} */
+            status?: "SCAN_PASSED" | "REVIEW_PENDING" | "APPROVED" | "PUBLISHING" | "LISTED" | "REJECTED" | "YANKED";
+            /** Format: int64 */
+            publishTimestamp?: number;
+        };
         PluginPage: {
-            items?: components["schemas"]["PluginCardResponse"][];
+            items?: components["schemas"]["PluginSummaryResponse"][];
             /** Format: int64 */
             total?: number;
         };
@@ -22743,7 +22755,7 @@ export interface operations {
                 label?: string[];
                 /** @description Optional response expansions. Supported value: labels */
                 include?: string[];
-                sort?: string;
+                sortBy?: string;
                 page?: number;
                 size?: number;
             };
@@ -22772,7 +22784,7 @@ export interface operations {
                 label?: string[];
                 /** @description Optional response expansions. Supported value: labels */
                 include?: string[];
-                sort?: string;
+                sortBy?: string;
                 page?: number;
                 size?: number;
             };
