@@ -1,0 +1,262 @@
+package com.scb.dshhub.service.plugin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.cache.PluginStagedFileIndexCache;
+import com.scb.dshhub.config.PluginStagedFileProperties;
+import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.plugin.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.BinaryVerdict;
+import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.plugin.PluginArchiveReaderPort;
+import com.scb.dshhub.domain.plugin.PluginSubmission;
+import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.StagedEntryBytes;
+import com.scb.dshhub.domain.plugin.StagedFileEntry;
+import com.scb.dshhub.domain.plugin.StagedFileListing;
+import com.scb.dshhub.observability.RequestIdAccessor;
+import com.scb.dshhub.storage.ObjectStorageService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
+
+/**
+ * T12 的安全回归补充（S5 / S7 服务层缺口 / S11）：
+ *
+ * <ul>
+ *   <li><b>S5</b>：8 条路径穿越参数化——穿越参数全部 400/404，绝不 200；</li>
+ *   <li><b>S7 服务层缺口</b>：文本预览超上限 413 且不读条目字节（不截断）、
+ *       清单超限 422 整次拒绝（不返回半份清单）；</li>
+ *   <li><b>S11</b>：410 路径对 {@code NpmRegistryPort} 调用为 0——由构造约束 +
+ *       反射双重保证（服务类不持有任何 registry 依赖）。</li>
+ * </ul>
+ */
+class PluginStagedFileServiceSecurityTest {
+
+    private static final Long SUBMISSION_ID = 11L;
+    private static final Long VERSION_ID = 12L;
+    private static final Long NAMESPACE_ID = 13L;
+    private static final String KEY = "plugin/staging/11/package.tgz";
+    private static final String PATH = "README.md";
+    private static final byte[] ARCHIVE = "staged archive".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
+    private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
+    private static final PluginStagedFileService.Actor ADMIN =
+            new PluginStagedFileService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
+
+    private final PluginSubmissionRepository submissions = mock(PluginSubmissionRepository.class);
+    private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
+    private final PluginSubmission submission = mock(PluginSubmission.class);
+    private final PluginVersion version = mock(PluginVersion.class);
+    private final ObjectStorageService storage = mock(ObjectStorageService.class);
+    private final PluginArchiveReaderPort archive = mock(PluginArchiveReaderPort.class);
+    private final AuditLogService audit = mock(AuditLogService.class);
+    private final ObjectMapper mapper = new ObjectMapper();
+    private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    private PluginStagedFileService service;
+
+    @BeforeEach
+    void setUp() {
+        var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
+                Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
+        service = new PluginStagedFileService(submissions, versions, storage, archive,
+                new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
+                requestIds, meters, CLOCK);
+        when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
+        when(submission.getId()).thenReturn(SUBMISSION_ID);
+        when(submission.getNamespaceId()).thenReturn(NAMESPACE_ID);
+        when(submission.getSubmittedBy()).thenReturn("author");
+        when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
+        when(submission.getStagedTarballKey()).thenReturn(KEY);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(storage.exists(KEY)).thenReturn(true);
+        stage(ARCHIVE);
+        var entry = new StagedFileEntry(PATH, TEXT.length, false, false);
+        when(archive.readIndex(any(), eq(LIMITS))).thenReturn(new StagedFileListing(
+                SUBMISSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, TEXT.length, LIMITS, List.of(entry)));
+        when(archive.readEntry(any(), eq(entry), eq(LIMITS)))
+                .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
+        when(archive.detectBinary(any(), eq(PATH))).thenReturn(new BinaryVerdict(false, false, "text/plain"));
+    }
+
+    // ------------------------------------------------------------------
+    // S5：8 条路径穿越参数化，全部 400/404，绝不 200
+    // ------------------------------------------------------------------
+
+    @ParameterizedTest(name = "path={0} -> {1}")
+    @MethodSource("traversalCases")
+    @DisplayName("S5: path traversal payloads are rejected with 400/404 on content and download")
+    void traversalPayloadsNeverSucceed(String path, int expectedStatus) {
+        var contentFailure = assertThrows(PluginApiException.class,
+                () -> service.readText(SUBMISSION_ID, path, ADMIN));
+        var downloadFailure = assertThrows(PluginApiException.class,
+                () -> service.openDownload(SUBMISSION_ID, path, ADMIN));
+
+        assertThat(contentFailure.statusCode()).isEqualTo(expectedStatus);
+        assertThat(downloadFailure.statusCode()).isEqualTo(expectedStatus);
+        assertThat(contentFailure.statusCode()).isIn(400, 404);
+        assertThat(downloadFailure.statusCode()).isIn(400, 404);
+    }
+
+    private static Stream<org.junit.jupiter.params.provider.Arguments> traversalCases() {
+        return Stream.of(
+                // 语法层 400（§7.6.1：`..` 段、绝对路径、盘符、反斜杠、NUL、编码残留）
+                org.junit.jupiter.params.provider.Arguments.of("../../etc/passwd", 400),
+                org.junit.jupiter.params.provider.Arguments.of("/etc/passwd", 400),
+                org.junit.jupiter.params.provider.Arguments.of("C:\\Windows\\win.ini", 400),
+                org.junit.jupiter.params.provider.Arguments.of("a\\b", 400),
+                org.junit.jupiter.params.provider.Arguments.of("a%00b", 400),
+                org.junit.jupiter.params.provider.Arguments.of("%2e%2e%2fpackage.json", 400),
+                org.junit.jupiter.params.provider.Arguments.of("%252e%252e%252fpackage.json", 400),
+                // 语法合法但白名单逐字节未命中（大小写敏感，不 case-folding）→ 404
+                org.junit.jupiter.params.provider.Arguments.of("Package.json", 404));
+    }
+
+    // ------------------------------------------------------------------
+    // S7 服务层缺口：文本预览 413 上限 + 清单超限 422 整次拒绝
+    // ------------------------------------------------------------------
+
+    @Test
+    @DisplayName("S7: text above the preview limit is rejected 413 without reading any bytes")
+    void textAbovePreviewLimitIsRejectedWithoutPartialContent() {
+        var oversized = new StagedFileEntry(PATH, 513, false, false);
+        when(archive.readIndex(any(), eq(LIMITS))).thenReturn(new StagedFileListing(
+                SUBMISSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, 513, LIMITS, List.of(oversized)));
+        when(archive.readEntry(any(), eq(oversized), eq(LIMITS)))
+                .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
+
+        var failure = assertThrows(PluginApiException.class,
+                () -> service.readText(SUBMISSION_ID, PATH, ADMIN));
+
+        assertThat(failure.statusCode()).isEqualTo(413);
+        assertThat(failure.errorCode()).isEqualTo("PLUGIN_FILE_TOO_LARGE");
+        // 不截断：超限拒绝整次读取，绝不返回前 N 字节（readEntry 零调用；readIndex 仅为白名单）。
+        verify(archive, never()).readEntry(any(), any(), any());
+        // 同一条目走下载端点仍然可用（≤ 单文件上限 1000 字节）。
+        var download = service.openDownload(SUBMISSION_ID, PATH, ADMIN);
+        assertThat(download.bytes()).isEqualTo(TEXT);
+    }
+
+    @Test
+    @DisplayName("S7: archive limit violations reject the whole browse with 422 and no partial listing")
+    void archiveLimitViolationsRejectTheWholeBrowse() {
+        when(archive.readIndex(any(), eq(LIMITS))).thenThrow(new PluginApiException(
+                "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", "plugin.error.stagedArchiveLimitExceeded"));
+
+        var failure = assertThrows(PluginApiException.class, () -> service.list(SUBMISSION_ID, ADMIN));
+
+        assertThat(failure.statusCode()).isEqualTo(422);
+        assertThat(failure.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED");
+        verify(archive).readIndex(any(), eq(LIMITS));
+    }
+
+    // ------------------------------------------------------------------
+    // S11：410 路径对 NpmRegistryPort 调用为 0（不回退私服/上游）
+    // ------------------------------------------------------------------
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    @DisplayName("S11: purged submissions return 410 and the service holds no registry dependency")
+    void purgedSubmissionNeverFallsBackToTheNpmRegistry(boolean recordKey) {
+        when(submission.getStagedTarballKey()).thenReturn(recordKey ? null : KEY);
+        if (!recordKey) {
+            when(storage.exists(KEY)).thenReturn(false);
+        }
+
+        var failure = assertThrows(PluginApiException.class, () -> service.list(SUBMISSION_ID, ADMIN));
+
+        assertThat(failure.statusCode()).isEqualTo(410);
+        assertThat(failure.errorCode()).isEqualTo("PLUGIN_FILE_PACKAGE_PURGED");
+        verifyNoInteractions(archive);
+        // 结构性保证：服务与缓存的字段里不存在任何 NpmRegistryPort（或其实现）依赖，
+        // "410 后回退私服/上游"在类型上不可能发生。
+        assertThat(fieldsAssignableTo(com.scb.dshhub.domain.plugin.NpmRegistryPort.class,
+                PluginStagedFileService.class, PluginStagedFileIndexCache.class)).isEmpty();
+    }
+
+    private static List<String> fieldsAssignableTo(Class<?> type, Class<?>... holders) {
+        var names = new java.util.ArrayList<String>();
+        for (Class<?> holder : holders) {
+            for (Class<?> current = holder; current != null; current = current.getSuperclass()) {
+                for (java.lang.reflect.Field field : current.getDeclaredFields()) {
+                    if (type.isAssignableFrom(field.getType())) {
+                        names.add(holder.getSimpleName() + "." + field.getName());
+                    }
+                }
+            }
+        }
+        return names;
+    }
+
+    // ------------------------------------------------------------------
+    // S9 服务层：篡改 → 409 + result=mismatch 告警度量，且不读任何文本
+    // ------------------------------------------------------------------
+
+    @Test
+    @DisplayName("S9: tampered staged bytes are rejected 409 with a mismatch alarm before reading text")
+    void tamperedBytesAreRejectedBeforeReadingText() {
+        when(storage.getObject(KEY)).thenAnswer(
+                invocation -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
+
+        var failure = assertThrows(PluginApiException.class,
+                () -> service.readText(SUBMISSION_ID, PATH, ADMIN));
+
+        assertThat(failure.statusCode()).isEqualTo(409);
+        assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
+        verifyNoInteractions(archive);
+        var detail = ArgumentCaptor.forClass(String.class);
+        verify(audit).record(any(), any(), any(), any(), any(), any(), any(), detail.capture());
+        try {
+            var payload = mapper.readTree(detail.getValue());
+            assertThat(payload.path("result").asText()).isEqualTo("mismatch");
+        } catch (Exception parsingFailure) {
+            throw new AssertionError("audit detail must be valid JSON", parsingFailure);
+        }
+    }
+
+    private void stage(byte[] bytes) {
+        when(submission.getTarballSha512()).thenReturn(sha512(bytes));
+        when(version.getSha512()).thenReturn(sha512(bytes));
+        when(storage.getObject(KEY)).thenAnswer(invocation -> new ByteArrayInputStream(bytes));
+    }
+
+    private static String sha512(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-512").digest(bytes));
+        } catch (NoSuchAlgorithmException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+}

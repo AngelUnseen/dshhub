@@ -53,5 +53,5 @@ dshhub:
 logging:
   level:
     root: ERROR
-    com.iflytek.dshhub: ERROR
+    com.scb.dshhub: ERROR
     org.springframework: ERROR

@@ -11,7 +11,7 @@
 | 展示投影、跨来源查询 | `dshhub-app`，`repository/*QueryRepository` |
 | 认证授权、搜索、存储、通知 | 对应 `dshhub-auth/search/storage/notification` 模块 |
 
-包前缀为 `com.iflytek.dshhub`。沿现有业务子域命名，不按表格批量移动存量代码。
+包前缀为 `com.scb.dshhub`。沿现有业务子域命名，不按表格批量移动存量代码。
 包应通过 `package-info.java` 说明职责；新增包补齐，存量缺失不借本次改动批量补写或搬迁。
 
 ## 依赖与职责
@@ -31,5 +31,5 @@ Controller 绑定参数、提取可信身份、包装响应，不直接做领域
 用户身份在认证、API、权限、审计与 owner/reviewer/actor 字段保持 String，依据 [领域模型](../../../docs/02-domain-model.md)。
 不要推广为所有资源 ID 都是 String。
 
-例证：[查询仓储](../../../server/dshhub-app/src/main/java/com/iflytek/dshhub/repository/JpaMySkillQueryRepository.java)、
-[领域仓储适配器](../../../server/dshhub-infra/src/main/java/com/iflytek/dshhub/infra/jpa/JpaSkillStorageDeletionCompensationRepositoryAdapter.java)。
+例证：[查询仓储](../../../server/dshhub-app/src/main/java/com/scb/dshhub/repository/JpaMySkillQueryRepository.java)、
+[领域仓储适配器](../../../server/dshhub-infra/src/main/java/com/scb/dshhub/infra/jpa/JpaSkillStorageDeletionCompensationRepositoryAdapter.java)。

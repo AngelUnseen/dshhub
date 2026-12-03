@@ -1,0 +1,105 @@
+package com.scb.dshhub.repository;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.scb.dshhub.domain.label.LabelDefinition;
+import com.scb.dshhub.domain.label.LabelType;
+import com.scb.dshhub.domain.namespace.Namespace;
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
+import com.scb.dshhub.domain.namespace.NamespaceStatus;
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.plugin.PluginLabel;
+import com.scb.dshhub.domain.plugin.PluginScanReport;
+import com.scb.dshhub.domain.plugin.PluginScanVerdict;
+import com.scb.dshhub.domain.plugin.PluginSourceType;
+import com.scb.dshhub.domain.plugin.PluginSubmissionSource;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.PluginVisibilityActor;
+import com.scb.dshhub.domain.plugin.ScanReportStatus;
+import com.scb.dshhub.service.plugin.PluginIndexService;
+import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.Set;
+import org.hibernate.Session;
+import org.hibernate.cfg.Configuration;
+import org.junit.jupiter.api.Test;
+
+class NamespacePluginQueryRepositoryTest {
+    @Test
+    void privateRowsAndFirstRedScansDoNotBecomeVisibleDriftHits() {
+        var hibernate = new Configuration()
+                .addAnnotatedClass(Plugin.class)
+                .addAnnotatedClass(PluginVersion.class)
+                .addAnnotatedClass(PluginScanReport.class)
+                .addAnnotatedClass(PluginLabel.class)
+                .addAnnotatedClass(LabelDefinition.class)
+                .setProperty("hibernate.connection.driver_class", "org.h2.Driver")
+                .setProperty("hibernate.connection.url",
+                        "jdbc:h2:mem:namespace-plugin;MODE=PostgreSQL;INIT=CREATE DOMAIN IF NOT EXISTS JSONB AS JSON")
+                .setProperty("hibernate.hbm2ddl.auto", "create-drop");
+        try (var factory = hibernate.buildSessionFactory(); var session = factory.openSession()) {
+            var transaction = session.beginTransaction();
+            var tagged = new LabelDefinition("pick", LabelType.RECOMMENDED, true, 1, "owner");
+            session.persist(tagged);
+            var drift = plugin(session, "drift", PluginVisibility.NAMESPACE_ONLY, tagged);
+            var firstRed = plugin(session, "first-red", PluginVisibility.NAMESPACE_ONLY, tagged);
+            plugin(session, "private", PluginVisibility.PRIVATE, tagged);
+            report(session, drift, 1, PluginScanVerdict.CLEAR, "1");
+            report(session, drift, 2, PluginScanVerdict.RED, "2");
+            report(session, firstRed, 1, PluginScanVerdict.RED, "2");
+            transaction.commit();
+
+            var namespaces = mock(NamespaceRepository.class);
+            var namespace = mock(Namespace.class);
+            when(namespace.getId()).thenReturn(1L);
+            when(namespace.getSlug()).thenReturn("team");
+            when(namespace.getStatus()).thenReturn(NamespaceStatus.ACTIVE);
+            when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
+            var index = mock(PluginIndexService.class);
+            when(index.state()).thenReturn(new PluginIndexService.IndexStateView(false, 1, Instant.EPOCH, 0));
+            var query = new NamespacePluginQueryRepository(session, namespaces, new PluginNamespaceContexts(),
+                    mock(PluginVersionRepository.class), index);
+
+            var member = PluginVisibilityActor.of("member", Set.of(1L), false);
+            var rows = query.load("team", "pick", member);
+            assertThat(rows).extracting(NamespacePluginQueryRepository.NamespacePluginRow::slug)
+                    .containsExactlyInAnyOrder("drift", "first-red");
+            assertThat(rows).allSatisfy(row -> {
+                assertThat(row.statusKey()).isEqualTo("plugin.visibility.status.namespaceOnly");
+                assertThat(row.noticeKey()).isEqualTo("plugin.visibility.notice.namespaceOnly");
+                assertThat(row.indexStatus()).isEqualTo(NamespacePluginQueryRepository.IndexStatus.notPublic);
+                assertThat(row.driftHit()).isEqualTo(row.slug().equals("drift"));
+                assertThat(row.canManageVisibility()).isFalse();
+            });
+            assertThat(query.load("team", "missing", member)).isEmpty();
+            assertThatThrownBy(() -> query.load("team", null, PluginVisibilityActor.of("outsider", Set.of(), false)))
+                    .isInstanceOfSatisfying(PluginApiException.class, error -> assertThat(error.statusCode()).isEqualTo(403));
+        }
+    }
+
+    private static PluginVersion plugin(Session session, String slug, PluginVisibility visibility,
+                                        LabelDefinition label) {
+        var plugin = new Plugin(1L, slug, "dsh-" + slug, "owner", visibility);
+        session.persist(plugin);
+        var version = new PluginVersion(plugin.getId(), "1.0.0", PluginSourceType.NPM,
+                PluginSubmissionSource.NPM, "owner");
+        session.persist(version);
+        plugin.markListed(version.getId());
+        session.persist(new PluginLabel(plugin.getId(), label.getId(), "owner"));
+        return version;
+    }
+
+    private static void report(Session session, PluginVersion version, int attempt, PluginScanVerdict verdict,
+                               String toolVersion) {
+        var report = new PluginScanReport(version.getId(), attempt, ScanReportStatus.SUCCESS, verdict, toolVersion, 1);
+        report.setPluginVersionId(version.getId());
+        session.persist(report);
+    }
+}

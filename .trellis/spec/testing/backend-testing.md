@@ -34,6 +34,6 @@
 过滤单个测试时同样考虑依赖模块及无匹配测试的处理，运行前核对当前 Maven 配置。
 
 来源： [Makefile](../../../Makefile)、[测试依赖](../../../server/dshhub-app/pom.xml)、
-[PostgreSQL 邀请并发用例](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/repository/NamespaceInvitationPostgresTest.java)、
-[迁移静态护栏](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/db/FlywayMigrationGuardrailTest.java)。
+[PostgreSQL 邀请并发用例](../../../server/dshhub-app/src/test/java/com/scb/dshhub/repository/NamespaceInvitationPostgresTest.java)、
+[迁移静态护栏](../../../server/dshhub-app/src/test/java/com/scb/dshhub/db/FlywayMigrationGuardrailTest.java)。
 前者可参考真实连接和并发接受邀请的组织方式；后者不替代数据库迁移运行。

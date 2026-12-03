@@ -12,9 +12,9 @@
 当前统一 handler 将乐观锁冲突映射为 409、对象存储访问故障映射为 503，并隐藏内部错误细节。
 这些是实现锚点，不代表所有失败都应转换成同一状态码。
 
-来源：[异常实现](../../../server/dshhub-app/src/main/java/com/iflytek/dshhub/exception/GlobalExceptionHandler.java)、
-[响应与脱敏断言](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/exception/GlobalExceptionHandlerTest.java)、
-[领域异常](../../../server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/shared/exception/LocalizedDomainException.java)。
+来源：[异常实现](../../../server/dshhub-app/src/main/java/com/scb/dshhub/exception/GlobalExceptionHandler.java)、
+[响应与脱敏断言](../../../server/dshhub-app/src/test/java/com/scb/dshhub/exception/GlobalExceptionHandlerTest.java)、
+[领域异常](../../../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/shared/exception/LocalizedDomainException.java)。
 
 ## 场景：新增失败分类或修改统一异常处理
 

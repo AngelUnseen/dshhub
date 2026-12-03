@@ -25,5 +25,5 @@
 
 状态竞争、事务回滚见 [事务与并发](./transactions-and-concurrency.md)。
 迁移发布顺序和回退限制读 [部署规范](../deployment/index.md)；测试方法读 [后端测试](../testing/backend-testing.md)。
-例证：[查询实现](../../../server/dshhub-app/src/main/java/com/iflytek/dshhub/repository/JpaMySkillQueryRepository.java)、
-[查询测试](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/repository/JpaMySkillQueryRepositoryTest.java)。
+例证：[查询实现](../../../server/dshhub-app/src/main/java/com/scb/dshhub/repository/JpaMySkillQueryRepository.java)、
+[查询测试](../../../server/dshhub-app/src/test/java/com/scb/dshhub/repository/JpaMySkillQueryRepositoryTest.java)。

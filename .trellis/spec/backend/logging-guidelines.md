@@ -11,10 +11,10 @@
 
 修改追踪验证无效 ID、正常响应和异常后的作用域释放；修改敏感字段日志用包含假凭证的测试输入断言其未输出。
 
-来源：[请求ID实现](../../../server/dshhub-app/src/main/java/com/iflytek/dshhub/filter/RequestIdFilter.java)、
-[请求ID测试](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/filter/RequestIdFilterTest.java)、
-[请求日志实现](../../../server/dshhub-app/src/main/java/com/iflytek/dshhub/filter/RequestLoggingFilter.java)、
-[请求日志测试](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/filter/RequestLoggingFilterTest.java)。
+来源：[请求ID实现](../../../server/dshhub-app/src/main/java/com/scb/dshhub/filter/RequestIdFilter.java)、
+[请求ID测试](../../../server/dshhub-app/src/test/java/com/scb/dshhub/filter/RequestIdFilterTest.java)、
+[请求日志实现](../../../server/dshhub-app/src/main/java/com/scb/dshhub/filter/RequestLoggingFilter.java)、
+[请求日志测试](../../../server/dshhub-app/src/test/java/com/scb/dshhub/filter/RequestLoggingFilterTest.java)。
 
 ## 场景：关键业务操作的审计随重构丢失
 
@@ -23,11 +23,11 @@
 新调用链必须保留所需语义。匿名下载等场景应遵循原契约，不能自行伪造用户身份。
 找不到原记录或业务文档与实现不一致时报告缺口，不能宣称已有覆盖，也不借规范整理擅自新增业务政策。
 
-具体参考：[PromotionPortalAppServiceTest](../../../server/dshhub-app/src/test/java/com/iflytek/dshhub/service/PromotionPortalAppServiceTest.java)
+具体参考：[PromotionPortalAppServiceTest](../../../server/dshhub-app/src/test/java/com/scb/dshhub/service/PromotionPortalAppServiceTest.java)
 的 `approvePromotion_recordsSelfReviewAuditDetailForSuperAdminSelfApproval`：除了调用成功，
 还验证 `PROMOTION_APPROVE`、`PROMOTION_REQUEST`、目标 ID、操作者与 `selfReview` 明细。
-[AuditLogService](../../../server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/audit/AuditLogService.java)
-及其 [测试](../../../server/dshhub-domain/src/test/java/com/iflytek/dshhub/domain/audit/AuditLogServiceTest.java)
+[AuditLogService](../../../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/audit/AuditLogService.java)
+及其 [测试](../../../server/dshhub-domain/src/test/java/com/scb/dshhub/domain/audit/AuditLogServiceTest.java)
 是公共记录入口，不要在各服务自行拼接另一套审计持久化方式。
 
 反例：重构后 HTTP 仍返回 200，因而删除旧审计调用；或用一条 `log.info("deleted")` 替代业务审计。

@@ -54,9 +54,9 @@
 
 关键代码位置：
 
-- [DirectAuthProvider.java](../server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/direct/DirectAuthProvider.java)
-- [PassiveSessionAuthenticator.java](../server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/bootstrap/PassiveSessionAuthenticator.java)
-- [PlatformSessionService.java](../server/dshhub-auth/src/main/java/com/iflytek/dshhub/auth/session/PlatformSessionService.java)
+- [DirectAuthProvider.java](../server/dshhub-auth/src/main/java/com/scb/dshhub/auth/direct/DirectAuthProvider.java)
+- [PassiveSessionAuthenticator.java](../server/dshhub-auth/src/main/java/com/scb/dshhub/auth/bootstrap/PassiveSessionAuthenticator.java)
+- [PlatformSessionService.java](../server/dshhub-auth/src/main/java/com/scb/dshhub/auth/session/PlatformSessionService.java)
 
 ### 3.2 后端公共协议
 

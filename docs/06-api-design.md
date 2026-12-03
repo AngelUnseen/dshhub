@@ -135,8 +135,8 @@ Public API 的可见性规则：
 - 例如公开地址 `https://skills.example.com/portal/` 和技能 `team/demo`，
   返回 `https://skills.example.com/portal/space/team/demo`。
 
-实现与边界测试：[SkillWebUrls](../server/dshhub-app/src/main/java/com/iflytek/dshhub/service/SkillWebUrls.java)、
-[SkillWebUrlsTest](../server/dshhub-app/src/test/java/com/iflytek/dshhub/service/SkillWebUrlsTest.java)。
+实现与边界测试：[SkillWebUrls](../server/dshhub-app/src/main/java/com/scb/dshhub/service/SkillWebUrls.java)、
+[SkillWebUrlsTest](../server/dshhub-app/src/test/java/com/scb/dshhub/service/SkillWebUrlsTest.java)。
 
 `GET /api/v1/skills/{namespace}/{slug}/versions/{version}` 的 `data` 字段除版本基础信息外，还必须包含：
 

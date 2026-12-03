@@ -158,7 +158,7 @@ skill_version.parsed_metadata_json
 建议新增位置：
 
 ```text
-server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/metadata/
+server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/metadata/
 ```
 
 候选对象：

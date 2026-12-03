@@ -256,7 +256,7 @@ MANAGEMENT_OTLP_TRACING_ENDPOINT=http://otel-collector:4318/v1/traces
   "request.id": "req-123",
   "trace.id": "4bf92f3577b34da6a3ce929d0e0e4736",
   "span.id": "00f067aa0ba902b7",
-  "log.logger": "com.iflytek.dshhub...",
+  "log.logger": "com.scb.dshhub...",
   "message": "..."
 }
 ```

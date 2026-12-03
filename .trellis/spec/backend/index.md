@@ -35,8 +35,8 @@ API、坐标、权限修改读 [API设计](../../../docs/06-api-design.md)、[�
 
 | 改动场景 | 修改前读取与核对 |
 |---|---|
-| 搜索条件、索引更新、搜索引擎替换 | [搜索设计](../../../docs/04-search-architecture.md)、[SearchQueryService](../../../server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchQueryService.java)、[SearchIndexService](../../../server/dshhub-search/src/main/java/com/iflytek/dshhub/search/SearchIndexService.java)；分别定位查询与索引端口，不将某个引擎的 SDK 泄漏到业务调用方 |
-| 对象存储提供方、上传下载行为 | [架构设计](../../../docs/01-system-architecture.md)、[ObjectStorageService](../../../server/dshhub-storage/src/main/java/com/iflytek/dshhub/storage/ObjectStorageService.java)、[错误处理](./error-handling.md)；先核对端口方法、现有实现和调用方，再判断是配置变化还是接口变化 |
+| 搜索条件、索引更新、搜索引擎替换 | [搜索设计](../../../docs/04-search-architecture.md)、[SearchQueryService](../../../server/dshhub-search/src/main/java/com/scb/dshhub/search/SearchQueryService.java)、[SearchIndexService](../../../server/dshhub-search/src/main/java/com/scb/dshhub/search/SearchIndexService.java)；分别定位查询与索引端口，不将某个引擎的 SDK 泄漏到业务调用方 |
+| 对象存储提供方、上传下载行为 | [架构设计](../../../docs/01-system-architecture.md)、[ObjectStorageService](../../../server/dshhub-storage/src/main/java/com/scb/dshhub/storage/ObjectStorageService.java)、[错误处理](./error-handling.md)；先核对端口方法、现有实现和调用方，再判断是配置变化还是接口变化 |
 | 发布、审核、下载等跨服务流程 | [业务流程](../../../docs/05-business-flows.md)、[事务与并发](./transactions-and-concurrency.md)、[日志与审计](./logging-guidelines.md)；列出实际调用链的数据库写入、外部副作用与失败返回 |
 
 上述是读取触发条件，不表示现有提供方已完成互换验证。涉及替换时按受影响行为验证，不凭“兼容协议”跳过验证。

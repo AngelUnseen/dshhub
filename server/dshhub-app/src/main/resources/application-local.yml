@@ -56,5 +56,5 @@ dshhub:
 
 logging:
   level:
-    com.iflytek.dshhub: INFO
+    com.scb.dshhub: INFO
     org.springframework.security: WARN

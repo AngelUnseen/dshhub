@@ -325,7 +325,7 @@ AUTH_SESSION_TIMEOUT=30m
 ### 上传白名单覆盖
 
 技能包上传校验默认使用
-[`SkillPackagePolicy.java`](./server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/SkillPackagePolicy.java)
+[`SkillPackagePolicy.java`](./server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/validation/SkillPackagePolicy.java)
 中的扩展名白名单。`SkillPublishProperties` 默认也会把这份列表作为
 `dshhub.publish.allowed-file-extensions` 的值。
 

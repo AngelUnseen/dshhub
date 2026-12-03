@@ -389,7 +389,7 @@ If the GHCR package remains private, run `docker login ghcr.io` before
 ### Upload Allowlist Override
 
 Skill package upload validation uses the default extension allowlist from
-[`SkillPackagePolicy.java`](./server/dshhub-domain/src/main/java/com/iflytek/dshhub/domain/skill/validation/SkillPackagePolicy.java).
+[`SkillPackagePolicy.java`](./server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/validation/SkillPackagePolicy.java).
 `SkillPublishProperties` uses that same list by default for
 `dshhub.publish.allowed-file-extensions`.
 

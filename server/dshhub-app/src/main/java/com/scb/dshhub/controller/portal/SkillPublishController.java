@@ -1,0 +1,136 @@
+package com.scb.dshhub.controller.portal;
+
+import com.scb.dshhub.service.SkillPackagePreviewService;
+import com.scb.dshhub.dto.SkillPackagePreviewResponse;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.controller.BaseApiController;
+import com.scb.dshhub.controller.support.SkillPackageArchiveExtractor;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.skill.SkillVisibility;
+import com.scb.dshhub.domain.skill.service.SkillPublishService;
+import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.dto.ApiResponse;
+import com.scb.dshhub.dto.ApiResponseFactory;
+import com.scb.dshhub.dto.PublishResponse;
+import com.scb.dshhub.metrics.DSHHubMetrics;
+import com.scb.dshhub.service.SkillPublishAppService;
+import com.scb.dshhub.service.AuditRequestContext;
+import jakarta.servlet.http.HttpServletRequest;
+import com.scb.dshhub.ratelimit.RateLimit;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.List;
+
+/**
+ * 技能包预览与发布控制器。
+ */
+@RestController
+@RequestMapping({"/api/v1/skills", "/api/web/skills"})
+public class SkillPublishController extends BaseApiController {
+
+    private final SkillPublishAppService skillPublishService;
+    private final SkillPackageArchiveExtractor skillPackageArchiveExtractor;
+    private final DSHHubMetrics dshHubMetrics;
+    private final SkillPackagePreviewService packagePreview;
+
+    /**
+     * 预览技能包。
+     */
+    @PostMapping(value = "/package-preview", consumes = "multipart/form-data")
+    @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
+    public ApiResponse<SkillPackagePreviewResponse> previewPackage(
+            @RequestParam("file") MultipartFile file,
+            @AuthenticationPrincipal PlatformPrincipal principal) throws IOException {
+        if (principal == null) {
+            throw new DomainForbiddenException("error.auth.required");
+        }
+        try {
+            return ok("response.success.read", packagePreview.preview(
+                    skillPackageArchiveExtractor.extractWithWarnings(file).entries()));
+        } catch (IllegalArgumentException exception) {
+            throw new DomainBadRequestException("error.skill.publish.package.invalid", exception.getMessage());
+        }
+    }
+
+    /**
+     * 创建技能包预览与发布控制器。
+     */
+    public SkillPublishController(SkillPublishAppService skillPublishService,
+                                  SkillPackageArchiveExtractor skillPackageArchiveExtractor,
+                                  ApiResponseFactory responseFactory,
+                                  DSHHubMetrics dshHubMetrics,
+                                  SkillPackagePreviewService packagePreview) {
+        super(responseFactory);
+        this.skillPublishService = skillPublishService;
+        this.skillPackageArchiveExtractor = skillPackageArchiveExtractor;
+        this.dshHubMetrics = dshHubMetrics;
+        this.packagePreview = packagePreview;
+    }
+
+    /**
+     * 发布技能包。
+     */
+    @PostMapping("/{namespace}/publish")
+    @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
+    public ApiResponse<PublishResponse> publish(
+            @PathVariable String namespace,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("visibility") String visibility,
+            @RequestParam(value = "confirmWarnings", defaultValue = "false") boolean confirmWarnings,
+            @RequestParam(value = "avatarAction", defaultValue = "KEEP") SkillPublishAppService.AvatarAction avatarAction,
+            @RequestParam(value = "avatarUploadId", required = false) String avatarUploadId,
+            @RequestParam(value = "expectedSlug", required = false) String expectedSlug,
+            @RequestParam(value = "displayName", required = false) String displayName,
+            @RequestParam(value = "shortDescription", required = false) String shortDescription,
+            @RequestParam(value = "overview", required = false) String overview,
+            @RequestParam(value = "resetPresentation", defaultValue = "false") boolean resetPresentation,
+            @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest request) throws IOException {
+
+        SkillVisibility skillVisibility = SkillVisibility.valueOf(visibility.toUpperCase());
+
+        List<PackageEntry> entries;
+        List<String> extractionWarnings;
+        try {
+            SkillPackageArchiveExtractor.ExtractionResult extractionResult =
+                    skillPackageArchiveExtractor.extractWithWarnings(file);
+            entries = extractionResult.entries();
+            extractionWarnings = extractionResult.warnings();
+        } catch (IllegalArgumentException e) {
+            throw new DomainBadRequestException("error.skill.publish.package.invalid", e.getMessage());
+        }
+
+        if (!confirmWarnings && !extractionWarnings.isEmpty()) {
+            throw new DomainBadRequestException(
+                    "error.skill.publish.precheck.confirmRequired",
+                    String.join("\n", extractionWarnings));
+        }
+
+        SkillPublishService.PublishResult publishResult = skillPublishService.publish(
+                namespace,
+                entries,
+                principal.userId(),
+                skillVisibility,
+                principal.platformRoles(),
+                confirmWarnings, avatarAction, avatarUploadId, expectedSlug, displayName,
+                shortDescription, overview, resetPresentation, AuditRequestContext.from(request),
+                principal.tokenCapabilities()
+        );
+
+        PublishResponse response = new PublishResponse(
+                publishResult.skillId(),
+                namespace,
+                publishResult.slug(),
+                publishResult.version().getVersion(),
+                publishResult.version().getStatus().name(),
+                publishResult.version().getFileCount(),
+                publishResult.version().getTotalSize()
+        );
+        dshHubMetrics.incrementSkillPublish(namespace, publishResult.version().getStatus().name());
+
+        return ok("response.success.published", response);
+    }
+}

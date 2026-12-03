@@ -1,0 +1,560 @@
+package com.scb.dshhub.service.plugin;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.cache.PluginStagedFileIndexCache;
+import com.scb.dshhub.config.PluginStagedFileProperties;
+import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.plugin.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.plugin.PluginArchiveReaderPort;
+import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
+import com.scb.dshhub.domain.plugin.PluginSubmission;
+import com.scb.dshhub.domain.plugin.PluginSubmissionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.StagedEntryBytes;
+import com.scb.dshhub.domain.plugin.StagedFileEntry;
+import com.scb.dshhub.domain.plugin.StagedFileListing;
+import com.scb.dshhub.observability.RequestIdAccessor;
+import com.scb.dshhub.service.AuditRequestContext;
+import com.scb.dshhub.storage.ObjectStorageService;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * 审核页包内文件浏览的应用服务（design §7.6，tasks.md T12）。
+ *
+ * <p>本服务是三条只读端点（清单 / 单文件内容 / 单文件下载）的唯一编排点，硬规则全部在这里落地：
+ * <ol>
+ *   <li><b>数据源只有一处</b>：{@code plugin_submission.staged_tarball_key} 指向的暂存 tarball。
+ *       本类<b>不持有也不引用</b> {@code NpmRegistryPort}——从类型上消灭"410 后回退私服/上游"的可能
+ *       （S11）；</li>
+ *   <li><b>一致性</b>：每次读取都整包流式重算 sha512 与记录值比对，不一致 409 且不返回任何字节
+ *       （§7.6.4）；</li>
+ *   <li><b>三层路径防护的第二层</b>：请求 path 先过语法校验（400），再对清单白名单逐字节命中
+ *       （大小写敏感，未命中 404），最终由 {@code PluginArchiveReaderPort#readEntry} 在 tar 里复核
+ *       （第三层）；</li>
+ *   <li><b>审计 fail-closed</b>：三类动作各写一条审计，写失败即 503 不返回内容（§7.6.5）；</li>
+ *   <li><b>超限拒绝整次浏览</b>：预算/上限超限一律 413/422，不截断不返回部分内容（§7.6.2）。</li>
+ * </ol>
+ */
+public class PluginStagedFileService {
+
+    private static final Logger log = LoggerFactory.getLogger(PluginStagedFileService.class);
+
+    private static final String METRIC_NAME = "dshhub.plugin.staged_file";
+    private static final String TARGET_TYPE = "PLUGIN_SUBMISSION";
+    private static final int SHA512_PREFIX_LENGTH = 16;
+    private static final int MAX_PATH_LENGTH = 1024;
+
+    private final PluginSubmissionRepository submissions;
+    private final PluginVersionRepository versions;
+    private final ObjectStorageService storage;
+    private final PluginArchiveReaderPort archive;
+    private final PluginStagedFileIndexCache cache;
+    private final PluginStagedFileProperties properties;
+    private final ArchiveLimits limits;
+    private final AuditLogService audit;
+    private final ObjectMapper mapper;
+    private final RequestIdAccessor requestIds;
+    private final MeterRegistry meters;
+    private final Clock clock;
+    private final ExecutorService readExecutor;
+
+    public PluginStagedFileService(PluginSubmissionRepository submissions,
+                                   PluginVersionRepository versions,
+                                   ObjectStorageService storage,
+                                   PluginArchiveReaderPort archive,
+                                   PluginStagedFileIndexCache cache,
+                                   PluginStagedFileProperties properties,
+                                   ArchiveLimits limits,
+                                   AuditLogService audit,
+                                   ObjectMapper mapper,
+                                   RequestIdAccessor requestIds,
+                                   MeterRegistry meters,
+                                   Clock clock) {
+        this.submissions = submissions;
+        this.versions = versions;
+        this.storage = storage;
+        this.archive = archive;
+        this.cache = cache;
+        this.properties = properties;
+        this.limits = limits;
+        this.audit = audit;
+        this.mapper = mapper;
+        this.requestIds = requestIds;
+        this.meters = meters;
+        this.clock = clock;
+        this.readExecutor = Executors.newVirtualThreadPerTaskExecutor();
+    }
+
+    /** 释放读取执行器（应用关闭或测试结束时调用）。 */
+    public void shutdown() {
+        readExecutor.shutdownNow();
+    }
+
+    /**
+     * 可信的操作者：用户 id、其命名空间角色表、以及传输层审计字段。
+     *
+     * @param userId         登录用户 id；未登录为 {@code null}（{@code String} 全链路身份）
+     * @param namespaceRoles 该用户在各命名空间的 {@link NamespaceRole}
+     * @param transport      HTTP 请求的 clientIp / userAgent（审计字段，可为 {@code null}）
+     */
+    public record Actor(String userId, Map<Long, NamespaceRole> namespaceRoles,
+                        AuditRequestContext transport) {
+        public Actor {
+            namespaceRoles = namespaceRoles == null ? Map.of() : Map.copyOf(namespaceRoles);
+        }
+    }
+
+    /**
+     * 单文件读取结果。文本时 {@code bytes} 是逐字节原始内容；二进制时 {@code bytes} 为
+     * {@code null}（不返回任何字节，由前端引导走下载端点）。
+     */
+    public record StagedFilePayload(StagedFileEntry entry, byte[] bytes, boolean binary,
+                                    String detectedType) {
+    }
+
+    private enum Operation {
+        LIST("PLUGIN_SUBMISSION_FILES_VIEWED"),
+        TEXT("PLUGIN_SUBMISSION_FILE_VIEWED"),
+        DOWNLOAD("PLUGIN_SUBMISSION_FILE_DOWNLOADED");
+
+        private final String action;
+
+        Operation(String action) {
+            this.action = action;
+        }
+    }
+
+    /**
+     * 一次返回完整扁平清单；不接受 {@code dir}/{@code path} 参数（design §7.2）。
+     */
+    public StagedFileListing list(Long submissionId, Actor actor) {
+        long startedAt = clock.millis();
+        requireEnabled();
+        PluginSubmission submission = resolveReadableSubmission(submissionId, actor, Operation.LIST);
+        try (VerifiedTarball tarball = materialize(submission, Operation.LIST)) {
+            StagedFileListing listing = loadListing(submission, tarball.sha512(), tarball.path());
+            meter("ok");
+            audit(Operation.LIST, actor, submissionId, detail(submissionId, startedAt)
+                    .putAll(Map.of("result", "ok", "entryCount", listing.entryCount(),
+                            "sha512", shaPrefix(tarball.sha512()))));
+            return listing;
+        }
+    }
+
+    /**
+     * 单文件文本内容；二进制条目返回元信息（不返回字节），文本超预览上限 413（不截断）。
+     */
+    public StagedFilePayload readText(Long submissionId, String path, Actor actor) {
+        long startedAt = clock.millis();
+        requireEnabled();
+        PluginSubmission submission = resolveReadableSubmission(submissionId, actor, Operation.TEXT);
+        requireValidPath(path);
+        try (VerifiedTarball tarball = materialize(submission, Operation.TEXT)) {
+            StagedFileListing listing = loadListing(submission, tarball.sha512(), tarball.path());
+            StagedFileEntry entry = findEntry(listing, path);
+            if (entry.binary()) {
+                meter("binary");
+                audit(Operation.TEXT, actor, submissionId, fileDetail(submissionId, startedAt, entry)
+                        .putAll(Map.of("result", "binary")));
+                return new StagedFilePayload(entry, null, true, "application/octet-stream");
+            }
+            if (entry.size() > limits.maxTextBytes()) {
+                meter("limit");
+                audit(Operation.TEXT, actor, submissionId, fileDetail(submissionId, startedAt, entry)
+                        .putAll(Map.of("result", "limit")));
+                // 文本内联预览超限 → 413 引导下载，绝不返回前 N 字节（§7.6.2：不截断）。
+                throw new PluginApiException("PLUGIN_FILE_TOO_LARGE", "plugin.error.stagedFileTooLarge",
+                        Map.of("path", path,
+                                "actualBytes", entry.size(),
+                                "limitBytes", limits.maxTextBytes(),
+                                PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+            }
+            StagedEntryBytes content = withTimeout(properties.readTimeout(),
+                    () -> archive.readEntry(tarball.path(), entry, limits), "readTimeout");
+            meter("text");
+            audit(Operation.TEXT, actor, submissionId, fileDetail(submissionId, startedAt, entry)
+                    .putAll(Map.of("result", "text")));
+            return new StagedFilePayload(entry, content.bytes(), false, content.contentType());
+        }
+    }
+
+    /**
+     * 单文件字节下载；响应头三件套由控制器统一添加。
+     */
+    public StagedFilePayload openDownload(Long submissionId, String path, Actor actor) {
+        long startedAt = clock.millis();
+        requireEnabled();
+        PluginSubmission submission = resolveReadableSubmission(submissionId, actor, Operation.DOWNLOAD);
+        requireValidPath(path);
+        try (VerifiedTarball tarball = materialize(submission, Operation.DOWNLOAD)) {
+            StagedFileListing listing = loadListing(submission, tarball.sha512(), tarball.path());
+            StagedFileEntry entry = findEntry(listing, path);
+            if (entry.size() > limits.maxEntryBytes()) {
+                meter("limit");
+                audit(Operation.DOWNLOAD, actor, submissionId, fileDetail(submissionId, startedAt, entry)
+                        .putAll(Map.of("result", "limit")));
+                throw new PluginApiException("PLUGIN_FILE_TOO_LARGE", "plugin.error.stagedFileTooLarge",
+                        Map.of("path", path,
+                                "actualBytes", entry.size(),
+                                "limitBytes", limits.maxEntryBytes(),
+                                PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+            }
+            StagedEntryBytes content = withTimeout(properties.readTimeout(),
+                    () -> archive.readEntry(tarball.path(), entry, limits), "readTimeout");
+            meter("ok");
+            audit(Operation.DOWNLOAD, actor, submissionId, fileDetail(submissionId, startedAt, entry)
+                    .putAll(Map.of("result", "ok")));
+            return new StagedFilePayload(entry, content.bytes(), true, "application/octet-stream");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 访问控制与可用性（§7.6.6 + §7.6.4），全部在读归档之前完成
+    // ------------------------------------------------------------------
+
+    private void requireEnabled() {
+        if (!properties.browseEnabled()) {
+            throw new PluginApiException("PLUGIN_FILE_BROWSE_DISABLED", "plugin.error.fileBrowseDisabled");
+        }
+    }
+
+    private PluginSubmission resolveReadableSubmission(Long submissionId, Actor actor, Operation operation) {
+        PluginSubmission submission = submissions.findById(submissionId)
+                .orElseThrow(() -> {
+                    auditQuietly(operation, actor, submissionId,
+                            detail(submissionId, clock.millis()).putAll(Map.of("result", "notfound")));
+                    meter("notfound");
+                    return new PluginApiException("PLUGIN_FILE_SUBMISSION_NOT_FOUND",
+                            "plugin.error.stagedSubmissionNotFound");
+                });
+        requireAuthorized(submission, actor, operation);
+        String stagedKey = submission.getStagedTarballKey();
+        if (stagedKey == null || stagedKey.isBlank()) {
+            auditQuietly(operation, actor, submissionId,
+                    detail(submissionId, clock.millis()).putAll(Map.of("result", "purged")));
+            meter("purged");
+            throw new PluginApiException("PLUGIN_FILE_PACKAGE_PURGED", "plugin.error.stagedPackagePurged");
+        }
+        if (!storage.exists(stagedKey)) {
+            auditQuietly(operation, actor, submissionId,
+                    detail(submissionId, clock.millis()).putAll(Map.of("result", "purged")));
+            meter("purged");
+            throw new PluginApiException("PLUGIN_FILE_PACKAGE_PURGED", "plugin.error.stagedPackagePurged");
+        }
+        return submission;
+    }
+
+    /**
+     * §7.6.6：唯一判定依据是 PRD §9 矩阵——该空间空间管理员（OWNER/ADMIN 同列）+ 提交者本人；
+     * 平台管理员不在其列，普通成员/非成员一律 403。
+     */
+    private void requireAuthorized(PluginSubmission submission, Actor actor, Operation operation) {
+        if (actor == null || actor.userId() == null || actor.userId().isBlank()) {
+            auditQuietly(operation, actor, submission.getId(),
+                    detail(submission.getId(), clock.millis()).putAll(Map.of("result", "denied")));
+            meter("denied");
+            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated");
+        }
+        NamespaceRole role = actor.namespaceRoles().get(submission.getNamespaceId());
+        boolean namespaceAdmin = role == NamespaceRole.ADMIN || role == NamespaceRole.OWNER;
+        boolean submitter = actor.userId().equals(submission.getSubmittedBy());
+        if (!namespaceAdmin && !submitter) {
+            auditQuietly(operation, actor, submission.getId(),
+                    detail(submission.getId(), clock.millis()).putAll(Map.of("result", "denied")));
+            meter("denied");
+            throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
+        }
+    }
+
+    /**
+     * 三层路径防护的第二层：请求语法校验（400）。白名单逐字节命中在 {@link #findEntry}。
+     */
+    private static void requireValidPath(String path) {
+        if (path == null || path.isBlank() || path.length() > MAX_PATH_LENGTH) {
+            throw pathInvalid();
+        }
+        // 解码后仍含 % 的值直接 400——"再解一次看看"是绕过者的入口（§7.6.1）。
+        if (path.indexOf('%') >= 0
+                || path.indexOf('\\') >= 0
+                || path.indexOf('\0') >= 0
+                || path.indexOf(':') >= 0
+                || path.startsWith("/")) {
+            throw pathInvalid();
+        }
+        for (String segment : path.split("/", -1)) {
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
+                throw pathInvalid();
+            }
+        }
+    }
+
+    private static PluginApiException pathInvalid() {
+        return new PluginApiException("PLUGIN_FILE_PATH_INVALID", "plugin.error.stagedFilePathInvalid");
+    }
+
+    // ------------------------------------------------------------------
+    // 一致性校验与暂存包物化（§7.6.4）
+    // ------------------------------------------------------------------
+
+    private StagedFileListing loadListing(PluginSubmission submission, String sha512, Path tarball) {
+        StagedFileListing cached = cache.get(submission.getId(), sha512,
+                () -> withTimeout(properties.indexTimeout(),
+                        () -> archive.readIndex(tarball, limits), "indexTimeout"));
+        return new StagedFileListing(submission.getId(), sha512, cached.indexedAt(),
+                cached.entryCount(), cached.totalBytes(),
+                cached.limits() == null ? limits : cached.limits(), cached.entries());
+    }
+
+    private StagedFileEntry findEntry(StagedFileListing listing, String path) {
+        return listing.entries().stream()
+                .filter(entry -> entry.path().equals(path))
+                .findFirst()
+                .orElseThrow(() -> new PluginApiException("PLUGIN_FILE_NOT_FOUND",
+                        "plugin.error.stagedFileNotFound"));
+    }
+
+    /**
+     * 从对象存储整包取回暂存 tarball，落临时文件并流式重算 sha512。
+     * 与记录值不一致 → 409、不返回任何字节、P1 告警（S9）。
+     */
+    private VerifiedTarball materialize(PluginSubmission submission, Operation operation) {
+        String stagedKey = submission.getStagedTarballKey();
+        Path workDir;
+        Path target;
+        try {
+            workDir = Files.createTempDirectory("dshhub-plugin-browse-");
+            target = workDir.resolve("package.tgz");
+        } catch (IOException failure) {
+            throw new IllegalStateException("failed to prepare the staged file browsing workspace", failure);
+        }
+        String actualSha;
+        try (InputStream stream = storage.getObject(stagedKey);
+             DigestInputStream digesting = new DigestInputStream(stream, sha512Digest())) {
+            Files.copy(digesting, target, StandardCopyOption.REPLACE_EXISTING);
+            actualSha = HexFormat.of().formatHex(digesting.getMessageDigest().digest());
+        } catch (IOException failure) {
+            deleteQuietly(workDir);
+            throw new IllegalStateException("failed to fetch the staged package", failure);
+        }
+        String expectedSha = recordedSha512(submission);
+        if (expectedSha == null || expectedSha.isBlank() || !expectedSha.equalsIgnoreCase(actualSha)) {
+            deleteQuietly(workDir);
+            meter("mismatch");
+            log.warn("Staged package tampering detected [submissionId={}, expectedSha512Prefix={}, "
+                            + "actualSha512Prefix={}, result=mismatch]",
+                    submission.getId(), shaPrefix(expectedSha), shaPrefix(actualSha));
+            auditQuietly(operation, null, submission.getId(),
+                    detail(submission.getId(), clock.millis()).putAll(Map.of("result", "mismatch")));
+            throw new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
+                    "plugin.error.stagedPackageMismatch",
+                    Map.of("submissionId", submission.getId(),
+                            "expectedSha512Prefix", shaPrefix(expectedSha),
+                            "actualSha512Prefix", shaPrefix(actualSha),
+                            PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.CONTACT_ADMIN.code()));
+        }
+        return new VerifiedTarball(workDir, target, actualSha);
+    }
+
+    /** 记录在案的期望 sha512：提交行优先，缺失时回落到版本行（§7.6.4 的 LISTED 回落）。 */
+    private String recordedSha512(PluginSubmission submission) {
+        if (submission.getTarballSha512() != null && !submission.getTarballSha512().isBlank()) {
+            return submission.getTarballSha512();
+        }
+        if (submission.getPluginVersionId() == null) {
+            return null;
+        }
+        return versions.findById(submission.getPluginVersionId())
+                .map(PluginVersion::getSha512)
+                .orElse(null);
+    }
+
+    /** AutoCloseable 的已验证暂存包：关闭即删除临时目录，无论成功失败。 */
+    private static final class VerifiedTarball implements AutoCloseable {
+
+        private final Path workDir;
+        private final Path tarball;
+        private final String sha512;
+
+        private VerifiedTarball(Path workDir, Path tarball, String sha512) {
+            this.workDir = workDir;
+            this.tarball = tarball;
+            this.sha512 = sha512;
+        }
+
+        private String sha512() {
+            return sha512;
+        }
+
+        private Path path() {
+            return tarball;
+        }
+
+        @Override
+        public void close() {
+            deleteQuietly(workDir);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 预算控制（§7.6.2：清单 5s / 单文件 10s）
+    // ------------------------------------------------------------------
+
+    private <T> T withTimeout(Duration budget, Supplier<T> task, String limitName) {
+        CompletableFuture<T> future = CompletableFuture.supplyAsync(task::get, readExecutor);
+        try {
+            return future.get(budget.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException failure) {
+            future.cancel(true);
+            meter("limit");
+            throw new PluginApiException("PLUGIN_ARCHIVE_LIMIT_EXCEEDED",
+                    "plugin.error.stagedArchiveLimitExceeded",
+                    Map.of("limit", limitName, "limitValue", budget.toMillis()));
+        } catch (ExecutionException failure) {
+            Throwable cause = failure.getCause() == null ? failure : failure.getCause();
+            if (cause instanceof PluginApiException pluginFailure) {
+                throw pluginFailure;
+            }
+            if (cause instanceof RuntimeException runtimeFailure) {
+                throw runtimeFailure;
+            }
+            throw new IllegalStateException("staged file reading failed", cause);
+        } catch (InterruptedException failure) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("staged file reading interrupted", failure);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 审计（§7.6.5：fail-closed，不记录内容）与度量
+    // ------------------------------------------------------------------
+
+    private DetailBuilder detail(Long submissionId, long startedAt) {
+        return new DetailBuilder(submissionId, startedAt);
+    }
+
+    private final class DetailBuilder {
+        private final Map<String, Object> fields = new LinkedHashMap<>();
+
+        private DetailBuilder(Long submissionId, long startedAt) {
+            fields.put("submissionId", submissionId);
+            fields.put("durationMs", clock.millis() - startedAt);
+        }
+
+        private DetailBuilder putAll(Map<String, Object> extra) {
+            fields.putAll(extra);
+            return this;
+        }
+    }
+
+    private DetailBuilder fileDetail(Long submissionId, long startedAt, StagedFileEntry entry) {
+        DetailBuilder builder = detail(submissionId, startedAt);
+        builder.fields.put("path", entry.path());
+        builder.fields.put("size", entry.size());
+        builder.fields.put("binary", entry.binary());
+        return builder;
+    }
+
+    private void audit(Operation operation, Actor actor, Long submissionId, DetailBuilder detail) {
+        try {
+            audit.record(userIdOf(actor), operation.action, TARGET_TYPE, submissionId,
+                    requestIds.current(), transportField(actor, AuditRequestContext::clientIp),
+                    transportField(actor, AuditRequestContext::userAgent),
+                    mapper.writeValueAsString(detail.fields));
+        } catch (Exception failure) {
+            // 审计写失败即不返回内容（§7.6.5 硬规则 3，fail closed）。
+            log.warn("Staged file audit could not be written, failing closed [submissionId={}, action={}]",
+                    submissionId, operation.action, failure);
+            throw new PluginApiException("PLUGIN_FILE_BROWSE_DISABLED", "plugin.error.fileBrowseDisabled");
+        }
+    }
+
+    /** 拒绝路径不返回内容，审计失败只告警不改变响应（fail-closed 只约束内容返回）。 */
+    private void auditQuietly(Operation operation, Actor actor, Long submissionId, DetailBuilder detail) {
+        try {
+            audit.record(userIdOf(actor), operation.action, TARGET_TYPE, submissionId,
+                    requestIds.current(), transportField(actor, AuditRequestContext::clientIp),
+                    transportField(actor, AuditRequestContext::userAgent),
+                    mapper.writeValueAsString(detail.fields));
+        } catch (Exception failure) {
+            log.warn("Staged file denial audit could not be written [submissionId={}, action={}]",
+                    submissionId, operation.action, failure);
+        }
+    }
+
+    private static String userIdOf(Actor actor) {
+        return actor == null || actor.userId() == null || actor.userId().isBlank()
+                ? "anonymous" : actor.userId();
+    }
+
+    private static String transportField(Actor actor, Function<AuditRequestContext, String> field) {
+        return actor == null || actor.transport() == null ? null : field.apply(actor.transport());
+    }
+
+    private void meter(String result) {
+        meters.counter(METRIC_NAME, "result", result).increment();
+    }
+
+    private static String shaPrefix(String sha512) {
+        if (sha512 == null || sha512.isBlank()) {
+            return "";
+        }
+        return sha512.substring(0, Math.min(sha512.length(), SHA512_PREFIX_LENGTH))
+                .toLowerCase(Locale.ROOT);
+    }
+
+    private static MessageDigest sha512Digest() {
+        try {
+            return MessageDigest.getInstance("SHA-512");
+        } catch (NoSuchAlgorithmException failure) {
+            throw new IllegalStateException("SHA-512 is required for plugin artifacts", failure);
+        }
+    }
+
+    private static void deleteQuietly(Path directory) {
+        if (directory == null) {
+            return;
+        }
+        try {
+            if (Files.exists(directory)) {
+                try (var paths = Files.walk(directory)) {
+                    paths.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+                        try {
+                            Files.deleteIfExists(path);
+                        } catch (IOException failure) {
+                            log.debug("Failed to delete {}: {}", path, failure.getMessage());
+                        }
+                    });
+                }
+            }
+        } catch (IOException failure) {
+            log.warn("Failed to clean the staged file browsing workspace: {}", failure.getMessage());
+        }
+    }
+}
