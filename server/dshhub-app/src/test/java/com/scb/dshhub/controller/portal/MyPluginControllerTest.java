@@ -29,11 +29,11 @@ import org.springframework.context.support.StaticMessageSource;
  * 这里钉住"默认值"与"匿名不炸"两条——默认值写错会让侧栏第一页只显示 10 条，
  * 而匿名分支写错会 500（该端点本该被安全链挡在 401）。
  */
-class PluginDashboardControllerTest {
+class MyPluginControllerTest {
 
     private final PluginPageQueryRepository pageQueryRepository = mock(PluginPageQueryRepository.class);
-    private final PluginDashboardController controller =
-            new PluginDashboardController(pageQueryRepository, responseFactory());
+    private final MyPluginController controller =
+            new MyPluginController(pageQueryRepository, responseFactory());
 
     private final PlatformPrincipal principal = new PlatformPrincipal("user-1", "user-1",
             "user-1@example.com", null, "github", Set.of("USER"));

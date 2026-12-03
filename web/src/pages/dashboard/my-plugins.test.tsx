@@ -82,6 +82,9 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     renderPage()
     await screen.findByText(/plugin\.review\.awaitingPublish · 1\.0\.0/, { selector: 'span' })
     expect(screen.getByRole('button', { name: 'plugin.review.publishRetry' })).toBeTruthy()
+    expect(fetchJsonMock).toHaveBeenCalledWith(
+      '/api/web/me/plugins?page=0&size=24', expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    )
     // 排队中（无失败原因）不渲染原因行。
     expect(screen.queryByText('plugin.review.awaitingPublishReason')).toBeNull()
   })

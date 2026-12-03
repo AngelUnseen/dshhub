@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { fetchJson } from '@/api/client'
+import { fetchJson, WEB_API_PREFIX } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
@@ -28,7 +28,7 @@ export function MyPluginsPage() {
     queryKey: ['plugins', 'owned', user?.userId],
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => fetchJson<{ items?: PluginDashboardItemWithPublish[]; total?: number }>(
-      `/api/v1/dashboard/plugins?page=${pageParam}&size=24`, { signal },
+      `${WEB_API_PREFIX}/me/plugins?page=${pageParam}&size=24`, { signal },
     ),
     getNextPageParam: (last, pages) => pages.length * 24 < (last.total ?? 0) ? pages.length : undefined,
   })

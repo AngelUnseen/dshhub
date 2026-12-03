@@ -6571,7 +6571,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/dashboard/plugins": {
+    "/api/v1/me/plugins": {
         parameters: {
             query?: never;
             header?: never;
@@ -6587,7 +6587,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/dashboard/namespaces/{slug}/plugins": {
+    "/api/web/me/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myPlugins_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/namespaces/{slug}/plugins": {
         parameters: {
             query?: never;
             header?: never;
@@ -6595,6 +6611,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listNamespacePlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/me/namespaces/{slug}/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listNamespacePlugins_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -23143,7 +23175,55 @@ export interface operations {
             };
         };
     };
+    myPlugins_1: {
+        parameters: {
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDashboardPage"];
+                };
+            };
+        };
+    };
     listNamespacePlugins: {
+        parameters: {
+            query?: {
+                label?: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListNamespacePluginRow"];
+                };
+            };
+        };
+    };
+    listNamespacePlugins_1: {
         parameters: {
             query?: {
                 label?: string;

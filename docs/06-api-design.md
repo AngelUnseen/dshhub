@@ -242,6 +242,8 @@ Public API 的可见性规则：
 
 ## 7.3 Authenticated API（需登录）
 
+个人工作台页面使用 `/api/web/me`。`/api/v1/me` 提供对应的版本化接口，各端点沿用各自的认证要求。插件列表和命名空间插件列表均要求登录会话。
+
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | PUT | `/api/v1/skills/{skillId}/star` | 收藏 |
@@ -252,8 +254,11 @@ Public API 的可见性规则：
 | GET | `/api/v1/skills/{skillId}/reviews/me` | 当前用户的评分与文字评价 |
 | PUT | `/api/v1/skills/{skillId}/reviews/me` | 新增或更新当前用户评价（`score` 1-5，`reviewText` 最长 2000） |
 | DELETE | `/api/v1/skills/{skillId}/reviews/me` | 删除文字评价并保留星级评分 |
-| GET | `/api/v1/me/stars` | 我的收藏列表 |
-| GET | `/api/v1/me/skills` | 我发布的技能列表 |
+| GET | `/api/v1/me/stars`、`/api/web/me/stars` | 我的收藏列表 |
+| GET | `/api/v1/me/skills`、`/api/web/me/skills` | 我发布的技能列表 |
+| GET | `/api/v1/me/subscriptions`、`/api/web/me/subscriptions` | 我的订阅列表 |
+| GET | `/api/v1/me/plugins`、`/api/web/me/plugins` | 我提交的插件列表 |
+| GET | `/api/v1/me/namespaces/{slug}/plugins`、`/api/web/me/namespaces/{slug}/plugins` | 我在指定命名空间内可查看的插件列表 |
 
 收藏与评分同样支持 `/api/web` 路由。上述 `GET` / `PUT star`、`GET` / `PUT rating`
 在读取状态或写入前，按技能详情的对象可见性策略检查当前用户、空间角色和平台角色。

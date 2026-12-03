@@ -1,7 +1,7 @@
 package com.scb.dshhub.dto;
 
 /**
- * 「我的插件」列表的一行（{@code design §7.3} {@code GET /api/v1/dashboard/plugins} 的 {@code items[]}）。
+ * 「我的插件」列表的一行（{@code design §7.3} {@code GET /api/v1/me/plugins} 的 {@code items[]}）。
  *
  * <p>与市场卡片的差别只在"谁在看"：作者视角要能看见<b>未上架</b>的插件（{@code DRAFT} /
  * {@code PENDING} / {@code HIDDEN} / {@code BLOCKED}），所以这里的 {@code status} 是插件生命周期状态，

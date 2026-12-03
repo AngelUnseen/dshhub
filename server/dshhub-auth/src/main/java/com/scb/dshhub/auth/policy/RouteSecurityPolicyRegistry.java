@@ -53,15 +53,16 @@ public class RouteSecurityPolicyRegistry {
             // /api/v1/plugins/*/* 兜成匿名。注册表首个命中生效，所以"声明在通配之前"就是全部防线。
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/scan-reports/**"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/reports/**"),
-            // 「我的插件」：需登录，且只回当前用户自己的记录（按 plugin.created_by 过滤）。
-            // 显式声明而不是吃默认兜底，是为了让"这条端点需要登录"成为可读的契约，
-            // 并在 token 侧登记为 session-only（插件面 v1 不对 API token 开放）。
-            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/dashboard/plugins"),
+            // 个人插件列表按 plugin.created_by 按当前用户过滤，空间列表沿用空间权限校验。
+            // 两个前缀的这两类列表均使用登录会话。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/me/plugins"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/me/plugins"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/me/namespaces/*/plugins"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/me/namespaces/*/plugins"),
             // 市场运行时信息与插件详情/版本列表（design §7.1 `security: []`）。
             // 单段的市场列表单独一条：`/api/v1/plugins/*/*` 是两段通配，匹配不到 `/api/v1/plugins`
             // （Ant 里 `*` 至少要吃一段），漏了这一条，市场页就会落到 "未声明 ⇒ authenticated" 的兜底上，
             // 表现是"没登录看不到市场"——而它是匿名页。
-            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/dashboard/namespaces/*/plugins"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.PATCH, "/api/v1/plugins/*/*/visibility"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/v1/plugins/*/*/labels/*"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/v1/plugins/*/*/labels/*"),
@@ -406,7 +407,8 @@ public class RouteSecurityPolicyRegistry {
             "ANY /api/v1/plugins/submissions/**",
             // 逐条列出（与授权表里的插件条目一一对应）：门禁测试用 routeKey 精确匹配，
             // 只有 "GET <pattern>" 这种精确键才能被它识别为"已登记"。
-            "GET /api/v1/dashboard/namespaces/*/plugins",
+            "GET /api/v1/me/namespaces/*/plugins",
+            "GET /api/web/me/namespaces/*/plugins",
             "PATCH /api/v1/plugins/*/*/visibility",
             "PUT /api/v1/plugins/*/*/labels/*",
             "DELETE /api/v1/plugins/*/*/labels/*",
@@ -416,7 +418,8 @@ public class RouteSecurityPolicyRegistry {
             "GET /api/v1/plugins/*/*",
             "GET /api/v1/plugins/*/*/versions",
             "GET /api/v1/plugins/*/*/versions/*/security-scan",
-            "GET /api/v1/dashboard/plugins",
+            "GET /api/v1/me/plugins",
+            "GET /api/web/me/plugins",
             "GET /api/v1/plugins/submit-capabilities",
             "POST /api/v1/plugins/git/preflight",
             "GET /api/v1/plugins/scan-reports/**",

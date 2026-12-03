@@ -8,7 +8,10 @@ import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.SkillLifecycleVersionResponse;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.service.MySkillAppService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,10 +22,13 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -33,10 +39,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Import(TestRedisConfig.class)
-class MeControllerTest {
+class MySkillStarSubscriptionRoutesTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper mapper;
 
     @MockBean
     private NamespaceMemberRepository namespaceMemberRepository;
@@ -48,7 +57,27 @@ class MeControllerTest {
     private MySkillAppService mySkillAppService;
 
     @Test
-    void listMySkills_returns_paginated_items() throws Exception {
+    void openApiDocumentsPersonalRoutesUnderBothPrefixes() throws Exception {
+        byte[] document = mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        var paths = mapper.readTree(document).path("paths");
+        for (String prefix : List.of("/api/v1/me", "/api/web/me")) {
+            for (String suffix : List.of("/skills", "/stars", "/subscriptions", "/plugins", "/namespaces/{slug}/plugins")) {
+                assertThat(paths.path(prefix + suffix).has("get")).as(prefix + suffix).isTrue();
+            }
+        }
+        assertThat(paths.has("/api/v1/dashboard/plugins")).isFalse();
+        assertThat(paths.has("/api/v1/dashboard/namespaces/{slug}/plugins")).isFalse();
+
+        String output = System.getProperty("dshhub.test.openapi-output");
+        if (output != null && !output.isBlank()) {
+            Files.write(Path.of(output), document);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1", "/api/web"})
+    void listMySkills_returns_paginated_items(String prefix) throws Exception {
         PlatformPrincipal principal = new PlatformPrincipal(
                 "user-42", "tester", "tester@example.com", "", "github", Set.of("USER")
         );
@@ -85,7 +114,7 @@ class MeControllerTest {
                         5
                 ));
 
-        mockMvc.perform(get("/api/v1/me/skills")
+        mockMvc.perform(get(prefix + "/me/skills")
                         .with(authentication(auth))
                         .param("page", "1")
                         .param("size", "5"))
@@ -116,8 +145,9 @@ class MeControllerTest {
                 .andExpect(jsonPath("$.data.total").value(0));
     }
 
-    @Test
-    void listMyStars_returns_paginated_items() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1", "/api/web"})
+    void listMyStars_returns_paginated_items(String prefix) throws Exception {
         PlatformPrincipal principal = new PlatformPrincipal(
                 "user-42", "tester", "tester@example.com", "", "github", Set.of("USER")
         );
@@ -128,12 +158,31 @@ class MeControllerTest {
         given(mySkillAppService.listMyStars("user-42", 0, 12, java.util.Map.of(), Set.of("USER")))
                 .willReturn(new PageResponse<>(List.of(), 0, 0, 12));
 
-        mockMvc.perform(get("/api/v1/me/stars").with(authentication(auth)))
+        mockMvc.perform(get(prefix + "/me/stars").with(authentication(auth)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.items").isArray())
                 .andExpect(jsonPath("$.data.total").value(0))
                 .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(12));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/v1", "/api/web"})
+    void listMySubscriptions_returns_paginated_items(String prefix) throws Exception {
+        var principal = new PlatformPrincipal(
+                "user-42", "tester", "tester@example.com", "", "github", Set.of("USER")
+        );
+        var auth = new UsernamePasswordAuthenticationToken(
+                principal, null, List.of(new SimpleGrantedAuthority("ROLE_USER"))
+        );
+        given(mySkillAppService.listMySubscriptions("user-42", 0, 12))
+                .willReturn(new PageResponse<>(List.of(), 0, 0, 12));
+
+        mockMvc.perform(get(prefix + "/me/subscriptions").with(authentication(auth)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.items").isEmpty())
                 .andExpect(jsonPath("$.data.size").value(12));
     }
 }

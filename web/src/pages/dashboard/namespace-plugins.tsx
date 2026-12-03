@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ApiError, fetchJson } from '@/api/client'
+import { ApiError, fetchJson, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { useAuth } from '@/features/auth/use-auth'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
@@ -59,7 +59,7 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
     queryKey: [...pluginLabelQueryKeys.namespace(namespace), user?.userId, label],
     queryFn: ({ signal }) => {
       const query = label ? '?' + new URLSearchParams({ label }) : ''
-      return fetchJson<Plugin[]>('/api/v1/dashboard/namespaces/' + encodeURIComponent(namespace) + '/plugins' + query, { signal })
+      return fetchJson<Plugin[]>(`${WEB_API_PREFIX}/me/namespaces/${encodeURIComponent(namespace)}/plugins${query}`, { signal })
     },
   })
   const q = keyword.trim().toLocaleLowerCase()

@@ -16,16 +16,16 @@ import org.springframework.web.bind.annotation.RestController;
  * 个人插件工作台控制器。
  */
 @RestController
-@RequestMapping("/api/v1/dashboard")
-public class PluginDashboardController extends BaseApiController {
+@RequestMapping({"/api/v1/me/plugins", "/api/web/me/plugins"})
+public class MyPluginController extends BaseApiController {
 
     private final PluginPageQueryRepository pageQueryRepository;
 
     /**
      * 创建个人插件工作台控制器。
      */
-    public PluginDashboardController(PluginPageQueryRepository pageQueryRepository,
-                                     ApiResponseFactory responseFactory) {
+    public MyPluginController(PluginPageQueryRepository pageQueryRepository,
+                              ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pageQueryRepository = pageQueryRepository;
     }
@@ -33,7 +33,7 @@ public class PluginDashboardController extends BaseApiController {
     /**
      * 列出我提交的插件。
      */
-    @GetMapping("/plugins")
+    @GetMapping
     public ApiResponse<PluginDashboardPage> myPlugins(
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestParam(required = false) String q,

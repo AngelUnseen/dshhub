@@ -643,13 +643,19 @@ class RouteSecurityPolicyRegistryTest {
         // 治理侧完整报告与「我的插件」都必须登录。
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("GET", "/api/v1/plugins/scan-reports/42"));
-        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
-                registry.accessLevel("GET", "/api/v1/dashboard/plugins"));
-        // 三条都不对 API token 开放：插件面 v1 一律 session / 匿名口径。
+        for (String prefix : List.of("/api/v1/me", "/api/web/me")) {
+            for (String suffix : List.of("/plugins", "/namespaces/team/plugins")) {
+                String route = prefix + suffix;
+                assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                        registry.accessLevel("GET", route), route);
+                assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
+                assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);
+            }
+        }
+        // 插件市场维持 session / 匿名口径。
         for (String route : List.of(
                 "/api/v1/plugins",
-                "/api/v1/plugins/team/foo/versions/1.0.0/security-scan",
-                "/api/v1/dashboard/plugins")) {
+                "/api/v1/plugins/team/foo/versions/1.0.0/security-scan")) {
             assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
             assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);
         }
