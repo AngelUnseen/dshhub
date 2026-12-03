@@ -5,7 +5,7 @@
          http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>com.iflytek.dshhub</groupId>
+        <groupId>com.scb.dshhub</groupId>
         <artifactId>dshhub-parent</artifactId>
         <version>0.1.0</version>
     </parent>
@@ -32,7 +32,7 @@
             <artifactId>snakeyaml</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.iflytek.dshhub</groupId>
+            <groupId>com.scb.dshhub</groupId>
             <artifactId>dshhub-storage</artifactId>
             <version>${project.version}</version>
         </dependency>

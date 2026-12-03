@@ -12,7 +12,7 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.iflytek.dshhub</groupId>
+    <groupId>com.scb.dshhub</groupId>
     <artifactId>dshhub-parent</artifactId>
     <version>0.1.0</version>
     <packaging>pom</packaging>
@@ -41,32 +41,32 @@
     <dependencyManagement>
         <dependencies>
             <dependency>
-                <groupId>com.iflytek.dshhub</groupId>
+                <groupId>com.scb.dshhub</groupId>
                 <artifactId>dshhub-domain</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.dshhub</groupId>
+                <groupId>com.scb.dshhub</groupId>
                 <artifactId>dshhub-auth</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.dshhub</groupId>
+                <groupId>com.scb.dshhub</groupId>
                 <artifactId>dshhub-search</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.dshhub</groupId>
+                <groupId>com.scb.dshhub</groupId>
                 <artifactId>dshhub-storage</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.dshhub</groupId>
+                <groupId>com.scb.dshhub</groupId>
                 <artifactId>dshhub-infra</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.iflytek.dshhub</groupId>
+                <groupId>com.scb.dshhub</groupId>
                 <artifactId>dshhub-notification</artifactId>
                 <version>${project.version}</version>
             </dependency>

@@ -6,7 +6,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-        <groupId>com.iflytek.dshhub</groupId>
+        <groupId>com.scb.dshhub</groupId>
         <artifactId>dshhub-parent</artifactId>
         <version>0.1.0</version>
     </parent>
@@ -79,23 +79,23 @@
             <version>2.3.0</version>
         </dependency>
         <dependency>
-            <groupId>com.iflytek.dshhub</groupId>
+            <groupId>com.scb.dshhub</groupId>
             <artifactId>dshhub-domain</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.iflytek.dshhub</groupId>
+            <groupId>com.scb.dshhub</groupId>
             <artifactId>dshhub-auth</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.iflytek.dshhub</groupId>
+            <groupId>com.scb.dshhub</groupId>
             <artifactId>dshhub-infra</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.iflytek.dshhub</groupId>
+            <groupId>com.scb.dshhub</groupId>
             <artifactId>dshhub-search</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.iflytek.dshhub</groupId>
+            <groupId>com.scb.dshhub</groupId>
             <artifactId>dshhub-notification</artifactId>
         </dependency>
         <dependency>
