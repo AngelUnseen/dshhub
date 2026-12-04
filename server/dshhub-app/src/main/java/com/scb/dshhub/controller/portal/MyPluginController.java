@@ -2,7 +2,6 @@ package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
-import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
@@ -40,7 +39,7 @@ public class MyPluginController extends BaseApiController {
     public ApiResponse<PageResponse<PluginSummaryResponse>> listMyPlugins(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
-            @RequestParam(required = false) PluginStatus filter,
+            @RequestParam(required = false) String filter,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String namespace,
             @AuthenticationPrincipal PlatformPrincipal principal) {
@@ -50,7 +49,7 @@ public class MyPluginController extends BaseApiController {
 
         return ok(
                 "response.success.read",
-                myPluginAppService.listMyPlugins(principal.userId(), page, size, filter, q, namespace)
+                myPluginAppService.listMyPlugins(principal.userId(), page, size, filter, q, namespace, principal.platformRoles())
         );
     }
 }

@@ -93,15 +93,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 it('combines URL filters and returns to the first page when the status changes', async () => {
-  initialSearch = { q: 'dev tool', namespace: 'team', filter: 'LISTED', page: 1 }
+  initialSearch = { q: 'dev tool', namespace: 'team', filter: 'PUBLISHED', page: 1 }
   fetchJsonMock.mockResolvedValue({ items: [], total: 15, size: 10 })
   renderPage()
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
-    '/api/web/me/plugins?page=1&size=10&filter=LISTED&q=dev+tool&namespace=team', expect.anything(),
+    '/api/web/me/plugins?page=1&size=10&filter=PUBLISHED&q=dev+tool&namespace=team', expect.anything(),
   ))
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.visibility.namespaceList.status.PENDING' }))
+  fireEvent.click(screen.getByRole('button', { name: 'mySkills.filters.PENDING_REVIEW' }))
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
-    '/api/web/me/plugins?page=0&size=10&filter=PENDING&q=dev+tool&namespace=team', expect.anything(),
+    '/api/web/me/plugins?page=0&size=10&filter=PENDING_REVIEW&q=dev+tool&namespace=team', expect.anything(),
   ))
   fireEvent.click(screen.getByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' }))
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(

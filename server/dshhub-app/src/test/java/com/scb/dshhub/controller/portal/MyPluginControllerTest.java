@@ -8,7 +8,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
-import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
@@ -58,9 +57,9 @@ class MyPluginControllerTest {
     @Test
     @DisplayName("显式分页、状态、关键词和命名空间原样透传")
     void forwardsExplicitPagingAndKeyword() {
-        controller.listMyPlugins(2, 24, PluginStatus.LISTED, "hello", "space", principal);
+        controller.listMyPlugins(2, 24, "PUBLISHED", "hello", "space", principal);
 
-        verify(myPluginAppService).listMyPlugins("user-1", 2, 24, PluginStatus.LISTED, "hello", "space");
+        verify(myPluginAppService).listMyPlugins("user-1", 2, 24, "PUBLISHED", "hello", "space");
     }
 
     @Test

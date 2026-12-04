@@ -263,8 +263,8 @@ Public API 的可见性规则：
 | GET | `/api/v1/me/plugins`、`/api/web/me/plugins` | 我提交的插件列表 |
 
 “我的插件”要求登录，按可信身份查询本人提交的插件，包含未上架状态。
-查询参数为 `page`（默认 0）、`size`（默认 10，上限 48）以及可选的 `q`（关键词）、`namespace`（命名空间 slug）和 `filter`（插件状态：`DRAFT`、`PENDING`、`LISTED`、`HIDDEN`、`BLOCKED`、`REMOVED`）。
-筛选条件可组合，在分页前应用。省略 `filter` 时查询全部状态。
+查询参数为 `page`（默认 0）、`size`（默认 10，上限 48）以及可选的 `q`（关键词）、`namespace`（命名空间 slug）和 `filter`（与「我的技能」统一：`ALL`、`PENDING_REVIEW`、`PUBLISHED`、`REJECTED`、`ARCHIVED`、`HIDDEN`；空值或非法值按 `ALL` 处理）。
+筛选条件可组合，在分页前应用；省略 `filter` 时查询全部状态。插件状态到统一筛选值的映射为 `PENDING → PENDING_REVIEW`、`LISTED → PUBLISHED`、`BLOCKED → REJECTED`、`REMOVED → ARCHIVED`、`HIDDEN → HIDDEN`；`DRAFT` 只在 `ALL` 中出现。
 响应为 `PageResponse<PluginSummaryResponse>`，包含 `items`、`total`、`page`、`size`。
 个人摘要按需附带 `awaitingPublishVersion` 和 `publishError`，用于显示待发布版本和重试失败原因。
 

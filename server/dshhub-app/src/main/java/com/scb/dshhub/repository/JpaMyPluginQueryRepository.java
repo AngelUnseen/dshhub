@@ -3,7 +3,6 @@ package com.scb.dshhub.repository;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
@@ -21,9 +20,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
     private static final String OWN_FILTER = """
             from Plugin p where p.createdBy = :userId
-              and (:filter is null or p.status = :filter)
               and (:namespace = '' or exists (
                   select 1 from Namespace n where n.id = p.namespaceId and n.slug = :namespace))
               and (:keyword = '' or locate(:keyword, lower(coalesce(p.packageName, ''))) > 0
@@ -60,27 +55,16 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
     }
 
     @Override
-    public Page<Plugin> findOwnPlugins(String userId, PluginStatus filter, String keyword, String namespace, Pageable pageable) {
+    public List<Plugin> findOwnPlugins(String userId, String keyword, String namespace) {
         String normalized = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         normalized = normalized.substring(0, Math.min(normalized.length(), 200));
         String namespaceSlug = namespace == null ? "" : namespace.trim();
-        long total = entityManager.createQuery("select count(p) " + OWN_FILTER, Long.class)
-                .setParameter("userId", userId)
-                .setParameter("filter", filter)
-                .setParameter("keyword", normalized)
-                .setParameter("namespace", namespaceSlug).getSingleResult();
-        if (pageable.getOffset() >= total) {
-            return new PageImpl<>(List.of(), pageable, total);
-        }
-        List<Plugin> items = entityManager.createQuery("select p " + OWN_FILTER
+        return entityManager.createQuery("select p " + OWN_FILTER
                         + " order by p.updatedAt desc nulls last, p.id desc", Plugin.class)
                 .setParameter("userId", userId)
-                .setParameter("filter", filter)
                 .setParameter("keyword", normalized)
                 .setParameter("namespace", namespaceSlug)
-                .setFirstResult(Math.toIntExact(pageable.getOffset())).setMaxResults(pageable.getPageSize())
                 .getResultList();
-        return new PageImpl<>(items, pageable, total);
     }
 
     @Override

@@ -297,7 +297,7 @@ paths:
       security: [{ sessionCookie: [] }]
       parameters:
         - { name: q, in: query, schema: { type: string } }
-        - { name: status, in: query, schema: { type: string, enum: [DRAFT, PENDING, LISTED, HIDDEN, BLOCKED, REMOVED] } }
+        - { name: status, in: query, schema: { type: string, enum: [ALL, PENDING_REVIEW, PUBLISHED, REJECTED, ARCHIVED, HIDDEN] }, description: '与我的技能统一；当前实现路由为 /api/v1/me/plugins 与 /api/web/me/plugins，参数名 filter' }
         - { name: namespace, in: query, schema: { type: string } }
         - { name: label, in: query, schema: { $ref: '#/components/schemas/PluginLabelSlug' }, description: '标签 slug 单选；与技能市场同一套词表' }
         - { name: verdict, in: query, schema: { type: string, enum: [clear, review, red] } }
@@ -305,7 +305,7 @@ paths:
         - { name: size, in: query, schema: { type: integer, default: 20 } }
       responses:
         '200':
-          description: 我提交的插件（含 PENDING/REJECTED/HIDDEN/BLOCKED 与裁决列）；全部筛选在后端完成，前端不做二次过滤
+          description: 我提交的插件（统一筛选值 ALL/PENDING_REVIEW/PUBLISHED/REJECTED/ARCHIVED/HIDDEN，含裁决列）；状态匹配与分页在后端完成，前端不做二次过滤
           content:
             application/json:
               schema:

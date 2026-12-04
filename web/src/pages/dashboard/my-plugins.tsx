@@ -24,12 +24,12 @@ import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
 import { useEffect, useState } from 'react'
 import styles from './my-skills.module.css'
 
-type PluginStatus = NonNullable<components['schemas']['PluginSummaryResponse']['status']>
+type MyPluginFilter = 'ALL' | 'PENDING_REVIEW' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED' | 'HIDDEN'
 type MyPluginQuery = NonNullable<paths['/api/web/me/plugins']['get']['parameters']['query']>
 
 const PAGE_SIZE = 10
 const ALL_NAMESPACES = '__all_namespaces__'
-const STATUS_FILTERS = ['PENDING', 'LISTED', 'DRAFT', 'HIDDEN', 'BLOCKED', 'REMOVED'] as const satisfies readonly PluginStatus[]
+const FILTERS: readonly MyPluginFilter[] = ['ALL', 'PENDING_REVIEW', 'PUBLISHED', 'REJECTED', 'ARCHIVED', 'HIDDEN']
 
 export function MyPluginsPage() {
   const { t } = useTranslation()
@@ -39,7 +39,7 @@ export function MyPluginsPage() {
   const navigate = useNavigate({ from: '/dashboard/plugins' })
   const search = useSearch({ from: '/dashboard/plugins' })
   const { page = 0, q = '', namespace } = search
-  const filter = STATUS_FILTERS.find(status => status === search.filter)
+  const filter = FILTERS.find(value => value === search.filter) ?? 'ALL'
   const [keywordInput, setKeywordInput] = useState(q)
   useEffect(() => setKeywordInput(q), [q])
 
@@ -50,12 +50,18 @@ export function MyPluginsPage() {
     setKeywordInput('')
     updateSearch({ q: undefined, namespace: undefined, filter: undefined })
   }
-  const hasFilters = Boolean(q || namespace || filter)
+  const hasFilters = Boolean(q || namespace) || filter !== 'ALL'
   const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
   const platformAdmin = superAdmin || (user?.platformRoles?.includes('SKILL_ADMIN') ?? false)
   const adminSpaces = new Set(namespaces.data?.filter(space =>
     space.currentUserRole === 'OWNER' || space.currentUserRole === 'ADMIN').map(space => space.slug))
-  const query: MyPluginQuery = { page, size: PAGE_SIZE, filter, q: q || undefined, namespace }
+  const query: MyPluginQuery = {
+    page,
+    size: PAGE_SIZE,
+    filter: filter === 'ALL' ? undefined : filter,
+    q: q || undefined,
+    namespace,
+  }
   const plugins = useQuery({
     queryKey: ['plugins', 'owned', user?.userId, query],
     queryFn: ({ signal }) => {
@@ -142,17 +148,17 @@ export function MyPluginsPage() {
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label={t('mySkills.statusFilterLabel')} className="flex flex-wrap gap-2">
-            {[undefined, ...STATUS_FILTERS].map(status => (
+            {FILTERS.map(value => (
               <Button
-                key={status ?? 'ALL'}
+                key={value}
                 type="button"
                 size="sm"
                 className={styles.filterButton}
-                variant={filter === status ? 'default' : 'outline'}
-                aria-pressed={filter === status}
-                onClick={() => updateSearch({ filter: status })}
+                variant={filter === value ? 'default' : 'outline'}
+                aria-pressed={filter === value}
+                onClick={() => updateSearch({ filter: value === 'ALL' ? undefined : value })}
               >
-                {status ? t(`plugin.visibility.namespaceList.status.${status}`) : t('mySkills.filters.ALL')}
+                {t(`mySkills.filters.${value}`)}
               </Button>
             ))}
           </div>

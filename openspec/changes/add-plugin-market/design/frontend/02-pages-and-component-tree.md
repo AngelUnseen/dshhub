@@ -98,7 +98,7 @@ features/plugin/
 「我的插件」的两个设计点（handover 缺口 #4）：
 
 1. **在途提交以提交为单位呈现，不以插件为单位**。原因：`RED`/`SCAN_FAILED`/`VALIDATION_FAILED` 的提交**没有版本行**（§4.2 第 3 条），按插件聚合会让"我明明提交了却看不到"——这正是用户最容易卡住的地方。数据源是 `GET /api/v1/plugins/submissions?terminal=false`（本设计新增的查询参数），与 `GET /dashboard/plugins` 分开取，两块各自分页。
-2. **筛选项一一对应后端参数，不做前端过滤**：`q`（包名/标题）、`status`（`DRAFT/PENDING/LISTED/HIDDEN/BLOCKED/REMOVED`）、`namespace`、`label`、`verdict`（`clear/review/red`）、`inFlight`（只看在途）。前端过滤在分页下会给出错误的"结果数"，且 `BLOCKED`/`REMOVED` 需要后端参与权限判断。
+2. **筛选项一一对应后端参数，不做前端过滤**：`q`（包名/标题）、`filter`（与「我的技能」统一：`ALL/PENDING_REVIEW/PUBLISHED/REJECTED/ARCHIVED/HIDDEN`）、`namespace`、`label`、`verdict`（`clear/review/red`）、`inFlight`（只看在途）。插件状态按生命周期映射到统一筛选值，第一轮状态过滤与分页均在后端完成。
 
 命名空间插件 tab 的空态三分支（handover 缺口 #5）：
 | 分支 | 触发条件 | 展示 |

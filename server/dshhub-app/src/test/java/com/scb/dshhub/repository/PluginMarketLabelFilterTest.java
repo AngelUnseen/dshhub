@@ -21,6 +21,7 @@ import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.service.plugin.MyPluginAppService;
 import com.scb.dshhub.service.plugin.PluginLabelProjectionService;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -159,15 +160,10 @@ class PluginMarketLabelFilterTest {
                     org.springframework.data.domain.PageRequest.of(0, 10)).getTotalElements()).isZero();
             var workspace = new JpaMyPluginQueryRepository(session, namespaces, versions,
                     new PluginNamespaceContexts(), query);
-            var personalPage = workspace.findOwnPlugins("owner", null, "dsh-", null, org.springframework.data.domain.PageRequest.of(1, 1));
-            assertThat(personalPage.getContent()).hasSize(1);
-            assertThat(personalPage.getTotalElements()).isEqualTo(3);
-            assertThat(personalPage.getNumber()).isEqualTo(1);
-            assertThat(personalPage.getSize()).isEqualTo(1);
-            assertThat(workspace.findOwnPlugins("someone-else", null, "dsh-", null,
-                    org.springframework.data.domain.PageRequest.of(0, 10)).getContent()).isEmpty();
-            assertThat(workspace.findOwnPlugins("owner", null, "MATCHING", null,
-                    org.springframework.data.domain.PageRequest.of(0, 10)).getContent())
+            var personalPlugins = workspace.findOwnPlugins("owner", "dsh-", null);
+            assertThat(personalPlugins).hasSize(3);
+            assertThat(workspace.findOwnPlugins("someone-else", "dsh-", null)).isEmpty();
+            assertThat(workspace.findOwnPlugins("owner", "MATCHING", null))
                     .extracting(Plugin::getSlug).containsExactly("matching");
             var morePlugins = session.beginTransaction();
             var other = new Namespace("other", "Other", "owner");
@@ -181,15 +177,15 @@ class PluginMarketLabelFilterTest {
             session.persist(anotherOwner);
             morePlugins.commit();
 
-            var listedInSample = workspace.findOwnPlugins("owner", PluginStatus.LISTED,
-                    "dsh-", "sample", org.springframework.data.domain.PageRequest.of(1, 1));
-            assertThat(listedInSample.getTotalElements()).isEqualTo(3);
-            assertThat(listedInSample.getContent()).hasSize(1)
-                    .allMatch(plugin -> plugin.getStatus() == PluginStatus.LISTED);
-            assertThat(workspace.findOwnPlugins("owner", null, null, "missing",
-                    org.springframework.data.domain.PageRequest.of(0, 10)).getTotalElements()).isZero();
-            assertThat(workspace.findOwnPlugins("owner", null, "%", null, org.springframework.data.domain.PageRequest.of(0, 10))
-                    .getTotalElements()).isZero();
+            // 仓储不再承担状态筛选：同一查询会带回 DRAFT，由应用服务按统一 filter 匹配。
+            assertThat(workspace.findOwnPlugins("owner", "dsh-", "sample"))
+                    .extracting(Plugin::getStatus)
+                    .contains(PluginStatus.DRAFT, PluginStatus.LISTED);
+            var workspaceService = new MyPluginAppService(domainPlugins, workspace);
+            assertThat(workspaceService.listMyPlugins("owner", 0, 20, "PUBLISHED", "dsh-", "sample").items())
+                    .allMatch(item -> item.status() == PluginStatus.LISTED);
+            assertThat(workspace.findOwnPlugins("owner", null, "missing")).isEmpty();
+            assertThat(workspace.findOwnPlugins("owner", "%", null)).isEmpty();
         }
     }
 
