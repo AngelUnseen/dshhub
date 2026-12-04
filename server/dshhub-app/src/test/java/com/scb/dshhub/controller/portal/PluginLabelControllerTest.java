@@ -91,7 +91,7 @@ class PluginLabelControllerTest {
         var responseFactory = new ApiResponseFactory(new StaticMessageSource(), clock, requestId);
         var app = new PluginLabelAppService(namespaces, plugins, new PluginLabelService(links, definitions),
                 index, audit, requestId, clock);
-        var mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app))
+        var mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, null))
                 .setControllerAdvice(new GlobalExceptionHandler(responseFactory,
                         mock(SensitiveLogSanitizer.class), mock(DSHHubMetrics.class), requestId))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();

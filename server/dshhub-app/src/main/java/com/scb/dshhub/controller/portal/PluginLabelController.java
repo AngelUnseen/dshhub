@@ -1,7 +1,9 @@
 package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,18 +22,19 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 插件分类标签管理控制器。
+ * 插件标签管理控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/plugins/{namespace}/{slug}/labels/{labelSlug}", "/api/web/plugins/{namespace}/{slug}/labels/{labelSlug}"})
-public class PluginLabelController {
-    private final PluginLabelAppService labels;
+public class PluginLabelController extends BaseApiController {
+    private final PluginLabelAppService pluginLabelAppService;
 
     /**
      * 创建插件分类标签管理控制器。
      */
-    public PluginLabelController(PluginLabelAppService labels) {
-        this.labels = labels;
+    public PluginLabelController(PluginLabelAppService pluginLabelAppService, ApiResponseFactory apiResponseFactory) {
+        super(apiResponseFactory);
+        this.pluginLabelAppService = pluginLabelAppService;
     }
 
     /**
@@ -45,7 +48,7 @@ public class PluginLabelController {
                        @AuthenticationPrincipal PlatformPrincipal principal,
                        @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
                        HttpServletRequest request) {
-        labels.change(namespace, slug, labelSlug, PluginActorProjections.actor(principal, roles),
+        pluginLabelAppService.change(namespace, slug, labelSlug, PluginActorProjections.actor(principal, roles),
                 true, AuditRequestContext.from(request));
     }
 
@@ -60,7 +63,7 @@ public class PluginLabelController {
                        @AuthenticationPrincipal PlatformPrincipal principal,
                        @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
                        HttpServletRequest request) {
-        labels.change(namespace, slug, labelSlug, PluginActorProjections.actor(principal, roles),
+        pluginLabelAppService.change(namespace, slug, labelSlug, PluginActorProjections.actor(principal, roles),
                 false, AuditRequestContext.from(request));
     }
 }

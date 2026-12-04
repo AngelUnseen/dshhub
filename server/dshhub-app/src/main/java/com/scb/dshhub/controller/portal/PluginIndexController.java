@@ -1,7 +1,9 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
+import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.service.plugin.PluginIndexReadCache;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginInstallDocService;
@@ -17,7 +19,7 @@ import org.springframework.web.bind.annotation.*;
  * 公开插件索引与安装文档控制器。
  */
 @RestController
-public class PluginIndexController {
+public class PluginIndexController extends BaseApiController {
 
     private static final MediaType TEXT_MARKDOWN_UTF8 =
             new MediaType("text", "markdown", StandardCharsets.UTF_8);
@@ -26,19 +28,21 @@ public class PluginIndexController {
 
     private static final String ICON_KEY_PATTERN = "^[a-f0-9]{16}(\\.(svg|png|jpg|webp))?$";
 
-    private final PluginIndexService indexService;
-    private final PluginInstallDocService installDocService;
-    private final PluginIconStorePort iconStore;
+    private final PluginIndexService pluginIndexService;
+    private final PluginInstallDocService pluginInstallDocService;
+    private final PluginIconStorePort pluginIconStorePort;
 
     /**
      * 创建公开插件索引与安装文档控制器。
      */
-    public PluginIndexController(PluginIndexService indexService,
-                                 PluginInstallDocService installDocService,
-                                 PluginIconStorePort iconStore) {
-        this.indexService = indexService;
-        this.installDocService = installDocService;
-        this.iconStore = iconStore;
+    public PluginIndexController(PluginIndexService pluginIndexService,
+                                 PluginInstallDocService pluginInstallDocService,
+                                 PluginIconStorePort pluginIconStorePort,
+                                 ApiResponseFactory apiResponseFactory) {
+        super(apiResponseFactory);
+        this.pluginIndexService = pluginIndexService;
+        this.pluginInstallDocService = pluginInstallDocService;
+        this.pluginIconStorePort = pluginIconStorePort;
     }
 
     /**
@@ -47,12 +51,12 @@ public class PluginIndexController {
     @GetMapping(PluginMarketContract.INDEX_DOC_PATH)
     public ResponseEntity<byte[]> index(
             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
-        if (!indexService.marketEnabled()) {
+        if (!pluginIndexService.marketEnabled()) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .header(HttpHeaders.CACHE_CONTROL, "no-store")
                     .build();
         }
-        Optional<PluginIndexReadCache.Snapshot> snapshot = indexService.currentIndex();
+        Optional<PluginIndexReadCache.Snapshot> snapshot = pluginIndexService.currentIndex();
         if (snapshot.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .header(HttpHeaders.CACHE_CONTROL, "no-store")
@@ -83,10 +87,10 @@ public class PluginIndexController {
             return ResponseEntity.notFound().build();
         }
         String objectKey = PluginMarketContract.ICON_KEY_PREFIX + key;
-        if (!installDocService.isPublicIcon(objectKey)) {
+        if (!pluginInstallDocService.isPublicIcon(objectKey)) {
             return ResponseEntity.notFound().header(HttpHeaders.CACHE_CONTROL, "no-store").build();
         }
-        return iconStore.find(objectKey)
+        return pluginIconStorePort.find(objectKey)
                 .map(asset -> ResponseEntity.ok()
                         .contentType(MediaType.parseMediaType(asset.contentType()))
                         .header(HttpHeaders.CACHE_CONTROL, PluginMarketContract.ICON_CACHE_CONTROL)
@@ -100,7 +104,7 @@ public class PluginIndexController {
      */
     @GetMapping(PluginMarketContract.INSTALL_DOC_PATH_PREFIX + "index.md")
     public ResponseEntity<byte[]> installIndexDoc() {
-        String markdown = installDocService.renderIndexDoc();
+        String markdown = pluginInstallDocService.renderIndexDoc();
         return markdownResponse(markdown);
     }
 
@@ -111,7 +115,7 @@ public class PluginIndexController {
     public ResponseEntity<byte[]> installDoc(@PathVariable String namespace,
                                              @PathVariable String slug,
                                              @PathVariable String version) {
-        return installDocService.renderInstallDoc(namespace, slug, version)
+        return pluginInstallDocService.renderInstallDoc(namespace, slug, version)
                 .map(this::markdownResponse)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -122,7 +126,7 @@ public class PluginIndexController {
     @GetMapping(PluginMarketContract.INSTALL_DOC_PATH_PREFIX + "{namespace}/{slug}.md")
     public ResponseEntity<byte[]> installDocLatest(@PathVariable String namespace,
                                                    @PathVariable String slug) {
-        return installDocService.renderInstallDoc(namespace, slug, null)
+        return pluginInstallDocService.renderInstallDoc(namespace, slug, null)
                 .map(this::markdownResponse)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

@@ -23,27 +23,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 公开插件市场控制器。
+ * 插件市场信息、详情、版本控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginController extends BaseApiController {
 
-    private final PluginQueryService queryService;
-    private final PluginIndexService indexService;
-    private final PluginPublicUrlBuilder urls;
+    private final PluginQueryService pluginQueryService;
+    private final PluginIndexService pluginIndexService;
+    private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
 
     /**
      * 创建公开插件市场控制器。
      */
-    public PluginController(PluginQueryService queryService,
-                            PluginIndexService indexService,
-                            PluginPublicUrlBuilder urls,
+    public PluginController(PluginQueryService pluginQueryService,
+                            PluginIndexService pluginIndexService,
+                            PluginPublicUrlBuilder pluginPublicUrlBuilder,
                             ApiResponseFactory responseFactory) {
         super(responseFactory);
-        this.queryService = queryService;
-        this.indexService = indexService;
-        this.urls = urls;
+        this.pluginQueryService = pluginQueryService;
+        this.pluginIndexService = pluginIndexService;
+        this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
     }
 
     /**
@@ -51,12 +51,12 @@ public class PluginController extends BaseApiController {
      */
     @GetMapping("/market")
     public ApiResponse<PluginMarketInfoResponse> market() {
-        PluginIndexService.IndexStateView state = indexService.state();
+        PluginIndexService.IndexStateView state = pluginIndexService.state();
         PluginMarketInfoResponse response = new PluginMarketInfoResponse(
-                urls.indexUrl(),
-                urls.installIndexDocUrl(),
-                indexService.marketEnabled(),
-                indexService.uploadSourcesEnabled(),
+                pluginPublicUrlBuilder.indexUrl(),
+                pluginPublicUrlBuilder.installIndexDocUrl(),
+                pluginIndexService.marketEnabled(),
+                pluginIndexService.uploadSourcesEnabled(),
                 new PluginMarketInfoResponse.IndexState(state.dirty(), state.gen(),
                         state.lastBuiltAt(), state.pluginCount()));
         return ok("response.success.read", response);
@@ -72,7 +72,7 @@ public class PluginController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
         PluginQueryService.Lookup<PluginDetailResponse> lookup =
-                queryService.detail(namespace, slug, PluginActorProjections.actor(principal, roles));
+                pluginQueryService.detail(namespace, slug, PluginActorProjections.actor(principal, roles));
         if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
             throw new DomainForbiddenException("error.forbidden");
         }
@@ -92,7 +92,7 @@ public class PluginController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
         PluginQueryService.Lookup<List<PluginVersionSummaryResponse>> lookup =
-                queryService.versionList(namespace, slug, PluginActorProjections.actor(principal, roles));
+                pluginQueryService.versionList(namespace, slug, PluginActorProjections.actor(principal, roles));
         if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
             throw new DomainForbiddenException("error.forbidden");
         }

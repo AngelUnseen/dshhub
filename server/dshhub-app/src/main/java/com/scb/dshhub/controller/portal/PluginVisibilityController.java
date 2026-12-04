@@ -1,6 +1,7 @@
 package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
@@ -22,14 +23,16 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
-public class PluginVisibilityController {
+public class PluginVisibilityController extends BaseApiController {
     private final PluginVisibilityAppService visibility;
     private final ApiResponseFactory responses;
 
     /**
      * 创建插件可见性管理控制器。
      */
-    public PluginVisibilityController(PluginVisibilityAppService visibility, ApiResponseFactory responses) {
+    public PluginVisibilityController(PluginVisibilityAppService visibility, ApiResponseFactory responses,
+                                      ApiResponseFactory apiResponseFactory) {
+        super(apiResponseFactory);
         this.visibility = visibility;
         this.responses = responses;
     }

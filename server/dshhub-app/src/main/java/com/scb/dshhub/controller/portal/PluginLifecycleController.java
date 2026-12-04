@@ -1,6 +1,7 @@
 package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.dto.ApiResponse;
@@ -35,16 +36,15 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping({"/api/v1/plugins/{namespace}/{slug}", "/api/web/plugins/{namespace}/{slug}"})
-public class PluginLifecycleController {
-    private final PluginGovernanceService governance;
-    private final ApiResponseFactory responses;
+public class PluginLifecycleController extends BaseApiController {
+    private final PluginGovernanceService pluginGovernanceService;
 
     /**
      * 创建插件生命周期治理控制器。
      */
-    public PluginLifecycleController(PluginGovernanceService governance, ApiResponseFactory responses) {
-        this.governance = governance;
-        this.responses = responses;
+    public PluginLifecycleController(PluginGovernanceService pluginGovernanceService, ApiResponseFactory apiResponseFactory) {
+        super(apiResponseFactory);
+        this.pluginGovernanceService = pluginGovernanceService;
     }
 
     /**
@@ -56,7 +56,7 @@ public class PluginLifecycleController {
             @Valid @RequestBody PluginLifecycleRequest body, @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
-        return responses.ok("response.success.updated", governance.lifecycle(namespace, slug, body.action(),
+        return ok("response.success.updated", pluginGovernanceService.lifecycle(namespace, slug, body.action(),
                 body.reasonCode(), actor(principal, roles), AuditRequestContext.from(request)));
     }
 
@@ -71,7 +71,7 @@ public class PluginLifecycleController {
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
-        return responses.ok("response.success.updated", governance.changeVersion(namespace, slug, version,
+        return ok("response.success.updated", pluginGovernanceService.changeVersion(namespace, slug, version,
                 body.action(), body.reasonCode().name(), actor(principal, roles), AuditRequestContext.from(request)));
     }
 
@@ -83,7 +83,7 @@ public class PluginLifecycleController {
     public ApiResponse<List<PluginGovernableVersion>> versions(@PathVariable String namespace, @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
-        return responses.ok("response.success.read", governance.governableVersions(namespace, slug,
+        return ok("response.success.read", pluginGovernanceService.governableVersions(namespace, slug,
                 actor(principal, roles)));
     }
 
@@ -97,7 +97,7 @@ public class PluginLifecycleController {
             @Valid @RequestBody PluginGovernanceReasonRequest body, @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
-        return responses.ok("response.success.updated", governance.archive(namespace, slug, body.reason(),
+        return ok("response.success.updated", pluginGovernanceService.archive(namespace, slug, body.reason(),
                 actor(principal, roles), AuditRequestContext.from(request)));
     }
 
@@ -111,7 +111,7 @@ public class PluginLifecycleController {
             @Valid @RequestBody PluginGovernanceReasonRequest body, @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
-        return responses.ok("response.success.updated", governance.unarchive(namespace, slug, body.reason(),
+        return ok("response.success.updated", pluginGovernanceService.unarchive(namespace, slug, body.reason(),
                 actor(principal, roles), AuditRequestContext.from(request)));
     }
 

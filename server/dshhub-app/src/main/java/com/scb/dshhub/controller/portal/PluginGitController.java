@@ -27,18 +27,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/plugins/git")
 public class PluginGitController extends BaseApiController {
 
-    private final GitSourceResolver gitResolver;
-    private final GitSourceConfig gitConfig;
+    private final GitSourceResolver gitSourceResolver;
+    private final GitSourceConfig gitSourceConfig;
 
     /**
      * 创建插件 Git 来源预检控制器。
      */
-    public PluginGitController(GitSourceResolver gitResolver,
-                               GitSourceConfig gitConfig,
+    public PluginGitController(GitSourceResolver gitSourceResolver,
+                               GitSourceConfig gitSourceConfig,
                                ApiResponseFactory responseFactory) {
         super(responseFactory);
-        this.gitResolver = gitResolver;
-        this.gitConfig = gitConfig;
+        this.gitSourceResolver = gitSourceResolver;
+        this.gitSourceConfig = gitSourceConfig;
     }
 
     /**
@@ -59,8 +59,8 @@ public class PluginGitController extends BaseApiController {
                             PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
         }
         Object rawUrl = payload.get("url");
-        GitCloneUrl url = GitCloneUrl.parse(rawUrl == null ? null : String.valueOf(rawUrl), gitConfig);
-        return ok("response.success.read", PluginGitPreflightResponse.from(gitResolver.preflight(url)));
+        GitCloneUrl url = GitCloneUrl.parse(rawUrl == null ? null : String.valueOf(rawUrl), gitSourceConfig);
+        return ok("response.success.read", PluginGitPreflightResponse.from(gitSourceResolver.preflight(url)));
     }
 
     /**

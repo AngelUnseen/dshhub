@@ -49,7 +49,7 @@ class PluginIndexControllerTest {
         indexService = mock(PluginIndexService.class);
         installDocService = mock(PluginInstallDocService.class);
         iconStore = mock(PluginIconStorePort.class);
-        controller = new PluginIndexController(indexService, installDocService, iconStore);
+        controller = new PluginIndexController(indexService, installDocService, iconStore, null);
         when(indexService.marketEnabled()).thenReturn(true);
     }
 
