@@ -4340,7 +4340,6 @@
         "allLabels": "All labels",
         "clearFilters": "Clear filters",
         "status": {
-          "DRAFT": "Draft",
           "PENDING": "Pending review",
           "LISTED": "Listed",
           "HIDDEN": "Hidden",

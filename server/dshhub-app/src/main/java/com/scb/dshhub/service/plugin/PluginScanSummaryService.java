@@ -159,7 +159,7 @@ public class PluginScanSummaryService {
     /**
      * 该插件下用户可见的版本：{@code LISTED}（可安装）与 {@code YANKED}（版本历史里仍在）。
      *
-     * <p>不含 {@code DRAFT} / 待审 / 上架中：这些状态的存在与否是治理信息，
+     * <p>不含未上架版本（{@code SCAN_PASSED} / 待审 / 上架中）：这些状态的存在与否是治理信息，
      * 让匿名端点能区分就等于泄漏审核进度。
      */
     private Optional<PluginVersion> findVisibleVersion(Long pluginId, String version) {

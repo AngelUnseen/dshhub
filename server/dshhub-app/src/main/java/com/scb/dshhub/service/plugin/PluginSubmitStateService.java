@@ -293,10 +293,7 @@ public class PluginSubmitStateService {
         if (requiresReview) {
             version.markAwaitingReview();
             versions.save(version);
-            if (plugin.getStatus() == PluginStatus.DRAFT) {
-                plugin.markPending();
-                plugins.save(plugin);
-            }
+            // 新建目录行初始态就是 PENDING，待审无需再迁移；存量插件可能是 LISTED/HIDDEN，也不应回退。
             submission.toReviewPending(plugin.getId(), version.getId());
             submissions.save(submission);
             ReviewTask task = reviewTasks.save(ReviewTask.forPluginVersion(
@@ -319,10 +316,6 @@ public class PluginSubmitStateService {
         }
         version.markPublishing();
         versions.save(version);
-        if (plugin.getStatus() == PluginStatus.DRAFT) {
-            plugin.markPending();
-            plugins.save(plugin);
-        }
         submission.toPublishing(plugin.getId(), version.getId());
         submissions.save(submission);
         record(submission.getSubmittedBy(), "PLUGIN_VERSION_PUBLISH_SCHEDULED", submissionId,
@@ -394,7 +387,7 @@ public class PluginSubmitStateService {
         version.markListed(publishTimestamp);
         versions.save(version);
 
-        if (plugin.getStatus() == PluginStatus.DRAFT || plugin.getStatus() == PluginStatus.PENDING) {
+        if (plugin.getStatus() == PluginStatus.PENDING) {
             plugin.markListed(version.getId());
         }
         plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
@@ -528,7 +521,7 @@ public class PluginSubmitStateService {
         version.markListed(publishTimestamp);
         version.attachScanReport(reportId, judgement.verdict());
         versions.save(version);
-        if (plugin.getStatus() == PluginStatus.DRAFT || plugin.getStatus() == PluginStatus.PENDING) {
+        if (plugin.getStatus() == PluginStatus.PENDING) {
             plugin.markListed(version.getId());
         }
         plugin.pointToLatestVersion(version.getId(), judgement.verdict());

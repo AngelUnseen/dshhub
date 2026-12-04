@@ -67,7 +67,7 @@ public class Plugin {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private PluginStatus status = PluginStatus.DRAFT;
+    private PluginStatus status;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -149,7 +149,9 @@ public class Plugin {
         this.createdBy = Objects.requireNonNull(createdBy, "createdBy must not be null");
         this.ownerId = createdBy;
         this.visibility = Objects.requireNonNull(visibility, "visibility must not be null");
-        this.status = PluginStatus.DRAFT;
+        // 目录行在扫描通过、版本落库时才创建，草稿态在事务内既不可观测也没有迁移入口，
+        // 因此初始态直接是“待审/待代发”，避免出现一个没有任何出边的 DRAFT。
+        this.status = PluginStatus.PENDING;
         this.promptCopyCount = 0L;
     }
 
@@ -331,13 +333,8 @@ public class Plugin {
         this.ownerId = newOwnerId;
     }
 
-    public void markPending() {
-        requireStatus(PluginStatus.DRAFT);
-        this.status = PluginStatus.PENDING;
-    }
-
     public void markListed(Long versionId) {
-        requireStatus(PluginStatus.DRAFT, PluginStatus.PENDING, PluginStatus.HIDDEN);
+        requireStatus(PluginStatus.PENDING, PluginStatus.HIDDEN);
         this.status = PluginStatus.LISTED;
         this.latestVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
     }
@@ -359,7 +356,7 @@ public class Plugin {
     public void block(String actor, String reason) {
         requireNonBlank(actor, "actor");
         requireNonBlank(reason, "reason");
-        requireStatus(PluginStatus.DRAFT, PluginStatus.PENDING, PluginStatus.LISTED, PluginStatus.HIDDEN);
+        requireStatus(PluginStatus.PENDING, PluginStatus.LISTED, PluginStatus.HIDDEN);
         this.status = PluginStatus.BLOCKED;
         this.blockedAt = Instant.now(Clock.systemUTC());
         this.blockedBy = actor;
@@ -385,7 +382,7 @@ public class Plugin {
     public void remove(String actor, String reason) {
         requireNonBlank(actor, "actor");
         requireNonBlank(reason, "reason");
-        requireStatus(PluginStatus.DRAFT, PluginStatus.PENDING, PluginStatus.LISTED,
+        requireStatus(PluginStatus.PENDING, PluginStatus.LISTED,
                 PluginStatus.HIDDEN, PluginStatus.BLOCKED);
         this.status = PluginStatus.REMOVED;
         this.removedAt = Instant.now(Clock.systemUTC());

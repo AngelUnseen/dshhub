@@ -16,7 +16,7 @@ import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
-const statuses = ['DRAFT', 'PENDING', 'LISTED', 'HIDDEN', 'BLOCKED', 'REMOVED']
+const statuses = ['PENDING', 'LISTED', 'HIDDEN', 'BLOCKED', 'REMOVED']
 const listPrefix = 'plugin.visibility.namespaceList'
 const PAGE_SIZE = 24
 

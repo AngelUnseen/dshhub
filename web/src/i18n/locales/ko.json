@@ -4338,7 +4338,6 @@
         "allLabels": "모든 라벨",
         "clearFilters": "필터 지우기",
         "status": {
-          "DRAFT": "초안",
           "PENDING": "검토 대기",
           "LISTED": "등록됨",
           "HIDDEN": "숨김",

@@ -177,16 +177,16 @@ class PluginMarketLabelFilterTest {
             var otherListed = new Plugin(other.getId(), "other", "dsh-other", "owner", PluginVisibility.PUBLIC);
             otherListed.markListed(1L);
             session.persist(otherListed);
-            session.persist(new Plugin(sample.getId(), "draft", "dsh-draft", "owner", PluginVisibility.PUBLIC));
+            session.persist(new Plugin(sample.getId(), "pending", "dsh-pending", "owner", PluginVisibility.PUBLIC));
             var anotherOwner = new Plugin(sample.getId(), "unowned", "dsh-unowned", "someone-else", PluginVisibility.PUBLIC);
             anotherOwner.markListed(1L);
             session.persist(anotherOwner);
             morePlugins.commit();
 
-            // 仓储不再承担状态筛选：同一查询会带回 DRAFT，由应用服务按统一 filter 匹配。
+            // 仓储不再承担状态筛选：同一查询会带回未上架的 PENDING，由应用服务按统一 filter 匹配。
             assertThat(workspace.findOwnPlugins("owner", "dsh-", namespace.getId()))
                     .extracting(Plugin::getStatus)
-                    .contains(PluginStatus.DRAFT, PluginStatus.LISTED);
+                    .contains(PluginStatus.PENDING, PluginStatus.LISTED);
             var workspaceService = new MyPluginAppService(domainPlugins, workspace,
                     mock(HiddenPluginQueryRepository.class),
                     new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions), namespaces);

@@ -9,19 +9,15 @@
 
 ```mermaid
 stateDiagram-v2
-    [*] --> DRAFT
-    DRAFT --> PENDING: 首个版本待审
-    DRAFT --> LISTED: 首个版本免审通过
-    PENDING --> LISTED: 审核通过
+    [*] --> PENDING: 目录行创建（首个版本落库）
+    PENDING --> LISTED: 审核通过 / 免审直上
     PENDING --> HIDDEN: 全部版本被拒或迁移终止
     LISTED --> HIDDEN: 下架 / 全部版本 YANKED
     HIDDEN --> LISTED: 恢复上架
-    DRAFT --> BLOCKED: 黑名单
     PENDING --> BLOCKED: 黑名单
     LISTED --> BLOCKED: 黑名单
     HIDDEN --> BLOCKED: 黑名单
     BLOCKED --> HIDDEN: 解除黑名单
-    DRAFT --> REMOVED: 软删
     PENDING --> REMOVED: 软删
     LISTED --> REMOVED: 软删
     HIDDEN --> REMOVED: 软删
@@ -29,14 +25,15 @@ stateDiagram-v2
     REMOVED --> [*]
 ```
 
+> **没有 `DRAFT`**：目录行在扫描通过、版本落库时才创建（`PluginSubmitStateService#ensurePlugin`），创建后**同一事务内**立即进入 `PENDING`（待审/待代发）或 `LISTED`（免审且制品已在可分发位置）。草稿态既不可观测、也没有任何出边为空的风险，因此从枚举与 `ck_plugin_status` 中删除（迁移 `V10003__plugin_status_drop_draft.sql`），新建行的初始态直接是 `PENDING`。原先 `DRAFT --> *` 的边相应归并到 `[*] --> PENDING` 之后。
+>
 > `REMOVED` 是终态：不提供"取消软删"（要复活就重提并重新走扫描/审核，包名需先释放）。`BLOCKED` 与 `REMOVED` 是两条互不替代的路径——黑名单拦"同名包再进来"，软删只处理"这一个插件不再对外"，所以黑名单的插件软删后仍然 `package_name` 占位、后续提交继续 409。
 >
 > **释放包名不是状态迁移**：它只写 `name_released_at`，`status` 保持 `REMOVED`。可以让包名重新被占用的唯一动作，只有"释放"；软删、黑名单都不释放。
 
 | 事件 | 前置条件 | 副作用 | 审计 |
 |---|---|---|---|
-| 创建（版本落库时） | 无存量 `package_name`，且该包名不在黑名单 | `status=DRAFT`，写 `latest_version_id` | `PLUGIN_CREATED` |
-| 转 PENDING | 空间发布策略要求审核 | — | — |
+| 创建（版本落库时） | 无存量 `package_name`，且该包名不在黑名单 | `status=PENDING`；`latest_version_id` 在上架时写入、待审期间为 `NULL` | `PLUGIN_CREATED` |
 | 转 LISTED | 存在 `LISTED` 版本且私有空间判定为公开 | `latest_scan_verdict` 随版本更新；`markDirty` | `PLUGIN_LISTED` |
 | 下架 HIDDEN | 空间 ADMIN / `SKILL_ADMIN` / `SUPER_ADMIN` | `markDirty`；索引下一轮剔除 | `PLUGIN_HIDDEN`（含 reasonCode） |
 | 恢复 LISTED | 同上，且**至少一个 `LISTED` 版本**（撤空后不允许直接恢复）、最新裁决非 red | `markDirty` | `PLUGIN_RESTORED` |

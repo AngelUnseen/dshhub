@@ -108,7 +108,7 @@ public class PluginReviewDecisionService {
         } else if (submission.getSource() == PluginSubmitSource.NPM
                 || submission.getSource() == PluginSubmitSource.GIT) {
             version.markListed(now.toEpochMilli());
-            if (plugin.getStatus() == PluginStatus.DRAFT || plugin.getStatus() == PluginStatus.PENDING) {
+            if (plugin.getStatus() == PluginStatus.PENDING) {
                 plugin.markListed(version.getId());
             }
             plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());

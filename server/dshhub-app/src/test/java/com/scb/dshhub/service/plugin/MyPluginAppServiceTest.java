@@ -132,7 +132,7 @@ class MyPluginAppServiceTest {
         Plugin hidden = plugin(1L, PluginStatus.LISTED, true);
         Plugin legacyHidden = plugin(2L, PluginStatus.HIDDEN, false);
         Plugin removed = plugin(3L, PluginStatus.REMOVED, false);
-        Plugin visible = plugin(4L, PluginStatus.DRAFT, false);
+        Plugin visible = plugin(4L, PluginStatus.PENDING, false);
         when(visible.getPackageName()).thenReturn("dsh-keyword");
         when(queries.findOwnPlugins("owner", "keyword", null))
                 .thenReturn(List.of(hidden, legacyHidden, removed, visible));

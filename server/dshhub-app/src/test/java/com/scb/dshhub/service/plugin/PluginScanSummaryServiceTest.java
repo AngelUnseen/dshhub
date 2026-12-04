@@ -161,9 +161,9 @@ class PluginScanSummaryServiceTest {
     @DisplayName("匿名面：插件未上架 → 404")
     void userSummaryIsNotFoundWhenThePluginIsNotListed() {
         Namespace namespace = namespace();
-        Plugin draft = plugin(PluginStatus.DRAFT, PluginVisibility.PUBLIC);
+        Plugin pending = plugin(PluginStatus.PENDING, PluginVisibility.PUBLIC);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
-        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(draft));
+        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(pending));
 
         PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
                 "team-a", "hello", "1.1.0", PluginVisibilityActor.anonymous());

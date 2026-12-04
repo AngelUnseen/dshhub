@@ -41,7 +41,7 @@ CREATE TABLE plugin (
     icon_key            VARCHAR(512),
     repository_url      VARCHAR(1000),
     author_display      VARCHAR(120),
-    status              VARCHAR(16)    NOT NULL DEFAULT 'DRAFT',
+    status              VARCHAR(16)    NOT NULL DEFAULT 'PENDING',
     visibility          VARCHAR(16)    NOT NULL,
     latest_version_id   BIGINT,
     latest_scan_verdict VARCHAR(16),
@@ -63,7 +63,7 @@ CREATE TABLE plugin (
     updated_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
     created_by          VARCHAR(255)   NOT NULL,
     updated_by          VARCHAR(255),
-    CONSTRAINT ck_plugin_status CHECK (status IN ('DRAFT', 'PENDING', 'LISTED', 'HIDDEN', 'BLOCKED', 'REMOVED')),
+    CONSTRAINT ck_plugin_status CHECK (status IN ('PENDING', 'LISTED', 'HIDDEN', 'BLOCKED', 'REMOVED')),
     CONSTRAINT ck_plugin_visibility CHECK (visibility IN ('PUBLIC', 'NAMESPACE_ONLY', 'PRIVATE')),
     CONSTRAINT ck_plugin_scan_verdict CHECK (latest_scan_verdict IS NULL
         OR latest_scan_verdict IN ('clear', 'review', 'red')),

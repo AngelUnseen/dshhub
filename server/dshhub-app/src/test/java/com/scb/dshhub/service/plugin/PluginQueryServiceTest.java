@@ -93,7 +93,7 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("未上架（DRAFT）的插件 → 404")
+    @DisplayName("未上架（PENDING）的插件 → 404")
     void detailIsNotFoundWhenThePluginIsNotListed() {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));

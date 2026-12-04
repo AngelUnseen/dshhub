@@ -4338,7 +4338,6 @@
         "allLabels": "全部标签",
         "clearFilters": "清除筛选",
         "status": {
-          "DRAFT": "草稿",
           "PENDING": "待审核",
           "LISTED": "已上架",
           "HIDDEN": "已下架",

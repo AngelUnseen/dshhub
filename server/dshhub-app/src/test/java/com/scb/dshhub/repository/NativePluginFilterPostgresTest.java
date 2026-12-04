@@ -84,12 +84,12 @@ class NativePluginFilterPostgresTest {
         Instant base = Instant.parse("2026-01-01T00:00:00Z");
 
         // published + 更新的 REVIEW_PENDING 工作版本 -> PENDING（preview 分支）
-        long preview = plugin("preview", "owner", team.getId(), PluginStatus.DRAFT, false, base);
+        long preview = plugin("preview", "owner", team.getId(), PluginStatus.PENDING, false, base);
         version(preview, "1.0.0", PluginVersionStatus.LISTED, PluginSubmitSource.NPM, base, 100L);
         version(preview, "1.1.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP, base.plusSeconds(10), null);
 
         // APPROVED + zip 来源的等待发布版本 -> PENDING（awaiting 分支，无 preview）
-        long awaiting = plugin("awaiting", "owner", team.getId(), PluginStatus.DRAFT, false, base.plusSeconds(20));
+        long awaiting = plugin("awaiting", "owner", team.getId(), PluginStatus.PENDING, false, base.plusSeconds(20));
         version(awaiting, "2.0.0", PluginVersionStatus.APPROVED, PluginSubmitSource.ZIP, base.plusSeconds(20), null);
 
         // PUBLISHING 工作版本 -> PENDING（preview 分支）
@@ -101,7 +101,7 @@ class NativePluginFilterPostgresTest {
         // 负样本：只有已上架版本、hidden=true、旧状态 HIDDEN/REMOVED、别的 owner
         long listed = plugin("listed", "owner", team.getId(), PluginStatus.LISTED, false, base.plusSeconds(40));
         version(listed, "4.0.0", PluginVersionStatus.LISTED, PluginSubmitSource.NPM, base.plusSeconds(40), 400L);
-        long flagged = plugin("flagged", "owner", team.getId(), PluginStatus.DRAFT, true, base.plusSeconds(50));
+        long flagged = plugin("flagged", "owner", team.getId(), PluginStatus.PENDING, true, base.plusSeconds(50));
         version(flagged, "5.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
                 base.plusSeconds(50), null);
         long legacyHidden = plugin("legacy-hidden", "owner", team.getId(), PluginStatus.HIDDEN, false,
@@ -111,7 +111,7 @@ class NativePluginFilterPostgresTest {
         long removed = plugin("removed", "owner", team.getId(), PluginStatus.REMOVED, false, base.plusSeconds(70));
         version(removed, "7.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
                 base.plusSeconds(70), null);
-        long foreign = plugin("foreign", "someone-else", team.getId(), PluginStatus.DRAFT, false,
+        long foreign = plugin("foreign", "someone-else", team.getId(), PluginStatus.PENDING, false,
                 base.plusSeconds(80));
         version(foreign, "8.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
                 base.plusSeconds(80), null);
@@ -143,7 +143,7 @@ class NativePluginFilterPostgresTest {
         long flagged = plugin("flag-hidden", "owner", team.getId(), PluginStatus.LISTED, true, base);
         long legacy = plugin("status-hidden", "owner", team.getId(), PluginStatus.HIDDEN, false,
                 base.plusSeconds(10));
-        long crossOwner = plugin("cross-owner-hidden", "another-owner", other.getId(), PluginStatus.DRAFT, true,
+        long crossOwner = plugin("cross-owner-hidden", "another-owner", other.getId(), PluginStatus.PENDING, true,
                 base.plusSeconds(20));
         plugin("visible", "owner", team.getId(), PluginStatus.LISTED, false, base.plusSeconds(30));
 

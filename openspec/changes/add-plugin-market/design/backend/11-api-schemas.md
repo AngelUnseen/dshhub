@@ -67,7 +67,7 @@ components:
              LISTED, SCAN_FAILED, REVIEW_REJECTED, PUBLISH_FAILED, VALIDATION_FAILED, CANCELED]
     PluginStatus:
       type: string
-      enum: [DRAFT, PENDING, LISTED, HIDDEN, BLOCKED, REMOVED]
+      enum: [PENDING, LISTED, HIDDEN, BLOCKED, REMOVED]
     PluginVersionStatus:
       type: string
       enum: [SCAN_PASSED, REVIEW_PENDING, APPROVED, PUBLISHING, LISTED, REJECTED, YANKED]

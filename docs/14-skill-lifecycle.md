@@ -22,7 +22,6 @@ Status: contract reference with documented implementation exception
 说明：
 
 - `hidden` 是独立治理覆盖层，不属于 `Skill.status`
-- `SkillStatus.HIDDEN` 不再视为有效生命周期语义
 
 ### 2.2 SkillVersion 版本状态
 
