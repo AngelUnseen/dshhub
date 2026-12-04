@@ -3986,7 +3986,7 @@
         "PENDING": "Pending publish",
         "PUBLISHING": "Publishing",
         "FAILED": "Publish failed",
-        "LISTED": "Listed"
+        "PUBLISHED": "Listed"
       },
       "resourceType": "Plugin",
       "kind": "Plugin version review",
@@ -4017,10 +4017,10 @@
     },
     "versionStatus": {
       "SCAN_PASSED": "Ready for review",
-      "REVIEW_PENDING": "Awaiting review",
+      "PENDING_REVIEW": "Awaiting review",
       "APPROVED": "Pending publish",
       "PUBLISHING": "Publishing",
-      "LISTED": "Listed",
+      "PUBLISHED": "Listed",
       "REJECTED": "Rejected",
       "YANKED": "Yanked"
     },
@@ -4297,7 +4297,7 @@
     "visibility": {
       "registry": "npm registry {{registry}}",
       "status": {
-        "listed": "Listed",
+        "published": "Listed",
         "namespaceOnly": "Namespace Only",
         "private": "Private",
         "spacePrivate": "Approved (space only)"
@@ -4337,7 +4337,7 @@
         "clearFilters": "Clear filters",
         "status": {
           "PENDING": "Pending review",
-          "LISTED": "Listed",
+          "PUBLISHED": "Listed",
           "HIDDEN": "Hidden",
           "ARCHIVED": "Archived"
         }

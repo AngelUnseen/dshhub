@@ -43,7 +43,7 @@ class PluginSubmitStateMachineTest {
         submission.attachScanReport(11L, PluginScanVerdict.CLEAR);
         submission.toPublished(21L, 31L);
 
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISHED);
         assertThat(submission.isTerminal()).isTrue();
         assertThat(submission.getFinishedAt()).isNotNull();
         assertThat(submission.getLeaseUntil()).isNull();
@@ -65,7 +65,7 @@ class PluginSubmitStateMachineTest {
         assertThat(submission.getPluginVersionId()).isEqualTo(32L);
 
         submission.toPublished(22L, 32L);
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISHED);
     }
 
     @Test
@@ -77,9 +77,9 @@ class PluginSubmitStateMachineTest {
         submission.attachScanReport(13L, PluginScanVerdict.CLEAR);
         submission.toReviewPending(23L, 33L);
 
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.REVIEW_PENDING);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PENDING_REVIEW);
         assertThat(submission.isTerminal()).isFalse();
-        assertThat(PluginSubmitStatus.REVIEW_PENDING.isInFlight()).isTrue();
+        assertThat(PluginSubmitStatus.PENDING_REVIEW.isInFlight()).isTrue();
     }
 
     @Test

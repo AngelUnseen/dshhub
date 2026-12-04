@@ -35,8 +35,8 @@ import org.springframework.stereotype.Component;
  * 处理阶段的长网络调用（下载 / 扫描 / 代发）不在事务内。
  *
  * <p>分流严格按 design §5.2/§5.3：{@code RED} 不建版本；{@code REVIEW | CLEAR} 才建版本；
- * 需审核空间停 {@code REVIEW_PENDING}；免审 + npm 直接 {@code LISTED}；免审 + 上传型来源进
- * {@code PUBLISHING} 再由代发结果决定 {@code LISTED} 或 {@code PUBLISH_FAILED}。
+ * 需审核空间停 {@code PENDING_REVIEW}；免审 + npm 直接 {@code PUBLISHED}；免审 + 上传型来源进
+ * {@code PUBLISHING} 再由代发结果决定 {@code PUBLISHED} 或 {@code PUBLISH_FAILED}。
  */
 @Component
 @ConditionalOnProperty(prefix = "dshhub.plugin.submission", name = "worker-enabled",

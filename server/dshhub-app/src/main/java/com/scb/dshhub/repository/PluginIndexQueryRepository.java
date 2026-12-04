@@ -154,7 +154,7 @@ public class PluginIndexQueryRepository {
         for (Plugin plugin : indexable) {
             List<PluginVersion> listedVersions = versionsByPlugin.getOrDefault(plugin.getId(), List.of());
             if (listedVersions.isEmpty()) {
-                // 0 个 LISTED 版本 → 整个插件不进索引（versions 不能为空）。
+                // 0 个 PUBLISHED 版本 → 整个插件不进索引（versions 不能为空）。
                 continue;
             }
             Namespace namespace = namespacesById.get(plugin.getNamespaceId());
@@ -204,7 +204,7 @@ public class PluginIndexQueryRepository {
 
     private Map<Long, List<PluginVersion>> loadVersions(List<Long> pluginIds) {
         Map<Long, List<PluginVersion>> result = new LinkedHashMap<>();
-        for (PluginVersion version : versions.findListedByPluginIdIn(pluginIds)) {
+        for (PluginVersion version : versions.findPublishedByPluginIdIn(pluginIds)) {
             result.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
         }
         result.values().forEach(list -> list.sort(Comparator

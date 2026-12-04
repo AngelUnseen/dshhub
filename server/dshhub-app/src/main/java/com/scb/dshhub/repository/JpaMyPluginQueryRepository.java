@@ -44,21 +44,21 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
 
     /**
      * 与 {@code PluginLifecycleProjectionService} 的 owner 版本解析同构的原生谓词：
-     * published 取 LISTED 的最新版本；preview 取比 published 更新的非 LISTED/YANKED 版本。
+     * published 取 PUBLISHED 的最新版本；preview 取比 published 更新的非 PUBLISHED/YANKED 版本。
      * count 与 rows 共用这段 SQL，保证 total 与分页内容一致。
      */
     private static final String PENDING_FROM_WHERE = """
             FROM plugin p
             LEFT JOIN LATERAL (
                 SELECT published.id, published.created_at FROM plugin_version published
-                WHERE published.plugin_id = p.id AND published.status = 'LISTED'
+                WHERE published.plugin_id = p.id AND published.status = 'PUBLISHED'
                 ORDER BY published.publish_timestamp DESC NULLS LAST,
                          published.created_at DESC, published.id DESC
                 LIMIT 1
             ) published ON TRUE
             LEFT JOIN LATERAL (
                 SELECT work.status FROM plugin_version work
-                WHERE work.plugin_id = p.id AND work.status NOT IN ('LISTED', 'YANKED')
+                WHERE work.plugin_id = p.id AND work.status NOT IN ('PUBLISHED', 'YANKED')
                   AND (published.id IS NULL OR (work.created_at, work.id) > (published.created_at, published.id))
                 ORDER BY work.created_at DESC, work.id DESC LIMIT 1
             ) preview ON TRUE
@@ -72,7 +72,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                    OR POSITION(:keyword IN LOWER(COALESCE(p.summary_zh, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.summary_en, ''))) > 0)
               AND (published.id IS NULL
-                   OR preview.status IN ('REVIEW_PENDING', 'APPROVED', 'PUBLISHING')
+                   OR preview.status IN ('PENDING_REVIEW', 'APPROVED', 'PUBLISHING')
                    OR EXISTS (
                        SELECT 1 FROM plugin_version awaiting
                        WHERE awaiting.plugin_id = p.id
@@ -136,7 +136,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             return List.of();
         }
         Map<Long, Namespace> namespacesById = namespacesById(pageItems);
-        Map<Long, List<PluginVersion>> versionsByPlugin = loadListedVersions(pageItems);
+        Map<Long, List<PluginVersion>> versionsByPlugin = loadPublishedVersions(pageItems);
         var actor = PluginVisibilityActor.of(userId, java.util.Set.of(), false);
         List<PluginSummaryResponse> items = new ArrayList<>(pageItems.size());
         for (Plugin plugin : pageItems) {
@@ -157,7 +157,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             return List.of();
         }
         Map<Long, Namespace> namespacesById = namespacesById(pageItems);
-        Map<Long, List<PluginVersion>> versionsByPlugin = loadListedVersions(pageItems);
+        Map<Long, List<PluginVersion>> versionsByPlugin = loadPublishedVersions(pageItems);
         // 隐藏视图跨 owner 且只给 SUPER_ADMIN：不查发布等待态，也不生成管理入口。
         var actor = PluginVisibilityActor.of("governance", java.util.Set.of(), true);
         List<PluginSummaryResponse> items = new ArrayList<>(pageItems.size());
@@ -212,13 +212,13 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
         return result;
     }
 
-    private Map<Long, List<PluginVersion>> loadListedVersions(List<Plugin> plugins) {
+    private Map<Long, List<PluginVersion>> loadPublishedVersions(List<Plugin> plugins) {
         if (plugins.isEmpty()) {
             return Map.of();
         }
         List<Long> ids = plugins.stream().map(Plugin::getId).toList();
         Map<Long, List<PluginVersion>> result = new LinkedHashMap<>();
-        for (PluginVersion version : versions.findListedByPluginIdIn(ids)) {
+        for (PluginVersion version : versions.findPublishedByPluginIdIn(ids)) {
             result.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
         }
         result.values().forEach(list -> list.sort(Comparator

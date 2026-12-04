@@ -58,9 +58,9 @@ import org.springframework.test.util.ReflectionTestUtils;
  *   <li><b>worker 出队谓词</b>逐条对照 design §4.6（来源白名单 zip/folder、时间、状态、
  *       排序、limit，且永不收 {@code PUBLISHING} 与 npm/git）；</li>
  *   <li><b>状态机不变量</b>：approve 必带 {@code next_attempt_at}；npm/git 直上后
- *       {@code LISTED} 不残留重试线索（coherence 约束语义）；REJECTED 终态无撤销边；
+ *       {@code PUBLISHED} 不残留重试线索（coherence 约束语义）；REJECTED 终态无撤销边；
  *       免审终停退回 {@code SCAN_PASSED} 且不带重试线索；可重试失败绝不写 {@code publish_error}；</li>
- *   <li><b>停机提交收敛</b>：{@code PUBLISH_FAILED} 的提交在重试成功后收敛为 {@code LISTED}；</li>
+ *   <li><b>停机提交收敛</b>：{@code PUBLISH_FAILED} 的提交在重试成功后收敛为 {@code PUBLISHED}；</li>
  *   <li><b>4xx 脱敏</b>：私服响应里的内部地址/凭据绝不落 {@code publish_error}，只落稳定错误码；</li>
  *   <li><b>鉴权与文案</b>：RETRY 端点必须 authenticated（匿名 401 语义），四语言固定文案
  *       与禁词门禁。</li>
@@ -70,7 +70,7 @@ class PluginPublishChainQaProbeTest {
 
     private static final Set<String> S20_BANNED = Set.of("publishState", "published",
             "publishAttempt", "publishError", "nextAttemptAt");
-    private static final String FIXED_NOT_LISTED = "该版本尚未上架，通过后才会进入插件市场与索引";
+    private static final String FIXED_NOT_PUBLISHED = "该版本尚未上架，通过后才会进入插件市场与索引";
 
     // ---------- 1. S20 DTO 黑名单 ----------
 
@@ -131,13 +131,13 @@ class PluginPublishChainQaProbeTest {
         assertThat(jpql).contains("'zip', 'folder'");
         assertThat(jpql).contains("PluginVersionStatus.APPROVED");
         assertThat(jpql).contains("PluginVersionStatus.SCAN_PASSED");
-        assertThat(jpql).doesNotContain("LISTED", "REVIEW_PENDING", "PUBLISHING", "REJECTED");
+        assertThat(jpql).doesNotContain("PUBLISHED", "PENDING_REVIEW", "PUBLISHING", "REJECTED");
     }
 
     // ---------- 3. 状态机不变量 ----------
 
     @Test
-    @DisplayName("approve 必带 next_attempt_at；npm/git 直上 LISTED 后无重试残留（coherence 语义）")
+    @DisplayName("approve 必带 next_attempt_at；npm/git 直上 PUBLISHED 后无重试残留（coherence 语义）")
     void approvalEntersTheQueueAndDirectListingLeavesNoRetryResidue() {
         PluginVersion zipVersion = newVersion(PluginSubmitSource.ZIP);
         zipVersion.markAwaitingReview();
@@ -145,13 +145,13 @@ class PluginPublishChainQaProbeTest {
         assertThat(zipVersion.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
         assertThat(zipVersion.getNextAttemptAt()).isNotNull();
 
-        // npm/git 审核 → 同事务直接 LISTED：APPROVED 不落库，重试线索必须清空，
+        // npm/git 审核 → 同事务直接 PUBLISHED：APPROVED 不落库，重试线索必须清空，
         // 否则 ck_plugin_version_publish_retry_coherence 会拒绝这行。
         PluginVersion npmVersion = newVersion(PluginSubmitSource.NPM);
         npmVersion.markAwaitingReview();
         npmVersion.markApproved("reviewer-1");
-        npmVersion.markListed(Instant.now().toEpochMilli());
-        assertThat(npmVersion.getStatus()).isEqualTo(PluginVersionStatus.LISTED);
+        npmVersion.markPublished(Instant.now().toEpochMilli());
+        assertThat(npmVersion.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
         assertThat(npmVersion.getNextAttemptAt()).isNull();
         assertThat(npmVersion.getPublishError()).isNull();
     }
@@ -169,7 +169,7 @@ class PluginPublishChainQaProbeTest {
                 .isInstanceOf(DomainConflictException.class);
         assertThatThrownBy(version::markAwaitingReview)
                 .isInstanceOf(DomainConflictException.class);
-        assertThatThrownBy(() -> version.markListed(Instant.now().toEpochMilli()))
+        assertThatThrownBy(() -> version.markPublished(Instant.now().toEpochMilli()))
                 .isInstanceOf(DomainConflictException.class);
         assertThatThrownBy(() -> version.queuePublishRetry("author"))
                 .isInstanceOf(DomainConflictException.class);
@@ -201,7 +201,7 @@ class PluginPublishChainQaProbeTest {
     // ---------- 4. 停机提交收敛 ----------
 
     @Test
-    @DisplayName("PUBLISH_FAILED 的提交在重试成功后收敛为 LISTED（手动重试成功路径）")
+    @DisplayName("PUBLISH_FAILED 的提交在重试成功后收敛为 PUBLISHED（手动重试成功路径）")
     void failedPublicationConvergesToListedWhenTheRetrySucceeds() {
         PluginSubmit submission = new PluginSubmit(1L, "user-1",
                 PluginSubmitSource.ZIP, "demo", "1.0.0");
@@ -212,7 +212,7 @@ class PluginPublishChainQaProbeTest {
         assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISH_FAILED);
 
         submission.convergeToListed(31L, 41L);
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISHED);
     }
 
     // ---------- 5. 4xx 脱敏 ----------
@@ -286,7 +286,7 @@ class PluginPublishChainQaProbeTest {
         }
         // PRD v2.21 定稿文案逐字符比对（zh）。
         assertThat(mapper.readTree(Files.readString(locales.resolve("zh.json")))
-                .path("plugin").path("review").path("notListed").asText()).isEqualTo(FIXED_NOT_LISTED);
+                .path("plugin").path("review").path("notListed").asText()).isEqualTo(FIXED_NOT_PUBLISHED);
         // 用户可见表面不得出现平台内部动作/通道说法（S20）。
         for (String language : languages) {
             String json = Files.readString(locales.resolve(language + ".json"));

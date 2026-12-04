@@ -12,7 +12,7 @@ public interface PluginRepository {
 
     Optional<Plugin> findLockedById(Long id);
 
-    List<Plugin> findLockedListedByNamespaceIdAndSlug(Long namespaceId, String slug);
+    List<Plugin> findLockedPublishedByNamespaceIdAndSlug(Long namespaceId, String slug);
     List<Plugin> findLockedByNamespaceIdAndSlug(Long namespaceId, String slug);
 
     List<Plugin> findByNamespaceIdAndSlug(Long namespaceId, String slug);

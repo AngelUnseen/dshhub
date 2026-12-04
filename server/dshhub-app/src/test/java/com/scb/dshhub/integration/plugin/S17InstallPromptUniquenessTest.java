@@ -45,7 +45,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  * 安装文档 URL 的 {@code {version}} 段，和 {@code name@{version}}。任何一处单独变化都会让
  * 用户复制到"文档说 A、命令装 B"的组合，而 DSH 那边不会报错，只会装错。
  *
- * <p>本测试把三条断言依次钉住：两处相等 → 都等于此刻最新 {@code LISTED} 版本 →
+ * <p>本测试把三条断言依次钉住：两处相等 → 都等于此刻最新 {@code PUBLISHED} 版本 →
  * {@code versions[]} 不承载任何安装路径信息（否则前端就有第二种拼法）。
  */
 class S17InstallPromptUniquenessTest {
@@ -78,7 +78,7 @@ class S17InstallPromptUniquenessTest {
     }
 
     @Test
-    @DisplayName("installPrompt 的两处版本逐字符相等，且等于最新 LISTED 版本")
+    @DisplayName("installPrompt 的两处版本逐字符相等，且等于最新 PUBLISHED 版本")
     void thePromptCarriesOneVersionTwice() {
         givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L),
                 listedVersion(21L, "1.1.0", 1_700_000_200L));
@@ -105,7 +105,7 @@ class S17InstallPromptUniquenessTest {
     }
 
     @Test
-    @DisplayName("最新版本被撤下后，prompt 立刻改用剩下的 LISTED 版本（不允许指向 404）")
+    @DisplayName("最新版本被撤下后，prompt 立刻改用剩下的 PUBLISHED 版本（不允许指向 404）")
     void thePromptFollowsTheLatestListedVersionAfterAYank() {
         PluginVersion newest = listedVersion(22L, "2.0.0", 1_700_000_300L);
         newest.yank("author-1");
@@ -165,7 +165,7 @@ class S17InstallPromptUniquenessTest {
         PluginVersion row = new PluginVersion(10L, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
-        row.markListed(publishTimestamp);
+        row.markPublished(publishTimestamp);
         return row;
     }
 

@@ -22,7 +22,7 @@ class PluginVisibilityPolicyTest {
         VisibilityDecision publicInPublic = decision(PluginVisibility.PUBLIC, true, PluginVisibilityActor.anonymous());
         assertThat(publicInPublic.inIndex()).isTrue();
         assertThat(publicInPublic.canView()).isTrue();
-        assertThat(publicInPublic.statusKey()).isEqualTo(PluginVisibilityI18nKeys.STATUS_LISTED);
+        assertThat(publicInPublic.statusKey()).isEqualTo(PluginVisibilityI18nKeys.STATUS_PUBLISHED);
         assertThat(publicInPublic.noticeKey()).isNull();
 
         for (PluginVisibility visibility : PluginVisibility.values()) {
@@ -61,7 +61,7 @@ class PluginVisibilityPolicyTest {
                 PluginVisibilityActor.anonymous());
 
         assertThat(decision.statusKey()).isEqualTo(PluginVisibilityI18nKeys.STATUS_NAMESPACE_ONLY);
-        assertThat(decision.statusKey()).isNotEqualTo(PluginVisibilityI18nKeys.STATUS_LISTED);
+        assertThat(decision.statusKey()).isNotEqualTo(PluginVisibilityI18nKeys.STATUS_PUBLISHED);
         assertThat(decision.noticeKey()).isEqualTo(PluginVisibilityI18nKeys.NOTICE_NAMESPACE_ONLY);
         assertThat(decision.inIndex()).isFalse();
     }
@@ -154,7 +154,7 @@ class PluginVisibilityPolicyTest {
 
     @Test
     void i18nKeysAreTheFrozenOnesFromDesignSection10_5() {
-        assertThat(PluginVisibilityI18nKeys.STATUS_LISTED).isEqualTo("plugin.visibility.status.listed");
+        assertThat(PluginVisibilityI18nKeys.STATUS_PUBLISHED).isEqualTo("plugin.visibility.status.published");
         assertThat(PluginVisibilityI18nKeys.STATUS_NAMESPACE_ONLY)
                 .isEqualTo("plugin.visibility.status.namespaceOnly");
         assertThat(PluginVisibilityI18nKeys.STATUS_PRIVATE).isEqualTo("plugin.visibility.status.private");

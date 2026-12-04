@@ -11,7 +11,7 @@ package com.scb.dshhub.domain.plugin.service;
  */
 public final class PluginVisibilityI18nKeys {
 
-    public static final String STATUS_LISTED = "plugin.visibility.status.listed";
+    public static final String STATUS_PUBLISHED = "plugin.visibility.status.published";
     public static final String STATUS_NAMESPACE_ONLY = "plugin.visibility.status.namespaceOnly";
     public static final String STATUS_PRIVATE = "plugin.visibility.status.private";
     public static final String STATUS_SPACE_PRIVATE = "plugin.visibility.status.spacePrivate";

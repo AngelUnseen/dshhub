@@ -63,7 +63,7 @@ classDiagram
         +String nameReleasedBy
         +long promptCopyCount
         +markPending()
-        +markListed(versionId)
+        +markPublished(versionId)
         +hide(actor, reasonCode)
         +restore(actor)
         +block(actor, reason)
@@ -102,7 +102,7 @@ classDiagram
         +markAwaitingReview()
         +markApproved(reviewer)
         +markPublishing()
-        +markListed(publishTimestamp)
+        +markPublished(publishTimestamp)
         +markPublishFailed(error, retryable)
         +retryPublish(actor)
         +reject(reasonCode)

@@ -88,12 +88,12 @@ class PluginSubmitRulesTest {
         assertThat(PluginSubmitRouting.requiresReview(NamespaceType.GLOBAL, 9L)).isFalse();
 
         assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.NPM, false)).isEqualTo(PluginSubmitStatus.LISTED);
+                PluginSubmitSource.NPM, false)).isEqualTo(PluginSubmitStatus.PUBLISHED);
         assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
                 PluginSubmitSource.ZIP, false)).isEqualTo(PluginSubmitStatus.PUBLISHING);
         assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.ZIP, true)).isEqualTo(PluginSubmitStatus.REVIEW_PENDING);
+                PluginSubmitSource.ZIP, true)).isEqualTo(PluginSubmitStatus.PENDING_REVIEW);
         assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.GIT, true)).isEqualTo(PluginSubmitStatus.REVIEW_PENDING);
+                PluginSubmitSource.GIT, true)).isEqualTo(PluginSubmitStatus.PENDING_REVIEW);
     }
 }

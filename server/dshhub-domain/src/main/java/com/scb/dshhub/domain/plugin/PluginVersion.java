@@ -24,7 +24,7 @@ import org.hibernate.type.SqlTypes;
  * 不可变版本记录，采用 design §5.2 的七态状态机。
  *
  * <p>{@code PUBLISHING} 与发布重试只发生在上传型来源
- * （{@link PluginSubmitSource#requiresPublication()}）；npm/git 审核通过后直接 LISTED。
+ * （{@link PluginSubmitSource#requiresPublication()}）；npm/git 审核通过后直接 PUBLISHED。
  */
 @Entity
 @Table(name = "plugin_version")
@@ -155,7 +155,7 @@ public class PluginVersion {
         return version;
     }
 
-    /** 上架时间（Unix 秒）；只有 {@code LISTED} 版本才有值。索引生成要求它必须存在。 */
+    /** 上架时间（Unix 秒）；只有 {@code PUBLISHED} 版本才有值。索引生成要求它必须存在。 */
     public Long getPublishTimestamp() {
         return publishTimestamp;
     }
@@ -302,7 +302,7 @@ public class PluginVersion {
 
     public void markAwaitingReview() {
         requireStatus(PluginVersionStatus.SCAN_PASSED);
-        this.status = PluginVersionStatus.REVIEW_PENDING;
+        this.status = PluginVersionStatus.PENDING_REVIEW;
     }
 
         /**
@@ -312,7 +312,7 @@ public class PluginVersion {
          */
     public void markApproved(String reviewer) {
         requireNonBlank(reviewer, "reviewer");
-        requireStatus(PluginVersionStatus.REVIEW_PENDING);
+        requireStatus(PluginVersionStatus.PENDING_REVIEW);
         this.status = PluginVersionStatus.APPROVED;
         this.nextAttemptAt = Instant.now(Clock.systemUTC());
     }
@@ -322,10 +322,10 @@ public class PluginVersion {
         this.status = PluginVersionStatus.PUBLISHING;
     }
 
-    public void markListed(long publishTimestamp) {
+    public void markPublished(long publishTimestamp) {
         requireStatus(PluginVersionStatus.SCAN_PASSED, PluginVersionStatus.APPROVED,
-                PluginVersionStatus.PUBLISHING, PluginVersionStatus.YANKED, PluginVersionStatus.REVIEW_PENDING);
-        this.status = PluginVersionStatus.LISTED;
+                PluginVersionStatus.PUBLISHING, PluginVersionStatus.YANKED, PluginVersionStatus.PENDING_REVIEW);
+        this.status = PluginVersionStatus.PUBLISHED;
         this.publishTimestamp = publishTimestamp;
         this.publishError = null;
         this.nextAttemptAt = null;
@@ -410,20 +410,20 @@ public class PluginVersion {
 
     public void reject(String reasonCode) {
         requireNonBlank(reasonCode, "reasonCode");
-        requireStatus(PluginVersionStatus.REVIEW_PENDING);
+        requireStatus(PluginVersionStatus.PENDING_REVIEW);
         this.status = PluginVersionStatus.REJECTED;
     }
 
     public void yank(String actor) {
         requireNonBlank(actor, "actor");
-        requireStatus(PluginVersionStatus.LISTED);
+        requireStatus(PluginVersionStatus.PUBLISHED);
         this.status = PluginVersionStatus.YANKED;
     }
 
     public void unyank(String actor) {
         requireNonBlank(actor, "actor");
         requireStatus(PluginVersionStatus.YANKED);
-        this.status = PluginVersionStatus.LISTED;
+        this.status = PluginVersionStatus.PUBLISHED;
     }
 
     public void attachScanReport(Long reportId, PluginScanVerdict verdict) {
@@ -443,17 +443,17 @@ public class PluginVersion {
         this.scanWaived = true;
     }
 
-        /** 只检查版本自身；索引生成还必须同时检查父插件是否对外上架。 */
+    /** 只检查版本自身；索引生成还必须同时检查父插件是否对外发布。 */
     public boolean isIndexable() {
-        return status == PluginVersionStatus.LISTED
+        return status == PluginVersionStatus.PUBLISHED
                 && scanVerdict != null
                 && !PluginScanVerdict.fromDbValue(scanVerdict).blocksIndex();
     }
 
-        /** 索引生成使用的完整检查：父插件对外上架且父 id 与本版本匹配。 */
+    /** 索引生成使用的完整检查：父插件对外发布且父 id 与本版本匹配。 */
     public boolean isIndexable(Plugin parent) {
         Objects.requireNonNull(parent, "parent must not be null");
-        return parent.isListed()
+        return parent.isPublished()
                 && Objects.equals(parent.getId(), pluginId)
                 && isIndexable();
     }

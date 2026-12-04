@@ -9,7 +9,7 @@ import java.util.List;
  * <p>三条不能违反的口径：
  * <ol>
  *   <li>{@code installPrompt} <b>只有一个</b>：句中两处版本由服务端同一个变量拼两次，
- *       逐字符相等且等于构造响应那一刻的最新 {@code LISTED} 版本；前端不得拼、不得替换；</li>
+ *       逐字符相等且等于构造响应那一刻的最新 {@code PUBLISHED} 版本；前端不得拼、不得替换；</li>
  *   <li>{@code versions[]} 是只读历史，键集合见 {@link PluginVersionSummaryResponse}，
  *       不含逐版本提示词与安装路径；</li>
  *   <li>{@code visibility} 与 {@code namespaceIsPublic} <b>成对下发</b>：只给一个必然渲染错

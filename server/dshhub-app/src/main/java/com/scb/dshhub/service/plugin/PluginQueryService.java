@@ -50,7 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li><b>分发来源</b>只走 {@link PluginDistributionSourceResolver} 的同一个方法；
  *       这里允许一个 60s 只读缓存，且缓存只落在这一处调用点（§8.1.1「详情页复用」）；</li>
  *   <li>{@code installPrompt} 的两处版本由<b>同一个变量</b>拼两次，且等于构造响应那一刻的
- *       最新 {@code LISTED} 版本；</li>
+ *       最新 {@code PUBLISHED} 版本；</li>
  *   <li>{@code versions[]} 只读历史，不含逐版本提示词 / 安装路径。</li>
  * </ol>
  */
@@ -107,7 +107,7 @@ public class PluginQueryService {
      * 安装目标：{@code /dsh/install/**} 渲染所需的全部输入。
      *
      * @param plugin 插件聚合
-     * @param version 精确版本（已确认 {@code LISTED}）
+     * @param version 精确版本（已确认 {@code PUBLISHED}）
      * @param source 分发来源判定结果
      * @param namespaceSlug 空间 slug
      */
@@ -165,7 +165,7 @@ public class PluginQueryService {
         if (namespace.isEmpty()) {
             return Lookup.notFound();
         }
-        Optional<Plugin> plugin = findListedPlugin(namespace.get().getId(), pluginSlug);
+        Optional<Plugin> plugin = findPublishedPlugin(namespace.get().getId(), pluginSlug);
         if (plugin.isEmpty()) {
             return Lookup.notFound();
         }
@@ -177,16 +177,16 @@ public class PluginQueryService {
             return Lookup.forbidden();
         }
         List<PluginVersion> history = history(plugin.get().getId());
-        Optional<PluginVersion> latest = latestListed(history);
+        Optional<PluginVersion> latest = latestPublished(history);
         if (latest.isEmpty()) {
-            // 没有任何 LISTED 版本 → 详情页 404（与"未上架"同义）。
+            // 没有任何 PUBLISHED 版本 → 详情页 404（与"未上架"同义）。
             return Lookup.notFound();
         }
         // 同一个 version 变量拼两处：安装文档 URL 的 {version} 段 + name@{version}。
         String version = latest.get().getVersion();
         String installPrompt = decision.inIndex() ? installPrompt(namespaceSlug, plugin.get().getSlug(),
                 plugin.get().getPackageName(), version) : null;
-        // Git 溯源只取最新 LISTED 版本锁定的指纹，与预检 / 物化写入的是同一组值（PRD 验收 9）。
+        // Git 溯源只取最新 PUBLISHED 版本锁定的指纹，与预检 / 物化写入的是同一组值（PRD 验收 9）。
         PluginVersion latestVersion = latest.get();
         boolean gitSource = latestVersion.getSourceType() == PluginSourceType.GIT;
         String packageName = plugin.get().getPackageName();
@@ -236,7 +236,7 @@ public class PluginQueryService {
         if (namespace.isEmpty()) {
             return Lookup.notFound();
         }
-        Optional<Plugin> plugin = findListedPlugin(namespace.get().getId(), pluginSlug);
+        Optional<Plugin> plugin = findPublishedPlugin(namespace.get().getId(), pluginSlug);
         if (plugin.isEmpty()) {
             return Lookup.notFound();
         }
@@ -247,7 +247,7 @@ public class PluginQueryService {
             return Lookup.forbidden();
         }
         List<PluginVersion> history = history(plugin.get().getId());
-        Optional<PluginVersion> latest = latestListed(history);
+        Optional<PluginVersion> latest = latestPublished(history);
         return Lookup.found(versionSummaries(plugin.get(), history,
                 latest.map(PluginVersion::getVersion).orElse(null)));
     }
@@ -255,8 +255,8 @@ public class PluginQueryService {
     /**
      * 安装文档的目标解析（{@code /dsh/install/**}）。
      *
-     * <p>{@code version} 为空表示旧路径别名（最新 {@code LISTED}）——直接 200 返回最新内容，
-     * 不做 302；精确版本必须是该插件的 {@code LISTED} 版本，{@code YANKED} 一律 404 且不重定向
+     * <p>{@code version} 为空表示旧路径别名（最新 {@code PUBLISHED}）——直接 200 返回最新内容，
+     * 不做 302；精确版本必须是该插件的 {@code PUBLISHED} 版本，{@code YANKED} 一律 404 且不重定向
      * （重定向会让用户装到"这份提示词没承诺过的版本"）。
      */
     @Transactional(readOnly = true)
@@ -265,7 +265,7 @@ public class PluginQueryService {
         if (namespace.isEmpty()) {
             return Lookup.notFound();
         }
-        Optional<Plugin> plugin = findListedPlugin(namespace.get().getId(), pluginSlug);
+        Optional<Plugin> plugin = findPublishedPlugin(namespace.get().getId(), pluginSlug);
         if (plugin.isEmpty()) {
             return Lookup.notFound();
         }
@@ -277,9 +277,9 @@ public class PluginQueryService {
         }
         List<PluginVersion> history = history(plugin.get().getId());
         Optional<PluginVersion> target = version == null || version.isBlank()
-                ? latestListed(history)
+                ? latestPublished(history)
                 : history.stream()
-                        .filter(candidate -> candidate.getStatus() == PluginVersionStatus.LISTED)
+                        .filter(candidate -> candidate.getStatus() == PluginVersionStatus.PUBLISHED)
                         .filter(candidate -> candidate.getVersion().equals(version))
                         .findFirst();
         if (target.isEmpty()) {
@@ -365,11 +365,11 @@ public class PluginQueryService {
         return summaries;
     }
 
-    /** 版本历史：{@code LISTED} 与 {@code YANKED} 两种已对外存在过的状态，按上架时间倒序。 */
+    /** 版本历史：{@code PUBLISHED} 与 {@code YANKED} 两种已对外存在过的状态，按上架时间倒序。 */
     private List<PluginVersion> history(Long pluginId) {
         List<PluginVersion> all = versions.findByPluginId(pluginId);
         return all.stream()
-                .filter(version -> version.getStatus() == PluginVersionStatus.LISTED
+                .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED
                         || version.getStatus() == PluginVersionStatus.YANKED)
                 .sorted(Comparator
                         .comparing(PluginVersion::getPublishTimestamp,
@@ -378,16 +378,16 @@ public class PluginQueryService {
                 .toList();
     }
 
-    private Optional<PluginVersion> latestListed(List<PluginVersion> history) {
+    private Optional<PluginVersion> latestPublished(List<PluginVersion> history) {
         return history.stream()
-                .filter(version -> version.getStatus() == PluginVersionStatus.LISTED)
+                .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED)
                 .max(Comparator.comparing(PluginVersion::getPublishTimestamp,
                         Comparator.nullsFirst(Comparator.naturalOrder())));
     }
 
-    private Optional<Plugin> findListedPlugin(Long namespaceId, String pluginSlug) {
+    private Optional<Plugin> findPublishedPlugin(Long namespaceId, String pluginSlug) {
         return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug).stream()
-                .filter(Plugin::isListed)
+                .filter(Plugin::isPublished)
                 .findFirst();
     }
 

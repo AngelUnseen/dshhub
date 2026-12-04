@@ -25,7 +25,7 @@ sequenceDiagram
     end
 
     WK->>Q: loadIndexablePlugins(limit=maxPluginsPerIndex)
-    Q-->>WK: PluginIndexRow[] (含 namespace 公开性 / LISTED 版本 / 扫描裁决)
+    Q-->>WK: PluginIndexRow[] (含 namespace 公开性 / PUBLISHED 版本 / 扫描裁决)
     WK->>ASM: assemble(input)
     ASM-->>WK: PluginIndexDocument (JSON bytes)
     WK->>ASM: validate(document)
@@ -124,18 +124,18 @@ sequenceDiagram
     AG->>NG: GET /dsh/install/{ns}/{slug}/{version}.md
     NG->>C: proxy_pass
     C->>Q: findPublicInstallTarget(ns, slug, version?)
-    Q->>R: findByNamespaceSlugAndStatus(ns, slug, LISTED)
+    Q->>R: findByNamespaceSlugAndStatus(ns, slug, PUBLISHED)
     alt 不存在 / 私有空间 / 未上架
         C-->>AG: 404 (text/markdown, 统一文案, 不泄漏存在性)
     end
     R-->>Q: plugin + versionList + enginesDsh + source
     alt URL 带 {version}
-        Q->>Q: 取该精确版本 (必须属于本插件且 status=LISTED)
+        Q->>Q: 取该精确版本 (必须属于本插件且 status=PUBLISHED)
         alt 版本不存在或未上架
             C-->>AG: 404 (同一文案)
         end
     else URL 不带版本 (旧路径别名)
-        Q->>Q: 取最新 LISTED 版本
+        Q->>Q: 取最新 PUBLISHED 版本
         Note over Q: 不 302, 直接 200 返回最新内容<br/>避免违反"索引路径禁止重定向"的硬约束
     end
     Q->>S: latestSucceededReport(versionId)
@@ -147,7 +147,7 @@ sequenceDiagram
     Note over C: 实时渲染, 不物化<br/>文档内不含任何 Token / registry 凭据
 ```
 
-**路径有两种形态**：`/dsh/install/{ns}/{slug}/{version}.md`（精确版本，**详情页那一条安装提示词指向的就是它**——全站只有这一个复制入口，见 §7.2 与 §10.2）与 `/dsh/install/{ns}/{slug}.md`（旧路径，等价于"最新 `LISTED` 版本"，直接 200 返回而不是 302）。二者内容都实时渲染，不物化——物化会引入第二份需要重建的产物，且重建失败时会出现"索引指向 A 版本、文档说 B 版本"的不一致；单一路径也无法表达多版本（这正是 R3 的修法）。
+**路径有两种形态**：`/dsh/install/{ns}/{slug}/{version}.md`（精确版本，**详情页那一条安装提示词指向的就是它**——全站只有这一个复制入口，见 §7.2 与 §10.2）与 `/dsh/install/{ns}/{slug}.md`（旧路径，等价于"最新 `PUBLISHED` 版本"，直接 200 返回而不是 302）。二者内容都实时渲染，不物化——物化会引入第二份需要重建的产物，且重建失败时会出现"索引指向 A 版本、文档说 B 版本"的不一致；单一路径也无法表达多版本（这正是 R3 的修法）。
 
 安装文档的分段、标题与顺序**以 `PRD §5.3` 的 7 段模板为准**（段数从 6 调整为 7，本设计不再复述整份模板）。以下是取值规则必须由设计决定的三段，按**段名**对应，不按序号——避免 PRD 调整段序时这里跟着错：
 - 「需要安装的内容」段：`name@version`、`engines.dsh`、来源（npm registry 或 git url + 提交号）。
@@ -155,7 +155,7 @@ sequenceDiagram
 - **（v2.20 ② 删除「能力披露」段）**：安装文档**不附任何能力 / 风险摘要**（用户侧本期不展示披露）。`PluginScanSummaryService.latestSucceededReport` 不再用于安装文档渲染；扫描结论只作上架闸门 + 治理侧审核依据，完整证据只在治理侧——审核页完整报告 `GET /scan-reports/{id}` 与包内文件浏览 §4.7。判定规则、四裁决与证据生成本身不变。
 - `index.md` 用同模板，列出前 50 个插件（超出指向站点 URL）。
 
-版本解析规则：带版本段 → 精确匹配且必须是 `LISTED`；不带版本段 → 最新 `LISTED`。两者都走同一段模板，只有"精确版本"那一行不同。文档对同一 `(slug, version)` 的内容是确定的，因此可以放心给 `max-age=60`。
+版本解析规则：带版本段 → 精确匹配且必须是 `PUBLISHED`；不带版本段 → 最新 `PUBLISHED`。两者都走同一段模板，只有"精确版本"那一行不同。文档对同一 `(slug, version)` 的内容是确定的，因此可以放心给 `max-age=60`。
 
-**`YANKED` / 未上架版本的安装文档一律 404，且不得重定向（本次补，`PRD §5.2` v2.15）**：某个版本被撤版（`YANKED`）后，`/dsh/install/{ns}/{slug}/{version}.md` 必须返回 **404**（与"版本不存在"同一文案，不泄漏"这个版本曾经存在"）；**严禁 301/302 到最新版本**。原因有两层：① `/dsh/*` 的硬约束本来就是"禁止重定向"（`DSH` 客户端会把 30x 当成索引源异常）；② 更实质的是**装错版本**——用户手上那份提示词写着 `1.0.0`，重定向到 `1.1.0` 就等于让他装了一个没被这份提示词承诺过的版本，"复制哪个版本就装哪个版本"的验收口径当场失效。无版本别名 `/dsh/install/{ns}/{slug}.md` 仍解析到当前最新 `LISTED` 版本（这是它本来的语义，不是重定向），撤空后同样 404。
+**`YANKED` / 未上架版本的安装文档一律 404，且不得重定向（本次补，`PRD §5.2` v2.15）**：某个版本被撤版（`YANKED`）后，`/dsh/install/{ns}/{slug}/{version}.md` 必须返回 **404**（与"版本不存在"同一文案，不泄漏"这个版本曾经存在"）；**严禁 301/302 到最新版本**。原因有两层：① `/dsh/*` 的硬约束本来就是"禁止重定向"（`DSH` 客户端会把 30x 当成索引源异常）；② 更实质的是**装错版本**——用户手上那份提示词写着 `1.0.0`，重定向到 `1.1.0` 就等于让他装了一个没被这份提示词承诺过的版本，"复制哪个版本就装哪个版本"的验收口径当场失效。无版本别名 `/dsh/install/{ns}/{slug}.md` 仍解析到当前最新 `PUBLISHED` 版本（这是它本来的语义，不是重定向），撤空后同样 404。
 

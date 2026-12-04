@@ -123,7 +123,7 @@ paths:
   /dsh/install/{namespace}/{slug}/{version}.md:
     get:
       security: []
-      description: 精确版本的安装文档；版本必须属于该插件且 status=LISTED
+      description: 精确版本的安装文档；版本必须属于该插件且 status=PUBLISHED
       parameters:
         - { $ref: '#/components/parameters/Namespace' }
         - { $ref: '#/components/parameters/Slug' }
@@ -135,7 +135,7 @@ paths:
   /dsh/install/{namespace}/{slug}.md:
     get:
       security: []
-      description: 旧路径别名，等价于"最新 LISTED 版本"；直接 200 返回最新内容，不做 302
+      description: 旧路径别名，等价于"最新 PUBLISHED 版本"；直接 200 返回最新内容，不做 302
       parameters: [{ $ref: '#/components/parameters/Namespace' }, { $ref: '#/components/parameters/Slug' }]
       responses:
         '200': { $ref: '#/components/responses/MarkdownDoc' }

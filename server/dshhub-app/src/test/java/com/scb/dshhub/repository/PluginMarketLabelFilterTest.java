@@ -97,9 +97,9 @@ class PluginMarketLabelFilterTest {
             when(published.getId()).thenReturn(91L);
             when(published.getPluginId()).thenReturn(matching.getId());
             when(published.getVersion()).thenReturn("1.2.3");
-            when(published.getStatus()).thenReturn(PluginVersionStatus.LISTED);
+            when(published.getStatus()).thenReturn(PluginVersionStatus.PUBLISHED);
             when(published.getPublishTimestamp()).thenReturn(1_800_000_000L);
-            when(versions.findListedByPluginIdIn(anyList())).thenAnswer(invocation -> {
+            when(versions.findPublishedByPluginIdIn(anyList())).thenAnswer(invocation -> {
                 var pluginIds = (java.util.List<Long>) invocation.getArgument(0);
                 return pluginIds.contains(published.getPluginId()) ? List.of(published) : List.of();
             });
@@ -130,7 +130,7 @@ class PluginMarketLabelFilterTest {
                         .andExpect(jsonPath("$.data.items[0].slug").value("matching"))
                         .andExpect(jsonPath("$.data.items[0].id").doesNotHaveJsonPath())
                         .andExpect(jsonPath("$.data.items[0].publishedVersion.id").value(91))
-                        .andExpect(jsonPath("$.data.items[0].publishedVersion.status").value("LISTED"))
+                        .andExpect(jsonPath("$.data.items[0].publishedVersion.status").value("PUBLISHED"))
                         .andExpect(jsonPath("$.data.items[0].latestVersion").value("1.2.3"))
                         .andExpect(jsonPath("$.data.items[0].labels").doesNotHaveJsonPath());
                 mvc.perform(get(path).param("label", "colorful", "classic").param("size", "1").param("sortBy", "name"))

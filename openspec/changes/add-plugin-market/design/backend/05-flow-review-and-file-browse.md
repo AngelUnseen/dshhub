@@ -40,11 +40,11 @@ sequenceDiagram
         end
         PR->>V: 读 version.submission_source（决定是否需要代发）
         alt 来源 = zip / folder（需要代发）
-            PR->>V: markApproved() : REVIEW_PENDING → APPROVED, next_attempt_at=now
+            PR->>V: markApproved() : PENDING_REVIEW → APPROVED, next_attempt_at=now
             PR->>A: record(PLUGIN_REVIEW_APPROVED, selfReview)
             Note over PR,V: 审核结论落库即生效, 不因代发结果回滚<br/>代发由 worker 在下一轮领走（§4.6 附表）
         else 来源 = npm / git（无需代发）
-            PR->>V: markListed() : REVIEW_PENDING → LISTED（APPROVED 不落库）
+            PR->>V: markPublished() : PENDING_REVIEW → PUBLISHED（APPROVED 不落库）
             PR->>I: markDirty()
             PR->>A: record(PLUGIN_REVIEW_APPROVED, selfReview) 与 record(PLUGIN_VERSION_LISTED) 同一事务
             Note over PR,V: 同一事务内直接上架，没有"已通过待上架"窗口<br/>也没有 PUBLISH_FAILED 这条路（PRD §11 第 17 项）
@@ -62,7 +62,7 @@ sequenceDiagram
         WK->>V: 取 status='APPROVED' 且 next_attempt_at <= now 且 submission_source ∈ {zip,folder} 的版本
         WK->>N: publish(tarball, name, version)
         alt 2xx
-            WK->>V: LISTED + publish_timestamp
+            WK->>V: PUBLISHED + publish_timestamp
             WK->>I: markDirty()
             WK->>A: record(PLUGIN_VERSION_LISTED)
         else 4xx（不可重试：409 版本冲突 / 401 凭据 / 422 包不合法）
@@ -80,7 +80,7 @@ sequenceDiagram
     RC->>RS: rejectReview(taskId, reviewer, comment, roles, platformRoles)
     RS->>PR: reject(taskId, reviewer, comment, roles)
     Note over PR: 与 approve 复用同一通用审核权限<br/>获准自审时审计记 selfReview=true
-    PR->>V: reject() : REVIEW_PENDING → REJECTED
+    PR->>V: reject() : PENDING_REVIEW → REJECTED
     PR->>RT: updateStatusWithVersion(REJECTED)
     PR->>A: record(PLUGIN_VERSION_REJECTED)
     Note over PR: 制品从未离开暂存区, 私服上本来就没有这个版本<br/>所以拒绝不需要任何"撤销已发布制品"的动作
@@ -109,7 +109,7 @@ sequenceDiagram
 | 索引与可见性 | 不进索引；详情页与安装文档对任何人都是 404（还没有可安装产物，不是"无权"）；成员在后台能看到失败原因 |
 | 作者（「我的插件」→ 在途提交） | 阶段显示「已通过审核，等待发布」+ 脱敏原因（`plugin.error.registryPublishFailed`）+ 剩余重试次数 + 「重试发布」按钮；不要求改包（包本身没问题） |
 | 管理员 | 插件治理页可对单版本发起「重试发布」（`POST .../versions/{v}/publish {action: RETRY}`）；连续失败达阈值（`publish_attempt >= 5` 或同一 `name` 24h 内失败 ≥3 次）触发 P1 告警，附 `name@version` 与最后一次错误码 |
-| 恢复路径 | 修私服凭据/保留策略 → 手动重试或等自动退避重试 → 成功即 `LISTED` + `markDirty`，全程不重走扫描与审核 |
+| 恢复路径 | 修私服凭据/保留策略 → 手动重试或等自动退避重试 → 成功即 `PUBLISHED` + `markDirty`，全程不重走扫描与审核 |
 | 重试/代发时的版本（npm） | 重试与代发**始终用提交时冻结的 `resolvedVersion`**，不重新解析 latest——即使上游此刻发了新版本，也不会把"审过的 A"换成"没审过的 B"；"扫的就是发的"对比基准就是这份冻结版本 + 其 sha512（§4.2 第 0/2 条、§8.4 第 15 条） |
 | 不许做的事 | 不许把它降级成"审核通过即可见"（索引里没有制品，DSH 装上会 404）；也不许静默丢弃——静默等于作者永远等不到结果 |
 

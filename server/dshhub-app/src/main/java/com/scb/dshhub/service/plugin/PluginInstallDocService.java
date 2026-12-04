@@ -55,7 +55,7 @@ public class PluginInstallDocService {
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
-     * @param version 精确版本；为空表示"最新 {@code LISTED}"（旧路径别名，直接 200 不重定向）
+     * @param version 精确版本；为空表示"最新 {@code PUBLISHED}"（旧路径别名，直接 200 不重定向）
      * @return 文档；不存在 / 未上架 / 私有空间 / 来源不可判定一律为空（调用方 404）
      */
     @Transactional(readOnly = true)

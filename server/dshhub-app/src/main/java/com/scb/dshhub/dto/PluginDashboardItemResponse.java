@@ -19,12 +19,13 @@ package com.scb.dshhub.dto;
  * @param namespace 空间 slug
  * @param slug 插件 slug
  * @param packageName npm 包名
- * @param status 插件生命周期状态（{@code PENDING}/{@code LISTED}/{@code HIDDEN}/{@code BLOCKED}/{@code REMOVED}）
+ * @param status 插件生命周期状态（{@code PENDING}/{@code PUBLISHED}/{@code HIDDEN}/{@code ARCHIVED}
+ *     四档派生展示态，**不是** {@code PluginStatus} 的取值；{@code PluginStatus} 只有 ACTIVE/ARCHIVED）
  * @param visibility 可见范围
  * @param namespaceIsPublic 所属空间是否公开（与 {@code visibility} 成对使用，判定表见 {@code PRD §8.4}）
  * @param statusKey 状态文案 i18n key（可见性策略单点决定）
  * @param noticeKey 稳定说明句 i18n key；完全公开时为 {@code null}
- * @param latestVersion 当前最新已上架版本；无 {@code LISTED} 版本时为 {@code null}
+ * @param latestVersion 当前最新已上架版本；无 {@code PUBLISHED} 版本时为 {@code null}
  * @param promptCopyCount 复制提示词次数（与详情页、市场卡片同源同字段）
  * @param awaitingPublishVersion 停在"待上架"（APPROVED，或免审退回的 SCAN_PASSED）的最新上传型来源版本号；
  *     无此类版本时为 {@code null}。作者凭它看到「已通过审核，等待发布」（design §4.6 附表）

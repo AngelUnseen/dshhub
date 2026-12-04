@@ -38,7 +38,7 @@ function readPath(bundle: Record<string, unknown>, key: string): unknown {
 }
 
 /** design/frontend/04-i18n-keys.md 逐键规定的用户可见可见性文案（§8.4 三档终态 + 空间私有）。 */
-const VISIBILITY_STATUS_KEYS = ['listed', 'namespaceOnly', 'private', 'spacePrivate'] as const
+const VISIBILITY_STATUS_KEYS = ['published', 'namespaceOnly', 'private', 'spacePrivate'] as const
 const VISIBILITY_NOTICE_KEYS = ['namespaceOnly', 'private', 'spacePrivate'] as const
 const VISIBILITY_REQUIRED_KEYS = [
   ...VISIBILITY_STATUS_KEYS.map((key) => `plugin.visibility.status.${key}`),
@@ -166,9 +166,9 @@ describe('T01 i18n snapshot: plugin.* namespace is four-language even', () => {
       'plugin.review.awaitingPublish',
       'plugin.review.awaitingPublishReason',
       'plugin.review.publishRetry',
-      ...['PENDING', 'PUBLISHING', 'FAILED', 'LISTED']
+      ...['PENDING', 'PUBLISHING', 'FAILED', 'PUBLISHED']
         .map((key) => `plugin.review.publishState.${key}`),
-      ...['SCAN_PASSED', 'REVIEW_PENDING', 'APPROVED', 'PUBLISHING', 'LISTED', 'REJECTED', 'YANKED']
+      ...['SCAN_PASSED', 'PENDING_REVIEW', 'APPROVED', 'PUBLISHING', 'PUBLISHED', 'REJECTED', 'YANKED']
         .map((key) => `plugin.versionStatus.${key}`),
     ] as const
     for (const locale of LOCALES) {

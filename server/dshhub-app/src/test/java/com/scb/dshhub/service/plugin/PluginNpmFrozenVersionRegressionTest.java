@@ -224,7 +224,7 @@ class PluginNpmFrozenVersionRegressionTest {
         boolean listed = stateService.markScanPassed(SUBMISSION_ID, staged, 77L, judgement, false, false);
 
         assertThat(listed).isTrue();
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISHED);
         assertThat(submission.getPluginVersionId()).isEqualTo(VERSION_ID);
 
         ArgumentCaptor<PluginVersion> versionCaptor = ArgumentCaptor.forClass(PluginVersion.class);

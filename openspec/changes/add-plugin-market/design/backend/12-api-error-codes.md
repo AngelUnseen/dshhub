@@ -13,7 +13,7 @@
 | 图标不合法（非 SVG/PNG/JPEG/WebP、超 32 KiB、SVG 含脚本或外部引用、无法解析尺寸） | 422 | `plugin.error.iconInvalid` | 同步（独立上传）/ 异步（包内 `icon` 指向的文件，`VALIDATION_FAILED`） |
 | 可见范围缺失或取值非法（`visibility` ∉ `{PUBLIC, NAMESPACE_ONLY, PRIVATE}`，或四种来源漏传） | 400 | `plugin.error.visibilityInvalid` | 同步（提交前校验）；**不得兜底成 `PUBLIC`**——"没选就公开"是安全事故（`PRD §6.3` v2.16：必选、无留空） |
 | 撤版/恢复的前置状态不满足 | 409 | `plugin.error.versionNotYankable` | 同步 |
-| 恢复到 LISTED 时私服已取不到该制品 | 409 | `plugin.error.publishArtifactMissing` | 同步 |
+| 恢复到 PUBLISHED 时私服已取不到该制品 | 409 | `plugin.error.publishArtifactMissing` | 同步 |
 | 改可见范围时请求的是**变宽**方向（`PRIVATE → *`、`NAMESPACE_ONLY → PUBLIC`） | 409 | `plugin.error.visibilityWidenPending` | 同步（`PATCH .../visibility`）；v1 只受理缩窄，固定文案「v1 不支持放宽可见范围，如需放宽请重新提交」（`PRD §6.3` v2.17 已取消"放宽需审核"口径，v1 只受理缩窄；见 §13 #22、§14.2 Q11 已裁） |
 | 同 `name@version` 已有在途提交 | 409 | `plugin.error.submissionInFlight` | 同步 |
 | `package.json` 缺失/非法 | 422 | `plugin.error.invalidPackage` | 同步 / 异步复核 |
@@ -82,7 +82,7 @@
 | `PLUGIN_CONFLICT_VERSION_NOT_YANKABLE` | 409 | `plugin.error.versionNotYankable` | `{version, status, allowedFrom[]}` · `NONE` | 撤版/恢复前置状态不满足 |
 | `PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE` | 409 | `plugin.error.versionNotReviewable` | `{version, status}` · `NONE` | 审核决定时版本已不在待审态 |
 | `PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE` | 409 | `plugin.error.publishNotRetryable` | `{version, status, sourceType}` · `NONE` | 重试发布前置不符。**`sourceType ∈ {npm, git}` 恒不可重试**（没有这一步），前端据此直接不渲染重试按钮 |
-| `PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING` | 409 | `plugin.error.publishArtifactMissing` | `{version}` · `CONTACT_ADMIN` | 恢复 LISTED 时私服已取不到制品 |
+| `PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING` | 409 | `plugin.error.publishArtifactMissing` | `{version}` · `CONTACT_ADMIN` | 恢复 PUBLISHED 时私服已取不到制品 |
 | `PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH` | 409 | `plugin.error.stagedPackageMismatch` | `{submissionId, expectedSha512Prefix, actualSha512Prefix}` · `CONTACT_ADMIN` | 暂存包字节与记录 `sha512` 不一致 |
 | `PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING` | 409 | `plugin.error.visibilityWidenPending` | `{current, requested, allowedDirections[]}` · `NONE` | 改可见范围请求了变宽方向。`details.allowedDirections` 明确列出 v1 允许的三条缩窄路径，前端据此把选择器里不可选的方向直接置灰，**不靠读文案** |
 

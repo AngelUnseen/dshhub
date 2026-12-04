@@ -194,13 +194,13 @@ export function MyPluginsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2">
-                  {lifecycle === 'LISTED' ? (
+                  {lifecycle === 'PUBLISHED' ? (
                     <Link className="break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
                       {item.packageName ?? item.slug}
                     </Link>
                   ) : <span className="break-all font-medium">{item.packageName ?? item.slug}</span>}
                   <span className="badge-soft bg-muted text-foreground">
-                    {t(lifecycle === 'LISTED' && item.statusKey
+                    {t(lifecycle === 'PUBLISHED' && item.statusKey
                       ? item.statusKey : `plugin.visibility.namespaceList.status.${lifecycle}`)}
                   </span>
                 </div>
@@ -209,14 +209,14 @@ export function MyPluginsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {lifecycle === 'LISTED' && isPluginVisibility(item.visibility) && <PluginVisibilityControl
+                {lifecycle === 'PUBLISHED' && isPluginVisibility(item.visibility) && <PluginVisibilityControl
                   namespace={item.namespace} slug={item.slug} visibility={item.visibility} name={item.packageName ?? item.slug} />}
                 {item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
                   name={item.packageName ?? item.slug} status={item.status} hidden={hidden}
                   canManage={platformAdmin || adminSpaces.has(item.namespace)} canManageVersions />}
               </div>
             </div>
-            {lifecycle === 'LISTED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
+            {lifecycle === 'PUBLISHED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
             {!hidden && item.awaitingPublishVersion && (
               <div className="w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">

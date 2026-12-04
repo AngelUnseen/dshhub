@@ -64,7 +64,7 @@ class S27IndexLabelTest {
                 listedPlugin(11L, 1L, "one", PluginVisibility.PUBLIC),
                 listedPlugin(12L, 1L, "three", PluginVisibility.PUBLIC)));
         when(namespaces.findByIdIn(List.of(1L))).thenReturn(List.of(namespace(1L, "team", NamespaceStatus.ACTIVE)));
-        when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of(
+        when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of(
                 listedVersion(100L, 10L, "1.0.0", 1_700_000_000L),
                 listedVersion(101L, 11L, "1.0.0", 1_700_000_000L),
                 listedVersion(102L, 12L, "1.0.0", 1_700_000_000L)));
@@ -125,7 +125,7 @@ class S27IndexLabelTest {
         PluginVersion row = new PluginVersion(pluginId, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
-        row.markListed(publishTimestamp);
+        row.markPublished(publishTimestamp);
         return row;
     }
 }

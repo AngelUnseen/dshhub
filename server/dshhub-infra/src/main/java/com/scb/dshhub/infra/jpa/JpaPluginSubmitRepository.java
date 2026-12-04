@@ -25,7 +25,7 @@ public interface JpaPluginSubmitRepository
     @Query("""
             select s from PluginSubmit s
             where s.packageName = :packageName and s.version = :version
-              and s.status in ('RECEIVED', 'MATERIALIZING', 'SCANNING', 'REVIEW_PENDING', 'PUBLISHING')
+              and s.status in ('RECEIVED', 'MATERIALIZING', 'SCANNING', 'PENDING_REVIEW', 'PUBLISHING')
             """)
     Optional<PluginSubmit> findActiveByPackageNameAndVersion(
             @Param("packageName") String packageName, @Param("version") String version);
@@ -33,7 +33,7 @@ public interface JpaPluginSubmitRepository
     @Override
     @Query(value = """
             select * from plugin_submission
-            where package_name = :packageName and version = :version and status = 'LISTED'
+            where package_name = :packageName and version = :version and status = 'PUBLISHED'
             order by id desc
             limit 1
             """, nativeQuery = true)

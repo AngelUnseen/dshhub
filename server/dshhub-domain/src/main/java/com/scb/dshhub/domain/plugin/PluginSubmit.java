@@ -299,7 +299,7 @@ public class PluginSubmit {
         requireStatus(PluginSubmitStatus.SCANNING);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
-        this.status = PluginSubmitStatus.REVIEW_PENDING.name();
+        this.status = PluginSubmitStatus.PENDING_REVIEW.name();
     }
 
     /** 裁决通过且空间免审 + 上传型来源：进入代发队列。 */
@@ -325,10 +325,10 @@ public class PluginSubmit {
     }
 
     public void toPublished(Long pluginId, Long versionId) {
-        requireStatus(PluginSubmitStatus.SCANNING, PluginSubmitStatus.PUBLISHING, PluginSubmitStatus.REVIEW_PENDING);
+        requireStatus(PluginSubmitStatus.SCANNING, PluginSubmitStatus.PUBLISHING, PluginSubmitStatus.PENDING_REVIEW);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
-        this.status = PluginSubmitStatus.LISTED.name();
+        this.status = PluginSubmitStatus.PUBLISHED.name();
         this.finishedAt = Instant.now(Clock.systemUTC());
         clearLease();
     }
@@ -345,7 +345,7 @@ public class PluginSubmit {
                 PluginSubmitStatus.PUBLISH_FAILED);
         this.pluginId = Objects.requireNonNull(pluginId, "pluginId must not be null");
         this.pluginVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
-        this.status = PluginSubmitStatus.LISTED.name();
+        this.status = PluginSubmitStatus.PUBLISHED.name();
         this.finishedAt = Instant.now(Clock.systemUTC());
         clearLease();
     }
@@ -362,7 +362,7 @@ public class PluginSubmit {
     /** 审核拒绝（终态）：制品从未离开暂存区，因此没有可撤的包。 */
     public void toReviewRejected(String reasonCode) {
         requireNonBlank(reasonCode, "reasonCode");
-        requireStatus(PluginSubmitStatus.REVIEW_PENDING);
+        requireStatus(PluginSubmitStatus.PENDING_REVIEW);
         this.errorCode = reasonCode;
         this.status = PluginSubmitStatus.REVIEW_REJECTED.name();
         this.finishedAt = Instant.now(Clock.systemUTC());

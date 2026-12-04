@@ -14,12 +14,12 @@ public interface PluginVersionRepository {
     List<PluginVersion> findByPluginId(Long pluginId);
 
         /**
-         * 一次取多个插件下 {@code status = 'LISTED'} 的版本，按上架时间倒序。
+         * 一次取多个插件下 {@code status = 'PUBLISHED'} 的版本，按上架时间倒序。
          *
          * <p>语义与 {@code plugin_version.status} 逐字对应：{@code YANKED} / 待审 / 上架中一律不返回，
          * 因此"不返回"就等价于"不可安装"，调用方不需要二次过滤状态。
          */
-    List<PluginVersion> findListedByPluginIdIn(List<Long> pluginIds);
+    List<PluginVersion> findPublishedByPluginIdIn(List<Long> pluginIds);
 
     /**
      * 代发队列（design §4.6 / tasks.md T13）：{@code status='APPROVED'} 且

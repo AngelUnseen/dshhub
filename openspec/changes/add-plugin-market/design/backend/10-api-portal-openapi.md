@@ -402,7 +402,7 @@ paths:
       security: [{ sessionCookie: [] }]
       description: >-
         撤下 / 恢复单个版本。权限：空间 ADMIN、插件作者、SKILL_ADMIN、SUPER_ADMIN。
-        YANK 前置 status=LISTED；UNYANK 前置 status=YANKED 且该版本最近一次成功报告裁决非 red，
+        YANK 前置 status=PUBLISHED；UNYANK 前置 status=YANKED 且该版本最近一次成功报告裁决非 red，
         且私服仍能取到该制品。两个方向都幂等（重复调用 200，不改首次审计的 reasonCode）。
       requestBody:
         content:
@@ -416,8 +416,8 @@ paths:
       responses:
         '200':
           description: >-
-            已变更并已标脏索引。YANK 若撤掉的是最后一个 LISTED 版本，同一事务内把 plugin.status 置 HIDDEN
-            并把 latest_version_id 回填为剩余最高 LISTED 版本（无则 NULL）；不删除私服制品，
+            已变更并已标脏索引。YANK 若撤掉的是最后一个 PUBLISHED 版本，同一事务内把 plugin.status 置 HIDDEN
+            并把 latest_version_id 回填为剩余最高 PUBLISHED 版本（无则 NULL）；不删除私服制品，
             已安装用户与既有 lockfile 不受影响，仅"市场不可发现"。
         '403': { $ref: '#/components/responses/PluginError' }
         '404': { $ref: '#/components/responses/PluginError' }
@@ -536,8 +536,8 @@ paths:
       security: [{ sessionCookie: [] }]
       description: >-
         通过。对 subjectType=PLUGIN_VERSION：**按提交来源分两种走向**——
-        ① 来源 `zip`/`folder`：版本 REVIEW_PENDING → APPROVED，review_task 结案，代发由 worker 在下一轮领走
-        （不在此接口内调用私服）；② 来源 `npm`/`git`：版本 **REVIEW_PENDING → LISTED 直接上架**（同一事务，`APPROVED` 不落库），
+        ① 来源 `zip`/`folder`：版本 PENDING_REVIEW → APPROVED，review_task 结案，代发由 worker 在下一轮领走
+        （不在此接口内调用私服）；② 来源 `npm`/`git`：版本 **PENDING_REVIEW → PUBLISHED 直接上架**（同一事务，`APPROVED` 不落库），
         `publish_timestamp` 与 `markDirty` 一并写入——npm 的包本来就在源上、git 按仓库地址 + 提交号分发，**都不需要代发**
         （`PRD §6.2`/`§11` 第 17 项）。响应体**只有** `status`，**不得**再返回 `publishScheduled` 之类发布/代发状态字段
         （审核页不需要知道平台内部何时推送，§7.2 五条硬规则 1）。
@@ -546,7 +546,7 @@ paths:
         `PLUGIN_REVIEW_APPROVED` 增加必填字段 `selfReview: true|false`（`actor == submitted_by` 时为 `true`）。
       responses:
         '200':
-          description: 已通过。zip/folder 的发布已入队（上架通常在分钟级完成，端到端 ≤2 分钟见 §8.3）；npm/git 此刻已是 `LISTED`
+          description: 已通过。zip/folder 的发布已入队（上架通常在分钟级完成，端到端 ≤2 分钟见 §8.3）；npm/git 此刻已是 `PUBLISHED`
           content:
             application/json:
               schema:
@@ -555,13 +555,13 @@ paths:
                 properties:
                   status: { type: string, example: APPROVED, description: 'review_task 的结论，两种来源都一样；版本的 status 见 GET 审核项/提交详情' }
         '403': { $ref: '#/components/responses/PluginError', description: 'plugin.error.noPermission（通用审核规则拒绝本次审批）' }
-        '409': { $ref: '#/components/responses/PluginError', description: 乐观锁冲突 / 版本已不在 REVIEW_PENDING }
+        '409': { $ref: '#/components/responses/PluginError', description: 乐观锁冲突 / 版本已不在 PENDING_REVIEW }
 
   /api/v1/reviews/{taskId}/reject:
     post:
       security: [{ sessionCookie: [] }]
       description: >-
-        拒绝（必填理由）。对 subjectType=PLUGIN_VERSION：版本 REVIEW_PENDING → REJECTED（终态），review_task 结案。
+        拒绝（必填理由）。对 subjectType=PLUGIN_VERSION：版本 PENDING_REVIEW → REJECTED（终态），review_task 结案。
         **没有任何"撤销已发布制品"的动作**——制品从未离开暂存区，私服上本来就没有 name@version。
         **权限与 approve 一致**，复用通用审核权限。
         获得自审权限时，审计 `PLUGIN_VERSION_REJECTED` 同样带 `selfReview: true|false`——
@@ -581,7 +581,7 @@ paths:
 
 关于审核通过/拒绝的六条硬规则（链路反转后两条不变，本次补四条：权限同源、允许自审并留痕、两轴正交、审核面口径只谈上架与否）：
 
-1. **通过 = 落库即生效；是否需要代发由来源决定**。`approve` 接口内不调用私服（`publish` 是外部网络调用，可能几十秒）。**zip/folder**：版本 `REVIEW_PENDING → APPROVED`、review_task 结案、写审计，代发交给 worker，作者侧显示"已通过审核，等待发布"；**npm/git**：版本 `REVIEW_PENDING → LISTED` **直接上架**（同一事务写 `publish_timestamp` + `markDirty`），作者侧看到的就是「已上架」，**没有"等待发布"这一态**。响应体**只有** `status`。
+1. **通过 = 落库即生效；是否需要代发由来源决定**。`approve` 接口内不调用私服（`publish` 是外部网络调用，可能几十秒）。**zip/folder**：版本 `PENDING_REVIEW → APPROVED`、review_task 结案、写审计，代发交给 worker，作者侧显示"已通过审核，等待发布"；**npm/git**：版本 `PENDING_REVIEW → PUBLISHED` **直接上架**（同一事务写 `publish_timestamp` + `markDirty`），作者侧看到的就是「已上架」，**没有"等待发布"这一态**。响应体**只有** `status`。
 2. **拒绝 = 终态，无任何撤销动作**。制品从未推送，`REJECTED` 就是结束；审核人不需要为"撤销已发布"再等一个异步结果（v2.2 的 `revokeState` 字段与整条撤包链路已删除）。
 3. **暂存文件沿用审核详情的访问权限**。审批使用通用审核权限。
 4. **自审审计**。获准自审时，`PLUGIN_REVIEW_APPROVED` 与 `PLUGIN_VERSION_REJECTED` 记录 `selfReview: true`。其他审批记录 `false`。
@@ -615,7 +615,7 @@ paths:
 
 | 字段 | 规则 |
 |---|---|
-| `latestVersion` | 只读，当前最新 `LISTED` 版本（按 `publish_timestamp` 取最大值）。页面上没有任何控件能改变它 |
+| `latestVersion` | 只读，当前最新 `PUBLISHED` 版本（按 `publish_timestamp` 取最大值）。页面上没有任何控件能改变它 |
 | `installPrompt` | 服务端渲染好的整句：`请按照 {publicBaseUrl}/dsh/install/{ns}/{slug}/{version}.md 安装 DSH 插件 {packageName}@{version}。` 两处 `{version}` **由同一个变量拼两次**；前端不得拼、不得替换、不得二次模板化 |
 | `versions[]` | **降为只读历史**：版本号 / 上架时间 / `engines.dsh` / 来源（只写 `npm` / `git`，**不展示内部主机名、registry 域名、仓库主机地址**，PRD §5.1 v2.19 ⑧）/ 是否已撤版 / 「最新」标记。**不显示「该版本裁决徽标」**（PRD §5.1 v2.19 ③）。**不含**逐版本提示词、**不含**逐版本复制或安装入口、**不含**安装文档路径字段。多给一个可复制版本，就等于让用户能装到一个"当前详情页没在卖"的版本，`PRD §5.2` 的"永远指向确定版本"当场失效 |
 | 不做 | 不做 `VersionSelect`（下拉 / 单选 / 输入框都不做）、不接受 `?version=` 查询参数、不提供按版本的 `installPrompt`（§16 S19 有 DOM 断言 + 接口断言） |
@@ -625,7 +625,7 @@ paths:
 
 **"复制那一刻的最新版本"怎么落地**：`installPrompt` **不进 60s 缓存**——详情页其他字段按 §10.3 的 `staleTime` 缓存，这一句必须 `no-store`；复制动作前若当前 query 的 `dataUpdatedAt` 已超过 60s，先 `refetch` 一次再复制。理由不是性能洁癖：把一个可能已撤版的版本号缓存一分钟，用户复制出来的提示词就会指向一个已经 404 的安装文档（§4.5 的撤版 404 规则），而他会以为是站点坏了。
 
-**详情 DTO 还必须成对下发 `visibility` + `namespaceIsPublic`**（`PRD §8.4` v2.16，字段定义见 §7.3）：状态文案与"能不能看"都由这两个字段的组合决定，**前端不得按空间名或路由推断**；`NAMESPACE_ONLY` / `PRIVATE` 的插件即使版本全部 `LISTED` 也不进索引（收录前置条件见 §8.1）。只给其中一个必然渲染错，见 §16 S24。
+**详情 DTO 还必须成对下发 `visibility` + `namespaceIsPublic`**（`PRD §8.4` v2.16，字段定义见 §7.3）：状态文案与"能不能看"都由这两个字段的组合决定，**前端不得按空间名或路由推断**；`NAMESPACE_ONLY` / `PRIVATE` 的插件即使版本全部 `PUBLISHED` 也不进索引（收录前置条件见 §8.1）。只给其中一个必然渲染错，见 §16 S24。
 
 #### 7.2.2 结构化错误码：每种同步校验失败都必须有稳定 `errorCode`（本次新增）
 
@@ -642,7 +642,7 @@ paths:
   "error": "plugin.error.versionExists",
   "errorCode": "PLUGIN_CONFLICT_VERSION_EXISTS",
   "message": "该版本已存在，请先在上游 npm 发布新版本后重新提交",
-  "details": { "packageName": "@team/bar", "version": "1.0.3", "sourceType": "npm", "existingStatus": "LISTED", "guidance": "BUMP_VERSION" }
+  "details": { "packageName": "@team/bar", "version": "1.0.3", "sourceType": "npm", "existingStatus": "PUBLISHED", "guidance": "BUMP_VERSION" }
 }
 ```
 

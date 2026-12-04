@@ -3990,7 +3990,7 @@
         "PENDING": "Ожидает публикации",
         "PUBLISHING": "Публикация",
         "FAILED": "Ошибка публикации",
-        "LISTED": "Опубликован"
+        "PUBLISHED": "Опубликован"
       },
       "resourceType": "Плагин",
       "kind": "Проверка версии плагина",
@@ -4021,10 +4021,10 @@
     },
     "versionStatus": {
       "SCAN_PASSED": "Проверка пройдена",
-      "REVIEW_PENDING": "Ожидает проверки",
+      "PENDING_REVIEW": "Ожидает проверки",
       "APPROVED": "Ожидает публикации",
       "PUBLISHING": "Публикация",
-      "LISTED": "Опубликован",
+      "PUBLISHED": "Опубликован",
       "REJECTED": "Отклонён",
       "YANKED": "Отозван"
     },
@@ -4301,7 +4301,7 @@
     "visibility": {
       "registry": "Реестр npm {{registry}}",
       "status": {
-        "listed": "Опубликован",
+        "published": "Опубликован",
         "namespaceOnly": "Только пространство имён",
         "private": "Приватный",
         "spacePrivate": "Одобрен (только в пространстве)"
@@ -4341,7 +4341,7 @@
         "clearFilters": "Сбросить фильтры",
         "status": {
           "PENDING": "Ожидает проверки",
-          "LISTED": "Опубликован",
+          "PUBLISHED": "Опубликован",
           "HIDDEN": "Скрыт",
           "ARCHIVED": "В архиве"
         }

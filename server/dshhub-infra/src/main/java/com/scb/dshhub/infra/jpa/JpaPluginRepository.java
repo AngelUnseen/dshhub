@@ -31,7 +31,7 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug "
             + "and p.status = com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE "
             + "and p.hidden = false and p.latestVersionId is not null order by p.id")
-    List<Plugin> findLockedListedByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
+    List<Plugin> findLockedPublishedByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
                                                       @Param("slug") String slug);
 
     @Override

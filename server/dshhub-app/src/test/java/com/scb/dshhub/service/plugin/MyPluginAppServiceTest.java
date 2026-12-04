@@ -114,7 +114,7 @@ class MyPluginAppServiceTest {
         Plugin other = plugin(2L, PluginStatus.ACTIVE, false, true);
         when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(matching, other));
         when(projections.projectForOwnerSummary(matching)).thenReturn("PUBLISHED".equals(filter)
-                ? projection("LISTED", null) : projection(null, "REJECTED"));
+                ? projection("PUBLISHED", null) : projection(null, "REJECTED"));
         when(projections.projectForOwnerSummary(other)).thenReturn(projection(null, "SCAN_PASSED"));
         when(queries.getAwaitingPublication(List.of(matching, other))).thenReturn(Map.of());
         when(queries.getPluginSummaries(List.of(matching), "owner")).thenReturn(List.of(summary(1L)));
@@ -186,7 +186,7 @@ class MyPluginAppServiceTest {
         when(plugin.getId()).thenReturn(id);
         when(plugin.getStatus()).thenReturn(status);
         when(plugin.isHidden()).thenReturn(hidden);
-        when(plugin.hasListedVersion()).thenReturn(listed);
+        when(plugin.hasPublishedVersion()).thenReturn(listed);
         return plugin;
     }
 

@@ -61,12 +61,12 @@
 publicBaseUrl = DSHHUB_PUBLIC_BASE_URL  去掉尾部 '/'
 indexUrl      = publicBaseUrl + "/dsh/index.json"
 installDocUrl = publicBaseUrl + "/dsh/install/{ns}/{slug}/{version}.md"    // 索引里每行按版本生成
-installDocAliasUrl = publicBaseUrl + "/dsh/install/{ns}/{slug}.md"          // 老路径，语义为"最新 LISTED 版本"
+installDocAliasUrl = publicBaseUrl + "/dsh/install/{ns}/{slug}.md"          // 老路径，语义为"最新 PUBLISHED 版本"
 homepage      = publicBaseUrl + "/plugins/{ns}/{slug}"
 iconPath      = "icons/{pluginKey}.{ext}"                                   // 索引内相对路径，不含前导 '/'
 ```
 
-`installDocUrl` 一律带版本段：索引 `plugins[]` 里给的是"这个版本"的安装文档，而"复制哪个版本就装哪个版本"是产品侧已经定死的验收口径，无版本段的路径表达不了它。`installDocAliasUrl` 只作为兼容入口保留（v1 之前放出过的老链接、以及用户手写），**直接 200 返回最新 `LISTED` 版本的内容，不做 302**——`/dsh/*` 的硬约束是"禁止重定向"（D§4.5、D§7.1）。
+`installDocUrl` 一律带版本段：索引 `plugins[]` 里给的是"这个版本"的安装文档，而"复制哪个版本就装哪个版本"是产品侧已经定死的验收口径，无版本段的路径表达不了它。`installDocAliasUrl` 只作为兼容入口保留（v1 之前放出过的老链接、以及用户手写），**直接 200 返回最新 `PUBLISHED` 版本的内容，不做 302**——`/dsh/*` 的硬约束是"禁止重定向"（D§4.5、D§7.1）。
 
 `DSHHUB_PUBLIC_BASE_URL` 为空时：`/dsh/index.json` 仍可匿名读取（DSH 拿到的是相对 `icons/` 图标），但**索引生成失败**（无法产出绝对 `homepage`）。这是刻意的：宁可不出索引，也不产出一份让 DSH 点不进去的半残索引。
 

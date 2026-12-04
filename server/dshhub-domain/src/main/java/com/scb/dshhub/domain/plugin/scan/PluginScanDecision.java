@@ -114,7 +114,7 @@ public class PluginScanDecision {
     }
 
     /**
-     * 版本是否可进索引：{@code LISTED} 由调用方另判，这里只看裁决与放行。
+     * 版本是否可进索引：{@code PUBLISHED} 由调用方另判，这里只看裁决与放行。
      * 红线未被放行即不可收录，且这是**过滤**而不是构建失败（design §6.2）。
      */
     public boolean isIndexable(PluginScanVerdict verdict, boolean waived) {

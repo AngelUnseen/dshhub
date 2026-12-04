@@ -199,9 +199,9 @@ class PluginSubmitStateServiceTest {
         assertThat(task.getValue().getSubjectVersion()).isEqualTo("1.0.0");
         assertThat(task.getValue().getSubmittedBy()).isEqualTo("user-1");
         assertThat(task.getValue().getSkillVersionId()).isNull();
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.REVIEW_PENDING);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PENDING_REVIEW);
         verify(versions, Mockito.atLeastOnce()).save(Mockito.argThat(
-                version -> version.getStatus() == PluginVersionStatus.REVIEW_PENDING));
+                version -> version.getStatus() == PluginVersionStatus.PENDING_REVIEW));
         verify(indexStates, never()).save(any());
     }
 
@@ -211,11 +211,11 @@ class PluginSubmitStateServiceTest {
         when(submissions.findListedByPackageNameAndVersion("demo", "1.0.0")).thenReturn(Optional.empty());
 
         assertThat(service.convergeToListed(SUBMISSION_ID)).isFalse();
-        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmitStatus.LISTED);
+        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmitStatus.PUBLISHED);
     }
 
     @Test
-    @DisplayName("免审 + git：与 npm 同一条直上分支（LISTED），绝不误入代发队列")
+    @DisplayName("免审 + git：与 npm 同一条直上分支（PUBLISHED），绝不误入代发队列")
     void gitSourceListsDirectlyWithoutPublishing() {
         PluginSubmit gitSubmission = new PluginSubmit(1L, "user-1",
                 PluginSubmitSource.GIT, "demo", "1.0.0");
@@ -240,12 +240,12 @@ class PluginSubmitStateServiceTest {
         assertThat(service.markScanPassed(SUBMISSION_ID, staged, 88L, judgement, false, false)).isTrue();
 
         verify(versions, Mockito.atLeastOnce()).save(Mockito.argThat(
-                version -> version.getStatus() == PluginVersionStatus.LISTED));
-        assertThat(gitSubmission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
+                version -> version.getStatus() == PluginVersionStatus.PUBLISHED));
+        assertThat(gitSubmission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISHED);
     }
 
     @Test
-    @DisplayName("代发队列：成功把版本与提交一起收敛为 LISTED，并标脏索引")
+    @DisplayName("代发队列：成功把版本与提交一起收敛为 PUBLISHED，并标脏索引")
     void queuedVersionListingConvergesVersionAndSubmission() {
         PluginVersion version = approvedVersion();
         Plugin plugin = new Plugin(1L, "demo", "demo", "user-1", PluginVisibility.PUBLIC);
@@ -263,12 +263,12 @@ class PluginSubmitStateServiceTest {
         service.markQueuedVersionListed(41L, staged);
 
         verify(versions, Mockito.atLeastOnce()).save(Mockito.argThat(
-                v -> v.getStatus() == PluginVersionStatus.LISTED && v.getPublishTimestamp() != null));
+                v -> v.getStatus() == PluginVersionStatus.PUBLISHED && v.getPublishTimestamp() != null));
         verify(indexStates).save(any(PluginIndexState.class));
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
+        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISHED);
         // 容器状态恒为 ACTIVE；「已上架」由此刻写入的 latestVersionId 派生。
         assertThat(plugin.getStatus()).isEqualTo(com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE);
-        assertThat(plugin.isListed()).isTrue();
+        assertThat(plugin.isPublished()).isTrue();
     }
 
     @Test

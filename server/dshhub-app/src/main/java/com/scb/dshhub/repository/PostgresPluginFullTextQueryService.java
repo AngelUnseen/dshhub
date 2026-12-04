@@ -88,7 +88,7 @@ public class PostgresPluginFullTextQueryService implements SearchQueryService {
         Map<Long, List<PluginVersion>> versionsByPlugin = new LinkedHashMap<>();
         if (!"name".equals(sort) && !"copyCount".equals(sort) && !ordered.isEmpty()) {
             List<Long> ids = ordered.stream().map(Plugin::getId).toList();
-            for (PluginVersion version : versions.findListedByPluginIdIn(ids)) {
+            for (PluginVersion version : versions.findPublishedByPluginIdIn(ids)) {
                 versionsByPlugin.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
             }
         }

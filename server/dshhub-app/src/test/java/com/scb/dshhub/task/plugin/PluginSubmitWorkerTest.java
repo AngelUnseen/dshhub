@@ -50,7 +50,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  * <ul>
  *   <li>{@code RED} 绝不建版本、绝不代发、绝不进入 {@code markScanPassed}（因此也不标脏索引）；</li>
  *   <li>{@code ERROR} 要么退避重试、要么在 {@code maxAttempts} 耗尽后终态；</li>
- *   <li>唯一索引冲突 / 重复投递一律<b>幂等收敛为 {@code LISTED}</b>，而不是报错。</li>
+ *   <li>唯一索引冲突 / 重复投递一律<b>幂等收敛为 {@code PUBLISHED}</b>，而不是报错。</li>
  * </ul>
  */
 class PluginSubmitWorkerTest {
@@ -143,7 +143,7 @@ class PluginSubmitWorkerTest {
     }
 
     @Test
-    @DisplayName("CLEAR + upload publishes the scanned bytes and then converges to LISTED")
+    @DisplayName("CLEAR + upload publishes the scanned bytes and then converges to PUBLISHED")
     void clearUploadPublishes() {
         PluginSubmit submission = submission(PluginSubmitSource.ZIP);
         claimTimes(submission, 1);
@@ -243,7 +243,7 @@ class PluginSubmitWorkerTest {
     }
 
     @Test
-    @DisplayName("a unique-index conflict converges to LISTED instead of failing")
+    @DisplayName("a unique-index conflict converges to PUBLISHED instead of failing")
     void uniqueIndexConflictConverges() {
         PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
@@ -264,7 +264,7 @@ class PluginSubmitWorkerTest {
     }
 
     @Test
-    @DisplayName("a failed convergence retries instead of pretending the submission is LISTED")
+    @DisplayName("a failed convergence retries instead of pretending the submission is PUBLISHED")
     void failedConvergenceRetries() {
         PluginSubmit submission = submission(PluginSubmitSource.NPM);
         claimTimes(submission, 1);
@@ -276,7 +276,7 @@ class PluginSubmitWorkerTest {
         when(state.saveReport(anyLong(), any(), any(), anyString(), anyInt())).thenReturn(42L);
         when(state.markScanPassed(anyLong(), any(), anyLong(), any(), anyBoolean(), anyBoolean()))
                 .thenThrow(new DataIntegrityViolationException("uq_plugin_version"));
-        // 收敛二次确认失败：同 name@version 没有已上架的记录可指，绝不能谎报 LISTED。
+        // 收敛二次确认失败：同 name@version 没有已上架的记录可指，绝不能谎报 PUBLISHED。
         when(state.convergeToListed(SUBMISSION_ID)).thenReturn(false);
 
         worker.process(submission);
@@ -285,7 +285,7 @@ class PluginSubmitWorkerTest {
         verify(state).retryLater(eq(SUBMISSION_ID), any(), eq(PluginScanDecision.SCAN_FAILED_CODE));
         verify(state, never()).failTerminal(anyLong(), anyString(), anyString());
         verify(state, never()).markPublishedAfterUpload(anyLong(), any(), any(), any(), anyBoolean());
-        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmitStatus.LISTED);
+        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmitStatus.PUBLISHED);
     }
 
     @Test
@@ -308,7 +308,7 @@ class PluginSubmitWorkerTest {
         verify(state).convergeToListed(SUBMISSION_ID);
         verify(state, never()).retryLater(anyLong(), any(), anyString());
         verify(state).failTerminal(eq(SUBMISSION_ID), eq(PluginScanDecision.SCAN_FAILED_CODE), anyString());
-        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmitStatus.LISTED);
+        assertThat(submission.getStatus()).isNotEqualTo(PluginSubmitStatus.PUBLISHED);
     }
 
     @Test

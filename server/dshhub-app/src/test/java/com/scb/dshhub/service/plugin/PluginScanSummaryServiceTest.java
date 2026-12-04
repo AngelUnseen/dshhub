@@ -129,7 +129,7 @@ class PluginScanSummaryServiceTest {
     @DisplayName("匿名面：版本不在可见历史（待审 / 上架中）→ 404，不能借它探测审核进度")
     void userSummaryIsNotFoundForVersionsOutsideTheVisibleHistory() {
         givenPlugin(PluginVisibility.PUBLIC);
-        PluginVersion pending = version(PluginVersionStatus.REVIEW_PENDING);
+        PluginVersion pending = version(PluginVersionStatus.PENDING_REVIEW);
         when(versions.findByPluginId(1L)).thenReturn(List.of(pending));
 
         PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
@@ -139,11 +139,11 @@ class PluginScanSummaryServiceTest {
     }
 
     @Test
-    @DisplayName("匿名面：hidden=true 的 LISTED 插件 → 404（公开扫描报告读路径排除隐藏插件）")
+    @DisplayName("匿名面：hidden=true 的 PUBLISHED 插件 → 404（公开扫描报告读路径排除隐藏插件）")
     void userSummaryIsNotFoundForHiddenPlugin() {
         Namespace namespace = namespace();
         Plugin hidden = plugin(false, PluginVisibility.PUBLIC);
-        PluginVersion listed = version(PluginVersionStatus.LISTED);
+        PluginVersion listed = version(PluginVersionStatus.PUBLISHED);
         PluginScanReport report = succeededReport(9L);
         when(hidden.isHidden()).thenReturn(true);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
@@ -270,7 +270,7 @@ class PluginScanSummaryServiceTest {
         // Mockito 会把它当成一次嵌套 stubbing（UnfinishedStubbing），且报错位置具有误导性。
         Namespace namespace = namespace();
         Plugin plugin = plugin(true, visibility);
-        PluginVersion listed = version(PluginVersionStatus.LISTED);
+        PluginVersion listed = version(PluginVersionStatus.PUBLISHED);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(plugin));
         when(versions.findByPluginId(1L)).thenReturn(List.of(listed));
@@ -285,7 +285,7 @@ class PluginScanSummaryServiceTest {
         return namespace;
     }
 
-    /** {@code listed} 是派生值 {@code isListed()} 的桩：容器状态恒为 ACTIVE，上架与否另有依据。 */
+    /** {@code listed} 是派生值 {@code isPublished()} 的桩：容器状态恒为 ACTIVE，上架与否另有依据。 */
     private Plugin plugin(boolean listed, PluginVisibility visibility) {
         Plugin plugin = mock(Plugin.class);
         when(plugin.getId()).thenReturn(1L);
@@ -293,7 +293,7 @@ class PluginScanSummaryServiceTest {
         when(plugin.getSlug()).thenReturn("hello");
         when(plugin.getPackageName()).thenReturn("dsh-plugin-hello");
         when(plugin.getStatus()).thenReturn(PluginStatus.ACTIVE);
-        when(plugin.isListed()).thenReturn(listed);
+        when(plugin.isPublished()).thenReturn(listed);
         when(plugin.getVisibility()).thenReturn(visibility);
         when(plugin.getCreatedBy()).thenReturn(SUBMITTER);
         return plugin;

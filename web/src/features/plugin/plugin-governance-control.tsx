@@ -54,7 +54,7 @@ export function PluginGovernanceControl({ namespace, slug, name, status, hidden:
     enabled: open && isVersionAction,
   })
   const eligible = versions.data?.filter(version => version.version
-    && version.status === (action === 'YANK' ? 'LISTED' : 'YANKED')) ?? []
+    && version.status === (action === 'YANK' ? 'PUBLISHED' : 'YANKED')) ?? []
   const mutation = useMutation({
     mutationFn: () => {
       let endpoint = '/lifecycle'

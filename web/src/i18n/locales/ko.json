@@ -3984,7 +3984,7 @@
         "PENDING": "게시 대기",
         "PUBLISHING": "게시 중",
         "FAILED": "게시 실패",
-        "LISTED": "등록됨"
+        "PUBLISHED": "등록됨"
       },
       "resourceType": "플러그인",
       "kind": "플러그인 버전 검토",
@@ -4015,10 +4015,10 @@
     },
     "versionStatus": {
       "SCAN_PASSED": "검사 통과",
-      "REVIEW_PENDING": "검토 대기 중",
+      "PENDING_REVIEW": "검토 대기 중",
       "APPROVED": "게시 대기",
       "PUBLISHING": "게시 중",
-      "LISTED": "등록됨",
+      "PUBLISHED": "등록됨",
       "REJECTED": "거부됨",
       "YANKED": "철회됨"
     },
@@ -4295,7 +4295,7 @@
     "visibility": {
       "registry": "npm 레지스트리 {{registry}}",
       "status": {
-        "listed": "게시됨",
+        "published": "게시됨",
         "namespaceOnly": "네임스페이스 전용",
         "private": "비공개",
         "spacePrivate": "승인됨(공간 내에서만 표시)"
@@ -4335,7 +4335,7 @@
         "clearFilters": "필터 지우기",
         "status": {
           "PENDING": "검토 대기",
-          "LISTED": "등록됨",
+          "PUBLISHED": "등록됨",
           "HIDDEN": "숨김",
           "ARCHIVED": "보관됨"
         }

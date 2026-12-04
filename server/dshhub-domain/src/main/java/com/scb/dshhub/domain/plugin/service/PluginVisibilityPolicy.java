@@ -71,7 +71,7 @@ public final class PluginVisibilityPolicy {
         }
 
         // 判定表第 1 行：唯一进索引的组合——公开空间 + PUBLIC。
-        return new VisibilityDecision(true, true, PluginVisibilityI18nKeys.STATUS_LISTED, null);
+        return new VisibilityDecision(true, true, PluginVisibilityI18nKeys.STATUS_PUBLISHED, null);
     }
 
     /**

@@ -45,7 +45,7 @@ public final class PluginPublicUrlBuilder {
         return installDocBase(namespaceSlug, pluginSlug) + "/" + segment(version) + ".md";
     }
 
-    /** 旧路径别名：{@code {base}{basePath}/dsh/install/{ns}/{slug}.md}（最新 LISTED，直接 200）。 */
+    /** 旧路径别名：{@code {base}{basePath}/dsh/install/{ns}/{slug}.md}（最新 PUBLISHED，直接 200）。 */
     public String installDocLatestUrl(String namespaceSlug, String pluginSlug) {
         return installDocBase(namespaceSlug, pluginSlug) + ".md";
     }

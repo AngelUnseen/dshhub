@@ -23,7 +23,7 @@ import java.util.Objects;
  * @param homepage 详情页绝对 URL
  * @param repositoryUrl 仓库地址；可为 {@code null}
  * @param category 主标签 slug；无标签为 {@code null}（整键省略）
- * @param versions 全部 {@code LISTED} 版本，按上架时间倒序，至少一项
+ * @param versions 全部 {@code PUBLISHED} 版本，按上架时间倒序，至少一项
  */
 public record DshIndexPlugin(String pluginKey,
                             String name,

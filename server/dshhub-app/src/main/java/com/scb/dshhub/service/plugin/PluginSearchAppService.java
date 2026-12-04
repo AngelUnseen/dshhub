@@ -129,7 +129,7 @@ public class PluginSearchAppService {
                 : namespaceRepository.findByIdIn(namespaceIds).stream()
                         .collect(Collectors.toMap(Namespace::getId, Function.identity()));
 
-        Map<Long, List<PluginVersion>> versionsByPluginId = versionRepository.findListedByPluginIdIn(pluginIds).stream()
+        Map<Long, List<PluginVersion>> versionsByPluginId = versionRepository.findPublishedByPluginIdIn(pluginIds).stream()
                 .collect(Collectors.groupingBy(PluginVersion::getPluginId));
         Comparator<PluginVersion> latestFirst = Comparator
                 .comparing(PluginVersion::getPublishTimestamp, Comparator.nullsLast(Comparator.reverseOrder()))
@@ -150,7 +150,7 @@ public class PluginSearchAppService {
                     var decision = PluginVisibilityPolicy.evaluate(plugin,
                             namespaceContexts.contextOf(namespacesById.get(plugin.getNamespaceId())), actor);
                     return managedContext == null
-                            ? plugin.isListed() && decision.inIndex()
+                            ? plugin.isPublished() && decision.inIndex()
                             : decision.canView();
                 }).toList();
         Map<Long, PluginSummaryResponse.Management> managementByPluginId = managedContext == null ? Map.of()

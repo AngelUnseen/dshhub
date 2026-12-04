@@ -11,10 +11,10 @@
 
 | # | 条件 | 不满足时 |
 |---|---|---|
-| 1 | 插件 `status = 'ACTIVE'`、`hidden = false`、`latest_version_id IS NOT NULL`（三者合起来就是 `Plugin#isListed()`） | 不进索引；对外原因按 `PRD §3.4` 的既有字面量（「未收录：无已上架版本」/「未收录：最新版本裁决为有红线」） |
+| 1 | 插件 `status = 'ACTIVE'`、`hidden = false`、`latest_version_id IS NOT NULL`（三者合起来就是 `Plugin#isPublished()`） | 不进索引；对外原因按 `PRD §3.4` 的既有字面量（「未收录：无已上架版本」/「未收录：最新版本裁决为有红线」） |
 | 2 | 所属命名空间为**公开空间**（`namespace.is_public = true`） | 不进索引；对外原因「未收录：空间为私有」 |
 | 3 | **`plugin.visibility = 'PUBLIC'`**（v2.16 新增） | 不进索引；对外原因「未收录：可见范围非公开」（`PRD §3.4`，**既有字面量，不新造词**） |
-| 4 | 至少一个 `LISTED` 版本，且该版本分发来源可解析（§8.1.1、§8.4 第 16 条） | 不进索引；但"来源探测不确定"（超时 / 5xx）按 §8.1.1 第 3 步**整份构建失败**，与第 1–3 条的"过滤"语义不同，不得混为一谈 |
+| 4 | 至少一个 `PUBLISHED` 版本，且该版本分发来源可解析（§8.1.1、§8.4 第 16 条） | 不进索引；但"来源探测不确定"（超时 / 5xx）按 §8.1.1 第 3 步**整份构建失败**，与第 1–3 条的"过滤"语义不同，不得混为一谈 |
 
 第 2、3 条是**两个正交维度**，不能互相替代：`visibility='PUBLIC'` 落在私有空间里仍不进索引（`PRD §8.4` 第 4 行），反过来 `NAMESPACE_ONLY` 落在公开空间里也不进索引（第 2 行）。
 
@@ -36,9 +36,9 @@
 | `plugins[].homepage` | 详情页绝对 URL：`{publicBaseUrl}{basePath}/plugins/{ns}/{slug}` | base url 未配置 → **构建失败**（不能产出相对 homepage） |
 | `plugins[].repository` | `plugin.repository_url` → `{url}`；一插件一仓库、包在根目录，**不输出 `directory` 字段** | 无仓库 → 省略 |
 | `plugins[].metadata.category` | 该插件的**主标签**：`plugin_label` join `label_definition`，取 `sort_order` 数值最小者的 slug | **无标签 → 整体省略 `category` 字段**（不写空串、不写占位；该字段不在 required 内） |
-| `plugins[].versions[]` | 该插件全部 `status='LISTED'` 版本，按 `publish_timestamp` **倒序** | 0 个 → 整个插件不进索引（`versions` 不能为空） |
+| `plugins[].versions[]` | 该插件全部 `status='PUBLISHED'` 版本，按 `publish_timestamp` **倒序** | 0 个 → 整个插件不进索引（`versions` 不能为空） |
 | `versions[].version` | 精确 SemVer | 生成期校验，非法即构建失败 |
-| `versions[].publishTimestamp` | `plugin_version.publish_timestamp`（Unix 秒，上架时间；不是提交时间） | 为 NULL 的 LISTED 版本视为缺陷 → 构建失败 |
+| `versions[].publishTimestamp` | `plugin_version.publish_timestamp`（Unix 秒，上架时间；不是提交时间） | 为 NULL 的 PUBLISHED 版本视为缺陷 → 构建失败 |
 | `versions[].source` | **只由 `resolveDistributionSource(version)` 的判定结果填充**（§8.1.1）：镜像里有该包该版本 → `{type:"npm", registry}`；明确 404 才 → `{type:"git", url, commit}`（包固定在仓库根目录，**无 `path`**）。**不按 `submission_source` 回填、不双写** | registry 为空 / commit 非 40 hex → 构建失败；探测超时或 5xx → **构建失败并保留上一版**（不降级）；两者都无 → 构建失败（§8.4 第 16 条） |
 | `versions[].engines.dsh` | `plugin_version.engines_dsh` | 为空 → `engines` 整体省略；**不得**填入"未声明"等文案 |
 
@@ -106,7 +106,7 @@ pluginKey = lower(hex(sha1(utf8(package_name))))[0:16]
 | tarball 留存 | `plugin/tarballs/{pluginKey}/{version}/{sha512[0:16]}.tgz` | 不可变，用于追溯 |
 | 提交暂存 | `plugin/staging/{submissionId}/package.tgz` | 状态机终态后 24h 清理 |
 
-图标键**不含版本**：图标属于插件级元数据，取"最新 LISTED 版本"的图标；上传新图标即覆盖同键（覆盖 PUT），无需版本化——如果做得版本化，索引里的相对路径就得随版本变化，反而破坏 DSH 的缓存。
+图标键**不含版本**：图标属于插件级元数据，取"最新 PUBLISHED 版本"的图标；上传新图标即覆盖同键（覆盖 PUT），无需版本化——如果做得版本化，索引里的相对路径就得随版本变化，反而破坏 DSH 的缓存。
 
 指针对象结构：
 
@@ -155,7 +155,7 @@ pluginKey = lower(hex(sha1(utf8(package_name))))[0:16]
 13. 每个条目的 `homepage` 是绝对 `https:`/`http:` URL 且包含 base path。
 14. 同一索引内 `pluginKey` 唯一。
 15. "扫的就是发的"：`plugin_version.sha512` 与对应最新成功报告的 `tarball_sha512` 相等（不等即构建失败，属供应链告警）。**这条断言一律保留，是本设计的审核与溯源根基，不得以任何"删字段"改动为由移除。** 对 npm 来源，被比对的版本是提交那一刻冻结的 `source_payload.resolvedVersion`（不是构建时的 registry latest）——扫描、代发、索引都读同一个冻结版本，才保证 `sha512` 三方一致（§4.2 第 0/2 条）；若某处改成重解析 latest，这条断言就会失败并暴露供应链绕过。
-16. **分发来源可解析**（本次新增）：每个 `LISTED` 版本经 `resolveDistributionSource` 判定后必须得到 `Npm` 或 `Git` 的**确定结果**；`Unresolved`（镜像 404 且无 git 落点）即构建失败并告警——不许"跳过这一条把插件放进去"，也不许写一个 `type:"none"` 之类的占位（DSH 会整份索引拒绝）。**探测过程中任何超时 / 5xx / 网络错误同样视为本条失败，且不得降级到 git**（§8.1.1 红线）。
+16. **分发来源可解析**（本次新增）：每个 `PUBLISHED` 版本经 `resolveDistributionSource` 判定后必须得到 `Npm` 或 `Git` 的**确定结果**；`Unresolved`（镜像 404 且无 git 落点）即构建失败并告警——不许"跳过这一条把插件放进去"，也不许写一个 `type:"none"` 之类的占位（DSH 会整份索引拒绝）。**探测过程中任何超时 / 5xx / 网络错误同样视为本条失败，且不得降级到 git**（§8.1.1 红线）。
 17. **上传方式不得泄漏到索引**：索引字节里**不得出现** `submission_source` 的任何取值（`zip` / `folder` 字面量）与"上传方式"相关字段。做法：生成期对序列化后的字节做一次 `contains("\"zip\"") || contains("\"folder\"")` 检查太脆弱，改为**结构断言**——`DshIndexVersion` 是白名单字段集，序列化用显式 writer（只写声明过的键），未知键根本进不去；再加一条单测：用 `submission_source='zip'` 且镜像有制品的夹具生成索引，断言 `versions[0].source.type == 'npm'` 且整个文档不含 `"zip"`。
 
 17 条全部通过才 `switchPointer`。失败时：指针不动、`dirty` 保持、`last_error` 记录首条错误、告警到管理员（`PRD §13` R2）。

@@ -185,7 +185,7 @@ public class PluginSubmitStateService {
             detail.put("packageName", packageName);
             detail.put("version", version);
             detail.put("sourceType", PluginSubmitSource.GIT.dbValue());
-            detail.put("existingStatus", "LISTED");
+            detail.put("existingStatus", "PUBLISHED");
             detail.put(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.BUMP_VERSION.code());
             throw new com.scb.dshhub.domain.plugin.PluginApiException(
                     "PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", detail);
@@ -274,7 +274,7 @@ public class PluginSubmitStateService {
                 .orElse(false);
     }
 
-    /** 裁决通过 + 免审：npm/git 直接 {@code LISTED}；上传型来源先进 {@code PUBLISHING}。 */
+    /** 裁决通过 + 免审：npm/git 直接 {@code PUBLISHED}；上传型来源先进 {@code PUBLISHING}。 */
     @Transactional
     public boolean markScanPassed(Long submissionId, StagedPackage staged, Long reportId,
                                   PluginScanDecision.ScanJudgement judgement, boolean waived,
@@ -293,7 +293,7 @@ public class PluginSubmitStateService {
         if (requiresReview) {
             version.markAwaitingReview();
             versions.save(version);
-            // 新建目录行初始态就是 PENDING，待审无需再迁移；存量插件可能是 LISTED/HIDDEN，也不应回退。
+            // 容器状态只有 ACTIVE/ARCHIVED，待审无需迁移容器；已归档插件不允许走到这里（前置校验已拦）。
             submission.toReviewPending(plugin.getId(), version.getId());
             submissions.save(submission);
             ReviewTask task = reviewTasks.save(ReviewTask.forPluginVersion(
@@ -373,7 +373,7 @@ public class PluginSubmitStateService {
     }
 
     /**
-     * 队列态代发成功（design §4.6 的 2xx 分支）：版本 {@code LISTED} + {@code publish_timestamp}
+     * 队列态代发成功（design §4.6 的 2xx 分支）：版本 {@code PUBLISHED} + {@code publish_timestamp}
      * + 插件上架/指向最新版本 + 图标（若尚未入库）+ {@code markDirty}，全部在同一事务；
      * 提交随版本一起收敛（终态提交按幂等收敛语义对齐到已上架的事实）。
      */
@@ -384,7 +384,7 @@ public class PluginSubmitStateService {
                 .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
         requireAvailablePackage(plugin, plugin.getNamespaceId());
         long publishTimestamp = Instant.now(clock).toEpochMilli();
-        version.markListed(publishTimestamp);
+        version.markPublished(publishTimestamp);
         versions.save(version);
 
         plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
@@ -400,7 +400,7 @@ public class PluginSubmitStateService {
         Long auditSubjectId = versionId;
         if (submission != null) {
             auditSubjectId = submission.getId();
-            if (submission.getStatus() == PluginSubmitStatus.REVIEW_PENDING
+            if (submission.getStatus() == PluginSubmitStatus.PENDING_REVIEW
                     || submission.getStatus() == PluginSubmitStatus.PUBLISHING) {
                 submission.toPublished(plugin.getId(), versionId);
             } else {
@@ -515,7 +515,7 @@ public class PluginSubmitStateService {
                              StagedPackage staged, PluginScanDecision.ScanJudgement judgement,
                              boolean waived, Long reportId) {
         long publishTimestamp = Instant.now(clock).toEpochMilli();
-        version.markListed(publishTimestamp);
+        version.markPublished(publishTimestamp);
         version.attachScanReport(reportId, judgement.verdict());
         versions.save(version);
         // 上架不改容器状态：只把 latest 指针指向这一版，「已上架」由指针派生。
@@ -678,7 +678,7 @@ public class PluginSubmitStateService {
         return value.length() <= max ? value : value.substring(0, max);
     }
 
-    /** 供 worker 判断"是否已收敛为 LISTED"（重复投递幂等）。 */
+    /** 供 worker 判断"是否已收敛为 PUBLISHED"（重复投递幂等）。 */
     @Transactional
     public Optional<PluginSubmit> findListed(String packageName, String version) {
         return submissions.findListedByPackageNameAndVersion(packageName, version);

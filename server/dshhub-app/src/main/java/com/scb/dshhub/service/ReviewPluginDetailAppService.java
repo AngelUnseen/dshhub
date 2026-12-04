@@ -461,7 +461,7 @@ public class ReviewPluginDetailAppService {
         return new VerifiedTarball(workDir, target, actualSha);
     }
 
-    /** 记录在案的期望 sha512：提交行优先，缺失时回落到版本行（§7.6.4 的 LISTED 回落）。 */
+    /** 记录在案的期望 sha512：提交行优先，缺失时回落到版本行（§7.6.4 的 PUBLISHED 回落）。 */
     private String recordedSha512(PluginSubmit submission) {
         if (submission.getTarballSha512() != null && !submission.getTarballSha512().isBlank()) {
             return submission.getTarballSha512();

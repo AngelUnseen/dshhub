@@ -55,7 +55,7 @@ class PluginIndexAssemblerMappingTest {
                 PluginSubmitSource.FOLDER, "author-1");
         entity.setGitUrl("https://git.example.com/team/bar.git");
         entity.setGitCommit(COMMIT);
-        entity.markListed(publishTimestamp);
+        entity.markPublished(publishTimestamp);
         return entity;
     }
 
@@ -160,8 +160,8 @@ class PluginIndexAssemblerMappingTest {
         Plugin plugin = listedPlugin("bar");
         PluginVersion version = new PluginVersion(1L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
-        version.markListed(1_800_000_000L);
-        // 撤版再上架不会清 publishTimestamp，这里直接构造"LISTED 但时间为空"的缺陷行。
+        version.markPublished(1_800_000_000L);
+        // 撤版再上架不会清 publishTimestamp，这里直接构造"PUBLISHED 但时间为空"的缺陷行。
         PluginVersion withoutTimestamp = new PluginVersion(1L, "1.0.1", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,

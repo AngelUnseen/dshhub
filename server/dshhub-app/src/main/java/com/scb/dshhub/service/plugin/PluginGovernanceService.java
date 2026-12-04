@@ -74,7 +74,7 @@ public class PluginGovernanceService {
                 .findFirst().orElseThrow(PluginGovernanceService::notFound);
         requirePermission(actor.canManage(plugin) || actor.identity().isAuthorOf(plugin));
         return versions.findByPluginId(plugin.getId()).stream()
-                .filter(version -> version.getStatus() == PluginVersionStatus.LISTED
+                .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED
                         || version.getStatus() == PluginVersionStatus.YANKED)
                 .map(version -> new PluginGovernableVersion(version.getVersion(), version.getStatus()))
                 .toList();
@@ -148,8 +148,8 @@ public class PluginGovernanceService {
         PluginVersion version = versions.findByPluginIdAndVersion(plugin.getId(), versionNumber)
                 .orElseThrow(PluginGovernanceService::notFound);
         boolean yank = action == VersionAction.YANK;
-        PluginVersionStatus target = yank ? PluginVersionStatus.YANKED : PluginVersionStatus.LISTED;
-        PluginVersionStatus source = yank ? PluginVersionStatus.LISTED : PluginVersionStatus.YANKED;
+        PluginVersionStatus target = yank ? PluginVersionStatus.YANKED : PluginVersionStatus.PUBLISHED;
+        PluginVersionStatus source = yank ? PluginVersionStatus.PUBLISHED : PluginVersionStatus.YANKED;
         if (version.getStatus() == target) {
             return new PluginGovernanceResult(plugin.getStatus(), listed(plugin).isEmpty());
         }
@@ -198,7 +198,7 @@ public class PluginGovernanceService {
         if (changed) {
             record(plugin, null, "PLUGIN_ARCHIVED", affectedVersions(plugin).put("reason", reason), actor, request);
         }
-        return new PluginGovernanceResult(plugin.getStatus(), !plugin.hasListedVersion());
+        return new PluginGovernanceResult(plugin.getStatus(), !plugin.hasPublishedVersion());
     }
 
     /**
@@ -214,7 +214,7 @@ public class PluginGovernanceService {
             record(plugin, null, "PLUGIN_UNARCHIVED",
                     affectedVersions(plugin).put("reason", reason).put("hidden", plugin.isHidden()), actor, request);
         }
-        return new PluginGovernanceResult(plugin.getStatus(), !plugin.hasListedVersion());
+        return new PluginGovernanceResult(plugin.getStatus(), !plugin.hasPublishedVersion());
     }
 
     private Plugin load(String namespace, String slug) {
@@ -224,7 +224,7 @@ public class PluginGovernanceService {
     }
 
     private List<PluginVersion> listed(Plugin plugin) {
-        return versions.findListedByPluginIdIn(List.of(plugin.getId()));
+        return versions.findPublishedByPluginIdIn(List.of(plugin.getId()));
     }
 
     private PluginScanReport requireAllowedReport(Plugin plugin, PluginVersion version) {

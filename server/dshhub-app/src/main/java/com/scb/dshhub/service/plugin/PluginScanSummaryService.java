@@ -100,7 +100,7 @@ public class PluginScanSummaryService {
         if (namespace.isEmpty()) {
             return PluginQueryService.Lookup.notFound();
         }
-        Optional<Plugin> plugin = findListedPlugin(namespace.get().getId(), pluginSlug);
+        Optional<Plugin> plugin = findPublishedPlugin(namespace.get().getId(), pluginSlug);
         if (plugin.isEmpty()) {
             return PluginQueryService.Lookup.notFound();
         }
@@ -157,7 +157,7 @@ public class PluginScanSummaryService {
     }
 
     /**
-     * 该插件下用户可见的版本：{@code LISTED}（可安装）与 {@code YANKED}（版本历史里仍在）。
+     * 该插件下用户可见的版本：{@code PUBLISHED}（可安装）与 {@code YANKED}（版本历史里仍在）。
      *
      * <p>不含未上架版本（{@code SCAN_PASSED} / 待审 / 上架中）：这些状态的存在与否是治理信息，
      * 让匿名端点能区分就等于泄漏审核进度。
@@ -168,15 +168,15 @@ public class PluginScanSummaryService {
         }
         List<PluginVersion> history = versions.findByPluginId(pluginId);
         return history.stream()
-                .filter(candidate -> candidate.getStatus() == PluginVersionStatus.LISTED
+                .filter(candidate -> candidate.getStatus() == PluginVersionStatus.PUBLISHED
                         || candidate.getStatus() == PluginVersionStatus.YANKED)
                 .filter(candidate -> version.equals(candidate.getVersion()))
                 .findFirst();
     }
 
-    private Optional<Plugin> findListedPlugin(Long namespaceId, String pluginSlug) {
+    private Optional<Plugin> findPublishedPlugin(Long namespaceId, String pluginSlug) {
         return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug).stream()
-                .filter(Plugin::isListed)
+                .filter(Plugin::isPublished)
                 .findFirst();
     }
 

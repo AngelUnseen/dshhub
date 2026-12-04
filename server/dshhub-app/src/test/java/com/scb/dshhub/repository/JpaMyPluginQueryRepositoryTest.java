@@ -67,7 +67,7 @@ class JpaMyPluginQueryRepositoryTest {
         queryService = mock(PluginQueryService.class);
         repository = new JpaMyPluginQueryRepository(mock(EntityManager.class), namespaces, versions,
                 new PluginNamespaceContexts(), queryService);
-        when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of());
+        when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of());
     }
 
     private PluginPage searchMarket(List<Plugin> candidates, Map<Long, Namespace> namespacesById,
@@ -139,11 +139,11 @@ class JpaMyPluginQueryRepositoryTest {
         assertThat(card.status()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(card.publishedVersion()).isNotNull();
         assertThat(card.publishedVersion()).isEqualTo(new PluginSummaryResponse.PublishedVersion(
-                501L, "1.2.3", PluginVersionStatus.LISTED, 1_800_000_000L));
+                501L, "1.2.3", PluginVersionStatus.PUBLISHED, 1_800_000_000L));
         assertThat(card.iconUrl()).isEqualTo("https://hub.example.com/dsh/icons/k.svg");
         assertThat(card.visibility()).isEqualTo("PUBLIC");
         assertThat(card.namespaceIsPublic()).isTrue();
-        assertThat(card.statusKey()).isEqualTo("plugin.visibility.status.listed");
+        assertThat(card.statusKey()).isEqualTo("plugin.visibility.status.published");
         assertThat(card.noticeKey()).isNull();
 
         Set<String> keys = keysOf(card);
@@ -301,8 +301,8 @@ class JpaMyPluginQueryRepositoryTest {
         when(listed.getPluginId()).thenReturn(pluginId);
         when(listed.getVersion()).thenReturn(version);
         when(listed.getPublishTimestamp()).thenReturn(publishTimestamp);
-        when(listed.getStatus()).thenReturn(PluginVersionStatus.LISTED);
-        when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of(listed));
+        when(listed.getStatus()).thenReturn(PluginVersionStatus.PUBLISHED);
+        when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of(listed));
     }
 
     private Namespace namespace(Long id, String slug, NamespaceStatus status) {

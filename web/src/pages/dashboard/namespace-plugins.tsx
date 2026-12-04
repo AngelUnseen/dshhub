@@ -16,7 +16,7 @@ import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
-const statuses = ['PENDING', 'LISTED', 'HIDDEN', 'ARCHIVED']
+const statuses = ['PENDING', 'PUBLISHED', 'HIDDEN', 'ARCHIVED']
 const listPrefix = 'plugin.visibility.namespaceList'
 const PAGE_SIZE = 24
 
@@ -127,15 +127,15 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
                 return (
                   <tr key={slug} className="border-b">
                     <th scope="row" className="p-2 font-medium">
-                      {lifecycle === 'LISTED' ? (
+                      {lifecycle === 'PUBLISHED' ? (
                         <Link className="text-primary underline" to="/plugins/$namespace/$slug" params={{ namespace, slug }}>
                           {title}
                         </Link>
                       ) : title}
                     </th>
                     <td className="p-2">
-                      {lifecycle === 'LISTED' && row.statusKey ? t(row.statusKey) : t(listPrefix + '.status.' + lifecycle)}
-                      {lifecycle === 'LISTED' && row.noticeKey && <p className="text-muted-foreground">{t(row.noticeKey)}</p>}
+                      {lifecycle === 'PUBLISHED' && row.statusKey ? t(row.statusKey) : t(listPrefix + '.status.' + lifecycle)}
+                      {lifecycle === 'PUBLISHED' && row.noticeKey && <p className="text-muted-foreground">{t(row.noticeKey)}</p>}
                     </td>
                     <td className="p-2">{t('plugin.visibility.indexStatus.' + indexStatus)}</td>
                     <td className="p-2">

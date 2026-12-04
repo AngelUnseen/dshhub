@@ -88,7 +88,7 @@ CREATE UNIQUE INDEX uq_plugin_package_name ON plugin (package_name);
 CREATE UNIQUE INDEX uq_plugin_namespace_slug ON plugin (namespace_id, slug);
 
 -- 「已上架」的库内等价物：有指针即有可安装版本（归档不清指针）
-CREATE INDEX idx_plugin_listed ON plugin (updated_at DESC) WHERE latest_version_id IS NOT NULL;
+CREATE INDEX idx_plugin_published ON plugin (updated_at DESC) WHERE latest_version_id IS NOT NULL;
 CREATE INDEX idx_plugin_owner_visible ON plugin (owner_id, updated_at DESC, id DESC)
     WHERE hidden = FALSE AND status <> 'ARCHIVED';
 CREATE INDEX idx_plugin_namespace_status ON plugin (namespace_id, status);
@@ -142,7 +142,7 @@ CREATE TABLE plugin_version (
     created_by          VARCHAR(255)   NOT NULL,
     CONSTRAINT uq_plugin_version UNIQUE (plugin_id, version),
     CONSTRAINT ck_plugin_version_status CHECK (status IN (
-        'SCAN_PASSED', 'REVIEW_PENDING', 'APPROVED', 'PUBLISHING', 'LISTED', 'REJECTED', 'YANKED')),
+        'SCAN_PASSED', 'PENDING_REVIEW', 'APPROVED', 'PUBLISHING', 'PUBLISHED', 'REJECTED', 'YANKED')),
     CONSTRAINT ck_plugin_version_publish_attempt CHECK (publish_attempt >= 0),
     -- 待代发态的一致性：只有 APPROVED / SCAN_PASSED 允许带 publish_error 与 next_attempt_at（重试线索），
     -- 已上架或已撤下的版本不允许残留"待重试"字段，避免运维误判还有活儿在排队。
@@ -168,14 +168,14 @@ CREATE TABLE plugin_version (
 );
 
 COMMENT ON COLUMN plugin_version.scan_verdict IS '最近一次「成功」扫描的裁决；扫描失败不覆盖该列（失败写入 plugin_scan_report.status=FAILED）';
-COMMENT ON COLUMN plugin_version.status IS 'SCAN_PASSED=扫描通过（待审或免审待代发）；REVIEW_PENDING=等待审核（制品只在暂存区）；APPROVED=审核通过待代发（免审空间不出现）；PUBLISHING=代发中可重试；LISTED=已上架；REJECTED=审核拒绝终态（制品从未推送）；YANKED=人工撤下';
+COMMENT ON COLUMN plugin_version.status IS 'SCAN_PASSED=扫描通过（待审或免审待代发）；PENDING_REVIEW=等待审核（制品只在暂存区）；APPROVED=审核通过待代发（免审空间不出现）；PUBLISHING=代发中可重试；PUBLISHED=已上架；REJECTED=审核拒绝终态（制品从未推送）；YANKED=人工撤下';
 COMMENT ON COLUMN plugin_version.publish_attempt IS '代发尝试次数；PUBLISHING 自环重试的上限依据，耗尽后停在 APPROVED（需审核空间）或退回 SCAN_PASSED（免审空间），两者都可重试且不重走扫描与审核';
 COMMENT ON COLUMN plugin_version.publish_error IS '最后一次代发失败的脱敏原因（稳定错误码，不含 URL userinfo / token）；代发成功或重试成功后清空';
 COMMENT ON COLUMN plugin_version.next_attempt_at IS '下一次代发尝试时间；退避重试与手动重试共用，NULL 表示不在队列中';
 COMMENT ON COLUMN plugin_version.submission_source IS '内部记录提交来源（zip/folder 会代发为 npm），不写进索引';
 
 CREATE INDEX idx_plugin_version_listed ON plugin_version (plugin_id, publish_timestamp DESC)
-    WHERE status = 'LISTED';
+    WHERE status = 'PUBLISHED';
 CREATE INDEX idx_plugin_version_status ON plugin_version (status, updated_at DESC);
 CREATE INDEX idx_plugin_version_report ON plugin_version (scan_report_id);
 -- 代发待办：只扫"待审已通过/免审待发"且到期的行，不随历史行变大（审核结论已定的才进队列）
@@ -262,7 +262,7 @@ CREATE TABLE plugin_submission (
     CONSTRAINT ck_plugin_submission_source CHECK (source IN ('npm', 'git', 'zip', 'folder')),
     CONSTRAINT ck_plugin_submission_status CHECK (status IN (
         'RECEIVED', 'MATERIALIZING', 'SCANNING', 'SCAN_RED',
-        'REVIEW_PENDING', 'PUBLISHING', 'LISTED', 'SCAN_FAILED',
+        'PENDING_REVIEW', 'PUBLISHING', 'PUBLISHED', 'SCAN_FAILED',
         'REVIEW_REJECTED', 'PUBLISH_FAILED', 'VALIDATION_FAILED', 'CANCELED')),
     CONSTRAINT ck_plugin_submission_verdict CHECK (verdict IS NULL
         OR verdict IN ('clear', 'review', 'red')),
@@ -276,11 +276,11 @@ COMMENT ON COLUMN plugin_submission.lease_owner IS '认领者标识（host:pid:u
 
 -- 同一 name@version 同时只允许一条在途提交：同步校验与 worker 落库之间的竞态在这一层兜底。
 -- SCAN_RED 不在集合内：红线是"待裁决"而非在途，作者改包后应能立即重提，不被旧提交挡住。
--- REVIEW_PENDING 与 PUBLISHING 在集合内：等待审核、代发中都属于在途（同版本再提也只会撞 npm 同版本冲突）。
+-- PENDING_REVIEW 与 PUBLISHING 在集合内：等待审核、代发中都属于在途（同版本再提也只会撞 npm 同版本冲突）。
 -- APPROVED 刻意不进集合：审核已通过、只差代发，属于可重试的"卡住"而不是在途（见 §4.6 附表）；
 --   把它挡在唯一索引外，作者可以在不改包的前提下继续等 worker，也可以放弃后重提一个新版本。
 CREATE UNIQUE INDEX uq_plugin_submission_active ON plugin_submission (package_name, version)
-    WHERE status IN ('RECEIVED', 'MATERIALIZING', 'SCANNING', 'REVIEW_PENDING', 'PUBLISHING');
+    WHERE status IN ('RECEIVED', 'MATERIALIZING', 'SCANNING', 'PENDING_REVIEW', 'PUBLISHING');
 
 CREATE INDEX idx_plugin_submission_dispatch ON plugin_submission (next_attempt_at, id)
     WHERE status = 'RECEIVED';
@@ -289,7 +289,7 @@ CREATE INDEX idx_plugin_submission_lease ON plugin_submission (lease_until)
 CREATE INDEX idx_plugin_submission_submitter ON plugin_submission (submitted_by, created_at DESC);
 CREATE INDEX idx_plugin_submission_namespace ON plugin_submission (namespace_id, created_at DESC);
 CREATE INDEX idx_plugin_submission_review ON plugin_submission (status, updated_at DESC)
-    WHERE status IN ('REVIEW_PENDING', 'SCAN_RED');
+    WHERE status IN ('PENDING_REVIEW', 'SCAN_RED');
 
 -- 报告归属的循环外键：两张表都已存在，此处补。
 ALTER TABLE plugin_scan_report
@@ -331,7 +331,7 @@ CREATE UNIQUE INDEX uq_review_task_plugin_version_pending
 ```
 
 DDL 自检要点：
-- **`plugin.visibility` 不建独立索引，也不加 DEFAULT**。不建索引的理由：索引生成只扫 `status='LISTED'` 的候选集（已被部分索引 `idx_plugin_listed` 收窄，插件总量 ≤ 数千），`visibility = 'PUBLIC'` 是候选集上的逐行等值过滤，选择性接近 1（大多数插件就是 `PUBLIC`），单独建索引反而多一次回表；`NAMESPACE_ONLY`/`PRIVATE` 是少数派，用 `idx_plugin_listed` 扫完再过滤的总代价远低于维护第三个索引。**不加 DEFAULT 的理由**见列注释：产品口径"必选无留空"，漏传必须被 `NOT NULL` 顶回 400，不能静默落成 `PUBLIC`。存量无数据、迁移仍是同一个 `V10001` 单文件，加列无回填风险。
+- **`plugin.visibility` 不建独立索引，也不加 DEFAULT**。不建索引的理由：索引生成只扫 `Plugin#isPublished()` 的候选集（`status='ACTIVE' AND hidden=FALSE AND latest_version_id IS NOT NULL`，已被部分索引 `idx_plugin_published` 收窄，插件总量 ≤ 数千），`visibility = 'PUBLIC'` 是候选集上的逐行等值过滤，选择性接近 1（大多数插件就是 `PUBLIC`），单独建索引反而多一次回表；`NAMESPACE_ONLY`/`PRIVATE` 是少数派，用 `idx_plugin_published` 扫完再过滤的总代价远低于维护第三个索引。**不加 DEFAULT 的理由**见列注释：产品口径"必选无留空"，漏传必须被 `NOT NULL` 顶回 400，不能静默落成 `PUBLIC`。存量无数据、迁移仍是同一个 `V10001` 单文件，加列无回填风险。
 - `search_vector` 必须用 `to_tsvector('simple', ...)` 这种**显式 regconfig** 形式才是 IMMUTABLE，生成列才被接受（与 `V2__phase2_skill_tables.sql:93-99` 一致）。单参数 `to_tsvector(x)` 会被 PostgreSQL 拒绝。
 - `plugin.latest_version_id` **不加**外键：会与 `plugin_version.plugin_id` 形成循环依赖并阻塞插入顺序；改为应用层不变量 + 生成期断言（`latest_version_id` 必须属于本 `plugin_id`）。
 - **报告归属以提交为准**：`plugin_scan_report.plugin_submission_id` 是 `NOT NULL`，`plugin_version_id` 可空。红线路径（不建版本）因此仍然有挂载点，追溯都不再依赖版本行；`plugin_version_id` 只在代发+落库成功后才回填。

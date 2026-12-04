@@ -40,7 +40,7 @@ public class PluginVisibilityAppService {
     public void narrow(String namespace, String slug, PluginVisibility requested, String reasonCode,
                        PluginVisibilityActor actor, AuditRequestContext context) {
         Plugin plugin = namespaces.findBySlug(namespace).map(Namespace::getId)
-                .flatMap(id -> plugins.findLockedListedByNamespaceIdAndSlug(id, slug).stream().findFirst())
+                .flatMap(id -> plugins.findLockedPublishedByNamespaceIdAndSlug(id, slug).stream().findFirst())
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound"));
         PluginVisibility previous = plugin.getVisibility();
         if (PluginVisibilityChange.narrow(plugin, requested, actor)) {

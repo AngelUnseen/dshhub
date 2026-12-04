@@ -83,7 +83,7 @@ class S23IndexVisibilityFilterTest {
         when(typedQuery.getResultList()).thenReturn(List.of(
                 publicInPublicSpace, namespaceOnly, privatePlugin, publicInPrivateSpace));
         when(namespaces.findByIdIn(anyList())).thenReturn(List.of(activeNamespace, frozenNamespace));
-        when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of(
+        when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of(
                 listedVersion(100L, 10L, "1.0.0", 1_700_000_000L)));
 
         PluginIndexQueryRepository.IndexRows rows = repository.loadIndexablePlugins(LIMIT);
@@ -103,16 +103,16 @@ class S23IndexVisibilityFilterTest {
         PluginIndexQueryRepository.IndexRows rows = repository.loadIndexablePlugins(LIMIT);
 
         assertThat(rows.entries()).isEmpty();
-        org.mockito.Mockito.verify(versions, org.mockito.Mockito.never()).findListedByPluginIdIn(anyList());
+        org.mockito.Mockito.verify(versions, org.mockito.Mockito.never()).findPublishedByPluginIdIn(anyList());
     }
 
     @Test
-    @DisplayName("0 个 LISTED 版本的插件不进索引（versions 不能为空）")
+    @DisplayName("0 个 PUBLISHED 版本的插件不进索引（versions 不能为空）")
     void pluginsWithoutListedVersionsAreDropped() {
         Plugin publicInPublicSpace = listedPlugin(10L, 1L, "public-ok", PluginVisibility.PUBLIC);
         when(typedQuery.getResultList()).thenReturn(List.of(publicInPublicSpace));
         when(namespaces.findByIdIn(anyList())).thenReturn(List.of(namespace(1L, "team-a", NamespaceStatus.ACTIVE)));
-        when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of());
+        when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of());
 
         assertThat(repository.loadIndexablePlugins(LIMIT).entries()).isEmpty();
     }
@@ -125,7 +125,7 @@ class S23IndexVisibilityFilterTest {
         Plugin second = listedPlugin(11L, 1L, "second", PluginVisibility.PUBLIC);
         when(typedQuery.getResultList()).thenReturn(List.of(first, second));
         when(namespaces.findByIdIn(anyList())).thenReturn(List.of(activeNamespace));
-        when(versions.findListedByPluginIdIn(anyList()))
+        when(versions.findPublishedByPluginIdIn(anyList()))
                 .thenReturn(List.of(listedVersion(100L, 10L, "1.0.0", 1_700_000_000L)));
 
         PluginIndexQueryRepository.IndexRows rows = repository.loadIndexablePlugins(1);
@@ -162,7 +162,7 @@ class S23IndexVisibilityFilterTest {
         PluginVersion row = new PluginVersion(pluginId, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
-        row.markListed(publishTimestamp);
+        row.markPublished(publishTimestamp);
         return row;
     }
 }

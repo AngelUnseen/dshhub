@@ -142,7 +142,7 @@ class GlobalExceptionHandlerPluginErrorTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_CONFLICT_VERSION_EXISTS"))
                 .andExpect(jsonPath("$.details.sourceType").value("git"))
-                .andExpect(jsonPath("$.details.existingStatus").value("LISTED"))
+                .andExpect(jsonPath("$.details.existingStatus").value("PUBLISHED"))
                 .andExpect(jsonPath("$.details.guidance").value("BUMP_VERSION"))
                 .andExpect(jsonPath("$.message").value(VERSION_EXISTS_TEXT));
     }
@@ -238,7 +238,7 @@ class GlobalExceptionHandlerPluginErrorTest {
             throw new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS",
                     "plugin.error.versionExists",
                     details("BUMP_VERSION", "packageName", "demo", "version", "1.0.0",
-                            "sourceType", "git", "existingStatus", "LISTED"));
+                            "sourceType", "git", "existingStatus", "PUBLISHED"));
         }
 
         @GetMapping("/probe/version-exists-npm")
@@ -246,7 +246,7 @@ class GlobalExceptionHandlerPluginErrorTest {
             throw new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS",
                     "plugin.error.versionExists",
                     details("BUMP_VERSION", "packageName", "demo", "version", "1.0.0",
-                            "sourceType", "npm", "existingStatus", "LISTED"));
+                            "sourceType", "npm", "existingStatus", "PUBLISHED"));
         }
 
         @GetMapping("/probe/archive-too-large")

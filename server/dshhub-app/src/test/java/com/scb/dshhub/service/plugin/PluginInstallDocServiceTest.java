@@ -219,7 +219,7 @@ class PluginInstallDocServiceTest {
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(version, "id", 21L);
         version.setEnginesDsh(enginesDsh);
-        version.markListed(1_700_000_200L);
+        version.markPublished(1_700_000_200L);
         when(queryService.findInstallTarget("team-a", "hello", "1.1.0")).thenReturn(
                 PluginQueryService.Lookup.found(
                         new PluginQueryService.InstallTarget(plugin, version, source, "team-a")));
@@ -229,7 +229,7 @@ class PluginInstallDocServiceTest {
         Plugin plugin = new Plugin(1L, slug, "dsh-plugin-" + slug, "author-1", PluginVisibility.PUBLIC);
         PluginVersion row = new PluginVersion(10L, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
-        row.markListed(1_700_000_000L);
+        row.markPublished(1_700_000_000L);
         return new PluginIndexEntry(plugin, "team-a", "Team A", null, null,
                 List.of(PluginIndexVersionRow.of(row)));
     }

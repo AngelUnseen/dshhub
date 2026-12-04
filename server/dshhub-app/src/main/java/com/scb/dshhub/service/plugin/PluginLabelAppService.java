@@ -41,7 +41,7 @@ public class PluginLabelAppService {
     public void change(String namespace, String slug, String labelSlug, PluginVisibilityActor actor,
                        boolean attach, AuditRequestContext context) {
         Plugin plugin = namespaces.findBySlug(namespace).map(Namespace::getId)
-                .flatMap(id -> plugins.findLockedListedByNamespaceIdAndSlug(id, slug).stream().findFirst())
+                .flatMap(id -> plugins.findLockedPublishedByNamespaceIdAndSlug(id, slug).stream().findFirst())
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound"));
         if (labels.change(plugin, labelSlug, actor, attach)) {
             plugin.touch(clock.instant());

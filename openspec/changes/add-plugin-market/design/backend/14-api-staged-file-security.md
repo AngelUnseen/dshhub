@@ -52,7 +52,7 @@
 
 | 场景 | 处理 |
 |---|---|
-| 正常 | 读到的 tarball 整包 sha512 与 `plugin_submission.tarball_sha512` 比对；`LISTED` 后回落比对 `plugin_version.sha512`。两者相等才返回内容 |
+| 正常 | 读到的 tarball 整包 sha512 与 `plugin_submission.tarball_sha512` 比对；`PUBLISHED` 后回落比对 `plugin_version.sha512`。两者相等才返回内容 |
 | 不一致 | `409 stagedPackageMismatch` + **不返回任何字节** + P1 告警（附 submissionId / 期望与实际的 sha512 前 16 位）。语义等同 §14.1 A13 的"代发前重算"——预览面先发现，代发面就少一次事故 |
 | 暂存包已被清理 | `410 stagedPackagePurged`，页面显示「包内容已按保留策略清理」。**绝不**回退到私服、上游 npm、或"上一次同名的包" |
 | 提交已取消（`CANCELED`） | 同 410（包可能已被清理）；报告与 sha512 仍在，页面照常展示元信息 |

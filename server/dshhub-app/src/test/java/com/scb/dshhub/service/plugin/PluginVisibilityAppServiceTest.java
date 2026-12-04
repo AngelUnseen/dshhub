@@ -78,7 +78,7 @@ class PluginVisibilityAppServiceTest {
         when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
         Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author", visibility);
         ReflectionTestUtils.setField(plugin, "id", 2L);
-        when(plugins.findLockedListedByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(plugin));
+        when(plugins.findLockedPublishedByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(plugin));
         return plugin;
     }
 }

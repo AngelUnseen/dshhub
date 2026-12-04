@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
  * <p>七态一个不增不减；这里钉住的是 T13 新引入的几条边：
  * <ul>
  *   <li>审核通过 zip/folder → APPROVED 且必须带 {@code next_attempt_at}（队列谓词过滤条件）；</li>
- *   <li>审核通过 npm/git → 直接 LISTED（同一事务口径，APPROVED 不落库）；</li>
+ *   <li>审核通过 npm/git → 直接 PUBLISHED（同一事务口径，APPROVED 不落库）；</li>
  *   <li>可重试失败只推进计数与退避，队列态与审核结论不动；停机才写 {@code publish_error}；</li>
  *   <li>手动重试清零计数回到队列，不重走审核；审核结论在任何失败下都不回滚。</li>
  * </ul>
@@ -25,7 +25,7 @@ class PluginVersionPublishChainTest {
     private static final Instant NOW = Instant.parse("2026-12-02T10:00:00Z");
 
     @Test
-    @DisplayName("审核通过（zip/folder）：REVIEW_PENDING → APPROVED，且 next_attempt_at 落值")
+    @DisplayName("审核通过（zip/folder）：PENDING_REVIEW → APPROVED，且 next_attempt_at 落值")
     void approvalEntersThePublishQueue() {
         PluginVersion version = reviewPending();
 
@@ -36,13 +36,13 @@ class PluginVersionPublishChainTest {
     }
 
     @Test
-    @DisplayName("审核通过（npm/git）：REVIEW_PENDING → 直接 LISTED，APPROVED 不落库")
+    @DisplayName("审核通过（npm/git）：PENDING_REVIEW → 直接 PUBLISHED，APPROVED 不落库")
     void npmAndGitApprovalListsDirectly() {
         PluginVersion version = reviewPending();
 
-        version.markListed(NOW.toEpochMilli());
+        version.markPublished(NOW.toEpochMilli());
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.LISTED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
         assertThat(version.getPublishTimestamp()).isEqualTo(NOW.toEpochMilli());
         assertThat(version.getPublishError()).isNull();
         assertThat(version.getNextAttemptAt()).isNull();
@@ -150,10 +150,10 @@ class PluginVersionPublishChainTest {
     }
 
     @Test
-    @DisplayName("不在队列态的行不能排队重试：LISTED/REVIEW_PENDING 直接拒绝")
+    @DisplayName("不在队列态的行不能排队重试：PUBLISHED/PENDING_REVIEW 直接拒绝")
     void retryIsRejectedOutsideTheQueueStates() {
         PluginVersion listed = reviewPending();
-        listed.markListed(NOW.toEpochMilli());
+        listed.markPublished(NOW.toEpochMilli());
         PluginVersion pending = reviewPending();
 
         assertThatThrownBy(() -> listed.queuePublishRetry("author"))

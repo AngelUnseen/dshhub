@@ -56,7 +56,7 @@ class PluginDetailControllerTest {
         String prompt = "Install demo@2.0.0 using the document for 2.0.0";
         var detail = new PluginDetailResponse(
                 "team", "demo", "demo", null, null, null, "author", null, null,
-                "PUBLIC", true, "plugin.visibility.status.listed", null, 0, "2.0.0", prompt, null,
+                "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
                 null, null, null, List.of(), List.of(), false, null);
         when(query.detail(eq("team"), eq("demo"), any())).thenReturn(PluginQueryService.Lookup.found(detail));
         String path = "/api/v1/plugins/team/demo";

@@ -68,7 +68,7 @@ public class PluginLifecycleProjectionService {
         }
         List<Long> ids = plugins.stream().map(Plugin::getId).filter(Objects::nonNull).distinct().toList();
         Map<Long, List<PluginVersion>> listedByPlugin = new HashMap<>();
-        for (PluginVersion version : versions.findListedByPluginIdIn(ids)) {
+        for (PluginVersion version : versions.findPublishedByPluginIdIn(ids)) {
             listedByPlugin.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
         }
         listedByPlugin.values().forEach(list -> list.sort(PUBLISHED_ORDER));
@@ -94,18 +94,18 @@ public class PluginLifecycleProjectionService {
     }
 
     private PluginVersion resolvePublishedVersion(Plugin plugin) {
-        return versions.findListedByPluginIdIn(List.of(plugin.getId())).stream()
+        return versions.findPublishedByPluginIdIn(List.of(plugin.getId())).stream()
                 .max(PUBLISHED_ORDER)
                 .orElse(null);
     }
 
     /**
-     * 只把比已上架版本更新的非 LISTED / 非 YANKED 版本当作进行中的工作版本；
+     * 只把比已上架版本更新的非 PUBLISHED / 非 YANKED 版本当作进行中的工作版本；
      * 早于上架版本的拒绝 / 待审历史视为已结算，不参与筛选。
      */
     private PluginVersion resolveNewerNonPublishedVersion(Plugin plugin, PluginVersion publishedVersion) {
         return versions.findByPluginId(plugin.getId()).stream()
-                .filter(version -> version.getStatus() != PluginVersionStatus.LISTED
+                .filter(version -> version.getStatus() != PluginVersionStatus.PUBLISHED
                         && version.getStatus() != PluginVersionStatus.YANKED)
                 .filter(version -> publishedVersion == null || RECENCY.compare(version, publishedVersion) > 0)
                 .max(RECENCY)

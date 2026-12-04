@@ -135,7 +135,7 @@ class PluginReviewDecisionServiceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"NPM", "GIT"})
-    @DisplayName("npm/git 审核通过：同一事务直接 LISTED（markDirty + 两条审计），APPROVED 不落库")
+    @DisplayName("npm/git 审核通过：同一事务直接 PUBLISHED（markDirty + 两条审计），APPROVED 不落库")
     void npmAndGitApprovalListsDirectly(String source) throws Exception {
         ReviewTask task = task();
         Plugin plugin = mock(Plugin.class);
@@ -161,9 +161,9 @@ class PluginReviewDecisionServiceTest {
                 Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);
 
         assertThat(result.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
-        // APPROVED 不落库：版本只走 markListed 这一条迁移，容器状态不再因审核通过而变。
+        // APPROVED 不落库：版本只走 markPublished 这一条迁移，容器状态不再因审核通过而变。
         verify(version, never()).markApproved(anyString());
-        verify(version).markListed(anyLong());
+        verify(version).markPublished(anyLong());
         verify(index).markDirty();
         var actions = ArgumentCaptor.forClass(String.class);
         verify(audit, Mockito.times(2)).record(eq("admin"), actions.capture(),
@@ -231,7 +231,7 @@ class PluginReviewDecisionServiceTest {
 
         verify(version).reject("PLUGIN_REVIEW_REJECTED");
         verify(index, never()).markDirty();
-        verify(version, never()).markListed(anyLong());
+        verify(version, never()).markPublished(anyLong());
     }
 
     private static ReviewTask task() {

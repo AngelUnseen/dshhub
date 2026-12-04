@@ -10,7 +10,7 @@ import java.util.Objects;
  * <p>主标签来自 {@code plugin_label} ⋈ {@code label_definition}（裁决 D7），由查询侧算好后传进来；
  * 这里不读 {@link Plugin#getLabelIds()}。
  *
- * @param plugin 插件聚合（只需要 {@code LISTED} 的那批）
+ * @param plugin 插件聚合（只需要 {@code PUBLISHED} 的那批）
  * @param namespaceSlug 空间 slug（拼 homepage / 安装文档路径）
  * @param namespaceDisplayName 空间展示名（作者缺失时的回落值）
  * @param primaryCategorySlug 主标签 slug；无标签为 {@code null}

@@ -27,14 +27,14 @@ public interface JpaPluginVersionRepository
     /**
      * 批量取已上架版本，按上架时间倒序（索引 {@code versions[]} 与详情页历史都用它）。
      *
-     * <p>过滤条件只有 {@code status = LISTED}：{@code YANKED} 天然被排除，
+     * <p>过滤条件只有 {@code status = PUBLISHED}：{@code YANKED} 天然被排除，
      * 因此"不返回"就等价于"不可安装"，调用方不需要再判一次状态（避免第二处判定）。
      */
     @Override
     @Query("select v from PluginVersion v where v.pluginId in :pluginIds"
-            + " and v.status = com.scb.dshhub.domain.plugin.PluginVersionStatus.LISTED"
+            + " and v.status = com.scb.dshhub.domain.plugin.PluginVersionStatus.PUBLISHED"
             + " order by v.publishTimestamp desc, v.id desc")
-    List<PluginVersion> findListedByPluginIdIn(@Param("pluginIds") List<Long> pluginIds);
+    List<PluginVersion> findPublishedByPluginIdIn(@Param("pluginIds") List<Long> pluginIds);
 
     /**
      * 代发队列（design §4.6，tasks.md T13）：worker 的出队谓词。

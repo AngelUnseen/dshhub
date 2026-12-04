@@ -183,7 +183,7 @@ class S18DistributionSourceSinglePointTest {
         PluginVersion version = new PluginVersion(10L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(version, "id", 20L);
-        version.markListed(1_700_000_000L);
+        version.markPublished(1_700_000_000L);
         return version;
     }
 

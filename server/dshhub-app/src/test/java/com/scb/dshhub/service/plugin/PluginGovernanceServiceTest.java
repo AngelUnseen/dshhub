@@ -71,20 +71,20 @@ class PluginGovernanceServiceTest {
         PluginVersion previous = listed("1.0.0", 3L);
         PluginVersion latest = listed("2.0.0", 4L);
         plugin.pointToLatestVersion(latest.getId(), null);
-        when(versions.findListedByPluginIdIn(List.of(2L))).thenAnswer(invocation ->
+        when(versions.findPublishedByPluginIdIn(List.of(2L))).thenAnswer(invocation ->
                 Stream.of(latest, previous).filter(PluginVersion::isIndexable).toList());
 
         assertThat(service.changeVersion("team", "demo", "2.0.0", YANK, "QUALITY", author, request)
                 .noInstallableVersions()).isFalse();
         assertThat(plugin.getLatestVersionId()).isEqualTo(previous.getId());
-        assertThat(plugin.isListed()).isTrue();
+        assertThat(plugin.isPublished()).isTrue();
 
         var result = service.changeVersion("team", "demo", "1.0.0", YANK, "QUALITY", author, request);
         // 状态机会话：撤空版本不再“改成 HIDDEN”，只是指针清空 + 不再对外上架。
         assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(result.noInstallableVersions()).isTrue();
         assertThat(plugin.getLatestVersionId()).isNull();
-        assertThat(plugin.isListed()).isFalse();
+        assertThat(plugin.isPublished()).isFalse();
 
         service.changeVersion("team", "demo", "1.0.0", YANK, "SECURITY", author, request);
         assertThatThrownBy(() -> service.lifecycle("team", "demo", RESTORE, null, admin, request))
@@ -109,7 +109,7 @@ class PluginGovernanceServiceTest {
         assertThat(plugin.getArchiveReason()).isEqualTo("retired package");
         // 归档不删指针，取消归档时无需重建。
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
-        assertThat(plugin.isListed()).isFalse();
+        assertThat(plugin.isPublished()).isFalse();
 
         service.archive("team", "demo", "retired package", admin, request);
         verify(index, times(1)).markDirty();
@@ -128,7 +128,7 @@ class PluginGovernanceServiceTest {
         assertThat(plugin.getArchivedAt()).isNull();
         // 刻意不自动解除隐藏：误点取消归档不能直接把内容推回市场。
         assertThat(plugin.isHidden()).isTrue();
-        assertThat(plugin.isListed()).isFalse();
+        assertThat(plugin.isPublished()).isFalse();
         verify(audit).record(eq("admin"), eq("PLUGIN_UNARCHIVED"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), anyString());
     }
@@ -147,7 +147,7 @@ class PluginGovernanceServiceTest {
         assertThat(plugin.getStatus()).isEqualTo(before);
         assertThat(plugin.getHiddenBy()).isEqualTo("admin");
         assertThat(plugin.getHiddenAt()).isNotNull();
-        assertThat(plugin.isListed()).isFalse();
+        assertThat(plugin.isPublished()).isFalse();
         verify(audit).record(eq("admin"), eq("PLUGIN_SET_HIDDEN"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"),
                 eq("{\"hidden\":true}"));
@@ -157,7 +157,7 @@ class PluginGovernanceServiceTest {
         assertThat(plugin.getHiddenAt()).isNull();
         assertThat(plugin.getHiddenBy()).isNull();
         assertThat(plugin.getStatus()).isEqualTo(before);
-        assertThat(plugin.isListed()).isTrue();
+        assertThat(plugin.isPublished()).isTrue();
         verify(index, times(2)).markDirty();
     }
 
@@ -180,7 +180,7 @@ class PluginGovernanceServiceTest {
         PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, PluginSubmitSource.NPM, "author");
         ReflectionTestUtils.setField(version, "id", id);
         version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
-        version.markListed(id);
+        version.markPublished(id);
         when(versions.findByPluginIdAndVersion(2L, number)).thenReturn(Optional.of(version));
         return version;
     }

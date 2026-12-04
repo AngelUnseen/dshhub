@@ -52,7 +52,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  * <p>三组断言各自对应一条"改错了事故无法回滚"的硬约束：
  * <ul>
  *   <li>403 与 404 <b>不合并</b>，而 {@code /dsh/*} 侧一律 404（S24）；</li>
- *   <li>{@code installPrompt} 的两处版本来自<b>同一个变量</b>，且等于此刻的最新 {@code LISTED} 版本（S17）；</li>
+ *   <li>{@code installPrompt} 的两处版本来自<b>同一个变量</b>，且等于此刻的最新 {@code PUBLISHED} 版本（S17）；</li>
  *   <li>分发来源只有一个判定入口，且 {@code Unavailable} 时<b>不猜</b>（返回空 → 404 / 不入索引）。</li>
  * </ul>
  */
@@ -145,12 +145,12 @@ class PluginQueryServiceTest {
 
         assertThat(response.visibility()).isEqualTo("PUBLIC");
         assertThat(response.namespaceIsPublic()).isTrue();
-        assertThat(response.statusKey()).isEqualTo("plugin.visibility.status.listed");
+        assertThat(response.statusKey()).isEqualTo("plugin.visibility.status.published");
         assertThat(response.noticeKey()).isNull();
     }
 
     @Test
-    @DisplayName("installPrompt 的两处版本逐字符一致，且等于最新 LISTED 版本")
+    @DisplayName("installPrompt 的两处版本逐字符一致，且等于最新 PUBLISHED 版本")
     void installPromptUsesOneVersionVariableTwice() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
@@ -228,7 +228,7 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("安装目标：版本为空取最新 LISTED（旧路径别名，直接 200 不重定向）")
+    @DisplayName("安装目标：版本为空取最新 PUBLISHED（旧路径别名，直接 200 不重定向）")
     void installTargetFallsBackToTheLatestListedVersion() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
@@ -324,7 +324,7 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("没有任何 LISTED 版本 → 详情 404")
+    @DisplayName("没有任何 PUBLISHED 版本 → 详情 404")
     void detailIsNotFoundWhenEveryVersionIsYanked() {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
@@ -360,7 +360,7 @@ class PluginQueryServiceTest {
 
     @ParameterizedTest
     @EnumSource(value = PluginVisibility.class, names = {"PUBLIC", "PRIVATE"})
-    @DisplayName("T14 验收 9：Git 详情下发最新 LISTED 版本锁定的 commit/branch/仓库地址")
+    @DisplayName("T14 验收 9：Git 详情下发最新 PUBLISHED 版本锁定的 commit/branch/仓库地址")
     void gitDetailExposesResolvedCommitForLatestVersion(PluginVisibility visibility) {
         String gitUrl = "ssh://git@git.corp.example/team/dsh-plugin.git";
         String commit = "0123456789abcdef0123456789abcdef01234567";
@@ -371,7 +371,7 @@ class PluginQueryServiceTest {
         gitVersion.setGitCommit(commit);
         gitVersion.setGitBranch("main");
         gitVersion.setGitResolvedAt(NOW);
-        gitVersion.markListed(1_700_000_200L);
+        gitVersion.markPublished(1_700_000_200L);
 
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
@@ -411,7 +411,7 @@ class PluginQueryServiceTest {
     static Stream<Arguments> visibilityMatrix() {
         return Stream.of(
                 Arguments.of(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE,
-                        "listed", List.of(true, true, true, true, true, true), true),
+                        "published", List.of(true, true, true, true, true, true), true),
                 Arguments.of(PluginVisibility.NAMESPACE_ONLY, NamespaceStatus.ACTIVE,
                         "namespaceOnly", List.of(false, false, true, true, true, true), false),
                 Arguments.of(PluginVisibility.PRIVATE, NamespaceStatus.ACTIVE,
@@ -497,11 +497,11 @@ class PluginQueryServiceTest {
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
         row.attachScanReport(id + 100, null);
-        row.markListed(publishTimestamp);
+        row.markPublished(publishTimestamp);
         return row;
     }
 
-    /** 最新 LISTED 版本（带 {@code enginesDsh}，用于断言 versions[] 的字段透出）。 */
+    /** 最新 PUBLISHED 版本（带 {@code enginesDsh}，用于断言 versions[] 的字段透出）。 */
     private static PluginVersion latestVersion() {
         PluginVersion row = listedVersion(21L, 10L, "1.1.0", 1_700_000_200L);
         row.setEnginesDsh(">=1.0.0");
@@ -512,7 +512,7 @@ class PluginQueryServiceTest {
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", 19L);
         row.attachScanReport(119L, null);
-        row.markListed(1_700_000_000L);
+        row.markPublished(1_700_000_000L);
         row.yank("author-1");
         return row;
     }

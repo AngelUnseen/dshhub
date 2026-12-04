@@ -83,10 +83,10 @@ class NativePluginFilterPostgresTest {
         var other = namespace("other-native");
         Instant base = Instant.parse("2026-01-01T00:00:00Z");
 
-        // published + 更新的 REVIEW_PENDING 工作版本 -> PENDING（preview 分支）
+        // published + 更新的 PENDING_REVIEW 工作版本 -> PENDING（preview 分支）
         long preview = plugin("preview", "owner", team.getId(), PluginStatus.ACTIVE, false, base);
-        version(preview, "1.0.0", PluginVersionStatus.LISTED, PluginSubmitSource.NPM, base, 100L);
-        version(preview, "1.1.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP, base.plusSeconds(10), null);
+        version(preview, "1.0.0", PluginVersionStatus.PUBLISHED, PluginSubmitSource.NPM, base, 100L);
+        version(preview, "1.1.0", PluginVersionStatus.PENDING_REVIEW, PluginSubmitSource.ZIP, base.plusSeconds(10), null);
 
         // APPROVED + zip 来源的等待发布版本 -> PENDING（awaiting 分支，无 preview）
         long awaiting = plugin("awaiting", "owner", team.getId(), PluginStatus.ACTIVE, false, base.plusSeconds(20));
@@ -100,18 +100,18 @@ class NativePluginFilterPostgresTest {
 
         // 负样本：只有已上架版本、hidden=true、容器已归档、别的 owner
         long listed = plugin("listed", "owner", team.getId(), PluginStatus.ACTIVE, false, base.plusSeconds(40));
-        version(listed, "4.0.0", PluginVersionStatus.LISTED, PluginSubmitSource.NPM, base.plusSeconds(40), 400L);
+        version(listed, "4.0.0", PluginVersionStatus.PUBLISHED, PluginSubmitSource.NPM, base.plusSeconds(40), 400L);
         long flagged = plugin("flagged", "owner", team.getId(), PluginStatus.ACTIVE, true, base.plusSeconds(50));
-        version(flagged, "5.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
+        version(flagged, "5.0.0", PluginVersionStatus.PENDING_REVIEW, PluginSubmitSource.ZIP,
                 base.plusSeconds(50), null);
         // 归档是唯一终态：容器归档后即使有待审版本也不再进「待上架」。
         long archived = plugin("archived", "owner", team.getId(), PluginStatus.ARCHIVED, false,
                 base.plusSeconds(70));
-        version(archived, "7.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
+        version(archived, "7.0.0", PluginVersionStatus.PENDING_REVIEW, PluginSubmitSource.ZIP,
                 base.plusSeconds(70), null);
         long foreign = plugin("foreign", "someone-else", team.getId(), PluginStatus.ACTIVE, false,
                 base.plusSeconds(80));
-        version(foreign, "8.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
+        version(foreign, "8.0.0", PluginVersionStatus.PENDING_REVIEW, PluginSubmitSource.ZIP,
                 base.plusSeconds(80), null);
 
         Page<Plugin> first = pendingQueries.findPendingPlugins("owner", "", null, PageRequest.of(0, 1));

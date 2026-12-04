@@ -9,7 +9,7 @@ import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
  * <p>口径来自现有空间模型的唯一事实：个人空间就是"只有一个成员（OWNER）的普通团队空间"
  * （见 {@code PersonalNamespaceProvisioningService} 的类注释）。因此
  * <ul>
- *   <li>多成员团队空间 → 需审核：版本停在 {@code REVIEW_PENDING}，制品只在暂存区；</li>
+ *   <li>多成员团队空间 → 需审核：版本停在 {@code PENDING_REVIEW}，制品只在暂存区；</li>
  *   <li>单人空间（个人空间） → 免审：直接进入发布/上架，个人空间进度链不出现「等待审核」
  *       （PRD §11 验收 8）；</li>
  *   <li>{@code GLOBAL} / {@code CATALOG} 平台空间 → 免审，避免平台自身维护被自己的审核队列卡住。</li>
@@ -38,10 +38,10 @@ public final class PluginSubmitRouting {
     public static PluginSubmitStatus nextStatusAfterScanPassed(PluginSubmitSource source,
                                                                    boolean requiresReview) {
         if (requiresReview) {
-            return PluginSubmitStatus.REVIEW_PENDING;
+            return PluginSubmitStatus.PENDING_REVIEW;
         }
         return source != null && source.requiresPublication()
                 ? PluginSubmitStatus.PUBLISHING
-                : PluginSubmitStatus.LISTED;
+                : PluginSubmitStatus.PUBLISHED;
     }
 }

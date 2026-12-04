@@ -63,23 +63,24 @@ components:
       description: 四态中 error 不落库为 verdict——扫描失败表现为 report.status=FAILED
     PluginSubmitStatus:
       type: string
-      enum: [RECEIVED, MATERIALIZING, SCANNING, SCAN_RED, REVIEW_PENDING, PUBLISHING,
-             LISTED, SCAN_FAILED, REVIEW_REJECTED, PUBLISH_FAILED, VALIDATION_FAILED, CANCELED]
+      enum: [RECEIVED, MATERIALIZING, SCANNING, SCAN_RED, PENDING_REVIEW, PUBLISHING,
+             PUBLISHED, SCAN_FAILED, REVIEW_REJECTED, PUBLISH_FAILED, VALIDATION_FAILED, CANCELED]
     PluginStatus:
       type: string
       enum: [ACTIVE, ARCHIVED]
       description: >-
-        容器治理状态，只有两档（与技能侧 SkillStatus 同构）。**不表达上架进度**：
-        「已上架 / 待上架 / 已隐藏」由 status + hidden + publishedVersion 三者在客户端派生
-        （前端 pluginLifecycle()：ARCHIVED → 归档；hidden → 已隐藏；有 publishedVersion → 已上架；否则待上架）。
+        容器治理状态，只有两档（与技能侧 SkillStatus 同构）。**不表达发布进度**：
+        派生展示态 PENDING / PUBLISHED / HIDDEN / ARCHIVED 由 status + hidden + publishedVersion 三者在客户端派生
+        （前端 pluginLifecycle()：ARCHIVED → 归档；hidden → 已隐藏；有 publishedVersion → 已发布；否则待发布）。
+        这四个是**展示态**，不是本枚举的取值。
     PluginVersionStatus:
       type: string
-      enum: [SCAN_PASSED, REVIEW_PENDING, APPROVED, PUBLISHING, LISTED, REJECTED, YANKED]
+      enum: [SCAN_PASSED, PENDING_REVIEW, APPROVED, PUBLISHING, PUBLISHED, REJECTED, YANKED]
       description: >-
-        SCAN_PASSED=扫描通过（待审或免审待上架）；REVIEW_PENDING=等待审核（制品只在暂存区，私服无此版本）；
+        SCAN_PASSED=扫描通过（待审或免审待上架）；PENDING_REVIEW=等待审核（制品只在暂存区，私服无此版本）；
         APPROVED=审核通过待上架（免审空间不出现）；PUBLISHING=上架中（**仅 submission_source ∈ {zip, folder} 可达**，
-        npm/git 从 SCAN_PASSED/REVIEW_PENDING 直接进 LISTED，永不出现此态）；LISTED=已上架；REJECTED=审核拒绝终态；YANKED=人工撤下。
-        对外可见性只由 LISTED 决定，其余状态一律按未上架处理（详情页与安装文档 404）。
+        npm/git 从 SCAN_PASSED/PENDING_REVIEW 直接进 PUBLISHED，永不出现此态）；PUBLISHED=已上架；REJECTED=审核拒绝终态；YANKED=人工撤下。
+        对外可见性只由 PUBLISHED 决定，其余状态一律按未上架处理（详情页与安装文档 404）。
     StagedFileEntry:
       type: object
       required: [path, size, binary, sensitive]
@@ -100,7 +101,7 @@ components:
         **因此不新增 `.../files?dir=` 这类逐目录接口**（§16 S21 有断言）。
       properties:
         submissionId: { type: integer, format: int64 }
-        sha512: { type: string, description: '暂存包指纹，与 plugin_submission.tarball_sha512 同源（LISTED 后回落 plugin_version.sha512）；页面必须原样展示，供与扫描报告 tarball_sha512 对照' }
+        sha512: { type: string, description: '暂存包指纹，与 plugin_submission.tarball_sha512 同源（PUBLISHED 后回落 plugin_version.sha512）；页面必须原样展示，供与扫描报告 tarball_sha512 对照' }
         indexedAt: { type: string, format: date-time, description: 本次清单的生成时间（缓存命中时为首次生成时间） }
         entryCount: { type: integer }
         totalBytes: { type: integer, format: int64, description: 全部条目解压后总字节 }

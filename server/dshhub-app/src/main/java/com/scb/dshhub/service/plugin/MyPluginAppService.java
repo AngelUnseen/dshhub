@@ -37,7 +37,7 @@ public class MyPluginAppService {
 
     /** 工作版本落在这些状态时，视为「待审核」链路（与专用 SQL 的 preview 谓词一致）。 */
     private static final Set<String> PENDING_VERSION_STATUSES =
-            Set.of("REVIEW_PENDING", "APPROVED", "PUBLISHING");
+            Set.of("PENDING_REVIEW", "APPROVED", "PUBLISHING");
 
     private final PluginRepository pluginRepository;
     private final MyPluginQueryRepository myPluginQueryRepository;
@@ -259,7 +259,7 @@ public class MyPluginAppService {
         PluginLifecycleProjectionService.VersionProjection published = projection.publishedVersion();
 
         return switch (filter) {
-            case PENDING_REVIEW -> !plugin.hasListedVersion()
+            case PENDING_REVIEW -> !plugin.hasPublishedVersion()
                     && ((preview != null && PENDING_VERSION_STATUSES.contains(preview.status()))
                         || awaiting.containsKey(plugin.getId()));
             case PUBLISHED -> published != null;

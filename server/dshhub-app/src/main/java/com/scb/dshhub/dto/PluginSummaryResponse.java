@@ -18,7 +18,7 @@ import java.util.List;
  * @param description 一句话简介；为 {@code null} 时卡片不占位
  * @param iconUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
  * @param author 作者展示名；可为 {@code null}
- * @param latestVersion 当前最新已上架版本；无 {@code LISTED} 版本时为 {@code null}
+ * @param latestVersion 当前最新已上架版本；无 {@code PUBLISHED} 版本时为 {@code null}
  * @param status 插件生命周期状态
  * @param publishedVersion 当前最新已上架版本的生命周期摘要
  * @param promptCopyCount 复制提示词次数（与详情页、「我的插件」同源同字段）

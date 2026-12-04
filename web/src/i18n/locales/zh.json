@@ -3984,7 +3984,7 @@
         "PENDING": "待发布",
         "PUBLISHING": "发布中",
         "FAILED": "发布失败",
-        "LISTED": "已上架"
+        "PUBLISHED": "已上架"
       },
       "resourceType": "插件",
       "kind": "插件版本审核",
@@ -4014,11 +4014,11 @@
       }
     },
     "versionStatus": {
-      "SCAN_PASSED": "待审核",
-      "REVIEW_PENDING": "等待审核",
+      "SCAN_PASSED": "已通过扫描",
+      "PENDING_REVIEW": "等待审核",
       "APPROVED": "待发布",
       "PUBLISHING": "发布中",
-      "LISTED": "已上架",
+      "PUBLISHED": "已上架",
       "REJECTED": "未通过",
       "YANKED": "已撤下"
     },
@@ -4295,7 +4295,7 @@
     "visibility": {
       "registry": "npm 仓库地址 {{registry}}",
       "status": {
-        "listed": "已上架",
+        "published": "已上架",
         "namespaceOnly": "仅命名空间",
         "private": "私有",
         "spacePrivate": "已通过（仅空间内可见）"
@@ -4335,7 +4335,7 @@
         "clearFilters": "清除筛选",
         "status": {
           "PENDING": "待审核",
-          "LISTED": "已上架",
+          "PUBLISHED": "已上架",
           "HIDDEN": "已隐藏",
           "ARCHIVED": "已归档"
         }

@@ -91,7 +91,7 @@ plugin.submit.capability.disabled.reviewNotReady       → 审核将在治理阶
 plugin.submit.capability.disabled.publishDisabled        → 插件提交暂时关闭，请稍后再试
 plugin.submit.capability.disabled.spaceNotEnabled        → 该空间尚未开放插件提交
 plugin.submit.progress.title / .stage.RECEIVED / .MATERIALIZING / .SCANNING
-plugin.submit.progress.stage.REVIEW_PENDING / .PUBLISHING / .LISTED
+plugin.submit.progress.stage.PENDING_REVIEW / .PUBLISHING / .PUBLISHED
 plugin.submit.progress.stage.SCAN_RED / .SCAN_FAILED / .REVIEW_REJECTED / .PUBLISH_FAILED / .VALIDATION_FAILED / .CANCELED
 plugin.submit.progress.redLinesTitle / .retry / .editPackage
 plugin.submit.progress.stillRunning
@@ -108,12 +108,12 @@ plugin.table.column.plugin / .version / .status / .label / .verdict / .copyCount
 plugin.table.action.view / .hide / .restore / .reason / .resubmit / .review
 plugin.table.action.yank / .unyank / .archive / .unarchive
 plugin.table.action.yankConfirm / .archiveConfirm
-plugin.visibility.namespaceList.status.PENDING / .LISTED / .HIDDEN / .ARCHIVED
-                                          → 待审核 / 已上架 / 已下架 / 已归档
+plugin.visibility.namespaceList.status.PENDING / .PUBLISHED / .HIDDEN / .ARCHIVED
+                                          → 待审核 / 已上架 / 已隐藏 / 已归档
                                           （**四档是派生展示态，不是 status 的取值**：status 只有 ACTIVE/ARCHIVED，
                                            前端 pluginLifecycle() 依次判 status=ARCHIVED → hidden → publishedVersion）
-plugin.versionStatus.SCAN_PASSED / .REVIEW_PENDING / .APPROVED / .PUBLISHING / .LISTED / .REJECTED / .YANKED
-                                          → 待审核 / 等待审核 / 待发布 / 发布中 / 已上架 / 未通过 / 已撤下
+plugin.versionStatus.SCAN_PASSED / .PENDING_REVIEW / .APPROVED / .PUBLISHING / .PUBLISHED / .REJECTED / .YANKED
+                                          → 已通过扫描 / 等待审核 / 待发布 / 发布中 / 已上架 / 未通过 / 已撤下
                                           （私有空间把「已上架」换成「已通过（仅空间内可见）」；状态名不得自造）
 plugin.namespace.title / .tabs.plugins / .empty.noPlugins / .empty.noMatch / .empty.cta
 
@@ -121,7 +121,7 @@ plugin.visibility.PUBLIC / .NAMESPACE_ONLY / .PRIVATE
                                           → 公开 / 仅命名空间 / 私有
                                           （**标签复用技能侧 `publish.visibilityOptions.public / .namespaceOnly / .private`，不新增同义词**；
                                             本组只用于状态文案与说明句，`PRD §6.3` v2.16 明确"取值与中文标签沿用技能侧"）
-plugin.visibility.status.listed           → 已上架
+plugin.visibility.status.published        → 已上架
 plugin.visibility.status.namespaceOnly    → 仅命名空间
 plugin.visibility.status.private          → 私有
 plugin.visibility.status.spacePrivate     → 已通过（仅空间内可见）
@@ -143,7 +143,7 @@ plugin.visibility.change.widenDisabled    → 放宽可见范围需重新提交�
 plugin.review.staged                     → 暂存包（尚未上架）
 plugin.review.fingerprint                 → 内容指纹
 plugin.review.reportAge                   → 报告生成于 {days} 天前 · 工具 {version}
-plugin.review.publishState.PENDING / .PUBLISHING / .FAILED / .LISTED
+plugin.review.publishState.PENDING / .PUBLISHING / .FAILED / .PUBLISHED
                                           → 待发布 / 发布中 / 发布失败 / 已上架
                                           （**仅「我的插件」与治理页渲染；审核页一律不得出现任何发布/代发状态文案**，§7.2 硬规则 6、§16 S20）
 plugin.review.publishRetry                → 重试发布（同上，仅「我的插件」与治理页）

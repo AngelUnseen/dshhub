@@ -113,7 +113,7 @@ public final class PluginIndexAssembler {
         for (PluginIndexVersionRow row : entry.versions()) {
             PluginVersion version = row.version();
             if (version.getPublishTimestamp() == null) {
-                // 上架时间为 NULL 的 LISTED 版本是缺陷，不是可跳过的条目（§8.1 versions[].publishTimestamp）。
+                // 上架时间为 NULL 的 PUBLISHED 版本是缺陷，不是可跳过的条目（§8.1 versions[].publishTimestamp）。
                 errors.add(IndexValidationError.of(IndexValidationError.RULE_PUBLISH_TIMESTAMP,
                         "MISSING_PUBLISH_TIMESTAMP", packageName + "@" + version.getVersion()));
                 continue;
