@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 插件生命周期治理控制器。
  */
 @RestController
-@RequestMapping({"/api/v1/plugins/{namespace}/{slug}", "/api/web/plugins/{namespace}/{slug}"})
+@RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginLifecycleController extends BaseApiController {
     private final PluginGovernanceService pluginGovernanceService;
 
@@ -50,7 +50,7 @@ public class PluginLifecycleController extends BaseApiController {
     /**
      * 变更插件生命周期状态。
      */
-    @PostMapping("/lifecycle")
+    @PostMapping("/{namespace}/{slug}/lifecycle")
     @Operation(operationId = "changePluginLifecycle")
     public ApiResponse<PluginGovernanceResult> lifecycle(@PathVariable String namespace, @PathVariable String slug,
             @Valid @RequestBody PluginLifecycleRequest body, @AuthenticationPrincipal PlatformPrincipal principal,
@@ -63,7 +63,7 @@ public class PluginLifecycleController extends BaseApiController {
     /**
      * 变更版本撤回状态。
      */
-    @PostMapping("/versions/{version}/yank")
+    @PostMapping("/{namespace}/{slug}/versions/{version}/yank")
     @RateLimit(category = "plugin-lifecycle", authenticated = 20, anonymous = 0, windowSeconds = 3600)
     @Operation(operationId = "changePluginVersionYank")
     public ApiResponse<PluginGovernanceResult> yank(@PathVariable String namespace, @PathVariable String slug,
@@ -78,7 +78,7 @@ public class PluginLifecycleController extends BaseApiController {
     /**
      * 列出可治理的插件版本。
      */
-    @GetMapping("/governance/versions")
+    @GetMapping("/{namespace}/{slug}/governance/versions")
     @Operation(operationId = "listGovernablePluginVersions")
     public ApiResponse<List<PluginGovernableVersion>> versions(@PathVariable String namespace, @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal,
@@ -90,7 +90,7 @@ public class PluginLifecycleController extends BaseApiController {
     /**
      * 归档插件：禁止新版本与分发，元数据保留，包名继续占用。
      */
-    @PostMapping("/archive")
+    @PostMapping("/{namespace}/{slug}/archive")
     @RateLimit(category = "plugin-lifecycle", authenticated = 20, anonymous = 0, windowSeconds = 3600)
     @Operation(operationId = "archivePlugin")
     public ApiResponse<PluginGovernanceResult> archive(@PathVariable String namespace, @PathVariable String slug,
@@ -104,7 +104,7 @@ public class PluginLifecycleController extends BaseApiController {
     /**
      * 取消归档：回到在用，但不自动解除隐藏。
      */
-    @PostMapping("/unarchive")
+    @PostMapping("/{namespace}/{slug}/unarchive")
     @RateLimit(category = "plugin-lifecycle", authenticated = 20, anonymous = 0, windowSeconds = 3600)
     @Operation(operationId = "unarchivePlugin")
     public ApiResponse<PluginGovernanceResult> unarchive(@PathVariable String namespace, @PathVariable String slug,
