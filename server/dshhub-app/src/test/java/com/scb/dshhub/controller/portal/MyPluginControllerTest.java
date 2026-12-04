@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
@@ -44,28 +45,28 @@ class MyPluginControllerTest {
     @DisplayName("缺省分页：page=0、size=10，且只查当前用户")
     void usesDocumentedPagingDefaults() {
         PageResponse<PluginSummaryResponse> page = new PageResponse<>(List.of(), 0, 0, 10);
-        when(myPluginAppService.listMyPlugins("user-1", 0, 10, null)).thenReturn(page);
+        when(myPluginAppService.listMyPlugins("user-1", 0, 10, null, null, null)).thenReturn(page);
 
         ApiResponse<PageResponse<PluginSummaryResponse>> response =
-                controller.listMyPlugins(0, 10, null, principal);
+                controller.listMyPlugins(0, 10, null, null, null, principal);
 
         assertThat(response.code()).isZero();
         assertThat(response.data()).isSameAs(page);
-        verify(myPluginAppService).listMyPlugins("user-1", 0, 10, null);
+        verify(myPluginAppService).listMyPlugins("user-1", 0, 10, null, null, null);
     }
 
     @Test
-    @DisplayName("显式分页与关键词原样透传")
+    @DisplayName("显式分页、状态、关键词和命名空间原样透传")
     void forwardsExplicitPagingAndKeyword() {
-        controller.listMyPlugins(2, 24, "hello", principal);
+        controller.listMyPlugins(2, 24, PluginStatus.LISTED, "hello", "space", principal);
 
-        verify(myPluginAppService).listMyPlugins("user-1", 2, 24, "hello");
+        verify(myPluginAppService).listMyPlugins("user-1", 2, 24, PluginStatus.LISTED, "hello", "space");
     }
 
     @Test
     @DisplayName("没有调用方时拒绝访问")
     void rejectsMissingPrincipal() {
-        assertThatThrownBy(() -> controller.listMyPlugins(0, 10, null, null))
+        assertThatThrownBy(() -> controller.listMyPlugins(0, 10, null, null, null, null))
                 .isInstanceOf(UnauthorizedException.class);
         verifyNoInteractions(myPluginAppService);
     }

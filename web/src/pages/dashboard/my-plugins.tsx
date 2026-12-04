@@ -1,7 +1,7 @@
-import { useInfiniteQuery, useMutation } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import type { components } from '@/api/generated/schema'
+import type { components, paths } from '@/api/generated/schema'
 import { fetchJson, WEB_API_PREFIX } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
@@ -13,33 +13,76 @@ import {
   retryPluginPublish,
   type PluginDashboardItemWithPublish,
 } from '@/features/plugin/plugin-publish'
+import { Search } from 'lucide-react'
+import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
+import { EmptyState } from '@/shared/components/empty-state'
+import { Pagination } from '@/shared/components/pagination'
+import { Input } from '@/shared/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Button } from '@/shared/ui/button'
 import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import styles from './my-skills.module.css'
+
+type PluginStatus = NonNullable<components['schemas']['PluginSummaryResponse']['status']>
+type MyPluginQuery = NonNullable<paths['/api/web/me/plugins']['get']['parameters']['query']>
+
+const PAGE_SIZE = 10
+const ALL_NAMESPACES = '__all_namespaces__'
+const STATUS_FILTERS = ['PENDING', 'LISTED', 'DRAFT', 'HIDDEN', 'BLOCKED', 'REMOVED'] as const satisfies readonly PluginStatus[]
 
 export function MyPluginsPage() {
   const { t } = useTranslation()
   const { user } = useAuth()
   const namespaces = useMyNamespaces()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate({ from: '/dashboard/plugins' })
+  const search = useSearch({ from: '/dashboard/plugins' })
+  const { page = 0, q = '', namespace } = search
+  const filter = STATUS_FILTERS.find(status => status === search.filter)
+  const [keywordInput, setKeywordInput] = useState(q)
+  useEffect(() => setKeywordInput(q), [q])
+
+  const updateSearch = (next: Partial<typeof search>) => {
+    void navigate({ search: previous => ({ ...previous, page: undefined, ...next }) })
+  }
+  const clearFilters = () => {
+    setKeywordInput('')
+    updateSearch({ q: undefined, namespace: undefined, filter: undefined })
+  }
+  const hasFilters = Boolean(q || namespace || filter)
   const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
   const platformAdmin = superAdmin || (user?.platformRoles?.includes('SKILL_ADMIN') ?? false)
   const adminSpaces = new Set(namespaces.data?.filter(space =>
     space.currentUserRole === 'OWNER' || space.currentUserRole === 'ADMIN').map(space => space.slug))
-  const plugins = useInfiniteQuery({
-    queryKey: ['plugins', 'owned', user?.userId],
-    initialPageParam: 0,
-    queryFn: ({ pageParam, signal }) => fetchJson<components['schemas']['PageResponsePluginSummaryResponse']>(
-      `${WEB_API_PREFIX}/me/plugins?page=${pageParam}&size=24`, { signal },
-    ),
-    getNextPageParam: (last, pages) => pages.length * 24 < (last.total ?? 0) ? pages.length : undefined,
+  const query: MyPluginQuery = { page, size: PAGE_SIZE, filter, q: q || undefined, namespace }
+  const plugins = useQuery({
+    queryKey: ['plugins', 'owned', user?.userId, query],
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams({ page: String(query.page), size: String(query.size) })
+      if (query.filter) params.set('filter', query.filter)
+      if (query.q) params.set('q', query.q)
+      if (query.namespace) params.set('namespace', query.namespace)
+      return fetchJson<components['schemas']['PageResponsePluginSummaryResponse']>(
+        `${WEB_API_PREFIX}/me/plugins?${params}`, { signal },
+      )
+    },
   })
-  const items = plugins.data?.pages.flatMap(page => page.items ?? []) ?? []
+  const items = plugins.data?.items ?? []
+  const total = plugins.data?.total ?? 0
+  const totalPages = Math.max(1, Math.ceil(total / (plugins.data?.size || PAGE_SIZE)))
+
+  useEffect(() => {
+    if (plugins.isSuccess && page >= totalPages) {
+      void navigate({ search: previous => ({ ...previous, page: totalPages > 1 ? totalPages - 1 : undefined }), replace: true })
+    }
+  }, [navigate, page, plugins.isSuccess, totalPages])
 
   // 手动重试发布（design §5.2）：成功后重拉「我的插件」；失败按错误码取文案，不解析 message。
   const retryPublish = useMutation({
     mutationFn: (item: PluginDashboardItemWithPublish) =>
       retryPluginPublish(item.namespace ?? '', item.slug ?? '', item.awaitingPublishVersion ?? ''),
-    onSuccess: () => { void plugins.refetch() },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['plugins', 'owned', user?.userId] }),
   })
   // 每行独立的失败文案：mutation 只有一个，但失败原因因插件而异。
   const [retryError, setRetryError] = useState<{ key: string; message: string } | null>(null)
@@ -55,33 +98,112 @@ export function MyPluginsPage() {
   }
 
   return (
-    <section className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="font-heading text-3xl font-semibold">{t('plugin.pages.mine')}</h1>
-        <PluginSubmitButton />
-      </header>
+    <section className={`${styles.page} space-y-5 animate-fade-up`}>
+      <DashboardPageHeader
+        title={t('plugin.pages.mine')}
+        subtitle={t('plugin.pages.mineDescription')}
+        actions={<PluginSubmitButton />}
+      />
+      <section aria-label={t('plugin.pages.filterLabel')} className={`${styles.filterPanel} border border-border/60`}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <form className="flex min-w-0 flex-1 gap-2" onSubmit={event => {
+            event.preventDefault()
+            updateSearch({ q: keywordInput.trim() || undefined })
+          }}>
+            <div className="relative min-w-0 flex-1">
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                type="search"
+                value={keywordInput}
+                onChange={event => setKeywordInput(event.target.value)}
+                placeholder={t('plugin.visibility.namespaceList.keyword')}
+                aria-label={t('plugin.visibility.namespaceList.keyword')}
+                className={`${styles.filterControl} bg-background pl-9`}
+              />
+            </div>
+            <Button type="submit" variant="outline" className={styles.filterControl}>{t('nav.search')}</Button>
+          </form>
+          <Select value={namespace ?? ALL_NAMESPACES} onValueChange={value =>
+            updateSearch({ namespace: value === ALL_NAMESPACES ? undefined : value })
+          }>
+            <SelectTrigger aria-label={t('mySkills.namespaceFilterLabel')} className={`${styles.filterControl} bg-background sm:w-60 sm:shrink-0`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_NAMESPACES}>{t('mySkills.namespaceFilterAll')}</SelectItem>
+              {namespace && !namespaces.data?.some(space => space.slug === namespace) && (
+                <SelectItem value={namespace}>@{namespace}</SelectItem>
+              )}
+              {namespaces.data?.map(space => (
+                <SelectItem key={space.id} value={space.slug}>@{space.slug}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div role="group" aria-label={t('mySkills.statusFilterLabel')} className="flex flex-wrap gap-2">
+            {[undefined, ...STATUS_FILTERS].map(status => (
+              <Button
+                key={status ?? 'ALL'}
+                type="button"
+                size="sm"
+                className={styles.filterButton}
+                variant={filter === status ? 'default' : 'outline'}
+                aria-pressed={filter === status}
+                onClick={() => updateSearch({ filter: status })}
+              >
+                {status ? t(`plugin.visibility.namespaceList.status.${status}`) : t('mySkills.filters.ALL')}
+              </Button>
+            ))}
+          </div>
+          <div className={`${styles.resultCount} flex items-center text-muted-foreground`}>
+            {plugins.data && <span aria-live="polite" aria-atomic="true">{t('plugin.pages.resultCount', { count: total })}</span>}
+            {hasFilters && (
+              <Button type="button" size="sm" variant="ghost" className={styles.clearButton} onClick={clearFilters}>
+                {t('plugin.visibility.namespaceList.clearFilters')}
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
       {plugins.isPending && <p role="status">{t('common.loading')}</p>}
       {plugins.isError && <div role="alert">
         {t('plugin.labels.marketFailed')}{' '}
-        <Button size="sm" variant="outline" onClick={() => void (plugins.isFetchNextPageError ? plugins.fetchNextPage() : plugins.refetch())}>{t('plugin.labels.retry')}</Button>
+        <Button size="sm" variant="outline" onClick={() => void plugins.refetch()}>{t('plugin.labels.retry')}</Button>
       </div>}
-      {plugins.isSuccess && !items.length && <p>{t('plugin.pages.empty')}</p>}
-      <ul className="divide-y divide-border">
+      {plugins.isSuccess && !items.length && (
+        <EmptyState title={hasFilters ? t('plugin.visibility.namespaceList.noMatches') : t('plugin.pages.mineEmpty')} />
+      )}
+      <ul className="grid gap-3">
         {items.map(item => item.namespace && item.slug && (
-          <li key={`${item.namespace}/${item.slug}`} className="flex flex-wrap items-center justify-between gap-2 py-3">
-            {item.status === 'LISTED' ? (
-              <Link className="break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
-                {item.packageName ?? item.slug}
-              </Link>
-            ) : <span className="break-all font-medium">{item.packageName ?? item.slug}</span>}
-            <span className="text-sm text-muted-foreground">{item.namespace} · {item.latestVersion ?? '—'} · {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}</span>
-            {item.status === 'LISTED' && item.statusKey && <span className="text-sm">{t(item.statusKey)}</span>}
-            {item.status === 'LISTED' && item.noticeKey && <p className="w-full text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
-            {item.status === 'LISTED' && isPluginVisibility(item.visibility) && <PluginVisibilityControl
-              namespace={item.namespace} slug={item.slug} visibility={item.visibility} name={item.packageName ?? item.slug} />}
-            {item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
-              name={item.packageName ?? item.slug} status={item.status} canManage={platformAdmin || adminSpaces.has(item.namespace)}
-              canManageVersions superAdmin={superAdmin} />}
+          <li key={`${item.namespace}/${item.slug}`} className="space-y-3 rounded-xl border bg-card p-4 sm:px-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 basis-48">
+                <div className="flex flex-wrap items-center gap-2">
+                  {item.status === 'LISTED' ? (
+                    <Link className="break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
+                      {item.packageName ?? item.slug}
+                    </Link>
+                  ) : <span className="break-all font-medium">{item.packageName ?? item.slug}</span>}
+                  {item.status && (
+                    <span className="badge-soft bg-muted text-foreground">
+                      {t(item.status === 'LISTED' && item.statusKey ? item.statusKey : `plugin.visibility.namespaceList.status.${item.status}`)}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 break-words text-sm text-muted-foreground">
+                  @{item.namespace} · {item.latestVersion ?? '—'} · {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {item.status === 'LISTED' && isPluginVisibility(item.visibility) && <PluginVisibilityControl
+                  namespace={item.namespace} slug={item.slug} visibility={item.visibility} name={item.packageName ?? item.slug} />}
+                {item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
+                  name={item.packageName ?? item.slug} status={item.status} canManage={platformAdmin || adminSpaces.has(item.namespace)}
+                  canManageVersions superAdmin={superAdmin} />}
+              </div>
+            </div>
+            {item.status === 'LISTED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
             {item.awaitingPublishVersion && (
               <div className="w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -114,8 +236,9 @@ export function MyPluginsPage() {
           </li>
         ))}
       </ul>
-      {plugins.hasNextPage && !plugins.isFetchNextPageError && (
-        <Button variant="outline" disabled={plugins.isFetchingNextPage} onClick={() => void plugins.fetchNextPage()}>{t('plugin.pages.more')}</Button>
+      {plugins.data && totalPages > 1 && (
+        <Pagination page={Math.min(page, totalPages - 1)} totalPages={totalPages}
+          onPageChange={next => updateSearch({ page: next || undefined })} mobileCompact />
       )}
     </section>
   )

@@ -1,6 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginSummaryResponse;
@@ -22,14 +23,13 @@ public class MyPluginAppService {
         this.myPluginQueryRepository = myPluginQueryRepository;
     }
 
-    @Transactional(readOnly = true)
-    public PageResponse<PluginSummaryResponse> listMyPlugins(String userId, int page, int size, String keyword) {
+    public PageResponse<PluginSummaryResponse> listMyPlugins(String userId, int page, int size, PluginStatus filter, String keyword, String namespace) {
         var pageable = PageRequest.of(Math.max(page, 0), size <= 0 ? 10 : Math.min(size, 48));
         Page<Plugin> pluginPage;
-        if (keyword == null || keyword.isBlank()) {
+        if (filter == null && (keyword == null || keyword.isBlank()) && (namespace == null || namespace.isBlank())) {
             pluginPage = pluginRepository.findByCreatedBy(userId, pageable);
         } else {
-            pluginPage = myPluginQueryRepository.findOwnPlugins(userId, keyword, pageable);
+            pluginPage = myPluginQueryRepository.findOwnPlugins(userId, filter, keyword, namespace, pageable);
         }
 
         List<PluginSummaryResponse> items = myPluginQueryRepository.getPluginSummaries(pluginPage.getContent(), userId);

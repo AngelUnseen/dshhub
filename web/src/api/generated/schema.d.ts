@@ -23178,7 +23178,9 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                filter?: "DRAFT" | "PENDING" | "LISTED" | "HIDDEN" | "BLOCKED" | "REMOVED";
                 q?: string;
+                namespace?: string;
             };
             header?: never;
             path?: never;
@@ -23202,7 +23204,9 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
+                filter?: "DRAFT" | "PENDING" | "LISTED" | "HIDDEN" | "BLOCKED" | "REMOVED";
                 q?: string;
+                namespace?: string;
             };
             header?: never;
             path?: never;

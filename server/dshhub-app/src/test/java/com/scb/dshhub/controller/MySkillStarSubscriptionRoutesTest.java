@@ -5,6 +5,7 @@ import com.scb.dshhub.auth.device.DeviceAuthService;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.dto.PageResponse;
+import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.dto.SkillLifecycleVersionResponse;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.service.MySkillAppService;
@@ -208,7 +209,7 @@ class MySkillStarSubscriptionRoutesTest {
     @ParameterizedTest
     @ValueSource(strings = {"/api/v1/me/plugins", "/api/web/me/plugins"})
     void listMyPluginsUsesSharedSummaryAndDefaultPagination(String path) throws Exception {
-        given(myPluginAppService.listMyPlugins("owner", 0, 10, null))
+        given(myPluginAppService.listMyPlugins("owner", 0, 10, null, null, null))
                 .willReturn(new PageResponse<PluginSummaryResponse>(List.of(), 0, 0, 10));
         var principal = new PlatformPrincipal("owner", "Owner", "owner@example.com", null, "session", Set.of("USER"));
         var auth = new UsernamePasswordAuthenticationToken(principal, null,
@@ -218,6 +219,15 @@ class MySkillStarSubscriptionRoutesTest {
                 .andExpect(jsonPath("$.data.items").isArray())
                 .andExpect(jsonPath("$.data.page").value(0))
                 .andExpect(jsonPath("$.data.size").value(10));
-        verify(myPluginAppService).listMyPlugins("owner", 0, 10, null);
+        verify(myPluginAppService).listMyPlugins("owner", 0, 10, null, null, null);
+
+        given(myPluginAppService.listMyPlugins("owner", 0, 10,
+                PluginStatus.LISTED, "hello", "sample"))
+                .willReturn(new PageResponse<PluginSummaryResponse>(List.of(), 0, 0, 10));
+        mockMvc.perform(get(path).with(authentication(auth))
+                        .param("filter", "LISTED").param("q", "hello").param("namespace", "sample"))
+                .andExpect(status().isOk());
+        verify(myPluginAppService).listMyPlugins("owner", 0, 10,
+                PluginStatus.LISTED, "hello", "sample");
     }
 }

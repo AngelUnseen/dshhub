@@ -40,24 +40,24 @@ class MyPluginAppServiceTest {
         when(awaiting.getVersion()).thenReturn("2.0.0");
         when(awaiting.getPublishError()).thenReturn("publish.failed");
 
-        var page = service.listMyPlugins("owner", 1, 10, null);
+        var page = service.listMyPlugins("owner", 1, 10, null, null, null);
 
         assertThat(page.items()).containsExactly(summary.withPublication("2.0.0", "publish.failed"));
         assertThat(page.total()).isEqualTo(21);
         assertThat(page.page()).isEqualTo(1);
         assertThat(page.size()).isEqualTo(10);
-        verify(queries, never()).findOwnPlugins(any(), any(), any());
+        verify(queries, never()).findOwnPlugins(any(), any(), any(), any(), any());
     }
 
     @Test
     void filteredListUsesOwnerQueryAndPreservesEmptyPageTotal() {
         var pageable = PageRequest.of(5, 48);
-        when(queries.findOwnPlugins("owner", "keyword", pageable))
+        when(queries.findOwnPlugins("owner", null, "keyword", null, pageable))
                 .thenReturn(new PageImpl<>(List.of(), pageable, 2));
         when(queries.getPluginSummaries(List.of(), "owner")).thenReturn(List.of());
         when(queries.getAwaitingPublication(List.of())).thenReturn(Map.of());
 
-        var page = service.listMyPlugins("owner", 5, 100, "keyword");
+        var page = service.listMyPlugins("owner", 5, 100, null, "keyword", null);
 
         assertThat(page.items()).isEmpty();
         assertThat(page.total()).isEqualTo(2);

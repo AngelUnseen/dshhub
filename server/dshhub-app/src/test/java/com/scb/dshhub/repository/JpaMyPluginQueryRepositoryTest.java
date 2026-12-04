@@ -286,7 +286,7 @@ class JpaMyPluginQueryRepositoryTest {
         var pluginRepository = mock(PluginRepository.class);
         when(pluginRepository.findByCreatedBy(any(), any())).thenReturn(
                 new PageImpl<>(plugins, PageRequest.of(page, size), plugins.size()));
-        return new MyPluginAppService(pluginRepository, repository).listMyPlugins("user-1", page, size, keyword);
+        return new MyPluginAppService(pluginRepository, repository).listMyPlugins("user-1", page, size, null, keyword, null);
     }
 
     private void givenListedVersion(Long pluginId, String version, long publishTimestamp) {

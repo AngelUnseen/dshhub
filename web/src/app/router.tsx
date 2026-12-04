@@ -411,6 +411,13 @@ const myPluginsPageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/plugins',
   beforeLoad: requireAuth,
+  validateSearch: (search: Record<string, unknown>): { page?: number; q?: string; namespace?: string; filter?: string } => ({
+    page: typeof search.page === 'number' && Number.isSafeInteger(search.page) && search.page > 0 && search.page <= 2147483647
+      ? search.page : undefined,
+    q: typeof search.q === 'string' ? search.q.trim() || undefined : undefined,
+    namespace: typeof search.namespace === 'string' ? search.namespace.trim() || undefined : undefined,
+    filter: typeof search.filter === 'string' && search.filter ? search.filter : undefined,
+  }),
   component: MyPluginsPage,
 })
 

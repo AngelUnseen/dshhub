@@ -19,6 +19,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.service.plugin.PluginLabelProjectionService;
 import com.scb.dshhub.domain.plugin.PluginLabel;
@@ -49,6 +50,7 @@ class PluginMarketLabelFilterTest {
     void filtersBySharedVisibleLabelBeforePaginationWithoutIncludingPrivatePlugins() throws Exception {
         Configuration hibernate = new Configuration()
                 .addAnnotatedClass(Plugin.class)
+                .addAnnotatedClass(Namespace.class)
                 .addAnnotatedClass(PluginLabel.class)
                 .addAnnotatedClass(LabelDefinition.class)
                 .setProperty("hibernate.connection.driver_class", "org.h2.Driver")
@@ -56,6 +58,8 @@ class PluginMarketLabelFilterTest {
                 .setProperty("hibernate.hbm2ddl.auto", "create-drop");
         try (var factory = hibernate.buildSessionFactory(); var session = factory.openSession()) {
             var transaction = session.beginTransaction();
+            var sample = new Namespace("sample", "Sample", "owner");
+            session.persist(sample);
             var first = listedPlugin("first", PluginVisibility.PUBLIC);
             var matching = listedPlugin("matching", PluginVisibility.PUBLIC);
             var hidden = listedPlugin("private", PluginVisibility.PRIVATE);
@@ -155,17 +159,36 @@ class PluginMarketLabelFilterTest {
                     org.springframework.data.domain.PageRequest.of(0, 10)).getTotalElements()).isZero();
             var workspace = new JpaMyPluginQueryRepository(session, namespaces, versions,
                     new PluginNamespaceContexts(), query);
-            var personalPage = workspace.findOwnPlugins("owner", "dsh-", org.springframework.data.domain.PageRequest.of(1, 1));
+            var personalPage = workspace.findOwnPlugins("owner", null, "dsh-", null, org.springframework.data.domain.PageRequest.of(1, 1));
             assertThat(personalPage.getContent()).hasSize(1);
             assertThat(personalPage.getTotalElements()).isEqualTo(3);
             assertThat(personalPage.getNumber()).isEqualTo(1);
             assertThat(personalPage.getSize()).isEqualTo(1);
-            assertThat(workspace.findOwnPlugins("someone-else", "dsh-",
+            assertThat(workspace.findOwnPlugins("someone-else", null, "dsh-", null,
                     org.springframework.data.domain.PageRequest.of(0, 10)).getContent()).isEmpty();
-            assertThat(workspace.findOwnPlugins("owner", "MATCHING",
+            assertThat(workspace.findOwnPlugins("owner", null, "MATCHING", null,
                     org.springframework.data.domain.PageRequest.of(0, 10)).getContent())
                     .extracting(Plugin::getSlug).containsExactly("matching");
-            assertThat(workspace.findOwnPlugins("owner", "%", org.springframework.data.domain.PageRequest.of(0, 10))
+            var morePlugins = session.beginTransaction();
+            var other = new Namespace("other", "Other", "owner");
+            session.persist(other);
+            var otherListed = new Plugin(other.getId(), "other", "dsh-other", "owner", PluginVisibility.PUBLIC);
+            otherListed.markListed(1L);
+            session.persist(otherListed);
+            session.persist(new Plugin(sample.getId(), "draft", "dsh-draft", "owner", PluginVisibility.PUBLIC));
+            var anotherOwner = new Plugin(sample.getId(), "unowned", "dsh-unowned", "someone-else", PluginVisibility.PUBLIC);
+            anotherOwner.markListed(1L);
+            session.persist(anotherOwner);
+            morePlugins.commit();
+
+            var listedInSample = workspace.findOwnPlugins("owner", PluginStatus.LISTED,
+                    "dsh-", "sample", org.springframework.data.domain.PageRequest.of(1, 1));
+            assertThat(listedInSample.getTotalElements()).isEqualTo(3);
+            assertThat(listedInSample.getContent()).hasSize(1)
+                    .allMatch(plugin -> plugin.getStatus() == PluginStatus.LISTED);
+            assertThat(workspace.findOwnPlugins("owner", null, null, "missing",
+                    org.springframework.data.domain.PageRequest.of(0, 10)).getTotalElements()).isZero();
+            assertThat(workspace.findOwnPlugins("owner", null, "%", null, org.springframework.data.domain.PageRequest.of(0, 10))
                     .getTotalElements()).isZero();
         }
     }

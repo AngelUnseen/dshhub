@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,7 +7,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const retryPublishMock = vi.fn()
 const fetchJsonMock = vi.fn()
 
+type Search = { page?: number; q?: string; filter?: string; namespace?: string }
+let initialSearch: Search
+let search: Search
+let setSearch: (update: (prev: Search) => Search) => void
+
 vi.mock('@tanstack/react-router', () => ({
+  useSearch: () => search,
+  useNavigate: () => ({ search: update }: { search: (prev: Search) => Search }) => setSearch(update),
   Link: ({ children }: { children?: string | number }) => <a href="#">{children}</a>,
 }))
 vi.mock('react-i18next', async (importOriginal) => ({
@@ -56,11 +64,18 @@ function makeItem(overrides: Item = {}): Item {
   }
 }
 
+function PageWithSearch() {
+  const [current, update] = useState(initialSearch)
+  search = current
+  setSearch = update
+  return <MyPluginsPage />
+}
+
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <MyPluginsPage />
+      <PageWithSearch />
     </QueryClientProvider>,
   )
 }
@@ -70,11 +85,29 @@ function pageOf(items: Item[]) {
 }
 
 beforeEach(() => {
+  initialSearch = {}
   retryPublishMock.mockReset()
   fetchJsonMock.mockReset()
   fetchJsonMock.mockResolvedValue(pageOf([]))
 })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
+
+it('combines URL filters and returns to the first page when the status changes', async () => {
+  initialSearch = { q: 'dev tool', namespace: 'team', filter: 'LISTED', page: 1 }
+  fetchJsonMock.mockResolvedValue({ items: [], total: 15, size: 10 })
+  renderPage()
+  await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
+    '/api/web/me/plugins?page=1&size=10&filter=LISTED&q=dev+tool&namespace=team', expect.anything(),
+  ))
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.visibility.namespaceList.status.PENDING' }))
+  await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
+    '/api/web/me/plugins?page=0&size=10&filter=PENDING&q=dev+tool&namespace=team', expect.anything(),
+  ))
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' }))
+  await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
+    '/api/web/me/plugins?page=0&size=10', expect.anything(),
+  ))
+})
 
 describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
   it('shows the awaiting-publish block with the queued version for upload-sourced plugins', async () => {
@@ -83,7 +116,7 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     await screen.findByText(/plugin\.review\.awaitingPublish · 1\.0\.0/, { selector: 'span' })
     expect(screen.getByRole('button', { name: 'plugin.review.publishRetry' })).toBeTruthy()
     expect(fetchJsonMock).toHaveBeenCalledWith(
-      '/api/web/me/plugins?page=0&size=24', expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      '/api/web/me/plugins?page=0&size=10', expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
     // 排队中（无失败原因）不渲染原因行。
     expect(screen.queryByText('plugin.review.awaitingPublishReason')).toBeNull()
