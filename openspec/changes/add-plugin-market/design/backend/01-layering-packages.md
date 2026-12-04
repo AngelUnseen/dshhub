@@ -9,7 +9,7 @@
 
 | 模块 | 包 | 内容 |
 |---|---|---|
-| `dshhub-domain` | `domain/plugin` | 实体、枚举、值对象、仓储接口、纯业务服务（索引拼装、包检查、裁决函数、版本撤下/软删/包名释放的状态断言）、端口接口；**`PluginVisibilityPolicy`**（见下表） |
+| `dshhub-domain` | `domain/plugin` | 实体、枚举、值对象、仓储接口、纯业务服务（索引拼装、包检查、裁决函数、版本撤下、容器归档/取消归档的状态断言）、端口接口；**`PluginVisibilityPolicy`**（见下表） |
 | `dshhub-app` | `controller/plugin` | 6 个 Controller（见 §3.3） |
 | `dshhub-app` | `service/plugin` | 应用服务（提交同步校验、提交编排、索引、查询、扫描治理、统计聚合） |
 | `dshhub-app` | `task/plugin` | `PluginSubmitWorker`（扫描 + 代发 + 重试同一条链）、`PluginIndexRebuildWorker` |

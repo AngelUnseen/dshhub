@@ -3955,10 +3955,8 @@
       "RESTORE": "恢复上架",
       "YANK": "撤版",
       "UNYANK": "恢复版本",
-      "REMOVE": "删除插件",
-      "RELEASE": "释放包名",
-      "BLOCK": "加入黑名单",
-      "UNBLOCK": "解除黑名单",
+      "ARCHIVE": "归档插件",
+      "UNARCHIVE": "取消归档",
       "QUALITY": "质量问题",
       "SECURITY": "风险问题",
       "MAINTENANCE": "维护调整",
@@ -4252,14 +4250,12 @@
         "npmHint": "该版本已存在，请先在上游 npm 发布新版本后重新提交"
       },
       "packageNameTaken": "已被 {{namespace}} 空间收录",
-      "packageNameReserved": "该包名已被下架，名额未释放",
-      "packageNameBlocked": "该包名已被限制，请联系管理员",
+      "packageNameArchived": "该包名属于一个已归档的插件，请先解除归档",
       "submissionInFlight": "该版本已有进行中的提交",
       "versionNotYankable": "当前状态不支持撤版或恢复",
       "versionNotReviewable": "该版本已不在待审状态",
       "publishNotRetryable": "该版本不支持重试发布",
       "publishArtifactMissing": "该版本制品已不存在，请重新提交该版本",
-      "notRemoved": "请先下架该插件再释放包名",
       "stagedPackageMismatch": "暂存包内容与记录的 sha512 不一致，已阻止浏览并告警",
       "visibilityWidenPending": "v1 不支持放宽可见范围，如需放宽请重新提交",
       "gitFieldNotSupported": "本期不支持子目录，请将插件包置于仓库根目录",
@@ -4340,9 +4336,8 @@
         "status": {
           "PENDING": "待审核",
           "LISTED": "已上架",
-          "HIDDEN": "已下架",
-          "BLOCKED": "已封禁",
-          "REMOVED": "已移除"
+          "HIDDEN": "已隐藏",
+          "ARCHIVED": "已归档"
         }
       }
     }

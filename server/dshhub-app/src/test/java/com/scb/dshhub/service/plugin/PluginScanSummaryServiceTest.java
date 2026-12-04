@@ -142,7 +142,7 @@ class PluginScanSummaryServiceTest {
     @DisplayName("匿名面：hidden=true 的 LISTED 插件 → 404（公开扫描报告读路径排除隐藏插件）")
     void userSummaryIsNotFoundForHiddenPlugin() {
         Namespace namespace = namespace();
-        Plugin hidden = plugin(PluginStatus.LISTED, PluginVisibility.PUBLIC);
+        Plugin hidden = plugin(false, PluginVisibility.PUBLIC);
         PluginVersion listed = version(PluginVersionStatus.LISTED);
         PluginScanReport report = succeededReport(9L);
         when(hidden.isHidden()).thenReturn(true);
@@ -161,7 +161,7 @@ class PluginScanSummaryServiceTest {
     @DisplayName("匿名面：插件未上架 → 404")
     void userSummaryIsNotFoundWhenThePluginIsNotListed() {
         Namespace namespace = namespace();
-        Plugin pending = plugin(PluginStatus.PENDING, PluginVisibility.PUBLIC);
+        Plugin pending = plugin(false, PluginVisibility.PUBLIC);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(pending));
 
@@ -269,7 +269,7 @@ class PluginScanSummaryServiceTest {
         // 桩必须"先造夹具、再 when(...)"：把 mock()/when() 塞进 thenReturn 的参数里，
         // Mockito 会把它当成一次嵌套 stubbing（UnfinishedStubbing），且报错位置具有误导性。
         Namespace namespace = namespace();
-        Plugin plugin = plugin(PluginStatus.LISTED, visibility);
+        Plugin plugin = plugin(true, visibility);
         PluginVersion listed = version(PluginVersionStatus.LISTED);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(plugin));
@@ -285,13 +285,15 @@ class PluginScanSummaryServiceTest {
         return namespace;
     }
 
-    private Plugin plugin(PluginStatus status, PluginVisibility visibility) {
+    /** {@code listed} 是派生值 {@code isListed()} 的桩：容器状态恒为 ACTIVE，上架与否另有依据。 */
+    private Plugin plugin(boolean listed, PluginVisibility visibility) {
         Plugin plugin = mock(Plugin.class);
         when(plugin.getId()).thenReturn(1L);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(plugin.getSlug()).thenReturn("hello");
         when(plugin.getPackageName()).thenReturn("dsh-plugin-hello");
-        when(plugin.getStatus()).thenReturn(status);
+        when(plugin.getStatus()).thenReturn(PluginStatus.ACTIVE);
+        when(plugin.isListed()).thenReturn(listed);
         when(plugin.getVisibility()).thenReturn(visibility);
         when(plugin.getCreatedBy()).thenReturn(SUBMITTER);
         return plugin;

@@ -199,18 +199,14 @@ public class MyPluginAppService {
     }
 
     /**
-     * 生命周期筛选：hidden 与 status=HIDDEN 对非 HIDDEN 视图不可见（ARCHIVED 例外）；
-     * ARCHIVED 单独看 REMOVED，其他筛选排除 REMOVED。
+     * 生命周期筛选：归档独占一档；其余筛选排除隐藏与归档。
+     * 「待审」不再读插件状态，而是「还没有已上架版本 + 存在待审/待发版本」。
      */
     private boolean matchesFilter(Plugin plugin, MyPluginFilter filter, Map<Long, PluginVersion> awaiting) {
-        // ARCHIVED 是 hidden 排除规则的例外：status=REMOVED 即归档，hidden 是正交标记。
         if (filter == MyPluginFilter.ARCHIVED) {
-            return plugin.getStatus() == PluginStatus.REMOVED;
+            return plugin.getStatus() == PluginStatus.ARCHIVED;
         }
-        if (isHidden(plugin)) {
-            return false;
-        }
-        if (plugin.getStatus() == PluginStatus.REMOVED) {
+        if (plugin.isHidden() || plugin.getStatus() == PluginStatus.ARCHIVED) {
             return false;
         }
 
@@ -219,18 +215,13 @@ public class MyPluginAppService {
         PluginLifecycleProjectionService.VersionProjection published = projection.publishedVersion();
 
         return switch (filter) {
-            case PENDING_REVIEW -> plugin.getStatus() == PluginStatus.PENDING
-                    || (preview != null && PENDING_VERSION_STATUSES.contains(preview.status()))
-                    || awaiting.containsKey(plugin.getId());
+            case PENDING_REVIEW -> !plugin.hasListedVersion()
+                    && ((preview != null && PENDING_VERSION_STATUSES.contains(preview.status()))
+                        || awaiting.containsKey(plugin.getId()));
             case PUBLISHED -> published != null;
             case REJECTED -> preview != null && "REJECTED".equals(preview.status());
             case ALL, ARCHIVED, HIDDEN -> true;
         };
-    }
-
-    /** 存量 status=HIDDEN 与新增 hidden 标志合并为同一个隐藏视图。 */
-    private static boolean isHidden(Plugin plugin) {
-        return plugin.isHidden() || plugin.getStatus() == PluginStatus.HIDDEN;
     }
 
     private MyPluginFilter parseFilter(String filter) {

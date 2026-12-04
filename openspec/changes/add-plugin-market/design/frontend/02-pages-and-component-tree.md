@@ -68,7 +68,7 @@ pages/dashboard/my-plugins.tsx
 ├── MyPluginsFilterBar          (关键词 q + 状态 + 空间 + 标签 + 裁决 + 「仅看在途」开关)
 └── PluginTable (共用组件)
     ├── 列：图标+标题 / 包名 / 空间 / 状态徽标 / 最新版本 / 裁决徽标（提交者 / 治理侧可见）/ 复制提示词次数（与详情页、市场卡片同源同字段同文案，取 promptCopyCount，PRD §10 v2.20 S06）/ 更新时间
-    └── 操作列(查看/下架/重新上架/撤版/软删/看原因/重新提交)
+    └── 操作列(查看/下架/重新上架/撤版/归档/看原因/重新提交)
 
 pages/dashboard/namespace-plugins.tsx
 ├── NamespacePluginsHeader      (空间名 + `PluginSubmitButton`（本空间维度的可用性）+ 计数)

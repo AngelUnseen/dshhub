@@ -3957,10 +3957,8 @@
       "RESTORE": "Restore listing",
       "YANK": "Yank version",
       "UNYANK": "Restore version",
-      "REMOVE": "Delete plugin",
-      "RELEASE": "Release package name",
-      "BLOCK": "Block package",
-      "UNBLOCK": "Unblock package",
+      "ARCHIVE": "Archive plugin",
+      "UNARCHIVE": "Unarchive plugin",
       "QUALITY": "Quality issue",
       "SECURITY": "Security issue",
       "MAINTENANCE": "Maintenance",
@@ -4254,14 +4252,12 @@
         "npmHint": "This version already exists. Publish a new version upstream on npm and submit again."
       },
       "packageNameTaken": "Already listed in the {{namespace}} namespace",
-      "packageNameReserved": "This package name has been removed and its name slot is not released",
-      "packageNameBlocked": "This package name is restricted; please contact an administrator",
+      "packageNameArchived": "This package name belongs to an archived plugin; unarchive it first",
       "submissionInFlight": "A submission for this version is already in progress",
       "versionNotYankable": "The current state does not allow yanking or restoring",
       "versionNotReviewable": "This version is no longer pending review",
       "publishNotRetryable": "Publishing cannot be retried for this version",
       "publishArtifactMissing": "The artifact no longer exists; please submit this version again",
-      "notRemoved": "Remove this plugin before releasing its package name",
       "stagedPackageMismatch": "Staged package bytes do not match the recorded sha512; browsing was blocked and an alert was raised",
       "visibilityWidenPending": "Widening visibility is not supported in v1; please submit again",
       "gitFieldNotSupported": "Sub-directories are not supported in this release; place the plugin package at the repository root",
@@ -4343,8 +4339,7 @@
           "PENDING": "Pending review",
           "LISTED": "Listed",
           "HIDDEN": "Hidden",
-          "BLOCKED": "Blocked",
-          "REMOVED": "Removed"
+          "ARCHIVED": "Archived"
         }
       }
     }

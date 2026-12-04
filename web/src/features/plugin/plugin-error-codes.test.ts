@@ -11,9 +11,9 @@ import {
 } from './plugin-error-codes'
 
 describe('T01 frozen errorCode set (§7.4.1)', () => {
-  it('contains exactly 51 synchronous codes plus 3 asynchronous scan codes', () => {
-    expect(PLUGIN_ERROR_CODES).toHaveLength(54)
-    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(54)
+  it('contains exactly 49 synchronous codes plus 3 asynchronous scan codes', () => {
+    expect(PLUGIN_ERROR_CODES).toHaveLength(52)
+    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(52)
     expect(PLUGIN_ERROR_CODES.slice(-3)).toEqual([
       'PLUGIN_SCAN_RED_LINE',
       'PLUGIN_SCAN_FAILED',

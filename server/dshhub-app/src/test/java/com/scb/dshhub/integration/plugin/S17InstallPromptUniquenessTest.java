@@ -156,7 +156,7 @@ class S17InstallPromptUniquenessTest {
         Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 10L);
         plugin.setTitleEn("Hello plugin");
-        plugin.markListed(20L);
+        plugin.pointToLatestVersion(20L, null);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(plugin));
         when(versions.findByPluginId(10L)).thenReturn(List.of(history));
     }

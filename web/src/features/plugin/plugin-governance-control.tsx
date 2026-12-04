@@ -14,19 +14,19 @@ import { pluginLabelQueryKeys } from './plugin-label-queries'
 type Version = components['schemas']['PluginGovernableVersion']
 type VersionReason = components['schemas']['PluginVersionYankRequest']['reasonCode']
 type PluginGovernanceResult = components['schemas']['PluginGovernanceResult']
-type Action = 'HIDE' | 'RESTORE' | 'YANK' | 'UNYANK' | 'REMOVE' | 'RELEASE' | 'BLOCK' | 'UNBLOCK'
+type Action = 'HIDE' | 'RESTORE' | 'YANK' | 'UNYANK' | 'ARCHIVE' | 'UNARCHIVE'
 
 const versionReasons = ['QUALITY', 'SECURITY', 'MAINTENANCE', 'OTHER'] satisfies VersionReason[]
 const prefix = 'plugin.governance.'
 
-export function PluginGovernanceControl({ namespace, slug, name, status, canManage, canManageVersions, superAdmin }: {
+export function PluginGovernanceControl({ namespace, slug, name, status, hidden: isHidden, canManage, canManageVersions }: {
   namespace: string
   slug: string
   name: string
   status: string | undefined
+  hidden?: boolean
   canManage: boolean
   canManageVersions: boolean
-  superAdmin: boolean
 }) {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -40,16 +40,14 @@ export function PluginGovernanceControl({ namespace, slug, name, status, canMana
   const path = '/api/v1/plugins/' + [namespace, slug].map(encodeURIComponent).join('/')
   const versionKey = ['plugins', 'governance', namespace, slug, user?.userId] as const
   const isVersionAction = action === 'YANK' || action === 'UNYANK'
-  const needsReason = action === 'REMOVE' || action === 'RELEASE' || action === 'BLOCK' || action === 'UNBLOCK'
-  const active = status !== undefined && status !== 'REMOVED' && status !== 'BLOCKED'
+  const needsReason = action === 'ARCHIVE' || action === 'UNARCHIVE'
+  const archived = status === 'ARCHIVED'
   const commands: Action[] = []
-  if (canManage && (status === 'LISTED' || status === 'PENDING')) commands.push('HIDE')
-  if (canManage && status === 'HIDDEN') commands.push('RESTORE')
-  if (canManageVersions && active) commands.push('YANK', 'UNYANK')
-  if (canManage && status && status !== 'REMOVED') commands.push('REMOVE')
-  if (superAdmin && active) commands.push('BLOCK')
-  if (superAdmin && status === 'BLOCKED') commands.push('UNBLOCK')
-  if (superAdmin && status === 'REMOVED') commands.push('RELEASE', 'UNBLOCK')
+  if (canManage && !archived && !isHidden) commands.push('HIDE')
+  if (canManage && !archived && isHidden) commands.push('RESTORE')
+  if (canManageVersions && !archived) commands.push('YANK', 'UNYANK')
+  if (canManage && !archived) commands.push('ARCHIVE')
+  if (canManage && archived) commands.push('UNARCHIVE')
   const versions = useQuery({
     queryKey: versionKey,
     queryFn: ({ signal }) => fetchJson<Version[]>(path + '/governance/versions', { signal }),
@@ -64,16 +62,13 @@ export function PluginGovernanceControl({ namespace, slug, name, status, canMana
       if (isVersionAction) {
         endpoint = '/versions/' + encodeURIComponent(versionNumber) + '/yank'
         body = { action, reasonCode } satisfies components['schemas']['PluginVersionYankRequest']
-      } else if (action === 'REMOVE' || action === 'RELEASE') {
-        endpoint = action === 'REMOVE' ? '/delete' : '/release-name'
+      } else if (action === 'ARCHIVE' || action === 'UNARCHIVE') {
+        endpoint = action === 'ARCHIVE' ? '/archive' : '/unarchive'
         body = { reason: reason.trim() } satisfies components['schemas']['PluginGovernanceReasonRequest']
-      } else if (action === 'BLOCK' || action === 'UNBLOCK') {
-        endpoint = '/blacklist'
-        body = { action, reason: reason.trim() } satisfies components['schemas']['PluginBlacklistRequest']
       } else if (action === 'HIDE' || action === 'RESTORE') {
         body = { action } satisfies components['schemas']['PluginLifecycleRequest']
       }
-      return fetchJson<PluginGovernanceResult | components['schemas']['PluginNameReleaseResult']>(path + endpoint, {
+      return fetchJson<PluginGovernanceResult>(path + endpoint, {
         method: 'POST', body: JSON.stringify(body), headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
       })
     },

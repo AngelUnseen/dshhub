@@ -9,10 +9,8 @@ import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginGovernanceService;
 import com.scb.dshhub.service.plugin.PluginGovernanceService.Actor;
-import com.scb.dshhub.service.plugin.PluginGovernanceService.BlacklistAction;
 import com.scb.dshhub.service.plugin.PluginGovernanceService.PluginGovernableVersion;
 import com.scb.dshhub.service.plugin.PluginGovernanceService.LifecycleAction;
-import com.scb.dshhub.service.plugin.PluginGovernanceService.PluginNameReleaseResult;
 import com.scb.dshhub.service.plugin.PluginGovernanceService.PluginGovernanceResult;
 import com.scb.dshhub.service.plugin.PluginGovernanceService.VersionAction;
 import io.swagger.v3.oas.annotations.Operation;
@@ -90,44 +88,31 @@ public class PluginLifecycleController {
     }
 
     /**
-     * 移除插件。
+     * 归档插件：禁止新版本与分发，元数据保留，包名继续占用。
      */
-    @PostMapping("/delete")
+    @PostMapping("/archive")
     @RateLimit(category = "plugin-lifecycle", authenticated = 20, anonymous = 0, windowSeconds = 3600)
-    @Operation(operationId = "removePlugin")
-    public ApiResponse<PluginGovernanceResult> remove(@PathVariable String namespace, @PathVariable String slug,
+    @Operation(operationId = "archivePlugin")
+    public ApiResponse<PluginGovernanceResult> archive(@PathVariable String namespace, @PathVariable String slug,
             @Valid @RequestBody PluginGovernanceReasonRequest body, @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
-        return responses.ok("response.success.updated", governance.remove(namespace, slug, body.reason(),
+        return responses.ok("response.success.updated", governance.archive(namespace, slug, body.reason(),
                 actor(principal, roles), AuditRequestContext.from(request)));
     }
 
     /**
-     * 释放插件名称。
+     * 取消归档：回到在用，但不自动解除隐藏。
      */
-    @PostMapping("/release-name")
+    @PostMapping("/unarchive")
     @RateLimit(category = "plugin-lifecycle", authenticated = 20, anonymous = 0, windowSeconds = 3600)
-    @Operation(operationId = "releasePluginName")
-    public ApiResponse<PluginNameReleaseResult> releaseName(@PathVariable String namespace, @PathVariable String slug,
+    @Operation(operationId = "unarchivePlugin")
+    public ApiResponse<PluginGovernanceResult> unarchive(@PathVariable String namespace, @PathVariable String slug,
             @Valid @RequestBody PluginGovernanceReasonRequest body, @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
-        return responses.ok("response.success.updated", governance.releaseName(namespace, slug, body.reason(),
+        return responses.ok("response.success.updated", governance.unarchive(namespace, slug, body.reason(),
                 actor(principal, roles), AuditRequestContext.from(request)));
-    }
-
-    /**
-     * 变更插件黑名单状态。
-     */
-    @PostMapping("/blacklist")
-    @Operation(operationId = "changePluginBlacklist")
-    public ApiResponse<PluginGovernanceResult> blacklist(@PathVariable String namespace, @PathVariable String slug,
-            @Valid @RequestBody PluginBlacklistRequest body, @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
-            HttpServletRequest request) {
-        return responses.ok("response.success.updated", governance.blacklist(namespace, slug, body.action(),
-                body.reason(), actor(principal, roles), AuditRequestContext.from(request)));
     }
 
     /**
@@ -146,5 +131,4 @@ public class PluginLifecycleController {
     public record PluginLifecycleRequest(@NotNull LifecycleAction action, @Size(max = 64) String reasonCode) {}
     public record PluginVersionYankRequest(@NotNull VersionAction action, @NotNull VersionReason reasonCode) {}
     public record PluginGovernanceReasonRequest(@NotBlank @Size(min = 4, max = 1000) String reason) {}
-    public record PluginBlacklistRequest(@NotNull BlacklistAction action, @NotBlank @Size(min = 4, max = 1000) String reason) {}
 }

@@ -388,29 +388,19 @@ public class PluginSubmitService {
     }
 
     /**
-     * 包名占用三分支（design §4.1）：黑名单 / 已软删未释放 / 已被其他空间收录。
+     * 包名占用两分支（design §4.1）：已被归档的插件占用 / 已被其他空间收录。
      *
      * @return 同空间已存在时返回其 id（新版本），未占用返回 {@code null}
      */
     private Long checkPackageNameAvailability(String packageName, Long namespaceId) {
         Optional<Plugin> existing = plugins.findActiveByPackageName(packageName);
         if (existing.isEmpty()) {
-            if (plugins.existsByPackageNameAndBlockedAtIsNotNull(packageName)) {
-                throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_BLOCKED",
-                        "plugin.error.packageNameBlocked",
-                        details(PluginErrorGuidance.CONTACT_ADMIN, "packageName", packageName));
-            }
             return null;
         }
         Plugin plugin = existing.get();
-        if (plugin.getBlockedAt() != null || plugin.getStatus() == PluginStatus.BLOCKED) {
-            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_BLOCKED",
-                    "plugin.error.packageNameBlocked",
-                    details(PluginErrorGuidance.CONTACT_ADMIN, "packageName", packageName));
-        }
-        if (plugin.getStatus() == PluginStatus.REMOVED) {
-            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_RESERVED",
-                    "plugin.error.packageNameReserved",
+        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
+            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED",
+                    "plugin.error.packageNameArchived",
                     details(PluginErrorGuidance.CONTACT_ADMIN, "packageName", packageName));
         }
         if (!plugin.getNamespaceId().equals(namespaceId)) {

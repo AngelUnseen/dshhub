@@ -92,9 +92,9 @@ class JpaMyPluginQueryRepositoryTest {
 
         assertThat(jpql).doesNotContain("visibility");
         assertThat(jpql).doesNotContain("is_public");
-        assertThat(jpql).contains("pluginstatus.listed");
-        assertThat(jpql).contains("p.removedat is null");
-        assertThat(jpql).contains("p.namereleasedat is null");
+        assertThat(jpql).contains("pluginstatus.active");
+        assertThat(jpql).contains("p.hidden = false");
+        assertThat(jpql).contains("p.latestversionid is not null");
     }
 
     @Test
@@ -135,7 +135,9 @@ class JpaMyPluginQueryRepositoryTest {
         PluginSummaryResponse card = page.items().get(0);
         assertThat(card.promptCopyCount()).isEqualTo(128L);
         assertThat(card.latestVersion()).isEqualTo("1.2.3");
-        assertThat(card.status()).isEqualTo(PluginStatus.LISTED);
+        // 容器状态只剩 ACTIVE / ARCHIVED；「已上架」由 publishedVersion 是否为空派生。
+        assertThat(card.status()).isEqualTo(PluginStatus.ACTIVE);
+        assertThat(card.publishedVersion()).isNotNull();
         assertThat(card.publishedVersion()).isEqualTo(new PluginSummaryResponse.PublishedVersion(
                 501L, "1.2.3", PluginVersionStatus.LISTED, 1_800_000_000L));
         assertThat(card.iconUrl()).isEqualTo("https://hub.example.com/dsh/icons/k.svg");
@@ -243,7 +245,7 @@ class JpaMyPluginQueryRepositoryTest {
     @DisplayName("「我的插件」：未上架也列出、带 promptCopyCount、无 viewCount / 裁决字段")
     void dashboardListsOwnPluginsRegardlessOfStatus() throws Exception {
         Plugin pending = plugin(1L, PluginVisibility.PUBLIC, 7L);
-        when(pending.getStatus()).thenReturn(PluginStatus.PENDING);
+        when(pending.getStatus()).thenReturn(PluginStatus.ACTIVE);
         when(pending.getNamespaceId()).thenReturn(10L);
         when(pending.getCreatedBy()).thenReturn("user-1");
 
@@ -256,7 +258,8 @@ class JpaMyPluginQueryRepositoryTest {
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)), null, 0, 20);
 
         PluginSummaryResponse item = page.items().get(0);
-        assertThat(item.status()).isEqualTo(PluginStatus.PENDING);
+        assertThat(item.status()).isEqualTo(PluginStatus.ACTIVE);
+        assertThat(item.publishedVersion()).isNull();
         assertThat(item.awaitingPublishVersion()).isEqualTo("2.0.0");
         assertThat(item.publishError()).isEqualTo("publish.failed");
         assertThat(item.withLabels(List.of()).awaitingPublishVersion()).isEqualTo("2.0.0");
@@ -318,7 +321,7 @@ class JpaMyPluginQueryRepositoryTest {
         when(plugin.getPackageName()).thenReturn("dsh-plugin-" + id);
         when(plugin.getTitleZh()).thenReturn("插件 " + id);
         when(plugin.getTitleEn()).thenReturn("Plugin " + id);
-        when(plugin.getStatus()).thenReturn(PluginStatus.LISTED);
+        when(plugin.getStatus()).thenReturn(PluginStatus.ACTIVE);
         when(plugin.getVisibility()).thenReturn(visibility);
         when(plugin.getPromptCopyCount()).thenReturn(promptCopyCount);
         when(plugin.getIconKey()).thenReturn("icon-key");

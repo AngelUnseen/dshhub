@@ -488,7 +488,7 @@ class PluginQueryServiceTest {
 
     private static Plugin listedPlugin(Long id, Long namespaceId, String slug, PluginVisibility visibility) {
         Plugin plugin = plugin(id, namespaceId, slug, visibility);
-        plugin.markListed(20L);
+        plugin.pointToLatestVersion(20L, null);
         return plugin;
     }
 

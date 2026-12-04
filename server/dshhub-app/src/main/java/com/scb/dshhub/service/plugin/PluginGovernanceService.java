@@ -57,7 +57,6 @@ public class PluginGovernanceService {
 
     public enum LifecycleAction { HIDE, RESTORE }
     public enum VersionAction { YANK, UNYANK }
-    public enum BlacklistAction { BLOCK, UNBLOCK }
 
     public record Actor(PluginVisibilityActor identity, boolean platformAdmin) {
         boolean canManage(Plugin plugin) {
@@ -66,7 +65,6 @@ public class PluginGovernanceService {
     }
 
     public record PluginGovernanceResult(PluginStatus status, boolean noInstallableVersions) {}
-    public record PluginNameReleaseResult(Instant releasedAt, boolean reserved) {}
     public record PluginGovernableVersion(String version, PluginVersionStatus status) {}
 
     @Transactional(readOnly = true)
@@ -84,10 +82,10 @@ public class PluginGovernanceService {
 
     public PluginGovernanceResult lifecycle(String namespace, String slug, LifecycleAction action, String reasonCode,
                             Actor actor, AuditRequestContext request) {
-        Plugin plugin = load(namespace, slug, false);
+        Plugin plugin = load(namespace, slug);
         requirePermission(actor.canManage(plugin));
         if (action == LifecycleAction.HIDE) {
-            plugin.hide(actor.identity().id(), reasonCode == null || reasonCode.isBlank() ? "MANUAL" : reasonCode);
+            plugin.hide(actor.identity().id());
         } else {
             List<PluginVersion> listed = listed(plugin);
             if (listed.isEmpty()) {
@@ -95,7 +93,7 @@ public class PluginGovernanceService {
             }
             PluginVersion latest = listed.getFirst();
             PluginScanReport report = requireAllowedReport(plugin, latest);
-            plugin.restore(actor.identity().id());
+            plugin.show();
             plugin.pointToLatestVersion(latest.getId(), report.getVerdict());
         }
         record(plugin, null, action == LifecycleAction.HIDE ? "PLUGIN_HIDDEN" : "PLUGIN_RESTORED",
@@ -104,21 +102,17 @@ public class PluginGovernanceService {
     }
 
     /**
-     * 与 status 正交的隐藏治理：只写 hidden / hidden_at / hidden_by，不改 status。
+     * 隐藏治理：与「下架」共用同一个 hidden 布尔（技能侧同构），不迁移 status。
      * 权限沿用现有 canManage（平台 admin 或空间 admin），审计与索引标脏复用 record。
      */
     public PluginGovernanceResult setHidden(String namespace, String slug, boolean hidden,
                                             Actor actor, AuditRequestContext request) {
-        Plugin plugin = load(namespace, slug, false);
+        Plugin plugin = load(namespace, slug);
         requirePermission(actor.canManage(plugin));
         if (hidden) {
-            plugin.setHidden(true);
-            plugin.setHiddenAt(Instant.now(java.time.Clock.systemUTC()));
-            plugin.setHiddenBy(actor.identity().id());
+            plugin.hide(actor.identity().id());
         } else {
-            plugin.setHidden(false);
-            plugin.setHiddenAt(null);
-            plugin.setHiddenBy(null);
+            plugin.show();
         }
         record(plugin, null, hidden ? "PLUGIN_SET_HIDDEN" : "PLUGIN_SET_VISIBLE",
                 AuditDetail.builder().put("hidden", hidden), actor, request);
@@ -134,7 +128,7 @@ public class PluginGovernanceService {
         if (newOwnerId == null || newOwnerId.isBlank()) {
             throw new DomainBadRequestException("plugin.error.invalidOwner");
         }
-        Plugin plugin = load(namespace, slug, true);
+        Plugin plugin = load(namespace, slug);
         String previousOwnerId = plugin.getOwnerId();
         plugin.transferOwner(newOwnerId.trim());
         audit.record(actor.identity().id(), "PLUGIN_OWNER_TRANSFERRED", "PLUGIN", plugin.getId(),
@@ -146,9 +140,9 @@ public class PluginGovernanceService {
 
     public PluginGovernanceResult changeVersion(String namespace, String slug, String versionNumber, VersionAction action,
                                 String reasonCode, Actor actor, AuditRequestContext request) {
-        Plugin plugin = load(namespace, slug, false);
+        Plugin plugin = load(namespace, slug);
         requirePermission(actor.canManage(plugin) || actor.identity().isAuthorOf(plugin));
-        if (plugin.getStatus() == PluginStatus.REMOVED || plugin.getStatus() == PluginStatus.BLOCKED) {
+        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
             throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", plugin.getStatus());
         }
         PluginVersion version = versions.findByPluginIdAndVersion(plugin.getId(), versionNumber)
@@ -181,9 +175,6 @@ public class PluginGovernanceService {
         List<PluginVersion> remaining = listed(plugin);
         if (remaining.isEmpty()) {
             plugin.clearLatestVersion();
-            if (plugin.getStatus() == PluginStatus.LISTED) {
-                plugin.hide(actor.identity().id(), "NO_INSTALLABLE_VERSIONS");
-            }
         } else {
             PluginVersion latest = remaining.getFirst();
             plugin.pointToLatestVersion(latest.getId(), latest.getScanVerdict());
@@ -194,55 +185,41 @@ public class PluginGovernanceService {
         return new PluginGovernanceResult(plugin.getStatus(), remaining.isEmpty());
     }
 
-    public PluginGovernanceResult remove(String namespace, String slug, String reason, Actor actor, AuditRequestContext request) {
-        Plugin plugin = load(namespace, slug, false);
+    /**
+     * 归档：与技能侧 archive 同义——禁止新版本与分发、元数据保留、包名继续占用。
+     * 幂等；已归档再调只写一次审计。
+     */
+    public PluginGovernanceResult archive(String namespace, String slug, String reason, Actor actor,
+                                          AuditRequestContext request) {
+        Plugin plugin = load(namespace, slug);
         requirePermission(actor.canManage(plugin));
-        if (plugin.getStatus() != PluginStatus.REMOVED) {
-            plugin.remove(actor.identity().id(), reason);
-            record(plugin, null, "PLUGIN_REMOVED", affectedVersions(plugin).put("reason", reason), actor, request);
+        boolean changed = plugin.getStatus() != PluginStatus.ARCHIVED;
+        plugin.archive(actor.identity().id(), reason);
+        if (changed) {
+            record(plugin, null, "PLUGIN_ARCHIVED", affectedVersions(plugin).put("reason", reason), actor, request);
         }
-        return new PluginGovernanceResult(plugin.getStatus(), true);
+        return new PluginGovernanceResult(plugin.getStatus(), !plugin.hasListedVersion());
     }
 
-    public PluginNameReleaseResult releaseName(String namespace, String slug, String reason, Actor actor,
-                                     AuditRequestContext request) {
-        requirePermission(actor.identity().superAdmin());
-        Plugin plugin = load(namespace, slug, true);
-        if (plugin.getStatus() != PluginStatus.REMOVED) {
-            throw new PluginApiException("PLUGIN_CONFLICT_NOT_REMOVED", "plugin.error.notRemoved",
-                    Map.of("status", plugin.getStatus()));
+    /**
+     * 取消归档：回到在用，但**不自动解除隐藏**——需要再走一次「恢复上架」才对外可见，
+     * 避免误点取消归档直接把内容推回市场。
+     */
+    public PluginGovernanceResult unarchive(String namespace, String slug, String reason, Actor actor,
+                                            AuditRequestContext request) {
+        Plugin plugin = load(namespace, slug);
+        requirePermission(actor.canManage(plugin));
+        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
+            plugin.unarchive(actor.identity().id());
+            record(plugin, null, "PLUGIN_UNARCHIVED",
+                    affectedVersions(plugin).put("reason", reason).put("hidden", plugin.isHidden()), actor, request);
         }
-        if (plugin.getNameReleasedAt() == null) {
-            plugin.releaseName(actor.identity().id(), reason);
-            record(plugin, null, "PLUGIN_NAME_RELEASED",
-                    AuditDetail.builder().put("packageName", plugin.getPackageName()).put("reason", reason),
-                    actor, request);
-        }
-        return new PluginNameReleaseResult(plugin.getNameReleasedAt(), plugins.findActiveByPackageName(plugin.getPackageName())
-                .isPresent());
+        return new PluginGovernanceResult(plugin.getStatus(), !plugin.hasListedVersion());
     }
 
-    public PluginGovernanceResult blacklist(String namespace, String slug, BlacklistAction action, String reason,
-                            Actor actor, AuditRequestContext request) {
-        requirePermission(actor.identity().superAdmin());
-        boolean block = action == BlacklistAction.BLOCK;
-        Plugin plugin = load(namespace, slug, !block);
-        if (block) {
-            plugin.block(actor.identity().id(), reason);
-        } else {
-            plugin.unblock(actor.identity().id(), reason);
-        }
-        AuditDetail.Builder detail = affectedVersions(plugin).put("reason", reason);
-        if (block) {
-            detail.put("distribution", "NOT_FOUND").put("index", "DIRTY").put("submissions", "BLOCKED");
-        }
-        record(plugin, null, block ? "PLUGIN_BLOCKED" : "PLUGIN_UNBLOCKED", detail, actor, request);
-        return new PluginGovernanceResult(plugin.getStatus(), listed(plugin).isEmpty());
-    }
-
-    private Plugin load(String namespace, String slug, boolean allowReleased) {
+    private Plugin load(String namespace, String slug) {
         Long namespaceId = namespaces.findBySlug(namespace).orElseThrow(PluginGovernanceService::notFound).getId();
-        return plugins.findLockedByNamespaceIdAndSlug(namespaceId, slug, allowReleased).stream()
+        return plugins.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
                 .findFirst().orElseThrow(PluginGovernanceService::notFound);
     }
 

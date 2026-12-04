@@ -67,7 +67,11 @@ components:
              LISTED, SCAN_FAILED, REVIEW_REJECTED, PUBLISH_FAILED, VALIDATION_FAILED, CANCELED]
     PluginStatus:
       type: string
-      enum: [PENDING, LISTED, HIDDEN, BLOCKED, REMOVED]
+      enum: [ACTIVE, ARCHIVED]
+      description: >-
+        容器治理状态，只有两档（与技能侧 SkillStatus 同构）。**不表达上架进度**：
+        「已上架 / 待上架 / 已隐藏」由 status + hidden + publishedVersion 三者在客户端派生
+        （前端 pluginLifecycle()：ARCHIVED → 归档；hidden → 已隐藏；有 publishedVersion → 已上架；否则待上架）。
     PluginVersionStatus:
       type: string
       enum: [SCAN_PASSED, REVIEW_PENDING, APPROVED, PUBLISHING, LISTED, REJECTED, YANKED]

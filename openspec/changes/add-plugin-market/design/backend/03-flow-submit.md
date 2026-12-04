@@ -59,13 +59,10 @@ sequenceDiagram
         C-->>W: 422
     end
 
-    S->>R: findByActivePackageName(packageName) — 必须带 name_released_at IS NULL
-    alt 该包名在黑名单中 (status = BLOCKED)
-        S-->>C: ConflictException(plugin.error.packageNameBlocked)
-        C-->>W: 409 + 「该包名已被限制，请联系管理员」
-    else 该包名已被软删但尚未释放
-        S-->>C: ConflictException(plugin.error.packageNameReserved)
-        C-->>W: 409 + 「该包名已被下架，名额未释放」
+    S->>R: findByPackageName(packageName) — 全量唯一，归档行同样占位
+    alt 该包名所属插件已归档 (status = ARCHIVED)
+        S-->>C: ConflictException(plugin.error.packageNameArchived)
+        C-->>W: 409 + 「该插件已归档，包名仍被占用，请联系管理员取消归档」
     else 包名已被其他空间收录
         S-->>C: ConflictException(plugin.error.packageNameTaken, owner)
         C-->>W: 409 + 「已被 X 空间收录」

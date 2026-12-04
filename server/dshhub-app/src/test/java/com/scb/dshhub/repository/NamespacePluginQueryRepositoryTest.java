@@ -123,7 +123,7 @@ class NamespacePluginQueryRepositoryTest {
         var version = new PluginVersion(plugin.getId(), "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "owner");
         session.persist(version);
-        plugin.markListed(version.getId());
+        plugin.pointToLatestVersion(version.getId(), null);
         session.persist(new PluginLabel(plugin.getId(), label.getId(), "owner"));
         return version;
     }

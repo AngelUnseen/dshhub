@@ -53,7 +53,8 @@ function makeItem(overrides: Item = {}): Item {
     namespace: 'team',
     slug: 'demo',
     packageName: 'demo',
-    status: 'PENDING',
+    status: 'ACTIVE',
+    publishedVersion: null,
     visibility: 'PUBLIC',
     namespaceIsPublic: true,
     statusKey: 'plugin.visibility.status.namespaceOnly',
@@ -139,7 +140,13 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
   })
 
   it('keeps listed plugins free of any publish-state block', async () => {
-    fetchJsonMock.mockResolvedValue(pageOf([makeItem({ status: 'LISTED', latestVersion: '2.0.0', visibility: 'NAMESPACE_ONLY', noticeKey: 'plugin.visibility.notice.namespaceOnly' })]))
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({
+      status: 'ACTIVE',
+      publishedVersion: { id: 1, version: '2.0.0', status: 'LISTED', publishTimestamp: 1_700_000_000 },
+      latestVersion: '2.0.0',
+      visibility: 'NAMESPACE_ONLY',
+      noticeKey: 'plugin.visibility.notice.namespaceOnly',
+    })]))
     renderPage()
     await screen.findByText('demo')
     expect(screen.getByText('plugin.visibility.notice.namespaceOnly')).toBeTruthy()
@@ -150,11 +157,14 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
 
   it('shows the hidden badge with priority even when the plugin is still LISTED', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({
-      status: 'LISTED', hidden: true, statusKey: 'plugin.visibility.status.listed',
+      status: 'ACTIVE',
+      hidden: true,
+      publishedVersion: { id: 1, version: '2.0.0', status: 'LISTED', publishTimestamp: 1_700_000_000 },
+      statusKey: 'plugin.visibility.status.listed',
       awaitingPublishVersion: '1.0.0',
     })]))
     renderPage()
-    await screen.findByText('mySkills.filters.HIDDEN')
+    await screen.findByText('plugin.visibility.namespaceList.status.HIDDEN')
     // 隐藏标志优先：LISTED 的状态文案、等待发布块都不再出现。
     expect(screen.queryByText('plugin.visibility.status.listed')).toBeNull()
     expect(screen.queryByText(/plugin\.review\.awaitingPublish/)).toBeNull()

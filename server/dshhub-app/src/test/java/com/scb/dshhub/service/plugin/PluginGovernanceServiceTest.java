@@ -1,7 +1,5 @@
 package com.scb.dshhub.service.plugin;
 
-import static com.scb.dshhub.service.plugin.PluginGovernanceService.BlacklistAction.BLOCK;
-import static com.scb.dshhub.service.plugin.PluginGovernanceService.BlacklistAction.UNBLOCK;
 import static com.scb.dshhub.service.plugin.PluginGovernanceService.LifecycleAction.RESTORE;
 import static com.scb.dshhub.service.plugin.PluginGovernanceService.VersionAction.YANK;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,26 +63,28 @@ class PluginGovernanceServiceTest {
         ReflectionTestUtils.setField(namespace, "id", 1L);
         ReflectionTestUtils.setField(plugin, "id", 2L);
         when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
-        when(plugins.findLockedByNamespaceIdAndSlug(1L, "demo", false)).thenReturn(List.of(plugin));
-        when(plugins.findLockedByNamespaceIdAndSlug(1L, "demo", true)).thenReturn(List.of(plugin));
+        when(plugins.findLockedByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
     }
 
     @Test
-    void yankingRollsBackDefaultThenHidesThePluginAndPreventsRestoreWithoutVersions() {
+    void yankingTheLastVersionClearsThePointerWithoutTouchingContainerStatus() {
         PluginVersion previous = listed("1.0.0", 3L);
         PluginVersion latest = listed("2.0.0", 4L);
-        plugin.markListed(latest.getId());
+        plugin.pointToLatestVersion(latest.getId(), null);
         when(versions.findListedByPluginIdIn(List.of(2L))).thenAnswer(invocation ->
                 Stream.of(latest, previous).filter(PluginVersion::isIndexable).toList());
 
         assertThat(service.changeVersion("team", "demo", "2.0.0", YANK, "QUALITY", author, request)
                 .noInstallableVersions()).isFalse();
         assertThat(plugin.getLatestVersionId()).isEqualTo(previous.getId());
+        assertThat(plugin.isListed()).isTrue();
 
         var result = service.changeVersion("team", "demo", "1.0.0", YANK, "QUALITY", author, request);
-        assertThat(result.status()).isEqualTo(PluginStatus.HIDDEN);
+        // 状态机会话：撤空版本不再“改成 HIDDEN”，只是指针清空 + 不再对外上架。
+        assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(result.noInstallableVersions()).isTrue();
         assertThat(plugin.getLatestVersionId()).isNull();
+        assertThat(plugin.isListed()).isFalse();
 
         service.changeVersion("team", "demo", "1.0.0", YANK, "SECURITY", author, request);
         assertThatThrownBy(() -> service.lifecycle("team", "demo", RESTORE, null, admin, request))
@@ -96,40 +96,46 @@ class PluginGovernanceServiceTest {
     }
 
     @Test
-    void onlySuperAdminCanBlacklistAndUnblockingDoesNotRestoreListing() {
-        plugin.markListed(3L);
-        assertThatThrownBy(() -> service.blacklist("team", "demo", BLOCK, "security issue", admin, request))
+    void archiveRequiresManagePermissionAndIsIdempotent() {
+        plugin.pointToLatestVersion(3L, null);
+
+        assertThatThrownBy(() -> service.archive("team", "demo", "retired package", author, request))
                 .isInstanceOf(PluginApiException.class);
-        assertThat(service.blacklist("team", "demo", BLOCK, "security issue", root, request).status())
-                .isEqualTo(PluginStatus.BLOCKED);
-        assertThat(plugin.getBlockedAt()).isNotNull();
-        assertThat(service.blacklist("team", "demo", UNBLOCK, "issue cleared", root, request).status())
-                .isEqualTo(PluginStatus.HIDDEN);
-        assertThat(plugin.getBlockedAt()).isNull();
-        verify(index, times(2)).markDirty();
+        assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
+
+        var result = service.archive("team", "demo", "retired package", admin, request);
+        assertThat(result.status()).isEqualTo(PluginStatus.ARCHIVED);
+        assertThat(plugin.getArchivedAt()).isNotNull();
+        assertThat(plugin.getArchiveReason()).isEqualTo("retired package");
+        // 归档不删指针，取消归档时无需重建。
+        assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
+        assertThat(plugin.isListed()).isFalse();
+
+        service.archive("team", "demo", "retired package", admin, request);
+        verify(index, times(1)).markDirty();
+        verify(audit).record(eq("admin"), eq("PLUGIN_ARCHIVED"), eq("PLUGIN"), eq(2L),
+                nullable(String.class), eq("127.0.0.1"), eq("test"), anyString());
     }
 
     @Test
-    void blacklistedNameRemainsBlockedAcrossRemovalAndReleaseUntilExplicitUnblock() {
-        service.blacklist("team", "demo", BLOCK, "security issue", root, request);
-        service.remove("team", "demo", "retired package", admin, request);
-        assertThatThrownBy(() -> service.releaseName("team", "demo", "retired package", admin, request))
-                .isInstanceOf(PluginApiException.class);
-        var released = service.releaseName("team", "demo", "retired package", root, request);
-        assertThat(released.releasedAt()).isNotNull();
-        assertThat(plugin.getBlockedAt()).isNotNull();
-        service.blacklist("team", "demo", UNBLOCK, "issue cleared", root, request);
-        assertThat(plugin.getBlockedAt()).isNull();
-        assertThat(plugin.getStatus()).isEqualTo(PluginStatus.REMOVED);
-        assertThat(plugin.getNameReleasedAt()).isEqualTo(released.releasedAt());
-        verify(index, times(4)).markDirty();
-        verify(audit).record(eq("root"), eq("PLUGIN_NAME_RELEASED"), eq("PLUGIN"), eq(2L),
+    void unarchiveReturnsToActiveWithoutUnhiding() {
+        service.archive("team", "demo", "retired package", admin, request);
+        plugin.hide("admin");
+
+        var result = service.unarchive("team", "demo", "restored", admin, request);
+
+        assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE);
+        assertThat(plugin.getArchivedAt()).isNull();
+        // 刻意不自动解除隐藏：误点取消归档不能直接把内容推回市场。
+        assertThat(plugin.isHidden()).isTrue();
+        assertThat(plugin.isListed()).isFalse();
+        verify(audit).record(eq("admin"), eq("PLUGIN_UNARCHIVED"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), anyString());
     }
 
     @Test
     void setHiddenIsOrthogonalToStatusAndRequiresManagePermission() {
-        plugin.markListed(3L);
+        plugin.pointToLatestVersion(3L, null);
         PluginStatus before = plugin.getStatus();
 
         assertThatThrownBy(() -> service.setHidden("team", "demo", true, author, request))
@@ -141,6 +147,7 @@ class PluginGovernanceServiceTest {
         assertThat(plugin.getStatus()).isEqualTo(before);
         assertThat(plugin.getHiddenBy()).isEqualTo("admin");
         assertThat(plugin.getHiddenAt()).isNotNull();
+        assertThat(plugin.isListed()).isFalse();
         verify(audit).record(eq("admin"), eq("PLUGIN_SET_HIDDEN"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"),
                 eq("{\"hidden\":true}"));
@@ -150,6 +157,7 @@ class PluginGovernanceServiceTest {
         assertThat(plugin.getHiddenAt()).isNull();
         assertThat(plugin.getHiddenBy()).isNull();
         assertThat(plugin.getStatus()).isEqualTo(before);
+        assertThat(plugin.isListed()).isTrue();
         verify(index, times(2)).markDirty();
     }
 

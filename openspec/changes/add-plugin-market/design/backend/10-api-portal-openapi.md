@@ -446,13 +446,15 @@ paths:
         '409': { $ref: '#/components/responses/PluginError', description: '版本不在 APPROVED/SCAN_PASSED，或父插件已上架' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
-  /api/v1/plugins/{namespace}/{slug}/delete:
+  /api/v1/plugins/{namespace}/{slug}/archive:
     post:
       security: [{ sessionCookie: [] }]
       description: >-
-        软删整个插件（status → REMOVED）。权限：空间 ADMIN + 平台管理员（SKILL_ADMIN / SUPER_ADMIN），按 PRD §9 矩阵。
-        必填理由；幂等（已 REMOVED 再调用返回 200 且不改首次理由）。不删 tarball 与报告；
-        软删后详情页与安装文档立即 404、索引下一轮剔除；**package_name 不自动释放**。
+        归档整个插件（status → ARCHIVED）。权限：空间 ADMIN + 平台管理员（SKILL_ADMIN / SUPER_ADMIN），按 PRD §9 矩阵。
+        与技能侧 archive 同义：**禁止新版本与分发**，元数据、tarball、扫描报告全部保留，包名与 (namespace_id, slug)
+        继续占用。必填理由；幂等（已 ARCHIVED 再调用返回 200 且不改首次归档信息）。
+        归档后详情页与安装文档立即 404、索引下一轮剔除。**没有黑名单、没有软删除、没有包名释放**——
+        三个机制统一由归档承担：需要重用时取消归档，而不是把名字让出去。
       requestBody:
         content:
           application/json:
@@ -462,31 +464,30 @@ paths:
               properties:
                 reason: { type: string, minLength: 4, maxLength: 1000 }
       responses:
-        '200': { description: 已软删（或此前已软删），已标脏索引 }
-        '403': { $ref: '#/components/responses/PluginError' }
-        '404': { $ref: '#/components/responses/PluginError' }
-
-  /api/v1/plugins/{namespace}/{slug}/release-name:
-    post:
-      security: [{ sessionCookie: [] }]
-      description: >-
-        释放包名（墓碑化）。仅 SUPER_ADMIN。前置 status=REMOVED（否则 409 plugin.error.notRemoved），
-        避免"还挂着却已释放"导致同名包并存。释放后 package_name 与 (namespace_id, slug) 都不再参与唯一性，
-        新提交可占用；旧行保留为墓碑，对任何用户可见入口不可见。幂等（重复调用只保留首次 name_released_at）。
-        与 delete 分成两个端点是刻意的：软删是"运营动作"，释放是"不可逆的名额回收"，权限与责任人都不同。
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason]
-              properties:
-                reason: { type: string, minLength: 4, maxLength: 1000 }
-      responses:
-        '200': { description: 已释放；返回 releasedAt 与该包名的占位状态 }
+        '200': { description: 已归档（或此前已归档），已标脏索引 }
         '403': { $ref: '#/components/responses/PluginError' }
         '404': { $ref: '#/components/responses/PluginError' }
         '409': { $ref: '#/components/responses/PluginError' }
+
+  /api/v1/plugins/{namespace}/{slug}/unarchive:
+    post:
+      security: [{ sessionCookie: [] }]
+      description: >-
+        取消归档（status → ACTIVE）。权限同上。**不自动解除隐藏**：`hidden` 与 `status` 正交，
+        取消归档后仍需再走一次「恢复上架」才对外可见，避免误点把内容直接推回市场。
+        前置 status=ARCHIVED（否则 200 空操作）；幂等。
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 4, maxLength: 1000 }
+      responses:
+        '200': { description: 已取消归档；返回最新 status 与 hidden }
+        '403': { $ref: '#/components/responses/PluginError' }
+        '404': { $ref: '#/components/responses/PluginError' }
 
   /api/v1/plugins/scan-reports/{id}:
     get:

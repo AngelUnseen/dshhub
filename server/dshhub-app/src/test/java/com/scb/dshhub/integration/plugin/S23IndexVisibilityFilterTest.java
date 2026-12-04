@@ -154,7 +154,7 @@ class S23IndexVisibilityFilterTest {
         Plugin plugin = new Plugin(namespaceId, slug, "dsh-plugin-" + slug, "author-1", visibility);
         ReflectionTestUtils.setField(plugin, "id", id);
         plugin.setTitleEn("Title " + slug);
-        plugin.markListed(id + 100);
+        plugin.pointToLatestVersion(id + 100, null);
         return plugin;
     }
 

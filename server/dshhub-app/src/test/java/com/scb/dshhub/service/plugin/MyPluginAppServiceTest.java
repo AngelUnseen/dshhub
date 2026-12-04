@@ -37,7 +37,7 @@ class MyPluginAppServiceTest {
 
     @Test
     void unfilteredListUsesOwnerIdFastPathAndEnrichesPublicationState() {
-        Plugin plugin = plugin(7L, PluginStatus.PENDING, false);
+        Plugin plugin = plugin(7L, PluginStatus.ACTIVE, false);
         PluginSummaryResponse summary = summary(7L);
         PluginVersion awaiting = mock(PluginVersion.class);
         var pageable = PageRequest.of(1, 10);
@@ -59,7 +59,7 @@ class MyPluginAppServiceTest {
 
     @Test
     void invalidFilterFallsBackToAll() {
-        Plugin plugin = plugin(7L, PluginStatus.BLOCKED, false);
+        Plugin plugin = plugin(7L, PluginStatus.ACTIVE, false);
         var pageable = PageRequest.of(0, 10);
         when(plugins.findByOwnerId("owner", pageable))
                 .thenReturn(new PageImpl<>(List.of(plugin), pageable, 1));
@@ -76,7 +76,7 @@ class MyPluginAppServiceTest {
     @Test
     void pendingReviewUsesDedicatedDatabasePage() {
         var pageable = PageRequest.of(0, 10);
-        Plugin pending = plugin(1L, PluginStatus.PENDING, false);
+        Plugin pending = plugin(1L, PluginStatus.ACTIVE, false);
         when(queries.findPendingPlugins("owner", null, null, pageable))
                 .thenReturn(new PageImpl<>(List.of(pending), pageable, 1));
         when(queries.getPluginSummaries(List.of(pending), "owner")).thenReturn(List.of(summary(1L)));
@@ -92,7 +92,7 @@ class MyPluginAppServiceTest {
     @Test
     void hiddenRequiresSuperAdminAndUsesSeparateSummary() {
         var pageable = PageRequest.of(0, 10);
-        Plugin hidden = plugin(1L, PluginStatus.LISTED, true);
+        Plugin hidden = plugin(1L, PluginStatus.ACTIVE, true, true);
         when(hiddenQueries.search(null, null, pageable))
                 .thenReturn(new PageImpl<>(List.of(hidden), pageable, 1));
         when(queries.getHiddenPluginSummaries(List.of(hidden))).thenReturn(List.of(summary(1L)));
@@ -110,8 +110,8 @@ class MyPluginAppServiceTest {
     @ParameterizedTest
     @CsvSource({"PUBLISHED", "REJECTED"})
     void filtersUseLifecycleProjection(String filter) {
-        Plugin matching = plugin(1L, PluginStatus.LISTED, false);
-        Plugin other = plugin(2L, PluginStatus.LISTED, false);
+        Plugin matching = plugin(1L, PluginStatus.ACTIVE, false, true);
+        Plugin other = plugin(2L, PluginStatus.ACTIVE, false, true);
         when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(matching, other));
         when(projections.projectForOwnerSummary(matching)).thenReturn("PUBLISHED".equals(filter)
                 ? projection("LISTED", null) : projection(null, "REJECTED"));
@@ -128,16 +128,16 @@ class MyPluginAppServiceTest {
     }
 
     @Test
-    void allInMemoryPathExcludesHiddenAndRemoved() {
-        Plugin hidden = plugin(1L, PluginStatus.LISTED, true);
-        Plugin legacyHidden = plugin(2L, PluginStatus.HIDDEN, false);
-        Plugin removed = plugin(3L, PluginStatus.REMOVED, false);
-        Plugin visible = plugin(4L, PluginStatus.PENDING, false);
+    void allInMemoryPathExcludesHiddenAndArchived() {
+        Plugin hidden = plugin(1L, PluginStatus.ACTIVE, true, true);
+        Plugin hiddenOnly = plugin(2L, PluginStatus.ACTIVE, true);
+        Plugin archived = plugin(3L, PluginStatus.ARCHIVED, false);
+        Plugin visible = plugin(4L, PluginStatus.ACTIVE, false);
         when(visible.getPackageName()).thenReturn("dsh-keyword");
         when(queries.findOwnPlugins("owner", "keyword", null))
-                .thenReturn(List.of(hidden, legacyHidden, removed, visible));
+                .thenReturn(List.of(hidden, hiddenOnly, archived, visible));
         when(projections.projectForOwnerSummary(visible)).thenReturn(projection(null, null));
-        when(queries.getAwaitingPublication(List.of(hidden, legacyHidden, removed, visible))).thenReturn(Map.of());
+        when(queries.getAwaitingPublication(List.of(hidden, hiddenOnly, archived, visible))).thenReturn(Map.of());
         when(queries.getPluginSummaries(List.of(visible), "owner")).thenReturn(List.of(summary(4L)));
         when(queries.getAwaitingPublication(List.of(visible))).thenReturn(Map.of());
 
@@ -148,9 +148,9 @@ class MyPluginAppServiceTest {
     }
 
     @Test
-    void archivedKeepsRemovedPluginsEvenWhenHiddenFlagIsSet() {
-        Plugin archived = plugin(1L, PluginStatus.REMOVED, true);
-        Plugin visible = plugin(2L, PluginStatus.LISTED, false);
+    void archivedFilterWinsOverHiddenFlag() {
+        Plugin archived = plugin(1L, PluginStatus.ARCHIVED, true);
+        Plugin visible = plugin(2L, PluginStatus.ACTIVE, false, true);
         when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(archived, visible));
         when(queries.getAwaitingPublication(List.of(archived, visible))).thenReturn(Map.of());
         when(queries.getPluginSummaries(List.of(archived), "owner")).thenReturn(List.of(summary(1L)));
@@ -177,16 +177,22 @@ class MyPluginAppServiceTest {
     }
 
     private Plugin plugin(long id, PluginStatus status, boolean hidden) {
+        return plugin(id, status, hidden, false);
+    }
+
+    /** listed 对应后端派生的「存在已上架版本」；不再是 status 的一个取值。 */
+    private Plugin plugin(long id, PluginStatus status, boolean hidden, boolean listed) {
         Plugin plugin = mock(Plugin.class);
         when(plugin.getId()).thenReturn(id);
         when(plugin.getStatus()).thenReturn(status);
         when(plugin.isHidden()).thenReturn(hidden);
+        when(plugin.hasListedVersion()).thenReturn(listed);
         return plugin;
     }
 
     private PluginSummaryResponse summary(long id) {
         return new PluginSummaryResponse(id, "team", "demo-" + id, "dsh-demo-" + id,
-                null, null, null, null, null, PluginStatus.PENDING, null, 0L, "PRIVATE", true,
+                null, null, null, null, null, PluginStatus.ACTIVE, null, 0L, "PRIVATE", true,
                 null, null, null, null);
     }
 }

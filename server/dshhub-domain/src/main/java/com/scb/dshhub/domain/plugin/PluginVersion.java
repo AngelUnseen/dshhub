@@ -443,17 +443,17 @@ public class PluginVersion {
         this.scanWaived = true;
     }
 
-        /** 只检查版本自身；索引生成还必须同时检查父插件状态（LISTED）。 */
+        /** 只检查版本自身；索引生成还必须同时检查父插件是否对外上架。 */
     public boolean isIndexable() {
         return status == PluginVersionStatus.LISTED
                 && scanVerdict != null
                 && !PluginScanVerdict.fromDbValue(scanVerdict).blocksIndex();
     }
 
-        /** 索引生成使用的完整检查：父插件 LISTED 且父 id 与本版本匹配。 */
+        /** 索引生成使用的完整检查：父插件对外上架且父 id 与本版本匹配。 */
     public boolean isIndexable(Plugin parent) {
         Objects.requireNonNull(parent, "parent must not be null");
-        return parent.getStatus() == PluginStatus.LISTED
+        return parent.isListed()
                 && Objects.equals(parent.getId(), pluginId)
                 && isIndexable();
     }

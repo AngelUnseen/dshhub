@@ -3955,10 +3955,8 @@
       "RESTORE": "게시 복원",
       "YANK": "버전 철회",
       "UNYANK": "버전 복원",
-      "REMOVE": "플러그인 삭제",
-      "RELEASE": "패키지 이름 해제",
-      "BLOCK": "패키지 차단",
-      "UNBLOCK": "패키지 차단 해제",
+      "ARCHIVE": "플러그인 보관",
+      "UNARCHIVE": "보관 해제",
       "QUALITY": "품질 문제",
       "SECURITY": "보안 문제",
       "MAINTENANCE": "유지보수",
@@ -4252,14 +4250,12 @@
         "npmHint": "이 버전은 이미 존재합니다. 업스트림 npm에 새 버전을 배포한 뒤 다시 제출해 주세요."
       },
       "packageNameTaken": "{{namespace}} 네임스페이스에 이미 등록되어 있습니다",
-      "packageNameReserved": "이 패키지 이름은 내려갔으며 이름이 아직 해제되지 않았습니다",
-      "packageNameBlocked": "이 패키지 이름은 제한되어 있습니다. 관리자에게 문의하세요",
+      "packageNameArchived": "이 패키지 이름은 보관 처리된 플러그인에 속해 있습니다. 먼저 보관을 해제하세요",
       "submissionInFlight": "이 버전의 제출이 이미 진행 중입니다",
       "versionNotYankable": "현재 상태에서는 철회 또는 복원할 수 없습니다",
       "versionNotReviewable": "이 버전은 더 이상 심사 대기 상태가 아닙니다",
       "publishNotRetryable": "이 버전은 게시를 다시 시도할 수 없습니다",
       "publishArtifactMissing": "해당 산출물이 없습니다. 이 버전을 다시 제출해 주세요",
-      "notRemoved": "패키지 이름을 해제하려면 먼저 플러그인을 내려야 합니다",
       "stagedPackageMismatch": "임시 패키지 바이트가 기록된 sha512와 일치하지 않아 조회를 막고 경고했습니다",
       "visibilityWidenPending": "v1에서는 공개 범위를 넓힐 수 없습니다. 다시 제출해 주세요",
       "gitFieldNotSupported": "이 릴리스에서는 하위 디렉터리를 지원하지 않습니다. 플러그인 패키지를 저장소 루트에 두세요",
@@ -4341,8 +4337,7 @@
           "PENDING": "검토 대기",
           "LISTED": "등록됨",
           "HIDDEN": "숨김",
-          "BLOCKED": "차단됨",
-          "REMOVED": "삭제됨"
+          "ARCHIVED": "보관됨"
         }
       }
     }

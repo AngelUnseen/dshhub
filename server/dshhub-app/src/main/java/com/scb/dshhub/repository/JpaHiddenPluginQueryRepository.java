@@ -13,15 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * 隐藏插件治理视图的原生分页查询。
  *
- * <p>{@code hidden = TRUE} 与存量 {@code status = 'HIDDEN'} 都算隐藏（决策 7）；
- * rows 与 count 共用同一段谓词，offset/limit 由 Spring Data 的 Pageable 提供。
+ * <p>隐藏只有 {@code hidden} 布尔一档（与技能侧同构）；rows 与 count 共用同一段谓词，
+ * offset/limit 由 Spring Data 的 Pageable 提供。
  */
 @Repository
 public class JpaHiddenPluginQueryRepository implements HiddenPluginQueryRepository {
 
     private static final String HIDDEN_FROM_WHERE = """
             FROM plugin p
-            WHERE (p.hidden = TRUE OR p.status = 'HIDDEN')
+            WHERE p.hidden = TRUE
               AND (CAST(:namespaceId AS BIGINT) IS NULL OR p.namespace_id = :namespaceId)
               AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(p.package_name, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.slug, ''))) > 0

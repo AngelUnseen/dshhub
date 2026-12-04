@@ -266,7 +266,9 @@ class PluginSubmitStateServiceTest {
                 v -> v.getStatus() == PluginVersionStatus.LISTED && v.getPublishTimestamp() != null));
         verify(indexStates).save(any(PluginIndexState.class));
         assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.LISTED);
-        assertThat(plugin.getStatus()).isEqualTo(com.scb.dshhub.domain.plugin.PluginStatus.LISTED);
+        // 容器状态恒为 ACTIVE；「已上架」由此刻写入的 latestVersionId 派生。
+        assertThat(plugin.getStatus()).isEqualTo(com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE);
+        assertThat(plugin.isListed()).isTrue();
     }
 
     @Test

@@ -145,7 +145,7 @@ class PluginReviewDecisionServiceTest {
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
-        when(plugin.getStatus()).thenReturn(com.scb.dshhub.domain.plugin.PluginStatus.PENDING);
+        when(plugin.getStatus()).thenReturn(com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
@@ -161,7 +161,7 @@ class PluginReviewDecisionServiceTest {
                 Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);
 
         assertThat(result.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
-        // APPROVED 不落库：只有 markListed 这一条状态迁移。
+        // APPROVED 不落库：版本只走 markListed 这一条迁移，容器状态不再因审核通过而变。
         verify(version, never()).markApproved(anyString());
         verify(version).markListed(anyLong());
         verify(index).markDirty();

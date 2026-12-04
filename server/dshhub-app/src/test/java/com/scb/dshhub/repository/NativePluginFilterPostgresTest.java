@@ -84,34 +84,32 @@ class NativePluginFilterPostgresTest {
         Instant base = Instant.parse("2026-01-01T00:00:00Z");
 
         // published + 更新的 REVIEW_PENDING 工作版本 -> PENDING（preview 分支）
-        long preview = plugin("preview", "owner", team.getId(), PluginStatus.PENDING, false, base);
+        long preview = plugin("preview", "owner", team.getId(), PluginStatus.ACTIVE, false, base);
         version(preview, "1.0.0", PluginVersionStatus.LISTED, PluginSubmitSource.NPM, base, 100L);
         version(preview, "1.1.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP, base.plusSeconds(10), null);
 
         // APPROVED + zip 来源的等待发布版本 -> PENDING（awaiting 分支，无 preview）
-        long awaiting = plugin("awaiting", "owner", team.getId(), PluginStatus.PENDING, false, base.plusSeconds(20));
+        long awaiting = plugin("awaiting", "owner", team.getId(), PluginStatus.ACTIVE, false, base.plusSeconds(20));
         version(awaiting, "2.0.0", PluginVersionStatus.APPROVED, PluginSubmitSource.ZIP, base.plusSeconds(20), null);
 
         // PUBLISHING 工作版本 -> PENDING（preview 分支）
-        long publishing = plugin("publishing", "owner", other.getId(), PluginStatus.PENDING, false,
+        long publishing = plugin("publishing", "owner", other.getId(), PluginStatus.ACTIVE, false,
                 base.plusSeconds(30));
         version(publishing, "3.0.0", PluginVersionStatus.PUBLISHING, PluginSubmitSource.FOLDER,
                 base.plusSeconds(30), null);
 
-        // 负样本：只有已上架版本、hidden=true、旧状态 HIDDEN/REMOVED、别的 owner
-        long listed = plugin("listed", "owner", team.getId(), PluginStatus.LISTED, false, base.plusSeconds(40));
+        // 负样本：只有已上架版本、hidden=true、容器已归档、别的 owner
+        long listed = plugin("listed", "owner", team.getId(), PluginStatus.ACTIVE, false, base.plusSeconds(40));
         version(listed, "4.0.0", PluginVersionStatus.LISTED, PluginSubmitSource.NPM, base.plusSeconds(40), 400L);
-        long flagged = plugin("flagged", "owner", team.getId(), PluginStatus.PENDING, true, base.plusSeconds(50));
+        long flagged = plugin("flagged", "owner", team.getId(), PluginStatus.ACTIVE, true, base.plusSeconds(50));
         version(flagged, "5.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
                 base.plusSeconds(50), null);
-        long legacyHidden = plugin("legacy-hidden", "owner", team.getId(), PluginStatus.HIDDEN, false,
-                base.plusSeconds(60));
-        version(legacyHidden, "6.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
-                base.plusSeconds(60), null);
-        long removed = plugin("removed", "owner", team.getId(), PluginStatus.REMOVED, false, base.plusSeconds(70));
-        version(removed, "7.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
+        // 归档是唯一终态：容器归档后即使有待审版本也不再进「待上架」。
+        long archived = plugin("archived", "owner", team.getId(), PluginStatus.ARCHIVED, false,
+                base.plusSeconds(70));
+        version(archived, "7.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
                 base.plusSeconds(70), null);
-        long foreign = plugin("foreign", "someone-else", team.getId(), PluginStatus.PENDING, false,
+        long foreign = plugin("foreign", "someone-else", team.getId(), PluginStatus.ACTIVE, false,
                 base.plusSeconds(80));
         version(foreign, "8.0.0", PluginVersionStatus.REVIEW_PENDING, PluginSubmitSource.ZIP,
                 base.plusSeconds(80), null);
@@ -135,17 +133,17 @@ class NativePluginFilterPostgresTest {
     }
 
     @Test
-    void hiddenSqlUnionsFlagAndLegacyStatusAcrossOwners() {
+    void hiddenSqlSpansOwnersAndKeepsDatabasePagination() {
         var team = namespace("hidden-team-native");
         var other = namespace("hidden-other-native");
         Instant base = Instant.parse("2026-02-01T00:00:00Z");
 
-        long flagged = plugin("flag-hidden", "owner", team.getId(), PluginStatus.LISTED, true, base);
-        long legacy = plugin("status-hidden", "owner", team.getId(), PluginStatus.HIDDEN, false,
+        long flagged = plugin("flag-hidden", "owner", team.getId(), PluginStatus.ACTIVE, true, base);
+        long alsoHidden = plugin("status-hidden", "owner", team.getId(), PluginStatus.ACTIVE, true,
                 base.plusSeconds(10));
-        long crossOwner = plugin("cross-owner-hidden", "another-owner", other.getId(), PluginStatus.PENDING, true,
+        long crossOwner = plugin("cross-owner-hidden", "another-owner", other.getId(), PluginStatus.ACTIVE, true,
                 base.plusSeconds(20));
-        plugin("visible", "owner", team.getId(), PluginStatus.LISTED, false, base.plusSeconds(30));
+        plugin("visible", "owner", team.getId(), PluginStatus.ACTIVE, false, base.plusSeconds(30));
 
         Page<Plugin> page = hiddenQueries.search("", null, PageRequest.of(0, 2));
         assertThat(page.getTotalElements()).isEqualTo(3);
@@ -154,7 +152,7 @@ class NativePluginFilterPostgresTest {
         assertThat(page.getContent().getFirst().getOwnerId()).isEqualTo("another-owner");
         assertThat(page.getContent().getFirst().isHidden()).isTrue();
         assertThat(flagged).isPositive();
-        assertThat(legacy).isPositive();
+        assertThat(alsoHidden).isPositive();
 
         Page<Plugin> tail = hiddenQueries.search("", null, PageRequest.of(1, 2));
         assertThat(tail.getContent()).extracting(Plugin::getSlug).containsExactly("flag-hidden");

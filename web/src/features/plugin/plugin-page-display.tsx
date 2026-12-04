@@ -11,6 +11,22 @@ export function pluginText(text: components['schemas']['LocalizedText'] | undefi
   return localized || text?.en || text?.zh || text?.ko || text?.ru
 }
 
+export type PluginLifecycle = 'PENDING' | 'LISTED' | 'HIDDEN' | 'ARCHIVED'
+
+/**
+ * 展示态由后端两个正交字段派生，和后端 `Plugin#isListed()` 同一口径：
+ * 归档优先；其次隐藏；最后「有没有已上架版本」。
+ */
+export function pluginLifecycle(plugin: {
+  status?: string
+  hidden?: boolean
+  publishedVersion?: unknown
+}): PluginLifecycle {
+  if (plugin.status === 'ARCHIVED') return 'ARCHIVED'
+  if (plugin.hidden) return 'HIDDEN'
+  return plugin.publishedVersion ? 'LISTED' : 'PENDING'
+}
+
 export function PluginCopyButton({ value, prompt = false, onCopied }: { value: string | (() => string | Promise<string>); prompt?: boolean; onCopied?: () => void }) {
   const { t } = useTranslation()
   const [copied, copy] = useCopyToClipboard()

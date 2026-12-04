@@ -24,8 +24,13 @@ import java.util.Set;
 /**
  * 插件目录聚合（design §3.2，DDL §6.2）。
  *
- * <p>状态机属于插件自身，绝不复用技能状态。可见性刻意不在这里判定：
- * {@link PluginVisibilityPolicy} 是唯一入口，禁止第二处按 visibility 拼逻辑。
+ * <p>容器状态与技能侧同构：{@code status} 只区分「在用 / 已归档」，上架进度不落库——
+ * {@link #isListed()} 由「存在已上架版本（{@code latestVersionId} 非空）」派生，
+ * 待审/待代发则是「尚无已上架版本 + 存在在途提交」。隐藏是正交布尔，
+ * 归档是唯一终态（禁止新版本与分发，包名继续占用）。
+ *
+ * <p>可见性刻意不在这里判定：{@link PluginVisibilityPolicy} 是唯一入口，
+ * 禁止第二处按 visibility 拼逻辑。
  */
 @Entity
 @Table(name = "plugin")
@@ -73,6 +78,7 @@ public class Plugin {
     @Column(nullable = false, length = 16)
     private PluginVisibility visibility;
 
+    /** 最新已上架版本；为空即「尚无可用版本」（待审 / 待代发 / 全部撤版）。 */
     @Column(name = "latest_version_id")
     private Long latestVersionId;
 
@@ -80,29 +86,14 @@ public class Plugin {
     @Column(name = "latest_scan_verdict", length = 16)
     private String latestScanVerdict;
 
-    @Column(name = "blocked_at")
-    private Instant blockedAt;
+    @Column(name = "archived_at")
+    private Instant archivedAt;
 
-    @Column(name = "blocked_by", length = 255)
-    private String blockedBy;
+    @Column(name = "archived_by", length = 255)
+    private String archivedBy;
 
-    @Column(name = "block_reason", length = 1000)
-    private String blockReason;
-
-    @Column(name = "removed_at")
-    private Instant removedAt;
-
-    @Column(name = "removed_by", length = 255)
-    private String removedBy;
-
-    @Column(name = "remove_reason", length = 1000)
-    private String removeReason;
-
-    @Column(name = "name_released_at")
-    private Instant nameReleasedAt;
-
-    @Column(name = "name_released_by", length = 255)
-    private String nameReleasedBy;
+    @Column(name = "archive_reason", length = 1000)
+    private String archiveReason;
 
     @Column(name = "prompt_copy_count", nullable = false)
     private long promptCopyCount;
@@ -120,7 +111,7 @@ public class Plugin {
     @Column(name = "owner_id", nullable = false, length = 255)
     private String ownerId;
 
-    /** 与 status 正交的隐藏治理标志；true 时 status 保持原值。 */
+    /** 与 status 正交的隐藏标志：下架 / 治理隐藏共用这一档，不参与状态迁移。 */
     @Column(name = "hidden", nullable = false)
     private boolean hidden = false;
 
@@ -149,9 +140,7 @@ public class Plugin {
         this.createdBy = Objects.requireNonNull(createdBy, "createdBy must not be null");
         this.ownerId = createdBy;
         this.visibility = Objects.requireNonNull(visibility, "visibility must not be null");
-        // 目录行在扫描通过、版本落库时才创建，草稿态在事务内既不可观测也没有迁移入口，
-        // 因此初始态直接是“待审/待代发”，避免出现一个没有任何出边的 DRAFT。
-        this.status = PluginStatus.PENDING;
+        this.status = PluginStatus.ACTIVE;
         this.promptCopyCount = 0L;
     }
 
@@ -231,16 +220,16 @@ public class Plugin {
         return latestScanVerdict == null ? null : PluginScanVerdict.fromDbValue(latestScanVerdict);
     }
 
-    public Instant getBlockedAt() {
-        return blockedAt;
+    public Instant getArchivedAt() {
+        return archivedAt;
     }
 
-    public Instant getRemovedAt() {
-        return removedAt;
+    public String getArchivedBy() {
+        return archivedBy;
     }
 
-    public Instant getNameReleasedAt() {
-        return nameReleasedAt;
+    public String getArchiveReason() {
+        return archiveReason;
     }
 
     public long getPromptCopyCount() {
@@ -315,90 +304,62 @@ public class Plugin {
         this.labelIds = labelIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(labelIds);
     }
 
-    public void setHidden(boolean hidden) {
-        this.hidden = hidden;
-    }
-
-    public void setHiddenAt(Instant hiddenAt) {
-        this.hiddenAt = hiddenAt;
-    }
-
-    public void setHiddenBy(String hiddenBy) {
-        this.hiddenBy = hiddenBy;
-    }
-
     /** 转移归属人：只改 ownerId，createdBy 保留创建人。 */
     public void transferOwner(String newOwnerId) {
         requireNonBlank(newOwnerId, "newOwnerId");
         this.ownerId = newOwnerId;
     }
 
-    public void markListed(Long versionId) {
-        requireStatus(PluginStatus.PENDING, PluginStatus.HIDDEN);
-        this.status = PluginStatus.LISTED;
-        this.latestVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
+    /**
+     * 是否已上架：容器在用、未被隐藏，且存在已上架版本。
+     *
+     * <p>与技能侧「published = latestVersionId 非空」同构。归档只影响 {@code status}，
+     * 不清 {@code latestVersionId}——归档后可取消归档，指针不需要重建。
+     */
+    public boolean isListed() {
+        return status == PluginStatus.ACTIVE && !hidden && latestVersionId != null;
     }
 
-        /** 下架理由只写审计；plugin 表没有 hidden-reason 列。 */
-    public void hide(String actor, String reasonCode) {
-        requireNonBlank(actor, "actor");
-        requireNonBlank(reasonCode, "reasonCode");
-        requireStatus(PluginStatus.LISTED, PluginStatus.PENDING);
-        this.status = PluginStatus.HIDDEN;
+    /** 是否存在已上架版本（不看隐藏与归档）：仅供「撤空版本」判断，不代表对外可见。 */
+    public boolean hasListedVersion() {
+        return latestVersionId != null;
     }
 
-    public void restore(String actor) {
-        requireNonBlank(actor, "actor");
-        requireStatus(PluginStatus.HIDDEN);
-        this.status = PluginStatus.LISTED;
-    }
-
-    public void block(String actor, String reason) {
+    /** 归档：唯一终态，禁止新版本与分发；包名继续占用。幂等。 */
+    public void archive(String actor, String reason) {
         requireNonBlank(actor, "actor");
         requireNonBlank(reason, "reason");
-        requireStatus(PluginStatus.PENDING, PluginStatus.LISTED, PluginStatus.HIDDEN);
-        this.status = PluginStatus.BLOCKED;
-        this.blockedAt = Instant.now(Clock.systemUTC());
-        this.blockedBy = actor;
-        this.blockReason = reason;
-    }
-
-    public void unblock(String actor, String reason) {
-        requireNonBlank(actor, "actor");
-        requireNonBlank(reason, "reason");
-        requireStatus(PluginStatus.BLOCKED, PluginStatus.REMOVED);
-        if (blockedAt == null) {
-            throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", this.status);
+        if (status == PluginStatus.ARCHIVED) {
+            return;
         }
-        this.blockedAt = null;
-        this.blockedBy = null;
-        this.blockReason = null;
-                // 刻意落到 HIDDEN：解除黑名单不自动恢复对外上架。
-        if (this.status == PluginStatus.BLOCKED) {
-            this.status = PluginStatus.HIDDEN;
-        }
+        this.status = PluginStatus.ARCHIVED;
+        this.archivedAt = Instant.now(Clock.systemUTC());
+        this.archivedBy = actor;
+        this.archiveReason = reason;
     }
 
-    public void remove(String actor, String reason) {
+    /** 取消归档：回到在用，但**不自动解除隐藏**，需要再走一次显隐操作才对外可见。 */
+    public void unarchive(String actor) {
         requireNonBlank(actor, "actor");
-        requireNonBlank(reason, "reason");
-        requireStatus(PluginStatus.PENDING, PluginStatus.LISTED,
-                PluginStatus.HIDDEN, PluginStatus.BLOCKED);
-        this.status = PluginStatus.REMOVED;
-        this.removedAt = Instant.now(Clock.systemUTC());
-        this.removedBy = actor;
-        this.removeReason = reason;
+        requireStatus(PluginStatus.ARCHIVED);
+        this.status = PluginStatus.ACTIVE;
+        this.archivedAt = null;
+        this.archivedBy = null;
+        this.archiveReason = null;
     }
 
-        /** 幂等：重复释放保留首次的 name_released_at，不改写时间戳。 */
-    public void releaseName(String actor, String reason) {
+    /** 隐藏（下架 / 治理隐藏同一档）：只写 hidden 三列，不迁移 status。幂等。 */
+    public void hide(String actor) {
         requireNonBlank(actor, "actor");
-        requireNonBlank(reason, "reason");
-        requireStatus(PluginStatus.REMOVED);
-        if (this.nameReleasedAt == null) {
-            this.nameReleasedAt = Instant.now(Clock.systemUTC());
-            this.nameReleasedBy = actor;
-        }
+        this.hidden = true;
+        this.hiddenAt = Instant.now(Clock.systemUTC());
+        this.hiddenBy = actor;
+    }
+
+    public void show() {
+        this.hidden = false;
+        this.hiddenAt = null;
+        this.hiddenBy = null;
     }
 
     public void attachLabel(Long labelId, String actor) {

@@ -38,7 +38,7 @@ public class NamespacePluginQueryRepository {
         return plugins.stream().collect(Collectors.toMap(Plugin::getId, plugin -> {
             var visibility = PluginVisibilityPolicy.evaluate(plugin, context, actor);
             return new Management(plugin.getStatus(), indexStatus(plugin, context, visibility, listed, state),
-                    plugin.getStatus() == PluginStatus.LISTED && PluginLabelService.canManage(plugin, actor),
+                    plugin.isListed() && PluginLabelService.canManage(plugin, actor),
                     drifted.contains(plugin.getId()));
         }));
     }
@@ -66,7 +66,7 @@ public class NamespacePluginQueryRepository {
         if (plugin.getLatestScanVerdict() == PluginScanVerdict.RED) {
             return IndexStatus.redLine;
         }
-        if (plugin.getStatus() != PluginStatus.LISTED || !listed.contains(plugin.getId())) {
+        if (!plugin.isListed() || !listed.contains(plugin.getId())) {
             return IndexStatus.noListedVersion;
         }
         return state.lastBuiltAt() == null || (state.dirty() && plugin.getUpdatedAt().isAfter(state.lastBuiltAt()))

@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
 import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
-import { pluginText } from '@/features/plugin/plugin-page-display'
+import { pluginLifecycle, pluginText } from '@/features/plugin/plugin-page-display'
 import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
 import { isPluginVisibility, PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
@@ -16,7 +16,7 @@ import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
-const statuses = ['PENDING', 'LISTED', 'HIDDEN', 'BLOCKED', 'REMOVED']
+const statuses = ['PENDING', 'LISTED', 'HIDDEN', 'ARCHIVED']
 const listPrefix = 'plugin.visibility.namespaceList'
 const PAGE_SIZE = 24
 
@@ -66,7 +66,7 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
   })
   const filtered = !!(keyword.trim() || status || label || driftOnly)
   const rows = plugins.data?.pages.flatMap(page => page.items ?? [])
-    .filter(row => (!status || row.management?.status === status) && (!driftOnly || row.management?.driftHit))
+    .filter(row => (!status || pluginLifecycle(row) === status) && (!driftOnly || row.management?.driftHit))
   const indexLabel = t('plugin.visibility.indexStatus.label')
 
   function clearFilters() {
@@ -122,26 +122,27 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
                 const { slug, management } = row
                 if (!slug || !management?.status) return null
                 const { status: rowStatus, indexStatus, canManageVisibility } = management
+                const lifecycle = pluginLifecycle(row)
                 const title = pluginText(row.title, locale) || row.packageName || slug
                 return (
                   <tr key={slug} className="border-b">
                     <th scope="row" className="p-2 font-medium">
-                      {rowStatus === 'LISTED' ? (
+                      {lifecycle === 'LISTED' ? (
                         <Link className="text-primary underline" to="/plugins/$namespace/$slug" params={{ namespace, slug }}>
                           {title}
                         </Link>
                       ) : title}
                     </th>
                     <td className="p-2">
-                      {rowStatus === 'LISTED' && row.statusKey ? t(row.statusKey) : t(listPrefix + '.status.' + rowStatus)}
-                      {rowStatus === 'LISTED' && row.noticeKey && <p className="text-muted-foreground">{t(row.noticeKey)}</p>}
+                      {lifecycle === 'LISTED' && row.statusKey ? t(row.statusKey) : t(listPrefix + '.status.' + lifecycle)}
+                      {lifecycle === 'LISTED' && row.noticeKey && <p className="text-muted-foreground">{t(row.noticeKey)}</p>}
                     </td>
                     <td className="p-2">{t('plugin.visibility.indexStatus.' + indexStatus)}</td>
                     <td className="p-2">
                       {canManageVisibility && isPluginVisibility(row.visibility) && <PluginVisibilityControl
                         namespace={namespace} slug={slug} visibility={row.visibility} name={title} />}
                       <PluginGovernanceControl namespace={namespace} slug={slug} name={title}
-                        status={rowStatus} canManage={canManage} canManageVersions={canManage} superAdmin={superAdmin} />
+                        status={rowStatus} hidden={row.hidden} canManage={canManage} canManageVersions={canManage} />
                     </td>
                   </tr>
                 )

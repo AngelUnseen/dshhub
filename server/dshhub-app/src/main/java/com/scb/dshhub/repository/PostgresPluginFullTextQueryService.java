@@ -36,10 +36,9 @@ public class PostgresPluginFullTextQueryService implements SearchQueryService {
      */
     static final String MARKET_CANDIDATE_JPQL =
             "select p from Plugin p"
-                    + " where p.status = com.scb.dshhub.domain.plugin.PluginStatus.LISTED"
+                    + " where p.status = com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE"
                     + " and p.hidden = false"
-                    + " and p.removedAt is null"
-                    + " and p.nameReleasedAt is null";
+                    + " and p.latestVersionId is not null";
 
     private static final String MARKET_LABEL_CONDITION =
             " and exists (select l.id from PluginLabel l, LabelDefinition d"
@@ -105,7 +104,7 @@ public class PostgresPluginFullTextQueryService implements SearchQueryService {
 
     private List<Plugin> loadSearchCandidates(List<String> labels, Long namespaceId, boolean managed) {
         String conditions = managed
-                ? "select p from Plugin p where p.nameReleasedAt is null and p.hidden = false"
+                ? "select p from Plugin p where p.hidden = false"
                 : MARKET_CANDIDATE_JPQL;
         if (namespaceId != null) {
             conditions += " and p.namespaceId = :namespaceId";

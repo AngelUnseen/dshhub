@@ -150,9 +150,8 @@ public class PluginSearchAppService {
                     var decision = PluginVisibilityPolicy.evaluate(plugin,
                             namespaceContexts.contextOf(namespacesById.get(plugin.getNamespaceId())), actor);
                     return managedContext == null
-                            ? plugin.getStatus() == PluginStatus.LISTED && plugin.getRemovedAt() == null
-                                    && plugin.getNameReleasedAt() == null && decision.inIndex()
-                            : plugin.getNameReleasedAt() == null && decision.canView();
+                            ? plugin.isListed() && decision.inIndex()
+                            : decision.canView();
                 }).toList();
         Map<Long, PluginSummaryResponse.Management> managementByPluginId = managedContext == null ? Map.of()
                 : managementQuery.managementByPlugin(pagePlugins, managedContext, actor, versionsByPluginId.keySet());

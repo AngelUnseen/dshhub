@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  * 只是方向相反（这次是服务端在制造不稳定的契约值）。因此这里逐码钉住：
  * <ol>
  *   <li>枚举恰好 8 个取值，与前端联合类型同一批；</li>
- *   <li>表里覆盖全部 54 个冻结 {@code errorCode}，且与 §7.4.1 逐码一致；</li>
+ *   <li>表里覆盖全部 52 个冻结 {@code errorCode}（49 同步 + 3 异步），且与 §7.4.1 逐码一致；</li>
  *   <li>每个 {@link PluginApiException} 的 {@code details.guidance} 都 ∈ 枚举，
  *       且等于逐码表的值（构造时就校验，写错当场失败）。</li>
  * </ol>
@@ -44,14 +44,12 @@ class PluginErrorGuidanceTest {
         // B. 冲突
         table.put("PLUGIN_CONFLICT_VERSION_EXISTS", "BUMP_VERSION");
         table.put("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", "CONTACT_OWNER");
-        table.put("PLUGIN_CONFLICT_PACKAGE_NAME_RESERVED", "CONTACT_ADMIN");
-        table.put("PLUGIN_CONFLICT_PACKAGE_NAME_BLOCKED", "CONTACT_ADMIN");
+        table.put("PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED", "CONTACT_ADMIN");
         table.put("PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT", "NONE");
         table.put("PLUGIN_CONFLICT_VERSION_NOT_YANKABLE", "NONE");
         table.put("PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE", "NONE");
         table.put("PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE", "NONE");
         table.put("PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING", "CONTACT_ADMIN");
-        table.put("PLUGIN_CONFLICT_NOT_REMOVED", "NONE");
         table.put("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", "CONTACT_ADMIN");
         table.put("PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING", "NONE");
         // C. Git

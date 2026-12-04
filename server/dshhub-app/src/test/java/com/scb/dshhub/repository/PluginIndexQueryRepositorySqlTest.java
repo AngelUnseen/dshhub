@@ -27,12 +27,13 @@ class PluginIndexQueryRepositorySqlTest {
     }
 
     @Test
-    @DisplayName("收录前置条件的三条过滤仍在查询里（状态 / 下架 / 释放包名）")
+    @DisplayName("收录前置条件的三条过滤仍在查询里（在用 / 未隐藏 / 有上架版本）")
     void indexableQueryKeepsTheStructuralConditions() {
         String jpql = PluginIndexQueryRepository.INDEXABLE_PLUGIN_JPQL;
 
-        assertThat(jpql).contains("PluginStatus.LISTED");
-        assertThat(jpql).contains("p.removedAt is null");
-        assertThat(jpql).contains("p.nameReleasedAt is null");
+        assertThat(jpql).contains("PluginStatus.ACTIVE");
+        assertThat(jpql).doesNotContain("PluginStatus.ARCHIVED");
+        assertThat(jpql).contains("p.hidden = false");
+        assertThat(jpql).contains("p.latestVersionId is not null");
     }
 }

@@ -7,40 +7,51 @@
 
 ### 5.1 `plugin`（目录实体）
 
+**容器状态只有两个值：`ACTIVE` / `ARCHIVED`**（与技能侧 `SkillStatus` 同构）。"已上架 / 待上架 / 已隐藏"都不再是 `status` 的取值，而是由 `status` + `hidden` + `latest_version_id` 三个字段**派生**出来的展示态。
+
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING: 目录行创建（首个版本落库）
-    PENDING --> LISTED: 审核通过 / 免审直上
-    PENDING --> HIDDEN: 全部版本被拒或迁移终止
-    LISTED --> HIDDEN: 下架 / 全部版本 YANKED
-    HIDDEN --> LISTED: 恢复上架
-    PENDING --> BLOCKED: 黑名单
-    LISTED --> BLOCKED: 黑名单
-    HIDDEN --> BLOCKED: 黑名单
-    BLOCKED --> HIDDEN: 解除黑名单
-    PENDING --> REMOVED: 软删
-    LISTED --> REMOVED: 软删
-    HIDDEN --> REMOVED: 软删
-    BLOCKED --> REMOVED: 软删
-    REMOVED --> [*]
+    [*] --> ACTIVE: 目录行创建（扫描通过、版本落库）
+    ACTIVE --> ARCHIVED: 归档（唯一终态）
+    ARCHIVED --> ACTIVE: 取消归档（不自动解除隐藏）
 ```
 
-> **没有 `DRAFT`**：目录行在扫描通过、版本落库时才创建（`PluginSubmitStateService#ensurePlugin`），创建后**同一事务内**立即进入 `PENDING`（待审/待代发）或 `LISTED`（免审且制品已在可分发位置）。草稿态既不可观测、也没有任何出边为空的风险，因此从枚举与 `ck_plugin_status` 中删除（迁移 `V10003__plugin_status_drop_draft.sql`），新建行的初始态直接是 `PENDING`。原先 `DRAFT --> *` 的边相应归并到 `[*] --> PENDING` 之后。
+| 字段 | 语义 |
+|---|---|
+| `status` | 容器是否还在用。`ACTIVE` 在用；`ARCHIVED` 归档。**不表达"有没有上架"** |
+| `hidden` | 是否对外隐藏（下架与治理隐藏合并成这一个布尔）。与 `status` **正交**：归档的插件可以同时是 hidden，取消归档也不会自动 `show()` |
+| `latest_version_id` | 已上架版本的指针。非空即有可安装版本；**归档不清指针**，所以取消归档后无需重建 |
+
+**派生展示态**（前端 `pluginLifecycle()` 与后端 `Plugin#isListed()` 同一定义）：
+
+| 展示态 | 判定 | 说明 |
+|---|---|---|
+| 已上架 `LISTED` | `status=ACTIVE && !hidden && latest_version_id IS NOT NULL` | 唯一进索引、可安装的组合 |
+| 待上架 `PENDING` | `status=ACTIVE && !hidden && latest_version_id IS NULL` | 首次提交待审 / 待代发 / 版本被撤空；只在作者与空间成员可见 |
+| 已隐藏 `HIDDEN` | `status=ACTIVE && hidden` | 下架或治理隐藏，`latest_version_id` 保留 |
+| 已归档 `ARCHIVED` | `status=ARCHIVED` | 终态，禁止新版本与分发 |
+
+> **没有 `DRAFT`**：目录行在扫描通过、版本落库时才创建（`PluginSubmitStateService#ensurePlugin`），创建后同一事务内即可上架或停在待上架。草稿态既不可观测、也没有任何出边，已在 `V10003__plugin_status_drop_draft.sql` 中删除。
 >
-> `REMOVED` 是终态：不提供"取消软删"（要复活就重提并重新走扫描/审核，包名需先释放）。`BLOCKED` 与 `REMOVED` 是两条互不替代的路径——黑名单拦"同名包再进来"，软删只处理"这一个插件不再对外"，所以黑名单的插件软删后仍然 `package_name` 占位、后续提交继续 409。
+> **没有 `PENDING` / `LISTED` / `HIDDEN` / `BLOCKED` / `REMOVED` 五个状态取值**：前三个被派生态取代（`V10004__plugin_archive_replaces_removed.sql` 里 `PENDING`/`LISTED` → `ACTIVE`、`HIDDEN` → `ACTIVE` + `hidden=TRUE`；`ck_plugin_status` 收窄为 `IN ('ACTIVE','ARCHIVED')`）。
 >
-> **释放包名不是状态迁移**：它只写 `name_released_at`，`status` 保持 `REMOVED`。可以让包名重新被占用的唯一动作，只有"释放"；软删、黑名单都不释放。
+> **没有黑名单、没有软删除、没有包名释放**：三个机制都是"同一件事的三种说法"——让这个包名不能再被用、让这个名字不能再被抢。技能侧的做法是**归档**，插件侧照抄：`status=ARCHIVED` 统一承担"不再对外 + 禁止新版本"，`package_name` 与 `(namespace_id, slug)` **永久占用**（`uq_plugin_package_name` / `uq_plugin_namespace_slug` 是全量唯一索引，不再带 `WHERE ... IS NULL` 谓词）。同名包再次提交时同步校验直接返回 409 `PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED`，引导联系管理员取消归档——**而不是给用户一个"释放包名"的按钮**：一旦释放，旧插件的审计、报告、tarball 就失去归属，取证链断裂。
+>
+> **归档的不变量**：`ck_plugin_archived_status` 保证 `status='ARCHIVED'` 时 `archived_at/archived_by/archive_reason` 三列同时非空，`ck_plugin_archived_fields` 保证非归档时三列为空。归档是幂等的（重复调用不改首次 `archived_at`，也只写一次审计）。
 
 | 事件 | 前置条件 | 副作用 | 审计 |
 |---|---|---|---|
-| 创建（版本落库时） | 无存量 `package_name`，且该包名不在黑名单 | `status=PENDING`；`latest_version_id` 在上架时写入、待审期间为 `NULL` | `PLUGIN_CREATED` |
-| 转 LISTED | 存在 `LISTED` 版本且私有空间判定为公开 | `latest_scan_verdict` 随版本更新；`markDirty` | `PLUGIN_LISTED` |
-| 下架 HIDDEN | 空间 ADMIN / `SKILL_ADMIN` / `SUPER_ADMIN` | `markDirty`；索引下一轮剔除 | `PLUGIN_HIDDEN`（含 reasonCode） |
-| 恢复 LISTED | 同上，且**至少一个 `LISTED` 版本**（撤空后不允许直接恢复）、最新裁决非 red | `markDirty` | `PLUGIN_RESTORED` |
-| **黑名单 BLOCKED** | 仅 `SUPER_ADMIN`；必填理由 | **一个事务里同时成立三件事**：① 状态置 `BLOCKED`（等价即刻下架）→ 详情页、安装文档、图标、`/dsh/*` 上该插件**全部路径立即 404**；② `markDirty` → 下一轮索引重建剔除（端到端 ≤2 分钟，§8.3）；③ 该 `package_name` 的后续提交在同步校验即 409 `packageNameBlocked`。**存量 tarball 不删除**（保留取证），但永不再进入索引。三件事的成败与理由同一次写审计 | `PLUGIN_BLOCKED`（理由 + 影响版本清单 + 三件事的结果码） |
-| 解除黑名单 | 仅 `SUPER_ADMIN`；必填理由 | 清空 `blocked_*`，状态回落 `HIDDEN`（**不自动恢复上架**，需再走一次"恢复上架"，避免误解除直接对外） | `PLUGIN_UNBLOCKED` |
-| 软删 REMOVED | **空间 `ADMIN` + 平台管理员（`SKILL_ADMIN` / `SUPER_ADMIN`）**（`PRD §9` 矩阵；已裁决，非建议值）；必填理由 | 写 `removed_at/removed_by/remove_reason`；保留 tarball 与报告；`markDirty`；详情页与安装文档立即 404，索引下一轮剔除；**`package_name` 不自动释放**，该包名后续提交在同步校验返回 409 `plugin.error.packageNameReserved` | `PLUGIN_REMOVED`（理由 + 影响版本清单） |
-| 释放包名（墓碑化） | 仅 `SUPER_ADMIN`；前置 `status='REMOVED'`（必须先软删，避免"还挂着却已释放"） | 写 `name_released_at/name_released_by`；此后 `package_name` 与 `(namespace_id, slug)` 都不再参与唯一性，可被新提交占用；旧行保留为墓碑（对任何用户可见入口不可见）；**idempotent**：重复调用不改首次 `name_released_at`，直接返回 200 | `PLUGIN_NAME_RELEASED`（含原 `package_name`、释放后首个占用者提交 ID，可为空） |
+| 创建（版本落库时） | 无同名 `package_name`（含已归档行） | `status=ACTIVE`、`hidden=FALSE`、`latest_version_id=NULL` | `PLUGIN_CREATED` |
+| 上架（写指针） | 存在可上架版本（审核通过 / 免审直上 / 代发成功 / 恢复版本） | `latest_version_id = 该版本`、`latest_scan_verdict` 随版本更新；`markDirty` | `PLUGIN_LISTED`（版本侧另有 `PLUGIN_VERSION_LISTED`） |
+| 下架 / 隐藏 | 空间 ADMIN / 平台管理员；必填 reasonCode | `hidden=TRUE` + `hidden_at/hidden_by`；`markDirty`，索引下一轮剔除；`latest_version_id` **不动** | `PLUGIN_HIDDEN`（含 reasonCode） |
+| 恢复上架 | 同上，且**至少一个 `LISTED` 版本**（撤空后不允许恢复）、最新裁决非 red | `hidden=FALSE`、`hidden_at/hidden_by` 清空；按剩余最高 `LISTED` 版本回填 `latest_version_id`；`markDirty` | `PLUGIN_RESTORED` |
+| 治理隐藏 / 解除 | 平台 SUPER_ADMIN 或空间 ADMIN | 与「下架 / 恢复上架」共用同一个 `hidden` 布尔，只是入口与审计名不同 | `PLUGIN_SET_HIDDEN` / `PLUGIN_SET_VISIBLE` |
+| **归档** | 空间 ADMIN / 平台管理员；必填 `reason` | `status=ARCHIVED` + `archived_at/archived_by/archive_reason`；`markDirty`，索引与全部对外读路径（详情、安装文档、图标、`/dsh/*`）立即失效；**保留 tarball、扫描报告与 `latest_version_id`**；包名与 slug 继续占用。幂等 | `PLUGIN_ARCHIVED`（理由 + 影响版本清单） |
+| 取消归档 | 同上；前置 `status='ARCHIVED'` | `status=ACTIVE`，三列清空；**不自动 `show()`**——仍需一次「恢复上架」才对外可见，避免误点直接把内容推回市场 | `PLUGIN_UNARCHIVED`（含 `hidden` 现值） |
+
+> **归档为什么不释放包名**：包名释放会把"这个名字曾经属于谁"抹掉，后续同名提交会与旧插件的审计、报告、tarball 混淆。归档保留全部历史，唯一代价是这个名字永久归原主——需要重用时由管理员取消归档，责任明确。
+>
+> **取消归档不自动上架**：恢复类动作必须显式、可审计，不能一步到位对外。管理员看到的仍然是「已隐藏」，必须再点一次「恢复上架」才回到市场——这样"误点取消归档"不会变成"悄悄重新上架"。
 
 ### 5.2 `plugin_version`
 
@@ -64,7 +75,7 @@ stateDiagram-v2
     REJECTED --> [*]
 ```
 
-> `HIDDEN_BY_PARENT` 不是枚举值：插件下架时版本状态保持 `LISTED`，由 `plugin.status` 参与索引过滤（`PluginVersion.isIndexable()` 同时看自身与父状态）。上图该节点仅表示"逻辑上不可见"。
+> `HIDDEN_BY_PARENT` 不是枚举值：插件下架时版本状态保持 `LISTED`，由父容器的 `hidden` 参与索引过滤（`PluginVersion.isIndexable(parent)` 看的是 `parent.isListed()`）。上图该节点仅表示"逻辑上不可见"。
 >
 > **枚举 7 个值，一个不增不减**（按"扫描 → 审核 → 代发 → 上架"重排，用户第二次裁决）：`SCAN_PASSED`（扫描通过、待审或待上架）、`REVIEW_PENDING`（等待审核，**制品只在暂存区**）、`APPROVED`（审核通过、待上架；免审空间不出现此态）、`PUBLISHING`（代发中、可重试；**只有 zip/folder 可达**）、`LISTED`（已上架）、`REJECTED`（审核拒绝，终态）、`YANKED`（人工撤下）。
 >
@@ -98,8 +109,8 @@ stateDiagram-v2
 | 代发失败（需审核空间） | 4xx 不可重试，或 `publish_attempt >= maxAttempts` | 停在 `APPROVED`；`publish_error` 落脱敏原因；提交侧记 `PUBLISH_FAILED`；**审核结论保留** | `PLUGIN_PUBLISH_FAILED` |
 | 代发失败（免审空间） | 同上 | 退回 `SCAN_PASSED`；提交侧记 `PUBLISH_FAILED` | `PLUGIN_PUBLISH_FAILED` |
 | 手动重试发布 | 管理员（`SKILL_ADMIN`/`SUPER_ADMIN`）或作者，版本 ∈ {`APPROVED`, `SCAN_PASSED`} 且父插件未上架；幂等（重复调用不改首次审计） | `publish_attempt` 清零、`next_attempt_at=now`，回队列 | `PLUGIN_VERSION_PUBLISH_RETRIED` |
-| 撤版 YANKED | 空间 ADMIN / 作者 / 管理员；`status='LISTED'`；幂等 | 从索引移除（下一轮）；tarball 保留；若撤掉的是最后一个 `LISTED` 版本 → 父插件置 `HIDDEN`（**不允许"已上架但无可安装版本"**）、`latest_version_id` 回填剩余最高 LISTED 版本（无则 NULL）、`markDirty`；作者在「我的插件」看到「已无可安装版本」，恢复上架必须先有至少一个可上架版本 | `PLUGIN_VERSION_YANKED` |
-| 恢复版本 LISTED | 同上；`status='YANKED'`；最近成功报告裁决非 red；私服仍可取到制品（否则 409 `publishArtifactMissing`）；幂等 | 直接 `LISTED`（**不走代发**：制品没被删，重复 publish 同版本会被私服拒），父插件若为 `HIDDEN` 需再走"恢复上架"；`markDirty` | `PLUGIN_VERSION_UNYANKED` |
+| 撤版 YANKED | 空间 ADMIN / 作者 / 管理员；`status='LISTED'`；幂等 | 从索引移除（下一轮）；tarball 保留；若撤掉的是最后一个 `LISTED` 版本 → `latest_version_id` 清空（派生展示态自动回落到「待上架」，**不允许"已上架但无可安装版本"**；容器 `status` 不变）、否则回填剩余最高 LISTED 版本、`markDirty`；作者在「我的插件」看到「已无可安装版本」，恢复上架必须先有至少一个可上架版本 | `PLUGIN_VERSION_YANKED` |
+| 恢复版本 LISTED | 同上；`status='YANKED'`；最近成功报告裁决非 red；私服仍可取到制品（否则 409 `publishArtifactMissing`）；幂等 | 直接 `LISTED`（**不走代发**：制品没被删，重复 publish 同版本会被私服拒），父插件若为 `hidden` 需再走"恢复上架"；`markDirty` | `PLUGIN_VERSION_UNYANKED` |
 
 **"已通过/待上架"三态（`SCAN_PASSED` 未审、`APPROVED` 待上架、`PUBLISHING` 上架中）的可见性**（产品裁决 + 新链路补充）：三者都**没有可安装制品**，对非成员一律按"未上架"处理——详情页 404、安装文档 404、不进索引；空间成员与作者在「我的插件」/空间插件 tab 可见，能看到当前阶段、失败原因（`publish_error`）、`publish_attempt` 与「重试发布」入口。理由：非成员看到它没有任何可行动作，只会误以为市场里有个坏插件；而作者必须看得见"卡在哪一步"。**这三个态只对 `zip`/`folder` 存在**：npm/git 版本从扫描通过（或审核通过）那一刻起就是 `LISTED`，不存在"已通过但没上架"的窗口，作者也不会看到"等待发布"。
 

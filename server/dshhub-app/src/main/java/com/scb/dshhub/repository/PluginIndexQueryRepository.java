@@ -54,10 +54,9 @@ public class PluginIndexQueryRepository {
      */
     public static final String INDEXABLE_PLUGIN_JPQL =
             "select p from Plugin p"
-                    + " where p.status = com.scb.dshhub.domain.plugin.PluginStatus.LISTED"
+                    + " where p.status = com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE"
                     + " and p.hidden = false"
-                    + " and p.removedAt is null"
-                    + " and p.nameReleasedAt is null"
+                    + " and p.latestVersionId is not null"
                     + " order by p.id";
 
     private final EntityManager entityManager;
@@ -100,9 +99,9 @@ public class PluginIndexQueryRepository {
     public boolean isPublicIcon(String objectKey) {
         return entityManager.createQuery("""
                 select p from Plugin p where p.iconKey = :key
-                and p.status = com.scb.dshhub.domain.plugin.PluginStatus.LISTED
+                and p.status = com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE
                 and p.hidden = false
-                and p.removedAt is null and p.nameReleasedAt is null
+                and p.latestVersionId is not null
                 """, Plugin.class).setParameter("key", objectKey).getResultList().stream()
                 .anyMatch(plugin -> namespaces.findById(plugin.getNamespaceId())
                         .map(namespaceContexts::contextOf)

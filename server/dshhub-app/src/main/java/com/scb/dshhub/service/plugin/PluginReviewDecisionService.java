@@ -81,7 +81,7 @@ public class PluginReviewDecisionService {
         PluginVersion version = version(task);
         Plugin plugin = plugins.findLockedById(task.getSubjectId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
-        if (approve && (plugin.getStatus() == PluginStatus.BLOCKED || plugin.getStatus() == PluginStatus.REMOVED)) {
+        if (approve && plugin.getStatus() == PluginStatus.ARCHIVED) {
             throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE", "plugin.error.versionNotReviewable");
         }
         PluginSubmit submission = submissions.findById(report(version).getPluginSubmissionId())
@@ -108,9 +108,6 @@ public class PluginReviewDecisionService {
         } else if (submission.getSource() == PluginSubmitSource.NPM
                 || submission.getSource() == PluginSubmitSource.GIT) {
             version.markListed(now.toEpochMilli());
-            if (plugin.getStatus() == PluginStatus.PENDING) {
-                plugin.markListed(version.getId());
-            }
             plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
             plugins.save(plugin);
             submission.toPublished(plugin.getId(), version.getId());

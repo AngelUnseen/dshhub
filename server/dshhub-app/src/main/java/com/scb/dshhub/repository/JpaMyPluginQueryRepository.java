@@ -63,7 +63,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 ORDER BY work.created_at DESC, work.id DESC LIMIT 1
             ) preview ON TRUE
             WHERE p.owner_id = :ownerId AND p.hidden = FALSE
-              AND p.status NOT IN ('HIDDEN', 'REMOVED')
+              AND p.status <> 'ARCHIVED'
               AND (CAST(:namespaceId AS BIGINT) IS NULL OR p.namespace_id = :namespaceId)
               AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(p.package_name, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.slug, ''))) > 0
@@ -71,7 +71,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                    OR POSITION(:keyword IN LOWER(COALESCE(p.title_en, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.summary_zh, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.summary_en, ''))) > 0)
-              AND (p.status = 'PENDING'
+              AND (published.id IS NULL
                    OR preview.status IN ('REVIEW_PENDING', 'APPROVED', 'PUBLISHING')
                    OR EXISTS (
                        SELECT 1 FROM plugin_version awaiting

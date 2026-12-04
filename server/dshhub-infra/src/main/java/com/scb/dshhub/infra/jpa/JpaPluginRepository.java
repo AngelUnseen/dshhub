@@ -16,8 +16,7 @@ import org.springframework.data.domain.Pageable;
 /**
  * {@code plugin} 聚合的 JPA 适配器。
  *
- * <p>{@link #findActiveByPackageName} 必须带 {@code name_released_at IS NULL}：释放后的墓碑行
- * 不再占位，否则"释放包名"在读路径上等于没生效。
+ * <p>包名唯一且不再释放：归档行继续占位，因此查询不需要任何「墓碑」过滤条件。
  */
 @Repository
 public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, PluginRepository {
@@ -30,32 +29,29 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug "
-            + "and p.status = com.scb.dshhub.domain.plugin.PluginStatus.LISTED "
-            + "and p.removedAt is null and p.nameReleasedAt is null order by p.id")
+            + "and p.status = com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE "
+            + "and p.hidden = false and p.latestVersionId is not null order by p.id")
     List<Plugin> findLockedListedByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
                                                       @Param("slug") String slug);
 
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug "
-            + "and (:allowReleased = true or p.nameReleasedAt is null) "
-            + "order by case when p.nameReleasedAt is null then 0 else 1 end, p.id desc")
-    List<Plugin> findLockedByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId, @Param("slug") String slug,
-                                              @Param("allowReleased") boolean allowReleased);
+    @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug order by p.id desc")
+    List<Plugin> findLockedByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
+                                              @Param("slug") String slug);
 
     @Override
-    @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug "
-            + "and p.nameReleasedAt is null")
+    @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug")
     List<Plugin> findByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
                                          @Param("slug") String slug);
 
     @Override
-    @Query("select p from Plugin p where p.packageName = :packageName and p.nameReleasedAt is null")
+    @Query("select p from Plugin p where p.packageName = :packageName")
     Optional<Plugin> findActiveByPackageName(@Param("packageName") String packageName);
 
     @Override
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from Plugin p where p.packageName = :packageName and p.nameReleasedAt is null")
+    @Query("select p from Plugin p where p.packageName = :packageName")
     Optional<Plugin> findLockedActiveByPackageName(@Param("packageName") String packageName);
 
     @Override
@@ -64,8 +60,7 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
 
     @Override
     @Query("select p from Plugin p where p.ownerId = :ownerId and p.hidden = false "
-            + "and p.status not in (com.scb.dshhub.domain.plugin.PluginStatus.HIDDEN, "
-            + "com.scb.dshhub.domain.plugin.PluginStatus.REMOVED) "
+            + "and p.status <> com.scb.dshhub.domain.plugin.PluginStatus.ARCHIVED "
             + "order by p.updatedAt desc nulls last, p.id desc")
     Page<Plugin> findByOwnerId(@Param("ownerId") String ownerId, Pageable pageable);
 }

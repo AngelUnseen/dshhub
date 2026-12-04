@@ -106,11 +106,12 @@ plugin.mine.filter.q / .status / .namespace / .label / .verdict / .inFlight
 plugin.table.column.plugin / .version / .status / .label / .verdict / .copyCount / .actions
                                           （`.copyCount` 为「我的插件」列表的复制提示词次数列，与 `plugin.card.copyCount` 同源同字段同文案、取 `promptCopyCount`，PRD §10 v2.20 S06；**不得新增浏览数列/键**）
 plugin.table.action.view / .hide / .restore / .reason / .resubmit / .review
-plugin.table.action.yank / .unyank / .delete / .releaseName
-plugin.table.action.yankConfirm / .deleteConfirm / .releaseNameConfirm
-plugin.status.DRAFT / .PENDING / .LISTED / .HIDDEN / .BLOCKED / .REMOVED
-                                          → 草稿 / 待上架 / 已上架 / 已下架 / 已限制 / 已删除
-plugin.status.BLOCKED.hint                → 已被管理员加入黑名单，同包名无法再次提交
+plugin.table.action.yank / .unyank / .archive / .unarchive
+plugin.table.action.yankConfirm / .archiveConfirm
+plugin.visibility.namespaceList.status.PENDING / .LISTED / .HIDDEN / .ARCHIVED
+                                          → 待审核 / 已上架 / 已下架 / 已归档
+                                          （**四档是派生展示态，不是 status 的取值**：status 只有 ACTIVE/ARCHIVED，
+                                           前端 pluginLifecycle() 依次判 status=ARCHIVED → hidden → publishedVersion）
 plugin.versionStatus.SCAN_PASSED / .REVIEW_PENDING / .APPROVED / .PUBLISHING / .LISTED / .REJECTED / .YANKED
                                           → 待审核 / 等待审核 / 待发布 / 发布中 / 已上架 / 未通过 / 已撤下
                                           （私有空间把「已上架」换成「已通过（仅空间内可见）」；状态名不得自造）
@@ -165,8 +166,8 @@ plugin.error.invalidPackage / .gitUnresolved / .archiveTooLarge / .archiveUnsafe
 plugin.error.noPermission / .uploadSourceDisabled
 plugin.error.scanRedLine / .scanFailed / .scanInvalidReport
 plugin.error.registryPublishFailed / .packageNameMismatch / .submitRateLimited
-plugin.error.iconInvalid / .packageNameReserved / .packageNameBlocked / .versionNotYankable
-plugin.error.publishArtifactMissing / .notRemoved
+plugin.error.iconInvalid / .packageNameArchived / .versionNotYankable
+plugin.error.publishArtifactMissing
 plugin.error.versionNotReviewable / .publishNotRetryable / .gitHostNotAllowed
 plugin.error.gitUnreachable / .gitAuthFailed / .gitRepoNotFound / .gitDefaultBranchMissing / .gitPackageNotFound / .gitFieldNotSupported / .versionFieldNotSupported
 plugin.error.stagedSubmissionNotFound / .stagedFilePathInvalid / .stagedFileNotFound
@@ -185,8 +186,7 @@ plugin.disclaimer.neverSaySafe           （文案契约自检用；不渲染）
 | 撤掉最后一个可上架版本后（作者在「我的插件」看到） | 已无可安装版本 |
 | 未上架 / 待审核 / 已通过待发布（非成员访问） | **详情页 403、安装文档 404，两套语义不合并**（PRD §8.4/§9；均不返回任何内容、不写"审核中"、不写"未上架"） |
 | 恢复被撤版本时私服已取不到制品（409 `publishArtifactMissing`） | 该版本制品已不存在，请重新提交该版本 |
-| 包名在黑名单（409 `packageNameBlocked`） | 该包名已被限制，请联系管理员 |
-| 包名已软删未释放（409 `packageNameReserved`） | 该包名已被下架，名额未释放 |
+| 包名所属插件已归档（409 `packageNameArchived`） | 该插件已归档，包名仍被占用，请联系管理员取消归档 |
 | 包名被他空间收录（409 `packageNameTaken`） | 已被 {namespace} 空间收录 |
 | 同名同版本 `package_name@version` 已存在，**Git 来源**（409 `versionExists`；最常见是默认分支未推进且包内版本号未改，但判定只看 `name@version`，与 commit 无关） | 该版本已存在，请先在仓库中升级版本号再提交 |
 | 同名同版本 `package_name@version` 已存在，**npm 来源**（409 `versionExists`；latest 未变，服务端解析出的冻结版本撞库） | 该版本已存在，请先在上游 npm 发布新版本后重新提交 |

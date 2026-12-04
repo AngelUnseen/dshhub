@@ -175,23 +175,24 @@ class PluginMarketLabelFilterTest {
             var other = new Namespace("other", "Other", "owner");
             session.persist(other);
             var otherListed = new Plugin(other.getId(), "other", "dsh-other", "owner", PluginVisibility.PUBLIC);
-            otherListed.markListed(1L);
+            otherListed.pointToLatestVersion(1L, null);
             session.persist(otherListed);
             session.persist(new Plugin(sample.getId(), "pending", "dsh-pending", "owner", PluginVisibility.PUBLIC));
             var anotherOwner = new Plugin(sample.getId(), "unowned", "dsh-unowned", "someone-else", PluginVisibility.PUBLIC);
-            anotherOwner.markListed(1L);
+            anotherOwner.pointToLatestVersion(1L, null);
             session.persist(anotherOwner);
             morePlugins.commit();
 
-            // 仓储不再承担状态筛选：同一查询会带回未上架的 PENDING，由应用服务按统一 filter 匹配。
+            // 仓储不再承担状态筛选：OWN_FILTER 里没有 status / latest_version_id 条件，
+            // 尚无上架版本的「pending」也会一并带回，是否展示由应用服务按统一 filter 判定。
             assertThat(workspace.findOwnPlugins("owner", "dsh-", namespace.getId()))
-                    .extracting(Plugin::getStatus)
-                    .contains(PluginStatus.PENDING, PluginStatus.LISTED);
+                    .extracting(Plugin::getSlug)
+                    .contains("matching", "first", "pending");
             var workspaceService = new MyPluginAppService(domainPlugins, workspace,
                     mock(HiddenPluginQueryRepository.class),
                     new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions), namespaces);
             assertThat(workspaceService.listMyPlugins("owner", 0, 20, "PUBLISHED", "dsh-", "sample").items())
-                    .allMatch(item -> item.status() == PluginStatus.LISTED);
+                    .allMatch(item -> item.status() == PluginStatus.ACTIVE && item.publishedVersion() != null);
             assertThat(workspace.findOwnPlugins("owner", null, -1L)).isEmpty();
             assertThat(workspace.findOwnPlugins("owner", "%", null)).isEmpty();
         }
@@ -199,7 +200,7 @@ class PluginMarketLabelFilterTest {
 
     private static Plugin listedPlugin(String slug, PluginVisibility visibility) {
         Plugin plugin = new Plugin(1L, slug, "dsh-" + slug, "owner", visibility);
-        plugin.markListed(1L);
+        plugin.pointToLatestVersion(1L, null);
         return plugin;
     }
 }

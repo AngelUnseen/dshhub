@@ -246,7 +246,7 @@ class PluginIndexValidatorTest {
                         "https://git.example.com/team/bar.git", COMMIT),
                 new PluginPublicUrlBuilder(null, ""), CLOCK);
         Plugin plugin = new Plugin(1L, "bar", "bar", "author-1", PluginVisibility.PUBLIC);
-        plugin.markListed(1L);
+        plugin.pointToLatestVersion(1L, null);
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
         entity.markListed(PUBLISHED_AT);
@@ -277,7 +277,7 @@ class PluginIndexValidatorTest {
     @DisplayName("15. 版本指纹与最新成功报告不一致 → 构建失败")
     void rule15_sha512Mismatch() {
         Plugin plugin = new Plugin(1L, "bar", "bar", "author-1", PluginVisibility.PUBLIC);
-        plugin.markListed(1L);
+        plugin.pointToLatestVersion(1L, null);
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
         entity.setSha512("recorded-sha512");
@@ -299,7 +299,7 @@ class PluginIndexValidatorTest {
         PluginIndexAssembler failing = new PluginIndexAssembler(
                 (packageName, version, ctx) -> new DistributionSource.Unavailable("NO_ARTIFACT"), urls, CLOCK);
         Plugin plugin = new Plugin(1L, "bar", "bar", "author-1", PluginVisibility.PUBLIC);
-        plugin.markListed(1L);
+        plugin.pointToLatestVersion(1L, null);
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
         entity.markListed(PUBLISHED_AT);
