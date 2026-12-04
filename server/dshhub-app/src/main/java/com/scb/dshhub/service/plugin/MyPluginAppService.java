@@ -21,13 +21,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 /**
- * 个人插件工作台；组装流程与 {@code MySkillAppService#listMySkills} 逐行对齐：
- * parseFilter → 四路分支 → 分页后投影（HIDDEN 单独 summary）→ 非 HIDDEN 补 awaitingPublication → PageResponse。
+ * 用于整合当前用户拥有的插件列表，并包含其生命周期上下文的应用服务。
  */
 @Service
 public class MyPluginAppService {
 
-    /** 与 {@code MySkillAppService.MySkillFilter} 保持一致的六个统一筛选值。 */
     public enum MyPluginFilter {
         ALL,
         PENDING_REVIEW,
@@ -47,6 +45,7 @@ public class MyPluginAppService {
     private final PluginLifecycleProjectionService pluginLifecycleProjectionService;
     private final NamespaceRepository namespaceRepository;
 
+    /** 构造注入各仓储与生命周期投影服务，编排「我的插件」查询链路。 */
     public MyPluginAppService(PluginRepository pluginRepository,
                               MyPluginQueryRepository myPluginQueryRepository,
                               HiddenPluginQueryRepository hiddenPluginQueryRepository,
@@ -59,19 +58,52 @@ public class MyPluginAppService {
         this.namespaceRepository = namespaceRepository;
     }
 
+    /**
+     * 按默认条件分页查询当前用户拥有的插件（等价于无筛选、无关键词、全命名空间的 ALL 视图）。
+     *
+     * @param userId 当前用户 ID
+     * @param page   页码（从 0 开始）
+     * @param size   每页条数
+     * @return 插件摘要分页结果
+     */
     public PageResponse<PluginSummaryResponse> listMyPlugins(String userId, int page, int size) {
         return listMyPlugins(userId, page, size, null, null, null, Set.of());
     }
 
+    /**
+     * 按筛选条件分页查询当前用户拥有的插件（不带关键词与命名空间过滤）。
+     *
+     * @param userId    当前用户 ID
+     * @param page      页码（从 0 开始）
+     * @param size      每页条数
+     * @param filter    筛选条件（ALL/PENDING_REVIEW/PUBLISHED/REJECTED/ARCHIVED/HIDDEN，非法值按 ALL 处理）
+     * @param platformRoles 平台角色集合，仅 HIDDEN 视图用于 SUPER_ADMIN 权限判定
+     * @return 插件摘要分页结果
+     */
     public PageResponse<PluginSummaryResponse> listMyPlugins(String userId,
                                                              int page,
                                                              int size,
                                                              String filter,
-                                                             String keyword,
-                                                             String namespace) {
-        return listMyPlugins(userId, page, size, filter, keyword, namespace, Set.of());
+                                                             Set<String> platformRoles) {
+        return listMyPlugins(userId, page, size, filter, null, null, platformRoles);
     }
 
+    /**
+     * 「我的插件」列表主入口：解析筛选条件后路由到对应查询路径，
+     * 并为非 HIDDEN 视图补充待发布版本的出版上下文。
+     *
+     * <p>路由规则：PENDING_REVIEW 走专用 SQL；HIDDEN 走平台隐藏治理视图；
+     * 无筛选/关键词/命名空间的 ALL 走 owner 快查询；其余走内存筛选分页。</p>
+     *
+     * @param userId        当前用户 ID
+     * @param page          页码（从 0 开始）
+     * @param size          每页条数
+     * @param filter        筛选条件，可空（按 ALL 处理）
+     * @param keyword       搜索关键词，可空
+     * @param namespace     命名空间 slug，可空
+     * @param platformRoles 平台角色集合，仅 HIDDEN 视图用于 SUPER_ADMIN 权限判定
+     * @return 插件摘要分页结果
+     */
     public PageResponse<PluginSummaryResponse> listMyPlugins(String userId,
                                                              int page,
                                                              int size,
@@ -84,7 +116,7 @@ public class MyPluginAppService {
         Page<Plugin> pluginPage;
         if (normalizedFilter == MyPluginFilter.PENDING_REVIEW) {
             pluginPage = myPluginQueryRepository.findPendingPlugins(
-                    userId, normalizeKeyword(keyword), resolveNamespaceId(namespace), PageRequest.of(page, size));
+                    userId, keyword, resolveNamespaceId(namespace), PageRequest.of(page, size));
         } else if (normalizedFilter == MyPluginFilter.HIDDEN) {
             pluginPage = listHiddenPlugins(page, size, keyword, namespace, platformRoles);
         } else if (normalizedFilter == MyPluginFilter.ALL
@@ -148,6 +180,10 @@ public class MyPluginAppService {
         return page(filtered, page, size);
     }
 
+    /**
+     * 将命名空间 slug 解析为命名空间 ID；空值返回 null 表示不过滤，
+     * slug 不存在时返回 -1L 作为「必然不匹配」的哨兵值。
+     */
     private Long resolveNamespaceId(String namespace) {
         if (namespace == null || namespace.isBlank()) {
             return null;
@@ -157,18 +193,24 @@ public class MyPluginAppService {
                 .orElse(-1L);
     }
 
+    /** 关键词归一化：去首尾空白并转小写；空白关键词返回 null 表示不过滤。 */
     private String normalizeKeyword(String keyword) {
         return keyword != null && !keyword.isBlank()
                 ? keyword.trim().toLowerCase(Locale.ROOT)
                 : null;
     }
 
+    /** 对内存筛选结果做手动分页，构造与 DB 分页结构一致的 PageImpl。 */
     private Page<Plugin> page(List<Plugin> plugins, int page, int size) {
         int fromIndex = Math.min(page * size, plugins.size());
         int toIndex = Math.min(fromIndex + size, plugins.size());
         return new PageImpl<>(plugins.subList(fromIndex, toIndex), PageRequest.of(page, size), plugins.size());
     }
 
+    /**
+     * 命名空间匹配判定：null 表示未指定（全部匹配）；
+     * -1L 为 slug 不存在的哨兵值（一律不匹配）。
+     */
     private boolean matchesNamespace(Plugin plugin, Long namespaceId) {
         if (namespaceId == null) {
             return true;
@@ -179,6 +221,7 @@ public class MyPluginAppService {
         return plugin.getNamespaceId().equals(namespaceId);
     }
 
+    /** 关键词模糊匹配：命中包名、slug、中英文标题或摘要任一字段即视为匹配；null 关键词表示不过滤。 */
     private boolean matchesKeyword(Plugin plugin, String keyword) {
         if (keyword == null) {
             return true;
@@ -194,6 +237,7 @@ public class MyPluginAppService {
                 || summaryZh.contains(keyword) || summaryEn.contains(keyword);
     }
 
+    /** 安全小写工具：null 视为空字符串，避免关键词匹配时的空指针。 */
     private static String lower(String value) {
         return value == null ? "" : value.toLowerCase(Locale.ROOT);
     }
@@ -224,6 +268,7 @@ public class MyPluginAppService {
         };
     }
 
+    /** 筛选参数解析：空值或非法枚举名均降级为 ALL，不向调用方抛出异常。 */
     private MyPluginFilter parseFilter(String filter) {
         if (filter == null || filter.isBlank()) {
             return MyPluginFilter.ALL;

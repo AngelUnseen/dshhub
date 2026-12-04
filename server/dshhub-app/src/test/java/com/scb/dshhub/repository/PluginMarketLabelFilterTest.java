@@ -39,6 +39,7 @@ import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.support.StaticMessageSource;
@@ -191,7 +192,7 @@ class PluginMarketLabelFilterTest {
             var workspaceService = new MyPluginAppService(domainPlugins, workspace,
                     mock(HiddenPluginQueryRepository.class),
                     new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions), namespaces);
-            assertThat(workspaceService.listMyPlugins("owner", 0, 20, "PUBLISHED", "dsh-", "sample").items())
+            assertThat(workspaceService.listMyPlugins("owner", 0, 20, "PUBLISHED", "dsh-", "sample", Set.of()).items())
                     .allMatch(item -> item.status() == PluginStatus.ACTIVE && item.publishedVersion() != null);
             assertThat(workspace.findOwnPlugins("owner", null, -1L)).isEmpty();
             assertThat(workspace.findOwnPlugins("owner", "%", null)).isEmpty();

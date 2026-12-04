@@ -18,6 +18,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -96,8 +100,8 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
 
     @Override
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
-    public org.springframework.data.domain.Page<Skill> findPendingSkills(String ownerId, String keyword,
-            Long namespaceId, org.springframework.data.domain.Pageable pageable) {
+    public Page<Skill> findPendingSkills(String ownerId, String keyword, Long namespaceId,
+                                         Pageable pageable) {
         String query = keyword == null ? "" : keyword.trim().toLowerCase(java.util.Locale.ROOT);
         // Native PostgreSQL LATERAL mirrors the owner-preview resolver without per-skill lookups.
         var rows = entityManager.createNativeQuery("SELECT s.* " + PENDING_FROM_WHERE
@@ -109,7 +113,7 @@ public class JpaMySkillQueryRepository implements MySkillQueryRepository {
         }
         @SuppressWarnings("unchecked")
         List<Skill> items = rows.setFirstResult((int) pageable.getOffset()).setMaxResults(pageable.getPageSize()).getResultList();
-        return new org.springframework.data.domain.PageImpl<>(items, pageable, ((Number) count.getSingleResult()).longValue());
+        return new PageImpl<>(items, pageable, ((Number) count.getSingleResult()).longValue());
     }
 
     /**

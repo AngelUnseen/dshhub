@@ -112,16 +112,16 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
     }
 
     @Override
-    public Page<Plugin> findPendingPlugins(String ownerId, String keyword, Long namespaceId, Pageable pageable) {
-        String normalized = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
-        normalized = normalized.substring(0, Math.min(normalized.length(), 200));
+    public Page<Plugin> findPendingPlugins(String ownerId, String keyword, Long namespaceId,
+                                           Pageable pageable) {
+        String query = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         Long resolvedNamespaceId = namespaceId != null && namespaceId == -1L ? -1L : namespaceId;
         var rows = entityManager.createNativeQuery("SELECT p.* " + PENDING_FROM_WHERE
                 + " ORDER BY p.updated_at DESC NULLS LAST, p.id DESC", Plugin.class);
         var count = entityManager.createNativeQuery("SELECT COUNT(*) " + PENDING_FROM_WHERE);
         for (var statement : List.of(rows, count)) {
             statement.setParameter("ownerId", ownerId)
-                    .setParameter("keyword", normalized)
+                    .setParameter("keyword", query)
                     .setParameter("namespaceId", resolvedNamespaceId);
         }
         @SuppressWarnings("unchecked")

@@ -2,7 +2,11 @@ package com.scb.dshhub.repository;
 
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.dto.SkillSummaryResponse;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.util.List;
+import java.util.Map;
 
 /**
  * Query-side repository for assembling the skill summary cards shown in
@@ -11,10 +15,10 @@ import java.util.List;
 public interface MySkillQueryRepository {
     List<SkillSummaryResponse> getSkillSummaries(List<Skill> skills, String currentUserId);
 
-    org.springframework.data.domain.Page<Skill> findPendingSkills(String ownerId, String keyword,
-            Long namespaceId, org.springframework.data.domain.Pageable pageable);
+    Page<Skill> findPendingSkills(String ownerId, String keyword,
+                                  Long namespaceId, Pageable pageable);
 
-    java.util.Map<Long, SkillSummaryResponse.ManagementState> getManagementStates(List<Skill> skills, String ownerId);
+    Map<Long, SkillSummaryResponse.ManagementState> getManagementStates(List<Skill> skills, String ownerId);
 
     List<SkillSummaryResponse> getHiddenSkillSummaries(List<Skill> skills);
 }

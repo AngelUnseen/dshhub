@@ -48,7 +48,7 @@ class MyPluginAppServiceTest {
         when(awaiting.getVersion()).thenReturn("2.0.0");
         when(awaiting.getPublishError()).thenReturn("publish.failed");
 
-        var page = service.listMyPlugins("owner", 1, 10, null, null, null);
+        var page = service.listMyPlugins("owner", 1, 10);
 
         assertThat(page.items()).containsExactly(summary.withPublication("2.0.0", "publish.failed"));
         assertThat(page.total()).isEqualTo(21);
@@ -66,7 +66,7 @@ class MyPluginAppServiceTest {
         when(queries.getPluginSummaries(List.of(plugin), "owner")).thenReturn(List.of(summary(7L)));
         when(queries.getAwaitingPublication(List.of(plugin))).thenReturn(Map.of());
 
-        var page = service.listMyPlugins("owner", 0, 10, "NOT_A_FILTER", null, null);
+        var page = service.listMyPlugins("owner", 0, 10, "NOT_A_FILTER", Set.of());
 
         assertThat(page.total()).isEqualTo(1);
         verify(plugins).findByOwnerId("owner", pageable);
@@ -82,7 +82,7 @@ class MyPluginAppServiceTest {
         when(queries.getPluginSummaries(List.of(pending), "owner")).thenReturn(List.of(summary(1L)));
         when(queries.getAwaitingPublication(List.of(pending))).thenReturn(Map.of());
 
-        var page = service.listMyPlugins("owner", 0, 10, "PENDING_REVIEW", null, null);
+        var page = service.listMyPlugins("owner", 0, 10, "PENDING_REVIEW", Set.of());
 
         assertThat(page.total()).isEqualTo(1);
         verify(queries).findPendingPlugins("owner", null, null, pageable);
@@ -120,7 +120,7 @@ class MyPluginAppServiceTest {
         when(queries.getPluginSummaries(List.of(matching), "owner")).thenReturn(List.of(summary(1L)));
         when(queries.getAwaitingPublication(List.of(matching))).thenReturn(Map.of());
 
-        var page = service.listMyPlugins("owner", 0, 10, filter, null, null);
+        var page = service.listMyPlugins("owner", 0, 10, filter, Set.of());
 
         assertThat(page.items()).containsExactly(summary(1L));
         assertThat(page.total()).isEqualTo(1);
@@ -141,7 +141,7 @@ class MyPluginAppServiceTest {
         when(queries.getPluginSummaries(List.of(visible), "owner")).thenReturn(List.of(summary(4L)));
         when(queries.getAwaitingPublication(List.of(visible))).thenReturn(Map.of());
 
-        var page = service.listMyPlugins("owner", 0, 10, "ALL", "keyword", null);
+        var page = service.listMyPlugins("owner", 0, 10, "ALL", "keyword", null, Set.of());
 
         assertThat(page.items()).containsExactly(summary(4L));
         assertThat(page.total()).isEqualTo(1);
@@ -156,7 +156,7 @@ class MyPluginAppServiceTest {
         when(queries.getPluginSummaries(List.of(archived), "owner")).thenReturn(List.of(summary(1L)));
         when(queries.getAwaitingPublication(List.of(archived))).thenReturn(Map.of());
 
-        var page = service.listMyPlugins("owner", 0, 10, "ARCHIVED", null, null);
+        var page = service.listMyPlugins("owner", 0, 10, "ARCHIVED", Set.of());
 
         assertThat(page.items()).containsExactly(summary(1L));
         assertThat(page.total()).isEqualTo(1);

@@ -292,7 +292,7 @@ class JpaMyPluginQueryRepositoryTest {
                 new PageImpl<>(plugins, PageRequest.of(page, size), plugins.size()));
         return new MyPluginAppService(pluginRepository, repository, mock(HiddenPluginQueryRepository.class),
                 mock(PluginLifecycleProjectionService.class), mock(NamespaceRepository.class))
-                .listMyPlugins("user-1", page, size, null, keyword, null);
+                .listMyPlugins("user-1", page, size, null, keyword, null, Set.of());
     }
 
     private void givenListedVersion(Long pluginId, String version, long publishTimestamp) {

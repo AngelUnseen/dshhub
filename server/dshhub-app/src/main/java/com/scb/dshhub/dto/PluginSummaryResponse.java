@@ -9,21 +9,7 @@ import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import java.util.List;
 
 /**
- * 市场卡片的一张卡（{@code design §7.1} {@code GET /api/v1/plugins} 的 {@code items[]}）。
- *
- * <p>字段集是<b>故意做错就红</b>的契约（{@code PRD §4.2}、{@code §11} 验收 4 / 23、{@code §16} S26 ④）：
- * <ul>
- *   <li><b>有</b> {@code promptCopyCount}：市场卡片可显示「复制提示词次数」，
- *       与详情页、「我的插件」读同一个 {@code plugin.prompt_copy_count}（三处同源）；</li>
- *   <li><b>没有</b> {@code viewCount}：浏览数只落库，不进任何界面；</li>
- *   <li><b>没有</b>任何裁决 / 能力 / 红线 / 证据 / 扫描器版本字段：用户侧本期不做披露，
- *       卡片也不带裁决徽标；</li>
- *   <li><b>没有</b>「复制提示词」按钮所需的逐版本提示词：提示词只在详情页按确定版本生成
- *       （{@code PRD §5.2}），卡片放这个能力会立刻破坏"复制哪个版本就装哪个版本"。</li>
- * </ul>
- *
- * <p>{@code visibility} 与 {@code namespaceIsPublic} <b>成对下发</b>：只给一个，前端就必须按
- * "空间是否公开"单维推断，而这正是 {@code PRD §8.4} 判定表要禁止的错法。
+ * 插件摘要响应对象
  *
  * @param namespace 空间 slug
  * @param slug 插件 slug

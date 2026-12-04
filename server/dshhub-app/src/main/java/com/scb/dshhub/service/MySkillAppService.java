@@ -23,21 +23,21 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 /**
- * Application service that assembles the current user's owned and starred
- * skill lists with lifecycle context.
+ * 用于整合当前用户拥有、收藏和订阅的技能列表，并包含其生命周期上下文的应用服务。
  */
 @Service
 public class MySkillAppService {
-    private final SkillOwnerAccessPolicy ownerAccess;
+
     public enum MySkillFilter {
         ALL,
         PENDING_REVIEW,
         PUBLISHED,
         REJECTED,
         ARCHIVED,
-        HIDDEN
+        HIDDEN;
     }
 
+    private final SkillOwnerAccessPolicy ownerAccess;
     private final SkillRepository skillRepository;
     private final StarredSkillQueryRepository starredSkillQueryRepository;
     private final SkillSubscriptionRepository skillSubscriptionRepository;
@@ -83,25 +83,59 @@ public class MySkillAppService {
         this.namespaceRepository = namespaceRepository;
     }
 
+    /**
+     * 按默认条件分页查询当前用户拥有的技能（等价于无筛选、无关键词、全命名空间的 ALL 视图）。
+     *
+     * @param userId 当前用户 ID
+     * @param page   页码（从 0 开始）
+     * @param size   每页条数
+     * @return 技能摘要分页结果
+     */
     public PageResponse<SkillSummaryResponse> listMySkills(String userId, int page, int size) {
-        return listMySkills(userId, page, size, null, null, null, java.util.Set.of());
+        return listMySkills(userId, page, size, null, null, null, Set.of());
     }
 
+    /**
+     * 按筛选条件分页查询当前用户拥有的插件（不带关键词与命名空间过滤）。
+     *
+     * @param userId    当前用户 ID
+     * @param page      页码（从 0 开始）
+     * @param size      每页条数
+     * @param filter    筛选条件
+     * @param platformRoles 平台角色集合，仅 HIDDEN 视图用于 SUPER_ADMIN 权限判定
+     * @return 技能摘要分页结果
+     */
     public PageResponse<SkillSummaryResponse> listMySkills(String userId,
                                                            int page,
                                                            int size,
                                                            String filter,
-                                                           java.util.Set<String> platformRoles) {
+                                                           Set<String> platformRoles) {
         return listMySkills(userId, page, size, filter, null, null, platformRoles);
     }
 
+    /**
+     * 「我的技能」列表主入口：解析筛选条件后路由到对应查询路径，
+     * 并为非 HIDDEN 视图补充待发布版本的出版上下文。
+     *
+     * <p>路由规则：PENDING_REVIEW 走专用 SQL；HIDDEN 走平台隐藏治理视图；
+     * 无筛选/关键词/命名空间的 ALL 走 owner 快查询；其余走内存筛选分页。</p>
+     *
+     * @param userId        当前用户 ID
+     * @param page          页码（从 0 开始）
+     * @param size          每页条数
+     * @param filter        筛选条件，可空（按 ALL 处理）
+     * @param keyword       搜索关键词，可空
+     * @param namespace     命名空间 slug，可空
+     * @param platformRoles 平台角色集合，仅 HIDDEN 视图用于 SUPER_ADMIN 权限判定
+     * @return 技能摘要分页结果
+     */
     public PageResponse<SkillSummaryResponse> listMySkills(String userId,
                                                            int page,
                                                            int size,
                                                            String filter,
                                                            String keyword,
                                                            String namespace,
-                                                           java.util.Set<String> platformRoles) {
+                                                           Set<String> platformRoles) {
         MySkillFilter normalizedFilter = parseFilter(filter);
 
         Page<Skill> skillPage;

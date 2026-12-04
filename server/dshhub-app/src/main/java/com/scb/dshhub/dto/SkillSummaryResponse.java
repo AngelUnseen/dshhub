@@ -5,6 +5,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 
+/**
+ * 技能摘要响应对象
+ */
 public record SkillSummaryResponse(
         Long id,
         String slug,
