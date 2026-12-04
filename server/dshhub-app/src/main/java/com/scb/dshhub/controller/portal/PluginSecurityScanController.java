@@ -75,4 +75,19 @@ public class PluginSecurityScanController extends BaseApiController {
         }
         return ok("response.success.read", lookup.value());
     }
+
+    /** Version-bound report endpoint, separate from the public scanStatus-only response. */
+    @GetMapping("/{namespace}/{slug}/versions/{version}/security-scan/report")
+    public ApiResponse<PluginScanReportResponse> versionReport(
+            @PathVariable String namespace, @PathVariable String slug, @PathVariable String version,
+            @AuthenticationPrincipal PlatformPrincipal principal,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
+        var lookup = scanSummaryService.managementReport(namespace, slug, version,
+                PluginActorProjections.actor(principal, roles));
+        if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
+        if (!lookup.isFound()) throw new DomainNotFoundException("error.notFound");
+        return ok("response.success.read", lookup.value());
+    }
 }

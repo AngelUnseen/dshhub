@@ -44,7 +44,6 @@ CREATE TABLE plugin (
     status              VARCHAR(16)    NOT NULL DEFAULT 'ACTIVE',
     visibility          VARCHAR(16)    NOT NULL,
     latest_version_id   BIGINT,
-    latest_scan_verdict VARCHAR(16),
     hidden              BOOLEAN        NOT NULL DEFAULT FALSE,
     hidden_at           TIMESTAMPTZ,
     hidden_by           VARCHAR(255),
@@ -63,8 +62,6 @@ CREATE TABLE plugin (
     updated_by          VARCHAR(255),
     CONSTRAINT ck_plugin_status CHECK (status IN ('ACTIVE', 'ARCHIVED')),
     CONSTRAINT ck_plugin_visibility CHECK (visibility IN ('PUBLIC', 'NAMESPACE_ONLY', 'PRIVATE')),
-    CONSTRAINT ck_plugin_scan_verdict CHECK (latest_scan_verdict IS NULL
-        OR latest_scan_verdict IN ('clear', 'review', 'red')),
     CONSTRAINT ck_plugin_archived_status CHECK (status <> 'ARCHIVED' OR archived_at IS NOT NULL),
     CONSTRAINT ck_plugin_archived_fields CHECK (
         (archived_at IS NULL AND archived_by IS NULL AND archive_reason IS NULL)
@@ -74,7 +71,6 @@ CREATE TABLE plugin (
 
 COMMENT ON TABLE plugin IS 'DSH 插件目录实体（npm 包形态，声明 dsh.bundle）；与 skill 表无任何共享语义';
 COMMENT ON COLUMN plugin.package_name IS 'npm 包名；全量唯一索引 uq_plugin_package_name 保证唯一——归档行继续占位，不释放、不墓碑化';
-COMMENT ON COLUMN plugin.latest_scan_verdict IS '冗余列：最新版本的扫描裁决，随 latest_version_id 一起维护；供治理侧列表筛选与索引收录状态判定（PRD §3.4「未收录：最新版本裁决为有红线」）。用户侧本期不展示任何裁决徽标（PRD v2.20 ②），此列不进任何公开投影';
 COMMENT ON COLUMN plugin.prompt_copy_count IS '「复制提示词次数」冗余计数；刻意不叫安装量（站内无法确认 DSH 内是否安装成功）。详情页、市场卡片与「我的插件」列表三处同源同字段同文案（PRD §10 v2.20 S06）：GET /api/v1/plugins 的 items[] 与 GET /api/v1/dashboard/plugins 的 items[] 投影都必须带该值，v1 唯一对外计数。不投影浏览数';
 COMMENT ON COLUMN plugin.status IS '容器治理状态：ACTIVE 在用 / ARCHIVED 归档；上架进度由 latest_version_id 派生，不落库';
 COMMENT ON COLUMN plugin.hidden IS '隐藏（下架与治理隐藏同档）；true 时退出市场、索引与安装文档，status 保持 ACTIVE';

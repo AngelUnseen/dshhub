@@ -78,7 +78,7 @@ class PluginQueryServiceTest {
         service = new PluginQueryService(plugins, versions, namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
                 iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class),
-                mock(PluginOwnerDisplayNames.class));
+                mock(PluginOwnerDisplayNames.class), org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 
     @Test
@@ -207,7 +207,7 @@ class PluginQueryServiceTest {
             assertThat(keys).containsExactlyInAnyOrder("version", "publishTimestamp", "enginesDsh",
                     "sourceType", "yanked", "latest");
             // 反例清单：裁决徽标、扫描器版本、registry/仓库主机地址都不能出现在这一行里。
-            assertThat(keys).doesNotContain("verdict", "latestScanVerdict", "toolVersion",
+            assertThat(keys).doesNotContain("management", "verdict", "latestScanVerdict", "toolVersion",
                     "scannedAt", "registry", "gitUrl", "repositoryUrl", "installPrompt");
         }
         // 来源列只有两种取值（或 YANKED 时的 null）：绝不写 registry 域名或仓库主机。
@@ -486,7 +486,7 @@ class PluginQueryServiceTest {
 
     private static Plugin listedPlugin(Long id, Long namespaceId, String slug, PluginVisibility visibility) {
         Plugin plugin = plugin(id, namespaceId, slug, visibility);
-        plugin.pointToLatestVersion(20L, null);
+        plugin.pointToLatestVersion(20L);
         return plugin;
     }
 

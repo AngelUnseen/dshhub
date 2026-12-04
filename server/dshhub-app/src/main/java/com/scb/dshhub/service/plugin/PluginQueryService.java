@@ -124,6 +124,7 @@ public class PluginQueryService {
     private final Clock clock;
     private final PluginLabelQueryRepository labelQuery;
     private final PluginOwnerDisplayNames ownerDisplayNames;
+    private final com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityQueries;
 
     /** 只读来源缓存：key = {@code name@version}，TTL 60s。 */
     private final ConcurrentHashMap<String, CachedSource> sourceCache = new ConcurrentHashMap<>();
@@ -140,7 +141,8 @@ public class PluginQueryService {
                               PluginNamespaceContexts namespaceContexts,
                               Clock clock,
                               PluginLabelQueryRepository labelQuery,
-                              PluginOwnerDisplayNames ownerDisplayNames) {
+                              PluginOwnerDisplayNames ownerDisplayNames,
+                              com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityQueries) {
         this.plugins = Objects.requireNonNull(plugins, "plugins must not be null");
         this.versions = Objects.requireNonNull(versions, "versions must not be null");
         this.namespaces = Objects.requireNonNull(namespaces, "namespaces must not be null");
@@ -150,6 +152,7 @@ public class PluginQueryService {
         this.namespaceContexts = Objects.requireNonNull(namespaceContexts, "namespaceContexts must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.labelQuery = labelQuery;
+        this.visibilityQueries = Objects.requireNonNull(visibilityQueries, "visibilityQueries must not be null");
         this.ownerDisplayNames = Objects.requireNonNull(ownerDisplayNames, "ownerDisplayNames must not be null");
     }
 
@@ -227,7 +230,12 @@ public class PluginQueryService {
                 versionSummaries(plugin.get(), history, version),
                 labelQuery.findByPluginId(plugin.get().getId()),
                 PluginLabelService.canManage(plugin.get(), actor),
-                manualInstallCommand);
+                manualInstallCommand,
+                PluginLabelService.canManage(plugin.get(), actor),
+                plugin.get().getStatus(), plugin.get().isHidden(),
+                latestVersion == null ? null : new com.scb.dshhub.dto.PluginSummaryResponse.PublishedVersion(
+                    latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus(), latestVersion.getPublishTimestamp()),
+                visibilityQueries.hasPendingContent(plugin.get()));
         return Lookup.found(response);
     }
 

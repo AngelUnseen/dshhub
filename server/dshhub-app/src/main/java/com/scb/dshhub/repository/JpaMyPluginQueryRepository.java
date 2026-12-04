@@ -199,7 +199,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 context.isPublic(),
                 decision.statusKey(),
                 decision.noticeKey(),
-                null, null, null, null,
+                null, null, null,
                 plugin.isHidden());
     }
 

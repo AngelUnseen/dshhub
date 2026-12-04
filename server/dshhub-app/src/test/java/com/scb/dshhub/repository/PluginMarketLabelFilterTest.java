@@ -119,7 +119,7 @@ class PluginMarketLabelFilterTest {
                             new PostgresPluginFullTextQueryService(session, namespaces,
                                     mock(PluginVersionRepository.class), new PluginNamespaceContexts()),
                             namespaceService, mock(RbacService.class), plugins, namespaces,
-                            versions, mock(NamespacePluginQueryRepository.class), query,
+                            versions, query,
                             new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class)), new PluginLabelProjectionService(labels), responses))
                     .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                     .build();
@@ -153,7 +153,7 @@ class PluginMarketLabelFilterTest {
                     criteria -> new SearchResult(List.of(matching.getId(), hidden.getId(), first.getId()), 2,
                             criteria.page(), criteria.size()),
                     namespaceService, mock(RbacService.class), plugins, namespaces,
-                            mock(PluginVersionRepository.class), mock(NamespacePluginQueryRepository.class), query,
+                            mock(PluginVersionRepository.class), query,
                             new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class));
             var alternatePage = alternateSearch.search(null, null, "newest", 0, 20, List.of(), null, Map.of());
             assertThat(alternatePage.items()).extracting(PluginSummaryResponse::slug)
@@ -179,11 +179,11 @@ class PluginMarketLabelFilterTest {
             var other = new Namespace("other", "Other", "owner");
             session.persist(other);
             var otherListed = new Plugin(other.getId(), "other", "dsh-other", "owner", PluginVisibility.PUBLIC);
-            otherListed.pointToLatestVersion(1L, null);
+            otherListed.pointToLatestVersion(1L);
             session.persist(otherListed);
             session.persist(new Plugin(sample.getId(), "pending", "dsh-pending", "owner", PluginVisibility.PUBLIC));
             var anotherOwner = new Plugin(sample.getId(), "unowned", "dsh-unowned", "someone-else", PluginVisibility.PUBLIC);
-            anotherOwner.pointToLatestVersion(1L, null);
+            anotherOwner.pointToLatestVersion(1L);
             session.persist(anotherOwner);
             morePlugins.commit();
 
@@ -204,7 +204,7 @@ class PluginMarketLabelFilterTest {
 
     private static Plugin listedPlugin(String slug, PluginVisibility visibility) {
         Plugin plugin = new Plugin(1L, slug, "dsh-" + slug, "owner", visibility);
-        plugin.pointToLatestVersion(1L, null);
+        plugin.pointToLatestVersion(1L);
         return plugin;
     }
 }

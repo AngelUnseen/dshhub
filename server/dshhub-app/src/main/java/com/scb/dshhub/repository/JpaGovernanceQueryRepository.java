@@ -35,6 +35,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entities;
     private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
     private final NamespaceRepository namespaceRepository;
@@ -172,8 +174,14 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
                 ? Map.of()
                 : pluginRepository.findByIdIn(pluginIds).stream()
                         .collect(Collectors.toMap(Plugin::getId, Function.identity()));
+        List<Long> scopeVersionIds = tasks.stream().filter(task -> task.getPluginRequestedVisibility() != null)
+                .map(ReviewTask::getSubjectVersionId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> pluginVersionNames = scopeVersionIds.isEmpty() ? Map.of() : entities.createQuery(
+                "select v from PluginVersion v where v.id in :ids", com.scb.dshhub.domain.plugin.PluginVersion.class)
+                .setParameter("ids", scopeVersionIds).getResultStream().collect(Collectors.toMap(
+                        com.scb.dshhub.domain.plugin.PluginVersion::getId, com.scb.dshhub.domain.plugin.PluginVersion::getVersion));
         return new ReviewReadBundle(
-                versionsById, skillsById, suiteVersionsById, suitesById, namespacesById, usersById, pluginsById);
+                versionsById, skillsById, suiteVersionsById, suitesById, namespacesById, usersById, pluginsById, pluginVersionNames);
     }
 
     private PromotionReadBundle loadPromotionBundle(List<PromotionRequest> requests) {
@@ -233,12 +241,12 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
             Namespace namespace = require(bundle.namespacesById(), task.getNamespaceId(), "namespace.not_found");
             UserAccount author = bundle.usersById().get(task.getSubmittedBy());
             UserAccount reviewer = task.getReviewedBy() == null ? null : bundle.usersById().get(task.getReviewedBy());
-            return new ReviewTaskResponse(task.getId(), null, namespace.getSlug(), null, task.getSubjectVersion(),
+            return new ReviewTaskResponse(task.getId(), null, namespace.getSlug(), null, task.getPluginRequestedVisibility() == null ? task.getSubjectVersion() : bundle.pluginVersionNames().get(task.getSubjectVersionId()),
                     task.getStatus().name(), task.getSubmittedBy(), author == null ? null : author.getDisplayName(),
                     task.getReviewedBy(), reviewer == null ? null : reviewer.getDisplayName(),
                     task.getReviewComment(), task.getSubmittedAt(), task.getReviewedAt(), task.getSubjectType().name(),
                     task.getSubjectId(), task.getSubjectVersionId(), plugin.getSlug())
-                    .withPresentation(plugin.getPackageName(), null, "PLUGIN_VERSION", null);
+                    .withPresentation(plugin.getPackageName(), null, task.getPluginRequestedVisibility() == null ? "PLUGIN_VERSION" : "VISIBILITY_CHANGE", null);
         }
 
         if (isSuiteReview(task)) {
@@ -452,7 +460,7 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
                                     Map<Long, SkillSuite> suitesById,
                                     Map<Long, Namespace> namespacesById,
                                     Map<String, UserAccount> usersById,
-                                    Map<Long, Plugin> pluginsById) {
+                                    Map<Long, Plugin> pluginsById, Map<Long, String> pluginVersionNames) {
     }
 
     private record PromotionReadBundle(Map<Long, Skill> skillsById,

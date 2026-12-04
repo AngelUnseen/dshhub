@@ -14,7 +14,6 @@ import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.dto.PluginSummaryResponse;
-import com.scb.dshhub.repository.NamespacePluginQueryRepository;
 import com.scb.dshhub.search.SearchQuery;
 import com.scb.dshhub.search.SearchQueryService;
 import com.scb.dshhub.search.SearchResult;
@@ -40,7 +39,6 @@ public class PluginSearchAppService {
     private final PluginRepository pluginRepository;
     private final NamespaceRepository namespaceRepository;
     private final PluginVersionRepository versionRepository;
-    private final NamespacePluginQueryRepository managementQuery;
     private final PluginQueryService pluginQueryService;
     private final PluginNamespaceContexts namespaceContexts;
     private final PluginOwnerDisplayNames ownerDisplayNames;
@@ -48,7 +46,7 @@ public class PluginSearchAppService {
     public PluginSearchAppService(@Qualifier("postgresPluginFullTextQueryService") SearchQueryService searchQueryService,
                                   NamespaceService namespaceService, RbacService rbacService,
                                   PluginRepository pluginRepository, NamespaceRepository namespaceRepository,
-                                  PluginVersionRepository versionRepository, NamespacePluginQueryRepository managementQuery,
+                                  PluginVersionRepository versionRepository,
                                   PluginQueryService pluginQueryService, PluginNamespaceContexts namespaceContexts,
                                   PluginOwnerDisplayNames ownerDisplayNames) {
         this.searchQueryService = searchQueryService;
@@ -57,12 +55,12 @@ public class PluginSearchAppService {
         this.pluginRepository = pluginRepository;
         this.namespaceRepository = namespaceRepository;
         this.versionRepository = versionRepository;
-        this.managementQuery = managementQuery;
         this.pluginQueryService = pluginQueryService;
         this.namespaceContexts = namespaceContexts;
         this.ownerDisplayNames = ownerDisplayNames;
     }
 
+    @io.swagger.v3.oas.annotations.media.Schema(name = "PluginSearchResponse")
     public record SearchResponse(
             List<PluginSummaryResponse> items,
             long total,
@@ -155,18 +153,16 @@ public class PluginSearchAppService {
                             ? plugin.isPublished() && decision.inIndex()
                             : decision.canView();
                 }).toList();
-        Map<Long, PluginSummaryResponse.Management> managementByPluginId = managedContext == null ? Map.of()
-                : managementQuery.managementByPlugin(pagePlugins, managedContext, actor, versionsByPluginId.keySet());
         Map<String, String> ownerNames = ownerDisplayNames.resolve(
                 pagePlugins.stream().map(Plugin::getOwnerId).toList());
 
         return pagePlugins.stream().map(plugin -> toSummaryResponse(plugin,
                 namespacesById.get(plugin.getNamespaceId()), versionsByPluginId.getOrDefault(plugin.getId(), List.of()),
-                actor, managementByPluginId.get(plugin.getId()), ownerNames)).toList();
+                actor, ownerNames)).toList();
     }
 
     private PluginSummaryResponse toSummaryResponse(Plugin plugin, Namespace namespace,
-            List<PluginVersion> versions, PluginVisibilityActor actor, PluginSummaryResponse.Management management,
+            List<PluginVersion> versions, PluginVisibilityActor actor,
             Map<String, String> ownerNames) {
         var context = namespaceContexts.contextOf(namespace);
         var decision = PluginVisibilityPolicy.evaluate(plugin, context, actor);
@@ -179,7 +175,7 @@ public class PluginSearchAppService {
                 firstNonBlank(ownerNames.get(plugin.getOwnerId()), namespace.getDisplayName()),
                 publishedVersion == null ? null : publishedVersion.version(), plugin.getStatus(), publishedVersion,
                 plugin.getPromptCopyCount(), plugin.getVisibility().name(), context.isPublic(),
-                decision.statusKey(), decision.noticeKey(), null, management);
+                decision.statusKey(), decision.noticeKey(), null);
     }
 
     private static String blankToNull(String value) {

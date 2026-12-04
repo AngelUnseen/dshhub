@@ -77,7 +77,7 @@ class PluginLabelControllerTest {
         when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
         var plugin = new Plugin(1L, "demo", "dsh-demo", "author", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 2L);
-        plugin.pointToLatestVersion(42L, null);
+        plugin.pointToLatestVersion(42L);
         when(plugins.findLockedPublishedByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
         var definition = new LabelDefinition("pick", type, true, 1, "super");
         ReflectionTestUtils.setField(definition, "id", 3L);

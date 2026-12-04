@@ -7,7 +7,6 @@ import { useAuth } from '@/features/auth/use-auth'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
 import { pluginLifecycle } from '@/features/plugin/plugin-page-display'
-import { isPluginVisibility, PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import {
   describePublishRetryError,
@@ -209,8 +208,6 @@ export function MyPluginsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {lifecycle === 'PUBLISHED' && isPluginVisibility(item.visibility) && <PluginVisibilityControl
-                  namespace={item.namespace} slug={item.slug} visibility={item.visibility} name={item.packageName ?? item.slug} />}
                 {item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
                   name={item.packageName ?? item.slug} status={item.status} hidden={hidden}
                   canManage={platformAdmin || adminSpaces.has(item.namespace)} canManageVersions />}

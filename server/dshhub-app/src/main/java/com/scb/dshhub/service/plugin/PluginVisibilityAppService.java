@@ -2,54 +2,143 @@ package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
-import com.scb.dshhub.domain.namespace.Namespace;
-import com.scb.dshhub.domain.namespace.NamespaceRepository;
-import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityChange;
-import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
-import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+import com.scb.dshhub.domain.namespace.*;
+import com.scb.dshhub.domain.plugin.*;
+import com.scb.dshhub.domain.plugin.service.*;
+import com.scb.dshhub.domain.review.*;
+import com.scb.dshhub.domain.shared.exception.*;
 import com.scb.dshhub.observability.RequestIdAccessor;
+import com.scb.dshhub.repository.PluginVisibilityQueryRepository;
 import com.scb.dshhub.service.AuditRequestContext;
 import java.time.Clock;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Scope changes preserve the published package and require review when expanding access. */
 @Service
+@Transactional
 public class PluginVisibilityAppService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entities;
     private final NamespaceRepository namespaces;
     private final PluginRepository plugins;
+    private final PluginVersionRepository versions;
+    private final ReviewTaskRepository reviews;
+    private final PluginVisibilityQueryRepository pending;
+    private final PluginGovernanceService governance;
     private final PluginIndexService index;
     private final AuditLogService audit;
     private final RequestIdAccessor requestId;
     private final Clock clock;
-
     public PluginVisibilityAppService(NamespaceRepository namespaces, PluginRepository plugins,
-                                      PluginIndexService index, AuditLogService audit,
-                                      RequestIdAccessor requestId, Clock clock) {
-        this.namespaces = namespaces;
-        this.plugins = plugins;
-        this.index = index;
-        this.audit = audit;
-        this.requestId = requestId;
-        this.clock = clock;
+            PluginVersionRepository versions, ReviewTaskRepository reviews, PluginVisibilityQueryRepository pending,
+            PluginGovernanceService governance, PluginIndexService index, AuditLogService audit,
+            RequestIdAccessor requestId, Clock clock) {
+        this.namespaces = namespaces; this.plugins = plugins; this.versions = versions;
+        this.reviews = reviews; this.pending = pending; this.governance = governance;
+        this.index = index; this.audit = audit; this.requestId = requestId; this.clock = clock;
+    }
+    public record VisibilityResponse(PluginVisibility visibility, PluginVisibility requestedVisibility, Long reviewTaskId) {}
+    public VisibilityResponse state(String namespace, String slug, PluginVisibilityActor actor) {
+        Plugin plugin = load(namespace, slug, actor);
+        return response(plugin);
+    }
+    public VisibilityResponse change(String namespace, String slug, PluginVisibility target, String reason,
+            PluginVisibilityActor actor, AuditRequestContext context) {
+        Plugin plugin = load(namespace, slug, actor);
+        if (entities != null) entities.refresh(plugin);
+        PluginVersion version = assertActive(plugin);
+        if (target == null || target == plugin.getVisibility()) throw new DomainBadRequestException("plugin.visibility.unchanged");
+        if (pending.hasPendingWork(plugin)) throw new DomainConflictException("plugin.visibility.pending");
+        if (target.ordinal() > plugin.getVisibility().ordinal()) {
+            apply(plugin, target, actor.id(), reason, context);
+            return response(plugin);
+        }
+        var report = requireReport(plugin, version);
+        ReviewTask task = reviews.save(ReviewTask.forPluginVisibility(plugin, version, target, report.getId(), actor.id()));
+        record(plugin, actor.id(), "PLUGIN_VISIBILITY_REQUESTED", target, reason, context, task.getId());
+        return new VisibilityResponse(plugin.getVisibility(), target, task.getId());
+    }
+    public VisibilityResponse withdraw(String namespace, String slug, PluginVisibilityActor actor, AuditRequestContext context) {
+        Plugin plugin = load(namespace, slug, actor);
+        ReviewTask task = pending.pending(plugin.getId()).orElseThrow(() -> new DomainConflictException("review.not_pending"));
+        if (!Objects.equals(task.getSubmittedBy(), actor.id())) throw new DomainForbiddenException("review.withdraw.not_submitter");
+        task.setStatus(ReviewTaskStatus.SUPERSEDED);
+        task.setReviewedBy(actor.id()); task.setReviewedAt(clock.instant());
+        task.setReviewComment("WITHDRAWN"); reviews.save(task);
+        record(plugin, actor.id(), "PLUGIN_VISIBILITY_WITHDRAWN", task.getPluginRequestedVisibility(), null, context, task.getId());
+        return response(plugin);
     }
 
-    @Transactional
-    public void narrow(String namespace, String slug, PluginVisibility requested, String reasonCode,
-                       PluginVisibilityActor actor, AuditRequestContext context) {
-        Plugin plugin = namespaces.findBySlug(namespace).map(Namespace::getId)
-                .flatMap(id -> plugins.findLockedPublishedByNamespaceIdAndSlug(id, slug).stream().findFirst())
+    public VisibilityResponse withdrawTask(ReviewTask task, PluginVisibilityActor actor, AuditRequestContext context) {
+        Plugin plugin = plugins.findLockedById(task.getSubjectId())
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound"));
-        PluginVisibility previous = plugin.getVisibility();
-        if (PluginVisibilityChange.narrow(plugin, requested, actor)) {
-            plugin.touch(clock.instant());
-            index.markDirty();
-            String detail = AuditDetail.builder().put("previous", previous)
-                    .put("requested", requested).put("reasonCode", reasonCode).build();
-            audit.record(actor.id(), "PLUGIN_VISIBILITY_CHANGED", "PLUGIN", plugin.getId(),
-                    requestId.current(), context.clientIp(), context.userAgent(), detail);
+        Namespace namespace = namespaces.findById(plugin.getNamespaceId())
+                .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", plugin.getNamespaceId()));
+        if (task.getPluginRequestedVisibility() == null
+                || !Objects.equals(task.getNamespaceId(), plugin.getNamespaceId())
+                || pending.pending(plugin.getId()).filter(current -> Objects.equals(current.getId(), task.getId())).isEmpty()) {
+            throw new DomainConflictException("review.not_pending");
         }
+        return withdraw(namespace.getSlug(), plugin.getSlug(), actor, context);
+    }
+    public void approve(ReviewTask task, String actor, AuditRequestContext context) {
+        Plugin plugin = plugins.findLockedById(task.getSubjectId()).orElseThrow(() -> new DomainNotFoundException("error.notFound"));
+        if (entities != null) entities.refresh(plugin);
+        PluginVersion version = assertActive(plugin);
+        if (!Objects.equals(version.getId(), task.getSubjectVersionId()) || plugin.getVisibility() != task.getPluginPreviousVisibility())
+            throw new DomainConflictException("plugin.visibility.stale");
+        if (!Objects.equals(task.getNamespaceId(), plugin.getNamespaceId()) || !Objects.equals(version.getPluginId(), plugin.getId()))
+            throw new DomainConflictException("plugin.visibility.stale");
+        var report = requireReport(plugin, version);
+        if (!Objects.equals(report.getId(), task.getPluginVisibilityScanReportId()))
+            throw new DomainConflictException("plugin.visibility.scanIncomplete");
+        if (pending.hasPendingContent(plugin)) throw new DomainConflictException("plugin.visibility.pending");
+        apply(plugin, task.getPluginRequestedVisibility(), actor, null, context, task.getId());
+    }
+    private com.scb.dshhub.domain.plugin.scan.PluginScanReport requireReport(Plugin plugin, PluginVersion version) {
+        try {
+            return governance.requireAllowedReport(plugin, version);
+        } catch (DomainConflictException rejectedReport) {
+            throw new DomainConflictException("plugin.visibility.scanIncomplete");
+        }
+    }
+
+    private Plugin load(String namespace, String slug, PluginVisibilityActor actor) {
+        Long ns = namespaces.findBySlug(namespace).map(Namespace::getId).orElseThrow(() -> new DomainNotFoundException("error.notFound"));
+        Plugin plugin = plugins.findLockedByNamespaceIdAndSlug(ns, slug).stream().findFirst()
+                .orElseThrow(() -> new DomainNotFoundException("error.notFound"));
+        if (entities != null) entities.refresh(plugin);
+        if (!PluginLabelService.canManage(plugin, actor)) throw new DomainForbiddenException("plugin.visibility.noPermission");
+        return plugin;
+    }
+    private PluginVersion assertActive(Plugin plugin) {
+        Namespace ns = namespaces.findById(plugin.getNamespaceId()).orElseThrow(() -> new DomainNotFoundException("error.notFound"));
+        if (ns.getStatus() != NamespaceStatus.ACTIVE || plugin.getStatus() != PluginStatus.ACTIVE || plugin.isHidden() || plugin.getLatestVersionId() == null)
+            throw new DomainBadRequestException("plugin.visibility.notPublished");
+        return versions.findById(plugin.getLatestVersionId()).filter(v -> v.getStatus() == PluginVersionStatus.PUBLISHED)
+                .orElseThrow(() -> new DomainBadRequestException("plugin.visibility.notPublished"));
+    }
+    private VisibilityResponse response(Plugin plugin) {
+        return pending.pending(plugin.getId()).map(task -> new VisibilityResponse(plugin.getVisibility(), task.getPluginRequestedVisibility(), task.getId()))
+                .orElseGet(() -> new VisibilityResponse(plugin.getVisibility(), null, null));
+    }
+    private void apply(Plugin plugin, PluginVisibility target, String actor, String reason, AuditRequestContext context) {
+        apply(plugin, target, actor, reason, context, null);
+    }
+    private void apply(Plugin plugin, PluginVisibility target, String actor, String reason, AuditRequestContext context, Long taskId) {
+        record(plugin, actor, "PLUGIN_VISIBILITY_CHANGED", target, reason, context, taskId);
+        plugin.changeVisibility(target, actor, clock.instant()); plugins.save(plugin); index.markDirty();
+    }
+    private void record(Plugin plugin, String actor, String action, PluginVisibility target, String reason, AuditRequestContext context) {
+        record(plugin, actor, action, target, reason, context, null);
+    }
+    private void record(Plugin plugin, String actor, String action, PluginVisibility target, String reason, AuditRequestContext context, Long taskId) {
+        var detailBuilder = AuditDetail.builder().put("previous", plugin.getVisibility()).put("requested", target).put("reasonCode", reason);
+        if (taskId != null) detailBuilder.put("reviewTaskId", taskId);
+        String detail = detailBuilder.build();
+        audit.record(actor, action, "PLUGIN", plugin.getId(), requestId.current(), context == null ? null : context.clientIp(),
+                context == null ? null : context.userAgent(), detail);
     }
 }

@@ -47,47 +47,40 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     String statusKey,
                                     String noticeKey,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels,
-                                    @JsonInclude(JsonInclude.Include.NON_NULL) Management management,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String awaitingPublishVersion,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String publishError,
                                     boolean hidden) {
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
             String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
             PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
-            String statusKey, String noticeKey, List<SkillLabelDto> labels, Management management) {
+            String statusKey, String noticeKey, List<SkillLabelDto> labels) {
         this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
-                management, null, null, false);
+                null, null, false);
     }
 
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
             String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
             PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
-            String statusKey, String noticeKey, List<SkillLabelDto> labels, Management management,
+            String statusKey, String noticeKey, List<SkillLabelDto> labels,
             String awaitingPublishVersion, String publishError) {
         this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
-                management, awaitingPublishVersion, publishError, false);
+                awaitingPublishVersion, publishError, false);
     }
 
     public PluginSummaryResponse withPublication(String awaitingPublishVersion, String publishError) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, iconUrl, author,
                 latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError, hidden);
+                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden);
     }
 
     public PluginSummaryResponse withLabels(List<SkillLabelDto> labels) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, iconUrl, author,
                 latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError, hidden);
+                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden);
     }
 
     public record PublishedVersion(Long id, String version, PluginVersionStatus status, Long publishTimestamp) {}
 
-    public record Management(PluginStatus status, IndexStatus indexStatus, boolean canManageVisibility,
-                             boolean driftHit) {}
-
-    public enum IndexStatus {
-        listed, pending, privateNamespace, notPublic, redLine, noListedVersion
-    }
 }

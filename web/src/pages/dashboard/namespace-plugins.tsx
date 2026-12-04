@@ -7,7 +7,6 @@ import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/name
 import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
 import { pluginLifecycle } from '@/features/plugin/plugin-page-display'
 import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
-import { isPluginVisibility, PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import { useVisibleLabels } from '@/shared/hooks/use-label-queries'
 import { useDebounce } from '@/shared/hooks/use-debounce'
@@ -54,7 +53,6 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState('')
   const [label, setLabel] = useState('')
-  const [driftOnly, setDriftOnly] = useState(false)
   const labels = useVisibleLabels()
   const plugins = usePluginLabelMarket({
     q: useDebounce(keyword.trim()),
@@ -64,16 +62,14 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
     locale,
     management: { namespace, userId: user?.userId },
   })
-  const filtered = !!(keyword.trim() || status || label || driftOnly)
+  const filtered = !!(keyword.trim() || status || label)
   const rows = plugins.data?.pages.flatMap(page => page.items ?? [])
-    .filter(row => (!status || pluginLifecycle(row) === status) && (!driftOnly || row.management?.driftHit))
-  const indexLabel = t('plugin.visibility.indexStatus.label')
+    .filter(row => (!status || pluginLifecycle(row) === status))
 
   function clearFilters() {
     setKeyword('')
     setStatus('')
     setLabel('')
-    setDriftOnly(false)
   }
 
   return (
@@ -95,10 +91,6 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
             {labels.data?.map(item => <SelectItem key={item.slug} value={item.slug}>{item.displayName}</SelectItem>)}
           </SelectContent>
         </Select>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={driftOnly} onChange={event => setDriftOnly(event.target.checked)} />
-          {t(listPrefix + '.driftOnly')}
-        </label>
         {filtered && <Button variant="outline" onClick={clearFilters}>{t(listPrefix + '.clearFilters')}</Button>}
       </div>
       {plugins.isPending ? <p role="status">{t('common.loading')}</p> : plugins.isLoadingError ? (
@@ -113,15 +105,13 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
               <tr>
                 <th scope="col" className="p-2">{t('plugin.pages.list')}</th>
                 <th scope="col" className="p-2">{t('plugin.submit.confirm.visibility')}</th>
-                <th scope="col" className="p-2">{indexLabel}</th>
                 <th scope="col" className="p-2">{t('plugin.governance.manage')}</th>
               </tr>
             </thead>
             <tbody>
               {rows.map(row => {
-                const { slug, management } = row
-                if (!slug || !management?.status) return null
-                const { status: rowStatus, indexStatus, canManageVisibility } = management
+                const { slug, status: rowStatus } = row
+                if (!slug || !rowStatus) return null
                 const lifecycle = pluginLifecycle(row)
                 const title = row.displayName || row.packageName || slug
                 return (
@@ -137,10 +127,7 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
                       {lifecycle === 'PUBLISHED' && row.statusKey ? t(row.statusKey) : t(listPrefix + '.status.' + lifecycle)}
                       {lifecycle === 'PUBLISHED' && row.noticeKey && <p className="text-muted-foreground">{t(row.noticeKey)}</p>}
                     </td>
-                    <td className="p-2">{t('plugin.visibility.indexStatus.' + indexStatus)}</td>
                     <td className="p-2">
-                      {canManageVisibility && isPluginVisibility(row.visibility) && <PluginVisibilityControl
-                        namespace={namespace} slug={slug} visibility={row.visibility} name={title} />}
                       <PluginGovernanceControl namespace={namespace} slug={slug} name={title}
                         status={rowStatus} hidden={row.hidden} canManage={canManage} canManageVersions={canManage} />
                     </td>

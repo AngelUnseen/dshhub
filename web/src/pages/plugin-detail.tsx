@@ -3,6 +3,8 @@ import { useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import { useAuth } from '@/features/auth/use-auth'
+import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
+import { PluginScanReport } from '@/features/plugin/plugin-scan-report'
 import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { PluginLabelPanel } from '@/features/plugin/plugin-label-panel'
 import { toPluginLabels, usePluginLabelDetail } from '@/features/plugin/plugin-label-queries'
@@ -96,6 +98,13 @@ export function PluginDetailPage() {
                 ))}
               </ul>
             </section>
+          )}
+          {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && !detail.data.hidden && detail.data.publishedVersion && (
+            <PluginVisibilityDialog key={user.userId + '/' + coordinate} namespace={namespace} slug={slug}
+              visibility={detail.data.visibility ?? 'PRIVATE'} disabled={detail.data.hasPendingWork} />
+          )}
+          {user && detail.data.canManageLifecycle && detail.data.latestVersion && (
+            <PluginScanReport namespace={namespace} slug={slug} version={detail.data.latestVersion} />
           )}
           {user && detail.data.canManageLabels && (
             <PluginLabelPanel key={`${user.userId}/${namespace}/${slug}`} namespace={namespace} slug={slug}

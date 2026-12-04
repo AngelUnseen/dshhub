@@ -72,6 +72,19 @@ class ReviewPortalAppServiceTest {
     }
 
     @Test
+    void pluginScopeWithdrawalNeverTouchesPublishedContent() {
+        ReviewTask task = ReviewTask.forPluginVersion(3L, 2L, 7L, "visibility:test", "author");
+        org.springframework.test.util.ReflectionTestUtils.setField(task, "pluginRequestedVisibility", com.scb.dshhub.domain.plugin.PluginVisibility.PUBLIC);
+        var visibility = org.mockito.Mockito.mock(com.scb.dshhub.service.plugin.PluginVisibilityAppService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "pluginVisibility", visibility);
+        when(reviewTaskRepository.findById(93L)).thenReturn(Optional.of(task));
+        when(rbacService.getUserRoleCodes("author")).thenReturn(Set.of());
+        service.withdrawReview(93L, "author", Map.of(7L, NamespaceRole.MEMBER), null);
+        verify(visibility).withdrawTask(eq(task), any(), eq(null));
+        org.mockito.Mockito.verifyNoInteractions(reviewService, suiteLifecycleService);
+    }
+
+    @Test
     void approveReviewDispatchesSuiteSubjectsToSuiteLifecycle() {
         ReviewTask task = suiteTask(91L);
         ReviewTaskResponse response = response(91L);

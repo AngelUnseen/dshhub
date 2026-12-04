@@ -76,7 +76,7 @@ class S17InstallPromptUniquenessTest {
         service = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
                 Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class),
-                mock(PluginOwnerDisplayNames.class));
+                mock(PluginOwnerDisplayNames.class), org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 
     @Test
@@ -158,7 +158,7 @@ class S17InstallPromptUniquenessTest {
         Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 10L);
         plugin.setDisplayName("Hello plugin");
-        plugin.pointToLatestVersion(20L, null);
+        plugin.pointToLatestVersion(20L);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(plugin));
         when(versions.findByPluginId(10L)).thenReturn(List.of(history));
     }

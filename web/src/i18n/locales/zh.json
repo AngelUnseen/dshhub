@@ -4323,7 +4323,11 @@
         "confirm": "将可见范围缩窄为「{{scope}}」后立即生效。如需放宽，请重新提交。",
         "title": "修改可见范围",
         "widenDisabled": "放宽可见范围需重新提交",
-        "error": "修改失败"
+        "error": "修改失败",
+        "description": "仅调整插件访问范围，保留插件标识、内容版本和统计。",
+        "withdraw": "撤回申请",
+        "previous": "原可见范围",
+        "requested": "申请可见范围"
       },
       "namespaceList": {
         "driftOnly": "仅显示漂移命中",

@@ -4325,7 +4325,11 @@
         "confirm": "Narrowing visibility to {{scope}} takes effect immediately. Submit again to widen visibility.",
         "title": "Change visibility",
         "widenDisabled": "Submit again to widen visibility",
-        "error": "Could not change visibility"
+        "error": "Could not change visibility",
+        "description": "Change access to this plugin while keeping its identity, versions and statistics.",
+        "withdraw": "Withdraw request",
+        "previous": "Previous visibility",
+        "requested": "Requested visibility"
       },
       "namespaceList": {
         "driftOnly": "Only show detected drift",

@@ -102,7 +102,7 @@ class PluginMigrationContractTest {
 
         List<String> orderedColumns = List.of("id ", "namespace_id", "slug", "package_name", "display_name",
                 "summary", "owner_id", "visibility", "status", "latest_version_id", "icon_key", "hidden ",
-                "hidden_at", "hidden_by", "latest_scan_verdict", "prompt_copy_count", "created_at",
+                "hidden_at", "hidden_by", "prompt_copy_count", "created_at",
                 "created_by", "updated_at", "updated_by", "search_vector");
         int previous = -1;
         for (String column : orderedColumns) {

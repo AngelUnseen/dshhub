@@ -67,7 +67,7 @@ class S23IndexVisibilityFilterTest {
         when(typedQuery.setMaxResults(anyInt())).thenReturn(typedQuery);
         repository = new PluginIndexQueryRepository(entityManager, namespaces, versions,
                 mock(PluginLabelRepository.class), mock(LabelDefinitionRepository.class),
-                mock(LabelTranslationRepository.class), mock(PluginScanReportRepository.class),
+                mock(LabelTranslationRepository.class), successfulReports(),
                 new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class));
     }
 
@@ -155,7 +155,7 @@ class S23IndexVisibilityFilterTest {
         Plugin plugin = new Plugin(namespaceId, slug, "dsh-plugin-" + slug, "author-1", visibility);
         ReflectionTestUtils.setField(plugin, "id", id);
         plugin.setDisplayName("Title " + slug);
-        plugin.pointToLatestVersion(id + 100, null);
+        plugin.pointToLatestVersion(id + 90);
         return plugin;
     }
 
@@ -165,5 +165,19 @@ class S23IndexVisibilityFilterTest {
         ReflectionTestUtils.setField(row, "id", id);
         row.markPublished(publishTimestamp);
         return row;
+    }
+    private static PluginScanReportRepository successfulReports() {
+        var reports = mock(PluginScanReportRepository.class);
+        when(reports.findLatestSucceededByVersionIdIn(org.mockito.ArgumentMatchers.anyList())).thenAnswer(call -> {
+            java.util.List<Long> ids = call.getArgument(0);
+            return ids.stream().map(id -> {
+                var report = new com.scb.dshhub.domain.plugin.scan.PluginScanReport(1L, 1,
+                        com.scb.dshhub.domain.plugin.scan.ScanReportStatus.SUCCESS,
+                        com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR, "test", 2);
+                report.setPluginVersionId(id);
+                return report;
+            }).toList();
+        });
+        return reports;
     }
 }

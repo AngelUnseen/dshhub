@@ -150,7 +150,7 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     renderPage()
     await screen.findByText('demo')
     expect(screen.getByText('plugin.visibility.notice.namespaceOnly')).toBeTruthy()
-    expect(screen.getByRole('combobox', { name: 'plugin.visibility.change.title · demo' })).toBeTruthy()
+    expect(screen.queryByRole('combobox', { name: 'plugin.visibility.change.title · demo' })).toBeNull()
     expect(screen.queryByText('plugin.review.awaitingPublish')).toBeNull()
     expect(screen.queryByRole('button', { name: 'plugin.review.publishRetry' })).toBeNull()
   })

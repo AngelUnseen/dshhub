@@ -52,7 +52,6 @@ classDiagram
         +String authorDisplay
         +PluginStatus status
         +Long latestVersionId
-        +PluginScanVerdict latestScanVerdict
         +Instant blockedAt
         +String blockedBy
         +String blockReason

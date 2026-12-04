@@ -54,6 +54,11 @@
           "reason": "只放行这一条声明本身：治理侧专用前缀常量的字面量必然含 plugin.scan.，不放行这条声明，规则自己就没法被引用。"
         },
         "reason": "行级豁免（不是文件级）：契约文件只允许出现上面 match 精确匹配的那一条声明；该文件其余任何 plugin.scan. / 四类披露组件名 / viewCount 出现照红。整文件豁免是洗白通道——QA 实测往里塞 export const QA_LEAKED_VERDICT_KEY = 'plugin.scan.verdict.clear' 双防线全绿。"
+      },
+      {
+        "path": "web/src/features/plugin/plugin-scan-report.tsx",
+        "reason": "2026-12-04 用户批准的详情管理区域：仅当前所有者/空间管理员/超级管理员挂载，版本报告接口独立授权；公开scanStatus接口与普通用户详情不披露结论。",
+        "expectedFrom": "web/src/pages/plugin-detail.tsx"
       }
     ]
   },

@@ -65,7 +65,7 @@ class PluginReviewDecisionServiceTest {
     private final ObjectMapper mapper = new ObjectMapper();
     private final PluginReviewDecisionService service =
             new PluginReviewDecisionService(plugins, versions, reports, submissions, index, audit, requestIds, mapper,
-                    namespaces, new ReviewPermissionChecker());
+                    namespaces, new ReviewPermissionChecker(), mock(PluginVisibilityAppService.class));
 
     @BeforeEach
     void loadTeamNamespace() {

@@ -57,7 +57,7 @@ class PluginDetailControllerTest {
         var detail = new PluginDetailResponse(
                 "team", "demo", "demo", null, null, null, "author", null,
                 "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
-                null, null, null, List.of(), List.of(), false, null);
+                null, null, null, List.of(), List.of(), false, null, false, com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE, false, null, false);
         when(query.detail(eq("team"), eq("demo"), any())).thenReturn(PluginQueryService.Lookup.found(detail));
         String path = "/api/v1/plugins/team/demo";
         byte[] body = mvc.perform(get(path))

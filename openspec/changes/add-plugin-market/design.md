@@ -1,5 +1,7 @@
 # Design — DSH 插件市场 v1.0
 
+2026-12-04 增量：本次可见性与扫描数据收敛以 [§17](design/17-plugin-visibility-alignment.md) 为准，覆盖旧的仅缩窄及主表扫描冗余设计。
+
 > 正文已按 **总体设计 + 后端 + 前端** 拆分，入口 [`design/README.md`](design/README.md)；本文件是 openspec 的 design artifact 指针，不再承载正文。
 
 ## 三块结构

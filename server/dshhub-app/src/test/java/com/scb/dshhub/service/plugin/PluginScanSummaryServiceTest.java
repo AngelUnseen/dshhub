@@ -50,6 +50,25 @@ import org.springframework.test.util.ReflectionTestUtils;
  */
 class PluginScanSummaryServiceTest {
 
+    @Test
+    void versionReportUsesCurrentOwnerAndRequestedVersion() {
+        givenVisiblePublicPlugin();
+        Plugin plugin = plugin(true, PluginVisibility.PUBLIC);
+        when(plugin.getOwnerId()).thenReturn("new-owner");
+        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(plugin));
+        PluginVersion published = version(PluginVersionStatus.PUBLISHED);
+        when(versions.findByPluginIdAndVersion(1L, "1.1.0"))
+                .thenReturn(Optional.of(published));
+        when(scanReports.findLatestSucceededByVersionId(VERSION_ID)).thenReturn(Optional.of(succeededReport(9L)));
+        assertThat(service.managementReport("team-a", "hello", "1.1.0",
+                PluginVisibilityActor.of("new-owner", Set.of(), false)).value().reportId()).isEqualTo(9L);
+        assertThat(service.managementReport("team-a", "hello", "1.1.0",
+                PluginVisibilityActor.of(SUBMITTER, Set.of(), false)).denial())
+                .isEqualTo(PluginQueryService.Denial.FORBIDDEN);
+        assertThat(service.managementReport("team-a", "hello", "1.1.0",
+                PluginVisibilityActor.anonymous()).denial()).isEqualTo(PluginQueryService.Denial.FORBIDDEN);
+    }
+
     private static final Instant NOW = Instant.parse("2026-12-02T09:00:00Z");
     private static final Long NAMESPACE_ID = 42L;
     private static final String SUBMITTER = "user-submitter";

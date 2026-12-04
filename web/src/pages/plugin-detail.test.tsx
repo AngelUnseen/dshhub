@@ -9,6 +9,9 @@ const copy = vi.fn().mockResolvedValue(undefined)
 const refetch = vi.fn()
 const toastError = vi.hoisted(() => vi.fn())
 let dataUpdatedAt: number
+let manager = false
+let hidden = false
+let active = true
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
@@ -21,9 +24,11 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 vi.mock('@/shared/lib/toast', () => ({ toast: { error: toastError } }))
-vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: null }) }))
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: manager ? { userId: 'owner' } : null }) }))
 vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () => null }))
 vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
+vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({ PluginVisibilityDialog: () => <button>Change visibility</button> }))
+vi.mock('@/features/plugin/plugin-scan-report', () => ({ PluginScanReport: () => <p>Managed scan evidence</p> }))
 vi.mock('@/features/plugin/plugin-label-queries', () => ({
   toPluginLabels: () => [],
   usePluginLabelDetail: () => ({
@@ -35,15 +40,36 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
       installPrompt: prompt,
       promptCopyCount: 4,
       versions: [{ version: '2.0.0', latest: true }, { version: '1.0.0', yanked: true }],
+      canManageLifecycle: manager,
+      status: active ? 'ACTIVE' : 'ARCHIVED',
+      hidden,
+      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
     },
   }),
 }))
 
 afterEach(() => {
+  manager = false
+  hidden = false
+  active = true
   refetch.mockReset()
   cleanup()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
+})
+
+it('shows visibility editing only for eligible managed details', () => {
+  manager = true
+  const view = render(<PluginDetailPage />)
+  expect(screen.getByRole('button', { name: 'Change visibility' })).toBeTruthy()
+  expect(screen.getByText('Managed scan evidence')).toBeTruthy()
+  hidden = true
+  view.rerender(<PluginDetailPage />)
+  expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
+  hidden = false
+  active = false
+  view.rerender(<PluginDetailPage />)
+  expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
 })
 
 it('S19 renders one copy action for the latest version and read-only history', async () => {
@@ -52,6 +78,7 @@ it('S19 renders one copy action for the latest version and read-only history', a
   const { container } = render(<PluginDetailPage />)
   expect(container.querySelector('select,[role=listbox],input[type=radio],input[name=version]')).toBeNull()
   expect(screen.getAllByRole('button')).toHaveLength(1)
+  expect(screen.queryByText('Managed scan evidence')).toBeNull()
   expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
   expect(screen.getByText('1.0.0')).toBeTruthy()
   expect(screen.getByText('plugin.pages.yanked')).toBeTruthy()

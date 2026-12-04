@@ -55,7 +55,7 @@ class S27IndexLabelTest {
         LabelDefinitionRepository definitions = mock(LabelDefinitionRepository.class);
         LabelTranslationRepository translations = mock(LabelTranslationRepository.class);
         var repository = new PluginIndexQueryRepository(entityManager, namespaces, versions,
-                links, definitions, translations, mock(PluginScanReportRepository.class), new PluginNamespaceContexts(),
+                links, definitions, translations, successfulReports(), new PluginNamespaceContexts(),
                 mock(PluginOwnerDisplayNames.class));
 
         when(entityManager.createQuery(eq(PluginIndexQueryRepository.INDEXABLE_PLUGIN_JPQL), eq(Plugin.class)))
@@ -119,7 +119,7 @@ class S27IndexLabelTest {
         Plugin plugin = new Plugin(namespaceId, slug, "dsh-plugin-" + slug, "author-1", visibility);
         ReflectionTestUtils.setField(plugin, "id", id);
         plugin.setDisplayName("Title " + slug);
-        plugin.pointToLatestVersion(id + 100, null);
+        plugin.pointToLatestVersion(id + 90);
         return plugin;
     }
 
@@ -129,5 +129,19 @@ class S27IndexLabelTest {
         ReflectionTestUtils.setField(row, "id", id);
         row.markPublished(publishTimestamp);
         return row;
+    }
+    private static PluginScanReportRepository successfulReports() {
+        var reports = mock(PluginScanReportRepository.class);
+        when(reports.findLatestSucceededByVersionIdIn(org.mockito.ArgumentMatchers.anyList())).thenAnswer(call -> {
+            java.util.List<Long> ids = call.getArgument(0);
+            return ids.stream().map(id -> {
+                var report = new com.scb.dshhub.domain.plugin.scan.PluginScanReport(1L, 1,
+                        com.scb.dshhub.domain.plugin.scan.ScanReportStatus.SUCCESS,
+                        com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR, "test", 2);
+                report.setPluginVersionId(id);
+                return report;
+            }).toList();
+        });
+        return reports;
     }
 }

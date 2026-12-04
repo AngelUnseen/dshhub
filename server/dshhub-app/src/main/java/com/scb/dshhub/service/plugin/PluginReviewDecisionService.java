@@ -34,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PluginReviewDecisionService {
 
+    private final PluginVisibilityAppService visibility;
     private final PluginRepository plugins;
     private final PluginVersionRepository versions;
     private final PluginScanReportRepository reports;
@@ -48,7 +49,8 @@ public class PluginReviewDecisionService {
     public PluginReviewDecisionService(PluginRepository plugins, PluginVersionRepository versions,
             PluginScanReportRepository reports, PluginSubmitRepository submissions,
             PluginIndexService index, AuditLogService audit, RequestIdAccessor requestIds, ObjectMapper mapper,
-            NamespaceRepository namespaces, ReviewPermissionChecker reviewPermissionChecker) {
+            NamespaceRepository namespaces, ReviewPermissionChecker reviewPermissionChecker, PluginVisibilityAppService visibility) {
+        this.visibility = visibility;
         this.plugins = plugins;
         this.versions = versions;
         this.reports = reports;
@@ -77,6 +79,14 @@ public class PluginReviewDecisionService {
         }
         if (!approve && (comment == null || comment.isBlank())) {
             throw new DomainBadRequestException("review.batch.reasonRequired");
+        }
+        if (task.getPluginRequestedVisibility() != null) {
+            if (approve) visibility.approve(task, userId, context);
+            task.setStatus(approve ? ReviewTaskStatus.APPROVED : ReviewTaskStatus.REJECTED);
+            task.setReviewedAt(Instant.now()); task.setReviewedBy(userId); task.setReviewComment(comment);
+            task.recordDecision(ReviewDecisionMethod.HUMAN, null);
+            record(task, userId, approve ? "PLUGIN_VISIBILITY_APPROVED" : "PLUGIN_VISIBILITY_REJECTED", comment, context);
+            return task;
         }
         PluginVersion version = version(task);
         Plugin plugin = plugins.findLockedById(task.getSubjectId())
@@ -108,7 +118,7 @@ public class PluginReviewDecisionService {
         } else if (submission.getSource() == PluginSubmitSource.NPM
                 || submission.getSource() == PluginSubmitSource.GIT) {
             version.markPublished(now.toEpochMilli());
-            plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
+            plugin.pointToLatestVersion(version.getId());
             plugins.save(plugin);
             submission.toPublished(plugin.getId(), version.getId());
             index.markDirty();

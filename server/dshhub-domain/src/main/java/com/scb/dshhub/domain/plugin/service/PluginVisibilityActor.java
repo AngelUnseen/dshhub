@@ -53,7 +53,7 @@ public record PluginVisibilityActor(String id,
 
     /** 作者始终能看见自己的插件，即使它位于私有空间。 */
     public boolean isAuthorOf(Plugin plugin) {
-        return id != null && id.equals(plugin.getCreatedBy());
+        return id != null && id.equals(plugin.getOwnerId());
     }
 
     /** 调用方是否为该空间的普通成员（NAMESPACE_ONLY 的放行依据）。 */

@@ -94,7 +94,7 @@ public class PluginGovernanceService {
             PluginVersion latest = listed.getFirst();
             PluginScanReport report = requireAllowedReport(plugin, latest);
             plugin.show();
-            plugin.pointToLatestVersion(latest.getId(), report.getVerdict());
+            plugin.pointToLatestVersion(latest.getId());
         }
         record(plugin, null, action == LifecycleAction.HIDE ? "PLUGIN_HIDDEN" : "PLUGIN_RESTORED",
                 AuditDetail.builder().put("reasonCode", reasonCode == null ? "MANUAL" : reasonCode), actor, request);
@@ -177,7 +177,7 @@ public class PluginGovernanceService {
             plugin.clearLatestVersion();
         } else {
             PluginVersion latest = remaining.getFirst();
-            plugin.pointToLatestVersion(latest.getId(), latest.getScanVerdict());
+            plugin.pointToLatestVersion(latest.getId());
         }
         record(plugin, version, yank ? "PLUGIN_VERSION_YANKED" : "PLUGIN_VERSION_UNYANKED",
                 AuditDetail.builder().put("reasonCode", reasonCode).put("noInstallableVersions", remaining.isEmpty()),
@@ -230,7 +230,7 @@ public class PluginGovernanceService {
         return versions.findPublishedByPluginIdIn(List.of(plugin.getId()));
     }
 
-    private PluginScanReport requireAllowedReport(Plugin plugin, PluginVersion version) {
+    PluginScanReport requireAllowedReport(Plugin plugin, PluginVersion version) {
         PluginScanReport report = reports.findLatestSucceededByVersionId(version.getId())
                 .orElseThrow(() -> new DomainConflictException("plugin.error.versionNotYankable"));
         if (report.getVerdict() == PluginScanVerdict.RED && (report.getFingerprint() == null

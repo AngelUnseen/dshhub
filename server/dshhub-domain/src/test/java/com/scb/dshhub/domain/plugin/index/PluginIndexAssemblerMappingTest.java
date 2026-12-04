@@ -46,7 +46,7 @@ class PluginIndexAssemblerMappingTest {
 
     private static Plugin listedPlugin(String packageName) {
         Plugin plugin = new Plugin(7L, "demo", packageName, "author-1", PluginVisibility.PUBLIC);
-        plugin.pointToLatestVersion(1L, null);
+        plugin.pointToLatestVersion(1L);
         return plugin;
     }
 

@@ -89,8 +89,7 @@ class NamespacePluginQueryRepositoryTest {
             var search = new PluginSearchAppService(
                     new PostgresPluginFullTextQueryService(session, namespaces, mock(PluginVersionRepository.class),
                             new PluginNamespaceContexts()), namespaceService, mock(RbacService.class), plugins, namespaces,
-                    mock(PluginVersionRepository.class), new NamespacePluginQueryRepository(session, index),
-                    mock(PluginQueryService.class), new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class));
+                    mock(PluginVersionRepository.class), mock(PluginQueryService.class), new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class));
             String sort = "newest";
             var rows = search.search(null, "team", sort, 0, 20, List.of("pick"), "member", memberRoles).items();
             assertThat(rows).extracting(PluginSummaryResponse::slug)
@@ -98,9 +97,6 @@ class NamespacePluginQueryRepositoryTest {
             assertThat(rows).allSatisfy(row -> {
                 assertThat(row.statusKey()).isEqualTo("plugin.visibility.status.namespaceOnly");
                 assertThat(row.noticeKey()).isEqualTo("plugin.visibility.notice.namespaceOnly");
-                assertThat(row.management().indexStatus()).isEqualTo(PluginSummaryResponse.IndexStatus.notPublic);
-                assertThat(row.management().driftHit()).isEqualTo(row.slug().equals("drift"));
-                assertThat(row.management().canManageVisibility()).isFalse();
             });
             var filtered = search.search("first", "team", sort, 0, 1, List.of("pick"), "member", memberRoles);
             assertThat(filtered.total()).isEqualTo(1);
@@ -112,7 +108,6 @@ class NamespacePluginQueryRepositoryTest {
                 var publicRows = search.search(null, "team", sort, 0, 20, null, actor.id(),
                         actor.id() == null ? Map.of() : Map.of(2L, NamespaceRole.MEMBER)).items();
                 assertThat(publicRows).extracting(PluginSummaryResponse::slug).containsExactly("public");
-                assertThat(publicRows).allSatisfy(row -> assertThat(row.management()).isNull());
             }
         }
     }
@@ -124,7 +119,7 @@ class NamespacePluginQueryRepositoryTest {
         var version = new PluginVersion(plugin.getId(), "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "owner");
         session.persist(version);
-        plugin.pointToLatestVersion(version.getId(), null);
+        plugin.pointToLatestVersion(version.getId());
         session.persist(new PluginLabel(plugin.getId(), label.getId(), "owner"));
         return version;
     }

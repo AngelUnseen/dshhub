@@ -243,7 +243,7 @@ class PluginIndexServiceTest {
     private static PluginIndexEntry sampleEntry() {
         Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 10L);
-        plugin.pointToLatestVersion(20L, null);
+        plugin.pointToLatestVersion(20L);
         return new PluginIndexEntry(plugin, "team-a", "Team A", "Alice", null, null, List.of());
     }
 }

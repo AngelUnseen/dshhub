@@ -44,4 +44,13 @@ public interface JpaPluginScanReportRepository
         }
         return findSucceededByVersionId(versionId).stream().findFirst();
     }
+
+    @Override
+    @Query("""
+            select r from PluginScanReport r where r.pluginVersionId in :versionIds and r.status = 'SUCCESS'
+            and not exists (select newer.id from PluginScanReport newer
+                where newer.pluginVersionId = r.pluginVersionId and newer.status = 'SUCCESS'
+                and (newer.createdAt > r.createdAt or (newer.createdAt = r.createdAt and newer.id > r.id)))
+            """)
+    List<PluginScanReport> findLatestSucceededByVersionIdIn(@Param("versionIds") List<Long> versionIds);
 }

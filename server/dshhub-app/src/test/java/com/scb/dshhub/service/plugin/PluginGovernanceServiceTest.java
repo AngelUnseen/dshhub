@@ -70,7 +70,7 @@ class PluginGovernanceServiceTest {
     void yankingTheLastVersionClearsThePointerWithoutTouchingContainerStatus() {
         PluginVersion previous = listed("1.0.0", 3L);
         PluginVersion latest = listed("2.0.0", 4L);
-        plugin.pointToLatestVersion(latest.getId(), null);
+        plugin.pointToLatestVersion(latest.getId());
         when(versions.findPublishedByPluginIdIn(List.of(2L))).thenAnswer(invocation ->
                 Stream.of(latest, previous).filter(PluginVersion::isIndexable).toList());
 
@@ -97,7 +97,7 @@ class PluginGovernanceServiceTest {
 
     @Test
     void archiveRequiresManagePermissionAndIsIdempotent() {
-        plugin.pointToLatestVersion(3L, null);
+        plugin.pointToLatestVersion(3L);
 
         assertThatThrownBy(() -> service.archive("team", "demo", "retired package", author, request))
                 .isInstanceOf(PluginApiException.class);
@@ -136,7 +136,7 @@ class PluginGovernanceServiceTest {
 
     @Test
     void setHiddenIsOrthogonalToStatusAndRequiresManagePermission() {
-        plugin.pointToLatestVersion(3L, null);
+        plugin.pointToLatestVersion(3L);
         PluginStatus before = plugin.getStatus();
 
         assertThatThrownBy(() -> service.setHidden("team", "demo", true, author, request))

@@ -15,6 +15,10 @@ export function PluginReviewFields({ details }: { details: PluginVersionReview }
   const { t, i18n } = useTranslation()
 
   const rows = [
+    ...(details.requestedVisibility ? [
+      [t('plugin.visibility.change.previous'), t(`skillVisibility.${details.previousVisibility}`)],
+      [t('plugin.visibility.change.requested'), t(`skillVisibility.${details.requestedVisibility}`)],
+    ] : []),
     [t('plugin.review.packageName'), details.packageName],
     [t('review.version'), details.version],
     [t('plugin.review.sha512'), details.tarballSha512],

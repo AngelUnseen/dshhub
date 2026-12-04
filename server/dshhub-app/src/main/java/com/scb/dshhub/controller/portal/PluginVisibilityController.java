@@ -35,19 +35,19 @@ public class PluginVisibilityController {
     }
 
     /**
-     * 收窄插件可见范围。
+     * 调整插件可见范围：收窄直接生效，扩大创建审核申请。
      */
     @PatchMapping("/{namespace}/{slug}/visibility")
-    @Operation(operationId = "narrowPluginVisibility")
-    public ApiResponse<VisibilityResponse> narrow(@PathVariable String namespace, @PathVariable String slug,
+    @Operation(operationId = "changePluginVisibility")
+    public ApiResponse<PluginVisibilityAppService.VisibilityResponse> change(@PathVariable String namespace, @PathVariable String slug,
                        @Valid @RequestBody VisibilityRequest body,
                        @AuthenticationPrincipal PlatformPrincipal principal,
                        @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
                        HttpServletRequest request) {
         PluginVisibility requested = parse(body.visibility());
-        visibility.narrow(namespace, slug, requested, body.reasonCode(),
+        var result = visibility.change(namespace, slug, requested, body.reasonCode(),
                 PluginActorProjections.actor(principal, roles), AuditRequestContext.from(request));
-        return responses.ok("response.success", new VisibilityResponse(requested));
+        return responses.ok("response.success", result);
     }
 
     /**
@@ -63,7 +63,18 @@ public class PluginVisibilityController {
         throw new PluginApiException("PLUGIN_VALIDATION_VISIBILITY_INVALID", "plugin.error.visibilityInvalid");
     }
 
-    public record VisibilityResponse(PluginVisibility visibility) {}
+    @GetMapping("/{namespace}/{slug}/visibility")
+    public ApiResponse<PluginVisibilityAppService.VisibilityResponse> state(@PathVariable String namespace, @PathVariable String slug,
+            @AuthenticationPrincipal PlatformPrincipal principal,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
+        return responses.ok("response.success", visibility.state(namespace, slug, PluginActorProjections.actor(principal, roles)));
+    }
+    @PostMapping("/{namespace}/{slug}/visibility/withdraw")
+    public ApiResponse<PluginVisibilityAppService.VisibilityResponse> withdraw(@PathVariable String namespace, @PathVariable String slug,
+            @AuthenticationPrincipal PlatformPrincipal principal,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles, HttpServletRequest request) {
+        return responses.ok("response.success", visibility.withdraw(namespace, slug, PluginActorProjections.actor(principal, roles), AuditRequestContext.from(request)));
+    }
 
     public record VisibilityRequest(
             @Schema(implementation = PluginVisibility.class, requiredMode = Schema.RequiredMode.REQUIRED) String visibility,

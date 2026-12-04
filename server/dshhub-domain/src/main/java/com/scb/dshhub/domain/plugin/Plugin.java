@@ -1,6 +1,5 @@
 package com.scb.dshhub.domain.plugin;
 
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import jakarta.persistence.Column;
@@ -89,9 +88,6 @@ public class Plugin {
     @Column(name = "hidden_by", length = 255)
     private String hiddenBy;
 
-    // 裁决值按小写文本存储，避免 Hibernate 写入大写值后被 ck_plugin_scan_verdict 拒绝。
-    @Column(name = "latest_scan_verdict", length = 16)
-    private String latestScanVerdict;
 
     @Column(name = "prompt_copy_count", nullable = false)
     private long promptCopyCount;
@@ -144,6 +140,13 @@ public class Plugin {
         this.updatedAt = Objects.requireNonNull(now);
     }
 
+    /** Records the trusted actor of a scope change without changing version identity. */
+    public void changeVisibility(PluginVisibility target, String actor, Instant now) {
+        this.visibility = Objects.requireNonNull(target);
+        this.updatedBy = Objects.requireNonNull(actor);
+        touch(now);
+    }
+
     public Long getId() {
         return id;
     }
@@ -184,9 +187,6 @@ public class Plugin {
         return latestVersionId;
     }
 
-    public PluginScanVerdict getLatestScanVerdict() {
-        return latestScanVerdict == null ? null : PluginScanVerdict.fromDbValue(latestScanVerdict);
-    }
 
     public long getPromptCopyCount() {
         return promptCopyCount;
@@ -318,14 +318,12 @@ public class Plugin {
         this.labelIds.remove(Objects.requireNonNull(labelId, "labelId must not be null"));
     }
 
-    public void pointToLatestVersion(Long versionId, PluginScanVerdict verdict) {
+    public void pointToLatestVersion(Long versionId) {
         this.latestVersionId = Objects.requireNonNull(versionId, "versionId must not be null");
-        this.latestScanVerdict = verdict == null ? null : verdict.dbValue();
     }
 
     public void clearLatestVersion() {
         this.latestVersionId = null;
-        this.latestScanVerdict = null;
     }
 
     private void requireStatus(PluginStatus... allowed) {

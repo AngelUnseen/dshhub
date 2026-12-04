@@ -39,6 +39,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ReviewPortalAppService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.scb.dshhub.service.plugin.PluginVisibilityAppService pluginVisibility;
 
     private final ReviewQueueQueryRepository reviewQueueQueryRepository;
     private final ReviewPermissionChecker reviewPermissionChecker;
@@ -161,7 +163,13 @@ public class ReviewPortalAppService {
             return;
         }
         if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            throw new DomainBadRequestException("review.unsupported_subject");
+            if (task.getPluginRequestedVisibility() == null) throw new DomainBadRequestException("review.unsupported_subject");
+            Map<Long, NamespaceRole> roles = normalizeRoles(userNsRoles);
+            var admins = roles.entrySet().stream().filter(entry -> entry.getValue() == NamespaceRole.ADMIN || entry.getValue() == NamespaceRole.OWNER)
+                    .map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet());
+            pluginVisibility.withdrawTask(task, new com.scb.dshhub.domain.plugin.service.PluginVisibilityActor(
+                    userId, roles.keySet(), admins, platformRoles(userId).contains("SUPER_ADMIN")), auditContext);
+            return;
         }
         if (task.getSubjectType() == ReviewSubjectType.SKILL_METADATA) {
             reviewService.withdrawMetadata(task, userId, platformRoles(userId));

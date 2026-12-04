@@ -42,7 +42,7 @@ stateDiagram-v2
 | 事件 | 前置条件 | 副作用 | 审计 |
 |---|---|---|---|
 | 创建（版本落库时） | 无同名 `package_name`（含已归档行） | `status=ACTIVE`、`hidden=FALSE`、`latest_version_id=NULL` | `PLUGIN_CREATED` |
-| 上架（写指针） | 存在可上架版本（审核通过 / 免审直上 / 代发成功 / 恢复版本） | `latest_version_id = 该版本`、`latest_scan_verdict` 随版本更新；`markDirty` | `PLUGIN_LISTED`（版本侧另有 `PLUGIN_VERSION_LISTED`） |
+| 上架（写指针） | 存在可上架版本（审核通过 / 免审直上 / 代发成功 / 恢复版本） | `latest_version_id = 该版本`，扫描结论按该版本最新成功报告查询；`markDirty` | `PLUGIN_LISTED`（版本侧另有 `PLUGIN_VERSION_LISTED`） |
 | 下架 / 隐藏 | 空间 ADMIN / 平台管理员；必填 reasonCode | `hidden=TRUE` + `hidden_at/hidden_by`；`markDirty`，索引下一轮剔除；`latest_version_id` **不动** | `PLUGIN_HIDDEN`（含 reasonCode） |
 | 恢复上架 | 同上，且**至少一个 `PUBLISHED` 版本**（撤空后不允许恢复）、最新裁决非 red | `hidden=FALSE`、`hidden_at/hidden_by` 清空；按剩余最高 `PUBLISHED` 版本回填 `latest_version_id`；`markDirty` | `PLUGIN_RESTORED` |
 | 治理隐藏 / 解除 | 平台 SUPER_ADMIN 或空间 ADMIN | 与「下架 / 恢复上架」共用同一个 `hidden` 布尔，只是入口与审计名不同 | `PLUGIN_SET_HIDDEN` / `PLUGIN_SET_VISIBLE` |

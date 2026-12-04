@@ -1,5 +1,9 @@
 # Proposal
 
+## 2026-12-04 已批准增量
+
+Plugin 可见性操作改为与 Skill 相同的业务规则：缩小立即生效、扩大审核，并按当前 ownerId 授权。本次按用户批准方案将 Plugin 操作集中在详情页。删除摘要 Management、列表索引诊断/漂移筛选及 plugin.latest_scan_verdict；扫描结论从版本报告派生，保留公开扫描接口的披露边界和后台治理能力。插件仍在开发，用户要求直接修改 V10001 建表 SQL，不新增删列迁移。正式增量见 `specs/plugin-namespace-management/spec.md`，设计见 `design/17-plugin-visibility-alignment.md`。该增量覆盖下文旧的仅缩窄与主表冗余设计，其余历史范围不变。
+
 ## Why
 
 本站目前只托管一类资产：DSHHub 技能（`SKILL.md` 包）。DSH 自身还有另一套扩展机制——**DSH 插件**（npm 包 + `dsh.bundle` 声明 + `dsh plugin add` 安装），二者形态、安装入口、可获得能力完全不同。DSH 官方已定义**插件市场索引协议**（`format: 1` 的 JSON 索引），用户可在「插件 → 实验性插件 → 自定义插件索引」中添加索引源 URL 后浏览安装。本站要做的正是**成为这样一个索引源**，并承接组织内部的插件提交、扫描闸门与命名空间治理。

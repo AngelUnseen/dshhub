@@ -71,6 +71,8 @@ import org.springframework.transaction.annotation.Transactional;
  * </ol>
  */
 public class PluginSubmitService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityRequests;
 
     private static final Logger log = LoggerFactory.getLogger(PluginSubmitService.class);
 
@@ -393,11 +395,13 @@ public class PluginSubmitService {
      * @return 同空间已存在时返回其 id（新版本），未占用返回 {@code null}
      */
     private Long checkPackageNameAvailability(String packageName, Long namespaceId) {
-        Optional<Plugin> existing = plugins.findActiveByPackageName(packageName);
+        Optional<Plugin> existing = plugins.findLockedActiveByPackageName(packageName);
         if (existing.isEmpty()) {
             return null;
         }
         Plugin plugin = existing.get();
+        if (visibilityRequests != null && visibilityRequests.pending(plugin.getId()).isPresent())
+            throw new com.scb.dshhub.domain.shared.exception.DomainConflictException("error.skill.visibility.pending");
         if (plugin.getStatus() == PluginStatus.ARCHIVED) {
             throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED",
                     "plugin.error.packageNameArchived",

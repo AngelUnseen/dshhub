@@ -49,6 +49,15 @@ public class ReviewTask {
     @Column(name = "visibility_version_id")
     private Long visibilityVersionId;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "plugin_previous_visibility", length = 16)
+    private com.scb.dshhub.domain.plugin.PluginVisibility pluginPreviousVisibility;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "plugin_requested_visibility", length = 16)
+    private com.scb.dshhub.domain.plugin.PluginVisibility pluginRequestedVisibility;
+    @Column(name = "plugin_visibility_scan_report_id")
+    private Long pluginVisibilityScanReportId;
+
     @Column(name = "avatar_candidate_id")
     private Long avatarCandidateId;
 
@@ -162,6 +171,20 @@ public class ReviewTask {
         task.submittedBy = submittedBy;
         return task;
     }
+
+    public static ReviewTask forPluginVisibility(com.scb.dshhub.domain.plugin.Plugin plugin,
+            com.scb.dshhub.domain.plugin.PluginVersion version,
+            com.scb.dshhub.domain.plugin.PluginVisibility target, Long reportId, String actor) {
+        ReviewTask task = forPluginVersion(version.getId(), plugin.getId(), plugin.getNamespaceId(),
+                "visibility:" + UUID.randomUUID(), actor);
+        task.pluginPreviousVisibility = plugin.getVisibility();
+        task.pluginRequestedVisibility = target;
+        task.pluginVisibilityScanReportId = reportId;
+        return task;
+    }
+    public com.scb.dshhub.domain.plugin.PluginVisibility getPluginPreviousVisibility() { return pluginPreviousVisibility; }
+    public com.scb.dshhub.domain.plugin.PluginVisibility getPluginRequestedVisibility() { return pluginRequestedVisibility; }
+    public Long getPluginVisibilityScanReportId() { return pluginVisibilityScanReportId; }
 
     public static ReviewTask forSkillMetadata(Long skillId, Long namespaceId, String actor, Long candidateId) {
         ReviewTask task = new ReviewTask();

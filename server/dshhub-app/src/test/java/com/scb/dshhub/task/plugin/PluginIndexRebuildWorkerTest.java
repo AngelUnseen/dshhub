@@ -290,7 +290,7 @@ class PluginIndexRebuildWorkerTest {
         ReflectionTestUtils.setField(plugin, "id", 10L);
         plugin.setDisplayName("你好插件");
         plugin.setSummary("一句话简介");
-        plugin.pointToLatestVersion(21L, null);
+        plugin.pointToLatestVersion(21L);
         PluginVersion version = new PluginVersion(10L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(version, "id", 21L);

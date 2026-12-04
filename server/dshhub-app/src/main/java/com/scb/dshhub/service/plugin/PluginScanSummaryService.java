@@ -156,6 +156,23 @@ public class PluginScanSummaryService {
         return PluginQueryService.Lookup.found(toResponse(row));
     }
 
+    /** Reads a version's latest successful report for its current owner or namespace administrators. */
+    @Transactional(readOnly = true)
+    public PluginQueryService.Lookup<PluginScanReportResponse> managementReport(
+            String namespaceSlug, String slug, String version, PluginVisibilityActor actor) {
+        var namespace = namespaces.findBySlug(namespaceSlug);
+        if (namespace.isEmpty()) return PluginQueryService.Lookup.notFound();
+        var plugin = plugins.findByNamespaceIdAndSlug(namespace.get().getId(), slug).stream().findFirst();
+        if (plugin.isEmpty()) return PluginQueryService.Lookup.notFound();
+        if (!com.scb.dshhub.domain.plugin.service.PluginLabelService.canManage(plugin.get(), actor)) {
+            return PluginQueryService.Lookup.forbidden();
+        }
+        return versions.findByPluginIdAndVersion(plugin.get().getId(), version)
+                .flatMap(row -> scanReports.findLatestSucceededByVersionId(row.getId()))
+                .map(report -> PluginQueryService.Lookup.found(toResponse(report)))
+                .orElseGet(PluginQueryService.Lookup::notFound);
+    }
+
     /**
      * 该插件下用户可见的版本：{@code PUBLISHED}（可安装）与 {@code YANKED}（版本历史里仍在）。
      *

@@ -24,5 +24,8 @@ public interface PluginScanReportRepository {
      */
     Optional<PluginScanReport> findLatestSucceededByVersionId(Long versionId);
 
+    /** Latest successful report for each requested version, loaded in one batch. */
+    java.util.List<PluginScanReport> findLatestSucceededByVersionIdIn(java.util.List<Long> versionIds);
+
     PluginScanReport save(PluginScanReport report);
 }

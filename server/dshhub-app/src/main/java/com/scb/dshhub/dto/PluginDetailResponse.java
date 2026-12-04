@@ -61,5 +61,10 @@ public record PluginDetailResponse(String namespace,
                                    List<PluginVersionSummaryResponse> versions,
                                    List<SkillLabelDto> labels,
                                    boolean canManageLabels,
-                                   String manualInstallCommand) {
+                                   String manualInstallCommand,
+                                   boolean canManageLifecycle,
+                                   com.scb.dshhub.domain.plugin.PluginStatus status,
+                                   boolean hidden,
+                                   PluginSummaryResponse.PublishedVersion publishedVersion,
+                                   boolean hasPendingWork) {
 }

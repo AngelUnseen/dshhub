@@ -157,12 +157,16 @@ public class ReviewPluginDetailAppService {
         }
 
         PluginVersion version = version(task);
-        PluginScanReport report = report(version);
+        PluginScanReport report = task.getPluginRequestedVisibility() == null ? report(version)
+                : reports.findById(task.getPluginVisibilityScanReportId())
+                    .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewId));
         return new PluginVersionReview(plugin(task).getPackageName(), version.getVersion(),
                 version.getSha512(),
                 report.getFingerprint(), report.getToolVersion(), report.getCreatedAt(),
                 report.getVerdict().dbValue(), summary(report.getCapabilities()), summary(report.getRedLineCodes()),
-                report.getPluginSubmissionId(), report.getReport(), report.isReportTruncated());
+                report.getPluginSubmissionId(), report.getReport(), report.isReportTruncated(),
+                task.getPluginPreviousVisibility() == null ? null : task.getPluginPreviousVisibility().name(),
+                task.getPluginRequestedVisibility() == null ? null : task.getPluginRequestedVisibility().name());
     }
 
     private PluginVersion version(ReviewTask task) {

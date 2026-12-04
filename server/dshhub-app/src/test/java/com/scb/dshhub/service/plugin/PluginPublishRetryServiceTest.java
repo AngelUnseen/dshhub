@@ -178,7 +178,7 @@ class PluginPublishRetryServiceTest {
     @Test
     @DisplayName("父插件已上架：409（该版本的重试入口没有意义）")
     void listedParentIsNotRetryable() {
-        plugin.pointToLatestVersion(99L, null);
+        plugin.pointToLatestVersion(99L);
 
         var failure = assertThrows(PluginApiException.class,
                 () -> service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null));

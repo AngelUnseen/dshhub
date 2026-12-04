@@ -59,6 +59,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 否则一次 120s 的扫描会一直占着数据库连接。
  */
 public class PluginSubmitStateService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityRequests;
 
     private static final Logger log = LoggerFactory.getLogger(PluginSubmitStateService.class);
 
@@ -383,11 +385,13 @@ public class PluginSubmitStateService {
         Plugin plugin = plugins.findLockedById(version.getPluginId())
                 .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
         requireAvailablePackage(plugin, plugin.getNamespaceId());
+        if (visibilityRequests != null && visibilityRequests.pending(plugin.getId()).isPresent())
+            throw new com.scb.dshhub.domain.shared.exception.DomainConflictException("error.skill.visibility.pending");
         long publishTimestamp = Instant.now(clock).toEpochMilli();
         version.markPublished(publishTimestamp);
         versions.save(version);
 
-        plugin.pointToLatestVersion(version.getId(), version.getScanVerdict());
+        plugin.pointToLatestVersion(version.getId());
         if (staged != null && staged.hasIcon() && plugin.getIconKey() == null) {
             String iconKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                     staged.iconBytes(), staged.iconContentType());
@@ -519,7 +523,7 @@ public class PluginSubmitStateService {
         version.attachScanReport(reportId, judgement.verdict());
         versions.save(version);
         // 上架不改容器状态：只把 latest 指针指向这一版，「已上架」由指针派生。
-        plugin.pointToLatestVersion(version.getId(), judgement.verdict());
+        plugin.pointToLatestVersion(version.getId());
         if (staged != null && staged.hasIcon() && plugin.getIconKey() == null) {
             String iconKey = iconStore.put(PluginMarketContract.pluginKey(staged.packageName()),
                     staged.iconBytes(), staged.iconContentType());
@@ -535,6 +539,9 @@ public class PluginSubmitStateService {
     private Plugin ensurePlugin(PluginSubmit submission, StagedPackage staged) {
         return plugins.findLockedActiveByPackageName(staged.packageName()).map(plugin -> {
             requireAvailablePackage(plugin, submission.getNamespaceId());
+            if (visibilityRequests != null && visibilityRequests.pending(plugin.getId()).isPresent()) {
+                throw new com.scb.dshhub.domain.shared.exception.DomainConflictException("error.skill.visibility.pending");
+            }
             return plugin;
         }).orElseGet(() -> plugins.save(new Plugin(submission.getNamespaceId(),
                 PluginSlugRules.fromPackageName(staged.packageName()),

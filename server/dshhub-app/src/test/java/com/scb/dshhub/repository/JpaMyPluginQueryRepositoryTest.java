@@ -153,7 +153,7 @@ class JpaMyPluginQueryRepositoryTest {
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "displayName",
                 "summary", "iconUrl", "author", "latestVersion", "status", "publishedVersion", "promptCopyCount",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "hidden");
-        assertThat(keys).doesNotContain("viewCount", "verdict", "latestScanVerdict",
+        assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict",
                 "capabilities", "redLineCodes", "installPrompt", "repositoryUrl", "title", "description");
     }
 
@@ -276,7 +276,7 @@ class JpaMyPluginQueryRepositoryTest {
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "latestVersion",
                 "promptCopyCount", "displayName", "summary", "iconUrl", "author", "publishedVersion",
                 "awaitingPublishVersion", "publishError", "hidden");
-        assertThat(keys).doesNotContain("viewCount", "verdict", "latestScanVerdict", "capabilities",
+        assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict", "capabilities",
                 "redLineCodes", "title", "description", "repositoryUrl");
     }
 

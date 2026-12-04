@@ -19,7 +19,6 @@ CREATE TABLE plugin (
     hidden              BOOLEAN        NOT NULL DEFAULT FALSE,
     hidden_at           TIMESTAMPTZ,
     hidden_by           VARCHAR(255),
-    latest_scan_verdict VARCHAR(16),
     prompt_copy_count   BIGINT         NOT NULL DEFAULT 0,
     created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
     created_by          VARCHAR(255)   NOT NULL,
@@ -32,8 +31,6 @@ CREATE TABLE plugin (
     ) STORED,
     CONSTRAINT ck_plugin_status CHECK (status IN ('ACTIVE', 'ARCHIVED')),
     CONSTRAINT ck_plugin_visibility CHECK (visibility IN ('PUBLIC', 'NAMESPACE_ONLY', 'PRIVATE')),
-    CONSTRAINT ck_plugin_scan_verdict CHECK (latest_scan_verdict IS NULL
-        OR latest_scan_verdict IN ('clear', 'review', 'red')),
     CONSTRAINT ck_plugin_prompt_copy_count CHECK (prompt_copy_count >= 0)
 );
 
@@ -42,7 +39,6 @@ COMMENT ON COLUMN plugin.package_name IS 'npm 包名；全量唯一（归档行�
 COMMENT ON COLUMN plugin.display_name IS '插件展示名（单语，不再区分 zh/en）；为空时前端回落 package_name';
 COMMENT ON COLUMN plugin.summary IS '一句话简介（单语）；为空时卡片不占位';
 COMMENT ON COLUMN plugin.owner_id IS '独立归属人（可转移）；created_by 保留创建人。「我的插件」一律按本列过滤；页面展示的作者名由本列回查 user_account.display_name';
-COMMENT ON COLUMN plugin.latest_scan_verdict IS '冗余列：最新版本的扫描裁决，随 latest_version_id 一起维护；供治理侧列表筛选与索引收录状态判定（PRD §3.4「未收录：最新版本裁决为有红线」）。用户侧本期不展示任何裁决徽标（PRD v2.20 ②），此列不进任何公开投影';
 COMMENT ON COLUMN plugin.prompt_copy_count IS '「复制提示词次数」冗余计数；刻意不叫安装量（站内无法确认 DSH 内是否安装成功）。详情页、市场卡片与「我的插件」列表三处同源同字段同文案（PRD §10 v2.20 S06）：GET /api/v1/plugins 的 items[] 与 GET /api/v1/dashboard/plugins 的 items[] 投影都必须带该值，v1 唯一对外计数。浏览数（view）只落 plugin_stat_*、不进任何界面、不进列表投影';
 COMMENT ON COLUMN plugin.visibility IS '可见范围三档（`PRD §6.3` v2.16）：PUBLIC 公开 / NAMESPACE_ONLY 仅命名空间 / PRIVATE 私有。与"空间是否公开"是两个正交维度，共同决定可见性与状态文案（`PRD §8.4` 四行判定表）。**刻意不设 DEFAULT**：产品口径是"提交时必选、无留空"，库层默认值会让漏传静默落成 PUBLIC（等于"没选就公开"），默认值本身仍是待拍板项（§14.2 Q10）';
 COMMENT ON COLUMN plugin.status IS '容器治理状态：ACTIVE 在用 / ARCHIVED 归档；上架进度由 latest_version_id 派生，不落库。归档不再单独记时间与操作人——那两件事分别由 updated_at / updated_by 承载';
@@ -378,3 +374,10 @@ COMMENT ON COLUMN review_task.subject_type IS
 CREATE UNIQUE INDEX uq_review_task_plugin_version_pending
     ON review_task (subject_type, subject_version_id)
     WHERE subject_type = 'PLUGIN_VERSION' AND status = 'PENDING';
+
+-- Plugin scope requests use typed payload columns, never Skill visibility fields.
+ALTER TABLE review_task ADD COLUMN plugin_previous_visibility VARCHAR(16),
+    ADD COLUMN plugin_requested_visibility VARCHAR(16),
+    ADD COLUMN plugin_visibility_scan_report_id BIGINT REFERENCES plugin_scan_report(id);
+CREATE UNIQUE INDEX uq_plugin_visibility_pending ON review_task(subject_id)
+    WHERE subject_type = 'PLUGIN_VERSION' AND status = 'PENDING' AND plugin_requested_visibility IS NOT NULL;
