@@ -28,6 +28,8 @@ import com.scb.dshhub.dto.PluginPage;
 import com.scb.dshhub.search.SearchQuery;
 import com.scb.dshhub.search.SearchVisibilityScope;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
+import com.scb.dshhub.domain.user.UserAccountRepository;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
@@ -66,7 +68,8 @@ class JpaMyPluginQueryRepositoryTest {
         versions = mock(PluginVersionRepository.class);
         queryService = mock(PluginQueryService.class);
         repository = new JpaMyPluginQueryRepository(mock(EntityManager.class), namespaces, versions,
-                new PluginNamespaceContexts(), queryService);
+                new PluginNamespaceContexts(), queryService,
+                new PluginOwnerDisplayNames(mock(UserAccountRepository.class)));
         when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of());
     }
 
@@ -147,11 +150,11 @@ class JpaMyPluginQueryRepositoryTest {
         assertThat(card.noticeKey()).isNull();
 
         Set<String> keys = keysOf(card);
-        assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "title",
-                "description", "iconUrl", "author", "latestVersion", "status", "publishedVersion", "promptCopyCount",
+        assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "displayName",
+                "summary", "iconUrl", "author", "latestVersion", "status", "publishedVersion", "promptCopyCount",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "hidden");
         assertThat(keys).doesNotContain("viewCount", "verdict", "latestScanVerdict",
-                "capabilities", "redLineCodes", "summary", "installPrompt");
+                "capabilities", "redLineCodes", "installPrompt", "repositoryUrl", "title", "description");
     }
 
     @Test
@@ -163,7 +166,7 @@ class JpaMyPluginQueryRepositoryTest {
         Plugin bySummary = plugin(2L, PluginVisibility.PUBLIC, 20L);
         when(bySummary.getPackageName()).thenReturn("dsh-plugin-other");
         when(bySummary.getSlug()).thenReturn("beta");
-        when(bySummary.getSummaryZh()).thenReturn("能读懂 HELLO 世界");
+        when(bySummary.getSummary()).thenReturn("能读懂 HELLO 世界");
         Plugin bySlug = plugin(3L, PluginVisibility.PUBLIC, 30L);
         when(bySlug.getPackageName()).thenReturn("dsh-plugin-third");
         when(bySlug.getSlug()).thenReturn("hello-helper");
@@ -271,10 +274,10 @@ class JpaMyPluginQueryRepositoryTest {
         // 「已通过审核，等待发布」与脱敏原因（design §4.6 附表）；其余口径不变。
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "status",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "latestVersion",
-                "promptCopyCount", "title", "description", "iconUrl", "author", "publishedVersion",
+                "promptCopyCount", "displayName", "summary", "iconUrl", "author", "publishedVersion",
                 "awaitingPublishVersion", "publishError", "hidden");
         assertThat(keys).doesNotContain("viewCount", "verdict", "latestScanVerdict", "capabilities",
-                "redLineCodes", "summary");
+                "redLineCodes", "title", "description", "repositoryUrl");
     }
 
     @Test
@@ -319,8 +322,9 @@ class JpaMyPluginQueryRepositoryTest {
         when(plugin.getId()).thenReturn(id);
         when(plugin.getSlug()).thenReturn("plugin-" + id);
         when(plugin.getPackageName()).thenReturn("dsh-plugin-" + id);
-        when(plugin.getTitleZh()).thenReturn("插件 " + id);
-        when(plugin.getTitleEn()).thenReturn("Plugin " + id);
+        when(plugin.getDisplayName()).thenReturn("插件 " + id);
+        when(plugin.getSummary()).thenReturn("简介 " + id);
+        when(plugin.getOwnerId()).thenReturn("user-" + id);
         when(plugin.getStatus()).thenReturn(PluginStatus.ACTIVE);
         when(plugin.getVisibility()).thenReturn(visibility);
         when(plugin.getPromptCopyCount()).thenReturn(promptCopyCount);

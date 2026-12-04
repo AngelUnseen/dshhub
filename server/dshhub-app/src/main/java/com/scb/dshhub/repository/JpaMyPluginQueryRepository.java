@@ -5,13 +5,13 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
@@ -36,10 +36,8 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
               and (:namespaceId is null or p.namespaceId = :namespaceId)
               and (:keyword = '' or locate(:keyword, lower(coalesce(p.packageName, ''))) > 0
                 or locate(:keyword, lower(coalesce(p.slug, ''))) > 0
-                or locate(:keyword, lower(coalesce(p.titleZh, ''))) > 0
-                or locate(:keyword, lower(coalesce(p.titleEn, ''))) > 0
-                or locate(:keyword, lower(coalesce(p.summaryZh, ''))) > 0
-                or locate(:keyword, lower(coalesce(p.summaryEn, ''))) > 0)
+                or locate(:keyword, lower(coalesce(p.displayName, ''))) > 0
+                or locate(:keyword, lower(coalesce(p.summary, ''))) > 0)
             """;
 
     /**
@@ -67,10 +65,8 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
               AND (CAST(:namespaceId AS BIGINT) IS NULL OR p.namespace_id = :namespaceId)
               AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(p.package_name, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.slug, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.title_zh, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.title_en, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.summary_zh, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.summary_en, ''))) > 0)
+                   OR POSITION(:keyword IN LOWER(COALESCE(p.display_name, ''))) > 0
+                   OR POSITION(:keyword IN LOWER(COALESCE(p.summary, ''))) > 0)
               AND (published.id IS NULL
                    OR preview.status IN ('PENDING_REVIEW', 'APPROVED', 'PUBLISHING')
                    OR EXISTS (
@@ -86,14 +82,17 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
     private final PluginVersionRepository versions;
     private final PluginNamespaceContexts namespaceContexts;
     private final PluginQueryService queryService;
+    private final PluginOwnerDisplayNames ownerDisplayNames;
 
     public JpaMyPluginQueryRepository(EntityManager entityManager, NamespaceRepository namespaces,
-            PluginVersionRepository versions, PluginNamespaceContexts namespaceContexts, PluginQueryService queryService) {
+            PluginVersionRepository versions, PluginNamespaceContexts namespaceContexts,
+            PluginQueryService queryService, PluginOwnerDisplayNames ownerDisplayNames) {
         this.entityManager = entityManager;
         this.namespaces = namespaces;
         this.versions = versions;
         this.namespaceContexts = namespaceContexts;
         this.queryService = queryService;
+        this.ownerDisplayNames = ownerDisplayNames;
     }
 
     @Override
@@ -137,6 +136,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
         }
         Map<Long, Namespace> namespacesById = namespacesById(pageItems);
         Map<Long, List<PluginVersion>> versionsByPlugin = loadPublishedVersions(pageItems);
+        Map<String, String> ownerNames = ownerNames(pageItems);
         var actor = PluginVisibilityActor.of(userId, java.util.Set.of(), false);
         List<PluginSummaryResponse> items = new ArrayList<>(pageItems.size());
         for (Plugin plugin : pageItems) {
@@ -146,7 +146,8 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             }
             VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
                     namespaceContexts.contextOf(namespace), actor);
-            items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision));
+            items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision,
+                    ownerNames));
         }
         return items;
     }
@@ -158,6 +159,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
         }
         Map<Long, Namespace> namespacesById = namespacesById(pageItems);
         Map<Long, List<PluginVersion>> versionsByPlugin = loadPublishedVersions(pageItems);
+        Map<String, String> ownerNames = ownerNames(pageItems);
         // 隐藏视图跨 owner 且只给 SUPER_ADMIN：不查发布等待态，也不生成管理入口。
         var actor = PluginVisibilityActor.of("governance", java.util.Set.of(), true);
         List<PluginSummaryResponse> items = new ArrayList<>(pageItems.size());
@@ -168,13 +170,14 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             }
             VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
                     namespaceContexts.contextOf(namespace), actor);
-            items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision));
+            items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision,
+                    ownerNames));
         }
         return items;
     }
 
     private PluginSummaryResponse toSummary(Plugin plugin, Namespace namespace, List<PluginVersion> listedVersions,
-                                            VisibilityDecision decision) {
+                                            VisibilityDecision decision, Map<String, String> ownerNames) {
         PluginNamespaceContext context = namespaceContexts.contextOf(namespace);
         PluginVersion published = listedVersions.isEmpty() ? null : listedVersions.getFirst();
         var publishedVersion = published == null ? null : new PluginSummaryResponse.PublishedVersion(
@@ -184,10 +187,10 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 namespace.getSlug(),
                 plugin.getSlug(),
                 plugin.getPackageName(),
-                titleOf(plugin),
-                descriptionOf(plugin),
+                blankToNull(plugin.getDisplayName()),
+                blankToNull(plugin.getSummary()),
                 queryService.iconUrl(plugin.getIconKey()),
-                firstNonBlank(plugin.getAuthorDisplay(), namespace.getDisplayName()),
+                firstNonBlank(ownerNames.get(plugin.getOwnerId()), namespace.getDisplayName()),
                 publishedVersion == null ? null : publishedVersion.version(),
                 plugin.getStatus(),
                 publishedVersion,
@@ -245,16 +248,12 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
         return result;
     }
 
-    private static LocalizedText titleOf(Plugin plugin) {
-        String zh = blankToNull(plugin.getTitleZh());
-        String en = blankToNull(plugin.getTitleEn());
-        return zh == null && en == null ? null : new LocalizedText(zh, en, null, null);
-    }
-
-    private static LocalizedText descriptionOf(Plugin plugin) {
-        String zh = blankToNull(plugin.getSummaryZh());
-        String en = blankToNull(plugin.getSummaryEn());
-        return zh == null && en == null ? null : new LocalizedText(zh, en, null, null);
+    /** 本页涉及的归属人展示名（一次批量回查，避免逐条打库）。 */
+    private Map<String, String> ownerNames(List<Plugin> plugins) {
+        if (plugins.isEmpty()) {
+            return Map.of();
+        }
+        return ownerDisplayNames.resolve(plugins.stream().map(Plugin::getOwnerId).toList());
     }
 
     private static String blankToNull(String value) {

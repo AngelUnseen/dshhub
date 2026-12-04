@@ -250,7 +250,7 @@ class PluginIndexValidatorTest {
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
         entity.markPublished(PUBLISHED_AT);
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
                 List.of(PluginIndexVersionRow.of(entity)));
 
         try {
@@ -282,7 +282,7 @@ class PluginIndexValidatorTest {
                 PluginSubmitSource.FOLDER, "author-1");
         entity.setSha512("recorded-sha512");
         entity.markPublished(PUBLISHED_AT);
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
                 List.of(new PluginIndexVersionRow(entity, "different-sha512")));
 
         try {
@@ -303,7 +303,7 @@ class PluginIndexValidatorTest {
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
         entity.markPublished(PUBLISHED_AT);
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
                 List.of(PluginIndexVersionRow.of(entity)));
 
         try {

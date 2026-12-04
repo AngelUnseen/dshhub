@@ -31,6 +31,7 @@ import com.scb.dshhub.domain.plugin.scan.ScanReportStatus;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import java.time.Instant;
@@ -89,7 +90,7 @@ class NamespacePluginQueryRepositoryTest {
                     new PostgresPluginFullTextQueryService(session, namespaces, mock(PluginVersionRepository.class),
                             new PluginNamespaceContexts()), namespaceService, mock(RbacService.class), plugins, namespaces,
                     mock(PluginVersionRepository.class), new NamespacePluginQueryRepository(session, index),
-                    mock(PluginQueryService.class), new PluginNamespaceContexts());
+                    mock(PluginQueryService.class), new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class));
             String sort = "newest";
             var rows = search.search(null, "team", sort, 0, 20, List.of("pick"), "member", memberRoles).items();
             assertThat(rows).extracting(PluginSummaryResponse::slug)

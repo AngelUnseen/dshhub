@@ -6,7 +6,7 @@ import { useAuth } from '@/features/auth/use-auth'
 import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { PluginLabelPanel } from '@/features/plugin/plugin-label-panel'
 import { toPluginLabels, usePluginLabelDetail } from '@/features/plugin/plugin-label-queries'
-import { PluginCopyButton, pluginText } from '@/features/plugin/plugin-page-display'
+import { PluginCopyButton } from '@/features/plugin/plugin-page-display'
 import { Button } from '@/shared/ui/button'
 
 export function PluginDetailPage() {
@@ -42,12 +42,12 @@ export function PluginDetailPage() {
         <>
           <header className="space-y-3">
             {detail.data.iconUrl && <img className="size-12 rounded object-contain" src={detail.data.iconUrl} alt="" />}
-            <h1 className="break-words font-heading text-3xl font-semibold">{pluginText(detail.data.title, locale) ?? detail.data.packageName ?? slug}</h1>
+            <h1 className="break-words font-heading text-3xl font-semibold">{detail.data.displayName ?? detail.data.packageName ?? slug}</h1>
             <p className="break-all font-mono text-sm">{detail.data.packageName}</p>
             <p className="text-sm text-muted-foreground">{detail.data.author}</p>
             {detail.data.statusKey && <p className="text-sm">{t(detail.data.statusKey)}</p>}
             {detail.data.noticeKey && <p className="text-sm text-muted-foreground">{t(detail.data.noticeKey)}</p>}
-            <p className="whitespace-pre-wrap break-words">{pluginText(detail.data.description, locale)}</p>
+            <p className="whitespace-pre-wrap break-words">{detail.data.summary}</p>
             <PluginHeaderLabels labels={labels} />
           </header>
           {detail.data.gitCommit && (

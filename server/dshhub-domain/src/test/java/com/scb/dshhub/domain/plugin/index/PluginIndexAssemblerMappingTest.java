@@ -60,11 +60,11 @@ class PluginIndexAssemblerMappingTest {
     }
 
     @Test
-    @DisplayName("标题：zh 取 title_zh，en 缺失回落包名；简介两字段皆空则整键省略")
+    @DisplayName("标题：单语展示名同时填 zh/en；展示名为空时 en 回落包名；无简介则整键省略")
     void mapsTitleAndDescriptionWithFallbacks() {
         Plugin plugin = listedPlugin("@team/bar");
-        plugin.setTitleZh("条形");
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队空间", null, null,
+        plugin.setDisplayName("条形");
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队空间", "作者甲", null, null,
                 List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
 
         DshIndexDocument document = assemblerReturning(
@@ -75,18 +75,34 @@ class PluginIndexAssemblerMappingTest {
         DshIndexPlugin mapped = document.plugins().get(0);
         assertThat(mapped.name()).isEqualTo("@team/bar");
         assertThat(mapped.title().zh()).isEqualTo("条形");
-        assertThat(mapped.title().en()).isEqualTo("@team/bar");
+        assertThat(mapped.title().en()).isEqualTo("条形");
         assertThat(mapped.description()).isNull();
         assertThat(mapped.homepage()).isEqualTo("https://hub.example.com/plugins/team/demo");
         assertThat(mapped.pluginKey()).isEqualTo(PluginMarketContract.pluginKey("@team/bar"));
     }
 
     @Test
-    @DisplayName("作者回落空间展示名；主标签为空时字段缺省；图标对象键转相对路径")
+    @DisplayName("展示名缺失时 en 回落包名（索引第 3 条要求 title.en 必填）")
+    void fallsBackToPackageNameWhenDisplayNameMissing() {
+        Plugin plugin = listedPlugin("@team/bar");
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队空间", "作者甲", null, null,
+                List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
+
+        DshIndexPlugin mapped = assemblerReturning(
+                new DistributionSource.Git("https://git.example.com/team/bar.git", COMMIT))
+                .assemble(new PluginIndexInput(LocalizedText.enOnly("Market"), null, List.of(),
+                        List.of(entry)), ctx()).plugins().get(0);
+
+        assertThat(mapped.title().zh()).isNull();
+        assertThat(mapped.title().en()).isEqualTo("@team/bar");
+    }
+
+    @Test
+    @DisplayName("作者优先取归属人展示名，缺失才回落空间名；主标签为空时字段缺省；图标对象键转相对路径")
     void mapsAuthorCategoryAndIcon() {
         Plugin plugin = listedPlugin("bar");
         plugin.setIconKey("dsh/icons/0123456789abcdef.png");
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队空间", null,
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队空间", null, null,
                 plugin.getIconKey(), List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
 
         DshIndexDocument document = assemblerReturning(
@@ -103,11 +119,10 @@ class PluginIndexAssemblerMappingTest {
     }
 
     @Test
-    @DisplayName("主标签取查询侧算好的 slug；仓库地址写到 repository.url")
+    @DisplayName("主标签取查询侧算好的 slug；仓库地址来自版本（插件行不再存）")
     void keepsPrimaryCategoryAndRepository() {
         Plugin plugin = listedPlugin("bar");
-        plugin.setRepositoryUrl("https://git.example.com/team/bar.git");
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "devtools", null,
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", "devtools", null,
                 List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
 
         DshIndexPlugin mapped = assemblerReturning(
@@ -116,6 +131,7 @@ class PluginIndexAssemblerMappingTest {
                         List.of(entry)), ctx()).plugins().get(0);
 
         assertThat(mapped.category()).isEqualTo("devtools");
+        assertThat(mapped.author()).isEqualTo("作者甲");
         assertThat(mapped.repositoryUrl()).isEqualTo("https://git.example.com/team/bar.git");
     }
 
@@ -126,7 +142,7 @@ class PluginIndexAssemblerMappingTest {
         PluginVersion older = listedVersion("1.0.0", 1_700_000_000L);
         PluginVersion newer = listedVersion("1.1.0", 1_800_000_000L);
         newer.setEnginesDsh(">=1.0.0");
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
                 List.of(PluginIndexVersionRow.of(older), PluginIndexVersionRow.of(newer)));
 
         DshIndexPlugin mapped = assemblerReturning(
@@ -144,7 +160,7 @@ class PluginIndexAssemblerMappingTest {
     @DisplayName("来源不可判定 → 整份构建失败，绝不写占位来源（§8.4 第 16 条）")
     void failsBuildWhenSourceIsUnavailable() {
         Plugin plugin = listedPlugin("bar");
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
                 List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
 
         assertThatThrownBy(() -> assemblerReturning(new DistributionSource.Unavailable("HTTP_502"))
@@ -164,7 +180,7 @@ class PluginIndexAssemblerMappingTest {
         // 撤版再上架不会清 publishTimestamp，这里直接构造"PUBLISHED 但时间为空"的缺陷行。
         PluginVersion withoutTimestamp = new PluginVersion(1L, "1.0.1", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", null, null,
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
                 List.of(PluginIndexVersionRow.of(version), PluginIndexVersionRow.of(withoutTimestamp)));
 
         assertThatThrownBy(() -> assemblerReturning(

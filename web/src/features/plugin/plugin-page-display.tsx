@@ -1,15 +1,8 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { components } from '@/api/generated/schema'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
 import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/button'
-
-export function pluginText(text: components['schemas']['LocalizedText'] | undefined, locale: string) {
-  const language = locale.split('-')[0]
-  const localized = language === 'zh' || language === 'ko' || language === 'ru' ? text?.[language] : text?.en
-  return localized || text?.en || text?.zh || text?.ko || text?.ru
-}
 
 export type PluginLifecycle = 'PENDING' | 'PUBLISHED' | 'HIDDEN' | 'ARCHIVED'
 

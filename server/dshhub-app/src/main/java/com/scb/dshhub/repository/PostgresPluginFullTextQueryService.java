@@ -163,9 +163,9 @@ public class PostgresPluginFullTextQueryService implements SearchQueryService {
                 .orElse(null);
     }
 
+    /** 名称排序键：展示名优先，缺失回落包名（单语字段，不再挑 zh/en）。 */
     private static String sortName(Plugin plugin) {
-        return firstNonBlank(plugin.getTitleZh(), firstNonBlank(plugin.getTitleEn(),
-                plugin.getPackageName()));
+        return firstNonBlank(plugin.getDisplayName(), plugin.getPackageName());
     }
 
     private static String firstNonBlank(String first, String second) {

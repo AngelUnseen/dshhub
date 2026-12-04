@@ -32,6 +32,7 @@ import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -95,7 +96,8 @@ class S18DistributionSourceSinglePointTest {
         when(versions.findByPluginId(10L)).thenReturn(List.of(version()));
         queryService = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
-                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class));
+                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class),
+                mock(PluginOwnerDisplayNames.class));
     }
 
     @Test
@@ -159,7 +161,7 @@ class S18DistributionSourceSinglePointTest {
     private DshIndexDocument assembleDocument() {
         PluginIndexInput input = new PluginIndexInput(
                 LocalizedText.of("Acme 插件市场", "Acme Plugin Market", null, null), null, List.of(),
-                List.of(new PluginIndexEntry(plugin(), "team-a", "Team A", null, null,
+                List.of(new PluginIndexEntry(plugin(), "team-a", "Team A", "Alice", null, null,
                         List.of(PluginIndexVersionRow.of(version())))));
         return assembler.assemble(input,
                 new ProbeContext(Duration.ofSeconds(5), 2, Clock.fixed(NOW, ZoneOffset.UTC)));
@@ -174,7 +176,7 @@ class S18DistributionSourceSinglePointTest {
     private static Plugin plugin() {
         Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 10L);
-        plugin.setTitleEn("Hello plugin");
+        plugin.setDisplayName("Hello plugin");
         plugin.pointToLatestVersion(20L, null);
         return plugin;
     }

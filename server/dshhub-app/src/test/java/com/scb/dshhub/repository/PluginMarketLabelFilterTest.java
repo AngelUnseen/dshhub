@@ -28,12 +28,14 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.user.UserAccountRepository;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.SkillLabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.search.SearchResult;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import java.time.Clock;
@@ -118,7 +120,7 @@ class PluginMarketLabelFilterTest {
                                     mock(PluginVersionRepository.class), new PluginNamespaceContexts()),
                             namespaceService, mock(RbacService.class), plugins, namespaces,
                             versions, mock(NamespacePluginQueryRepository.class), query,
-                            new PluginNamespaceContexts()), new PluginLabelProjectionService(labels), responses))
+                            new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class)), new PluginLabelProjectionService(labels), responses))
                     .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                     .build();
 
@@ -152,7 +154,7 @@ class PluginMarketLabelFilterTest {
                             criteria.page(), criteria.size()),
                     namespaceService, mock(RbacService.class), plugins, namespaces,
                             mock(PluginVersionRepository.class), mock(NamespacePluginQueryRepository.class), query,
-                            new PluginNamespaceContexts());
+                            new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class));
             var alternatePage = alternateSearch.search(null, null, "newest", 0, 20, List.of(), null, Map.of());
             assertThat(alternatePage.items()).extracting(PluginSummaryResponse::slug)
                     .containsExactly("matching", "first");
@@ -166,7 +168,8 @@ class PluginMarketLabelFilterTest {
             assertThat(domainPlugins.findByCreatedBy("someone-else",
                     org.springframework.data.domain.PageRequest.of(0, 10)).getTotalElements()).isZero();
             var workspace = new JpaMyPluginQueryRepository(session, namespaces, versions,
-                    new PluginNamespaceContexts(), query);
+                    new PluginNamespaceContexts(), query,
+                    new PluginOwnerDisplayNames(mock(UserAccountRepository.class)));
             var personalPlugins = workspace.findOwnPlugins("owner", "dsh-", null);
             assertThat(personalPlugins).hasSize(3);
             assertThat(workspace.findOwnPlugins("someone-else", "dsh-", null)).isEmpty();

@@ -1,6 +1,5 @@
 package com.scb.dshhub.dto;
 
-import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import java.util.List;
 
 /**
@@ -21,12 +20,11 @@ import java.util.List;
  * @param namespace 空间 slug
  * @param slug 插件 slug
  * @param packageName npm 包名
- * @param title 标题（zh/en）
- * @param description 一句话简介；可为 {@code null}
+ * @param displayName 展示名（单语）；为空时前端回落 {@code packageName}
+ * @param summary 一句话简介（单语）；可为 {@code null}
  * @param iconUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
- * @param author 作者展示名；可为 {@code null}
+ * @param author 作者展示名（由 {@code owner_id} 回查用户账号）；可为 {@code null}
  * @param homepage 详情页绝对 URL
- * @param repositoryUrl 仓库地址；可为 {@code null}
  * @param visibility 可见范围（{@code PUBLIC} / {@code NAMESPACE_ONLY} / {@code PRIVATE}）
  * @param namespaceIsPublic 所属空间是否公开（v1 口径：空间 {@code ACTIVE}）
  * @param statusKey 状态文案 i18n key（由 {@code PluginVisibilityPolicy} 决定）
@@ -44,12 +42,11 @@ import java.util.List;
 public record PluginDetailResponse(String namespace,
                                    String slug,
                                    String packageName,
-                                   LocalizedText title,
-                                   LocalizedText description,
+                                   String displayName,
+                                   String summary,
                                    String iconUrl,
                                    String author,
                                    String homepage,
-                                   String repositoryUrl,
                                    String visibility,
                                    boolean namespaceIsPublic,
                                    String statusKey,

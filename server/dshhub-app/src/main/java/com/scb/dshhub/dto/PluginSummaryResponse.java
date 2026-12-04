@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
-import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import java.util.List;
 
 /**
@@ -14,10 +13,10 @@ import java.util.List;
  * @param namespace 空间 slug
  * @param slug 插件 slug
  * @param packageName npm 包名（卡片标题缺省展示它）
- * @param title 标题（zh/en）；两者皆空时为 {@code null}
- * @param description 一句话简介；为 {@code null} 时卡片不占位
+ * @param displayName 展示名（单语）；为空时前端回落 {@code packageName}
+ * @param summary 一句话简介（单语）；为 {@code null} 时卡片不占位
  * @param iconUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
- * @param author 作者展示名；可为 {@code null}
+ * @param author 作者展示名（由 {@code owner_id} 回查用户账号）；可为 {@code null}
  * @param latestVersion 当前最新已上架版本；无 {@code PUBLISHED} 版本时为 {@code null}
  * @param status 插件生命周期状态
  * @param publishedVersion 当前最新已上架版本的生命周期摘要
@@ -35,8 +34,8 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     String namespace,
                                     String slug,
                                     String packageName,
-                                    LocalizedText title,
-                                    LocalizedText description,
+                                    String displayName,
+                                    String summary,
                                     String iconUrl,
                                     String author,
                                     String latestVersion,
@@ -52,33 +51,33 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String awaitingPublishVersion,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String publishError,
                                     boolean hidden) {
-    public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, LocalizedText title,
-            LocalizedText description, String iconUrl, String author, String latestVersion, PluginStatus status,
+    public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
+            String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
             PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
             String statusKey, String noticeKey, List<SkillLabelDto> labels, Management management) {
-        this(id, namespace, slug, packageName, title, description, iconUrl, author, latestVersion, status,
+        this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
                 management, null, null, false);
     }
 
-    public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, LocalizedText title,
-            LocalizedText description, String iconUrl, String author, String latestVersion, PluginStatus status,
+    public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
+            String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
             PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
             String statusKey, String noticeKey, List<SkillLabelDto> labels, Management management,
             String awaitingPublishVersion, String publishError) {
-        this(id, namespace, slug, packageName, title, description, iconUrl, author, latestVersion, status,
+        this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
                 management, awaitingPublishVersion, publishError, false);
     }
 
     public PluginSummaryResponse withPublication(String awaitingPublishVersion, String publishError) {
-        return new PluginSummaryResponse(id, namespace, slug, packageName, title, description, iconUrl, author,
+        return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, iconUrl, author,
                 latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
                 statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError, hidden);
     }
 
     public PluginSummaryResponse withLabels(List<SkillLabelDto> labels) {
-        return new PluginSummaryResponse(id, namespace, slug, packageName, title, description, iconUrl, author,
+        return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, iconUrl, author,
                 latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
                 statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError, hidden);
     }

@@ -7,7 +7,7 @@ import { useAuth } from '@/features/auth/use-auth'
 import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
 import { PluginLabelChips } from '@/features/plugin/plugin-label-chips'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
-import { PluginCopyButton, pluginText } from '@/features/plugin/plugin-page-display'
+import { PluginCopyButton } from '@/features/plugin/plugin-page-display'
 import { useDebounce } from '@/shared/hooks/use-debounce'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
@@ -125,14 +125,14 @@ export function PluginsPage() {
                   <div className="flex items-start justify-between gap-2">
                     {item.iconUrl && <img className="size-8 rounded object-contain" src={item.iconUrl} alt="" loading="lazy" />}
                     <Link className="min-w-0 flex-1 break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
-                      {pluginText(item.title, locale) ?? item.packageName ?? item.slug}
+                      {item.displayName ?? item.packageName ?? item.slug}
                     </Link>
                     <Button size="sm" variant="ghost" aria-label={t('plugin.pages.favorite')} aria-pressed={favorites.includes(key)} onClick={() => toggleFavorite(key)}>
                       <span aria-hidden="true">{favorites.includes(key) ? '★' : '☆'}</span>
                     </Button>
                   </div>
                   <p className="break-all text-sm text-muted-foreground">{item.packageName}</p>
-                  <p className="break-words text-sm">{pluginText(item.description, locale)}</p>
+                  <p className="break-words text-sm">{item.summary}</p>
                   <p className="text-sm text-muted-foreground">{item.latestVersion} · {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}</p>
                 </Card>
               </li>

@@ -1,5 +1,7 @@
 -- 文件：V10001__plugin_market.sql（单文件；PostgreSQL DDL 事务性，整体成功或整体回滚）
 -- 来源：design/backend/07-data-model-ddl.md §6.1–§6.2。顺序不可调换。
+-- 说明：本文件是插件市场表的**唯一**建表来源。列顺序与 Plugin 实体字段顺序一一对应，
+-- 后续结构调整直接改这里，不再追加 ALTER 迁移。
 -- ============ 1. plugin（核心实体） ============
 -- DSH 插件目录实体。与 DSHHub 技能（skill/skill_version）零共享，禁止跨表复用状态机。
 CREATE TABLE plugin (
@@ -7,70 +9,57 @@ CREATE TABLE plugin (
     namespace_id        BIGINT         NOT NULL REFERENCES namespace(id),
     slug                VARCHAR(64)    NOT NULL,
     package_name        VARCHAR(214)   NOT NULL,
-    title_zh            VARCHAR(200),
-    title_en            VARCHAR(200),
-    summary_zh          TEXT,
-    summary_en          TEXT,
-    icon_key            VARCHAR(512),
-    repository_url      VARCHAR(1000),
-    author_display      VARCHAR(120),
-    status              VARCHAR(16)    NOT NULL DEFAULT 'DRAFT',
+    display_name        VARCHAR(200),
+    summary             TEXT,
+    owner_id            VARCHAR(255)   NOT NULL,
     visibility          VARCHAR(16)    NOT NULL,
+    status              VARCHAR(16)    NOT NULL DEFAULT 'ACTIVE',
     latest_version_id   BIGINT,
+    icon_key            VARCHAR(512),
+    hidden              BOOLEAN        NOT NULL DEFAULT FALSE,
+    hidden_at           TIMESTAMPTZ,
+    hidden_by           VARCHAR(255),
     latest_scan_verdict VARCHAR(16),
-    blocked_at          TIMESTAMPTZ,
-    blocked_by          VARCHAR(255),
-    block_reason        VARCHAR(1000),
-    removed_at          TIMESTAMPTZ,
-    removed_by          VARCHAR(255),
-    remove_reason       VARCHAR(1000),
-    name_released_at    TIMESTAMPTZ,
-    name_released_by    VARCHAR(255),
     prompt_copy_count   BIGINT         NOT NULL DEFAULT 0,
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    created_by          VARCHAR(255)   NOT NULL,
+    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    updated_by          VARCHAR(255),
     search_vector       tsvector GENERATED ALWAYS AS (
         setweight(to_tsvector('simple', coalesce(package_name, '')), 'A') ||
-        setweight(to_tsvector('simple', coalesce(title_zh, '') || ' ' || coalesce(title_en, '')), 'B') ||
-        setweight(to_tsvector('simple', coalesce(summary_zh, '') || ' ' || coalesce(summary_en, '')), 'C')
+        setweight(to_tsvector('simple', coalesce(display_name, '')), 'B') ||
+        setweight(to_tsvector('simple', coalesce(summary, '')), 'C')
     ) STORED,
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
-    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
-    created_by          VARCHAR(255)   NOT NULL,
-    updated_by          VARCHAR(255),
-    CONSTRAINT ck_plugin_status CHECK (status IN ('DRAFT', 'PENDING', 'LISTED', 'HIDDEN', 'BLOCKED', 'REMOVED')),
+    CONSTRAINT ck_plugin_status CHECK (status IN ('ACTIVE', 'ARCHIVED')),
     CONSTRAINT ck_plugin_visibility CHECK (visibility IN ('PUBLIC', 'NAMESPACE_ONLY', 'PRIVATE')),
     CONSTRAINT ck_plugin_scan_verdict CHECK (latest_scan_verdict IS NULL
         OR latest_scan_verdict IN ('clear', 'review', 'red')),
-    CONSTRAINT ck_plugin_block CHECK (
-        (blocked_at IS NULL AND blocked_by IS NULL AND block_reason IS NULL)
-        OR (blocked_at IS NOT NULL AND blocked_by IS NOT NULL AND block_reason IS NOT NULL)),
-    CONSTRAINT ck_plugin_blocked_status CHECK (status <> 'BLOCKED' OR blocked_at IS NOT NULL),
-    CONSTRAINT ck_plugin_removed_status CHECK (status <> 'REMOVED' OR removed_at IS NOT NULL),
-    CONSTRAINT ck_plugin_removed_fields CHECK (
-        (removed_at IS NULL AND removed_by IS NULL AND remove_reason IS NULL)
-        OR (removed_at IS NOT NULL AND removed_by IS NOT NULL AND remove_reason IS NOT NULL)),
-    CONSTRAINT ck_plugin_released_status CHECK (name_released_at IS NULL OR status = 'REMOVED'),
-    CONSTRAINT ck_plugin_released_fields CHECK (
-        (name_released_at IS NULL AND name_released_by IS NULL)
-        OR (name_released_at IS NOT NULL AND name_released_by IS NOT NULL)),
     CONSTRAINT ck_plugin_prompt_copy_count CHECK (prompt_copy_count >= 0)
 );
 
 COMMENT ON TABLE plugin IS 'DSH 插件目录实体（npm 包形态，声明 dsh.bundle）；与 skill 表无任何共享语义';
-COMMENT ON COLUMN plugin.package_name IS 'npm 包名；唯一性由部分唯一索引 uq_plugin_package_name_active 保证（name_released_at IS NULL 时唯一），释放后旧行保留为墓碑';
+COMMENT ON COLUMN plugin.package_name IS 'npm 包名；全量唯一（归档行继续占位，包名不再有释放语义）';
+COMMENT ON COLUMN plugin.display_name IS '插件展示名（单语，不再区分 zh/en）；为空时前端回落 package_name';
+COMMENT ON COLUMN plugin.summary IS '一句话简介（单语）；为空时卡片不占位';
+COMMENT ON COLUMN plugin.owner_id IS '独立归属人（可转移）；created_by 保留创建人。「我的插件」一律按本列过滤；页面展示的作者名由本列回查 user_account.display_name';
 COMMENT ON COLUMN plugin.latest_scan_verdict IS '冗余列：最新版本的扫描裁决，随 latest_version_id 一起维护；供治理侧列表筛选与索引收录状态判定（PRD §3.4「未收录：最新版本裁决为有红线」）。用户侧本期不展示任何裁决徽标（PRD v2.20 ②），此列不进任何公开投影';
 COMMENT ON COLUMN plugin.prompt_copy_count IS '「复制提示词次数」冗余计数；刻意不叫安装量（站内无法确认 DSH 内是否安装成功）。详情页、市场卡片与「我的插件」列表三处同源同字段同文案（PRD §10 v2.20 S06）：GET /api/v1/plugins 的 items[] 与 GET /api/v1/dashboard/plugins 的 items[] 投影都必须带该值，v1 唯一对外计数。浏览数（view）只落 plugin_stat_*、不进任何界面、不进列表投影';
-COMMENT ON COLUMN plugin.block_reason IS '黑名单理由；status=BLOCKED 时必填。黑名单是"全站禁止上架"，同时拦同 package_name 的后续提交（旧行仍占位，除非已被释放）';
-COMMENT ON COLUMN plugin.remove_reason IS '软删理由；status=REMOVED 时必填；仅 SUPER_ADMIN 与空间 ADMIN 可触发';
-COMMENT ON COLUMN plugin.name_released_at IS '包名释放时间；非空表示这一行的 package_name 与 (namespace_id, slug) 都不再占位。释放不改 status，软删后仍可被再次释放调用（幂等，不改首次值）';
 COMMENT ON COLUMN plugin.visibility IS '可见范围三档（`PRD §6.3` v2.16）：PUBLIC 公开 / NAMESPACE_ONLY 仅命名空间 / PRIVATE 私有。与"空间是否公开"是两个正交维度，共同决定可见性与状态文案（`PRD §8.4` 四行判定表）。**刻意不设 DEFAULT**：产品口径是"提交时必选、无留空"，库层默认值会让漏传静默落成 PUBLIC（等于"没选就公开"），默认值本身仍是待拍板项（§14.2 Q10）';
+COMMENT ON COLUMN plugin.status IS '容器治理状态：ACTIVE 在用 / ARCHIVED 归档；上架进度由 latest_version_id 派生，不落库。归档不再单独记时间与操作人——那两件事分别由 updated_at / updated_by 承载';
+COMMENT ON COLUMN plugin.hidden IS '隐藏（下架与治理隐藏同档）；true 时退出市场、索引与安装文档，status 保持 ACTIVE';
+COMMENT ON COLUMN plugin.hidden_at IS '最近一次设为隐藏的时间；解除隐藏时清空';
+COMMENT ON COLUMN plugin.hidden_by IS '最近一次设为隐藏的操作人；解除隐藏时清空';
 
--- 唯一性：两条都必须是部分唯一索引，否则"释放包名"无法实现（墓碑行会一直占位）
-CREATE UNIQUE INDEX uq_plugin_package_name_active ON plugin (package_name) WHERE name_released_at IS NULL;
-CREATE UNIQUE INDEX uq_plugin_namespace_slug_active ON plugin (namespace_id, slug) WHERE name_released_at IS NULL;
+-- 唯一性：全量唯一（归档行继续占位），不再有部分唯一索引与"释放包名"
+CREATE UNIQUE INDEX uq_plugin_package_name ON plugin (package_name);
+CREATE UNIQUE INDEX uq_plugin_namespace_slug ON plugin (namespace_id, slug);
 
-CREATE INDEX idx_plugin_listed ON plugin (updated_at DESC) WHERE status = 'LISTED';
+CREATE INDEX idx_plugin_published ON plugin (updated_at DESC) WHERE latest_version_id IS NOT NULL;
 CREATE INDEX idx_plugin_namespace_status ON plugin (namespace_id, status);
 CREATE INDEX idx_plugin_search_vector ON plugin USING GIN (search_vector);
+CREATE INDEX idx_plugin_hidden ON plugin (hidden) WHERE hidden = TRUE;
+CREATE INDEX idx_plugin_owner_visible ON plugin (owner_id, updated_at DESC, id DESC)
+    WHERE hidden = FALSE AND status <> 'ARCHIVED';
 
 -- ============ 1b. plugin_label（插件 ↔ 标签，多对多；复用技能侧词表） ============
 -- 词表是既有的 label_definition / label_translation，**不新建插件专用词表**（PRD §8.3 v2.21）。
@@ -121,7 +110,7 @@ CREATE TABLE plugin_version (
     created_by          VARCHAR(255)   NOT NULL,
     CONSTRAINT uq_plugin_version UNIQUE (plugin_id, version),
     CONSTRAINT ck_plugin_version_status CHECK (status IN (
-        'SCAN_PASSED', 'REVIEW_PENDING', 'APPROVED', 'PUBLISHING', 'LISTED', 'REJECTED', 'YANKED')),
+        'SCAN_PASSED', 'PENDING_REVIEW', 'APPROVED', 'PUBLISHING', 'PUBLISHED', 'REJECTED', 'YANKED')),
     CONSTRAINT ck_plugin_version_publish_attempt CHECK (publish_attempt >= 0),
     -- 待代发态的一致性：只有 APPROVED / SCAN_PASSED 允许带 publish_error 与 next_attempt_at（重试线索），
     -- 已上架或已撤下的版本不允许残留"待重试"字段，避免运维误判还有活儿在排队。
@@ -149,14 +138,15 @@ CREATE TABLE plugin_version (
 
 COMMENT ON COLUMN plugin_version.scan_verdict IS '最近一次「成功」扫描的裁决；扫描失败不覆盖该列（失败写入 plugin_scan_report.status=FAILED）';
 COMMENT ON COLUMN plugin_version.scan_waived IS '冗余派生列：该版本当前的裁决指纹是否命中有效放行（真源是 plugin_scan_waiver，按 package_name+version+fingerprint 判定）；仅 red 可能为真';
-COMMENT ON COLUMN plugin_version.status IS 'SCAN_PASSED=扫描通过（待审或免审待代发）；REVIEW_PENDING=等待审核（制品只在暂存区）；APPROVED=审核通过待代发（免审空间不出现）；PUBLISHING=代发中可重试；LISTED=已上架；REJECTED=审核拒绝终态（制品从未推送）；YANKED=人工撤下';
+COMMENT ON COLUMN plugin_version.git_url IS '版本级仓库地址：git 来源版本的规范化 clone 地址。插件表不再存仓库地址——仓库属于某个版本（同一插件换源或换地址时历史版本仍可追溯）';
+COMMENT ON COLUMN plugin_version.status IS 'SCAN_PASSED=扫描通过（待审或免审待代发）；PENDING_REVIEW=等待审核（制品只在暂存区）；APPROVED=审核通过待代发（免审空间不出现）；PUBLISHING=代发中可重试；PUBLISHED=已发布（可安装）；REJECTED=审核拒绝终态（制品从未推送）；YANKED=人工撤下';
 COMMENT ON COLUMN plugin_version.publish_attempt IS '代发尝试次数；PUBLISHING 自环重试的上限依据，耗尽后停在 APPROVED（需审核空间）或退回 SCAN_PASSED（免审空间），两者都可重试且不重走扫描与审核';
 COMMENT ON COLUMN plugin_version.publish_error IS '最后一次代发失败的脱敏原因（稳定错误码，不含 URL userinfo / token）；代发成功或重试成功后清空';
 COMMENT ON COLUMN plugin_version.next_attempt_at IS '下一次代发尝试时间；退避重试与手动重试共用，NULL 表示不在队列中';
 COMMENT ON COLUMN plugin_version.submission_source IS '内部记录提交来源（zip/folder 会代发为 npm），不写进索引';
 
-CREATE INDEX idx_plugin_version_listed ON plugin_version (plugin_id, publish_timestamp DESC)
-    WHERE status = 'LISTED';
+CREATE INDEX idx_plugin_version_published ON plugin_version (plugin_id, publish_timestamp DESC)
+    WHERE status = 'PUBLISHED';
 CREATE INDEX idx_plugin_version_status ON plugin_version (status, updated_at DESC);
 CREATE INDEX idx_plugin_version_report ON plugin_version (scan_report_id);
 -- 代发待办：只扫"待审已通过/免审待发"且到期的行，不随历史行变大（审核结论已定的才进队列）
@@ -243,7 +233,7 @@ CREATE TABLE plugin_submission (
     CONSTRAINT ck_plugin_submission_source CHECK (source IN ('npm', 'git', 'zip', 'folder')),
     CONSTRAINT ck_plugin_submission_status CHECK (status IN (
         'RECEIVED', 'MATERIALIZING', 'SCANNING', 'SCAN_RED',
-        'REVIEW_PENDING', 'PUBLISHING', 'LISTED', 'SCAN_FAILED',
+        'PENDING_REVIEW', 'PUBLISHING', 'PUBLISHED', 'SCAN_FAILED',
         'REVIEW_REJECTED', 'PUBLISH_FAILED', 'VALIDATION_FAILED', 'CANCELED')),
     CONSTRAINT ck_plugin_submission_verdict CHECK (verdict IS NULL
         OR verdict IN ('clear', 'review', 'red')),
@@ -252,16 +242,17 @@ CREATE TABLE plugin_submission (
 );
 
 COMMENT ON TABLE plugin_submission IS '提交生命周期状态机。HTTP 请求内只做毫秒级同步校验，扫描/代发/落库/索引重建全部异步';
+COMMENT ON COLUMN plugin_submission.status IS '提交作业状态：RECEIVED/MATERIALIZING/SCANNING/SCAN_RED 为扫描前段（此时版本行尚未创建）；PENDING_REVIEW=等待审核；PUBLISHING=代发中；PUBLISHED=已发布；SCAN_FAILED/REVIEW_REJECTED/PUBLISH_FAILED/VALIDATION_FAILED/CANCELED 为终态';
 COMMENT ON COLUMN plugin_submission.source_payload IS '来源参数快照：npm{packageName, resolvedVersion, resolvedAt} / git{url} / zip{filedName} / folder{filedName}；不含任何凭据。npm 的 resolvedVersion 是服务端 resolveLatest(packageName) 在提交那一刻解析出的最新非预发布版本（registry latest dist-tag，跳 prerelease），不是用户原话——用户只填包名，请求里不允许出现 version。该版本提交即冻结：materialize 下载、scan、publish、upsertVersion、索引组装全程复用这一个 resolvedVersion，任何阶段都不重新解析 latest；上游后续发版不影响已上架版本，要上新版必须重新提交';
 COMMENT ON COLUMN plugin_submission.lease_owner IS '认领者标识（host:pid:uuid），用于排障；与 scan_task_outbox 的 lease 模式同构';
 
 -- 同一 name@version 同时只允许一条在途提交：同步校验与 worker 落库之间的竞态在这一层兜底。
 -- SCAN_RED 不在集合内：红线是"待裁决"而非在途，作者改包后应能立即重提，不被旧提交挡住。
--- REVIEW_PENDING 与 PUBLISHING 在集合内：等待审核、代发中都属于在途（同版本再提也只会撞 npm 同版本冲突）。
+-- PENDING_REVIEW 与 PUBLISHING 在集合内：等待审核、代发中都属于在途（同版本再提也只会撞 npm 同版本冲突）。
 -- APPROVED 刻意不进集合：审核已通过、只差代发，属于可重试的"卡住"而不是在途（见 §4.6 附表）；
 --   把它挡在唯一索引外，作者可以在不改包的前提下继续等 worker，也可以放弃后重提一个新版本。
 CREATE UNIQUE INDEX uq_plugin_submission_active ON plugin_submission (package_name, version)
-    WHERE status IN ('RECEIVED', 'MATERIALIZING', 'SCANNING', 'REVIEW_PENDING', 'PUBLISHING');
+    WHERE status IN ('RECEIVED', 'MATERIALIZING', 'SCANNING', 'PENDING_REVIEW', 'PUBLISHING');
 
 CREATE INDEX idx_plugin_submission_dispatch ON plugin_submission (next_attempt_at, id)
     WHERE status = 'RECEIVED';
@@ -270,7 +261,7 @@ CREATE INDEX idx_plugin_submission_lease ON plugin_submission (lease_until)
 CREATE INDEX idx_plugin_submission_submitter ON plugin_submission (submitted_by, created_at DESC);
 CREATE INDEX idx_plugin_submission_namespace ON plugin_submission (namespace_id, created_at DESC);
 CREATE INDEX idx_plugin_submission_review ON plugin_submission (status, updated_at DESC)
-    WHERE status IN ('REVIEW_PENDING', 'SCAN_RED');
+    WHERE status IN ('PENDING_REVIEW', 'SCAN_RED');
 
 -- 报告归属的循环外键：两张表都已存在，此处补。
 ALTER TABLE plugin_scan_report

@@ -20,10 +20,8 @@ final class PluginPageSelection {
         for (Plugin plugin : plugins) {
             if (contains(plugin.getPackageName(), needle)
                     || contains(plugin.getSlug(), needle)
-                    || contains(plugin.getTitleZh(), needle)
-                    || contains(plugin.getTitleEn(), needle)
-                    || contains(plugin.getSummaryZh(), needle)
-                    || contains(plugin.getSummaryEn(), needle)) {
+                    || contains(plugin.getDisplayName(), needle)
+                    || contains(plugin.getSummary(), needle)) {
                 matches.add(plugin);
             }
         }

@@ -105,8 +105,9 @@ class PluginGovernanceServiceTest {
 
         var result = service.archive("team", "demo", "retired package", admin, request);
         assertThat(result.status()).isEqualTo(PluginStatus.ARCHIVED);
-        assertThat(plugin.getArchivedAt()).isNotNull();
-        assertThat(plugin.getArchiveReason()).isEqualTo("retired package");
+        // 归档时间与操作人分别落在 updatedAt / updatedBy，不再有独立的 archived_* 列。
+        assertThat(plugin.getUpdatedAt()).isNotNull();
+        assertThat(plugin.getUpdatedBy()).isEqualTo("admin");
         // 归档不删指针，取消归档时无需重建。
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.isPublished()).isFalse();
@@ -125,7 +126,7 @@ class PluginGovernanceServiceTest {
         var result = service.unarchive("team", "demo", "restored", admin, request);
 
         assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE);
-        assertThat(plugin.getArchivedAt()).isNull();
+        assertThat(plugin.getUpdatedBy()).isEqualTo("admin");
         // 刻意不自动解除隐藏：误点取消归档不能直接把内容推回市场。
         assertThat(plugin.isHidden()).isTrue();
         assertThat(plugin.isPublished()).isFalse();

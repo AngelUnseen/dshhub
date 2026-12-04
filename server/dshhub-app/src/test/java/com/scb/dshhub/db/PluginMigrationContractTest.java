@@ -79,13 +79,39 @@ class PluginMigrationContractTest {
     }
 
     @Test
-    void removedFieldsConstraintReferencesTheRealColumnName() throws IOException {
+    void pluginTableKeepsSingleLanguageMetadataAndNoArchiveColumns() throws IOException {
         String sql = migration();
 
-        // 防止把 remove_reason 写成 removed_reason：后者在建表阶段就会让整份迁移失败。
-        assertThat(sql).doesNotContain("removed_reason");
-        assertThat(sql).contains("(removed_at IS NULL AND removed_by IS NULL AND remove_reason IS NULL)");
-        assertThat(sql).contains("OR (removed_at IS NOT NULL AND removed_by IS NOT NULL AND remove_reason IS NOT NULL)");
+        // 单语元数据：中英双列与作者冗余列已删除；仓库地址只记在版本上。
+        assertThat(sql).doesNotContain("title_zh", "title_en", "summary_zh", "summary_en",
+                "author_display", "repository_url");
+        assertThat(sql).contains("display_name        VARCHAR(200)")
+                .contains("summary             TEXT");
+
+        // 归档不再有独立列：时间与操作人分别由 updated_at / updated_by 承载，理由只进审计。
+        assertThat(sql).doesNotContain("archived_at", "archived_by", "archive_reason",
+                "removed_at", "removed_by", "remove_reason",
+                "name_released_at", "name_released_by", "blocked_at", "blocked_by", "block_reason");
+    }
+
+    @Test
+    void pluginColumnsFollowTheEntityFieldOrder() throws IOException {
+        String sql = migration();
+        String block = sql.substring(sql.indexOf("CREATE TABLE plugin ("),
+                sql.indexOf("COMMENT ON TABLE plugin IS"));
+
+        List<String> orderedColumns = List.of("id ", "namespace_id", "slug", "package_name", "display_name",
+                "summary", "owner_id", "visibility", "status", "latest_version_id", "icon_key", "hidden ",
+                "hidden_at", "hidden_by", "latest_scan_verdict", "prompt_copy_count", "created_at",
+                "created_by", "updated_at", "updated_by", "search_vector");
+        int previous = -1;
+        for (String column : orderedColumns) {
+            int current = block.indexOf(column);
+            assertThat(current).as("column %s must exist in CREATE TABLE plugin", column).isGreaterThan(-1);
+            assertThat(current).as("column %s must keep the entity field order", column)
+                    .isGreaterThan(previous);
+            previous = current;
+        }
     }
 
     @Test

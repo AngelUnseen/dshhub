@@ -154,9 +154,9 @@ public final class PluginIndexAssembler {
                 titleOf(plugin),
                 descriptionOf(plugin),
                 iconRelativePath(entry.iconObjectKey()),
-                firstNonBlank(plugin.getAuthorDisplay(), entry.namespaceDisplayName()),
+                firstNonBlank(entry.ownerDisplayName(), entry.namespaceDisplayName()),
                 homepage,
-                blankToNull(plugin.getRepositoryUrl()),
+                repositoryOf(entry),
                 blankToNull(entry.primaryCategorySlug()),
                 versions);
     }
@@ -204,21 +204,39 @@ public final class PluginIndexAssembler {
         return !recorded.equals(reportTarballSha512);
     }
 
-    /** 标题：{@code en} 缺失回落包名；{@code zh} 缺失时省略该键。 */
+    /**
+     * 标题：单语展示名，同时填 {@code zh} 与 {@code en}。
+     *
+     * <p>索引协议（第 3 条强校验）要求 {@code title.en} 必填，而插件的展示名已经是单语字段——
+     * 没有"哪一版是英文"的信息，因此同一个值同时占两格：任何 locale 读到它都能拿到文案。
+     * 展示名为空时 {@code en} 回落包名（否则整条索引会因第 3 条失败）。
+     */
     private LocalizedText titleOf(Plugin plugin) {
-        String zh = blankToNull(plugin.getTitleZh());
-        String en = firstNonBlank(plugin.getTitleEn(), plugin.getPackageName());
-        return new LocalizedText(zh, en, null, null);
+        String name = blankToNull(plugin.getDisplayName());
+        String english = firstNonBlank(name, plugin.getPackageName());
+        return new LocalizedText(name, english, null, null);
     }
 
-    /** 简介：两字段皆空 → 整个键省略（返回 {@code null}）。 */
+    /** 简介：单语值同填 {@code zh}/{@code en}；为空则整个键省略（返回 {@code null}）。 */
     private LocalizedText descriptionOf(Plugin plugin) {
-        String zh = blankToNull(plugin.getSummaryZh());
-        String en = blankToNull(plugin.getSummaryEn());
-        if (zh == null && en == null) {
+        String summary = blankToNull(plugin.getSummary());
+        if (summary == null) {
             return null;
         }
-        return new LocalizedText(zh, en, null, null);
+        return new LocalizedText(summary, summary, null, null);
+    }
+
+    /**
+     * 仓库地址：插件表不再存该列，取自已上架版本（最近的非空 {@code git_url}）。
+     *
+     * <p>仓库属于版本而不是插件：同一插件换源或换地址后，旧版本仍能追溯到它自己的仓库。
+     */
+    private String repositoryOf(PluginIndexEntry entry) {
+        return entry.versions().stream()
+                .map(row -> blankToNull(row.version().getGitUrl()))
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
     }
 
     /** 对象键 {@code dsh/icons/{key}.{ext}} → 索引相对路径 {@code icons/{key}.{ext}}。 */

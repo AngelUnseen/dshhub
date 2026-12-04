@@ -77,7 +77,8 @@ class PluginQueryServiceTest {
         iconStore = mock(PluginIconStorePort.class);
         service = new PluginQueryService(plugins, versions, namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
-                iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class));
+                iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class),
+                mock(PluginOwnerDisplayNames.class));
     }
 
     @Test
@@ -478,11 +479,8 @@ class PluginQueryServiceTest {
     private static Plugin plugin(Long id, Long namespaceId, String slug, PluginVisibility visibility) {
         Plugin plugin = new Plugin(namespaceId, slug, "dsh-plugin-" + slug, "author-1", visibility);
         ReflectionTestUtils.setField(plugin, "id", id);
-        plugin.setTitleZh("你好插件");
-        plugin.setTitleEn("Hello plugin");
-        plugin.setSummaryZh("中文简介");
-        plugin.setSummaryEn("English summary");
-        plugin.setAuthorDisplay("Alice");
+        plugin.setDisplayName("你好插件");
+        plugin.setSummary("中文简介");
         return plugin;
     }
 

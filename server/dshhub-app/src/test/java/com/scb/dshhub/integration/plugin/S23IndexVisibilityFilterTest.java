@@ -24,6 +24,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.repository.PluginIndexQueryRepository;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.util.List;
@@ -67,7 +68,7 @@ class S23IndexVisibilityFilterTest {
         repository = new PluginIndexQueryRepository(entityManager, namespaces, versions,
                 mock(PluginLabelRepository.class), mock(LabelDefinitionRepository.class),
                 mock(LabelTranslationRepository.class), mock(PluginScanReportRepository.class),
-                new PluginNamespaceContexts());
+                new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class));
     }
 
     @Test
@@ -153,7 +154,7 @@ class S23IndexVisibilityFilterTest {
     private static Plugin listedPlugin(Long id, Long namespaceId, String slug, PluginVisibility visibility) {
         Plugin plugin = new Plugin(namespaceId, slug, "dsh-plugin-" + slug, "author-1", visibility);
         ReflectionTestUtils.setField(plugin, "id", id);
-        plugin.setTitleEn("Title " + slug);
+        plugin.setDisplayName("Title " + slug);
         plugin.pointToLatestVersion(id + 100, null);
         return plugin;
     }

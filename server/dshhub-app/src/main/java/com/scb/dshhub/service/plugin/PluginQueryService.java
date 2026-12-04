@@ -5,7 +5,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.index.DshIndexSource;
 import com.scb.dshhub.domain.plugin.index.PluginInstallDocTemplate;
-import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
@@ -124,6 +123,7 @@ public class PluginQueryService {
     private final PluginNamespaceContexts namespaceContexts;
     private final Clock clock;
     private final PluginLabelQueryRepository labelQuery;
+    private final PluginOwnerDisplayNames ownerDisplayNames;
 
     /** 只读来源缓存：key = {@code name@version}，TTL 60s。 */
     private final ConcurrentHashMap<String, CachedSource> sourceCache = new ConcurrentHashMap<>();
@@ -139,7 +139,8 @@ public class PluginQueryService {
                               PluginIconStorePort iconStore,
                               PluginNamespaceContexts namespaceContexts,
                               Clock clock,
-                              PluginLabelQueryRepository labelQuery) {
+                              PluginLabelQueryRepository labelQuery,
+                              PluginOwnerDisplayNames ownerDisplayNames) {
         this.plugins = Objects.requireNonNull(plugins, "plugins must not be null");
         this.versions = Objects.requireNonNull(versions, "versions must not be null");
         this.namespaces = Objects.requireNonNull(namespaces, "namespaces must not be null");
@@ -149,6 +150,7 @@ public class PluginQueryService {
         this.namespaceContexts = Objects.requireNonNull(namespaceContexts, "namespaceContexts must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
         this.labelQuery = labelQuery;
+        this.ownerDisplayNames = Objects.requireNonNull(ownerDisplayNames, "ownerDisplayNames must not be null");
     }
 
     /**
@@ -199,17 +201,18 @@ public class PluginQueryService {
         String gitUrl = gitSource ? blankToNull(latestVersion.getGitUrl()) : null;
         String gitCommit = gitSource ? blankToNull(latestVersion.getGitCommit()) : null;
         String gitBranch = gitSource ? blankToNull(latestVersion.getGitBranch()) : null;
+        // 作者展示名不落插件行：由 owner_id 回查用户账号，账号缺失时回落空间展示名。
+        String author = firstNonBlank(ownerDisplayNames.resolveOne(plugin.get().getOwnerId()),
+                namespace.get().getDisplayName());
         PluginDetailResponse response = new PluginDetailResponse(
                 namespaceSlug,
                 plugin.get().getSlug(),
                 plugin.get().getPackageName(),
-                new LocalizedText(plugin.get().getTitleZh(),
-                        firstNonBlank(plugin.get().getTitleEn(), plugin.get().getPackageName()), null, null),
-                descriptionOf(plugin.get()),
+                blankToNull(plugin.get().getDisplayName()),
+                blankToNull(plugin.get().getSummary()),
                 iconUrl(plugin.get().getIconKey()),
-                firstNonBlank(plugin.get().getAuthorDisplay(), namespace.get().getDisplayName()),
+                author,
                 urls.detailUrl(namespaceSlug, plugin.get().getSlug()),
-                blankToNull(plugin.get().getRepositoryUrl()),
                 plugin.get().getVisibility().name(),
                 context.isPublic(),
                 decision.statusKey(),
@@ -389,12 +392,6 @@ public class PluginQueryService {
         return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug).stream()
                 .filter(Plugin::isPublished)
                 .findFirst();
-    }
-
-    private LocalizedText descriptionOf(Plugin plugin) {
-        String zh = blankToNull(plugin.getSummaryZh());
-        String en = blankToNull(plugin.getSummaryEn());
-        return zh == null && en == null ? null : new LocalizedText(zh, en, null, null);
     }
 
     private static String blankToNull(String value) {

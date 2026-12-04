@@ -5,7 +5,7 @@ import { ApiError } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
 import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
-import { pluginLifecycle, pluginText } from '@/features/plugin/plugin-page-display'
+import { pluginLifecycle } from '@/features/plugin/plugin-page-display'
 import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
 import { isPluginVisibility, PluginVisibilityControl } from '@/features/plugin/plugin-visibility-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
@@ -123,7 +123,7 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
                 if (!slug || !management?.status) return null
                 const { status: rowStatus, indexStatus, canManageVisibility } = management
                 const lifecycle = pluginLifecycle(row)
-                const title = pluginText(row.title, locale) || row.packageName || slug
+                const title = row.displayName || row.packageName || slug
                 return (
                   <tr key={slug} className="border-b">
                     <th scope="row" className="p-2 font-medium">

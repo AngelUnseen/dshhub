@@ -24,10 +24,13 @@ import java.util.Set;
 /**
  * 插件目录聚合（design §3.2，DDL §6.2）。
  *
- * <p>容器状态与技能侧同构：{@code status} 只区分「在用 / 已归档」，上架进度不落库——
- * {@link #isListed()} 由「存在已上架版本（{@code latestVersionId} 非空）」派生，
+ * <p>容器状态与技能侧同构：{@code status} 只区分「在用 / 已归档」，发布进度不落库——
+ * {@link #isPublished()} 由「存在已发布版本（{@code latestVersionId} 非空）」派生，
  * 待审/待代发则是「尚无已上架版本 + 存在在途提交」。隐藏是正交布尔，
  * 归档是唯一终态（禁止新版本与分发，包名继续占用）。
+ *
+ * <p>元数据是单语的：展示名与简介各只有一列（不再按 zh/en 拆四列）；作者展示名不落库，
+ * 由 {@code ownerId} 回查 {@code user_account.display_name}，仓库地址记在版本上而非插件上。
  *
  * <p>可见性刻意不在这里判定：{@link PluginVisibilityPolicy} 是唯一入口，
  * 禁止第二处按 visibility 拼逻辑。
@@ -49,67 +52,32 @@ public class Plugin {
     @Column(name = "package_name", nullable = false, length = 214)
     private String packageName;
 
-    @Column(name = "title_zh", length = 200)
-    private String titleZh;
+    /** 展示名（单语）；为空时页面回落 {@link #packageName}。 */
+    @Column(name = "display_name", length = 200)
+    private String displayName;
 
-    @Column(name = "title_en", length = 200)
-    private String titleEn;
+    /** 一句话简介（单语）；为空时卡片不占位。 */
+    @Column(columnDefinition = "TEXT")
+    private String summary;
 
-    @Column(name = "summary_zh", columnDefinition = "TEXT")
-    private String summaryZh;
-
-    @Column(name = "summary_en", columnDefinition = "TEXT")
-    private String summaryEn;
-
-    @Column(name = "icon_key", length = 512)
-    private String iconKey;
-
-    @Column(name = "repository_url", length = 1000)
-    private String repositoryUrl;
-
-    @Column(name = "author_display", length = 120)
-    private String authorDisplay;
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 16)
-    private PluginStatus status;
+    /** 独立归属人：可转移；createdBy 永远是创建人。页面作者名由本列回查用户账号。 */
+    @Column(name = "owner_id", nullable = false, length = 255)
+    private String ownerId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private PluginVisibility visibility;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private PluginStatus status;
+
     /** 最新已上架版本；为空即「尚无可用版本」（待审 / 待代发 / 全部撤版）。 */
     @Column(name = "latest_version_id")
     private Long latestVersionId;
 
-    // 裁决值按小写文本存储，避免 Hibernate 写入大写值后被 ck_plugin_scan_verdict 拒绝。
-    @Column(name = "latest_scan_verdict", length = 16)
-    private String latestScanVerdict;
-
-    @Column(name = "archived_at")
-    private Instant archivedAt;
-
-    @Column(name = "archived_by", length = 255)
-    private String archivedBy;
-
-    @Column(name = "archive_reason", length = 1000)
-    private String archiveReason;
-
-    @Column(name = "prompt_copy_count", nullable = false)
-    private long promptCopyCount;
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
-
-    @Column(name = "created_by", nullable = false, length = 255)
-    private String createdBy;
-
-    /** 独立归属人：可转移；createdBy 永远是创建人。 */
-    @Column(name = "owner_id", nullable = false, length = 255)
-    private String ownerId;
+    @Column(name = "icon_key", length = 512)
+    private String iconKey;
 
     /** 与 status 正交的隐藏标志：下架 / 治理隐藏共用这一档，不参与状态迁移。 */
     @Column(name = "hidden", nullable = false)
@@ -120,6 +88,22 @@ public class Plugin {
 
     @Column(name = "hidden_by", length = 255)
     private String hiddenBy;
+
+    // 裁决值按小写文本存储，避免 Hibernate 写入大写值后被 ck_plugin_scan_verdict 拒绝。
+    @Column(name = "latest_scan_verdict", length = 16)
+    private String latestScanVerdict;
+
+    @Column(name = "prompt_copy_count", nullable = false)
+    private long promptCopyCount;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "created_by", nullable = false, length = 255)
+    private String createdBy;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
 
     @Column(name = "updated_by", length = 255)
     private String updatedBy;
@@ -176,32 +160,16 @@ public class Plugin {
         return packageName;
     }
 
-    public String getTitleZh() {
-        return titleZh;
+    public String getDisplayName() {
+        return displayName;
     }
 
-    public String getTitleEn() {
-        return titleEn;
-    }
-
-    public String getSummaryZh() {
-        return summaryZh;
-    }
-
-    public String getSummaryEn() {
-        return summaryEn;
+    public String getSummary() {
+        return summary;
     }
 
     public String getIconKey() {
         return iconKey;
-    }
-
-    public String getRepositoryUrl() {
-        return repositoryUrl;
-    }
-
-    public String getAuthorDisplay() {
-        return authorDisplay;
     }
 
     public PluginStatus getStatus() {
@@ -218,18 +186,6 @@ public class Plugin {
 
     public PluginScanVerdict getLatestScanVerdict() {
         return latestScanVerdict == null ? null : PluginScanVerdict.fromDbValue(latestScanVerdict);
-    }
-
-    public Instant getArchivedAt() {
-        return archivedAt;
-    }
-
-    public String getArchivedBy() {
-        return archivedBy;
-    }
-
-    public String getArchiveReason() {
-        return archiveReason;
     }
 
     public long getPromptCopyCount() {
@@ -264,36 +220,24 @@ public class Plugin {
         return updatedAt;
     }
 
+    public String getUpdatedBy() {
+        return updatedBy;
+    }
+
     public Set<Long> getLabelIds() {
         return Collections.unmodifiableSet(labelIds);
     }
 
-    public void setTitleZh(String titleZh) {
-        this.titleZh = titleZh;
+    public void setDisplayName(String displayName) {
+        this.displayName = displayName;
     }
 
-    public void setTitleEn(String titleEn) {
-        this.titleEn = titleEn;
-    }
-
-    public void setSummaryZh(String summaryZh) {
-        this.summaryZh = summaryZh;
-    }
-
-    public void setSummaryEn(String summaryEn) {
-        this.summaryEn = summaryEn;
+    public void setSummary(String summary) {
+        this.summary = summary;
     }
 
     public void setIconKey(String iconKey) {
         this.iconKey = iconKey;
-    }
-
-    public void setRepositoryUrl(String repositoryUrl) {
-        this.repositoryUrl = repositoryUrl;
-    }
-
-    public void setAuthorDisplay(String authorDisplay) {
-        this.authorDisplay = authorDisplay;
     }
 
     public void setVisibility(PluginVisibility visibility) {
@@ -311,31 +255,34 @@ public class Plugin {
     }
 
     /**
-     * 是否已上架：容器在用、未被隐藏，且存在已上架版本。
+     * 是否已发布：容器在用、未被隐藏，且存在已发布版本。
      *
      * <p>与技能侧「published = latestVersionId 非空」同构。归档只影响 {@code status}，
      * 不清 {@code latestVersionId}——归档后可取消归档，指针不需要重建。
      */
-    public boolean isListed() {
+    public boolean isPublished() {
         return status == PluginStatus.ACTIVE && !hidden && latestVersionId != null;
     }
 
-    /** 是否存在已上架版本（不看隐藏与归档）：仅供「撤空版本」判断，不代表对外可见。 */
-    public boolean hasListedVersion() {
+    /** 是否存在已发布版本（不看隐藏与归档）：仅供「撤空版本」判断，不代表对外可见。 */
+    public boolean hasPublishedVersion() {
         return latestVersionId != null;
     }
 
-    /** 归档：唯一终态，禁止新版本与分发；包名继续占用。幂等。 */
-    public void archive(String actor, String reason) {
+    /**
+     * 归档：唯一终态，禁止新版本与分发；包名继续占用。幂等。
+     *
+     * <p>不再单独记归档时间与理由：动作时刻就是 {@code updated_at}，操作人是 {@code updated_by}，
+     * 理由只进审计（{@code audit_log}）而不落业务行。
+     */
+    public void archive(String actor) {
         requireNonBlank(actor, "actor");
-        requireNonBlank(reason, "reason");
         if (status == PluginStatus.ARCHIVED) {
             return;
         }
         this.status = PluginStatus.ARCHIVED;
-        this.archivedAt = Instant.now(Clock.systemUTC());
-        this.archivedBy = actor;
-        this.archiveReason = reason;
+        touch(Instant.now(Clock.systemUTC()));
+        this.updatedBy = actor;
     }
 
     /** 取消归档：回到在用，但**不自动解除隐藏**，需要再走一次显隐操作才对外可见。 */
@@ -343,9 +290,8 @@ public class Plugin {
         requireNonBlank(actor, "actor");
         requireStatus(PluginStatus.ARCHIVED);
         this.status = PluginStatus.ACTIVE;
-        this.archivedAt = null;
-        this.archivedBy = null;
-        this.archiveReason = null;
+        touch(Instant.now(Clock.systemUTC()));
+        this.updatedBy = actor;
     }
 
     /** 隐藏（下架 / 治理隐藏同一档）：只写 hidden 三列，不迁移 status。幂等。 */

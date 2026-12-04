@@ -25,10 +25,8 @@ public class JpaHiddenPluginQueryRepository implements HiddenPluginQueryReposito
               AND (CAST(:namespaceId AS BIGINT) IS NULL OR p.namespace_id = :namespaceId)
               AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(p.package_name, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.slug, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.title_zh, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.title_en, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.summary_zh, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.summary_en, ''))) > 0)
+                   OR POSITION(:keyword IN LOWER(COALESCE(p.display_name, ''))) > 0
+                   OR POSITION(:keyword IN LOWER(COALESCE(p.summary, ''))) > 0)
             """;
 
     private final EntityManager entityManager;

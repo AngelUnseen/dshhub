@@ -34,6 +34,7 @@ import com.scb.dshhub.repository.PluginIndexQueryRepository;
 import com.scb.dshhub.service.LabelLocalizationService;
 import com.scb.dshhub.service.PublicLabelAppService;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import java.util.List;
@@ -54,7 +55,8 @@ class S27IndexLabelTest {
         LabelDefinitionRepository definitions = mock(LabelDefinitionRepository.class);
         LabelTranslationRepository translations = mock(LabelTranslationRepository.class);
         var repository = new PluginIndexQueryRepository(entityManager, namespaces, versions,
-                links, definitions, translations, mock(PluginScanReportRepository.class), new PluginNamespaceContexts());
+                links, definitions, translations, mock(PluginScanReportRepository.class), new PluginNamespaceContexts(),
+                mock(PluginOwnerDisplayNames.class));
 
         when(entityManager.createQuery(eq(PluginIndexQueryRepository.INDEXABLE_PLUGIN_JPQL), eq(Plugin.class)))
                 .thenReturn(query);
@@ -116,7 +118,7 @@ class S27IndexLabelTest {
     private static Plugin listedPlugin(Long id, Long namespaceId, String slug, PluginVisibility visibility) {
         Plugin plugin = new Plugin(namespaceId, slug, "dsh-plugin-" + slug, "author-1", visibility);
         ReflectionTestUtils.setField(plugin, "id", id);
-        plugin.setTitleEn("Title " + slug);
+        plugin.setDisplayName("Title " + slug);
         plugin.pointToLatestVersion(id + 100, null);
         return plugin;
     }

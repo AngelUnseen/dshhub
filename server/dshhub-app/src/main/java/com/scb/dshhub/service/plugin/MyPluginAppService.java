@@ -221,20 +221,17 @@ public class MyPluginAppService {
         return plugin.getNamespaceId().equals(namespaceId);
     }
 
-    /** 关键词模糊匹配：命中包名、slug、中英文标题或摘要任一字段即视为匹配；null 关键词表示不过滤。 */
+    /** 关键词模糊匹配：命中包名、slug、展示名或简介任一字段即视为匹配；null 关键词表示不过滤。 */
     private boolean matchesKeyword(Plugin plugin, String keyword) {
         if (keyword == null) {
             return true;
         }
         String packageName = lower(plugin.getPackageName());
         String slug = lower(plugin.getSlug());
-        String titleZh = lower(plugin.getTitleZh());
-        String titleEn = lower(plugin.getTitleEn());
-        String summaryZh = lower(plugin.getSummaryZh());
-        String summaryEn = lower(plugin.getSummaryEn());
+        String displayName = lower(plugin.getDisplayName());
+        String summary = lower(plugin.getSummary());
         return packageName.contains(keyword) || slug.contains(keyword)
-                || titleZh.contains(keyword) || titleEn.contains(keyword)
-                || summaryZh.contains(keyword) || summaryEn.contains(keyword);
+                || displayName.contains(keyword) || summary.contains(keyword);
     }
 
     /** 安全小写工具：null 视为空字符串，避免关键词匹配时的空指针。 */

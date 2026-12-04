@@ -10,7 +10,6 @@ import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
@@ -44,12 +43,14 @@ public class PluginSearchAppService {
     private final NamespacePluginQueryRepository managementQuery;
     private final PluginQueryService pluginQueryService;
     private final PluginNamespaceContexts namespaceContexts;
+    private final PluginOwnerDisplayNames ownerDisplayNames;
 
     public PluginSearchAppService(@Qualifier("postgresPluginFullTextQueryService") SearchQueryService searchQueryService,
                                   NamespaceService namespaceService, RbacService rbacService,
                                   PluginRepository pluginRepository, NamespaceRepository namespaceRepository,
                                   PluginVersionRepository versionRepository, NamespacePluginQueryRepository managementQuery,
-                                  PluginQueryService pluginQueryService, PluginNamespaceContexts namespaceContexts) {
+                                  PluginQueryService pluginQueryService, PluginNamespaceContexts namespaceContexts,
+                                  PluginOwnerDisplayNames ownerDisplayNames) {
         this.searchQueryService = searchQueryService;
         this.namespaceService = namespaceService;
         this.rbacService = rbacService;
@@ -59,6 +60,7 @@ public class PluginSearchAppService {
         this.managementQuery = managementQuery;
         this.pluginQueryService = pluginQueryService;
         this.namespaceContexts = namespaceContexts;
+        this.ownerDisplayNames = ownerDisplayNames;
     }
 
     public record SearchResponse(
@@ -155,33 +157,39 @@ public class PluginSearchAppService {
                 }).toList();
         Map<Long, PluginSummaryResponse.Management> managementByPluginId = managedContext == null ? Map.of()
                 : managementQuery.managementByPlugin(pagePlugins, managedContext, actor, versionsByPluginId.keySet());
+        Map<String, String> ownerNames = ownerDisplayNames.resolve(
+                pagePlugins.stream().map(Plugin::getOwnerId).toList());
 
         return pagePlugins.stream().map(plugin -> toSummaryResponse(plugin,
                 namespacesById.get(plugin.getNamespaceId()), versionsByPluginId.getOrDefault(plugin.getId(), List.of()),
-                actor, managementByPluginId.get(plugin.getId()))).toList();
+                actor, managementByPluginId.get(plugin.getId()), ownerNames)).toList();
     }
 
     private PluginSummaryResponse toSummaryResponse(Plugin plugin, Namespace namespace,
-            List<PluginVersion> versions, PluginVisibilityActor actor, PluginSummaryResponse.Management management) {
+            List<PluginVersion> versions, PluginVisibilityActor actor, PluginSummaryResponse.Management management,
+            Map<String, String> ownerNames) {
         var context = namespaceContexts.contextOf(namespace);
         var decision = PluginVisibilityPolicy.evaluate(plugin, context, actor);
         PluginVersion published = versions.isEmpty() ? null : versions.getFirst();
         var publishedVersion = published == null ? null : new PluginSummaryResponse.PublishedVersion(
                 published.getId(), published.getVersion(), published.getStatus(), published.getPublishTimestamp());
         return new PluginSummaryResponse(plugin.getId(), namespace.getSlug(), plugin.getSlug(), plugin.getPackageName(),
-                localizedText(plugin.getTitleZh(), plugin.getTitleEn()),
-                localizedText(plugin.getSummaryZh(), plugin.getSummaryEn()),
+                blankToNull(plugin.getDisplayName()), blankToNull(plugin.getSummary()),
                 pluginQueryService.iconUrl(plugin.getIconKey()),
-                plugin.getAuthorDisplay() == null || plugin.getAuthorDisplay().isBlank()
-                        ? namespace.getDisplayName() : plugin.getAuthorDisplay(),
+                firstNonBlank(ownerNames.get(plugin.getOwnerId()), namespace.getDisplayName()),
                 publishedVersion == null ? null : publishedVersion.version(), plugin.getStatus(), publishedVersion,
                 plugin.getPromptCopyCount(), plugin.getVisibility().name(), context.isPublic(),
                 decision.statusKey(), decision.noticeKey(), null, management);
     }
 
-    private LocalizedText localizedText(String zh, String en) {
-        String chinese = zh == null || zh.isBlank() ? null : zh.trim();
-        String english = en == null || en.isBlank() ? null : en.trim();
-        return chinese == null && english == null ? null : new LocalizedText(chinese, english, null, null);
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private static String firstNonBlank(String first, String second) {
+        if (first != null && !first.isBlank()) {
+            return first.trim();
+        }
+        return second == null || second.isBlank() ? null : second.trim();
     }
 }

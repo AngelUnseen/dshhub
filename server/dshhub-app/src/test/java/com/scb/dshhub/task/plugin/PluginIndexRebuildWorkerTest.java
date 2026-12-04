@@ -288,14 +288,14 @@ class PluginIndexRebuildWorkerTest {
     private static PluginIndexService.PreparedInput preparedInput(int pluginCount, boolean overflow) {
         Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 10L);
-        plugin.setTitleZh("你好插件");
-        plugin.setTitleEn("Hello plugin");
+        plugin.setDisplayName("你好插件");
+        plugin.setSummary("一句话简介");
         plugin.pointToLatestVersion(21L, null);
         PluginVersion version = new PluginVersion(10L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(version, "id", 21L);
         version.markPublished(1_700_000_000L);
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team-a", "Team A", "dev-tools", null,
+        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team-a", "Team A", "Alice", "dev-tools", null,
                 List.of(PluginIndexVersionRow.of(version)));
         PluginIndexInput input = new PluginIndexInput(
                 LocalizedText.of("Acme 插件市场", "Acme Plugin Market", null, null),

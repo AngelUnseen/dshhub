@@ -24,6 +24,7 @@ import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import java.time.Clock;
 import java.time.Instant;
@@ -74,7 +75,8 @@ class S17InstallPromptUniquenessTest {
         urls = new PluginPublicUrlBuilder(BASE_URL, "/");
         service = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
-                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class));
+                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class),
+                mock(PluginOwnerDisplayNames.class));
     }
 
     @Test
@@ -155,7 +157,7 @@ class S17InstallPromptUniquenessTest {
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author-1", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 10L);
-        plugin.setTitleEn("Hello plugin");
+        plugin.setDisplayName("Hello plugin");
         plugin.pointToLatestVersion(20L, null);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(plugin));
         when(versions.findByPluginId(10L)).thenReturn(List.of(history));

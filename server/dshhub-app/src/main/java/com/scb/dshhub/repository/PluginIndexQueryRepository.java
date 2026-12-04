@@ -19,6 +19,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -67,6 +68,7 @@ public class PluginIndexQueryRepository {
     private final LabelTranslationRepository labelTranslations;
     private final PluginScanReportRepository scanReports;
     private final PluginNamespaceContexts namespaceContexts;
+    private final PluginOwnerDisplayNames ownerDisplayNames;
 
     public PluginIndexQueryRepository(EntityManager entityManager,
                                       NamespaceRepository namespaces,
@@ -75,7 +77,8 @@ public class PluginIndexQueryRepository {
                                       LabelDefinitionRepository labelDefinitions,
                                       LabelTranslationRepository labelTranslations,
                                       PluginScanReportRepository scanReports,
-                                      PluginNamespaceContexts namespaceContexts) {
+                                      PluginNamespaceContexts namespaceContexts,
+                                      PluginOwnerDisplayNames ownerDisplayNames) {
         this.entityManager = Objects.requireNonNull(entityManager, "entityManager must not be null");
         this.namespaces = Objects.requireNonNull(namespaces, "namespaces must not be null");
         this.versions = Objects.requireNonNull(versions, "versions must not be null");
@@ -85,6 +88,8 @@ public class PluginIndexQueryRepository {
         this.scanReports = Objects.requireNonNull(scanReports, "scanReports must not be null");
         this.namespaceContexts = Objects.requireNonNull(namespaceContexts,
                 "namespaceContexts must not be null");
+        this.ownerDisplayNames = Objects.requireNonNull(ownerDisplayNames,
+                "ownerDisplayNames must not be null");
     }
 
     /**
@@ -149,6 +154,8 @@ public class PluginIndexQueryRepository {
         List<Long> pluginIds = indexable.stream().map(Plugin::getId).toList();
         Map<Long, List<PluginVersion>> versionsByPlugin = loadVersions(pluginIds);
         Map<Long, String> primaryCategoryByPlugin = loadPrimaryCategories(pluginIds);
+        Map<String, String> ownerNames = ownerDisplayNames.resolve(
+                indexable.stream().map(Plugin::getOwnerId).toList());
 
         List<PluginIndexEntry> entries = new ArrayList<>(indexable.size());
         for (Plugin plugin : indexable) {
@@ -163,7 +170,8 @@ public class PluginIndexQueryRepository {
                 rows.add(new PluginIndexVersionRow(version, reportTarballSha512(version)));
             }
             entries.add(new PluginIndexEntry(plugin, namespace.getSlug(), namespace.getDisplayName(),
-                    primaryCategoryByPlugin.get(plugin.getId()), plugin.getIconKey(), rows));
+                    ownerNames.get(plugin.getOwnerId()), primaryCategoryByPlugin.get(plugin.getId()),
+                    plugin.getIconKey(), rows));
         }
         return new IndexRows(entries, overflow);
     }

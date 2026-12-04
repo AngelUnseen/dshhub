@@ -188,13 +188,16 @@ public class PluginGovernanceService {
     /**
      * 归档：与技能侧 archive 同义——禁止新版本与分发、元数据保留、包名继续占用。
      * 幂等；已归档再调只写一次审计。
+     *
+     * <p>{@code reason} 只进审计（{@code audit_log}），不落插件行：归档时间与操作人
+     * 分别由 {@code updated_at} / {@code updated_by} 承载。
      */
     public PluginGovernanceResult archive(String namespace, String slug, String reason, Actor actor,
                                           AuditRequestContext request) {
         Plugin plugin = load(namespace, slug);
         requirePermission(actor.canManage(plugin));
         boolean changed = plugin.getStatus() != PluginStatus.ARCHIVED;
-        plugin.archive(actor.identity().id(), reason);
+        plugin.archive(actor.identity().id());
         if (changed) {
             record(plugin, null, "PLUGIN_ARCHIVED", affectedVersions(plugin).put("reason", reason), actor, request);
         }

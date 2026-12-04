@@ -10779,8 +10779,8 @@ export interface components {
             namespace?: string;
             slug?: string;
             packageName?: string;
-            title?: components["schemas"]["LocalizedText"];
-            description?: components["schemas"]["LocalizedText"];
+            displayName?: string;
+            summary?: string;
             iconUrl?: string;
             author?: string;
             latestVersion?: string;
@@ -10832,12 +10832,11 @@ export interface components {
             namespace?: string;
             slug?: string;
             packageName?: string;
-            title?: components["schemas"]["LocalizedText"];
-            description?: components["schemas"]["LocalizedText"];
+            displayName?: string;
+            summary?: string;
             iconUrl?: string;
             author?: string;
             homepage?: string;
-            repositoryUrl?: string;
             visibility?: string;
             namespaceIsPublic?: boolean;
             statusKey?: string;

@@ -230,7 +230,7 @@ class PluginInstallDocServiceTest {
         PluginVersion row = new PluginVersion(10L, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         row.markPublished(1_700_000_000L);
-        return new PluginIndexEntry(plugin, "team-a", "Team A", null, null,
+        return new PluginIndexEntry(plugin, "team-a", "Team A", "Alice", null, null,
                 List.of(PluginIndexVersionRow.of(row)));
     }
 
