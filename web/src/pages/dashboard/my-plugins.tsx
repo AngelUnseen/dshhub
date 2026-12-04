@@ -50,15 +50,18 @@ export function MyPluginsPage() {
     setKeywordInput('')
     updateSearch({ q: undefined, namespace: undefined, filter: undefined })
   }
-  const hasFilters = Boolean(q || namespace) || filter !== 'ALL'
   const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
+  // HIDDEN 是平台治理视图：非超管看不到入口，URL 里残留的 HIDDEN 也退化为 ALL。
+  const visibleFilters = FILTERS.filter(value => value !== 'HIDDEN' || superAdmin)
+  const effectiveFilter = filter === 'HIDDEN' && !superAdmin ? 'ALL' : filter
+  const hasFilters = Boolean(q || namespace) || effectiveFilter !== 'ALL'
   const platformAdmin = superAdmin || (user?.platformRoles?.includes('SKILL_ADMIN') ?? false)
   const adminSpaces = new Set(namespaces.data?.filter(space =>
     space.currentUserRole === 'OWNER' || space.currentUserRole === 'ADMIN').map(space => space.slug))
   const query: MyPluginQuery = {
     page,
     size: PAGE_SIZE,
-    filter: filter === 'ALL' ? undefined : filter,
+    filter: effectiveFilter === 'ALL' ? undefined : effectiveFilter,
     q: q || undefined,
     namespace,
   }
@@ -148,14 +151,14 @@ export function MyPluginsPage() {
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label={t('mySkills.statusFilterLabel')} className="flex flex-wrap gap-2">
-            {FILTERS.map(value => (
+            {visibleFilters.map(value => (
               <Button
                 key={value}
                 type="button"
                 size="sm"
                 className={styles.filterButton}
-                variant={filter === value ? 'default' : 'outline'}
-                aria-pressed={filter === value}
+                variant={effectiveFilter === value ? 'default' : 'outline'}
+                aria-pressed={effectiveFilter === value}
                 onClick={() => updateSearch({ filter: value === 'ALL' ? undefined : value })}
               >
                 {t(`mySkills.filters.${value}`)}
@@ -181,17 +184,22 @@ export function MyPluginsPage() {
         <EmptyState title={hasFilters ? t('plugin.visibility.namespaceList.noMatches') : t('plugin.pages.mineEmpty')} />
       )}
       <ul className="grid gap-3">
-        {items.map(item => item.namespace && item.slug && (
+        {items.map(item => {
+          // hidden 是与 status 正交的标志：隐藏时「已隐藏」优先于 LISTED 等状态文案。
+          const hidden = item.hidden === true || item.status === 'HIDDEN'
+          return item.namespace && item.slug && (
           <li key={`${item.namespace}/${item.slug}`} className="space-y-3 rounded-xl border bg-card p-4 sm:px-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2">
-                  {item.status === 'LISTED' ? (
+                  {item.status === 'LISTED' && !hidden ? (
                     <Link className="break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
                       {item.packageName ?? item.slug}
                     </Link>
                   ) : <span className="break-all font-medium">{item.packageName ?? item.slug}</span>}
-                  {item.status && (
+                  {hidden ? (
+                    <span className="badge-soft bg-muted text-foreground">{t('mySkills.filters.HIDDEN')}</span>
+                  ) : item.status && (
                     <span className="badge-soft bg-muted text-foreground">
                       {t(item.status === 'LISTED' && item.statusKey ? item.statusKey : `plugin.visibility.namespaceList.status.${item.status}`)}
                     </span>
@@ -202,15 +210,15 @@ export function MyPluginsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {item.status === 'LISTED' && isPluginVisibility(item.visibility) && <PluginVisibilityControl
+                {item.status === 'LISTED' && !hidden && isPluginVisibility(item.visibility) && <PluginVisibilityControl
                   namespace={item.namespace} slug={item.slug} visibility={item.visibility} name={item.packageName ?? item.slug} />}
-                {item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
+                {!hidden && item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
                   name={item.packageName ?? item.slug} status={item.status} canManage={platformAdmin || adminSpaces.has(item.namespace)}
                   canManageVersions superAdmin={superAdmin} />}
               </div>
             </div>
-            {item.status === 'LISTED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
-            {item.awaitingPublishVersion && (
+            {item.status === 'LISTED' && !hidden && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
+            {!hidden && item.awaitingPublishVersion && (
               <div className="w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {/* 作者可见的等待面（design §4.6 附表）：阶段 + 版本；非成员永远看不到这里。 */}
@@ -240,7 +248,8 @@ export function MyPluginsPage() {
               </div>
             )}
           </li>
-        ))}
+          )
+        })}
       </ul>
       {plugins.data && totalPages > 1 && (
         <Pagination page={Math.min(page, totalPages - 1)} totalPages={totalPages}

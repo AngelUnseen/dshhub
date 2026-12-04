@@ -143,6 +143,7 @@ public class PluginSearchAppService {
         PluginNamespaceContext managedContext = managedNamespace == null ? null
                 : namespaceContexts.contextOf(managedNamespace);
         List<Plugin> pagePlugins = pluginIds.stream().map(pluginsById::get).filter(Objects::nonNull)
+                .filter(plugin -> !plugin.isHidden())
                 .filter(plugin -> namespacesById.containsKey(plugin.getNamespaceId()))
                 .filter(plugin -> namespaceId == null || namespaceId.equals(plugin.getNamespaceId()))
                 .filter(plugin -> {

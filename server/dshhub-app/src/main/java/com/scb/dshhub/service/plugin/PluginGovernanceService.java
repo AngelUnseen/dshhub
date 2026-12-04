@@ -16,6 +16,7 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.observability.RequestIdAccessor;
@@ -99,6 +100,47 @@ public class PluginGovernanceService {
         }
         record(plugin, null, action == LifecycleAction.HIDE ? "PLUGIN_HIDDEN" : "PLUGIN_RESTORED",
                 AuditDetail.builder().put("reasonCode", reasonCode == null ? "MANUAL" : reasonCode), actor, request);
+        return new PluginGovernanceResult(plugin.getStatus(), listed(plugin).isEmpty());
+    }
+
+    /**
+     * 与 status 正交的隐藏治理：只写 hidden / hidden_at / hidden_by，不改 status。
+     * 权限沿用现有 canManage（平台 admin 或空间 admin），审计与索引标脏复用 record。
+     */
+    public PluginGovernanceResult setHidden(String namespace, String slug, boolean hidden,
+                                            Actor actor, AuditRequestContext request) {
+        Plugin plugin = load(namespace, slug, false);
+        requirePermission(actor.canManage(plugin));
+        if (hidden) {
+            plugin.setHidden(true);
+            plugin.setHiddenAt(Instant.now(java.time.Clock.systemUTC()));
+            plugin.setHiddenBy(actor.identity().id());
+        } else {
+            plugin.setHidden(false);
+            plugin.setHiddenAt(null);
+            plugin.setHiddenBy(null);
+        }
+        record(plugin, null, hidden ? "PLUGIN_SET_HIDDEN" : "PLUGIN_SET_VISIBLE",
+                AuditDetail.builder().put("hidden", hidden), actor, request);
+        return new PluginGovernanceResult(plugin.getStatus(), listed(plugin).isEmpty());
+    }
+
+    /**
+     * 转移归属人：只改 owner_id，created_by 保留创建人。仅 SUPER_ADMIN 可用。
+     */
+    public PluginGovernanceResult transferOwner(String namespace, String slug, String newOwnerId,
+                                                Actor actor, AuditRequestContext request) {
+        requirePermission(actor.identity().superAdmin());
+        if (newOwnerId == null || newOwnerId.isBlank()) {
+            throw new DomainBadRequestException("plugin.error.invalidOwner");
+        }
+        Plugin plugin = load(namespace, slug, true);
+        String previousOwnerId = plugin.getOwnerId();
+        plugin.transferOwner(newOwnerId.trim());
+        audit.record(actor.identity().id(), "PLUGIN_OWNER_TRANSFERRED", "PLUGIN", plugin.getId(),
+                requestId.current(), request.clientIp(), request.userAgent(),
+                AuditDetail.builder().put("previousOwnerId", previousOwnerId)
+                        .put("ownerId", newOwnerId.trim()).build());
         return new PluginGovernanceResult(plugin.getStatus(), listed(plugin).isEmpty());
     }
 

@@ -39,7 +39,6 @@ public class MySkillAppService {
     }
 
     private final SkillRepository skillRepository;
-    private final SkillVersionRepository skillVersionRepository;
     private final StarredSkillQueryRepository starredSkillQueryRepository;
     private final SkillSubscriptionRepository skillSubscriptionRepository;
     private final MySkillQueryRepository mySkillQueryRepository;
@@ -51,14 +50,13 @@ public class MySkillAppService {
     public MySkillAppService(
             SkillOwnerAccessPolicy ownerAccess,
             SkillRepository skillRepository,
-            SkillVersionRepository skillVersionRepository,
             StarredSkillQueryRepository starredSkillQueryRepository,
             SkillSubscriptionRepository skillSubscriptionRepository,
             MySkillQueryRepository mySkillQueryRepository,
             HiddenSkillQueryRepository hiddenSkillQueryRepository,
             SkillLifecycleProjectionService skillLifecycleProjectionService,
             NamespaceRepository namespaceRepository) {
-        this(ownerAccess, skillRepository, skillVersionRepository, starredSkillQueryRepository,
+        this(ownerAccess, skillRepository, starredSkillQueryRepository,
                 skillSubscriptionRepository, mySkillQueryRepository, hiddenSkillQueryRepository,
                 skillLifecycleProjectionService, namespaceRepository, null);
     }
@@ -67,7 +65,6 @@ public class MySkillAppService {
     public MySkillAppService(
             SkillOwnerAccessPolicy ownerAccess,
             SkillRepository skillRepository,
-            SkillVersionRepository skillVersionRepository,
             StarredSkillQueryRepository starredSkillQueryRepository,
             SkillSubscriptionRepository skillSubscriptionRepository,
             MySkillQueryRepository mySkillQueryRepository,
@@ -78,7 +75,6 @@ public class MySkillAppService {
         this.suiteMembershipProjection = suiteMembershipProjection;
         this.ownerAccess = ownerAccess;
         this.skillRepository = skillRepository;
-        this.skillVersionRepository = skillVersionRepository;
         this.starredSkillQueryRepository = starredSkillQueryRepository;
         this.skillSubscriptionRepository = skillSubscriptionRepository;
         this.mySkillQueryRepository = mySkillQueryRepository;

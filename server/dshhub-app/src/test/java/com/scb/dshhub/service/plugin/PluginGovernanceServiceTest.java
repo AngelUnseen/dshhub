@@ -31,6 +31,7 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
@@ -124,6 +125,47 @@ class PluginGovernanceServiceTest {
         verify(index, times(4)).markDirty();
         verify(audit).record(eq("root"), eq("PLUGIN_NAME_RELEASED"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), anyString());
+    }
+
+    @Test
+    void setHiddenIsOrthogonalToStatusAndRequiresManagePermission() {
+        plugin.markListed(3L);
+        PluginStatus before = plugin.getStatus();
+
+        assertThatThrownBy(() -> service.setHidden("team", "demo", true, author, request))
+                .isInstanceOf(PluginApiException.class);
+        assertThat(plugin.isHidden()).isFalse();
+
+        service.setHidden("team", "demo", true, admin, request);
+        assertThat(plugin.isHidden()).isTrue();
+        assertThat(plugin.getStatus()).isEqualTo(before);
+        assertThat(plugin.getHiddenBy()).isEqualTo("admin");
+        assertThat(plugin.getHiddenAt()).isNotNull();
+        verify(audit).record(eq("admin"), eq("PLUGIN_SET_HIDDEN"), eq("PLUGIN"), eq(2L),
+                nullable(String.class), eq("127.0.0.1"), eq("test"),
+                eq("{\"hidden\":true}"));
+
+        service.setHidden("team", "demo", false, admin, request);
+        assertThat(plugin.isHidden()).isFalse();
+        assertThat(plugin.getHiddenAt()).isNull();
+        assertThat(plugin.getHiddenBy()).isNull();
+        assertThat(plugin.getStatus()).isEqualTo(before);
+        verify(index, times(2)).markDirty();
+    }
+
+    @Test
+    void onlySuperAdminCanTransferOwnerAndCreatedByStaysIntact() {
+        assertThatThrownBy(() -> service.transferOwner("team", "demo", "new-owner", admin, request))
+                .isInstanceOf(PluginApiException.class);
+        assertThatThrownBy(() -> service.transferOwner("team", "demo", "   ", root, request))
+                .isInstanceOf(DomainBadRequestException.class);
+
+        service.transferOwner("team", "demo", "  new-owner  ", root, request);
+        assertThat(plugin.getOwnerId()).isEqualTo("new-owner");
+        assertThat(plugin.getCreatedBy()).isEqualTo("author");
+        verify(audit).record(eq("root"), eq("PLUGIN_OWNER_TRANSFERRED"), eq("PLUGIN"), eq(2L),
+                nullable(String.class), eq("127.0.0.1"), eq("test"),
+                eq("{\"previousOwnerId\":\"author\",\"ownerId\":\"new-owner\"}"));
     }
 
     private PluginVersion listed(String number, long id) {

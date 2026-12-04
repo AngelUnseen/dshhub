@@ -98,7 +98,13 @@ class PluginMarketLabelFilterTest {
             when(published.getVersion()).thenReturn("1.2.3");
             when(published.getStatus()).thenReturn(PluginVersionStatus.LISTED);
             when(published.getPublishTimestamp()).thenReturn(1_800_000_000L);
-            when(versions.findListedByPluginIdIn(anyList())).thenReturn(List.of(published));
+            when(versions.findListedByPluginIdIn(anyList())).thenAnswer(invocation -> {
+                var pluginIds = (java.util.List<Long>) invocation.getArgument(0);
+                return pluginIds.contains(published.getPluginId()) ? List.of(published) : List.of();
+            });
+            when(versions.findByPluginId(any())).thenReturn(List.of());
+            when(versions.findAwaitingPublicationByPluginIdIn(anyList())).thenReturn(List.of());
+            when(namespaces.findBySlug("sample")).thenReturn(java.util.Optional.of(namespace));
             var plugins = mock(PluginRepository.class);
             when(plugins.findByIdIn(anyList())).thenAnswer(invocation ->
                     session.createQuery("select p from Plugin p where p.id in :ids", Plugin.class)
@@ -178,13 +184,15 @@ class PluginMarketLabelFilterTest {
             morePlugins.commit();
 
             // 仓储不再承担状态筛选：同一查询会带回 DRAFT，由应用服务按统一 filter 匹配。
-            assertThat(workspace.findOwnPlugins("owner", "dsh-", "sample"))
+            assertThat(workspace.findOwnPlugins("owner", "dsh-", namespace.getId()))
                     .extracting(Plugin::getStatus)
                     .contains(PluginStatus.DRAFT, PluginStatus.LISTED);
-            var workspaceService = new MyPluginAppService(domainPlugins, workspace);
+            var workspaceService = new MyPluginAppService(domainPlugins, workspace,
+                    mock(HiddenPluginQueryRepository.class),
+                    new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions), namespaces);
             assertThat(workspaceService.listMyPlugins("owner", 0, 20, "PUBLISHED", "dsh-", "sample").items())
                     .allMatch(item -> item.status() == PluginStatus.LISTED);
-            assertThat(workspace.findOwnPlugins("owner", null, "missing")).isEmpty();
+            assertThat(workspace.findOwnPlugins("owner", null, -1L)).isEmpty();
             assertThat(workspace.findOwnPlugins("owner", "%", null)).isEmpty();
         }
     }

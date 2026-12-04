@@ -110,6 +110,12 @@ it('combines URL filters and returns to the first page when the status changes',
 })
 
 describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
+  it('does not offer the platform HIDDEN filter to non-superadmins', async () => {
+    renderPage()
+    expect(screen.queryByRole('button', { name: 'mySkills.filters.HIDDEN' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'mySkills.filters.ALL' })).toBeTruthy()
+  })
+
   it('shows the awaiting-publish block with the queued version for upload-sourced plugins', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({ awaitingPublishVersion: '1.0.0' })]))
     renderPage()
@@ -140,6 +146,18 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     expect(screen.getByRole('combobox', { name: 'plugin.visibility.change.title · demo' })).toBeTruthy()
     expect(screen.queryByText('plugin.review.awaitingPublish')).toBeNull()
     expect(screen.queryByRole('button', { name: 'plugin.review.publishRetry' })).toBeNull()
+  })
+
+  it('shows the hidden badge with priority even when the plugin is still LISTED', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({
+      status: 'LISTED', hidden: true, statusKey: 'plugin.visibility.status.listed',
+      awaitingPublishVersion: '1.0.0',
+    })]))
+    renderPage()
+    await screen.findByText('mySkills.filters.HIDDEN')
+    // 隐藏标志优先：LISTED 的状态文案、等待发布块都不再出现。
+    expect(screen.queryByText('plugin.visibility.status.listed')).toBeNull()
+    expect(screen.queryByText(/plugin\.review\.awaitingPublish/)).toBeNull()
   })
 
   it('retries with the exact coordinates and refreshes the owned list on success', async () => {

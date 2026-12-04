@@ -139,6 +139,25 @@ class PluginScanSummaryServiceTest {
     }
 
     @Test
+    @DisplayName("匿名面：hidden=true 的 LISTED 插件 → 404（公开扫描报告读路径排除隐藏插件）")
+    void userSummaryIsNotFoundForHiddenPlugin() {
+        Namespace namespace = namespace();
+        Plugin hidden = plugin(PluginStatus.LISTED, PluginVisibility.PUBLIC);
+        PluginVersion listed = version(PluginVersionStatus.LISTED);
+        PluginScanReport report = succeededReport(9L);
+        when(hidden.isHidden()).thenReturn(true);
+        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
+        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(hidden));
+        when(versions.findByPluginId(1L)).thenReturn(List.of(listed));
+        when(scanReports.findLatestSucceededByVersionId(VERSION_ID)).thenReturn(Optional.of(report));
+
+        PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
+                "team-a", "hello", "1.1.0", PluginVisibilityActor.anonymous());
+
+        assertThat(lookup.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+    }
+
+    @Test
     @DisplayName("匿名面：插件未上架 → 404")
     void userSummaryIsNotFoundWhenThePluginIsNotListed() {
         Namespace namespace = namespace();

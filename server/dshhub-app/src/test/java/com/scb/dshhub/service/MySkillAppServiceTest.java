@@ -82,7 +82,6 @@ class MySkillAppServiceTest {
         org.mockito.Mockito.lenient().when(managementQuery.getResultList()).thenReturn(List.of());
         ReflectionTestUtils.setField(mySkillQueryRepository, "entityManager", entityManager);
         service = new MySkillAppService(org.mockito.Mockito.mock(com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy.class), skillRepository,
-                skillVersionRepository,
                 starredSkillQueryRepository,
                 skillSubscriptionRepository,
                 mySkillQueryRepository,

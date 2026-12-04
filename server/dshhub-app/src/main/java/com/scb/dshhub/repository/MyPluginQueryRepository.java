@@ -5,12 +5,25 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import java.util.List;
 import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /** Owner-facing plugin queries and page-bounded lifecycle projections. */
 public interface MyPluginQueryRepository {
-    List<Plugin> findOwnPlugins(String userId, String keyword, String namespace);
+
+    /**
+     * 按独立归属人取回候选插件（owner_id），供内存态关键词 / 命名空间 / 生命周期筛选。
+     * hidden 与 REMOVED 的排除交给调用方的筛选判定，ARCHIVED 筛选仍需要看到 REMOVED 行。
+     */
+    List<Plugin> findOwnPlugins(String userId, String keyword, Long namespaceId);
+
+    /** 待审核专用分页查询：LATERAL 解析版本态，count 与 rows 共用同一谓词。 */
+    Page<Plugin> findPendingPlugins(String ownerId, String keyword, Long namespaceId, Pageable pageable);
 
     List<PluginSummaryResponse> getPluginSummaries(List<Plugin> plugins, String userId);
+
+    /** 隐藏治理视图专用摘要：跨 owner、不补 awaitingPublication。 */
+    List<PluginSummaryResponse> getHiddenPluginSummaries(List<Plugin> plugins);
 
     Map<Long, PluginVersion> getAwaitingPublication(List<Plugin> plugins);
 }

@@ -44,14 +44,14 @@ class MyPluginControllerTest {
     @DisplayName("缺省分页：page=0、size=10，且只查当前用户")
     void usesDocumentedPagingDefaults() {
         PageResponse<PluginSummaryResponse> page = new PageResponse<>(List.of(), 0, 0, 10);
-        when(myPluginAppService.listMyPlugins("user-1", 0, 10, null, null, null)).thenReturn(page);
+        when(myPluginAppService.listMyPlugins("user-1", 0, 10, null, null, null, Set.of("USER"))).thenReturn(page);
 
         ApiResponse<PageResponse<PluginSummaryResponse>> response =
                 controller.listMyPlugins(0, 10, null, null, null, principal);
 
         assertThat(response.code()).isZero();
         assertThat(response.data()).isSameAs(page);
-        verify(myPluginAppService).listMyPlugins("user-1", 0, 10, null, null, null);
+        verify(myPluginAppService).listMyPlugins("user-1", 0, 10, null, null, null, Set.of("USER"));
     }
 
     @Test
@@ -59,7 +59,7 @@ class MyPluginControllerTest {
     void forwardsExplicitPagingAndKeyword() {
         controller.listMyPlugins(2, 24, "PUBLISHED", "hello", "space", principal);
 
-        verify(myPluginAppService).listMyPlugins("user-1", 2, 24, "PUBLISHED", "hello", "space");
+        verify(myPluginAppService).listMyPlugins("user-1", 2, 24, "PUBLISHED", "hello", "space", Set.of("USER"));
     }
 
     @Test

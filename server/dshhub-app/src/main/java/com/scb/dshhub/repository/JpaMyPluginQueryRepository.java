@@ -20,6 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,16 +30,55 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 @Transactional(readOnly = true)
 public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
+
     private static final String OWN_FILTER = """
-            from Plugin p where p.createdBy = :userId
-              and (:namespace = '' or exists (
-                  select 1 from Namespace n where n.id = p.namespaceId and n.slug = :namespace))
+            from Plugin p where p.ownerId = :userId
+              and (:namespaceId is null or p.namespaceId = :namespaceId)
               and (:keyword = '' or locate(:keyword, lower(coalesce(p.packageName, ''))) > 0
                 or locate(:keyword, lower(coalesce(p.slug, ''))) > 0
                 or locate(:keyword, lower(coalesce(p.titleZh, ''))) > 0
                 or locate(:keyword, lower(coalesce(p.titleEn, ''))) > 0
                 or locate(:keyword, lower(coalesce(p.summaryZh, ''))) > 0
                 or locate(:keyword, lower(coalesce(p.summaryEn, ''))) > 0)
+            """;
+
+    /**
+     * 与 {@code PluginLifecycleProjectionService} 的 owner 版本解析同构的原生谓词：
+     * published 取 LISTED 的最新版本；preview 取比 published 更新的非 LISTED/YANKED 版本。
+     * count 与 rows 共用这段 SQL，保证 total 与分页内容一致。
+     */
+    private static final String PENDING_FROM_WHERE = """
+            FROM plugin p
+            LEFT JOIN LATERAL (
+                SELECT published.id, published.created_at FROM plugin_version published
+                WHERE published.plugin_id = p.id AND published.status = 'LISTED'
+                ORDER BY published.publish_timestamp DESC NULLS LAST,
+                         published.created_at DESC, published.id DESC
+                LIMIT 1
+            ) published ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT work.status FROM plugin_version work
+                WHERE work.plugin_id = p.id AND work.status NOT IN ('LISTED', 'YANKED')
+                  AND (published.id IS NULL OR (work.created_at, work.id) > (published.created_at, published.id))
+                ORDER BY work.created_at DESC, work.id DESC LIMIT 1
+            ) preview ON TRUE
+            WHERE p.owner_id = :ownerId AND p.hidden = FALSE
+              AND p.status NOT IN ('HIDDEN', 'REMOVED')
+              AND (CAST(:namespaceId AS BIGINT) IS NULL OR p.namespace_id = :namespaceId)
+              AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(p.package_name, ''))) > 0
+                   OR POSITION(:keyword IN LOWER(COALESCE(p.slug, ''))) > 0
+                   OR POSITION(:keyword IN LOWER(COALESCE(p.title_zh, ''))) > 0
+                   OR POSITION(:keyword IN LOWER(COALESCE(p.title_en, ''))) > 0
+                   OR POSITION(:keyword IN LOWER(COALESCE(p.summary_zh, ''))) > 0
+                   OR POSITION(:keyword IN LOWER(COALESCE(p.summary_en, ''))) > 0)
+              AND (p.status = 'PENDING'
+                   OR preview.status IN ('REVIEW_PENDING', 'APPROVED', 'PUBLISHING')
+                   OR EXISTS (
+                       SELECT 1 FROM plugin_version awaiting
+                       WHERE awaiting.plugin_id = p.id
+                         AND awaiting.submission_source IN ('zip', 'folder')
+                         AND awaiting.status IN ('APPROVED', 'SCAN_PASSED')
+                   ))
             """;
 
     private final EntityManager entityManager;
@@ -55,16 +97,37 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
     }
 
     @Override
-    public List<Plugin> findOwnPlugins(String userId, String keyword, String namespace) {
+    public List<Plugin> findOwnPlugins(String userId, String keyword, Long namespaceId) {
         String normalized = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
         normalized = normalized.substring(0, Math.min(normalized.length(), 200));
-        String namespaceSlug = namespace == null ? "" : namespace.trim();
+        if (namespaceId != null && namespaceId == -1L) {
+            return List.of();
+        }
         return entityManager.createQuery("select p " + OWN_FILTER
                         + " order by p.updatedAt desc nulls last, p.id desc", Plugin.class)
                 .setParameter("userId", userId)
                 .setParameter("keyword", normalized)
-                .setParameter("namespace", namespaceSlug)
+                .setParameter("namespaceId", namespaceId)
                 .getResultList();
+    }
+
+    @Override
+    public Page<Plugin> findPendingPlugins(String ownerId, String keyword, Long namespaceId, Pageable pageable) {
+        String normalized = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
+        normalized = normalized.substring(0, Math.min(normalized.length(), 200));
+        Long resolvedNamespaceId = namespaceId != null && namespaceId == -1L ? -1L : namespaceId;
+        var rows = entityManager.createNativeQuery("SELECT p.* " + PENDING_FROM_WHERE
+                + " ORDER BY p.updated_at DESC NULLS LAST, p.id DESC", Plugin.class);
+        var count = entityManager.createNativeQuery("SELECT COUNT(*) " + PENDING_FROM_WHERE);
+        for (var statement : List.of(rows, count)) {
+            statement.setParameter("ownerId", ownerId)
+                    .setParameter("keyword", normalized)
+                    .setParameter("namespaceId", resolvedNamespaceId);
+        }
+        @SuppressWarnings("unchecked")
+        List<Plugin> items = rows.setFirstResult((int) pageable.getOffset())
+                .setMaxResults(pageable.getPageSize()).getResultList();
+        return new PageImpl<>(items, pageable, ((Number) count.getSingleResult()).longValue());
     }
 
     @Override
@@ -81,32 +144,60 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             if (namespace == null) {
                 continue;
             }
-            PluginNamespaceContext context = namespaceContexts.contextOf(namespace);
-            VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin, context, actor);
-            List<PluginVersion> listedVersions = versionsByPlugin.getOrDefault(plugin.getId(), List.of());
-            PluginVersion published = listedVersions.isEmpty() ? null : listedVersions.getFirst();
-            var publishedVersion = published == null ? null : new PluginSummaryResponse.PublishedVersion(
-                    published.getId(), published.getVersion(), published.getStatus(), published.getPublishTimestamp());
-            items.add(new PluginSummaryResponse(
-                    plugin.getId(),
-                    namespace.getSlug(),
-                    plugin.getSlug(),
-                    plugin.getPackageName(),
-                    titleOf(plugin),
-                    descriptionOf(plugin),
-                    queryService.iconUrl(plugin.getIconKey()),
-                    firstNonBlank(plugin.getAuthorDisplay(), namespace.getDisplayName()),
-                    publishedVersion == null ? null : publishedVersion.version(),
-                    plugin.getStatus(),
-                    publishedVersion,
-                    plugin.getPromptCopyCount(),
-                    plugin.getVisibility().name(),
-                    context.isPublic(),
-                    decision.statusKey(),
-                    decision.noticeKey(),
-                    null, null));
+            VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
+                    namespaceContexts.contextOf(namespace), actor);
+            items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision));
         }
         return items;
+    }
+
+    @Override
+    public List<PluginSummaryResponse> getHiddenPluginSummaries(List<Plugin> pageItems) {
+        if (pageItems.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Namespace> namespacesById = namespacesById(pageItems);
+        Map<Long, List<PluginVersion>> versionsByPlugin = loadListedVersions(pageItems);
+        // 隐藏视图跨 owner 且只给 SUPER_ADMIN：不查发布等待态，也不生成管理入口。
+        var actor = PluginVisibilityActor.of("governance", java.util.Set.of(), true);
+        List<PluginSummaryResponse> items = new ArrayList<>(pageItems.size());
+        for (Plugin plugin : pageItems) {
+            Namespace namespace = namespacesById.get(plugin.getNamespaceId());
+            if (namespace == null) {
+                continue;
+            }
+            VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
+                    namespaceContexts.contextOf(namespace), actor);
+            items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision));
+        }
+        return items;
+    }
+
+    private PluginSummaryResponse toSummary(Plugin plugin, Namespace namespace, List<PluginVersion> listedVersions,
+                                            VisibilityDecision decision) {
+        PluginNamespaceContext context = namespaceContexts.contextOf(namespace);
+        PluginVersion published = listedVersions.isEmpty() ? null : listedVersions.getFirst();
+        var publishedVersion = published == null ? null : new PluginSummaryResponse.PublishedVersion(
+                published.getId(), published.getVersion(), published.getStatus(), published.getPublishTimestamp());
+        return new PluginSummaryResponse(
+                plugin.getId(),
+                namespace.getSlug(),
+                plugin.getSlug(),
+                plugin.getPackageName(),
+                titleOf(plugin),
+                descriptionOf(plugin),
+                queryService.iconUrl(plugin.getIconKey()),
+                firstNonBlank(plugin.getAuthorDisplay(), namespace.getDisplayName()),
+                publishedVersion == null ? null : publishedVersion.version(),
+                plugin.getStatus(),
+                publishedVersion,
+                plugin.getPromptCopyCount(),
+                plugin.getVisibility().name(),
+                context.isPublic(),
+                decision.statusKey(),
+                decision.noticeKey(),
+                null, null, null, null,
+                plugin.isHidden());
     }
 
     private Map<Long, Namespace> namespacesById(List<Plugin> plugins) {

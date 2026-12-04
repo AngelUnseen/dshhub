@@ -10797,6 +10797,7 @@ export interface components {
             management?: components["schemas"]["Management"];
             awaitingPublishVersion?: string;
             publishError?: string;
+            hidden?: boolean;
         };
         PublishedVersion: {
             /** Format: int64 */

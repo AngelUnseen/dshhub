@@ -177,6 +177,7 @@ public class PluginScanSummaryService {
     private Optional<Plugin> findListedPlugin(Long namespaceId, String pluginSlug) {
         return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug).stream()
                 .filter(plugin -> plugin.getStatus() == PluginStatus.LISTED)
+                .filter(plugin -> !plugin.isHidden())
                 .filter(plugin -> plugin.getRemovedAt() == null)
                 .filter(plugin -> plugin.getNameReleasedAt() == null)
                 .findFirst();

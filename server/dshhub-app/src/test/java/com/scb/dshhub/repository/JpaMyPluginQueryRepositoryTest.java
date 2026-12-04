@@ -20,6 +20,7 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.PageResponse;
@@ -146,7 +147,7 @@ class JpaMyPluginQueryRepositoryTest {
         Set<String> keys = keysOf(card);
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "title",
                 "description", "iconUrl", "author", "latestVersion", "status", "publishedVersion", "promptCopyCount",
-                "visibility", "namespaceIsPublic", "statusKey", "noticeKey");
+                "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "hidden");
         assertThat(keys).doesNotContain("viewCount", "verdict", "latestScanVerdict",
                 "capabilities", "redLineCodes", "summary", "installPrompt");
     }
@@ -268,7 +269,7 @@ class JpaMyPluginQueryRepositoryTest {
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "status",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "latestVersion",
                 "promptCopyCount", "title", "description", "iconUrl", "author", "publishedVersion",
-                "awaitingPublishVersion", "publishError");
+                "awaitingPublishVersion", "publishError", "hidden");
         assertThat(keys).doesNotContain("viewCount", "verdict", "latestScanVerdict", "capabilities",
                 "redLineCodes", "summary");
     }
@@ -284,9 +285,11 @@ class JpaMyPluginQueryRepositoryTest {
             Map<Long, Namespace> namespacesById, String keyword, int page, int size) {
         when(namespaces.findByIdIn(anyList())).thenReturn(new ArrayList<>(namespacesById.values()));
         var pluginRepository = mock(PluginRepository.class);
-        when(pluginRepository.findByCreatedBy(any(), any())).thenReturn(
+        when(pluginRepository.findByOwnerId(any(), any())).thenReturn(
                 new PageImpl<>(plugins, PageRequest.of(page, size), plugins.size()));
-        return new MyPluginAppService(pluginRepository, repository).listMyPlugins("user-1", page, size, null, keyword, null);
+        return new MyPluginAppService(pluginRepository, repository, mock(HiddenPluginQueryRepository.class),
+                mock(PluginLifecycleProjectionService.class), mock(NamespaceRepository.class))
+                .listMyPlugins("user-1", page, size, null, keyword, null);
     }
 
     private void givenListedVersion(Long pluginId, String version, long publishTimestamp) {

@@ -25,6 +25,12 @@ public interface PluginRepository {
 
     Page<Plugin> findByCreatedBy(String createdBy, Pageable pageable);
 
+    /**
+     * 「我的插件」快路径：按独立归属人查询，并排除隐藏 / 状态隐藏 / 已移除的行。
+     * createdBy 只保留创建人语义，不再用于工作台归属过滤。
+     */
+    Page<Plugin> findByOwnerId(String ownerId, Pageable pageable);
+
     Plugin save(Plugin plugin);
 
     void flush();

@@ -116,6 +116,20 @@ public class Plugin {
     @Column(name = "created_by", nullable = false, length = 255)
     private String createdBy;
 
+    /** 独立归属人：可转移；createdBy 永远是创建人。 */
+    @Column(name = "owner_id", nullable = false, length = 255)
+    private String ownerId;
+
+    /** 与 status 正交的隐藏治理标志；true 时 status 保持原值。 */
+    @Column(name = "hidden", nullable = false)
+    private boolean hidden = false;
+
+    @Column(name = "hidden_at")
+    private Instant hiddenAt;
+
+    @Column(name = "hidden_by", length = 255)
+    private String hiddenBy;
+
     @Column(name = "updated_by", length = 255)
     private String updatedBy;
 
@@ -133,6 +147,7 @@ public class Plugin {
         this.slug = Objects.requireNonNull(slug, "slug must not be null");
         this.packageName = Objects.requireNonNull(packageName, "packageName must not be null");
         this.createdBy = Objects.requireNonNull(createdBy, "createdBy must not be null");
+        this.ownerId = createdBy;
         this.visibility = Objects.requireNonNull(visibility, "visibility must not be null");
         this.status = PluginStatus.DRAFT;
         this.promptCopyCount = 0L;
@@ -234,6 +249,22 @@ public class Plugin {
         return createdBy;
     }
 
+    public String getOwnerId() {
+        return ownerId;
+    }
+
+    public boolean isHidden() {
+        return hidden;
+    }
+
+    public Instant getHiddenAt() {
+        return hiddenAt;
+    }
+
+    public String getHiddenBy() {
+        return hiddenBy;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -280,6 +311,24 @@ public class Plugin {
 
     public void setLabelIds(Set<Long> labelIds) {
         this.labelIds = labelIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(labelIds);
+    }
+
+    public void setHidden(boolean hidden) {
+        this.hidden = hidden;
+    }
+
+    public void setHiddenAt(Instant hiddenAt) {
+        this.hiddenAt = hiddenAt;
+    }
+
+    public void setHiddenBy(String hiddenBy) {
+        this.hiddenBy = hiddenBy;
+    }
+
+    /** 转移归属人：只改 ownerId，createdBy 保留创建人。 */
+    public void transferOwner(String newOwnerId) {
+        requireNonBlank(newOwnerId, "newOwnerId");
+        this.ownerId = newOwnerId;
     }
 
     public void markPending() {

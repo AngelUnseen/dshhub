@@ -208,7 +208,7 @@ class MySkillStarSubscriptionRoutesTest {
     @ParameterizedTest
     @ValueSource(strings = {"/api/v1/me/plugins", "/api/web/me/plugins"})
     void listMyPluginsUsesSharedSummaryAndDefaultPagination(String path) throws Exception {
-        given(myPluginAppService.listMyPlugins("owner", 0, 10, null, null, null))
+        given(myPluginAppService.listMyPlugins("owner", 0, 10, null, null, null, Set.of("USER")))
                 .willReturn(new PageResponse<PluginSummaryResponse>(List.of(), 0, 0, 10));
         var principal = new PlatformPrincipal("owner", "Owner", "owner@example.com", null, "session", Set.of("USER"));
         var auth = new UsernamePasswordAuthenticationToken(principal, null,
@@ -218,15 +218,15 @@ class MySkillStarSubscriptionRoutesTest {
                 .andExpect(jsonPath("$.data.items").isArray())
                 .andExpect(jsonPath("$.data.page").value(0))
                 .andExpect(jsonPath("$.data.size").value(10));
-        verify(myPluginAppService).listMyPlugins("owner", 0, 10, null, null, null);
+        verify(myPluginAppService).listMyPlugins("owner", 0, 10, null, null, null, Set.of("USER"));
 
         given(myPluginAppService.listMyPlugins("owner", 0, 10,
-                "PUBLISHED", "hello", "sample"))
+                "PUBLISHED", "hello", "sample", Set.of("USER")))
                 .willReturn(new PageResponse<PluginSummaryResponse>(List.of(), 0, 0, 10));
         mockMvc.perform(get(path).with(authentication(auth))
                         .param("filter", "PUBLISHED").param("q", "hello").param("namespace", "sample"))
                 .andExpect(status().isOk());
         verify(myPluginAppService).listMyPlugins("owner", 0, 10,
-                "PUBLISHED", "hello", "sample");
+                "PUBLISHED", "hello", "sample", Set.of("USER"));
     }
 }

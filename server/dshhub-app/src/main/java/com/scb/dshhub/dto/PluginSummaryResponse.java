@@ -43,6 +43,7 @@ import java.util.List;
  * @param labels 显式请求 {@code include=labels} 时返回的标签
  * @param awaitingPublishVersion 个人列表中的待发布版本；无此类版本时省略
  * @param publishError 待发布版本的脱敏错误码；无错误时省略
+ * @param hidden 与 status 正交的隐藏标志；true 时前端「已隐藏」优先于状态文案
  */
 public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     String namespace,
@@ -63,26 +64,37 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) Management management,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String awaitingPublishVersion,
-                                    @JsonInclude(JsonInclude.Include.NON_NULL) String publishError) {
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) String publishError,
+                                    boolean hidden) {
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, LocalizedText title,
             LocalizedText description, String iconUrl, String author, String latestVersion, PluginStatus status,
             PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
             String statusKey, String noticeKey, List<SkillLabelDto> labels, Management management) {
         this(id, namespace, slug, packageName, title, description, iconUrl, author, latestVersion, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
-                management, null, null);
+                management, null, null, false);
+    }
+
+    public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, LocalizedText title,
+            LocalizedText description, String iconUrl, String author, String latestVersion, PluginStatus status,
+            PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
+            String statusKey, String noticeKey, List<SkillLabelDto> labels, Management management,
+            String awaitingPublishVersion, String publishError) {
+        this(id, namespace, slug, packageName, title, description, iconUrl, author, latestVersion, status,
+                publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
+                management, awaitingPublishVersion, publishError, false);
     }
 
     public PluginSummaryResponse withPublication(String awaitingPublishVersion, String publishError) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, title, description, iconUrl, author,
                 latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError);
+                statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError, hidden);
     }
 
     public PluginSummaryResponse withLabels(List<SkillLabelDto> labels) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, title, description, iconUrl, author,
                 latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError);
+                statusKey, noticeKey, labels, management, awaitingPublishVersion, publishError, hidden);
     }
 
     public record PublishedVersion(Long id, String version, PluginVersionStatus status, Long publishTimestamp) {}

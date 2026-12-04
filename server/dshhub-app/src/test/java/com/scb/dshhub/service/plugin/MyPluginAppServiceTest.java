@@ -2,20 +2,24 @@ package com.scb.dshhub.service.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.dto.PluginSummaryResponse;
+import com.scb.dshhub.repository.HiddenPluginQueryRepository;
 import com.scb.dshhub.repository.MyPluginQueryRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -25,15 +29,19 @@ import org.springframework.data.domain.PageRequest;
 class MyPluginAppServiceTest {
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final MyPluginQueryRepository queries = mock(MyPluginQueryRepository.class);
-    private final MyPluginAppService service = new MyPluginAppService(plugins, queries);
+    private final HiddenPluginQueryRepository hiddenQueries = mock(HiddenPluginQueryRepository.class);
+    private final PluginLifecycleProjectionService projections = mock(PluginLifecycleProjectionService.class);
+    private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
+    private final MyPluginAppService service =
+            new MyPluginAppService(plugins, queries, hiddenQueries, projections, namespaces);
 
     @Test
-    void unfilteredListPagesDomainObjectsThenEnrichesPublicationState() {
-        Plugin plugin = plugin(7L, PluginStatus.PENDING);
+    void unfilteredListUsesOwnerIdFastPathAndEnrichesPublicationState() {
+        Plugin plugin = plugin(7L, PluginStatus.PENDING, false);
         PluginSummaryResponse summary = summary(7L);
         PluginVersion awaiting = mock(PluginVersion.class);
         var pageable = PageRequest.of(1, 10);
-        when(plugins.findByCreatedBy("owner", pageable))
+        when(plugins.findByOwnerId("owner", pageable))
                 .thenReturn(new PageImpl<>(List.of(plugin), pageable, 21));
         when(queries.getPluginSummaries(List.of(plugin), "owner")).thenReturn(List.of(summary));
         when(queries.getAwaitingPublication(List.of(plugin))).thenReturn(Map.of(7L, awaiting));
@@ -51,9 +59,9 @@ class MyPluginAppServiceTest {
 
     @Test
     void invalidFilterFallsBackToAll() {
-        Plugin plugin = plugin(7L, PluginStatus.BLOCKED);
+        Plugin plugin = plugin(7L, PluginStatus.BLOCKED, false);
         var pageable = PageRequest.of(0, 10);
-        when(plugins.findByCreatedBy("owner", pageable))
+        when(plugins.findByOwnerId("owner", pageable))
                 .thenReturn(new PageImpl<>(List.of(plugin), pageable, 1));
         when(queries.getPluginSummaries(List.of(plugin), "owner")).thenReturn(List.of(summary(7L)));
         when(queries.getAwaitingPublication(List.of(plugin))).thenReturn(Map.of());
@@ -61,23 +69,54 @@ class MyPluginAppServiceTest {
         var page = service.listMyPlugins("owner", 0, 10, "NOT_A_FILTER", null, null);
 
         assertThat(page.total()).isEqualTo(1);
-        verify(plugins).findByCreatedBy("owner", pageable);
+        verify(plugins).findByOwnerId("owner", pageable);
         verify(queries, never()).findOwnPlugins(any(), any(), any());
     }
 
+    @Test
+    void pendingReviewUsesDedicatedDatabasePage() {
+        var pageable = PageRequest.of(0, 10);
+        Plugin pending = plugin(1L, PluginStatus.PENDING, false);
+        when(queries.findPendingPlugins("owner", null, null, pageable))
+                .thenReturn(new PageImpl<>(List.of(pending), pageable, 1));
+        when(queries.getPluginSummaries(List.of(pending), "owner")).thenReturn(List.of(summary(1L)));
+        when(queries.getAwaitingPublication(List.of(pending))).thenReturn(Map.of());
+
+        var page = service.listMyPlugins("owner", 0, 10, "PENDING_REVIEW", null, null);
+
+        assertThat(page.total()).isEqualTo(1);
+        verify(queries).findPendingPlugins("owner", null, null, pageable);
+        verify(queries, never()).findOwnPlugins(any(), any(), any());
+    }
+
+    @Test
+    void hiddenRequiresSuperAdminAndUsesSeparateSummary() {
+        var pageable = PageRequest.of(0, 10);
+        Plugin hidden = plugin(1L, PluginStatus.LISTED, true);
+        when(hiddenQueries.search(null, null, pageable))
+                .thenReturn(new PageImpl<>(List.of(hidden), pageable, 1));
+        when(queries.getHiddenPluginSummaries(List.of(hidden))).thenReturn(List.of(summary(1L)));
+
+        var denied = service.listMyPlugins("owner", 0, 10, "HIDDEN", null, null, Set.of("USER"));
+        assertThat(denied.items()).isEmpty();
+        assertThat(denied.total()).isZero();
+        verify(hiddenQueries, never()).search(any(), any(), any());
+
+        var allowed = service.listMyPlugins("owner", 0, 10, "HIDDEN", null, null, Set.of("SUPER_ADMIN"));
+        assertThat(allowed.items()).containsExactly(summary(1L));
+        verify(queries, never()).getAwaitingPublication(anyList());
+    }
+
     @ParameterizedTest
-    @CsvSource({
-            "PENDING_REVIEW, PENDING",
-            "PUBLISHED, LISTED",
-            "REJECTED, BLOCKED",
-            "ARCHIVED, REMOVED",
-            "HIDDEN, HIDDEN"
-    })
-    void unifiedFiltersMapToPluginLifecycleStates(String filter, PluginStatus expected) {
-        Plugin matching = plugin(1L, expected);
-        Plugin draft = plugin(2L, PluginStatus.DRAFT);
-        Plugin other = plugin(3L, expected == PluginStatus.PENDING ? PluginStatus.LISTED : PluginStatus.PENDING);
-        when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(matching, draft, other));
+    @CsvSource({"PUBLISHED", "REJECTED"})
+    void filtersUseLifecycleProjection(String filter) {
+        Plugin matching = plugin(1L, PluginStatus.LISTED, false);
+        Plugin other = plugin(2L, PluginStatus.LISTED, false);
+        when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(matching, other));
+        when(projections.projectForOwnerSummary(matching)).thenReturn("PUBLISHED".equals(filter)
+                ? projection("LISTED", null) : projection(null, "REJECTED"));
+        when(projections.projectForOwnerSummary(other)).thenReturn(projection(null, "SCAN_PASSED"));
+        when(queries.getAwaitingPublication(List.of(matching, other))).thenReturn(Map.of());
         when(queries.getPluginSummaries(List.of(matching), "owner")).thenReturn(List.of(summary(1L)));
         when(queries.getAwaitingPublication(List.of(matching))).thenReturn(Map.of());
 
@@ -86,62 +125,62 @@ class MyPluginAppServiceTest {
         assertThat(page.items()).containsExactly(summary(1L));
         assertThat(page.total()).isEqualTo(1);
         verify(queries).findOwnPlugins("owner", null, null);
-        verifyNoInteractions(plugins);
     }
 
     @Test
-    void draftAppearsOnlyInAll() {
-        Plugin draft = plugin(1L, PluginStatus.DRAFT);
-        when(queries.findOwnPlugins("owner", "keyword", "team")).thenReturn(List.of(draft));
-        when(queries.getPluginSummaries(List.of(draft), "owner")).thenReturn(List.of(summary(1L)));
-        when(queries.getAwaitingPublication(List.of(draft))).thenReturn(Map.of());
+    void allInMemoryPathExcludesHiddenAndRemoved() {
+        Plugin hidden = plugin(1L, PluginStatus.LISTED, true);
+        Plugin legacyHidden = plugin(2L, PluginStatus.HIDDEN, false);
+        Plugin removed = plugin(3L, PluginStatus.REMOVED, false);
+        Plugin visible = plugin(4L, PluginStatus.DRAFT, false);
+        when(visible.getPackageName()).thenReturn("dsh-keyword");
+        when(queries.findOwnPlugins("owner", "keyword", null))
+                .thenReturn(List.of(hidden, legacyHidden, removed, visible));
+        when(projections.projectForOwnerSummary(visible)).thenReturn(projection(null, null));
+        when(queries.getAwaitingPublication(List.of(hidden, legacyHidden, removed, visible))).thenReturn(Map.of());
+        when(queries.getPluginSummaries(List.of(visible), "owner")).thenReturn(List.of(summary(4L)));
+        when(queries.getAwaitingPublication(List.of(visible))).thenReturn(Map.of());
 
-        var page = service.listMyPlugins("owner", 0, 10, "ALL", "keyword", "team");
+        var page = service.listMyPlugins("owner", 0, 10, "ALL", "keyword", null);
+
+        assertThat(page.items()).containsExactly(summary(4L));
+        assertThat(page.total()).isEqualTo(1);
+    }
+
+    @Test
+    void archivedKeepsRemovedPluginsEvenWhenHiddenFlagIsSet() {
+        Plugin archived = plugin(1L, PluginStatus.REMOVED, true);
+        Plugin visible = plugin(2L, PluginStatus.LISTED, false);
+        when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(archived, visible));
+        when(queries.getAwaitingPublication(List.of(archived, visible))).thenReturn(Map.of());
+        when(queries.getPluginSummaries(List.of(archived), "owner")).thenReturn(List.of(summary(1L)));
+        when(queries.getAwaitingPublication(List.of(archived))).thenReturn(Map.of());
+
+        var page = service.listMyPlugins("owner", 0, 10, "ARCHIVED", null, null);
 
         assertThat(page.items()).containsExactly(summary(1L));
         assertThat(page.total()).isEqualTo(1);
-        verify(queries).findOwnPlugins("owner", "keyword", "team");
+        verify(projections, never()).projectForOwnerSummary(any());
     }
 
-    @Test
-    void statusFilterPaginatesFilteredResultAndPreservesTotal() {
-        Plugin first = plugin(1L, PluginStatus.LISTED);
-        Plugin second = plugin(2L, PluginStatus.LISTED);
-        Plugin third = plugin(3L, PluginStatus.LISTED);
-        Plugin pending = plugin(4L, PluginStatus.PENDING);
-        when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(first, second, pending, third));
-        when(queries.getPluginSummaries(List.of(second), "owner")).thenReturn(List.of(summary(2L)));
-        when(queries.getAwaitingPublication(List.of(second))).thenReturn(Map.of());
-
-        var page = service.listMyPlugins("owner", 1, 1, " published ", null, null);
-
-        assertThat(page.items()).containsExactly(summary(2L));
-        assertThat(page.total()).isEqualTo(3);
-        assertThat(page.page()).isEqualTo(1);
-        assertThat(page.size()).isEqualTo(1);
-        verify(queries).findOwnPlugins("owner", null, null);
+    private PluginLifecycleProjectionService.Projection projection(String publishedStatus, String previewStatus) {
+        PluginLifecycleProjectionService.VersionProjection published = publishedStatus == null ? null
+                : new PluginLifecycleProjectionService.VersionProjection(1L, "1.0.0", publishedStatus, 1L);
+        PluginLifecycleProjectionService.VersionProjection preview = previewStatus == null ? null
+                : new PluginLifecycleProjectionService.VersionProjection(2L, "2.0.0", previewStatus, null);
+        PluginLifecycleProjectionService.VersionProjection headline = published != null ? published : preview;
+        PluginLifecycleProjectionService.ResolutionMode mode = headline == null
+                ? PluginLifecycleProjectionService.ResolutionMode.NONE
+                : published != null ? PluginLifecycleProjectionService.ResolutionMode.PUBLISHED
+                : PluginLifecycleProjectionService.ResolutionMode.OWNER_PREVIEW;
+        return new PluginLifecycleProjectionService.Projection(headline, published, preview, mode);
     }
 
-    @Test
-    void filteredListPreservesEmptyPageTotal() {
-        var pageable = PageRequest.of(5, 48);
-        when(queries.findOwnPlugins("owner", "keyword", null)).thenReturn(List.of());
-        when(queries.getPluginSummaries(List.of(), "owner")).thenReturn(List.of());
-        when(queries.getAwaitingPublication(List.of())).thenReturn(Map.of());
-
-        var page = service.listMyPlugins("owner", 5, 100, "HIDDEN", "keyword", null);
-
-        assertThat(page.items()).isEmpty();
-        assertThat(page.total()).isZero();
-        assertThat(page.page()).isEqualTo(5);
-        assertThat(page.size()).isEqualTo(48);
-        verifyNoInteractions(plugins);
-    }
-
-    private Plugin plugin(long id, PluginStatus status) {
+    private Plugin plugin(long id, PluginStatus status, boolean hidden) {
         Plugin plugin = mock(Plugin.class);
         when(plugin.getId()).thenReturn(id);
         when(plugin.getStatus()).thenReturn(status);
+        when(plugin.isHidden()).thenReturn(hidden);
         return plugin;
     }
 

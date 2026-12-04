@@ -55,6 +55,7 @@ public class PluginIndexQueryRepository {
     public static final String INDEXABLE_PLUGIN_JPQL =
             "select p from Plugin p"
                     + " where p.status = com.scb.dshhub.domain.plugin.PluginStatus.LISTED"
+                    + " and p.hidden = false"
                     + " and p.removedAt is null"
                     + " and p.nameReleasedAt is null"
                     + " order by p.id";
@@ -100,6 +101,7 @@ public class PluginIndexQueryRepository {
         return entityManager.createQuery("""
                 select p from Plugin p where p.iconKey = :key
                 and p.status = com.scb.dshhub.domain.plugin.PluginStatus.LISTED
+                and p.hidden = false
                 and p.removedAt is null and p.nameReleasedAt is null
                 """, Plugin.class).setParameter("key", objectKey).getResultList().stream()
                 .anyMatch(plugin -> namespaces.findById(plugin.getNamespaceId())
