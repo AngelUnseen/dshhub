@@ -1,6 +1,5 @@
 package com.scb.dshhub.config;
 
-import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.media.ComposedSchema;
 import io.swagger.v3.oas.models.media.ObjectSchema;
@@ -24,8 +23,6 @@ public class OpenApiConfig {
     @Bean
     public OpenAPI dshhubOpenAPI() {
         return new OpenAPI()
-                .components(new Components().addSchemas("PluginLabelSlug",
-                        new StringSchema().pattern("^[a-z0-9][a-z0-9-]{0,63}$")))
                 .info(new Info()
                         .title("DSHHub API")
                         .description("Skills Registry Platform")
