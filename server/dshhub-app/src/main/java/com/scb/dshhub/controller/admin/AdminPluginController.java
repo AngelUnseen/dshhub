@@ -2,20 +2,16 @@ package com.scb.dshhub.controller.admin;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
+import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.dto.AdminPluginOwnerTransferRequest;
 import com.scb.dshhub.dto.AdminPluginOwnerTransferResponse;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.service.AuditRequestContext;
-import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService;
-import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService.Actor;
-import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService.PluginGovernanceResult;
+import com.scb.dshhub.service.plugin.PluginLifecycleAppService;
+import com.scb.dshhub.service.plugin.PluginLifecycleAppService.PluginGovernanceResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.util.Set;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,15 +27,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin/plugins")
 public class AdminPluginController extends BaseApiController {
 
-    private final PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService;
+    private final PluginLifecycleAppService pluginLifecycleAppService;
 
     /**
      * 创建平台插件治理控制器。
      */
     public AdminPluginController(ApiResponseFactory responseFactory,
-                                 PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService) {
+                                 PluginLifecycleAppService pluginLifecycleAppService) {
         super(responseFactory);
-        this.pluginGovernanceWorkFlowAppService = pluginGovernanceWorkFlowAppService;
+        this.pluginLifecycleAppService = pluginLifecycleAppService;
     }
 
     /**
@@ -48,16 +44,17 @@ public class AdminPluginController extends BaseApiController {
     @PostMapping("/{namespace}/{slug}/hide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<PluginGovernanceResult> hidePlugin(@PathVariable String namespace,
-                                                       @PathVariable String slug,
-                                                       @RequestBody(required = false) AdminPluginActionRequest request,
-                                                       @AuthenticationPrincipal PlatformPrincipal principal,
-                                                       HttpServletRequest httpRequest) {
+                                                          @PathVariable String slug,
+                                                          @RequestBody(required = false) AdminPluginActionRequest request,
+                                                          @AuthenticationPrincipal PlatformPrincipal principal,
+                                                          HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceWorkFlowAppService.hide(
+                pluginLifecycleAppService.hidePlugin(
                         namespace,
                         slug,
                         request == null ? null : request.reason(),
-                        platformActor(principal),
+                        principal.userId(),
+                        principal.platformRoles(),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -67,14 +64,15 @@ public class AdminPluginController extends BaseApiController {
     @PostMapping("/{namespace}/{slug}/unhide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ApiResponse<PluginGovernanceResult> unhidePlugin(@PathVariable String namespace,
-                                                        @PathVariable String slug,
-                                                        @AuthenticationPrincipal PlatformPrincipal principal,
-                                                        HttpServletRequest httpRequest) {
+                                                            @PathVariable String slug,
+                                                            @AuthenticationPrincipal PlatformPrincipal principal,
+                                                            HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceWorkFlowAppService.unhide(
+                pluginLifecycleAppService.unhidePlugin(
                         namespace,
                         slug,
-                        platformActor(principal),
+                        principal.userId(),
+                        principal.platformRoles(),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -88,20 +86,9 @@ public class AdminPluginController extends BaseApiController {
                                                                        @Valid @RequestBody AdminPluginOwnerTransferRequest request,
                                                                        @AuthenticationPrincipal PlatformPrincipal principal,
                                                                        HttpServletRequest httpRequest) {
-        pluginGovernanceWorkFlowAppService.transferOwner(namespace, slug, request.ownerId(), platformActor(principal),
-                AuditRequestContext.from(httpRequest));
+        pluginLifecycleAppService.transferOwner(namespace, slug, request.ownerId(), principal.userId(),
+                principal.platformRoles(), AuditRequestContext.from(httpRequest));
         return ok("response.success.updated",
                 new AdminPluginOwnerTransferResponse(namespace, slug, request.ownerId().trim()));
-    }
-
-    /**
-     * 平台入口的调用方投影：这些端点已由 {@code @PreAuthorize} 限定为平台管理员，
-     * 因此按 SUPER_ADMIN 投影构建，不需要命名空间角色。
-     */
-    private static Actor platformActor(PlatformPrincipal principal) {
-        if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
-            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated");
-        }
-        return new Actor(PluginVisibilityActor.of(principal.userId(), Set.of(), true));
     }
 }

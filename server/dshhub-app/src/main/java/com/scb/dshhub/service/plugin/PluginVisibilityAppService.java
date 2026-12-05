@@ -26,14 +26,14 @@ public class PluginVisibilityAppService {
     private final PluginVersionRepository versions;
     private final ReviewTaskRepository reviews;
     private final PluginVisibilityQueryRepository pending;
-    private final PluginGovernanceWorkFlowAppService governance;
+    private final PluginLifecycleAppService governance;
     private final PluginIndexService index;
     private final AuditLogService audit;
     private final RequestIdAccessor requestId;
     private final Clock clock;
     public PluginVisibilityAppService(NamespaceRepository namespaces, PluginRepository plugins,
                                       PluginVersionRepository versions, ReviewTaskRepository reviews, PluginVisibilityQueryRepository pending,
-                                      PluginGovernanceWorkFlowAppService governance, PluginIndexService index, AuditLogService audit,
+                                      PluginLifecycleAppService governance, PluginIndexService index, AuditLogService audit,
                                       RequestIdAccessor requestId, Clock clock) {
         this.namespaces = namespaces; this.plugins = plugins; this.versions = versions;
         this.reviews = reviews; this.pending = pending; this.governance = governance;

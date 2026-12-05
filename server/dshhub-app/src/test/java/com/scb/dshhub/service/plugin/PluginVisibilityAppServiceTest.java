@@ -39,7 +39,7 @@ class PluginVisibilityAppServiceTest {
     private final com.scb.dshhub.domain.plugin.PluginVersionRepository versions = mock(com.scb.dshhub.domain.plugin.PluginVersionRepository.class);
     private final com.scb.dshhub.domain.review.ReviewTaskRepository reviews = mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class);
     private final com.scb.dshhub.repository.PluginVisibilityQueryRepository pending = mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class);
-    private final PluginGovernanceWorkFlowAppService governance = mock(PluginGovernanceWorkFlowAppService.class);
+    private final PluginLifecycleAppService governance = mock(PluginLifecycleAppService.class);
     private final PluginVisibilityAppService service =
             new PluginVisibilityAppService(namespaces, plugins, versions, reviews, pending, governance, index, audit, requestId, clock);
     private final PluginVisibilityActor author = PluginVisibilityActor.of("author", Set.of(), false);
