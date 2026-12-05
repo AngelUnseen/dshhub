@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
@@ -26,11 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Orchestrates plugin lifecycle mutations so controllers only handle transport
  * concerns and envelope assembly.
- *
- * <p>与技能侧 {@code SkillLifecycleAppService} 同构：本层只做「按 namespace/slug 取聚合 →
- * 委派领域服务 → 组装 {@link PluginLifecycleMutationResponse}」，权限判定、状态迁移与审计
- * 全在 {@link PluginGovernanceService}；重新发布因需要 infra 的打包工具，委派给
- * {@link PluginRereleaseAppService}。
  */
 @Service
 public class PluginLifecycleAppService {
@@ -76,7 +72,7 @@ public class PluginLifecycleAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent(),
                 requestIdAccessor.current(),
-                reason(request)
+                request != null ? request.reason() : null
         );
         if (changed) {
             pluginIndexService.markDirty();
@@ -146,7 +142,7 @@ public class PluginLifecycleAppService {
                 auditContext.clientIp(),
                 auditContext.userAgent(),
                 requestIdAccessor.current(),
-                reason(request)
+                request != null ? request.reason() : null
         );
         pluginIndexService.markDirty();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "YANK",
@@ -294,22 +290,18 @@ public class PluginLifecycleAppService {
         return new PluginLifecycleMutationResponse(plugin.getId(), null, "TRANSFER_OWNER", plugin.getStatus().name());
     }
 
-    private Plugin findPlugin(String namespace, String slug) {
-        String cleanNamespace = namespace.startsWith("@") ? namespace.substring(1) : namespace;
-        Long namespaceId = namespaceRepository.findBySlug(cleanNamespace)
-                .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", cleanNamespace))
-                .getId();
-        return pluginRepository.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
-                .findFirst().orElseThrow(PluginLifecycleAppService::notFound);
+    private Plugin findPlugin(String namespaceSlug, String pluginSlug) {
+        String cleanNamespace = namespaceSlug.startsWith("@") ? namespaceSlug.substring(1) : namespaceSlug;
+        Namespace namespace = namespaceRepository.findBySlug(cleanNamespace)
+                .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", cleanNamespace));
+        return pluginRepository.findLockedByNamespaceIdAndSlug(namespace.getId(), pluginSlug).stream()
+                .findFirst()
+                .orElseThrow(PluginLifecycleAppService::notFound);
     }
 
     private PluginVersion findVersion(Long pluginId, String version) {
         return pluginVersionRepository.findByPluginIdAndVersion(pluginId, version)
                 .orElseThrow(PluginLifecycleAppService::notFound);
-    }
-
-    private static String reason(AdminPluginActionRequest request) {
-        return request == null ? null : request.reason();
     }
 
     private Map<Long, NamespaceRole> normalizeRoles(Map<Long, NamespaceRole> userNamespaceRoles) {
