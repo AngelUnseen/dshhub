@@ -222,7 +222,7 @@
 
 - [x] **T16 治理动作：下架/恢复/撤版/软删/释放包名/黑名单**（依赖 T10、T13）
   - **做什么**：`POST /api/v1/plugins/{ns}/{slug}/lifecycle`（HIDE/RESTORE，恢复要求至少一个可上架版本）、`.../versions/{version}/yank`（单向撤版，撤掉最后一个可上架版本 → 自动转未上架、提示"已无可安装版本"）、`.../archive`（归档：禁止新版本与分发、元数据与安装包保留、包名永久占用）、`.../unarchive`（取消归档，不自动解除隐藏）。**没有黑名单、没有软删、没有包名释放**：归档是唯一终态动作，`status` 只有 ACTIVE/ARCHIVED，下架与治理隐藏合并为 `hidden` 布尔。所有动作写审计（谁/何时/对象/理由）。非空间成员访问提交页或空间插件列表 → 403 不显示空态、不泄漏清单。
-  - **涉及文件**：`server/skillhub-app/.../controller/PluginLifecycleController.java`、`.../service/plugin/PluginLifecycleAppService.java`、`server/skillhub-domain/.../plugin/{Plugin,PluginVersion}.java`（状态断言）、`web/src/pages/dashboard/namespace-plugins.tsx`（操作列）、`web/src/pages/dashboard/my-plugins.tsx`。
+  - **涉及文件**：`server/skillhub-app/.../controller/PluginLifecycleController.java`、`.../service/plugin/PluginLifecycleAppService.java`（find + 委派 + 组装响应）、`.../service/plugin/PluginRereleaseAppService.java`（重发制品装配）、`server/skillhub-domain/.../plugin/service/PluginGovernanceService.java`（状态迁移与审计）、`server/skillhub-domain/.../plugin/{Plugin,PluginVersion}.java`（状态断言）、`web/src/pages/dashboard/namespace-plugins.tsx`（操作列）、`web/src/pages/dashboard/my-plugins.tsx`。
   - **验收**：**PRD §11 验收 19**（下架 1 分钟内从索引消失且审计有记录、恢复重进、撤版退出且默认版本回退到上一已上架、撤掉最后一个自动未上架、无已上架版本不允许恢复）、**20**（删除后包名仍占用、SUPER_ADMIN 释放后旧地址 404/全部版本出索引/可重提交、删除与释放均审计）、**21**（非成员 403 不空态不泄漏）、**11 之①②**（黑名单入口提示"已被限制请联系管理员"、软删未释放提示"已被下架，名额未释放"，与③"已被 X 空间收录"并列）通过；`make test-backend-app` 全绿。
 
   - **接续记录（2026-12-02）**：修复治理用例构造参数，使用 H2 测试配置导出 SpringDoc 契约并重新生成前端类型。更新分析清单，修复「我的插件」测试 mock，增加提交页对非成员空间深链的拒绝态断言，并调整中文撤版理由通过 S26。后端定向 36/36，前端全量 2060/2060，中文文案调整后前端定向 26/26。类型检查、ESLint、静态门禁、前端构建及生成类型一致性通过。真实 PostgreSQL 生命周期、索引生效时限及浏览器验收仍待验证。

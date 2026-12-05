@@ -48,6 +48,7 @@ class PluginLifecycleAppServiceTest {
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
     private final PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
+    private final PluginScanWaiverRepository waivers = mock(PluginScanWaiverRepository.class);
     private final PluginIndexService index = mock(PluginIndexService.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions =
@@ -58,14 +59,19 @@ class PluginLifecycleAppServiceTest {
             mock(com.scb.dshhub.storage.ObjectStorageService.class);
     private final org.springframework.context.ApplicationEventPublisher events =
             mock(org.springframework.context.ApplicationEventPublisher.class);
-    private final PluginLifecycleAppService service = new PluginLifecycleAppService(namespaces, plugins, versions,
-            submissions, reports, mock(PluginScanWaiverRepository.class), reviewTasks,
-            index, audit, mock(RequestIdAccessor.class), objectStorage,
+    private final RequestIdAccessor requestId = mock(RequestIdAccessor.class);
+    private final com.scb.dshhub.domain.plugin.service.PluginGovernanceService governance =
+            new com.scb.dshhub.domain.plugin.service.PluginGovernanceService(plugins, versions, submissions, reports, waivers,
+                    reviewTasks, audit, events, objectStorage);
+    private final PluginRereleaseAppService rerelease = new PluginRereleaseAppService(governance, versions,
+            submissions, objectStorage,
             new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
             new com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer(),
             new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2048, 200L * 1024L * 1024L,
                     50L * 1024L * 1024L, 4L * 1024L * 1024L, 200, 64L * 1024L * 1024L),
-            events, new com.fasterxml.jackson.databind.ObjectMapper());
+            audit, requestId, new com.fasterxml.jackson.databind.ObjectMapper());
+    private final PluginLifecycleAppService service = new PluginLifecycleAppService(namespaces, plugins, versions,
+            governance, rerelease, index, requestId);
     /** 所有者：作者本人，空间普通成员但不是管理员（技能侧 owner 可归档，插件侧同口径）。 */
     private final String author = "author";
     private final Map<Long, NamespaceRole> authorRoles = Map.of(1L, NamespaceRole.MEMBER);
@@ -329,7 +335,7 @@ class PluginLifecycleAppServiceTest {
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
         assertThat(submission.getStatus())
                 .isEqualTo(com.scb.dshhub.domain.plugin.PluginSubmitStatus.PENDING_REVIEW);
-        verify(events).publishEvent(org.mockito.ArgumentMatchers.any(PluginReviewSubmittedEvent.class));
+        verify(events).publishEvent(org.mockito.ArgumentMatchers.any(com.scb.dshhub.domain.event.PluginReviewSubmittedEvent.class));
     }
 
     @Test

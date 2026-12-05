@@ -1,122 +1,61 @@
 package com.scb.dshhub.service.plugin;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.scb.dshhub.domain.audit.AuditDetail;
-import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginSubmit;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
-import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.review.ReviewSubjectType;
-import com.scb.dshhub.domain.review.ReviewTask;
-import com.scb.dshhub.domain.review.ReviewTaskRepository;
-import com.scb.dshhub.domain.review.ReviewTaskStatus;
+import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.shared.exception.DomainConflictException;
-import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
-import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
-import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
-import com.scb.dshhub.storage.ObjectStorageService;
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Orchestrates plugin lifecycle mutations so controllers only handle transport
  * concerns and envelope assembly.
  *
- * <p>授权口径与技能侧 {@code SkillLifecycleAppService} / {@code SkillGovernanceService} 对齐：
- * <ul>
- *   <li>归档 / 取消归档 / 撤版 / 删除版本 / 重新发布 / 提审 / 确认发布 / 列出可治理版本：
- *       所有者或空间 ADMIN/OWNER；</li>
- *   <li>隐藏 / 恢复 / 转移归属人：平台治理权限（{@code SUPER_ADMIN}），空间管理员不参与。</li>
- * </ul>
- * 平台管理员不从 portal 入口参与判定：平台入口 {@code /api/v1/admin/plugins} 与技能侧
- * {@code /api/v1/admin/skills} 同构，由控制器上的 {@code @PreAuthorize} 先做角色闸门。
+ * <p>与技能侧 {@code SkillLifecycleAppService} 同构：本层只做「按 namespace/slug 取聚合 →
+ * 委派领域服务 → 组装 {@link PluginLifecycleMutationResponse}」，权限判定、状态迁移与审计
+ * 全在 {@link PluginGovernanceService}；重新发布因需要 infra 的打包工具，委派给
+ * {@link PluginRereleaseAppService}。
  */
 @Service
 public class PluginLifecycleAppService {
-    private static final Logger log = LoggerFactory.getLogger(PluginLifecycleAppService.class);
+    private final NamespaceRepository namespaceRepository;
+    private final PluginRepository pluginRepository;
+    private final PluginVersionRepository pluginVersionRepository;
+    private final PluginGovernanceService pluginGovernanceService;
+    private final PluginRereleaseAppService pluginRereleaseAppService;
+    private final PluginIndexService pluginIndexService;
+    private final RequestIdAccessor requestIdAccessor;
 
-    private final NamespaceRepository namespaces;
-    private final PluginRepository plugins;
-    private final PluginVersionRepository versions;
-    private final PluginSubmitRepository submissions;
-    private final PluginScanReportRepository reports;
-    private final PluginScanWaiverRepository waivers;
-    private final ReviewTaskRepository reviewTasks;
-    private final PluginIndexService index;
-    private final AuditLogService audit;
-    private final RequestIdAccessor requestId;
-    private final ObjectStorageService objectStorage;
-    private final TarGzPackageReader packageReader;
-    private final NpmTarballNormalizer tarballNormalizer;
-    private final ArchiveLimits archiveLimits;
-    private final ApplicationEventPublisher events;
-    private final ObjectMapper mapper;
-
-    public PluginLifecycleAppService(NamespaceRepository namespaces, PluginRepository plugins,
-                                     PluginVersionRepository versions, PluginSubmitRepository submissions,
-                                     PluginScanReportRepository reports, PluginScanWaiverRepository waivers,
-                                     ReviewTaskRepository reviewTasks,
-                                     PluginIndexService index, AuditLogService audit, RequestIdAccessor requestId,
-                                     ObjectStorageService objectStorage, TarGzPackageReader packageReader,
-                                     NpmTarballNormalizer tarballNormalizer, ArchiveLimits archiveLimits,
-                                     ApplicationEventPublisher events, ObjectMapper mapper) {
-        this.namespaces = namespaces;
-        this.plugins = plugins;
-        this.versions = versions;
-        this.submissions = submissions;
-        this.reports = reports;
-        this.waivers = waivers;
-        this.reviewTasks = reviewTasks;
-        this.index = index;
-        this.audit = audit;
-        this.requestId = requestId;
-        this.objectStorage = objectStorage;
-        this.packageReader = packageReader;
-        this.tarballNormalizer = tarballNormalizer;
-        this.archiveLimits = archiveLimits;
-        this.events = events;
-        this.mapper = mapper;
+    public PluginLifecycleAppService(NamespaceRepository namespaceRepository,
+                                     PluginRepository pluginRepository,
+                                     PluginVersionRepository pluginVersionRepository,
+                                     PluginGovernanceService pluginGovernanceService,
+                                     PluginRereleaseAppService pluginRereleaseAppService,
+                                     PluginIndexService pluginIndexService,
+                                     RequestIdAccessor requestIdAccessor) {
+        this.namespaceRepository = namespaceRepository;
+        this.pluginRepository = pluginRepository;
+        this.pluginVersionRepository = pluginVersionRepository;
+        this.pluginGovernanceService = pluginGovernanceService;
+        this.pluginRereleaseAppService = pluginRereleaseAppService;
+        this.pluginIndexService = pluginIndexService;
+        this.requestIdAccessor = requestIdAccessor;
     }
 
     public record PluginGovernableVersion(String version, PluginVersionStatus status) {}
@@ -129,30 +68,42 @@ public class PluginLifecycleAppService {
                                                          Map<Long, NamespaceRole> userNamespaceRoles,
                                                          AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
-        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
         boolean changed = plugin.getStatus() != PluginStatus.ARCHIVED;
-        plugin.archive(userId);
+        Plugin archived = pluginGovernanceService.archivePlugin(
+                plugin,
+                userId,
+                normalizeRoles(userNamespaceRoles),
+                auditContext.clientIp(),
+                auditContext.userAgent(),
+                requestIdAccessor.current(),
+                reason(request)
+        );
         if (changed) {
-            record(plugin, null, "PLUGIN_ARCHIVED", affectedVersions(plugin).put("reason", reason(request)),
-                    userId, auditContext);
+            pluginIndexService.markDirty();
         }
-        return new PluginLifecycleMutationResponse(plugin.getId(), null, "ARCHIVE", plugin.getStatus().name());
+        return new PluginLifecycleMutationResponse(archived.getId(), null, "ARCHIVE", archived.getStatus().name());
     }
 
     @Transactional
     public PluginLifecycleMutationResponse unarchivePlugin(String namespace,
-                                                          String slug,
-                                                          String userId,
-                                                          Map<Long, NamespaceRole> userNamespaceRoles,
-                                                          AuditRequestContext auditContext) {
+                                                           String slug,
+                                                           String userId,
+                                                           Map<Long, NamespaceRole> userNamespaceRoles,
+                                                           AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
-        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
-        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
-            plugin.unarchive(userId);
-            record(plugin, null, "PLUGIN_UNARCHIVED",
-                    AuditDetail.builder().put("hidden", plugin.isHidden()), userId, auditContext);
+        boolean changed = plugin.getStatus() == PluginStatus.ARCHIVED;
+        Plugin restored = pluginGovernanceService.unarchivePlugin(
+                plugin,
+                userId,
+                normalizeRoles(userNamespaceRoles),
+                auditContext.clientIp(),
+                auditContext.userAgent(),
+                requestIdAccessor.current()
+        );
+        if (changed) {
+            pluginIndexService.markDirty();
         }
-        return new PluginLifecycleMutationResponse(plugin.getId(), null, "UNARCHIVE", plugin.getStatus().name());
+        return new PluginLifecycleMutationResponse(restored.getId(), null, "UNARCHIVE", restored.getStatus().name());
     }
 
     @Transactional
@@ -163,40 +114,20 @@ public class PluginLifecycleAppService {
                                                          Map<Long, NamespaceRole> userNamespaceRoles,
                                                          AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
-        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
-        if (pluginVersion.getStatus() != PluginVersionStatus.SCAN_PASSED
-                && pluginVersion.getStatus() != PluginVersionStatus.REJECTED) {
-            throw new DomainBadRequestException("plugin.error.versionDeleteUnsupported", version);
-        }
-        if (versions.findByPluginId(plugin.getId()).size() <= 1) {
-            throw new DomainBadRequestException("plugin.error.versionDeleteLastVersion", version);
-        }
-        reviewTasks.deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, pluginVersion.getId());
-        submissions.detachVersion(pluginVersion.getId());
-        reports.detachVersion(pluginVersion.getId());
-        if (pluginVersion.getId().equals(plugin.getLatestVersionId())) {
-            PluginVersion latest = listed(plugin).stream().findFirst().orElse(null);
-            if (latest == null) {
-                plugin.clearLatestVersion();
-            } else {
-                plugin.pointToLatestVersion(latest.getId());
-            }
-            plugins.save(plugin);
-            plugins.flush();
-        }
-        deleteStorageAfterCommit(pluginVersion.getTarballKey() == null
-                ? List.of() : List.of(pluginVersion.getTarballKey()));
-        versions.delete(pluginVersion);
-        audit.record(userId, "DELETE_PLUGIN_VERSION", "PLUGIN_VERSION", pluginVersion.getId(),
-                requestId.current(), auditContext.clientIp(), auditContext.userAgent(),
-                AuditDetail.of("version", version));
+        pluginGovernanceService.deleteVersion(
+                plugin,
+                pluginVersion,
+                userId,
+                normalizeRoles(userNamespaceRoles),
+                auditContext.clientIp(),
+                auditContext.userAgent(),
+                requestIdAccessor.current()
+        );
+        pluginIndexService.markDirty();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "DELETE_VERSION", version);
     }
 
-    /**
-     * 撤下已发布版本：{@code PUBLISHED -> YANKED}。容器状态、其余版本与包名占用都不变。
-     */
     @Transactional
     public PluginLifecycleMutationResponse yankVersion(String namespace,
                                                        String slug,
@@ -206,28 +137,20 @@ public class PluginLifecycleAppService {
                                                        Map<Long, NamespaceRole> userNamespaceRoles,
                                                        AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
-        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
-        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
-            throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", plugin.getStatus());
-        }
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
-        if (pluginVersion.getStatus() != PluginVersionStatus.PUBLISHED) {
-            throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_YANKABLE", "plugin.error.versionNotYankable",
-                    Map.of("version", version, "status", pluginVersion.getStatus(),
-                            "allowedFrom", List.of(PluginVersionStatus.PUBLISHED)));
-        }
-        pluginVersion.yank(userId);
-        List<PluginVersion> remaining = listed(plugin);
-        if (remaining.isEmpty()) {
-            plugin.clearLatestVersion();
-        } else {
-            plugin.pointToLatestVersion(remaining.getFirst().getId());
-        }
-        record(plugin, pluginVersion, "PLUGIN_VERSION_YANKED",
-                AuditDetail.builder().put("reason", reason(request)).put("noInstallableVersions", remaining.isEmpty()),
-                userId, auditContext);
+        PluginVersion yanked = pluginGovernanceService.yankVersion(
+                plugin,
+                pluginVersion,
+                userId,
+                normalizeRoles(userNamespaceRoles),
+                auditContext.clientIp(),
+                auditContext.userAgent(),
+                requestIdAccessor.current(),
+                reason(request)
+        );
+        pluginIndexService.markDirty();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "YANK",
-                pluginVersion.getStatus().name());
+                yanked.getStatus().name());
     }
 
     @Transactional
@@ -238,32 +161,19 @@ public class PluginLifecycleAppService {
                                                           AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
-        if (pluginVersion.getStatus() != PluginVersionStatus.PENDING_REVIEW) {
-            throw new DomainBadRequestException("review.withdraw.not_pending", pluginVersion.getId());
-        }
-        ReviewTask task = reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
-                        ReviewSubjectType.PLUGIN_VERSION, pluginVersion.getId(), ReviewTaskStatus.PENDING)
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found_for_version", pluginVersion.getId()));
-        if (!task.getSubmittedBy().equals(userId)) {
-            throw new DomainForbiddenException("review.withdraw.not_submitter");
-        }
-        PluginSubmit submission = submissions.findByPluginVersionId(pluginVersion.getId())
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found_for_version", pluginVersion.getId()));
-        reviewTasks.delete(task);
-        pluginVersion.withdrawReview();
-        versions.save(pluginVersion);
-        submission.toCanceled("REVIEW_WITHDRAWN");
-        submissions.save(submission);
-        audit.record(userId, "REVIEW_WITHDRAW", "PLUGIN_VERSION", pluginVersion.getId(),
-                requestId.current(), auditContext.clientIp(), auditContext.userAgent(),
-                AuditDetail.of("version", version));
+        PluginVersion withdrawn = pluginGovernanceService.withdrawReview(
+                plugin,
+                pluginVersion,
+                userId,
+                auditContext.clientIp(),
+                auditContext.userAgent(),
+                requestIdAccessor.current()
+        );
+        pluginIndexService.markDirty();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "WITHDRAW_REVIEW",
-                pluginVersion.getStatus().name());
+                withdrawn.getStatus().name());
     }
 
-    /**
-     * 重新发布版本：以已上架版本为模板，在保持内容不变的前提下用新版本号重新走一遍提交流程。
-     */
     @Transactional
     public PluginLifecycleMutationResponse rereleaseVersion(String namespace,
                                                             String slug,
@@ -273,55 +183,19 @@ public class PluginLifecycleAppService {
                                                             Map<Long, NamespaceRole> userNamespaceRoles,
                                                             AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
-        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
-        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
-            throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", plugin.getStatus());
-        }
-        String targetVersion = request.targetVersion().trim();
-        if (targetVersion.isEmpty()) {
-            throw new DomainBadRequestException("error.badRequest");
-        }
-        PluginVersion source = findVersion(plugin.getId(), version);
-        if (source.getStatus() != PluginVersionStatus.PUBLISHED) {
-            throw new DomainBadRequestException("plugin.error.versionNotPublished", version);
-        }
-        if (!source.getSubmissionSource().requiresPublication()) {
-            throw new DomainBadRequestException("plugin.error.rereleaseUnsupportedSource",
-                    source.getSourceType().dbValue());
-        }
-        if (targetVersion.equals(version)
-                || versions.findByPluginIdAndVersion(plugin.getId(), targetVersion).isPresent()) {
-            throw new DomainBadRequestException("plugin.error.versionExists", targetVersion);
-        }
-        if (submissions.findActiveByPackageNameAndVersion(plugin.getPackageName(), targetVersion).isPresent()) {
-            throw new DomainConflictException("PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT");
-        }
-        byte[] repacked = repackForRerelease(source, targetVersion);
-        PluginSubmit submission = new PluginSubmit(plugin.getNamespaceId(), userId,
-                source.getSubmissionSource(), plugin.getPackageName(), targetVersion);
-        submission.setSourcePayload(PluginSubmitPayload.archive(targetVersion + ".tgz", plugin.getVisibility()));
-        PluginSubmit saved = submissions.save(submission);
-        submissions.flush();
-        String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(saved.getId()));
-        try (ByteArrayInputStream stream = new ByteArrayInputStream(repacked)) {
-            objectStorage.putObject(stagedKey, stream, repacked.length, "application/gzip");
-        } catch (IOException e) {
-            throw new IllegalStateException("failed to stage the rereleased package", e);
-        }
-        saved.setStagedTarballKey(stagedKey);
-        saved.setTarballSha512(NpmTarballNormalizer.sha512Hex(repacked));
-        submissions.save(saved);
-        audit.record(userId, "RERELEASE_PLUGIN_VERSION", "PLUGIN_VERSION", source.getId(),
-                requestId.current(), auditContext.clientIp(), auditContext.userAgent(),
-                AuditDetail.builder().put("sourceVersion", version).put("targetVersion", targetVersion)
-                        .put("submissionId", saved.getId()).build());
+        PluginVersion pluginVersion = findVersion(plugin.getId(), version);
+        PluginSubmit submission = pluginRereleaseAppService.rerelease(
+                plugin,
+                pluginVersion,
+                request.targetVersion(),
+                userId,
+                normalizeRoles(userNamespaceRoles),
+                auditContext
+        );
         return new PluginLifecycleMutationResponse(plugin.getId(), null, "RERELEASE_VERSION",
-                PluginSubmitStatus.RECEIVED.name());
+                submission.getStatus().name());
     }
 
-    /**
-     * 提交版本审核：把撤回后停在 {@code SCAN_PASSED} 的版本重新送审，沿用同一条提交记录。
-     */
     @Transactional
     public PluginLifecycleMutationResponse submitForReview(String namespace,
                                                            String slug,
@@ -330,31 +204,21 @@ public class PluginLifecycleAppService {
                                                            Map<Long, NamespaceRole> userNamespaceRoles,
                                                            AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
-        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
-        if (pluginVersion.getStatus() != PluginVersionStatus.SCAN_PASSED) {
-            throw new DomainBadRequestException("plugin.error.versionSubmitNotScanned", version);
-        }
-        PluginSubmit submission = submissions.findByPluginVersionId(pluginVersion.getId())
-                .orElseThrow(() -> new DomainBadRequestException("plugin.error.versionSubmitNotScanned", version));
-        submission.reopenForReview();
-        submissions.save(submission);
-        pluginVersion.markAwaitingReview();
-        versions.save(pluginVersion);
-        ReviewTask task = reviewTasks.save(ReviewTask.forPluginVersion(pluginVersion.getId(), plugin.getId(),
-                plugin.getNamespaceId(), pluginVersion.getVersion(), submission.getSubmittedBy()));
-        events.publishEvent(new PluginReviewSubmittedEvent(task.getId(), plugin.getNamespaceId(),
-                plugin.getPackageName(), pluginVersion.getVersion(), Instant.now()));
-        audit.record(userId, "SUBMIT_REVIEW", "PLUGIN_VERSION", pluginVersion.getId(),
-                requestId.current(), auditContext.clientIp(), auditContext.userAgent(),
-                AuditDetail.of("version", version));
+        PluginVersion submitted = pluginGovernanceService.submitForReview(
+                plugin,
+                pluginVersion,
+                userId,
+                normalizeRoles(userNamespaceRoles),
+                auditContext.clientIp(),
+                auditContext.userAgent(),
+                requestIdAccessor.current()
+        );
+        pluginIndexService.markDirty();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "SUBMIT_REVIEW",
-                pluginVersion.getStatus().name());
+                submitted.getStatus().name());
     }
 
-    /**
-     * 确认版本发布：私有插件无需审核，把扫描通过的版本立即送入代发队列。
-     */
     @Transactional
     public PluginLifecycleMutationResponse confirmPublish(String namespace,
                                                           String slug,
@@ -363,25 +227,19 @@ public class PluginLifecycleAppService {
                                                           Map<Long, NamespaceRole> userNamespaceRoles,
                                                           AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
-        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
-        if (plugin.getVisibility() != PluginVisibility.PRIVATE) {
-            throw new DomainBadRequestException("plugin.error.confirmNotPrivate");
-        }
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
-        if (pluginVersion.getStatus() != PluginVersionStatus.APPROVED
-                && pluginVersion.getStatus() != PluginVersionStatus.SCAN_PASSED) {
-            throw new DomainBadRequestException("plugin.error.versionConfirmNotUploaded", version);
-        }
-        if (!pluginVersion.getSubmissionSource().requiresPublication()) {
-            throw new PluginApiException("PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE", "plugin.error.publishNotRetryable");
-        }
-        pluginVersion.queuePublishRetry(userId);
-        versions.save(pluginVersion);
-        audit.record(userId, "CONFIRM_PUBLISH", "PLUGIN_VERSION", pluginVersion.getId(),
-                requestId.current(), auditContext.clientIp(), auditContext.userAgent(),
-                AuditDetail.of("version", version));
+        PluginVersion confirmed = pluginGovernanceService.confirmPublish(
+                plugin,
+                pluginVersion,
+                userId,
+                normalizeRoles(userNamespaceRoles),
+                auditContext.clientIp(),
+                auditContext.userAgent(),
+                requestIdAccessor.current()
+        );
+        pluginIndexService.markDirty();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "CONFIRM_PUBLISH",
-                pluginVersion.getStatus().name());
+                confirmed.getStatus().name());
     }
 
     @Transactional(readOnly = true)
@@ -390,203 +248,63 @@ public class PluginLifecycleAppService {
                                                             String userId,
                                                             Map<Long, NamespaceRole> userNamespaceRoles) {
         Plugin plugin = findPlugin(namespace, slug);
-        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
-        return versions.findByPluginId(plugin.getId()).stream()
-                .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED
-                        || version.getStatus() == PluginVersionStatus.YANKED)
+        return pluginGovernanceService.governableVersions(plugin, userId, normalizeRoles(userNamespaceRoles)).stream()
                 .map(version -> new PluginGovernableVersion(version.getVersion(), version.getStatus()))
                 .toList();
     }
 
-    /**
-     * 隐藏（下架）：只写 hidden 三列，不迁移 status、不改 latest 指针。
-     * 平台治理权限，与技能侧 {@code hideSkill} 对齐；平台入口的角色闸门在控制器上。
-     */
     @Transactional
     public PluginLifecycleMutationResponse hidePlugin(String namespace,
-                                                     String slug,
-                                                     String reason,
-                                                     String userId,
-                                                     Set<String> platformRoles,
-                                                     AuditRequestContext auditContext) {
+                                                      String slug,
+                                                      String reason,
+                                                      String userId,
+                                                      Set<String> platformRoles,
+                                                      AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
-        assertPlatformAdmin(platformRoles);
-        plugin.hide(userId);
-        record(plugin, null, "PLUGIN_HIDDEN", AuditDetail.builder().put("reason", reason), userId, auditContext);
+        pluginGovernanceService.hidePlugin(plugin, userId, platformRoles,
+                auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current(), reason);
+        pluginIndexService.markDirty();
         return new PluginLifecycleMutationResponse(plugin.getId(), null, "HIDE", plugin.getStatus().name());
     }
 
-    /**
-     * 恢复上架：只清隐藏标记。恢复不是重新发布——不重算 latest 指针、不重校验扫描裁决，
-     * 与技能侧 {@code unhideSkill} 一致；可见性仍由归档状态、可见范围与空间公开状态决定。
-     */
     @Transactional
     public PluginLifecycleMutationResponse unhidePlugin(String namespace,
-                                                       String slug,
-                                                       String userId,
-                                                       Set<String> platformRoles,
-                                                       AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
-        assertPlatformAdmin(platformRoles);
-        plugin.show();
-        record(plugin, null, "PLUGIN_RESTORED", null, userId, auditContext);
-        return new PluginLifecycleMutationResponse(plugin.getId(), null, "UNHIDE", plugin.getStatus().name());
-    }
-
-    /**
-     * 转移归属人：只改 owner_id，created_by 保留创建人。仅 SUPER_ADMIN 可用。
-     */
-    @Transactional
-    public PluginLifecycleMutationResponse transferOwner(String namespace,
                                                         String slug,
-                                                        String newOwnerId,
                                                         String userId,
                                                         Set<String> platformRoles,
                                                         AuditRequestContext auditContext) {
-        assertPlatformAdmin(platformRoles);
-        if (newOwnerId == null || newOwnerId.isBlank()) {
-            throw new DomainBadRequestException("plugin.error.invalidOwner");
-        }
         Plugin plugin = findPlugin(namespace, slug);
-        String previousOwnerId = plugin.getOwnerId();
-        plugin.transferOwner(newOwnerId.trim());
-        audit.record(userId, "PLUGIN_OWNER_TRANSFERRED", "PLUGIN", plugin.getId(),
-                requestId.current(), auditContext.clientIp(), auditContext.userAgent(),
-                AuditDetail.builder().put("previousOwnerId", previousOwnerId)
-                        .put("ownerId", newOwnerId.trim()).build());
+        pluginGovernanceService.unhidePlugin(plugin, userId, platformRoles,
+                auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current());
+        pluginIndexService.markDirty();
+        return new PluginLifecycleMutationResponse(plugin.getId(), null, "UNHIDE", plugin.getStatus().name());
+    }
+
+    @Transactional
+    public PluginLifecycleMutationResponse transferOwner(String namespace,
+                                                         String slug,
+                                                         String newOwnerId,
+                                                         String userId,
+                                                         Set<String> platformRoles,
+                                                         AuditRequestContext auditContext) {
+        Plugin plugin = findPlugin(namespace, slug);
+        pluginGovernanceService.transferOwner(plugin, newOwnerId, userId, platformRoles,
+                auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current());
+        pluginIndexService.markDirty();
         return new PluginLifecycleMutationResponse(plugin.getId(), null, "TRANSFER_OWNER", plugin.getStatus().name());
-    }
-
-    /**
-     * 恢复 npm 来源版本前的扫描闸门：恢复前仍要求裁决可放行，供可见性变更复用。
-     * 调用方都已有事务（{@code PluginVisibilityAppService}），这里不再单独开启。
-     */
-    PluginScanReport requireAllowedReport(Plugin plugin, PluginVersion version) {
-        PluginScanReport report = reports.findLatestSucceededByVersionId(version.getId())
-                .orElseThrow(() -> new DomainConflictException("plugin.error.versionNotYankable"));
-        if (report.getVerdict() == PluginScanVerdict.RED && (report.getFingerprint() == null
-                || waivers.findByFingerprint(plugin.getPackageName(), version.getVersion(), report.getFingerprint())
-                        .filter(waiver -> waiver.isEffective()).isEmpty())) {
-            throw new DomainConflictException("plugin.error.versionNotYankable");
-        }
-        return report;
-    }
-
-    /** 复制已上架制品，只改写包内版本号；内容变化必须重扫，因此走一条新的提交单。 */
-    private byte[] repackForRerelease(PluginVersion source, String targetVersion) {
-        String key = source.getTarballKey();
-        if (key == null || key.isBlank()) {
-            throw new DomainConflictException("plugin.error.stagedPackagePurged");
-        }
-        PackageArchive archive;
-        try (InputStream stream = objectStorage.getObject(key)) {
-            archive = packageReader.read(stream, archiveLimits);
-        } catch (IOException e) {
-            throw new IllegalStateException("failed to read the stored package", e);
-        }
-        PackageArchive.File manifest = archive.findRootFile("package.json")
-                .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                        "plugin.error.invalidPackage", Map.of("sourceType", source.getSourceType().dbValue())));
-        ObjectNode json;
-        try {
-            var node = mapper.readTree(manifest.bytes());
-            if (!(node instanceof ObjectNode objectNode)) {
-                throw new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                        "plugin.error.invalidPackage", Map.of("sourceType", source.getSourceType().dbValue()));
-            }
-            json = objectNode;
-        } catch (IOException e) {
-            throw new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                    "plugin.error.invalidPackage", Map.of("sourceType", source.getSourceType().dbValue()));
-        }
-        json.put("version", targetVersion);
-        byte[] rewritten;
-        try {
-            rewritten = mapper.writeValueAsBytes(json);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("failed to rewrite the package manifest", e);
-        }
-        List<PackageArchive.File> files = new ArrayList<>();
-        for (PackageArchive.File file : archive.files()) {
-            files.add(file.path().equals(manifest.path())
-                    ? new PackageArchive.File(file.path(), rewritten)
-                    : file);
-        }
-        return tarballNormalizer.normalize(new PackageArchive(files)).bytes();
-    }
-
-    private void deleteStorageAfterCommit(List<String> storageKeys) {
-        List<String> keys = storageKeys.stream()
-                .filter(key -> key != null && !key.isBlank()).distinct().toList();
-        if (keys.isEmpty()) {
-            return;
-        }
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            deleteStorage(keys);
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                deleteStorage(keys);
-            }
-        });
-    }
-
-    private void deleteStorage(List<String> keys) {
-        try {
-            objectStorage.deleteObjects(keys);
-        } catch (RuntimeException e) {
-            log.warn("Failed to delete plugin storage after commit: keyCount={}", keys.size(), e);
-        }
-    }
-
-    private List<PluginVersion> listed(Plugin plugin) {
-        return versions.findPublishedByPluginIdIn(List.of(plugin.getId()));
-    }
-
-    private AuditDetail.Builder affectedVersions(Plugin plugin) {
-        return AuditDetail.builder().put("affectedVersions",
-                versions.findByPluginId(plugin.getId()).stream().map(PluginVersion::getVersion).toList());
-    }
-
-    private void record(Plugin plugin, PluginVersion version, String event, AuditDetail.Builder detail,
-                        String userId, AuditRequestContext auditContext) {
-        index.markDirty();
-        audit.record(userId, event, version == null ? "PLUGIN" : "PLUGIN_VERSION",
-                version == null ? plugin.getId() : version.getId(),
-                requestId.current(), auditContext.clientIp(), auditContext.userAgent(),
-                detail == null ? null : detail.build());
-    }
-
-    private void assertCanManageLifecycle(Plugin plugin, String userId,
-                                          Map<Long, NamespaceRole> userNamespaceRoles) {
-        NamespaceRole namespaceRole = normalizeRoles(userNamespaceRoles).get(plugin.getNamespaceId());
-        boolean canManage = plugin.getOwnerId().equals(userId)
-                || namespaceRole == NamespaceRole.ADMIN
-                || namespaceRole == NamespaceRole.OWNER;
-        if (!canManage) {
-            throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
-        }
-    }
-
-    private void assertPlatformAdmin(Set<String> platformRoles) {
-        if (platformRoles == null || !platformRoles.contains("SUPER_ADMIN")) {
-            throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
-        }
     }
 
     private Plugin findPlugin(String namespace, String slug) {
         String cleanNamespace = namespace.startsWith("@") ? namespace.substring(1) : namespace;
-        Long namespaceId = namespaces.findBySlug(cleanNamespace)
+        Long namespaceId = namespaceRepository.findBySlug(cleanNamespace)
                 .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", cleanNamespace))
                 .getId();
-        return plugins.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
+        return pluginRepository.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
                 .findFirst().orElseThrow(PluginLifecycleAppService::notFound);
     }
 
     private PluginVersion findVersion(Long pluginId, String version) {
-        return versions.findByPluginIdAndVersion(pluginId, version)
+        return pluginVersionRepository.findByPluginIdAndVersion(pluginId, version)
                 .orElseThrow(PluginLifecycleAppService::notFound);
     }
 

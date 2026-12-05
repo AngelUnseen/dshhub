@@ -138,7 +138,7 @@ public class NotificationEventListener {
 
     @Async("dshhubEventExecutor")
     @TransactionalEventListener
-    public void onPluginReviewSubmitted(com.scb.dshhub.service.plugin.PluginReviewSubmittedEvent event) {
+    public void onPluginReviewSubmitted(com.scb.dshhub.domain.event.PluginReviewSubmittedEvent event) {
         String json = toJson(Map.of("pluginName", event.packageName(), "version", event.version()));
         for (String admin : recipientResolver.resolveNamespaceAdmins(event.namespaceId()).stream().distinct().toList()) {
             notificationService.create(admin, NotificationCategory.REVIEW, "PLUGIN_REVIEW_SUBMITTED",

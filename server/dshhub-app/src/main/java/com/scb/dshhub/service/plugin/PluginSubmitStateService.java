@@ -2,6 +2,7 @@ package com.scb.dshhub.service.plugin;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
