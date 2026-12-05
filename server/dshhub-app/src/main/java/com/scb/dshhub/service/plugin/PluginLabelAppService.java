@@ -74,16 +74,13 @@ public class PluginLabelAppService {
     }
 
     /**
-     * 列出插件已挂载的分类标签（详情页标签面板的权威读取源）。
-     *
-     * <p>能读的条件与技能侧标签端点逐条一致：解析成功后交给
-     * {@link PluginVisibilityChecker} 判定（hidden / 未发布 / visibility），不通过返回 403。
+     * 列出插件已挂载的标签
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
      * @param userId 调用方 id；{@code null} 表示匿名
      * @param userNsRoles 调用方的命名空间角色
-     * @return 按目录口径排序的标签投影
+     * @return 标签列表
      */
     @Transactional(readOnly = true)
     public List<LabelDto> listPluginLabels(String namespaceSlug,
@@ -94,6 +91,9 @@ public class PluginLabelAppService {
         return toDtos(pluginLabelService.listPluginLabels(plugin.getId()));
     }
 
+    /**
+     * 添加插件标签
+     */
     @Transactional
     public LabelDto attachLabel(String namespaceSlug,
                                 String pluginSlug,
@@ -114,6 +114,9 @@ public class PluginLabelAppService {
         return toDtos(List.of(attached)).getFirst();
     }
 
+    /**
+     * 移除插件标签
+     */
     @Transactional
     public MessageResponse detachLabel(String namespaceSlug,
                                        String pluginSlug,
@@ -140,11 +143,7 @@ public class PluginLabelAppService {
     }
 
     /**
-     * 写路径的资源解析，与 {@code SkillLabelAppService#resolveSkill} 同形：
-     * 空间缺失 → 400 {@code error.namespace.slug.notFound}，插件缺失 → 400 {@code error.plugin.notFound}。
-     *
-     * <p>不加行锁、不要求已上架，与技能侧一致：并发重复挂载由 {@code uq_plugin_label} 唯一键兜底，
-     * 挂摘未上架 / 已归档插件不会破坏任何读口径（索引生成本来就会过滤它们）。
+     * 写时解析获取插件
      */
     private Plugin resolvePlugin(String namespaceSlug, String pluginSlug) {
         Namespace namespace = requireNamespace(namespaceSlug);
@@ -154,11 +153,7 @@ public class PluginLabelAppService {
     }
 
     /**
-     * 读路径的可见性判定，与 {@code SkillLabelAppService#resolveSkillForRead} 同形——
-     * 先解析资源（不存在即 400），SUPER_ADMIN 直接放行，其余交给可见性判定。
-     *
-     * <p>不再单列 {@code isPublished()} 门禁：未发布、hidden、visibility 全部由
-     * {@link PluginVisibilityChecker} 按技能侧同形规则判定，两个标签端点共用同一份口径。
+     * 读时解析获取插件
      */
     private Plugin resolvePluginForRead(String namespaceSlug,
                                         String pluginSlug,

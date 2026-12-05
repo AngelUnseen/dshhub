@@ -61,6 +61,15 @@ public class SkillLabelAppService {
         this.requestIdAccessor = requestIdAccessor;
     }
 
+    /**
+     * 列出技能已挂载的标签
+     *
+     * @param namespaceSlug 空间 slug
+     * @param skillSlug 插件 slug
+     * @param userId 调用方 id；{@code null} 表示匿名
+     * @param userNsRoles 调用方的命名空间角色
+     * @return 标签列表
+     */
     @Transactional(readOnly = true)
     public List<LabelDto> listSkillLabels(String namespaceSlug,
                                           String skillSlug,
@@ -74,6 +83,9 @@ public class SkillLabelAppService {
         return toDtos(skillLabelService.listSkillLabels(skillId));
     }
 
+    /**
+     * 添加技能标签
+     */
     @Transactional
     public LabelDto attachLabel(String namespaceSlug,
                                 String skillSlug,
@@ -94,6 +106,9 @@ public class SkillLabelAppService {
         return toDtos(List.of(attached)).getFirst();
     }
 
+    /**
+     * 移除技能标签
+     */
     @Transactional
     public MessageResponse detachLabel(String namespaceSlug,
                                        String skillSlug,

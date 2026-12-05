@@ -14,7 +14,7 @@ import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * 插件分类标签管理控制器。
+ * 插件标签管理
  */
 @RestController
 @RequestMapping({
@@ -25,9 +25,6 @@ public class PluginLabelController extends BaseApiController {
 
     private final PluginLabelAppService pluginLabelAppService;
 
-    /**
-     * 创建插件分类标签管理控制器。
-     */
     public PluginLabelController(PluginLabelAppService pluginLabelAppService,
                                  ApiResponseFactory responseFactory) {
         super(responseFactory);
@@ -35,7 +32,7 @@ public class PluginLabelController extends BaseApiController {
     }
 
     /**
-     * 列出插件分类标签。
+     * 列出插件标签
      */
     @GetMapping
     public ApiResponse<List<LabelDto>> listLabels(@PathVariable String namespace,
@@ -47,7 +44,7 @@ public class PluginLabelController extends BaseApiController {
     }
 
     /**
-     * 添加插件分类标签。
+     * 添加插件标签
      */
     @PutMapping("/{labelSlug}")
     public ApiResponse<LabelDto> attachLabel(@PathVariable String namespace,
@@ -68,7 +65,7 @@ public class PluginLabelController extends BaseApiController {
     }
 
     /**
-     * 移除插件分类标签。
+     * 移除插件标签
      */
     @DeleteMapping("/{labelSlug}")
     public ApiResponse<MessageResponse> detachLabel(@PathVariable String namespace,

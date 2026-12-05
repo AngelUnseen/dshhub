@@ -13,10 +13,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * 插件与技能共用标签词表的多对多关联（PRD §8.3 v2.21）。
- *
- * <p>唯一键是 {@code uq_plugin_label(plugin_id, label_id)}；不新建插件专用词表，
- * 也不硬编码 slug。
+ * 插件与技能共用标签词表的多对多关联。
  */
 @Entity
 @Table(name = "plugin_label", uniqueConstraints = @UniqueConstraint(
