@@ -27,15 +27,10 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     Optional<Plugin> findLockedById(@Param("id") Long id);
 
     @Override
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug order by p.id desc")
-    List<Plugin> findLockedByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
-                                              @Param("slug") String slug);
-
-    @Override
-    @Query("select p from Plugin p where p.namespaceId = :namespaceId and p.slug = :slug")
-    List<Plugin> findByNamespaceIdAndSlug(@Param("namespaceId") Long namespaceId,
-                                         @Param("slug") String slug);
+    @Query("select p from Plugin p join Namespace n on p.namespaceId = n.id "
+            + "where n.slug = :namespaceSlug and p.slug = :slug")
+    List<Plugin> findByNamespaceSlugAndSlug(@Param("namespaceSlug") String namespaceSlug,
+                                            @Param("slug") String slug);
 
     @Override
     @Query("select p from Plugin p where p.packageName = :packageName")

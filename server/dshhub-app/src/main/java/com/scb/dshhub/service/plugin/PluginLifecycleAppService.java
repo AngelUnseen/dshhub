@@ -279,21 +279,18 @@ public class PluginLifecycleAppService {
         String cleanNamespace = namespaceSlug.startsWith("@") ? namespaceSlug.substring(1) : namespaceSlug;
         Namespace namespace = namespaceRepository.findBySlug(cleanNamespace)
                 .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", cleanNamespace));
-        return pluginRepository.findLockedByNamespaceIdAndSlug(namespace.getId(), pluginSlug).stream()
+        return pluginRepository.findByNamespaceIdAndSlug(namespace.getId(), pluginSlug).stream()
                 .findFirst()
-                .orElseThrow(PluginLifecycleAppService::notFound);
+                .orElseThrow(() ->  new DomainNotFoundException("error.plugin.notFound", cleanNamespace));
     }
 
     private PluginVersion findVersion(Long pluginId, String version) {
         return pluginVersionRepository.findByPluginIdAndVersion(pluginId, version)
-                .orElseThrow(PluginLifecycleAppService::notFound);
+                .orElseThrow(() ->  new DomainNotFoundException("error.plugin.version.notFount", version));
     }
 
     private Map<Long, NamespaceRole> normalizeRoles(Map<Long, NamespaceRole> userNamespaceRoles) {
         return userNamespaceRoles != null ? userNamespaceRoles : Map.of();
     }
 
-    private static DomainNotFoundException notFound() {
-        return new DomainNotFoundException("error.notFound");
-    }
 }

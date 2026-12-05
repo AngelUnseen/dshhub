@@ -9,30 +9,18 @@ import org.springframework.data.domain.Pageable;
 public interface PluginRepository {
 
     Optional<Plugin> findById(Long id);
-
     Optional<Plugin> findLockedById(Long id);
-
-    List<Plugin> findLockedByNamespaceIdAndSlug(Long namespaceId, String slug);
-
-    List<Plugin> findByNamespaceIdAndSlug(Long namespaceId, String slug);
-
     Optional<Plugin> findActiveByPackageName(String packageName);
     Optional<Plugin> findLockedActiveByPackageName(String packageName);
 
     List<Plugin> findByIdIn(List<Long> ids);
+    List<Plugin> findByNamespaceIdAndSlug(Long namespaceId, String slug);
+    List<Plugin> findByNamespaceSlugAndSlug(String namespaceSlug, String slug);
 
     Page<Plugin> findByCreatedBy(String createdBy, Pageable pageable);
-
-    /**
-     * 「我的插件」快路径：按独立归属人查询，并排除隐藏与已归档的行。
-     * createdBy 只保留创建人语义，不再用于工作台归属过滤。
-     */
     Page<Plugin> findByOwnerId(String ownerId, Pageable pageable);
 
     Plugin save(Plugin plugin);
-
-    /** 删除插件行；版本、标签与统计按 DDL 的外键级联一并清除。 */
-    void delete(Plugin plugin);
-
     void flush();
+    void delete(Plugin plugin);
 }

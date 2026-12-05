@@ -107,7 +107,7 @@ public class PluginVisibilityAppService {
 
     private Plugin load(String namespace, String slug, PluginVisibilityActor actor) {
         Long ns = namespaces.findBySlug(namespace).map(Namespace::getId).orElseThrow(() -> new DomainNotFoundException("error.notFound"));
-        Plugin plugin = plugins.findLockedByNamespaceIdAndSlug(ns, slug).stream().findFirst()
+        Plugin plugin = plugins.findByNamespaceIdAndSlug(ns, slug).stream().findFirst()
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound"));
         if (entities != null) entities.refresh(plugin);
         if (!PluginLabelService.canManage(plugin, actor)) throw new DomainForbiddenException("plugin.visibility.noPermission");

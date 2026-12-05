@@ -39,20 +39,17 @@ class PluginDeleteAppServiceTest {
 
     @Test
     void deleteByNameReturnsNotDeletedWhenNamespaceIsMissing() {
-        when(namespaces.findBySlug("global")).thenReturn(Optional.empty());
+        when(plugins.findByNamespaceSlugAndSlug("global", "missing")).thenReturn(List.of());
 
         var result = service.deletePlugin("@global", "missing", "admin", null);
 
         assertThat(result).isEqualTo(new PluginDeleteAppService.DeleteResult(null, "global", "missing", false));
-        verifyNoInteractions(plugins, index, hardDelete);
+        verifyNoInteractions(namespaces, index, hardDelete);
     }
 
     @Test
     void portalDeleteReturnsNotDeletedWhenPluginIsMissing() {
-        Namespace namespace = org.mockito.Mockito.mock(Namespace.class);
-        when(namespace.getId()).thenReturn(1L);
-        when(namespaces.findBySlug("global")).thenReturn(Optional.of(namespace));
-        when(plugins.findLockedByNamespaceIdAndSlug(1L, "missing")).thenReturn(List.of());
+        when(plugins.findByNamespaceSlugAndSlug("global", "missing")).thenReturn(List.of());
 
         var result = service.deletePluginFromPortal("global", "missing", principal("owner", Set.of()), null);
 
@@ -62,11 +59,8 @@ class PluginDeleteAppServiceTest {
 
     @Test
     void skillAdminCannotDeleteAnotherOwnersPluginFromPortal() {
-        Namespace namespace = org.mockito.Mockito.mock(Namespace.class);
         Plugin plugin = org.mockito.Mockito.mock(Plugin.class);
-        when(namespace.getId()).thenReturn(1L);
-        when(namespaces.findBySlug("global")).thenReturn(Optional.of(namespace));
-        when(plugins.findLockedByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceSlugAndSlug("global", "demo")).thenReturn(List.of(plugin));
         when(plugin.getOwnerId()).thenReturn("owner");
 
         assertThatThrownBy(() -> service.deletePluginFromPortal("global", "demo",
@@ -120,11 +114,8 @@ class PluginDeleteAppServiceTest {
 
     @Test
     void portalOwnerWriteCheckRunsBeforeDeletion() {
-        Namespace namespace = org.mockito.Mockito.mock(Namespace.class);
         Plugin plugin = org.mockito.Mockito.mock(Plugin.class);
-        when(namespace.getId()).thenReturn(1L);
-        when(namespaces.findBySlug("global")).thenReturn(Optional.of(namespace));
-        when(plugins.findLockedByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceSlugAndSlug("global", "demo")).thenReturn(List.of(plugin));
         when(plugin.getOwnerId()).thenReturn("owner");
         org.mockito.Mockito.doThrow(new DomainForbiddenException("error.plugin.owner.readOnly"))
                 .when(ownerAccess).assertCanWrite(plugin, "owner", Set.of("USER"));

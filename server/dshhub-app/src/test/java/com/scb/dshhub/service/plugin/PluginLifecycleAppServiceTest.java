@@ -95,7 +95,7 @@ class PluginLifecycleAppServiceTest {
         ReflectionTestUtils.setField(namespace, "id", 1L);
         ReflectionTestUtils.setField(plugin, "id", 2L);
         when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
-        when(plugins.findLockedByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
     }
 
     @Test
@@ -233,6 +233,7 @@ class PluginLifecycleAppServiceTest {
     void namespaceWithAtPrefixResolvesLikeSkillSideAndMissingNamespaceIsBadRequest() {
         assertThat(service.archivePlugin("@team", "demo", null, author, authorRoles, request).status())
                 .isEqualTo(PluginStatus.ARCHIVED.name());
+        when(namespaces.findBySlug("missing")).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.archivePlugin("missing", "demo", null, author, authorRoles, request))
                 .isInstanceOf(DomainBadRequestException.class);
     }
