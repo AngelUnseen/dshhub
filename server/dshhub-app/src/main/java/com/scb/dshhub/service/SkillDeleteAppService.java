@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Orchestrates the API-facing hard-delete flow for whole skills.
@@ -120,7 +121,7 @@ public class SkillDeleteAppService {
         }
         if (principal == null || !principal.platformRoles().contains("SKILL_ADMIN")) {
             ownerAccess.assertCanWrite(skill, userId,
-                    principal == null ? java.util.Set.of() : principal.platformRoles());
+                    principal == null ? Set.of() : principal.platformRoles());
         }
         searchIndexService.remove(skill.getId());
         skillHardDeleteService.hardDeleteSkill(

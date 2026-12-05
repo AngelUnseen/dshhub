@@ -41,8 +41,7 @@ public class PluginLifecycleDeleteController extends BaseApiController {
                                                               HttpServletRequest httpRequest) {
         PluginDeleteAppService.DeleteResult result = pluginDeleteAppService.deletePluginByIdFromPortal(
                 pluginId,
-                principal.userId(),
-                principal.platformRoles(),
+                principal,
                 AuditRequestContext.from(httpRequest)
         );
         return ok("response.success.deleted", new PluginDeleteResponse(
@@ -64,8 +63,7 @@ public class PluginLifecycleDeleteController extends BaseApiController {
         PluginDeleteAppService.DeleteResult result = pluginDeleteAppService.deletePluginFromPortal(
                 namespace,
                 slug,
-                principal.userId(),
-                principal.platformRoles(),
+                principal,
                 AuditRequestContext.from(httpRequest)
         );
         return ok("response.success.deleted", new PluginDeleteResponse(
