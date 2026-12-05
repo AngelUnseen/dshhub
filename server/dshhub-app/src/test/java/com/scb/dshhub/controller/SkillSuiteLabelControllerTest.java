@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.service.SkillSuiteLabelAppService;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +39,7 @@ class SkillSuiteLabelControllerTest {
     void listSuiteLabelsShouldBeReadableThroughWebContract() throws Exception {
         when(skillSuiteLabelAppService.listLabels(
                 eq("team"), eq("workflow"), isNull(), eq(Map.of()), eq(Set.of())))
-                .thenReturn(List.of(new SkillLabelDto("healthcare", "RECOMMENDED", "医疗健康")));
+                .thenReturn(List.of(new LabelDto("healthcare", "RECOMMENDED", "医疗健康")));
 
         mockMvc.perform(get("/api/web/suites/team/workflow/labels"))
                 .andExpect(status().isOk())

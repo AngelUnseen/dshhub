@@ -1,57 +1,44 @@
 package com.scb.dshhub.repository;
 
-import com.scb.dshhub.domain.label.LabelDefinition;
-import com.scb.dshhub.domain.label.LabelDefinitionService;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.PluginLabelRepository;
-import com.scb.dshhub.dto.SkillLabelDto;
-import com.scb.dshhub.service.LabelLocalizationService;
-import java.util.Comparator;
+import com.scb.dshhub.dto.LabelDto;
+import com.scb.dshhub.service.LabelDtoProjector;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Repository;
 
+/**
+ * 插件标签的批量投影查询（详情页 {@code labels}、市场列表、索引共用）。
+ *
+ * <p>投影本身走 {@link LabelDtoProjector#CATALOG_ORDER}——与插件标签读取接口同一实现、
+ * 同一顺序，避免"详情页顺序和标签接口顺序不一样"。
+ */
 @Repository
 public class PluginLabelQueryRepository {
     private final PluginLabelRepository labels;
-    private final LabelDefinitionService definitions;
-    private final LabelLocalizationService localization;
+    private final LabelDtoProjector projector;
 
-    public PluginLabelQueryRepository(PluginLabelRepository labels, LabelDefinitionService definitions,
-                                      LabelLocalizationService localization) {
+    public PluginLabelQueryRepository(PluginLabelRepository labels, LabelDtoProjector projector) {
         this.labels = labels;
-        this.definitions = definitions;
-        this.localization = localization;
+        this.projector = projector;
     }
 
-    public List<SkillLabelDto> findByPluginId(Long pluginId) {
-        return projectLabels(labels.findByPluginId(pluginId)).getOrDefault(pluginId, List.of());
+    public List<LabelDto> findByPluginId(Long pluginId) {
+        return projector.project(labels.findByPluginId(pluginId),
+                PluginLabel::getLabelId, LabelDtoProjector.CATALOG_ORDER);
     }
 
-    public Map<Long, List<SkillLabelDto>> findByPluginIds(List<Long> pluginIds) {
-        return pluginIds.isEmpty() ? Map.of() : projectLabels(labels.findByPluginIdIn(pluginIds));
-    }
-
-    private Map<Long, List<SkillLabelDto>> projectLabels(List<PluginLabel> assignments) {
-        List<Long> ids = assignments.stream().map(PluginLabel::getLabelId).distinct().toList();
-        if (ids.isEmpty()) {
+    public Map<Long, List<LabelDto>> findByPluginIds(List<Long> pluginIds) {
+        if (pluginIds.isEmpty()) {
             return Map.of();
         }
-        var translations = definitions.listTranslationsByLabelIds(ids);
-        var definitionsById = definitions.listByIds(ids).stream()
-                .collect(Collectors.toMap(LabelDefinition::getId, definition -> definition));
-        return assignments.stream()
-                .filter(assignment -> definitionsById.containsKey(assignment.getLabelId()))
-                .collect(Collectors.groupingBy(PluginLabel::getPluginId, Collectors.collectingAndThen(
-                        Collectors.toList(),
-                        pluginAssignments -> pluginAssignments.stream()
-                                .map(assignment -> definitionsById.get(assignment.getLabelId()))
-                                .sorted(Comparator.comparingInt(LabelDefinition::getSortOrder)
-                                        .thenComparing(LabelDefinition::getId))
-                                .map(definition -> new SkillLabelDto(definition.getSlug(), definition.getType().name(),
-                                        localization.resolveDisplayName(definition.getSlug(),
-                                                translations.getOrDefault(definition.getId(), List.of()))))
-                                .toList())));
+        return labels.findByPluginIdIn(pluginIds).stream()
+                .collect(Collectors.groupingBy(PluginLabel::getPluginId))
+                .entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey,
+                        entry -> projector.project(entry.getValue(),
+                                PluginLabel::getLabelId, LabelDtoProjector.CATALOG_ORDER)));
     }
 }

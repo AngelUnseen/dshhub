@@ -1,8 +1,10 @@
 package com.scb.dshhub.domain.plugin.service;
 
+import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -49,6 +51,27 @@ public record PluginVisibilityActor(String id,
                                            boolean superAdmin) {
         return new PluginVisibilityActor(Objects.requireNonNull(id, "actor id must not be null"),
                 memberNamespaceIds, adminNamespaceIds, superAdmin);
+    }
+
+    /**
+     * 便捷重载：由 {@code namespaceId → role} 投影一次拆出成员 / 治理身份。
+     *
+     * <p>控制器侧（{@code PluginActorProjections}）与应用服务侧都从这里构造，
+     * 避免"只传成员集合、忘了传治理身份"这类在多角色用户身上才暴露的回归。
+     *
+     * @param id 稳定用户 id
+     * @param namespaceRoles 用户在各命名空间的角色；{@code null} 按空处理
+     * @param superAdmin 是否持有平台 SUPER_ADMIN 角色
+     */
+    public static PluginVisibilityActor of(String id, Map<Long, NamespaceRole> namespaceRoles, boolean superAdmin) {
+        Map<Long, NamespaceRole> roles = namespaceRoles == null ? Map.of() : namespaceRoles;
+        Set<Long> adminIds = new HashSet<>();
+        roles.forEach((namespaceId, role) -> {
+            if (role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN) {
+                adminIds.add(namespaceId);
+            }
+        });
+        return of(id, new HashSet<>(roles.keySet()), adminIds, superAdmin);
     }
 
     /** 作者始终能看见自己的插件，即使它位于私有空间。 */

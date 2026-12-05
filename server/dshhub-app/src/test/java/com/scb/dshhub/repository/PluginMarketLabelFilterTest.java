@@ -31,7 +31,7 @@ import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.user.UserAccountRepository;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginSummaryResponse;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.search.SearchResult;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
@@ -93,7 +93,7 @@ class PluginMarketLabelFilterTest {
             var query = mock(PluginQueryService.class);
             var labels = mock(PluginLabelQueryRepository.class);
             when(labels.findByPluginIds(List.of(matching.getId()))).thenReturn(Map.of(
-                    matching.getId(), List.of(new SkillLabelDto("colorful", "RECOMMENDED", "Colorful"))));
+                    matching.getId(), List.of(new LabelDto("colorful", "RECOMMENDED", "Colorful"))));
             var versions = mock(PluginVersionRepository.class);
             var published = mock(PluginVersion.class);
             when(published.getId()).thenReturn(91L);

@@ -1,7 +1,7 @@
 package com.scb.dshhub.compat.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import java.util.List;
 
 public record ClawHubSkillListResponse(
@@ -22,7 +22,7 @@ public record ClawHubSkillListResponse(
          * {@code include=labels}. Omitted otherwise, so the legacy payload is unchanged.
          */
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        List<SkillLabelDto> labels
+        List<LabelDto> labels
     ) {
 
         public SkillListItem(

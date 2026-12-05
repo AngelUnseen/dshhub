@@ -16,7 +16,7 @@ import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillQueryService;
 import com.scb.dshhub.domain.social.SkillStarService;
 import com.scb.dshhub.compat.dto.ClawHubSkillListResponse;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.SkillLabelProjectionService;
@@ -144,12 +144,12 @@ class ClawHubCompatAppServiceTest {
         when(skillSearchAppService.search("", null, "newest", 0, 25, null, Map.of()))
                 .thenReturn(new SkillSearchAppService.SearchResponse(List.of(summary(7L)), 1, 0, 25));
         when(skillLabelProjectionService.labelsBySkillIds(List.of(7L)))
-                .thenReturn(Map.of(7L, List.of(new SkillLabelDto("automation", "RECOMMENDED", "Automation"))));
+                .thenReturn(Map.of(7L, List.of(new LabelDto("automation", "RECOMMENDED", "Automation"))));
 
         ClawHubSkillListResponse response = service.listSkills(0, 25, null, true, null, Map.of());
 
         assertThat(response.items().get(0).labels())
-                .extracting(SkillLabelDto::slug)
+                .extracting(LabelDto::slug)
                 .containsExactly("automation");
     }
 

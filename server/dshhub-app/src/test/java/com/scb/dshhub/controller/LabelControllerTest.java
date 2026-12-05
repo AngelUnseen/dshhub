@@ -1,7 +1,7 @@
 package com.scb.dshhub.controller;
 
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.service.PublicLabelAppService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -36,8 +36,8 @@ class LabelControllerTest {
     void listVisibleLabelsShouldUseUnifiedEnvelope() throws Exception {
         when(publicLabelAppService.listVisibleFilters())
                 .thenReturn(List.of(
-                        new SkillLabelDto("code-generation", "RECOMMENDED", "Code Generation"),
-                        new SkillLabelDto("verified", "PRIVILEGED", "Verified")
+                        new LabelDto("code-generation", "RECOMMENDED", "Code Generation"),
+                        new LabelDto("verified", "PRIVILEGED", "Verified")
                 ));
 
         mockMvc.perform(get("/api/web/labels"))
@@ -53,7 +53,7 @@ class LabelControllerTest {
     @Test
     void listVisibleLabelsShouldAlsoBePublicOnV1Path() throws Exception {
         when(publicLabelAppService.listVisibleFilters())
-                .thenReturn(List.of(new SkillLabelDto("code-generation", "RECOMMENDED", "Code Generation")));
+                .thenReturn(List.of(new LabelDto("code-generation", "RECOMMENDED", "Code Generation")));
 
         mockMvc.perform(get("/api/v1/labels"))
                 .andExpect(status().isOk())

@@ -46,14 +46,14 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     boolean namespaceIsPublic,
                                     String statusKey,
                                     String noticeKey,
-                                    @JsonInclude(JsonInclude.Include.NON_NULL) List<SkillLabelDto> labels,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) List<LabelDto> labels,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String awaitingPublishVersion,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String publishError,
                                     boolean hidden) {
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
             String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
             PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
-            String statusKey, String noticeKey, List<SkillLabelDto> labels) {
+            String statusKey, String noticeKey, List<LabelDto> labels) {
         this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
                 null, null, false);
@@ -62,7 +62,7 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
             String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
             PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
-            String statusKey, String noticeKey, List<SkillLabelDto> labels,
+            String statusKey, String noticeKey, List<LabelDto> labels,
             String awaitingPublishVersion, String publishError) {
         this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
@@ -75,7 +75,7 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                 statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden);
     }
 
-    public PluginSummaryResponse withLabels(List<SkillLabelDto> labels) {
+    public PluginSummaryResponse withLabels(List<LabelDto> labels) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, iconUrl, author,
                 latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
                 statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden);

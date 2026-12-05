@@ -14,15 +14,7 @@ import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.domain.review.ReviewTaskStatus;
 import com.scb.dshhub.domain.skill.service.SkillDownloadService;
-import com.scb.dshhub.dto.ReviewTaskResponse;
-import com.scb.dshhub.dto.ReviewSkillDetailResponse;
-import com.scb.dshhub.dto.ReviewProgressResponse;
-import com.scb.dshhub.dto.ReviewProgressPageResponse;
-import com.scb.dshhub.dto.ReviewProgressStatusCounts;
-import com.scb.dshhub.dto.SkillDetailResponse;
-import com.scb.dshhub.dto.SkillFileResponse;
-import com.scb.dshhub.dto.SkillLifecycleVersionResponse;
-import com.scb.dshhub.dto.SkillVersionResponse;
+import com.scb.dshhub.dto.*;
 import com.scb.dshhub.repository.GovernanceQueryRepository;
 import com.scb.dshhub.repository.ReviewProgressQueryRepository;
 import com.scb.dshhub.service.ReviewSkillDetailAppService;
@@ -214,7 +206,7 @@ class ReviewPortalControllerTest {
                                 0,
                                 false,
                                 "team-a",
-                                List.<com.scb.dshhub.dto.SkillLabelDto>of(),
+                                List.<LabelDto>of(),
                                 false,
                                 false,
                                 false,

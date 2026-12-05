@@ -15,7 +15,7 @@ import com.scb.dshhub.domain.label.LabelDefinitionService;
 import com.scb.dshhub.domain.label.LabelType;
 import com.scb.dshhub.domain.label.SkillSuiteLabel;
 import com.scb.dshhub.domain.label.SkillSuiteLabelService;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -39,11 +39,11 @@ class SkillSuiteLabelProjectionServiceTest {
         when(labelDefinitionService.listByIds(anyList())).thenReturn(List.of(automation, verified));
         when(labelDefinitionService.listTranslationsByLabelIds(anyList())).thenReturn(Map.of());
 
-        Map<Long, List<SkillLabelDto>> result = service.labelsBySuiteIds(List.of(1L, 2L, 1L));
+        Map<Long, List<LabelDto>> result = service.labelsBySuiteIds(List.of(1L, 2L, 1L));
 
-        assertThat(result.get(1L)).extracting(SkillLabelDto::slug)
+        assertThat(result.get(1L)).extracting(LabelDto::slug)
                 .containsExactly("verified", "automation");
-        assertThat(result.get(2L)).extracting(SkillLabelDto::slug)
+        assertThat(result.get(2L)).extracting(LabelDto::slug)
                 .containsExactly("automation");
         verify(suiteLabelService).listSuiteLabelsBySuiteIds(List.of(1L, 2L));
         verify(labelDefinitionService).listByIds(anyList());

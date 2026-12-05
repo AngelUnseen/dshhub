@@ -3,18 +3,16 @@ package com.scb.dshhub.service;
 import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.label.LabelDefinitionService;
-import com.scb.dshhub.domain.label.LabelTranslation;
-import com.scb.dshhub.domain.label.SkillLabel;
 import com.scb.dshhub.domain.label.SkillLabelService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
-import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.skill.VisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import java.lang.reflect.Field;
 import java.util.List;
@@ -65,9 +63,8 @@ class SkillLabelAppServiceTest {
                 namespaceRepository,
                 skillRepository,
                 visibilityChecker,
-                labelDefinitionService,
                 skillLabelService,
-                labelLocalizationService,
+                new LabelDtoProjector(labelDefinitionService, labelLocalizationService),
                 rbacService,
                 auditLogService,
                 labelSearchSyncService,
@@ -92,7 +89,7 @@ class SkillLabelAppServiceTest {
         when(visibilityChecker.canAccess(ownersSkill, "user-1", Map.of())).thenReturn(true);
         when(skillLabelService.listSkillLabels(11L)).thenReturn(List.of());
 
-        List<com.scb.dshhub.dto.SkillLabelDto> result = service.listSkillLabels(
+        List<LabelDto> result = service.listSkillLabels(
                 "global",
                 "brainstorming",
                 "user-1",

@@ -1,7 +1,7 @@
 package com.scb.dshhub.controller;
 
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.service.SkillLabelProjectionService;
 import com.scb.dshhub.service.SkillSearchAppService;
@@ -171,7 +171,7 @@ class SkillSearchControllerTest {
                 eq(null), eq(null), eq("newest"), eq(0), eq(20), eq(null), any(), any()))
                 .thenReturn(new SkillSearchAppService.SearchResponse(List.of(summary(7L)), 1, 0, 20));
         when(skillLabelProjectionService.labelsBySkillIds(List.of(7L)))
-                .thenReturn(Map.of(7L, List.of(new SkillLabelDto("automation", "TOPIC", "Automation"))));
+                .thenReturn(Map.of(7L, List.of(new LabelDto("automation", "TOPIC", "Automation"))));
 
         mockMvc.perform(get("/api/web/skills").param("include", "labels"))
                 .andExpect(status().isOk())

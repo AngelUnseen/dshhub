@@ -22,7 +22,7 @@ import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillQueryService;
 import com.scb.dshhub.domain.skill.validation.PackageEntry;
 import com.scb.dshhub.domain.social.SkillStarService;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.SkillLabelProjectionService;
@@ -222,7 +222,7 @@ public class ClawHubCompatAppService {
                 userNsRoles
         );
 
-        Map<Long, List<SkillLabelDto>> labelsBySkillId = includeLabels
+        Map<Long, List<LabelDto>> labelsBySkillId = includeLabels
                 ? skillLabelProjectionService.labelsBySkillIds(
                         response.items().stream().map(SkillSummaryResponse::id).toList())
                 : Map.of();
@@ -407,7 +407,7 @@ public class ClawHubCompatAppService {
     }
 
     private ClawHubSkillListResponse.SkillListItem toSkillListItem(SkillSummaryResponse item,
-                                                                   List<SkillLabelDto> labels) {
+                                                                   List<LabelDto> labels) {
         long createdAt = 0;
         long updatedAt = item.updatedAt() != null ? item.updatedAt().toEpochMilli() : 0;
 

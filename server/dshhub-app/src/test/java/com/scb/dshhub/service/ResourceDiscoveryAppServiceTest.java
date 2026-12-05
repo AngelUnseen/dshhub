@@ -7,7 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.search.ResourceDiscoveryQueryService;
 import com.scb.dshhub.search.ResourceDiscoveryQueryService.ResourceHit;
 import com.scb.dshhub.search.ResourceDiscoveryQueryService.ResourcePage;
@@ -35,7 +35,7 @@ class ResourceDiscoveryAppServiceTest {
                 "SKILL", 2L, "global", "skill", "Skill", "Summary", "1.0.0",
                 "PUBLIC", 2, true, now);
         when(queryService.search(anyQuery())).thenReturn(new ResourcePage(List.of(suite, skill), 2, 0, 20));
-        SkillLabelDto label = new SkillLabelDto("automation", "RECOMMENDED", "Automation");
+        LabelDto label = new LabelDto("automation", "RECOMMENDED", "Automation");
         when(projectionService.labelsBySuiteIds(List.of(1L))).thenReturn(Map.of(1L, List.of(label)));
 
         var response = service.search(

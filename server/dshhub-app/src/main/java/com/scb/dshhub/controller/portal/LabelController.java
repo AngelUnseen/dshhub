@@ -3,7 +3,7 @@ package com.scb.dshhub.controller.portal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.service.PublicLabelAppService;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,7 +32,7 @@ public class LabelController extends BaseApiController {
      * 列出可见标签。
      */
     @GetMapping
-    public ApiResponse<List<SkillLabelDto>> listVisibleLabels() {
+    public ApiResponse<List<LabelDto>> listVisibleLabels() {
         return ok("response.success.read", publicLabelAppService.listVisibleFilters());
     }
 }

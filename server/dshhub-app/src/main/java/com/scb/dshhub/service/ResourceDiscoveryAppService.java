@@ -4,7 +4,7 @@ import com.scb.dshhub.repository.SkillSuiteLabelQueryRepository;
 
 import com.scb.dshhub.dto.ResourceSearchResponse;
 import com.scb.dshhub.dto.ResourceSummaryResponse;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.search.ResourceDiscoveryQueryService;
 import com.scb.dshhub.search.ResourceDiscoveryQueryService.ResourceQuery;
 import java.util.List;
@@ -55,7 +55,7 @@ public class ResourceDiscoveryAppService {
         var result = queryService.search(new ResourceQuery(
                 keyword, namespace, resourceType, sort, safePage, safeSize, memberNamespaceIds,
                 normalizeLabelSlugs(labelSlugs)));
-        Map<Long, List<SkillLabelDto>> labelsBySuiteId =
+        Map<Long, List<LabelDto>> labelsBySuiteId =
                 suiteLabelProjectionService.labelsBySuiteIds(result.items().stream()
                         .filter(item -> "SUITE".equals(item.resourceType()))
                         .map(ResourceDiscoveryQueryService.ResourceHit::id)

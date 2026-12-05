@@ -1,7 +1,7 @@
 package com.scb.dshhub.controller;
 
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.service.SkillLabelAppService;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +37,7 @@ class SkillLabelControllerTest {
     @Test
     void listSkillLabelsShouldBeReadable() throws Exception {
         when(skillLabelAppService.listSkillLabels(eq("team"), eq("demo"), isNull(), eq(Map.of())))
-                .thenReturn(List.of(new SkillLabelDto("official", "PRIVILEGED", "Official")));
+                .thenReturn(List.of(new LabelDto("official", "PRIVILEGED", "Official")));
 
         mockMvc.perform(get("/api/web/skills/team/demo/labels"))
                 .andExpect(status().isOk())

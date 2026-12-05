@@ -274,9 +274,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["attachPluginLabel"];
+        put: operations["attachLabel_2"];
         post?: never;
-        delete: operations["detachPluginLabel"];
+        delete: operations["detachLabel_2"];
         options?: never;
         head?: never;
         patch?: never;
@@ -290,9 +290,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["attachPluginLabel_1"];
+        put: operations["attachLabel_3"];
         post?: never;
-        delete: operations["detachPluginLabel_1"];
+        delete: operations["detachLabel_3"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3770,7 +3770,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listLabels_2"];
+        get: operations["listLabels_4"];
         put?: never;
         post: operations["createLabel"];
         delete?: never;
@@ -5565,6 +5565,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listVersions_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLabels_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLabels_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12798,7 +12830,7 @@ export interface operations {
             };
         };
     };
-    attachPluginLabel: {
+    attachLabel_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -12811,16 +12843,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                };
             };
         };
     };
-    detachPluginLabel: {
+    detachLabel_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -12833,16 +12867,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
             };
         };
     };
-    attachPluginLabel_1: {
+    attachLabel_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -12855,16 +12891,18 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                };
             };
         };
     };
-    detachPluginLabel_1: {
+    detachLabel_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -12877,12 +12915,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
             };
         };
     };
@@ -19255,7 +19295,7 @@ export interface operations {
             };
         };
     };
-    listLabels_2: {
+    listLabels_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -22119,6 +22159,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListPluginVersionSummaryResponse"];
+                };
+            };
+        };
+    };
+    listLabels_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                };
+            };
+        };
+    };
+    listLabels_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
                 };
             };
         };

@@ -1,6 +1,6 @@
 package com.scb.dshhub.dto;
 
-public record SkillLabelDto(
+public record LabelDto(
         String slug,
         String type,
         String displayName

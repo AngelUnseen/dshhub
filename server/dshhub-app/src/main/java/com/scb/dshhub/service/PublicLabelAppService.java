@@ -2,7 +2,7 @@ package com.scb.dshhub.service;
 
 import com.scb.dshhub.domain.label.LabelDefinition;
 import com.scb.dshhub.domain.label.LabelDefinitionService;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -18,7 +18,7 @@ public class PublicLabelAppService {
         this.labelLocalizationService = labelLocalizationService;
     }
 
-    public List<SkillLabelDto> listVisibleFilters() {
+    public List<LabelDto> listVisibleFilters() {
         List<LabelDefinition> definitions = labelDefinitionService.listVisibleFilters();
         java.util.Map<Long, java.util.List<com.scb.dshhub.domain.label.LabelTranslation>> translationsByLabelId =
                 labelDefinitionService.listTranslationsByLabelIds(definitions.stream().map(LabelDefinition::getId).toList());
@@ -27,9 +27,9 @@ public class PublicLabelAppService {
                 .toList();
     }
 
-    private SkillLabelDto toDto(LabelDefinition labelDefinition,
-                                java.util.Map<Long, java.util.List<com.scb.dshhub.domain.label.LabelTranslation>> translationsByLabelId) {
-        return new SkillLabelDto(
+    private LabelDto toDto(LabelDefinition labelDefinition,
+                           java.util.Map<Long, java.util.List<com.scb.dshhub.domain.label.LabelTranslation>> translationsByLabelId) {
+        return new LabelDto(
                 labelDefinition.getSlug(),
                 labelDefinition.getType().name(),
                 labelLocalizationService.resolveDisplayName(

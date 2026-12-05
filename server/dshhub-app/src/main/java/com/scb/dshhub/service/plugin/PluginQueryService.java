@@ -103,6 +103,16 @@ public class PluginQueryService {
     }
 
     /**
+     * 可读插件：详情、版本列表与标签读取共用的解析结果。
+     *
+     * @param namespace 空间聚合（调用方已通过可见性判定，可安全取值）
+     * @param plugin 已上架（{@code isPublished}）的插件聚合
+     * @param decision 可见性判定结果（{@code canView()} 必为 {@code true}）
+     */
+    public record ReadablePlugin(Namespace namespace, Plugin plugin, VisibilityDecision decision) {
+    }
+
+    /**
      * 安装目标：{@code /dsh/install/**} 渲染所需的全部输入。
      *
      * @param plugin 插件聚合
@@ -166,22 +176,17 @@ public class PluginQueryService {
     @Transactional(readOnly = true)
     public Lookup<PluginDetailResponse> detail(String namespaceSlug, String pluginSlug,
                                                PluginVisibilityActor actor) {
-        Optional<Namespace> namespace = namespaces.findBySlug(namespaceSlug);
-        if (namespace.isEmpty()) {
-            return Lookup.notFound();
-        }
-        Optional<Plugin> plugin = findPublishedPlugin(namespace.get().getId(), pluginSlug);
-        if (plugin.isEmpty()) {
-            return Lookup.notFound();
-        }
-        PluginNamespaceContext context = namespaceContexts.contextOf(namespace.get());
-        VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin.get(), context,
-                actor == null ? PluginVisibilityActor.anonymous() : actor);
-        if (!decision.canView()) {
+        Lookup<ReadablePlugin> readable = readablePlugin(namespaceSlug, pluginSlug, actor);
+        if (!readable.isFound()) {
             // 403：范围外用户"看不见"，不泄漏存在性（S24）。
-            return Lookup.forbidden();
+            return new Lookup<>(null, readable.denial());
         }
-        List<PluginVersion> history = history(plugin.get().getId());
+        Namespace namespace = readable.value().namespace();
+        Plugin plugin = readable.value().plugin();
+        VisibilityDecision decision = readable.value().decision();
+        // 再取一次空间投影：PluginNamespaceContexts.contextOf 是无 I/O 的纯投影（见其类注释）。
+        PluginNamespaceContext context = namespaceContexts.contextOf(namespace);
+        List<PluginVersion> history = history(plugin.getId());
         Optional<PluginVersion> latest = latestPublished(history);
         if (latest.isEmpty()) {
             // 没有任何 PUBLISHED 版本 → 详情页 404（与"未上架"同义）。
@@ -189,12 +194,12 @@ public class PluginQueryService {
         }
         // 同一个 version 变量拼两处：安装文档 URL 的 {version} 段 + name@{version}。
         String version = latest.get().getVersion();
-        String installPrompt = decision.inIndex() ? installPrompt(namespaceSlug, plugin.get().getSlug(),
-                plugin.get().getPackageName(), version) : null;
+        String installPrompt = decision.inIndex() ? installPrompt(namespaceSlug, plugin.getSlug(),
+                plugin.getPackageName(), version) : null;
         // Git 溯源只取最新 PUBLISHED 版本锁定的指纹，与预检 / 物化写入的是同一组值（PRD 验收 9）。
         PluginVersion latestVersion = latest.get();
         boolean gitSource = latestVersion.getSourceType() == PluginSourceType.GIT;
-        String packageName = plugin.get().getPackageName();
+        String packageName = plugin.getPackageName();
         Optional<DshIndexSource> manualSource = decision.inIndex()
                 ? Optional.empty() : resolveSource(packageName, latestVersion);
         String npmRegistry = manualSource.map(DshIndexSource::registry).orElse(null);
@@ -205,44 +210,55 @@ public class PluginQueryService {
         String gitCommit = gitSource ? blankToNull(latestVersion.getGitCommit()) : null;
         String gitBranch = gitSource ? blankToNull(latestVersion.getGitBranch()) : null;
         // 作者展示名不落插件行：由 owner_id 回查用户账号，账号缺失时回落空间展示名。
-        String author = firstNonBlank(ownerDisplayNames.resolveOne(plugin.get().getOwnerId()),
-                namespace.get().getDisplayName());
+        String author = firstNonBlank(ownerDisplayNames.resolveOne(plugin.getOwnerId()),
+                namespace.getDisplayName());
         PluginDetailResponse response = new PluginDetailResponse(
                 namespaceSlug,
-                plugin.get().getSlug(),
-                plugin.get().getPackageName(),
-                blankToNull(plugin.get().getDisplayName()),
-                blankToNull(plugin.get().getSummary()),
-                iconUrl(plugin.get().getIconKey()),
+                plugin.getSlug(),
+                plugin.getPackageName(),
+                blankToNull(plugin.getDisplayName()),
+                blankToNull(plugin.getSummary()),
+                iconUrl(plugin.getIconKey()),
                 author,
-                urls.detailUrl(namespaceSlug, plugin.get().getSlug()),
-                plugin.get().getVisibility().name(),
+                urls.detailUrl(namespaceSlug, plugin.getSlug()),
+                plugin.getVisibility().name(),
                 context.isPublic(),
                 decision.statusKey(),
                 decision.noticeKey(),
-                plugin.get().getPromptCopyCount(),
+                plugin.getPromptCopyCount(),
                 version,
                 installPrompt,
                 npmRegistry,
                 gitUrl,
                 gitCommit,
                 gitBranch,
-                versionSummaries(plugin.get(), history, version),
-                labelQuery.findByPluginId(plugin.get().getId()),
-                PluginLabelService.canManage(plugin.get(), actor),
+                versionSummaries(plugin, history, version),
+                labelQuery.findByPluginId(plugin.getId()),
+                PluginLabelService.canManage(plugin, actor),
                 manualInstallCommand,
-                PluginLabelService.canManage(plugin.get(), actor),
-                plugin.get().getStatus(), plugin.get().isHidden(),
+                PluginLabelService.canManage(plugin, actor),
+                plugin.getStatus(), plugin.isHidden(),
                 latestVersion == null ? null : new com.scb.dshhub.dto.PluginSummaryResponse.PublishedVersion(
                     latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus(), latestVersion.getPublishTimestamp()),
-                visibilityQueries.hasPendingContent(plugin.get()));
+                visibilityQueries.hasPendingContent(plugin));
         return Lookup.found(response);
     }
 
-    /** 版本列表（只读历史；与详情页的 {@code versions[]} 同源同形状）。 */
+    /**
+     * 解析「当前调用方可读的插件」：详情、版本列表与插件标签读取的唯一入口。
+     *
+     * <p>抽出来的原因：这三处的 404 / 403 判定必须逐字一致。一旦各自复制
+     * {@code findPublishedPlugin + PluginVisibilityPolicy}，最容易漂移的是
+     * "未上架算 404、可见性不允许算 403"这条边界——两条分支共用同一个入口才守得住。
+     *
+     * @param namespaceSlug 空间 slug
+     * @param pluginSlug 插件 slug
+     * @param actor 调用方投影；{@code null} 按匿名处理
+     * @return 命中时同时带出空间、插件与可见性判定；未命中只带 {@code NOT_FOUND} / {@code FORBIDDEN}
+     */
     @Transactional(readOnly = true)
-    public Lookup<List<PluginVersionSummaryResponse>> versionList(String namespaceSlug, String pluginSlug,
-                                                                 PluginVisibilityActor actor) {
+    public Lookup<ReadablePlugin> readablePlugin(String namespaceSlug, String pluginSlug,
+                                                 PluginVisibilityActor actor) {
         Optional<Namespace> namespace = namespaces.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
             return Lookup.notFound();
@@ -257,9 +273,21 @@ public class PluginQueryService {
         if (!decision.canView()) {
             return Lookup.forbidden();
         }
-        List<PluginVersion> history = history(plugin.get().getId());
+        return Lookup.found(new ReadablePlugin(namespace.get(), plugin.get(), decision));
+    }
+
+    /** 版本列表（只读历史；与详情页的 {@code versions[]} 同源同形状）。 */
+    @Transactional(readOnly = true)
+    public Lookup<List<PluginVersionSummaryResponse>> versionList(String namespaceSlug, String pluginSlug,
+                                                                 PluginVisibilityActor actor) {
+        Lookup<ReadablePlugin> readable = readablePlugin(namespaceSlug, pluginSlug, actor);
+        if (!readable.isFound()) {
+            return new Lookup<>(null, readable.denial());
+        }
+        Plugin plugin = readable.value().plugin();
+        List<PluginVersion> history = history(plugin.getId());
         Optional<PluginVersion> latest = latestPublished(history);
-        return Lookup.found(versionSummaries(plugin.get(), history,
+        return Lookup.found(versionSummaries(plugin, history,
                 latest.map(PluginVersion::getVersion).orElse(null)));
     }
 

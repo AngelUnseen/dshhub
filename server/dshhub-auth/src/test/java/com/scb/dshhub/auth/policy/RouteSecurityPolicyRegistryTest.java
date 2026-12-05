@@ -557,12 +557,19 @@ class RouteSecurityPolicyRegistryTest {
     void pluginReservedSegmentsStayAuthenticatedWhileOnlyTheFourPublicReadsAreAnonymous() {
         // 通配 permitAll(GET, "/api/v1/plugins/*/*") 会兜住**任何**两段路径，
         // 因此治理/提交侧的保留段必须显式前置为 authenticated（首个命中生效）。
+        // web 前缀同理：PluginController / PluginSubmitController / PluginSecurityScanController
+        // 都是双映射，`/api/web/plugins/*/*` 一旦放开就会顺带让 scan-reports/{id} 匿名可读。
         for (String reserved : List.of(
                 "/api/v1/plugins/scan-reports/42",
                 "/api/v1/plugins/reports/42",
                 "/api/v1/plugins/submissions/123",
                 "/api/v1/plugins/submissions/123/files",
-                "/api/v1/plugins/submit-capabilities")) {
+                "/api/v1/plugins/submit-capabilities",
+                "/api/web/plugins/scan-reports/42",
+                "/api/web/plugins/reports/42",
+                "/api/web/plugins/submissions/123",
+                "/api/web/plugins/submissions/123/files",
+                "/api/web/plugins/submit-capabilities")) {
             assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                     registry.accessLevel("GET", reserved),
                     "reserved plugin segment must never fall through to the anonymous detail pattern: " + reserved);
@@ -578,17 +585,35 @@ class RouteSecurityPolicyRegistryTest {
                 "/dsh/install/index.md",
                 "/api/v1/plugins/market",
                 "/api/v1/plugins/team/foo",
-                "/api/v1/plugins/team/foo/versions")) {
+                "/api/v1/plugins/team/foo/versions",
+                "/api/v1/plugins/team/foo/labels",
+                "/api/web/plugins/team/foo",
+                "/api/web/plugins/team/foo/labels")) {
             assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                     registry.accessLevel("GET", anonymous), "public plugin read must stay anonymous: " + anonymous);
         }
+        // 写标签仍然要登录（读匿名不代表写匿名）。
+        for (String write : List.of(
+                "/api/v1/plugins/team/foo/labels/verified",
+                "/api/web/plugins/team/foo/labels/verified")) {
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                    registry.accessLevel("PUT", write), write);
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                    registry.accessLevel("DELETE", write), write);
+        }
 
-        // 顺序钉子：三条保留段条目都必须排在 plugins/*/* 之前。
+        // 顺序钉子：保留段条目都必须排在 plugins/*/* 之前。
         int wildcard = indexOf(HttpMethod.GET, "/api/v1/plugins/*/*");
         assertTrue(wildcard >= 0);
         assertReservedPrecedes(wildcard, null, "/api/v1/plugins/submissions/**");
         assertReservedPrecedes(wildcard, HttpMethod.GET, "/api/v1/plugins/scan-reports/**");
         assertReservedPrecedes(wildcard, HttpMethod.GET, "/api/v1/plugins/reports/**");
+        int webWildcard = indexOf(HttpMethod.GET, "/api/web/plugins/*/*");
+        assertTrue(webWildcard >= 0, "the web plugin detail wildcard must stay declared");
+        assertReservedPrecedes(webWildcard, null, "/api/web/plugins/submissions/**");
+        assertReservedPrecedes(webWildcard, HttpMethod.GET, "/api/web/plugins/scan-reports/**");
+        assertReservedPrecedes(webWildcard, HttpMethod.GET, "/api/web/plugins/reports/**");
+        assertReservedPrecedes(webWildcard, HttpMethod.GET, "/api/web/plugins/submit-capabilities");
     }
 
     @Test
@@ -603,6 +628,7 @@ class RouteSecurityPolicyRegistryTest {
                 "/api/v1/plugins/market",
                 "/api/v1/plugins/team/foo",
                 "/api/v1/plugins/team/foo/versions",
+                "/api/v1/plugins/team/foo/labels",
                 "/api/v1/plugins/submit-capabilities")) {
             assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
             assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);

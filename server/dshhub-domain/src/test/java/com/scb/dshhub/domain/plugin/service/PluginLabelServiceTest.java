@@ -38,24 +38,35 @@ class PluginLabelServiceTest {
         var plugin = mock(Plugin.class);
         when(plugin.getId()).thenReturn(9L);
         when(plugin.getNamespaceId()).thenReturn(7L);
-        when(plugin.getCreatedBy()).thenReturn("author");
+        when(plugin.getOwnerId()).thenReturn("author");
         when(definitions.findBySlug("editor-pick")).thenReturn(Optional.of(definition));
         when(links.findByPluginId(9L)).thenReturn(attach ? List.of() : List.of(new PluginLabel(9L, 8L, "author")));
+        // attachLabel 会把 save 的返回值原样交给调用方，mock 默认返回 null 会让断言失真。
+        when(links.save(any(PluginLabel.class))).thenAnswer(invocation -> invocation.getArgument(0));
         var service = new PluginLabelService(links, definitions);
 
         if (!allowed) {
-            assertThatThrownBy(() -> service.change(plugin, "editor-pick", actor, attach))
+            assertThatThrownBy(() -> mutate(service, plugin, actor, attach))
                     .isInstanceOf(DomainForbiddenException.class);
             verify(links, never()).save(any());
             verify(links, never()).delete(9L, 8L);
             return;
         }
 
-        assertThat(service.change(plugin, "editor-pick", actor, attach)).isTrue();
         if (attach) {
+            assertThat(service.attachLabel(plugin, "editor-pick", actor)).isNotNull();
             verify(links).save(any(PluginLabel.class));
         } else {
+            service.detachLabel(plugin, "editor-pick", actor);
             verify(links).delete(9L, 8L);
+        }
+    }
+
+    private static void mutate(PluginLabelService service, Plugin plugin, PluginVisibilityActor actor, boolean attach) {
+        if (attach) {
+            service.attachLabel(plugin, "editor-pick", actor);
+        } else {
+            service.detachLabel(plugin, "editor-pick", actor);
         }
     }
 

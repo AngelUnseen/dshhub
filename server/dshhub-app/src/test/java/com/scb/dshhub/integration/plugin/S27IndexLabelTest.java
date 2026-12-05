@@ -29,7 +29,7 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.repository.PluginIndexQueryRepository;
 import com.scb.dshhub.service.LabelLocalizationService;
 import com.scb.dshhub.service.PublicLabelAppService;
@@ -96,7 +96,7 @@ class S27IndexLabelTest {
                 new LabelDefinitionService(definitions, translations, mock(LabelPermissionChecker.class), 100),
                 new LabelLocalizationService());
         assertThat(categories).extracting(DshIndexCategory::id)
-                .containsExactlyElementsOf(publicLabels.listVisibleFilters().stream().map(SkillLabelDto::slug).toList());
+                .containsExactlyElementsOf(publicLabels.listVisibleFilters().stream().map(LabelDto::slug).toList());
         assertThat(categories).containsExactly(
                 new DshIndexCategory("fixtures-z-first", LocalizedText.of("首选", "First", "First", "First")),
                 new DshIndexCategory("fixtures-second", LocalizedText.of(null, "Second", "Second", "Второй")));

@@ -75,11 +75,14 @@ describe('plugin labels', () => {
 
   it('hides actions for unauthorized viewers and reserved labels for regular managers', async () => {
     vi.spyOn(labelApi, 'listVisible').mockResolvedValue(catalog)
+    vi.spyOn(labelApi, 'listPluginLabels').mockResolvedValue(catalog.slice(1))
     const { rerender, client } = renderWithQueries(
       <PluginLabelPanel namespace="team" slug="demo" labels={catalog.slice(1)} canManage={false} isSuperAdmin={false} />,
     )
     expect(screen.queryByRole('button')).toBeNull()
     expect(labelApi.listVisible).not.toHaveBeenCalled()
+    // 非管理者不发标签读请求：详情里的 labels 就是他的全部信息。
+    expect(labelApi.listPluginLabels).not.toHaveBeenCalled()
 
     rerender(
       <QueryClientProvider client={client}>
@@ -88,23 +91,65 @@ describe('plugin labels', () => {
     )
     expect(await screen.findByRole('button', { name: 'Featured' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'plugin.labels.removeLabel' })).toBeNull()
+    expect(labelApi.listPluginLabels).toHaveBeenCalledWith('team', 'demo')
   })
 
-  it('accepts 204 from attach and refreshes detail and market data', async () => {
-    document.cookie = 'XSRF-TOKEN=test; path=/'
-    const request = vi.fn(async (_url: string, _init?: RequestInit) => new Response(null, { status: 204 }))
-    vi.stubGlobal('fetch', request)
+  it('prefers the labels query over the detail payload once it resolves', async () => {
+    const queried = [{ slug: 'official', type: 'RECOMMENDED', displayName: 'Official' }]
     vi.spyOn(labelApi, 'listVisible').mockResolvedValue(catalog)
+    vi.spyOn(labelApi, 'listPluginLabels').mockResolvedValue(queried)
+
+    renderWithQueries(
+      <PluginLabelPanel namespace="team" slug="demo" labels={catalog.slice(1)} canManage isSuperAdmin={false} />,
+    )
+
+    // 首帧是 detail 的 labels（Verified），查询回来后以查询结果为准（Official 出现、Verified 消失）。
+    expect(await screen.findByText('Official')).toBeTruthy()
+    expect(screen.queryByText('Verified')).toBeNull()
+  })
+
+  it('accepts 200 + ApiResponse from attach and refreshes labels, detail and market data', async () => {
+    document.cookie = 'XSRF-TOKEN=test; path=/'
+    const request = vi.fn(async (_url: string, _init?: RequestInit) => new Response(
+      JSON.stringify({ code: 0, msg: 'response.success.updated', data: catalog[1] }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ))
+    vi.stubGlobal('fetch', request)
+    vi.spyOn(labelApi, 'listPluginLabels').mockResolvedValue([])
+    vi.spyOn(labelApi, 'listAdminDefinitions').mockResolvedValue(
+      catalog.map((label) => ({
+        slug: label.slug,
+        type: label.type,
+        visibleInFilter: true,
+        sortOrder: 1,
+        translations: [{ locale: 'en', displayName: label.displayName }],
+      })),
+    )
     const { client } = renderWithQueries(<PluginLabelPanel namespace="team" slug="demo" labels={[]} canManage isSuperAdmin />)
     const invalidate = vi.spyOn(client, 'invalidateQueries')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Verified' }))
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({
-      queryKey: pluginLabelQueryKeys.detail('team', 'demo'),
+      queryKey: pluginLabelQueryKeys.labels('team', 'demo'),
     }))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: pluginLabelQueryKeys.detail('team', 'demo') })
     expect(invalidate).toHaveBeenCalledWith({ queryKey: pluginLabelQueryKeys.list })
-    expect(request).toHaveBeenCalledWith('/api/v1/plugins/team/demo/labels/verified', expect.objectContaining({ method: 'PUT' }))
+    expect(request).toHaveBeenCalledWith('/api/web/plugins/team/demo/labels/verified', expect.objectContaining({ method: 'PUT' }))
+  })
+
+  it('gives super admins the full admin catalogue instead of only filter-visible labels', async () => {
+    vi.spyOn(labelApi, 'listPluginLabels').mockResolvedValue([])
+    vi.spyOn(labelApi, 'listAdminDefinitions').mockResolvedValue([
+      { slug: 'hidden', type: 'PRIVILEGED', visibleInFilter: false, sortOrder: 1,
+        translations: [{ locale: 'en', displayName: 'Hidden' }] },
+    ])
+    const listVisible = vi.spyOn(labelApi, 'listVisible').mockResolvedValue(catalog)
+
+    renderWithQueries(<PluginLabelPanel namespace="team" slug="demo" labels={[]} canManage isSuperAdmin />)
+
+    expect(await screen.findByRole('button', { name: 'Hidden' })).toBeTruthy()
+    expect(listVisible).not.toHaveBeenCalled()
   })
 
   it('renders all header labels and omits the empty group', () => {

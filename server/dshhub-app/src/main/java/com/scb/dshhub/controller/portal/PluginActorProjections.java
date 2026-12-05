@@ -40,8 +40,8 @@ final class PluginActorProjections {
     }
 
     private static PluginVisibilityActor actor(String userId, Map<Long, NamespaceRole> roles, boolean superAdmin) {
-        Map<Long, NamespaceRole> safeRoles = roles == null ? Map.of() : roles;
-        return PluginVisibilityActor.of(userId, memberNamespaceIds(safeRoles), adminNamespaceIds(safeRoles), superAdmin);
+        // 角色拆分只有一份实现：领域侧的 PluginVisibilityActor.of(id, roles, superAdmin)。
+        return PluginVisibilityActor.of(userId, roles, superAdmin);
     }
 
     /** 当前用户所在的空间 id 集合（含 OWNER / ADMIN）：治理侧报告与"空间成员可见"口径都用它。 */
@@ -55,16 +55,6 @@ final class PluginActorProjections {
             return Set.of();
         }
         return principal.platformRoles();
-    }
-
-    private static Set<Long> adminNamespaceIds(Map<Long, NamespaceRole> roles) {
-        Set<Long> adminIds = new HashSet<>();
-        roles.forEach((namespaceId, role) -> {
-            if (role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN) {
-                adminIds.add(namespaceId);
-            }
-        });
-        return adminIds;
     }
 
     private static boolean isSuperAdmin(PlatformPrincipal principal) {

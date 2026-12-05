@@ -17,6 +17,6 @@ public record ResourceSummaryResponse(
         long installCount,
         boolean available,
         Instant updatedAt,
-        List<SkillLabelDto> labels
+        List<LabelDto> labels
 ) {
 }

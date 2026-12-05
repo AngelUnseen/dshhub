@@ -817,16 +817,29 @@ function normalizeNamespaceSlug(namespace: string): string {
 }
 
 export const labelApi = {
-  async updatePluginLabel(namespace: string, slug: string, labelSlug: string, method: 'PUT' | 'DELETE'): Promise<void> {
-    const path = [normalizeNamespaceSlug(namespace), slug].map(encodeURIComponent).join('/')
-    await fetchJson<void>(`/api/v1/plugins/${path}/labels/${encodeURIComponent(labelSlug)}`, {
-      method,
+  async listVisible(): Promise<LabelItem[]> {
+    return fetchJson<LabelItem[]>('/api/v1/labels')
+  },
+
+  async listPluginLabels(namespace: string, slug: string): Promise<LabelItem[]> {
+    const cleanNamespace = normalizeNamespaceSlug(namespace)
+    return fetchJson<LabelItem[]>(`${WEB_API_PREFIX}/plugins/${cleanNamespace}/${encodeURIComponent(slug)}/labels`)
+  },
+
+  async attachPluginLabel(namespace: string, slug: string, labelSlug: string): Promise<LabelItem> {
+    const cleanNamespace = normalizeNamespaceSlug(namespace)
+    return fetchJson<LabelItem>(`${WEB_API_PREFIX}/plugins/${cleanNamespace}/${encodeURIComponent(slug)}/labels/${encodeURIComponent(labelSlug)}`, {
+      method: 'PUT',
       headers: await ensureCsrfHeaders(),
     })
   },
 
-  async listVisible(): Promise<LabelItem[]> {
-    return fetchJson<LabelItem[]>('/api/v1/labels')
+  async detachPluginLabel(namespace: string, slug: string, labelSlug: string): Promise<void> {
+    const cleanNamespace = normalizeNamespaceSlug(namespace)
+    await fetchJson<void>(`${WEB_API_PREFIX}/plugins/${cleanNamespace}/${encodeURIComponent(slug)}/labels/${encodeURIComponent(labelSlug)}`, {
+      method: 'DELETE',
+      headers: await ensureCsrfHeaders(),
+    })
   },
 
   async listSkillLabels(namespace: string, slug: string): Promise<LabelItem[]> {

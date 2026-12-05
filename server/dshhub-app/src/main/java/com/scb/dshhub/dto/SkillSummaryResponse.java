@@ -35,7 +35,7 @@ public record SkillSummaryResponse(
          * that do not opt in.
          */
         @JsonInclude(JsonInclude.Include.NON_NULL)
-        List<SkillLabelDto> labels,
+        List<LabelDto> labels,
         String avatarUrl,
         @JsonInclude(JsonInclude.Include.NON_NULL)
         ManagementState managementState,
@@ -50,7 +50,7 @@ public record SkillSummaryResponse(
             String namespace, Instant updatedAt, String ownerId, String ownerDisplayName,
             boolean canSubmitPromotion, SkillLifecycleVersionResponse headlineVersion,
             SkillLifecycleVersionResponse publishedVersion, SkillLifecycleVersionResponse ownerPreviewVersion,
-            String resolutionMode, ComplianceSnapshotResponse complianceSnapshot, List<SkillLabelDto> labels,
+            String resolutionMode, ComplianceSnapshotResponse complianceSnapshot, List<LabelDto> labels,
             String avatarUrl, ManagementState managementState, boolean hasVisibleSuites) {
         this(id, slug, displayName, summary, visibility, status, downloadCount, starCount, ratingAvg,
                 ratingCount, namespace, updatedAt, ownerId, ownerDisplayName, canSubmitPromotion,
@@ -64,7 +64,7 @@ public record SkillSummaryResponse(
             String namespace, Instant updatedAt, String ownerId, String ownerDisplayName,
             boolean canSubmitPromotion, SkillLifecycleVersionResponse headlineVersion,
             SkillLifecycleVersionResponse publishedVersion, SkillLifecycleVersionResponse ownerPreviewVersion,
-            String resolutionMode, ComplianceSnapshotResponse complianceSnapshot, List<SkillLabelDto> labels,
+            String resolutionMode, ComplianceSnapshotResponse complianceSnapshot, List<LabelDto> labels,
             String avatarUrl, ManagementState managementState) {
         this(id, slug, displayName, summary, visibility, status, downloadCount, starCount, ratingAvg,
                 ratingCount, namespace, updatedAt, ownerId, ownerDisplayName, canSubmitPromotion,
@@ -95,7 +95,7 @@ public record SkillSummaryResponse(
             String namespace, Instant updatedAt, String ownerId, String ownerDisplayName,
             boolean canSubmitPromotion, SkillLifecycleVersionResponse headlineVersion,
             SkillLifecycleVersionResponse publishedVersion, SkillLifecycleVersionResponse ownerPreviewVersion,
-            String resolutionMode, ComplianceSnapshotResponse complianceSnapshot, List<SkillLabelDto> labels,
+            String resolutionMode, ComplianceSnapshotResponse complianceSnapshot, List<LabelDto> labels,
             String avatarUrl) {
         this(id, slug, displayName, summary, visibility, status, downloadCount, starCount, ratingAvg,
                 ratingCount, namespace, updatedAt, ownerId, ownerDisplayName, canSubmitPromotion,
@@ -116,7 +116,7 @@ public record SkillSummaryResponse(
             String namespace, Instant updatedAt, String ownerId, String ownerDisplayName,
             boolean canSubmitPromotion, SkillLifecycleVersionResponse headlineVersion,
             SkillLifecycleVersionResponse publishedVersion, SkillLifecycleVersionResponse ownerPreviewVersion,
-            String resolutionMode, ComplianceSnapshotResponse complianceSnapshot, List<SkillLabelDto> labels) {
+            String resolutionMode, ComplianceSnapshotResponse complianceSnapshot, List<LabelDto> labels) {
         this(id, slug, displayName, summary, visibility, status, downloadCount, starCount, ratingAvg,
                 ratingCount, namespace, updatedAt, ownerId, ownerDisplayName, canSubmitPromotion,
                 headlineVersion, publishedVersion, ownerPreviewVersion, resolutionMode, complianceSnapshot,
@@ -184,7 +184,7 @@ public record SkillSummaryResponse(
                 resolutionMode, complianceSnapshot, labels, avatarUrl, managementState, hasVisibleSuites, source);
     }
 
-    public SkillSummaryResponse withLabels(List<SkillLabelDto> labels) {
+    public SkillSummaryResponse withLabels(List<LabelDto> labels) {
         return new SkillSummaryResponse(id, slug, displayName, summary, visibility, status, downloadCount,
                 starCount, ratingAvg, ratingCount, namespace, updatedAt, ownerId, ownerDisplayName,
                 canSubmitPromotion, headlineVersion,

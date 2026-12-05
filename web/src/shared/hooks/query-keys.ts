@@ -20,6 +20,11 @@ export function getSuiteLabelsQueryKey(namespace: string, slug: string) {
   return ['labels', 'suite', namespace, slug, getI18nCacheKey()] as const
 }
 
+/** 插件已挂载标签：与技能 / 套件同形状，locale 进键（displayName 由服务端按请求 Locale 解析）。 */
+export function getPluginLabelsQueryKey(namespace: string, slug: string) {
+  return ['labels', 'plugin', namespace, slug, getI18nCacheKey()] as const
+}
+
 export function getAdminLabelDefinitionsQueryKey() {
   return ['labels', 'admin', getI18nCacheKey()] as const
 }

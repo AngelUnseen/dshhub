@@ -3,9 +3,6 @@ package com.scb.dshhub.service;
 import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
-import com.scb.dshhub.domain.label.LabelDefinition;
-import com.scb.dshhub.domain.label.LabelDefinitionService;
-import com.scb.dshhub.domain.label.LabelTranslation;
 import com.scb.dshhub.domain.label.SkillLabel;
 import com.scb.dshhub.domain.label.SkillLabelService;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -18,13 +15,11 @@ import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.VisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
 import com.scb.dshhub.dto.MessageResponse;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -36,9 +31,8 @@ public class SkillLabelAppService {
     private final NamespaceRepository namespaceRepository;
     private final SkillRepository skillRepository;
     private final VisibilityChecker visibilityChecker;
-    private final LabelDefinitionService labelDefinitionService;
     private final SkillLabelService skillLabelService;
-    private final LabelLocalizationService labelLocalizationService;
+    private final LabelDtoProjector labelDtoProjector;
     private final RbacService rbacService;
     private final AuditLogService auditLogService;
     private final LabelSearchSyncService labelSearchSyncService;
@@ -48,9 +42,8 @@ public class SkillLabelAppService {
     public SkillLabelAppService(NamespaceRepository namespaceRepository,
                                 SkillRepository skillRepository,
                                 VisibilityChecker visibilityChecker,
-                                LabelDefinitionService labelDefinitionService,
                                 SkillLabelService skillLabelService,
-                                LabelLocalizationService labelLocalizationService,
+                                LabelDtoProjector labelDtoProjector,
                                 RbacService rbacService,
                                 AuditLogService auditLogService,
                                 LabelSearchSyncService labelSearchSyncService,
@@ -59,9 +52,8 @@ public class SkillLabelAppService {
         this.namespaceRepository = namespaceRepository;
         this.skillRepository = skillRepository;
         this.visibilityChecker = visibilityChecker;
-        this.labelDefinitionService = labelDefinitionService;
         this.skillLabelService = skillLabelService;
-        this.labelLocalizationService = labelLocalizationService;
+        this.labelDtoProjector = labelDtoProjector;
         this.rbacService = rbacService;
         this.auditLogService = auditLogService;
         this.labelSearchSyncService = labelSearchSyncService;
@@ -69,25 +61,25 @@ public class SkillLabelAppService {
         this.requestIdAccessor = requestIdAccessor;
     }
 
-    public List<SkillLabelDto> listSkillLabels(String namespaceSlug,
-                                               String skillSlug,
-                                               String userId,
-                                               Map<Long, NamespaceRole> userNsRoles) {
+    public List<LabelDto> listSkillLabels(String namespaceSlug,
+                                          String skillSlug,
+                                          String userId,
+                                          Map<Long, NamespaceRole> userNsRoles) {
         Skill skill = resolveSkillForRead(namespaceSlug, skillSlug, userId, userNsRoles, platformRoles(userId));
         return toDtos(skillLabelService.listSkillLabels(skill.getId()));
     }
 
-    public List<SkillLabelDto> listSkillLabelsBySkillId(Long skillId) {
+    public List<LabelDto> listSkillLabelsBySkillId(Long skillId) {
         return toDtos(skillLabelService.listSkillLabels(skillId));
     }
 
     @Transactional
-    public SkillLabelDto attachLabel(String namespaceSlug,
-                                     String skillSlug,
-                                     String labelSlug,
-                                     String userId,
-                                     Map<Long, NamespaceRole> userNsRoles,
-        AuditRequestContext auditContext) {
+    public LabelDto attachLabel(String namespaceSlug,
+                                String skillSlug,
+                                String labelSlug,
+                                String userId,
+                                Map<Long, NamespaceRole> userNsRoles,
+                                AuditRequestContext auditContext) {
         Skill skill = resolveSkill(namespaceSlug, skillSlug, userId);
         SkillLabel attached = skillLabelService.attachLabel(
                 skill.getId(),
@@ -121,31 +113,9 @@ public class SkillLabelAppService {
         return new MessageResponse("Label detached");
     }
 
-    private List<SkillLabelDto> toDtos(List<SkillLabel> skillLabels) {
-        if (skillLabels.isEmpty()) {
-            return List.of();
-        }
-        List<Long> labelIds = skillLabels.stream()
-                .map(SkillLabel::getLabelId)
-                .distinct()
-                .toList();
-        Map<Long, LabelDefinition> definitionsById = labelDefinitionService.listByIds(labelIds).stream()
-                .collect(Collectors.toMap(LabelDefinition::getId, Function.identity()));
-        Map<Long, List<LabelTranslation>> translationsByLabelId = labelDefinitionService.listTranslationsByLabelIds(labelIds);
-        return skillLabels.stream()
-                .filter(skillLabel -> definitionsById.containsKey(skillLabel.getLabelId()))
-                .map(skillLabel -> {
-                    LabelDefinition definition = definitionsById.get(skillLabel.getLabelId());
-                    return new SkillLabelDto(
-                            definition.getSlug(),
-                            definition.getType().name(),
-                            labelLocalizationService.resolveDisplayName(
-                                    definition.getSlug(),
-                                    translationsByLabelId.getOrDefault(definition.getId(), List.of()))
-                    );
-                })
-                .sorted(java.util.Comparator.comparing(SkillLabelDto::type).thenComparing(SkillLabelDto::slug))
-                .toList();
+    private List<LabelDto> toDtos(List<SkillLabel> skillLabels) {
+        return labelDtoProjector.project(skillLabels, SkillLabel::getLabelId,
+                LabelDtoProjector.TYPE_SLUG_ORDER);
     }
 
     private Skill resolveSkill(String namespaceSlug, String skillSlug, String userId) {

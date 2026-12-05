@@ -64,6 +64,19 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.PATCH, "/api/v1/plugins/*/*/visibility"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/v1/plugins/*/*/labels/*"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/v1/plugins/*/*/labels/*"),
+            // 写路由与技能 / 套件一致地同时覆盖 web 前缀（前端标签面板走 /api/web）。
+            // 默认兜底虽然也是 authenticated，但显式声明才能让"这条端点需要登录"可读、可测。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/web/plugins/*/*/labels/*"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/web/plugins/*/*/labels/*"),
+            // web 前缀下的保留段防火墙（与 v1 同构）。PluginController / PluginSubmitController /
+            // PluginSecurityScanController 都是 `/api/v1` 与 `/api/web` 双映射，所以 web 也有
+            // `scan-reports/{id}` 这种"恰好两段"的治理路由；下面新增的
+            // `permitAll(GET, "/api/web/plugins/*/*")` 会把任何两段路径兜成匿名，
+            // 注册表首个命中生效，"声明在通配之前"就是全部防线。
+            RouteAuthorizationPolicy.authenticated(null, "/api/web/plugins/submissions/**"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/submit-capabilities"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/scan-reports/**"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/reports/**"),
             // 手动重试发布（tasks.md T13）：作者/空间管理员/平台管理员发起，权限判定在服务层；
             // 这里只声明"必须登录"。六段路径不吃下面的 GET 通配（那些也全是 GET），但显式声明
             // 让"这条端点需要登录"成为可读契约，与 labels 两条的做法一致。
@@ -74,6 +87,11 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/market"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*/versions"),
+            // 插件标签读取（管理面板的权威读取源）：与技能 / 套件完全同形——
+            // 读匿名、可见性在服务层按实体判，写操作仍要登录。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*/labels"),
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/plugins/*/*"),
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/plugins/*/*/labels"),
             // 扫描摘要（v2.20 ② 只回 scanStatus、无任何披露）。五段路径既不吃两段通配也不吃
             // `*/*/versions`，因此必须显式声明；声明在通配之后也安全（无重叠模式），
             // 但与其兄弟条目放在一起更容易看出"插件面的匿名读取一共就这几条"。
@@ -422,6 +440,18 @@ public class RouteSecurityPolicyRegistry {
             "POST /api/v1/plugins/git/preflight",
             "GET /api/v1/plugins/scan-reports/**",
             "GET /api/v1/plugins/reports/**",
+            // 插件标签读取（管理面板权威源）与 web 侧详情/保留段：同样"读匿名、token 不开放"。
+            // 逐条登记是因为插件在 v1 对 token 整体 unsupported，而门禁测试按 routeKey 精确匹配，
+            // 只有显式键才被认作"已声明"。
+            "GET /api/v1/plugins/*/*/labels",
+            "GET /api/web/plugins/*/*",
+            "GET /api/web/plugins/*/*/labels",
+            "PUT /api/web/plugins/*/*/labels/*",
+            "DELETE /api/web/plugins/*/*/labels/*",
+            "ANY /api/web/plugins/submissions/**",
+            "GET /api/web/plugins/submit-capabilities",
+            "GET /api/web/plugins/scan-reports/**",
+            "GET /api/web/plugins/reports/**",
             "PUT /api/web/namespaces/*/members/*/team-auto-publication"
     );
 

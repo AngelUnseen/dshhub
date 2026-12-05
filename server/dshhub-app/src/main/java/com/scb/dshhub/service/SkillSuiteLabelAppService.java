@@ -14,7 +14,7 @@ import com.scb.dshhub.domain.suite.SkillSuite;
 import com.scb.dshhub.domain.suite.SkillSuiteQueryService;
 import com.scb.dshhub.domain.suite.SkillSuiteRepository;
 import com.scb.dshhub.dto.MessageResponse;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +53,7 @@ public class SkillSuiteLabelAppService {
     }
 
     @Transactional(readOnly = true)
-    public List<SkillLabelDto> listLabels(
+    public List<LabelDto> listLabels(
             String namespaceSlug,
             String suiteSlug,
             String userId,
@@ -72,7 +72,7 @@ public class SkillSuiteLabelAppService {
     }
 
     @Transactional
-    public SkillLabelDto attachLabel(
+    public LabelDto attachLabel(
             String namespaceSlug,
             String suiteSlug,
             String labelSlug,

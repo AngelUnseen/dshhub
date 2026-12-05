@@ -5,7 +5,7 @@ import com.scb.dshhub.domain.label.LabelDefinitionService;
 import com.scb.dshhub.domain.label.LabelTranslation;
 import com.scb.dshhub.domain.label.SkillLabel;
 import com.scb.dshhub.domain.label.SkillLabelService;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +39,7 @@ public class SkillLabelProjectionService {
      * Labels for each requested skill, keyed by skill id. Skills without labels are absent
      * from the map rather than mapped to an empty list.
      */
-    public Map<Long, List<SkillLabelDto>> labelsBySkillIds(List<Long> skillIds) {
+    public Map<Long, List<LabelDto>> labelsBySkillIds(List<Long> skillIds) {
         if (skillIds == null || skillIds.isEmpty()) {
             return Map.of();
         }
@@ -76,14 +76,14 @@ public class SkillLabelProjectionService {
                                         .map(assignment -> toDto(
                                                 definitionsById.get(assignment.getLabelId()),
                                                 translationsByLabelId))
-                                        .sorted(Comparator.comparing(SkillLabelDto::type)
-                                                .thenComparing(SkillLabelDto::slug))
+                                        .sorted(Comparator.comparing(LabelDto::type)
+                                                .thenComparing(LabelDto::slug))
                                         .toList())));
     }
 
-    private SkillLabelDto toDto(LabelDefinition definition,
-                                Map<Long, List<LabelTranslation>> translationsByLabelId) {
-        return new SkillLabelDto(
+    private LabelDto toDto(LabelDefinition definition,
+                           Map<Long, List<LabelTranslation>> translationsByLabelId) {
+        return new LabelDto(
                 definition.getSlug(),
                 definition.getType().name(),
                 labelLocalizationService.resolveDisplayName(

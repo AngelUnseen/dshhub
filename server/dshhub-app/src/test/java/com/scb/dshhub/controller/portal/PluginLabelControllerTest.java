@@ -8,13 +8,17 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.label.LabelDefinition;
 import com.scb.dshhub.domain.label.LabelDefinitionRepository;
+import com.scb.dshhub.domain.label.LabelDefinitionService;
+import com.scb.dshhub.domain.label.LabelTranslation;
 import com.scb.dshhub.domain.label.LabelType;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
@@ -22,16 +26,19 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.PluginLabelRepository;
-import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.exception.GlobalExceptionHandler;
 import com.scb.dshhub.metrics.DSHHubMetrics;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.security.SensitiveLogSanitizer;
+import com.scb.dshhub.service.LabelDtoProjector;
+import com.scb.dshhub.service.LabelLocalizationService;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
+import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -40,25 +47,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class PluginLabelControllerTest {
     private static final Instant NOW = Instant.parse("2026-12-01T00:00:00Z");
-
-    @AfterEach
-    void clearAuthentication() {
-        SecurityContextHolder.clearContext();
-    }
 
     @ParameterizedTest(name = "{0} {1} {2} returns {3}")
     @MethodSource("permissions")
@@ -70,8 +70,11 @@ class PluginLabelControllerTest {
         var definitions = mock(LabelDefinitionRepository.class);
         var index = mock(PluginIndexService.class);
         var audit = mock(AuditLogService.class);
+        var rbac = mock(RbacService.class);
         var requestId = mock(RequestIdAccessor.class);
         when(requestId.current()).thenReturn("trace-123");
+        when(rbac.getUserRoleCodes(actor.id()))
+                .thenReturn(actor.superAdmin() ? Set.of("SUPER_ADMIN") : Set.of());
         var namespace = new Namespace("team", "Team", "author");
         ReflectionTestUtils.setField(namespace, "id", 1L);
         when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
@@ -83,30 +86,44 @@ class PluginLabelControllerTest {
         ReflectionTestUtils.setField(definition, "id", 3L);
         when(definitions.findBySlug("pick")).thenReturn(Optional.of(definition));
         boolean attach = HttpMethod.PUT.equals(method);
+        // attach 会把 save 的返回值投影成响应体，mock 默认返回 null 会让 List.of(...) 直接 NPE。
+        when(links.save(any(PluginLabel.class))).thenAnswer(invocation -> invocation.getArgument(0));
         if (!attach) {
             when(links.findByPluginId(2L)).thenReturn(List.of(new PluginLabel(2L, 3L, "author")));
         }
 
         var clock = Clock.fixed(NOW, ZoneOffset.UTC);
         var responseFactory = new ApiResponseFactory(new StaticMessageSource(), clock, requestId);
+        // 写入口返回投影后的标签（与技能侧同形），投影所需的定义与翻译在这里给全。
+        var labelDefinitions = mock(LabelDefinitionService.class);
+        when(labelDefinitions.listByIds(any())).thenReturn(List.of(definition));
+        when(labelDefinitions.listTranslationsByLabelIds(any())).thenReturn(Map.of());
         var app = new PluginLabelAppService(namespaces, plugins, new PluginLabelService(links, definitions),
-                index, audit, requestId, clock);
-        var mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, null))
+                new LabelDtoProjector(labelDefinitions, new LabelLocalizationService()),
+                new PluginNamespaceContexts(), rbac, index, audit, requestId, clock);
+        var mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, responseFactory))
                 .setControllerAdvice(new GlobalExceptionHandler(responseFactory,
                         mock(SensitiveLogSanitizer.class), mock(DSHHubMetrics.class), requestId))
-                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
+                .build();
 
-        var principal = new PlatformPrincipal(actor.id(), actor.id(), null, null, "test",
-                actor.superAdmin() ? Set.of("SUPER_ADMIN") : Set.of());
-        SecurityContextHolder.getContext().setAuthentication(
-                UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
         var roles = actor.role() == null ? Map.<Long, NamespaceRole>of() : Map.of(1L, actor.role());
 
-        mvc.perform(request(method, "/api/v1/plugins/team/demo/labels/pick")
-                        .requestAttr("userNsRoles", roles).header("User-Agent", "S27"))
+        var result = mvc.perform(request(method, "/api/v1/plugins/team/demo/labels/pick")
+                .requestAttr("userId", actor.id())
+                .requestAttr("userNsRoles", roles)
+                .header("User-Agent", "S27"))
                 .andExpect(status().is(expectedStatus));
 
-        if (expectedStatus == 204) {
+        if (expectedStatus == 200) {
+            result.andExpect(jsonPath("$.code").value(0))
+                    .andExpect(jsonPath("$.msg").value(attach
+                            ? "response.success.updated" : "response.success.deleted"));
+            if (attach) {
+                result.andExpect(jsonPath("$.data.slug").value("pick"))
+                        .andExpect(jsonPath("$.data.type").value(type.name()));
+            } else {
+                result.andExpect(jsonPath("$.data.message").value("Label detached"));
+            }
             assertThat(plugin.getUpdatedAt()).isEqualTo(NOW);
             verify(index).markDirty();
             verify(audit).record(eq(actor.id()), eq(attach ? "PLUGIN_LABEL_ATTACH" : "PLUGIN_LABEL_DETACH"),
@@ -118,8 +135,75 @@ class PluginLabelControllerTest {
             }
         } else {
             assertThat(plugin.getUpdatedAt()).isNull();
-            verifyNoInteractions(links, index, audit);
+            verifyNoInteractions(index, audit);
         }
+    }
+
+    @Test
+    void listLabelsIsAnonymousReadableAndKeepsTheCatalogOrder() throws Exception {
+        var fixture = new ListFixture(PluginVisibility.PUBLIC);
+        // 目录口径（sort_order）：PRIVILEGED 的 sort_order 更大，不能因为 type 字典序靠前就跑到最前。
+        fixture.labelsOf(2L,
+                definition(3L, "second", LabelType.PRIVILEGED, 20),
+                definition(4L, "first", LabelType.RECOMMENDED, 10));
+
+        // 匿名：没有 userId / userNsRoles 请求属性。
+        fixture.mvc.perform(get("/api/web/plugins/team/demo/labels"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.msg").value("response.success.read"))
+                .andExpect(jsonPath("$.data[0].slug").value("first"))
+                .andExpect(jsonPath("$.data[1].type").value("PRIVILEGED"));
+
+        // 匿名不查 RBAC：用户 id 为空时不应产生任何角色查询。
+        verifyNoInteractions(fixture.rbac);
+    }
+
+    @Test
+    void listLabelsAlsoServesTheV1Prefix() throws Exception {
+        var fixture = new ListFixture(PluginVisibility.PUBLIC);
+        fixture.labelsOf(2L);
+
+        fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray());
+    }
+
+    @Test
+    void listLabelsMapsInvisiblePluginsTo403() throws Exception {
+        var fixture = new ListFixture(PluginVisibility.PRIVATE);
+
+        fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.msg").value("error.forbidden"));
+        verifyNoInteractions(fixture.definitions);
+    }
+
+    @Test
+    void listLabelsUsesDistinctMessageKeysForMissingNamespaceAndPlugin() throws Exception {
+        var fixture = new ListFixture(PluginVisibility.PUBLIC);
+        when(fixture.namespaces.findBySlug("ghost")).thenReturn(Optional.empty());
+
+        fixture.mvc.perform(get("/api/v1/plugins/ghost/demo/labels"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.msg").value("error.namespace.slug.notFound"));
+
+        // 空间存在、插件不存在（含"从未上架"）走另一条 message key。
+        when(fixture.plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of());
+        fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.msg").value("error.plugin.notFound"));
+    }
+
+    @Test
+    void listLabelsTreatsUnpublishedPluginsAsMissing() throws Exception {
+        var fixture = new ListFixture(PluginVisibility.PUBLIC);
+        // 有记录但没有已上架版本：与"未上架"同义，不能因为可见性放行就返回标签。
+        fixture.plugin.clearLatestVersion();
+
+        fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.msg").value("error.plugin.notFound"));
     }
 
     static Stream<Arguments> permissions() {
@@ -132,9 +216,62 @@ class PluginLabelControllerTest {
                         .flatMap(type -> Stream.of(HttpMethod.PUT, HttpMethod.DELETE)
                                 .map(method -> Arguments.of(actor, type, method,
                                         actor.manager() && (actor.superAdmin() || type == LabelType.RECOMMENDED)
-                                                ? 204 : 403))));
+                                                ? 200 : 403))));
     }
 
     record Actor(String id, NamespaceRole role, boolean superAdmin, boolean manager) {
+    }
+
+    private static LabelDefinition definition(Long id, String slug, LabelType type, int sortOrder) {
+        var definition = new LabelDefinition(slug, type, true, sortOrder, "operator");
+        ReflectionTestUtils.setField(definition, "id", id);
+        return definition;
+    }
+
+    /** 读取用例的共用装配：空间 / 插件解析与投影全在应用服务里，这里替换仓储与词表。 */
+    private static final class ListFixture {
+        private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
+        private final PluginRepository plugins = mock(PluginRepository.class);
+        private final PluginLabelRepository links = mock(PluginLabelRepository.class);
+        private final LabelDefinitionService definitions = mock(LabelDefinitionService.class);
+        private final RbacService rbac = mock(RbacService.class);
+        private final Plugin plugin;
+        private final MockMvc mvc;
+
+        private ListFixture(PluginVisibility visibility) {
+            var namespace = new Namespace("team", "Team", "author");
+            ReflectionTestUtils.setField(namespace, "id", 1L);
+            when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
+            plugin = new Plugin(1L, "demo", "dsh-demo", "author", visibility);
+            ReflectionTestUtils.setField(plugin, "id", 2L);
+            plugin.pointToLatestVersion(42L);
+            when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
+
+            var requestId = mock(RequestIdAccessor.class);
+            when(requestId.current()).thenReturn("trace-list");
+            var responseFactory = new ApiResponseFactory(new StaticMessageSource(),
+                    Clock.fixed(NOW, ZoneOffset.UTC), requestId);
+            var app = new PluginLabelAppService(namespaces, plugins,
+                    new PluginLabelService(links, mock(LabelDefinitionRepository.class)),
+                    new LabelDtoProjector(definitions, new LabelLocalizationService()),
+                    new PluginNamespaceContexts(), rbac, mock(PluginIndexService.class),
+                    mock(AuditLogService.class), requestId, Clock.fixed(NOW, ZoneOffset.UTC));
+            this.mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, responseFactory))
+                    .setControllerAdvice(new GlobalExceptionHandler(responseFactory,
+                            mock(SensitiveLogSanitizer.class), mock(DSHHubMetrics.class), requestId))
+                    .build();
+        }
+
+        private void labelsOf(Long pluginId, LabelDefinition... catalog) {
+            when(links.findByPluginId(pluginId)).thenReturn(
+                    Stream.of(catalog).map(definition -> new PluginLabel(pluginId, (Long) idOf(definition), "author"))
+                            .toList());
+            when(definitions.listByIds(any())).thenReturn(List.of(catalog));
+            when(definitions.listTranslationsByLabelIds(any())).thenReturn(Map.<Long, List<LabelTranslation>>of());
+        }
+
+        private static Object idOf(LabelDefinition definition) {
+            return ReflectionTestUtils.getField(definition, "id");
+        }
     }
 }

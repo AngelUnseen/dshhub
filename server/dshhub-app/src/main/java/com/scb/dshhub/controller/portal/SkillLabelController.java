@@ -5,7 +5,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.MessageResponse;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.SkillLabelAppService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,10 +38,10 @@ public class SkillLabelController extends BaseApiController {
      * 列出技能分类标签。
      */
     @GetMapping
-    public ApiResponse<List<SkillLabelDto>> listLabels(@PathVariable String namespace,
-                                                       @PathVariable String slug,
-                                                       @RequestAttribute(value = "userId", required = false) String userId,
-                                                       @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+    public ApiResponse<List<LabelDto>> listLabels(@PathVariable String namespace,
+                                                  @PathVariable String slug,
+                                                  @RequestAttribute(value = "userId", required = false) String userId,
+                                                  @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
         return ok("response.success.read",
                 skillLabelAppService.listSkillLabels(namespace, slug, userId, userNsRoles != null ? userNsRoles : Map.of()));
     }
@@ -50,12 +50,12 @@ public class SkillLabelController extends BaseApiController {
      * 添加技能分类标签。
      */
     @PutMapping("/{labelSlug}")
-    public ApiResponse<SkillLabelDto> attachLabel(@PathVariable String namespace,
-                                                  @PathVariable String slug,
-                                                  @PathVariable String labelSlug,
-                                                  @RequestAttribute("userId") String userId,
-                                                  @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
-                                                  HttpServletRequest httpRequest) {
+    public ApiResponse<LabelDto> attachLabel(@PathVariable String namespace,
+                                             @PathVariable String slug,
+                                             @PathVariable String labelSlug,
+                                             @RequestAttribute("userId") String userId,
+                                             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                             HttpServletRequest httpRequest) {
         return ok("response.success.updated",
                 skillLabelAppService.attachLabel(
                         namespace,

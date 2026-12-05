@@ -19,7 +19,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.suite.SkillSuite;
 import com.scb.dshhub.domain.suite.SkillSuiteQueryService;
 import com.scb.dshhub.domain.suite.SkillSuiteRepository;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import java.util.List;
 import java.util.Map;
@@ -58,7 +58,7 @@ class SkillSuiteLabelAppServiceTest {
 
     @Test
     void publicReaderMustPassExistingSuiteVisibilityCheck() {
-        SkillLabelDto label = new SkillLabelDto("automation", "RECOMMENDED", "Automation");
+        LabelDto label = new LabelDto("automation", "RECOMMENDED", "Automation");
         when(projectionService.labelsBySuiteIds(List.of(10L))).thenReturn(Map.of(10L, List.of(label)));
 
         assertThat(service.listLabels("global", "starter", null, Map.of(), Set.of()))
@@ -81,7 +81,7 @@ class SkillSuiteLabelAppServiceTest {
     @Test
     void mutationRecordsSuiteScopedAuditWithRequestCorrelation() {
         SkillSuiteLabel assignment = new SkillSuiteLabel(10L, 20L, "author");
-        SkillLabelDto label = new SkillLabelDto("automation", "RECOMMENDED", "Automation");
+        LabelDto label = new LabelDto("automation", "RECOMMENDED", "Automation");
         when(suiteLabelService.attachLabel(
                 10L, "automation", "author", Map.of(1L, NamespaceRole.MEMBER), Set.of()))
                 .thenReturn(assignment);

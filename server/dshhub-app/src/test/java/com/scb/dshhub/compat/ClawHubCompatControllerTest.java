@@ -19,7 +19,7 @@ import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;
 import com.scb.dshhub.dto.SkillLifecycleVersionResponse;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.service.SkillLabelProjectionService;
 import com.scb.dshhub.service.SkillSearchAppService;
@@ -180,7 +180,7 @@ class ClawHubCompatControllerTest {
         when(skillLabelProjectionService.labelsBySkillIds(List.of(7L)))
                 .thenReturn(java.util.Map.of(
                         7L,
-                        List.of(new SkillLabelDto("automation", "RECOMMENDED", "Automation"))));
+                        List.of(new LabelDto("automation", "RECOMMENDED", "Automation"))));
 
         mockMvc.perform(get("/api/v1/skills").param("include", "labels"))
                 .andExpect(status().isOk())

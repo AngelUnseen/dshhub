@@ -5,7 +5,7 @@ import com.scb.dshhub.controller.support.IncludeOptions;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.SkillLabelProjectionService;
@@ -82,7 +82,7 @@ public class SkillSearchController extends BaseApiController {
      * 补充搜索结果的分类标签。
      */
     private SkillSearchAppService.SearchResponse withLabels(SkillSearchAppService.SearchResponse response) {
-        Map<Long, List<SkillLabelDto>> labelsBySkillId = skillLabelProjectionService.labelsBySkillIds(
+        Map<Long, List<LabelDto>> labelsBySkillId = skillLabelProjectionService.labelsBySkillIds(
                 response.items().stream().map(SkillSummaryResponse::id).toList());
 
         List<SkillSummaryResponse> items = response.items().stream()

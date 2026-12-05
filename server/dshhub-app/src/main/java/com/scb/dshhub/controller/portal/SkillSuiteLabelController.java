@@ -6,7 +6,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.MessageResponse;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.SkillSuiteLabelAppService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,7 +53,7 @@ public class SkillSuiteLabelController extends BaseApiController {
      */
     @GetMapping
     @Operation(operationId = "listSkillSuiteLabels", summary = "List direct labels on one visible Suite")
-    public ApiResponse<List<SkillLabelDto>> listLabels(
+    public ApiResponse<List<LabelDto>> listLabels(
             @PathVariable String namespace,
             @PathVariable String slug,
             @RequestAttribute(value = "userId", required = false) String userId,
@@ -69,7 +69,7 @@ public class SkillSuiteLabelController extends BaseApiController {
      */
     @PutMapping("/{labelSlug}")
     @Operation(operationId = "attachSkillSuiteLabel", summary = "Attach an existing Registry label to a Suite")
-    public ApiResponse<SkillLabelDto> attachLabel(
+    public ApiResponse<LabelDto> attachLabel(
             @PathVariable String namespace,
             @PathVariable String slug,
             @PathVariable String labelSlug,

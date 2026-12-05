@@ -15,7 +15,7 @@ import com.scb.dshhub.domain.label.LabelDefinitionService;
 import com.scb.dshhub.domain.label.LabelType;
 import com.scb.dshhub.domain.label.SkillLabel;
 import com.scb.dshhub.domain.label.SkillLabelService;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -43,11 +43,11 @@ class SkillLabelProjectionServiceTest {
         when(labelDefinitionService.listByIds(anyList())).thenReturn(List.of(automation, audited));
         when(labelDefinitionService.listTranslationsByLabelIds(anyList())).thenReturn(Map.of());
 
-        Map<Long, List<SkillLabelDto>> labels = service.labelsBySkillIds(List.of(1L, 2L));
+        Map<Long, List<LabelDto>> labels = service.labelsBySkillIds(List.of(1L, 2L));
 
         // sorted by label type, then slug: PRIVILEGED before RECOMMENDED
-        assertEquals(List.of("audited", "automation"), labels.get(1L).stream().map(SkillLabelDto::slug).toList());
-        assertEquals(List.of("automation"), labels.get(2L).stream().map(SkillLabelDto::slug).toList());
+        assertEquals(List.of("audited", "automation"), labels.get(1L).stream().map(LabelDto::slug).toList());
+        assertEquals(List.of("automation"), labels.get(2L).stream().map(LabelDto::slug).toList());
 
         // One query per lookup for the whole page, not per skill.
         verify(skillLabelService, times(1)).listSkillLabelsBySkillIds(anyList());

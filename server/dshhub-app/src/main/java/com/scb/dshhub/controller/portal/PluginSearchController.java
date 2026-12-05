@@ -10,7 +10,7 @@ import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import com.scb.dshhub.service.plugin.PluginLabelProjectionService;
 import com.scb.dshhub.dto.PluginSummaryResponse;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -82,7 +82,7 @@ public class PluginSearchController extends BaseApiController {
     }
 
     private PluginSearchAppService.SearchResponse withLabels(PluginSearchAppService.SearchResponse response) {
-        Map<Long, List<SkillLabelDto>> labelsByPluginId = pluginLabelProjectionService.labelsByPluginIds(
+        Map<Long, List<LabelDto>> labelsByPluginId = pluginLabelProjectionService.labelsByPluginIds(
                 response.items().stream().map(PluginSummaryResponse::id).toList());
         List<PluginSummaryResponse> items = response.items().stream()
                 .map(item -> item.withLabels(labelsByPluginId.getOrDefault(item.id(), List.of())))

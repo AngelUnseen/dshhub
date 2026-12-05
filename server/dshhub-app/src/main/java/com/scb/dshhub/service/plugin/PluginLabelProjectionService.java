@@ -1,6 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.repository.PluginLabelQueryRepository;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +15,7 @@ public class PluginLabelProjectionService {
         this.labels = labels;
     }
 
-    public Map<Long, List<SkillLabelDto>> labelsByPluginIds(List<Long> pluginIds) {
+    public Map<Long, List<LabelDto>> labelsByPluginIds(List<Long> pluginIds) {
         return labels.findByPluginIds(pluginIds);
     }
 }

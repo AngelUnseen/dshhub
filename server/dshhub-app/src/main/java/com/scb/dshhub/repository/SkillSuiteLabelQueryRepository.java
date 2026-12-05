@@ -5,7 +5,7 @@ import com.scb.dshhub.domain.label.LabelDefinitionService;
 import com.scb.dshhub.domain.label.LabelTranslation;
 import com.scb.dshhub.domain.label.SkillSuiteLabel;
 import com.scb.dshhub.domain.label.SkillSuiteLabelService;
-import com.scb.dshhub.dto.SkillLabelDto;
+import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.service.LabelLocalizationService;
 import java.util.Comparator;
 import java.util.List;
@@ -33,7 +33,7 @@ public class SkillSuiteLabelQueryRepository {
         this.labelLocalizationService = labelLocalizationService;
     }
 
-    public Map<Long, List<SkillLabelDto>> labelsBySuiteIds(List<Long> suiteIds) {
+    public Map<Long, List<LabelDto>> labelsBySuiteIds(List<Long> suiteIds) {
         if (suiteIds == null || suiteIds.isEmpty()) {
             return Map.of();
         }
@@ -68,16 +68,16 @@ public class SkillSuiteLabelQueryRepository {
                                         .map(assignment -> toDto(
                                                 definitionsById.get(assignment.getLabelId()),
                                                 translationsByLabelId))
-                                        .sorted(Comparator.comparing(SkillLabelDto::type)
-                                                .thenComparing(SkillLabelDto::slug))
+                                        .sorted(Comparator.comparing(LabelDto::type)
+                                                .thenComparing(LabelDto::slug))
                                         .toList())));
     }
 
-    private SkillLabelDto toDto(
+    private LabelDto toDto(
             LabelDefinition definition,
             Map<Long, List<LabelTranslation>> translationsByLabelId
     ) {
-        return new SkillLabelDto(
+        return new LabelDto(
                 definition.getSlug(),
                 definition.getType().name(),
                 labelLocalizationService.resolveDisplayName(
