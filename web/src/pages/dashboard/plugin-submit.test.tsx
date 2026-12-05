@@ -66,7 +66,7 @@ function jsonResponse(body: unknown, status: number) {
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
   if (url.endsWith('/api/v1/plugins/market')) return jsonResponse({ uploadSourcesEnabled: false }, 200)
-  if (url.includes('/api/v1/plugins/submissions') && init?.method === 'POST') {
+  if (url.includes('/api/web/plugins/submissions') && init?.method === 'POST') {
     return jsonResponse(ACCEPTED, 202)
   }
   throw new Error(`unexpected fetch: ${url}`)
@@ -75,7 +75,7 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
 function submissionPosts() {
   return fetchMock.mock.calls.filter(([input, init]) => {
     const url = typeof input === 'string' ? input : String(input)
-    return url.includes('/api/v1/plugins/submissions') && (init as RequestInit | undefined)?.method === 'POST'
+    return url.includes('/api/web/plugins/submissions') && (init as RequestInit | undefined)?.method === 'POST'
   })
 }
 
@@ -138,7 +138,7 @@ describe('T05 / S25 two-step submission', () => {
     await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.RECEIVED')).toBeTruthy())
     expect(submissionPosts()).toHaveLength(1)
     const post = submissionPosts()[0]
-    expect(post[0]).toBe('/api/v1/plugins/submissions')
+    expect(post[0]).toBe('/api/web/plugins/submissions')
     const body = JSON.parse(String(post[1]?.body)) as Record<string, unknown>
     expect(body).toEqual({
       namespace: 'team-a',

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { fetchJson, getCsrfHeaders } from '@/api/client'
+import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { useAuth } from '@/features/auth/use-auth'
 import { pluginLabelQueryKeys } from './plugin-label-queries'
@@ -18,7 +18,7 @@ export function PluginVisibilityDialog({ namespace, slug, visibility, disabled =
 }) {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const path = '/api/v1/plugins/' + encodeURIComponent(namespace) + '/' + encodeURIComponent(slug) + '/visibility'
+  const path = WEB_API_PREFIX + '/plugins/' + encodeURIComponent(namespace) + '/' + encodeURIComponent(slug) + '/visibility'
   type Result = components['schemas']['VisibilityResponse']
   const queryClient = useQueryClient()
   const [internalOpen, setInternalOpen] = useState(false)

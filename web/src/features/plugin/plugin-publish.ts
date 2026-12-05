@@ -6,12 +6,12 @@
  * 2. **错误翻译**：`describePublishRetryError()` 一律走 `plugin-error-codes.ts` 的唯一映射表，
  *    按 `errorCode` 决定文案与动作引导，**绝不读文案**（S22）。
  *
- * 端点协议：`POST /api/v1/plugins/{ns}/{slug}/versions/{version}/publish`，
+ * 端点协议：`POST ${WEB_API_PREFIX}/plugins/{ns}/{slug}/versions/{version}/publish`，
  * 成功返回 200 空载荷（服务端幂等：已在队列中时重复调用不再追加审计）。
  * 本层的类型全部手写（生成文件未同步该端点，禁止手改 `api/generated/*`）。
  */
 
-import { fetchJson, getCsrfHeaders } from '@/api/client'
+import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { describeSubmissionError, type PluginSubmissionErrorDescriptor } from './plugin-submission-service'
 
@@ -23,7 +23,7 @@ export type PluginDashboardItemWithPublish = components['schemas']['PluginSummar
  * 平台管理员可用，其余 403；npm/git 来源恒 409 不可重试）。
  */
 export async function retryPluginPublish(namespace: string, slug: string, version: string): Promise<void> {
-  await fetchJson<null>(`/api/v1/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/publish`, {
+  await fetchJson<null>(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/publish`, {
     method: 'POST',
     headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ action: 'RETRY' }),

@@ -11,7 +11,7 @@ import ru from '@/i18n/locales/ru.json'
 
 const api = vi.hoisted(() => ({ getVisibility: vi.fn(), changeVisibility: vi.fn() }))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: { userId: 'owner' } }) }))
-vi.mock('@/api/client', () => ({ fetchJson: (path: string, options?: { method?: string; body?: string }) => options?.method ? api.changeVisibility(path, options) : api.getVisibility(path), getCsrfHeaders: () => ({}) }))
+vi.mock('@/api/client', () => ({ WEB_API_PREFIX: '/api/web', fetchJson: (path: string, options?: { method?: string; body?: string }) => options?.method ? api.changeVisibility(path, options) : api.getVisibility(path), getCsrfHeaders: () => ({}) }))
 vi.mock('@/shared/lib/toast', () => ({ toast: { success: vi.fn() } }))
 vi.mock('@/shared/ui/select', () => ({
   Select: ({ value, onValueChange, children, disabled }: { value: string; onValueChange: (value: string) => void; children: ReactNode; disabled?: boolean }) =>
@@ -47,7 +47,7 @@ describe('PluginVisibilityDialog', () => {
     const invalidation = vi.spyOn(client, 'invalidateQueries')
     fireEvent.click(await screen.findByRole('button', { name: zh.plugin.visibility.change.withdraw }))
     await waitFor(() => expect(api.changeVisibility).toHaveBeenCalledWith(
-      '/api/v1/plugins/team/foo/visibility/withdraw', expect.objectContaining({ method: 'POST' }),
+      '/api/web/plugins/team/foo/visibility/withdraw', expect.objectContaining({ method: 'POST' }),
     ))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(invalidation).toHaveBeenCalledWith({ queryKey: ['plugins', 'detail', 'team', 'foo'] })
@@ -73,7 +73,7 @@ describe('PluginVisibilityDialog', () => {
     render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}>
       <PluginVisibilityDialog namespace="team" slug="foo" visibility="PRIVATE" open hideTrigger onOpenChange={onOpenChange} />
     </QueryClientProvider></I18nextProvider>)
-    await waitFor(() => expect(api.getVisibility).toHaveBeenCalledWith('/api/v1/plugins/team/foo/visibility'))
+    await waitFor(() => expect(api.getVisibility).toHaveBeenCalledWith('/api/web/plugins/team/foo/visibility'))
     expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('PRIVATE')
     expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)
     expect(screen.queryByRole('button', { name: en.skillVisibility.title })).toBeNull()
@@ -101,11 +101,11 @@ describe('PluginVisibilityDialog', () => {
     api.getVisibility.mockResolvedValue({ visibility: 'PUBLIC' })
     api.changeVisibility.mockResolvedValue({ visibility: 'PRIVATE' })
     await mount()
-    await waitFor(() => expect(api.getVisibility).toHaveBeenCalledWith('/api/v1/plugins/team/foo/visibility'))
+    await waitFor(() => expect(api.getVisibility).toHaveBeenCalledWith('/api/web/plugins/team/foo/visibility'))
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'PRIVATE' } })
     await waitFor(() => expect(screen.getByRole('button', { name: '保存' }).hasAttribute('disabled')).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: '保存' }))
-    await waitFor(() => expect(api.changeVisibility).toHaveBeenCalledWith('/api/v1/plugins/team/foo/visibility', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ visibility: 'PRIVATE' }) })))
+    await waitFor(() => expect(api.changeVisibility).toHaveBeenCalledWith('/api/web/plugins/team/foo/visibility', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ visibility: 'PRIVATE' }) })))
   })
 
   it('explains that wider access requires review', async () => {

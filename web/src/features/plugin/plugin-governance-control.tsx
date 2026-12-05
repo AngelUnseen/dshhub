@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ApiError, fetchJson, getCsrfHeaders } from '@/api/client'
+import { ApiError, fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { useAuth } from '@/features/auth/use-auth'
 import { Button } from '@/shared/ui/button'
@@ -39,8 +39,10 @@ export function PluginGovernanceControl({ namespace, slug, name, status, hidden:
   const [action, setAction] = useState<Action | ''>('')
   const [versionNumber, setVersionNumber] = useState('')
   const [feedback, setFeedback] = useState<string>()
-  const path = '/api/v1/admin/plugins/' + [namespace, slug].map(encodeURIComponent).join('/')
-  const ownerPath = '/api/v1/plugins/' + [namespace, slug].map(encodeURIComponent).join('/')
+  // 空间内的生命周期动作用 web 前缀，与技能侧 `${WEB_API_PREFIX}/skills/...` 一致；
+  // 隐藏 / 恢复是平台动作，平台入口只有 /api/v1（与 /api/v1/admin/skills 同构）。
+  const adminPath = '/api/v1/admin/plugins/' + [namespace, slug].map(encodeURIComponent).join('/')
+  const ownerPath = WEB_API_PREFIX + '/plugins/' + [namespace, slug].map(encodeURIComponent).join('/')
   const versionKey = ['plugins', 'governance', namespace, slug, user?.userId] as const
   const isVersionAction = action === 'YANK'
   const isGovernanceAction = action === 'HIDE' || action === 'RESTORE'
@@ -68,7 +70,7 @@ export function PluginGovernanceControl({ namespace, slug, name, status, hidden:
       }
       if (isGovernanceAction) {
         // 隐藏 / 恢复走平台入口，与技能侧 /api/v1/admin/skills/{id}/hide|unhide 同构。
-        return fetchJson<MutationResponse>(path + (action === 'HIDE' ? '/hide' : '/unhide'), {
+        return fetchJson<MutationResponse>(adminPath + (action === 'HIDE' ? '/hide' : '/unhide'), {
           method: 'POST',
           body: JSON.stringify({ reason: reason.trim() } satisfies components['schemas']['AdminPluginActionRequest']),
           headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),

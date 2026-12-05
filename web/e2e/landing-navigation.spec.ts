@@ -44,10 +44,10 @@ test.describe('Landing Navigation (Real API)', () => {
       evidence: ['fixture-evidence'],
       viewCount: 987654,
     }
-    await page.route('**/api/v1/plugins?*', route => route.fulfill({
+    await page.route('**/api/web/plugins?*', route => route.fulfill({
       json: { code: 0, data: { items: [{ ...plugin, ...hiddenFields }], total: 1 } },
     }))
-    await page.route('**/api/v1/plugins/team/demo', route => route.fulfill({
+    await page.route('**/api/web/plugins/team/demo', route => route.fulfill({
       json: {
         code: 0,
         data: {

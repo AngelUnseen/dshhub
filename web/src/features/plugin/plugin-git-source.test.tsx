@@ -49,7 +49,7 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
       errorCode: 'PLUGIN_GIT_HOST_NOT_ALLOWED',
     })
   }
-  if (url.includes('/api/v1/plugins/submissions') && init?.method === 'POST') {
+  if (url.includes('/api/web/plugins/submissions') && init?.method === 'POST') {
     return envelope({ submissionId: 1, status: 'RECEIVED', pollAfterMs: 2000 })
   }
   throw new Error(`unexpected fetch: ${url}`)

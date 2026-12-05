@@ -10,7 +10,7 @@
  * 与提交页的空间选择器共用本层，样式与按钮在各页面自己的组件里，避免同一逻辑出现三份。
  */
 
-import { fetchJson, getCsrfHeaders } from '@/api/client'
+import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import { ApiError } from '@/shared/lib/api-error'
 import {
   resolvePluginError,
@@ -41,7 +41,7 @@ export interface PluginSubmitRequest {
   packageFile?: File
 }
 
-/** `POST /api/v1/plugins/submissions` 的 202 载荷（design §4.1）。 */
+/** `POST /api/web/plugins/submissions` 的 202 载荷（design §4.1）。 */
 export interface PluginSubmissionAccepted {
   submissionId: number
   status: string
@@ -106,7 +106,7 @@ export function describeSubmissionError(error: unknown): PluginSubmissionErrorDe
 
 /** 读提交入口可用性（三处入口与空间选择器的唯一数据来源）。 */
 export async function getSubmitCapabilities(): Promise<PluginSubmitCapabilities> {
-  const payload = await fetchJson<PluginSubmitCapabilities>('/api/v1/plugins/submit-capabilities')
+  const payload = await fetchJson<PluginSubmitCapabilities>(`${WEB_API_PREFIX}/plugins/submit-capabilities`)
   return {
     available: Boolean(payload?.available),
     reasonCode: payload?.reasonCode ?? null,
@@ -139,6 +139,7 @@ export interface PluginGitPreflightResult {
  * 错误翻译统一走 plugin-error-codes.ts，调用方不得按文案分支（S22）。
  */
 export async function preflightGitRepository(url: string): Promise<PluginGitPreflightResult> {
+  // PluginGitController 只映射 /api/v1/plugins/git（没有 web 前缀），这里保持 v1。
   const payload = await fetchJson<PluginGitPreflightResult>('/api/v1/plugins/git/preflight', {
     method: 'POST',
     headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
@@ -170,7 +171,7 @@ export async function submitPlugin(request: PluginSubmitRequest): Promise<Plugin
     if (request.packageFile) {
       form.append('package', request.packageFile)
     }
-    return fetchJson<PluginSubmissionAccepted>('/api/v1/plugins/submissions', {
+    return fetchJson<PluginSubmissionAccepted>(`${WEB_API_PREFIX}/plugins/submissions`, {
       method: 'POST',
       headers: getCsrfHeaders(),
       body: form,
@@ -189,7 +190,7 @@ export async function submitPlugin(request: PluginSubmitRequest): Promise<Plugin
   if (request.url) {
     body.url = request.url
   }
-  return fetchJson<PluginSubmissionAccepted>('/api/v1/plugins/submissions', {
+  return fetchJson<PluginSubmissionAccepted>(`${WEB_API_PREFIX}/plugins/submissions`, {
     method: 'POST',
     headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body),

@@ -43,7 +43,7 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   if (url.includes('/api/v1/plugins/git/preflight')) {
     return envelope({ ok: false, checks: {}, resolved: null, transport: 'SSH_KEY', errorCode: 'PLUGIN_GIT_AUTH_FAILED' })
   }
-  if (url.includes('/api/v1/plugins/submissions') && init?.method === 'POST') {
+  if (url.includes('/api/web/plugins/submissions') && init?.method === 'POST') {
     return envelope({ submissionId: 1, status: 'RECEIVED', pollAfterMs: 2000 })
   }
   throw new Error(`unexpected fetch: ${url}`)

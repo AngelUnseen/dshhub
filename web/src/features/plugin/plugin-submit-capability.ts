@@ -1,7 +1,7 @@
 /**
  * 提交能力开关的前端唯一映射（tasks.md T04，design §7.2 判定表 + §10.1 硬约束）。
  *
- * 服务端 `GET /api/v1/plugins/submit-capabilities` 下发 `reasonCode`，这里只做
+ * 服务端 `GET /api/web/plugins/submit-capabilities` 下发 `reasonCode`，这里只做
  * `reasonCode → i18n key` 的翻译，**不做任何判断**：入口是否置灰完全由 `available` 决定，
  * 组件里不得出现 `if (space.kind === 'TEAM' && phase === 'P0')` 这类分期常量，
  * 否则 P1 打开团队空间时前端还要改一遍。
@@ -32,7 +32,7 @@ export interface PluginSubmitNamespaceCapability {
   reasonCode?: string | null
 }
 
-/** `GET /api/v1/plugins/submit-capabilities` 的业务载荷（外层仍是统一 ApiResponse 信封）。 */
+/** `GET /api/web/plugins/submit-capabilities` 的业务载荷（外层仍是统一 ApiResponse 信封）。 */
 export interface PluginSubmitCapabilities {
   available: boolean
   reasonCode?: string | null

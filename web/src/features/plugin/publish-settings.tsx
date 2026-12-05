@@ -3,7 +3,7 @@
  *
  * 1. 命名空间与可见范围常驻 sticky 右栏；
  * 2. 可见范围必选无留空，三档标签复用技能侧的 `publish.visibilityOptions.*`；
- * 3. 可用性只来自 `GET /api/v1/plugins/submit-capabilities`，不可用的空间**置灰不隐藏**。
+ * 3. 可用性只来自 `GET /api/web/plugins/submit-capabilities`，不可用的空间**置灰不隐藏**。
  *
  * 可见范围的值由调用方持有（就是提交 DTO 的 `visibility`），本组件不另存副本，
  * 因此弹窗的「可见性」行能在变更时即时同步（S25 ④）。
