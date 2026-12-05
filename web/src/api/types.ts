@@ -279,7 +279,7 @@ export interface SkillSummary {
   avatarUrl?: string | null
 }
 
-export type LabelItem = Omit<components['schemas']['SkillLabelDto'], 'slug' | 'type' | 'displayName'> & {
+export type LabelItem = Omit<components['schemas']['LabelDto'], 'slug' | 'type' | 'displayName'> & {
   slug: string
   type: 'RECOMMENDED' | 'PRIVILEGED' | string
   displayName: string

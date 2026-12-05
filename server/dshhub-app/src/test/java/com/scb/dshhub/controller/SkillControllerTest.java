@@ -115,7 +115,7 @@ class SkillControllerTest {
                 .andExpect(jsonPath("$.components.schemas.CliResolveResponse.required.length()").value(6))
                 .andExpect(jsonPath("$.components.schemas.SkillVersionResponse.properties.changelog.nullable").value(true))
                 .andExpect(jsonPath("$.components.schemas.PluginCategory").doesNotExist())
-                .andExpect(jsonPath("$.components.schemas.PluginLabelSlug.type").value("string"))
+                .andExpect(jsonPath("$.components.schemas.PluginLabelSlug").doesNotExist())
                 .andExpect(jsonPath("$.components.schemas.NpmSubmissionRequest.required",
                         org.hamcrest.Matchers.containsInAnyOrder("namespace", "visibility", "sourceType", "packageName")))
                 .andExpect(jsonPath("$.components.schemas.GitSubmissionRequest.required",

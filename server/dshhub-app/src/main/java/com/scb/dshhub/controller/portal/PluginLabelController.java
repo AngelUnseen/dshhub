@@ -8,8 +8,6 @@ import com.scb.dshhub.dto.MessageResponse;
 import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +52,7 @@ public class PluginLabelController extends BaseApiController {
     @PutMapping("/{labelSlug}")
     public ApiResponse<LabelDto> attachLabel(@PathVariable String namespace,
                                              @PathVariable String slug,
-                                             @PathVariable @Parameter(schema = @Schema(ref = "#/components/schemas/PluginLabelSlug")) String labelSlug,
+                                             @PathVariable String labelSlug,
                                              @RequestAttribute("userId") String userId,
                                              @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                              HttpServletRequest httpRequest) {
@@ -75,7 +73,7 @@ public class PluginLabelController extends BaseApiController {
     @DeleteMapping("/{labelSlug}")
     public ApiResponse<MessageResponse> detachLabel(@PathVariable String namespace,
                                                     @PathVariable String slug,
-                                                    @PathVariable @Parameter(schema = @Schema(ref = "#/components/schemas/PluginLabelSlug")) String labelSlug,
+                                                    @PathVariable String labelSlug,
                                                     @RequestAttribute("userId") String userId,
                                                     @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                     HttpServletRequest httpRequest) {

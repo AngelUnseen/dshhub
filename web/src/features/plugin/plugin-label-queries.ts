@@ -11,7 +11,6 @@ type PluginDetail = components['schemas']['PluginDetailResponse'] & {
   gitCommit?: string | null
   gitBranch?: string | null
 }
-type PluginLabelSlug = components['schemas']['PluginLabelSlug']
 
 export const pluginLabelQueryKeys = {
   list: ['plugins', 'list'] as const,
@@ -23,7 +22,7 @@ export const pluginLabelQueryKeys = {
 export function usePluginLabelMarket({
   label, q, sort, size, locale, management,
 }: {
-  label?: PluginLabelSlug
+  label?: string
   q: string
   sort: string
   size: number

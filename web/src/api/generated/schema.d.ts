@@ -7522,7 +7522,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        PluginLabelSlug: string;
         SkillSuiteCreateRequest: {
             namespace: string;
             slug: string;
@@ -7600,18 +7599,18 @@ export interface components {
             available?: boolean;
             members?: components["schemas"]["SkillSuiteMemberResponse"][];
         };
-        ApiResponseSkillLabelDto: {
+        ApiResponseLabelDto: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["SkillLabelDto"];
+            data?: components["schemas"]["LabelDto"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
         };
-        SkillLabelDto: {
+        LabelDto: {
             slug?: string;
             type?: string;
             displayName?: string;
@@ -8051,7 +8050,7 @@ export interface components {
             ownerPreviewVersion?: components["schemas"]["SkillLifecycleVersionResponse"];
             resolutionMode?: string;
             complianceSnapshot?: components["schemas"]["ComplianceSnapshotResponse"];
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
             avatarUrl?: string;
             managementState?: components["schemas"]["ManagementState"];
             hasVisibleSuites?: boolean;
@@ -9496,11 +9495,11 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        ApiResponseListSkillLabelDto: {
+        ApiResponseListLabelDto: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["SkillLabelDto"][];
+            data?: components["schemas"]["LabelDto"][];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
@@ -9974,7 +9973,7 @@ export interface components {
             ratingCount?: number;
             hidden?: boolean;
             namespace?: string;
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
             canManageLifecycle?: boolean;
             canSubmitPromotion?: boolean;
             canInteract?: boolean;
@@ -10215,7 +10214,7 @@ export interface components {
             available?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
         };
         ApiResponsePromotionState: {
             /** Format: int32 */
@@ -10409,7 +10408,7 @@ export interface components {
             gitCommit?: string;
             gitBranch?: string;
             versions?: components["schemas"]["PluginVersionSummaryResponse"][];
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
             canManageLabels?: boolean;
             manualInstallCommand?: string;
             canManageLifecycle?: boolean;
@@ -10545,7 +10544,7 @@ export interface components {
             namespaceIsPublic?: boolean;
             statusKey?: string;
             noticeKey?: string;
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
             awaitingPublishVersion?: string;
             publishError?: string;
             hidden?: boolean;
@@ -11278,7 +11277,7 @@ export interface components {
             /** Format: int64 */
             updatedAt?: number;
             latestVersion?: components["schemas"]["LatestVersion"];
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
         };
         ApiResponseListSecurityAuditResponse: {
             /** Format: int32 */
@@ -12053,7 +12052,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -12101,7 +12100,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -12753,7 +12752,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -12801,7 +12800,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -12837,7 +12836,7 @@ export interface operations {
             path: {
                 namespace: string;
                 slug: string;
-                labelSlug: components["schemas"]["PluginLabelSlug"];
+                labelSlug: string;
             };
             cookie?: never;
         };
@@ -12849,7 +12848,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -12861,7 +12860,7 @@ export interface operations {
             path: {
                 namespace: string;
                 slug: string;
-                labelSlug: components["schemas"]["PluginLabelSlug"];
+                labelSlug: string;
             };
             cookie?: never;
         };
@@ -12885,7 +12884,7 @@ export interface operations {
             path: {
                 namespace: string;
                 slug: string;
-                labelSlug: components["schemas"]["PluginLabelSlug"];
+                labelSlug: string;
             };
             cookie?: never;
         };
@@ -12897,7 +12896,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -12909,7 +12908,7 @@ export interface operations {
             path: {
                 namespace: string;
                 slug: string;
-                labelSlug: components["schemas"]["PluginLabelSlug"];
+                labelSlug: string;
             };
             cookie?: never;
         };
@@ -19814,7 +19813,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -19837,7 +19836,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -20841,7 +20840,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -20864,7 +20863,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -22181,7 +22180,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -22204,7 +22203,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -23294,7 +23293,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -23314,7 +23313,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
