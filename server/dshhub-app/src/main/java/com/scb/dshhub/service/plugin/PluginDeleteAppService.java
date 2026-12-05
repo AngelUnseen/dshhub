@@ -11,12 +11,15 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -71,53 +74,53 @@ public class PluginDeleteAppService {
         if (cleanNamespace == null || cleanNamespace.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
-        Long namespaceId = namespaceRepository.findBySlug(cleanNamespace)
-                .orElseThrow(() -> new DomainNotFoundException("error.notFound", cleanNamespace))
-                .getId();
-        Plugin plugin = pluginRepository.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
-                .findFirst()
-                .orElseThrow(() -> new DomainNotFoundException("error.notFound", slug));
-        return deleteExistingPlugin(plugin, cleanNamespace, slug, actorId, auditContext);
+        return findPlugin(cleanNamespace, slug)
+                .map(plugin -> deleteExistingPlugin(plugin, cleanNamespace, slug, actorId, auditContext))
+                .orElseGet(() -> new DeleteResult(null, cleanNamespace, slug, false));
     }
 
     /** 门户入口：所有者本人或平台管理员可删除自己的插件。 */
     @Transactional
     public DeleteResult deletePluginFromPortal(String namespace, String slug, String actorId,
-                                               java.util.Set<String> platformRoles,
+                                               Set<String> platformRoles,
                                                AuditRequestContext auditContext) {
         String cleanNamespace = normalizeNamespace(namespace);
         if (cleanNamespace == null || cleanNamespace.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
-        Long namespaceId = namespaceRepository.findBySlug(cleanNamespace)
-                .orElseThrow(() -> new DomainNotFoundException("error.notFound", cleanNamespace))
-                .getId();
-        Plugin plugin = pluginRepository.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
-                .findFirst()
-                .orElseThrow(() -> new DomainNotFoundException("error.notFound", slug));
-        boolean platformAdmin = platformRoles != null
-                && (platformRoles.contains("SUPER_ADMIN") || platformRoles.contains("SKILL_ADMIN"));
-        if (!platformAdmin && !plugin.getOwnerId().equals(actorId)) {
-            throw new com.scb.dshhub.domain.shared.exception.DomainForbiddenException("error.forbidden");
-        }
-        return deleteExistingPlugin(plugin, cleanNamespace, slug, actorId, auditContext);
+        return findPlugin(cleanNamespace, slug)
+                .map(plugin -> {
+                    assertPortalCanDelete(plugin, actorId, platformRoles);
+                    return deleteExistingPlugin(plugin, cleanNamespace, slug, actorId, auditContext);
+                })
+                .orElseGet(() -> new DeleteResult(null, cleanNamespace, slug, false));
     }
 
     /** 门户入口：按标识删除，权限同 {@link #deletePluginFromPortal}。 */
     @Transactional
     public DeleteResult deletePluginByIdFromPortal(Long pluginId, String actorId,
-                                                   java.util.Set<String> platformRoles,
+                                                   Set<String> platformRoles,
                                                    AuditRequestContext auditContext) {
         Plugin plugin = pluginRepository.findById(pluginId)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", pluginId));
-        boolean platformAdmin = platformRoles != null
-                && (platformRoles.contains("SUPER_ADMIN") || platformRoles.contains("SKILL_ADMIN"));
-        if (!platformAdmin && !plugin.getOwnerId().equals(actorId)) {
-            throw new com.scb.dshhub.domain.shared.exception.DomainForbiddenException("error.forbidden");
-        }
+        assertPortalCanDelete(plugin, actorId, platformRoles);
         String namespace = namespaceRepository.findById(plugin.getNamespaceId())
-                .map(item -> item.getSlug()).orElse("");
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", plugin.getNamespaceId()))
+                .getSlug();
         return deleteExistingPlugin(plugin, namespace, plugin.getSlug(), actorId, auditContext);
+    }
+
+    private Optional<Plugin> findPlugin(String namespace, String slug) {
+        return namespaceRepository.findBySlug(namespace)
+                .flatMap(item -> pluginRepository.findLockedByNamespaceIdAndSlug(item.getId(), slug)
+                        .stream().findFirst());
+    }
+
+    private void assertPortalCanDelete(Plugin plugin, String actorId, Set<String> platformRoles) {
+        if ((platformRoles == null || !platformRoles.contains("SUPER_ADMIN"))
+                && !plugin.getOwnerId().equals(actorId)) {
+            throw new DomainForbiddenException("error.forbidden");
+        }
     }
 
     private String normalizeNamespace(String namespace) {
