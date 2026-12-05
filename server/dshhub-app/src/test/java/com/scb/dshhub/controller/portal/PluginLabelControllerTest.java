@@ -38,7 +38,7 @@ import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.security.SensitiveLogSanitizer;
 import com.scb.dshhub.service.LabelDtoProjector;
 import com.scb.dshhub.service.LabelLocalizationService;
-import com.scb.dshhub.service.plugin.PluginIndexService;
+import com.scb.dshhub.service.plugin.PluginIndexSyncService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import java.time.Clock;
@@ -70,7 +70,7 @@ class PluginLabelControllerTest {
         var plugins = mock(PluginRepository.class);
         var links = mock(PluginLabelRepository.class);
         var definitions = mock(LabelDefinitionRepository.class);
-        var index = mock(PluginIndexService.class);
+        var index = mock(PluginIndexSyncService.class);
         var audit = mock(AuditLogService.class);
         var rbac = mock(RbacService.class);
         var requestId = mock(RequestIdAccessor.class);
@@ -133,7 +133,7 @@ class PluginLabelControllerTest {
             }
             // 标签不是插件版本的一部分：挂摘只标脏索引，不动 updated_at（与技能侧一致）。
             assertThat(plugin.getUpdatedAt()).isNull();
-            verify(index).markDirty();
+            verify(index).rebuildPlugin();
             verify(audit).record(eq(actor.id()), eq(attach ? "PLUGIN_LABEL_ATTACH" : "PLUGIN_LABEL_DETACH"),
                     eq("PLUGIN"), eq(2L), eq("trace-123"), any(), eq("S27"), contains("pick"));
             if (attach) {
@@ -263,7 +263,7 @@ class PluginLabelControllerTest {
                     new PluginLabelService(plugins, mock(LabelDefinitionRepository.class), links,
                             new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class)), 10),
                     new LabelDtoProjector(definitions, new LabelLocalizationService()),
-                    new PluginNamespaceContexts(), rbac, mock(PluginIndexService.class),
+                    new PluginNamespaceContexts(), rbac, mock(PluginIndexSyncService.class),
                     mock(AuditLogService.class), requestId);
             this.mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, responseFactory))
                     .setControllerAdvice(new GlobalExceptionHandler(responseFactory,

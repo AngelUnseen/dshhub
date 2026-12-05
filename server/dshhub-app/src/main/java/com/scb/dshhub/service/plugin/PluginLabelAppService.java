@@ -20,6 +20,7 @@ import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.LabelDtoProjector;
+import com.scb.dshhub.util.TransactionUtil;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,16 +29,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 插件标签的应用编排，方法形状与 {@code SkillLabelAppService} 逐一对应：
- * 解析资源 → 判定可见性（仅读路径）→ 交给领域服务读写 → 用 {@link LabelDtoProjector} 投影 → 写审计。
+ * 解析资源 → 判定可见性（仅读路径）→ 交给领域服务读写 → 用 {@link LabelDtoProjector} 投影
+ * → 派发异步副作用（{@link TransactionUtil#afterCommit}）→ 写审计。
  *
- * <p>与技能侧保留的差异只有三条，都已确认是既定口径：
+ * <p>与技能侧保留的差异只有两条，都已确认是既定口径：
  * <ol>
  *   <li>排序用 {@link LabelDtoProjector#CATALOG_ORDER}（{@code sort_order, id}），技能侧用
  *       {@link LabelDtoProjector#TYPE_SLUG_ORDER}；</li>
- *   <li>读路径的 403 message key 用 {@code error.forbidden}，技能侧用 {@code error.skill.access.denied}；</li>
- *   <li>变更副作用是 {@code markDirty()}（技能侧是重建该技能的搜索文档）。两者都是"让派生数据跟上"，
- *       但载体不同：插件走索引重建，技能走搜索文档。</li>
+ *   <li>读路径的 403 message key 用 {@code error.forbidden}，技能侧用 {@code error.skill.access.denied}。</li>
  * </ol>
+ *
+ * <p>副作用机制与技能侧完全一致：都是提交后派发异步任务，异步线程不能早于提交读到新数据。
+ * 只是被派发的东西不同——技能侧重建设单个技能的搜索文档，插件侧标记索引需要重建
+ * （{@link PluginIndexSyncService}）。
  *
  * <p><b>刻意不做</b>：挂摘标签不 {@code touch} 插件行。标签不是插件版本的一部分，
  * 技能侧的标签变更同样不动 {@code skill.updated_at}；插件的 {@code updated_at} 只表达
@@ -53,7 +57,7 @@ public class PluginLabelAppService {
     private final LabelDtoProjector labelDtoProjector;
     private final PluginNamespaceContexts namespaceContexts;
     private final RbacService rbacService;
-    private final PluginIndexService pluginIndexService;
+    private final PluginIndexSyncService pluginIndexSyncService;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
 
@@ -63,7 +67,7 @@ public class PluginLabelAppService {
                                  LabelDtoProjector labelDtoProjector,
                                  PluginNamespaceContexts namespaceContexts,
                                  RbacService rbacService,
-                                 PluginIndexService pluginIndexService,
+                                 PluginIndexSyncService pluginIndexSyncService,
                                  AuditLogService auditLogService,
                                  RequestIdAccessor requestIdAccessor) {
         this.namespaceRepository = namespaceRepository;
@@ -72,7 +76,7 @@ public class PluginLabelAppService {
         this.labelDtoProjector = labelDtoProjector;
         this.namespaceContexts = namespaceContexts;
         this.rbacService = rbacService;
-        this.pluginIndexService = pluginIndexService;
+        this.pluginIndexSyncService = pluginIndexSyncService;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
     }
@@ -117,7 +121,8 @@ public class PluginLabelAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId)
         );
-        afterChange(plugin, "PLUGIN_LABEL_ATTACH", userId, auditContext, labelSlug);
+        TransactionUtil.afterCommit(() -> pluginIndexSyncService.rebuildPlugin());
+        recordAudit("PLUGIN_LABEL_ATTACH", userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return toDtos(List.of(attached)).getFirst();
     }
 
@@ -136,7 +141,8 @@ public class PluginLabelAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId)
         );
-        afterChange(plugin, "PLUGIN_LABEL_DETACH", userId, auditContext, labelSlug);
+        TransactionUtil.afterCommit(() -> pluginIndexSyncService.rebuildPlugin());
+        recordAudit("PLUGIN_LABEL_DETACH", userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return new MessageResponse("Label detached");
     }
 
@@ -211,20 +217,6 @@ public class PluginLabelAppService {
 
     private Set<String> platformRoles(String userId) {
         return userId == null ? Set.of() : rbacService.getUserRoleCodes(userId);
-    }
-
-    /**
-     * 变更后的固定副作用：标记索引重建 + 写审计。
-     *
-     * <p>{@code markDirty} 必须在事务内：它要抢索引状态行锁并落库，放到 afterCommit 等于脱离事务。
-     *
-     * <p>不刷新 {@code plugin.updated_at}：标签不改变插件本身的版本语义，技能侧同样不刷新
-     * {@code skill.updated_at}；挂摘痕迹只留在审计表。
-     */
-    private void afterChange(Plugin plugin, String action, String userId,
-                             AuditRequestContext auditContext, String labelSlug) {
-        pluginIndexService.markDirty();
-        recordAudit(action, userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
     }
 
     private void recordAudit(String action,

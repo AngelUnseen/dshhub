@@ -15,10 +15,10 @@ import com.scb.dshhub.dto.LabelTranslationResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import java.util.List;
 import java.util.Set;
+
+import com.scb.dshhub.util.TransactionUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class LabelAdminAppService {
@@ -86,7 +86,7 @@ public class LabelAdminAppService {
                 platformRoles(userId)
         );
         if (!affectedSkillIds.isEmpty()) {
-            afterCommit(() -> labelSearchSyncService.rebuildSkills(affectedSkillIds));
+            TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkills(affectedSkillIds));
         }
         recordAudit("LABEL_UPDATE", userId, updated.getId(), auditContext, AuditDetail.of("slug", updated.getSlug()));
         return toResponse(updated);
@@ -101,7 +101,7 @@ public class LabelAdminAppService {
                 .toList();
         labelDefinitionService.delete(slug, platformRoles(userId));
         if (!affectedSkillIds.isEmpty()) {
-            afterCommit(() -> labelSearchSyncService.rebuildSkills(affectedSkillIds));
+            TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkills(affectedSkillIds));
         }
         recordAudit("LABEL_DELETE", userId, existing.getId(), auditContext, AuditDetail.of("slug", slug));
     }
@@ -162,18 +162,5 @@ public class LabelAdminAppService {
                 auditContext != null ? auditContext.userAgent() : null,
                 detailJson
         );
-    }
-
-    private void afterCommit(Runnable runnable) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            runnable.run();
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                runnable.run();
-            }
-        });
     }
 }

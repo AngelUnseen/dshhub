@@ -145,7 +145,13 @@ public class PluginIndexService {
         return publisher.readPointer().map(pointer -> PluginMarketContract.deriveEtag(pointer.gen()));
     }
 
-    /** 标记索引需要重建。幂等：多次动作只产出 1 份索引（gen 自增合并抖动）。 */
+    /**
+     * 标记索引需要重建。幂等：多次动作只产出 1 份索引（gen 自增合并抖动）。
+     *
+     * <p>本方法必须留在调用方的事务里（要抢 {@code plugin_index_state} 的行锁并随本次提交落库）。
+     * 需要"提交后再标脏"的场景——例如标签挂摘，业务提交成功才算数——由
+     * {@link PluginIndexSyncService} 在 {@code afterCommit} 里异步调用本方法。
+     */
     @Transactional
     public void markDirty() {
         stateRepository.lockById(STATE_ID).ifPresent(state -> {

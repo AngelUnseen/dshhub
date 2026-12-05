@@ -20,10 +20,10 @@ import com.scb.dshhub.observability.RequestIdAccessor;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import com.scb.dshhub.util.TransactionUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class SkillLabelAppService {
@@ -89,7 +89,7 @@ public class SkillLabelAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId)
         );
-        afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
+        TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
         recordAudit("SKILL_LABEL_ATTACH", userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return toDtos(List.of(attached)).getFirst();
     }
@@ -109,7 +109,7 @@ public class SkillLabelAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId)
         );
-        afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
+        TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
         recordAudit("SKILL_LABEL_DETACH", userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return new MessageResponse("Label detached");
     }
@@ -168,18 +168,5 @@ public class SkillLabelAppService {
                 auditContext != null ? auditContext.userAgent() : null,
                 detailJson
         );
-    }
-
-    private void afterCommit(Runnable runnable) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            runnable.run();
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                runnable.run();
-            }
-        });
     }
 }
