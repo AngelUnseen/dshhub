@@ -8,13 +8,26 @@ const prompt = 'Install demo@2.0.0 using the document for 2.0.0'
 const copy = vi.fn().mockResolvedValue(undefined)
 const refetch = vi.fn()
 const toastError = vi.hoisted(() => vi.fn())
+const retryPublish = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 let dataUpdatedAt: number
 let manager = false
 let hidden = false
 let active = true
+let draft = false
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
+}))
+vi.mock('@tanstack/react-query', async () => ({
+  // 只用到重试发布这一处 mutation：直接执行 mutationFn，成功/失败的回调交给调用方断言。
+  useMutation: (options: { mutationFn: (version: string) => Promise<unknown> }) => ({
+    isPending: false,
+    mutate: (version: string) => void options.mutationFn(version).catch(() => undefined),
+  }),
+}))
+vi.mock('@/features/plugin/plugin-publish', () => ({
+  retryPluginPublish: retryPublish,
+  describePublishRetryError: () => ({ i18nKey: 'plugin.error.unknown' }),
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -36,14 +49,18 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
     refetch,
     data: {
       packageName: 'demo',
-      latestVersion: '2.0.0',
-      installPrompt: prompt,
+      latestVersion: draft ? null : '2.0.0',
+      installPrompt: draft ? null : prompt,
       promptCopyCount: 4,
-      versions: [{ version: '2.0.0', latest: true }, { version: '1.0.0', yanked: true }],
+      versions: draft ? [] : [{ version: '2.0.0', latest: true }, { version: '1.0.0', yanked: true }],
       canManageLifecycle: manager,
       status: active ? 'ACTIVE' : 'ARCHIVED',
       hidden,
-      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
+      publishedVersion: draft ? null : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
+      resolutionMode: draft ? 'OWNER_PREVIEW' : 'PUBLISHED',
+      ownerPreviewVersion: draft
+        ? { version: '0.1.0', status: 'APPROVED', sourceType: 'npm', publishAttempt: 1, publishError: null }
+        : null,
     },
   }),
 }))
@@ -52,10 +69,32 @@ afterEach(() => {
   manager = false
   hidden = false
   active = true
+  draft = false
   refetch.mockReset()
   cleanup()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
+})
+
+it('renders the owner preview for an unpublished plugin without any install information', () => {
+  manager = true
+  draft = true
+  render(<PluginDetailPage />)
+
+  const banner = screen.getByTestId('plugin-draft-banner')
+  expect(banner.textContent).toContain('plugin.draft.title')
+  // 固定上架口径文案与审核页同一句（PRD §6.5）。
+  expect(banner.textContent).toContain('plugin.review.notListed')
+  expect(banner.textContent).toContain('0.1.0')
+  expect(banner.textContent).toContain('plugin.draft.stage.APPROVED')
+  expect(banner.textContent).toContain('plugin.draft.visibilityLocked')
+  // 未上架没有可安装制品：不渲染安装块，也不给可见性编辑入口。
+  expect(screen.queryByText('plugin.pages.currentVersion 2.0.0')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
+  expect(screen.getByText('Managed scan evidence')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.review.publishRetry' }))
+  expect(retryPublish).toHaveBeenCalledWith('team', 'demo', '0.1.0')
 })
 
 it('shows visibility editing only for eligible managed details', () => {

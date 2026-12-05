@@ -651,3 +651,26 @@ paths:
 
 **可见范围（`PRD §6.3` v2.16）的三处未定项——都不阻塞开发启动，但实现时按本节口径走**：① 三档默认值是否固定为 `PUBLIC`：当前**必选、无默认、服务端不兜底**（§14.2 Q10）；② 放宽方向：**已裁**（§14.2 Q11 关闭）——v1 不受理变宽，走 409 `visibilityWidenPending`，要更宽只能随新版本提交；③ 改可见范围的入口是否需要独立交互稿：当前只有上面那个窄端点，交互沿用「我的插件」/ 空间插件 tab 的行内操作（§14.2 Q12）。
 
+
+#### 7.2.3 草稿详情（`OWNER_PREVIEW`）：未上架插件只有作者能打开（本次新增）
+
+`GET /api/{v1,web}/plugins/{ns}/{slug}` 的解析顺序是**先"已上架 + 可见性"，再"作者预览"**：
+
+1. 有 `PUBLISHED` 版本 → 按 §7.2.1 的公开口径返回，`resolutionMode=PUBLISHED`、`ownerPreviewVersion=null`。**与非作者看到的字节一致**，公开口径不因调用方是作者而变形；
+2. 没有任何 `PUBLISHED` 版本 → 若调用方是 `plugin.owner_id` 本人，返回同一 DTO 的草稿口径：`resolutionMode=OWNER_PREVIEW`、`ownerPreviewVersion={version, status, sourceType, publishAttempt, publishError}`（`publishError` 是「我的插件」那一套脱敏稳定码，前端按码取文案）；
+3. 其余（非作者、空间管理员、匿名）→ **404**，不泄漏存在性。这条边界与技能侧 `VisibilityChecker` 的"草稿只对作者"逐字同义。
+
+草稿口径下这几组字段**必须为空**，不是"可以省略"：
+
+| 字段 | 为什么必须为空 |
+|---|---|
+| `latestVersion` / `installPrompt` / `manualInstallCommand` | 未上架没有可安装制品。页面上只要有一个看起来能装的版本号，用户就会去复制它，而实际没有分发对象（与 §7.2.1「安装提示词全站只有一句」同源） |
+| `statusKey` / `noticeKey` | 「已上架 / 仅命名空间 / 私有」这张判定表对未上架插件没有意义；状态由页面按 `resolutionMode` 自己渲染草稿横幅，后端不下发一套"假可见性" |
+| `publishedVersion` | 同上；草稿的版本只走 `ownerPreviewVersion` |
+| `versions[]` | 只保留已上架历史（`PUBLISHED` / `YANKED`）。草稿版本不进这一列——它是治理进度，不是公开版本历史 |
+
+页面内容按"与公开详情同一套版式"实现：横幅（阶段 + 固定口径文案「该版本尚未上架，通过后才会进入插件市场与索引」+ 失败原因 + 重试发布）、标签面板（可挂摘）、扫描报告（指向草稿版本）、Git 溯源（若来源为 git）。**不给可见性编辑入口**：`PATCH /plugins/{ns}/{slug}/visibility` 的 `assertActive` 要求已上架（§8.4），未上架阶段只能在提交时确定。
+
+**同一条边界必须同步给标签读接口**：`GET /plugins/{ns}/{slug}/labels` 在未上架时同样放行作者本人（否则草稿页有标签面板却读不到数据），其余仍是 400 `error.plugin.notFound`。两处解析必须是同一个判定，不能一处放行、一处拒绝。
+
+**入口**：「我的插件」列表里未上架的行不再是纯文本——所有行都进 `/plugins/{ns}/{slug}`，由后端按身份决定是公开口径还是草稿口径；非作者打开仍是 404，因此"能点"不等于"能看"。

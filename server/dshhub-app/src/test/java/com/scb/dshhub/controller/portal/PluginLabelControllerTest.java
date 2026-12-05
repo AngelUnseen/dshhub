@@ -178,6 +178,35 @@ class PluginLabelControllerTest {
     }
 
     @Test
+    void listLabelsIsReadableByTheAuthorOfAnUnpublishedPlugin() throws Exception {
+        // 草稿详情页（OWNER_PREVIEW）上的标签面板要能在同一套解析下读到数据。
+        var fixture = new ListFixture(PluginVisibility.PUBLIC, false);
+        when(fixture.rbac.getUserRoleCodes("author")).thenReturn(Set.of());
+        fixture.labelsOf(2L, definition(3L, "pick", LabelType.RECOMMENDED, 1));
+
+        fixture.mvc.perform(get("/api/web/plugins/team/demo/labels").requestAttr("userId", "author"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].slug").value("pick"));
+    }
+
+    @Test
+    void listLabelsStillHidesUnpublishedPluginsFromNonAuthors() throws Exception {
+        var fixture = new ListFixture(PluginVisibility.PUBLIC, false);
+        when(fixture.rbac.getUserRoleCodes("stranger")).thenReturn(Set.of());
+
+        // 非作者（含空间管理员）按"不存在"处理：与详情页 OWNER_PREVIEW 同一条边界，不泄漏存在性。
+        fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels").requestAttr("userId", "stranger"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.msg").value("error.plugin.notFound"));
+        fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels")
+                        .requestAttr("userId", "admin")
+                        .requestAttr("userNsRoles", Map.of(1L, NamespaceRole.ADMIN)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.msg").value("error.plugin.notFound"));
+        verifyNoInteractions(fixture.definitions);
+    }
+
+    @Test
     void listLabelsMapsInvisiblePluginsTo403() throws Exception {
         var fixture = new ListFixture(PluginVisibility.PRIVATE);
 
@@ -247,12 +276,18 @@ class PluginLabelControllerTest {
         private final MockMvc mvc;
 
         private ListFixture(PluginVisibility visibility) {
+            this(visibility, true);
+        }
+
+        private ListFixture(PluginVisibility visibility, boolean listed) {
             var namespace = new Namespace("team", "Team", "author");
             ReflectionTestUtils.setField(namespace, "id", 1L);
             when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
             plugin = new Plugin(1L, "demo", "dsh-demo", "author", visibility);
             ReflectionTestUtils.setField(plugin, "id", 2L);
-            plugin.pointToLatestVersion(42L);
+            if (listed) {
+                plugin.pointToLatestVersion(42L);
+            }
             when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
 
             var requestId = mock(RequestIdAccessor.class);

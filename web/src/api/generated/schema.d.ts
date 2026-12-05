@@ -10386,6 +10386,14 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
+        OwnerPreviewVersion: {
+            version?: string;
+            status?: string;
+            sourceType?: string;
+            /** Format: int32 */
+            publishAttempt?: number;
+            publishError?: string;
+        };
         PluginDetailResponse: {
             namespace?: string;
             slug?: string;
@@ -10417,6 +10425,9 @@ export interface components {
             hidden?: boolean;
             publishedVersion?: components["schemas"]["PublishedVersion"];
             hasPendingWork?: boolean;
+            /** @enum {string} */
+            resolutionMode?: "PUBLISHED" | "OWNER_PREVIEW";
+            ownerPreviewVersion?: components["schemas"]["OwnerPreviewVersion"];
         };
         PublishedVersion: {
             /** Format: int64 */

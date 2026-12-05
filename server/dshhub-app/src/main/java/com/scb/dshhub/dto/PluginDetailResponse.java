@@ -38,6 +38,8 @@ import java.util.List;
  * @param gitBranch Git 来源最新上架版本锁定的默认分支名；非 Git 来源为 {@code null}
  * @param versions 只读版本历史
  * @param manualInstallCommand 当前受限版本的手工安装命令
+ * @param resolutionMode 本次响应的解析口径：{@code PUBLISHED}（已上架）或 {@code OWNER_PREVIEW}（作者看自己的未上架插件）
+ * @param ownerPreviewVersion 未上架的最新版本；{@code PUBLISHED} 口径下恒为 {@code null}
  */
 public record PluginDetailResponse(String namespace,
                                    String slug,
@@ -66,5 +68,35 @@ public record PluginDetailResponse(String namespace,
                                    com.scb.dshhub.domain.plugin.PluginStatus status,
                                    boolean hidden,
                                    PluginSummaryResponse.PublishedVersion publishedVersion,
-                                   boolean hasPendingWork) {
+                                   boolean hasPendingWork,
+                                   ResolutionMode resolutionMode,
+                                   OwnerPreviewVersion ownerPreviewVersion) {
+
+    /** 详情的两种解析口径；与技能侧 {@code ResolutionMode} 同名同义。 */
+    public enum ResolutionMode {
+        /** 有已上架版本，走公开口径。 */
+        PUBLISHED,
+        /** 尚未上架，只有作者本人能看到这份预览。 */
+        OWNER_PREVIEW
+    }
+
+    /**
+     * 作者预览的版本快照。
+     *
+     * <p>只在 {@link ResolutionMode#OWNER_PREVIEW} 下非空。{@code publishError} 是脱敏后的稳定错误码
+     * （与「我的插件」同一组字段、同一口径），前端按码取文案，<b>不</b>解析文本。
+     *
+     * @param version 版本号
+     * @param status 版本状态（{@code SCAN_PASSED} / {@code PENDING_REVIEW} / {@code APPROVED} /
+     *               {@code PUBLISHING} / {@code REJECTED}）
+     * @param sourceType 来源（{@code npm} / {@code git} / {@code zip} / {@code folder}）
+     * @param publishAttempt 已失败的发布次数
+     * @param publishError 最近一次发布的脱敏失败原因；没有失败时为 {@code null}
+     */
+    public record OwnerPreviewVersion(String version,
+                                      String status,
+                                      String sourceType,
+                                      int publishAttempt,
+                                      String publishError) {
+    }
 }

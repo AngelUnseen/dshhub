@@ -114,7 +114,7 @@ stateDiagram-v2
 | 撤版 YANKED | 空间 ADMIN / 作者 / 管理员；`status='PUBLISHED'`；幂等 | 从索引移除（下一轮）；tarball 保留；若撤掉的是最后一个 `PUBLISHED` 版本 → `latest_version_id` 清空（派生展示态自动回落到「待上架」，**不允许"已上架但无可安装版本"**；容器 `status` 不变）、否则回填剩余最高 PUBLISHED 版本、`markDirty`；作者在「我的插件」看到「已无可安装版本」，恢复上架必须先有至少一个可上架版本 | `PLUGIN_VERSION_YANKED` |
 | 恢复版本 PUBLISHED | 同上；`status='YANKED'`；最近成功报告裁决非 red；私服仍可取到制品（否则 409 `publishArtifactMissing`）；幂等 | 直接 `PUBLISHED`（**不走代发**：制品没被删，重复 publish 同版本会被私服拒），父插件若为 `hidden` 需再走"恢复上架"；`markDirty` | `PLUGIN_VERSION_UNYANKED` |
 
-**"已通过/待上架"三态（`SCAN_PASSED` 未审、`APPROVED` 待上架、`PUBLISHING` 上架中）的可见性**（产品裁决 + 新链路补充）：三者都**没有可安装制品**，对非成员一律按"未上架"处理——详情页 404、安装文档 404、不进索引；空间成员与作者在「我的插件」/空间插件 tab 可见，能看到当前阶段、失败原因（`publish_error`）、`publish_attempt` 与「重试发布」入口。理由：非成员看到它没有任何可行动作，只会误以为市场里有个坏插件；而作者必须看得见"卡在哪一步"。**这三个态只对 `zip`/`folder` 存在**：npm/git 版本从扫描通过（或审核通过）那一刻起就是 `PUBLISHED`，不存在"已通过但没上架"的窗口，作者也不会看到"等待发布"。
+**"已通过/待上架"三态（`SCAN_PASSED` 未审、`APPROVED` 待上架、`PUBLISHING` 上架中）的可见性**（产品裁决 + 新链路补充）：三者都**没有可安装制品**，对非成员一律按"未上架"处理——详情页 404、安装文档 404、不进索引；空间成员与作者在「我的插件」/空间插件 tab 可见，能看到当前阶段、失败原因（`publish_error`）、`publish_attempt` 与「重试发布」入口。**作者本人还能打开详情页**：同一个 `GET /plugins/{ns}/{slug}` 按 `resolutionMode=OWNER_PREVIEW` 返回草稿口径，阶段、失败原因与重试入口都在那一页上（`10-api-portal-openapi.md §7.2.3`）；空间成员只是列表可见、点进详情仍是 404。理由：非成员看到它没有任何可行动作，只会误以为市场里有个坏插件；而作者必须看得见"卡在哪一步"。**这三个态只对 `zip`/`folder` 存在**：npm/git 版本从扫描通过（或审核通过）那一刻起就是 `PUBLISHED`，不存在"已通过但没上架"的窗口，作者也不会看到"等待发布"。
 
 ### 5.3 `plugin_submission`
 

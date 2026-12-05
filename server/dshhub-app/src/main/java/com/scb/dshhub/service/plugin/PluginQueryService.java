@@ -179,7 +179,10 @@ public class PluginQueryService {
         Lookup<ReadablePlugin> readable = readablePlugin(namespaceSlug, pluginSlug, actor);
         if (!readable.isFound()) {
             // 403：范围外用户"看不见"，不泄漏存在性（S24）。
-            return new Lookup<>(null, readable.denial());
+            // 404：可能是"根本没有"，也可能是"作者自己的未上架插件"——后者按 OWNER_PREVIEW 返回。
+            return readable.denial() == Denial.FORBIDDEN
+                    ? new Lookup<>(null, Denial.FORBIDDEN)
+                    : ownerPreview(namespaceSlug, pluginSlug, actor);
         }
         Namespace namespace = readable.value().namespace();
         Plugin plugin = readable.value().plugin();
@@ -240,8 +243,100 @@ public class PluginQueryService {
                 plugin.getStatus(), plugin.isHidden(),
                 latestVersion == null ? null : new com.scb.dshhub.dto.PluginSummaryResponse.PublishedVersion(
                     latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus(), latestVersion.getPublishTimestamp()),
-                visibilityQueries.hasPendingContent(plugin));
+                visibilityQueries.hasPendingContent(plugin),
+                PluginDetailResponse.ResolutionMode.PUBLISHED,
+                null);
         return Lookup.found(response);
+    }
+
+    /**
+     * 未上架插件的作者预览（与技能侧 {@code ResolutionMode.OWNER_PREVIEW} 同口径）：
+     * 「已上架 + 可见性」判定失败之后，才按作者身份取同一行插件，给出一份草稿详情。
+     *
+     * <p>三条硬边界：
+     * <ol>
+     *   <li><b>只有作者本人</b>——空间管理员与非成员一律 404，不泄漏存在性（技能侧草稿同样只对作者开放）；</li>
+     *   <li><b>不返回安装信息</b>：{@code latestVersion} / {@code installPrompt} / {@code manualInstallCommand}
+     *       全为 {@code null}——未上架没有可安装制品，凑一个"假版本"就等于承诺了装不上的东西（设计 §5.2）；</li>
+     *   <li><b>不带可见性状态文案</b>：{@code statusKey} / {@code noticeKey} 为 {@code null}，
+     *       页面按 {@link PluginDetailResponse.ResolutionMode} 自己渲染草稿横幅——"已上架 / 仅命名空间 / 私有"
+     *       这套判定表在未上架插件上没有意义。</li>
+     * </ol>
+     */
+    private Lookup<PluginDetailResponse> ownerPreview(String namespaceSlug, String pluginSlug,
+                                                      PluginVisibilityActor actor) {
+        Optional<Namespace> namespace = namespaces.findBySlug(namespaceSlug);
+        if (namespace.isEmpty()) {
+            return Lookup.notFound();
+        }
+        Optional<Plugin> candidate = plugins.findByNamespaceIdAndSlug(namespace.get().getId(), pluginSlug).stream()
+                .findFirst();
+        if (candidate.isEmpty() || actor == null || !actor.isAuthorOf(candidate.get())) {
+            return Lookup.notFound();
+        }
+        Plugin plugin = candidate.get();
+        Optional<PluginVersion> preview = previewVersion(plugin.getId());
+        if (preview.isEmpty()) {
+            // 扫描通过之前没有版本行；那种状态连插件草稿都还没落成，没有可预览的内容。
+            return Lookup.notFound();
+        }
+        PluginVersion version = preview.get();
+        PluginNamespaceContext context = namespaceContexts.contextOf(namespace.get());
+        boolean manage = PluginLabelService.canManage(plugin, actor);
+        boolean gitSource = version.getSourceType() == PluginSourceType.GIT;
+        PluginDetailResponse response = new PluginDetailResponse(
+                namespaceSlug,
+                plugin.getSlug(),
+                plugin.getPackageName(),
+                blankToNull(plugin.getDisplayName()),
+                blankToNull(plugin.getSummary()),
+                iconUrl(plugin.getIconKey()),
+                firstNonBlank(ownerDisplayNames.resolveOne(plugin.getOwnerId()),
+                        namespace.get().getDisplayName()),
+                urls.detailUrl(namespaceSlug, plugin.getSlug()),
+                plugin.getVisibility().name(),
+                context.isPublic(),
+                null,
+                null,
+                plugin.getPromptCopyCount(),
+                null,
+                null,
+                null,
+                gitSource ? blankToNull(version.getGitUrl()) : null,
+                gitSource ? blankToNull(version.getGitCommit()) : null,
+                gitSource ? blankToNull(version.getGitBranch()) : null,
+                List.of(),
+                labelQuery.findByPluginId(plugin.getId()),
+                manage,
+                null,
+                manage,
+                plugin.getStatus(), plugin.isHidden(),
+                null,
+                visibilityQueries.hasPendingContent(plugin),
+                PluginDetailResponse.ResolutionMode.OWNER_PREVIEW,
+                new PluginDetailResponse.OwnerPreviewVersion(
+                        version.getVersion(),
+                        version.getStatus().name(),
+                        version.getSourceType().dbValue(),
+                        version.getPublishAttempt(),
+                        blankToNull(version.getPublishError())));
+        return Lookup.found(response);
+    }
+
+    /**
+     * 作者预览的版本：最新的未上架版本。
+     *
+     * <p>{@code REJECTED} 也算——被拒的那一份必须让作者看得见，否则他只知道"没上架"、不知道"被拒了什么"。
+     * {@code YANKED} 不算：那是曾经上架、后被撤下的版本，不属于"待上架"。
+     */
+    private Optional<PluginVersion> previewVersion(Long pluginId) {
+        return versions.findByPluginId(pluginId).stream()
+                .filter(version -> version.getStatus() != PluginVersionStatus.PUBLISHED
+                        && version.getStatus() != PluginVersionStatus.YANKED)
+                .max(Comparator
+                        .comparing(PluginVersion::getCreatedAt,
+                                Comparator.nullsFirst(Comparator.naturalOrder()))
+                        .thenComparing(PluginVersion::getId, Comparator.nullsFirst(Comparator.naturalOrder())));
     }
 
     /**

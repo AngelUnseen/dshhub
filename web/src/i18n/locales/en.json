@@ -3976,6 +3976,19 @@
         "resolvedHint": "Resolved by the server, not the values entered at submission time"
       }
     },
+    "draft": {
+      "title": "Not published yet",
+      "publishFailed": "Last publish attempt failed",
+      "retrying": "Retrying…",
+      "visibilityLocked": "Visibility cannot be changed before publishing; you can adjust it after the plugin is published",
+      "stage": {
+        "SCAN_PASSED": "Scan passed, awaiting publish",
+        "PENDING_REVIEW": "Awaiting review",
+        "APPROVED": "Approved, awaiting publish",
+        "PUBLISHING": "Publishing",
+        "REJECTED": "Rejected"
+      }
+    },
     "review": {
       "reportTruncated": "The scan report was truncated",
       "notListed": "This version is not listed yet. It can enter the plugin marketplace and index only after approval.",

@@ -5,12 +5,8 @@ import type { LabelItem } from '@/api/types'
 import { getPluginLabelsQueryKey } from '@/shared/hooks/query-keys'
 
 type PluginSearchResponse = components['schemas']['PluginSearchResponse']
-// 生成 schema 尚未同步 Git 溯源字段（T13/T14 先例：前端手写扩展，不直接编辑生成文件）。
-type PluginDetail = components['schemas']['PluginDetailResponse'] & {
-  gitUrl?: string | null
-  gitCommit?: string | null
-  gitBranch?: string | null
-}
+// 草稿口径（resolutionMode / ownerPreviewVersion）与 Git 溯源字段已全部落进生成契约，不再手写扩展。
+type PluginDetail = components['schemas']['PluginDetailResponse']
 
 export const pluginLabelQueryKeys = {
   list: ['plugins', 'list'] as const,

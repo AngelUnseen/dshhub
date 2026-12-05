@@ -34,6 +34,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -455,6 +456,94 @@ class PluginQueryServiceTest {
         } else {
             assertThat(install.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
         }
+    }
+
+    @Test
+    @DisplayName("未上架插件：作者本人拿到 OWNER_PREVIEW 详情，且不带任何安装信息")
+    void ownerSeesOwnUnpublishedPluginThroughOwnerPreview() {
+        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
+        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
+        Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(draft));
+        when(versions.findByPluginId(10L)).thenReturn(List.of(
+                pendingVersion(30L, 10L, "0.1.0", PluginVersionStatus.PENDING_REVIEW)));
+
+        PluginQueryService.Lookup<PluginDetailResponse> lookup =
+                service.detail("team-a", "hello", PluginVisibilityActor.of("author-1", Map.of(), false));
+
+        assertThat(lookup.isFound()).isTrue();
+        PluginDetailResponse detail = lookup.value();
+        assertThat(detail.resolutionMode()).isEqualTo(PluginDetailResponse.ResolutionMode.OWNER_PREVIEW);
+        assertThat(detail.ownerPreviewVersion().version()).isEqualTo("0.1.0");
+        assertThat(detail.ownerPreviewVersion().status()).isEqualTo("PENDING_REVIEW");
+        // 未上架没有可安装制品：这三个字段必须为空，前端才不会拼出装不上的命令。
+        assertThat(detail.latestVersion()).isNull();
+        assertThat(detail.installPrompt()).isNull();
+        assertThat(detail.manualInstallCommand()).isNull();
+        // 草稿态不套用"已上架 / 仅命名空间 / 私有"这套判定表，状态文案由页面自己渲染。
+        assertThat(detail.statusKey()).isNull();
+        assertThat(detail.noticeKey()).isNull();
+        assertThat(detail.canManageLabels()).isTrue();
+        assertThat(detail.canManageLifecycle()).isTrue();
+        assertThat(detail.versions()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("未上架插件：非作者一律 404，空间管理员也不例外（不泄漏存在性）")
+    void nonOwnerNeverSeesAnUnpublishedPlugin() {
+        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
+        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
+        Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(draft));
+
+        PluginQueryService.Lookup<PluginDetailResponse> stranger =
+                service.detail("team-a", "hello", PluginVisibilityActor.of("stranger", Map.of(), false));
+        PluginQueryService.Lookup<PluginDetailResponse> admin = service.detail("team-a", "hello",
+                PluginVisibilityActor.of("admin-1", Map.of(1L, com.scb.dshhub.domain.namespace.NamespaceRole.ADMIN), false));
+        PluginQueryService.Lookup<PluginDetailResponse> anonymous =
+                service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
+
+        assertThat(stranger.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThat(admin.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThat(anonymous.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        // 非作者连版本表都不该查：一次查询都没有，才谈得上"不泄漏"。
+        verify(versions, never()).findByPluginId(10L);
+    }
+
+    @Test
+    @DisplayName("已上架插件：口径仍是 PUBLISHED，不带作者预览版本")
+    void publishedDetailStaysOnThePublishedResolution() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+
+        PluginDetailResponse detail = service.detail("team-a", "hello",
+                PluginVisibilityActor.of("author-1", Map.of(), false)).value();
+
+        assertThat(detail.resolutionMode()).isEqualTo(PluginDetailResponse.ResolutionMode.PUBLISHED);
+        assertThat(detail.ownerPreviewVersion()).isNull();
+    }
+
+    @Test
+    @DisplayName("未上架插件：没有任何版本行时仍是 404（扫描通过前不存在可预览内容）")
+    void ownerPreviewRequiresAVersionRow() {
+        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
+        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
+        Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(draft));
+        when(versions.findByPluginId(10L)).thenReturn(List.of());
+
+        PluginQueryService.Lookup<PluginDetailResponse> lookup =
+                service.detail("team-a", "hello", PluginVisibilityActor.of("author-1", Map.of(), false));
+
+        assertThat(lookup.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+    }
+
+    private static PluginVersion pendingVersion(Long id, Long pluginId, String version,
+                                                PluginVersionStatus status) {
+        PluginVersion row = new PluginVersion(pluginId, version, PluginSourceType.NPM,
+                PluginSubmitSource.ZIP, "author-1");
+        ReflectionTestUtils.setField(row, "id", id);
+        ReflectionTestUtils.setField(row, "status", status);
+        return row;
     }
 
     private void givenVisiblePlugin(PluginVisibility visibility, NamespaceStatus namespaceStatus) {

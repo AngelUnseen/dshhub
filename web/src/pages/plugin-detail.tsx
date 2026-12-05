@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
@@ -9,7 +10,12 @@ import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { PluginLabelPanel } from '@/features/plugin/plugin-label-panel'
 import { toPluginLabels, usePluginLabelDetail } from '@/features/plugin/plugin-label-queries'
 import { PluginCopyButton } from '@/features/plugin/plugin-page-display'
+import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
+import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
 import { Button } from '@/shared/ui/button'
+
+/** 停在「待上架」的两种版本状态才有重试入口（服务端只接受这两个，其余恒 409）。 */
+const RETRYABLE_VERSION_STATUSES = ['APPROVED', 'SCAN_PASSED']
 
 export function PluginDetailPage() {
   const { namespace, slug } = useParams({ from: '/plugins/$namespace/$slug' })
@@ -18,8 +24,19 @@ export function PluginDetailPage() {
   const detail = usePluginLabelDetail(namespace, slug, i18n.resolvedLanguage ?? i18n.language, user?.userId)
   const locale = i18n.resolvedLanguage ?? i18n.language
   const [copies, setCopies] = useState<Record<string, number>>({})
+  const [retryErrorKey, setRetryErrorKey] = useState<string | null>(null)
   const coordinate = `${namespace}/${slug}`
   const labels = toPluginLabels(detail.data?.labels)
+  // 未上架插件的作者预览：与已上架分支共用同一套版式，只是没有安装信息、改由草稿横幅交代状态。
+  const draft = detail.data?.resolutionMode === 'OWNER_PREVIEW' ? detail.data.ownerPreviewVersion : null
+  const draftVersion = draft?.version
+  // 扫描报告在草稿态指向待上架的那一份，上架后才是最新已上架版本。
+  const scanVersion = draftVersion ?? detail.data?.latestVersion
+
+  const retry = useMutation({
+    mutationFn: (version: string) => retryPluginPublish(namespace, slug, version),
+    onSuccess: () => void detail.refetch(),
+  })
 
   function resolveInstallPrompt(currentPrompt: string): string | Promise<string> {
     if (Date.now() - detail.dataUpdatedAt <= 60_000) return currentPrompt
@@ -52,6 +69,45 @@ export function PluginDetailPage() {
             <p className="whitespace-pre-wrap break-words">{detail.data.summary}</p>
             <PluginHeaderLabels labels={labels} />
           </header>
+          {draft && (
+            <section className="space-y-2 border-y border-border py-4" data-testid="plugin-draft-banner">
+              <h2 className="font-heading text-lg font-semibold">{t('plugin.draft.title')}</h2>
+              {/* 固定口径文案：与审核页同一句，四语言齐平（PRD §6.5）。 */}
+              <p className="text-sm text-muted-foreground">{t('plugin.review.notListed')}</p>
+              {draftVersion && (
+                <p className="text-sm">
+                  <span className="font-mono">{draftVersion}</span>
+                  {' · '}
+                  {t(`plugin.draft.stage.${draft.status}`)}
+                </p>
+              )}
+              {draft.publishError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t('plugin.draft.publishFailed')} · {t(resolvePluginError(draft.publishError).i18nKey)}
+                </p>
+              )}
+              {draftVersion && RETRYABLE_VERSION_STATUSES.includes(draft.status ?? '') && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={retry.isPending}
+                    onClick={() => {
+                      setRetryErrorKey(null)
+                      retry.mutate(draftVersion, {
+                        onError: error => setRetryErrorKey(describePublishRetryError(error).i18nKey),
+                      })
+                    }}
+                  >
+                    {retry.isPending ? t('plugin.draft.retrying') : t('plugin.review.publishRetry')}
+                  </Button>
+                  {retryErrorKey && <span role="alert" className="text-sm text-destructive">{t(retryErrorKey)}</span>}
+                </div>
+              )}
+              {/* 可见范围在未上架时不可改（服务端 assertActive 要求已上架），这里只交代一句口径。 */}
+              <p className="text-sm text-muted-foreground">{t('plugin.draft.visibilityLocked')}</p>
+            </section>
+          )}
           {detail.data.gitCommit && (
             <section className="space-y-1 border-b border-border pb-4 text-sm" data-testid="plugin-git-source">
               <h2 className="font-heading text-lg font-semibold">{t('plugin.detail.source.git')}</h2>
@@ -103,8 +159,8 @@ export function PluginDetailPage() {
             <PluginVisibilityDialog key={user.userId + '/' + coordinate} namespace={namespace} slug={slug}
               visibility={detail.data.visibility ?? 'PRIVATE'} disabled={detail.data.hasPendingWork} />
           )}
-          {user && detail.data.canManageLifecycle && detail.data.latestVersion && (
-            <PluginScanReport namespace={namespace} slug={slug} version={detail.data.latestVersion} />
+          {user && detail.data.canManageLifecycle && scanVersion && (
+            <PluginScanReport namespace={namespace} slug={slug} version={scanVersion} />
           )}
           {user && detail.data.canManageLabels && (
             <PluginLabelPanel key={`${user.userId}/${namespace}/${slug}`} namespace={namespace} slug={slug}

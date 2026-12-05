@@ -193,11 +193,10 @@ export function MyPluginsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 basis-48">
                 <div className="flex flex-wrap items-center gap-2">
-                  {lifecycle === 'PUBLISHED' ? (
-                    <Link className="break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
-                      {item.packageName ?? item.slug}
-                    </Link>
-                  ) : <span className="break-all font-medium">{item.packageName ?? item.slug}</span>}
+                  {/* 已上架 / 未上架都进详情页：未上架走同一个路由，由后端按作者身份返回 OWNER_PREVIEW（草稿态）。 */}
+                  <Link className="break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
+                    {item.packageName ?? item.slug}
+                  </Link>
                   <span className="badge-soft bg-muted text-foreground">
                     {t(lifecycle === 'PUBLISHED' && item.statusKey
                       ? item.statusKey : `plugin.visibility.namespaceList.status.${lifecycle}`)}

@@ -84,12 +84,9 @@ public class PluginLabelAppService {
     /**
      * 列出插件已挂载的分类标签（详情页标签面板的权威读取源）。
      *
-     * <p>错误表达与技能 / 套件标签读接口一致：<b>不存在</b>是 400（空间缺失与插件缺失用不同
-     * message key），<b>无权</b>是 403。读路径刻意只认"已上架"——详情页对未上架插件 404，
-     * 标签接口不能反过来给出可读数据（与技能侧"未发布只对作者可见、非作者 403"同效）。
-     *
-     * <p>返回<b>全部</b>已挂载标签，不按 {@code visible_in_filter} 过滤——那个开关是市场筛选器的
-     * 口径；顺序与详情同源（{@link LabelDtoProjector#CATALOG_ORDER}）。
+     * <p>能读的条件与详情页逐条一致：已上架插件按可见性放行（不通过 403），
+     * 未上架插件只有作者本人能读（其他人按"不存在"返回 400）——草稿详情页上的标签面板
+     * 要能在同一套解析下拿到数据，否则作者能看见页面、却读不到自己的标签。
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
@@ -167,7 +164,11 @@ public class PluginLabelAppService {
 
     /**
      * 读路径的可见性判定，与 {@code SkillLabelAppService#resolveSkillForRead} 同形——
-     * 先解析资源（不存在即 400），SUPER_ADMIN 直接放行，其余交给 {@link PluginVisibilityPolicy}。
+     * 先解析资源（不存在即 400），SUPER_ADMIN 直接放行，其余交给可见性判定。
+     *
+     * <p>未上架插件单列一条：<b>只有作者本人可读</b>，与详情页 {@code OWNER_PREVIEW} 同口径——
+     * 作者能在草稿详情页上看到标签面板，就得能从同一个页面读到标签；其他人仍按"不存在"处理，
+     * 不因"作者有权限"而暴露这一行的存在性。
      */
     private Plugin resolvePluginForRead(String namespaceSlug,
                                         String pluginSlug,
@@ -175,9 +176,15 @@ public class PluginLabelAppService {
                                         Map<Long, NamespaceRole> userNsRoles,
                                         Set<String> platformRoles) {
         Namespace namespace = requireNamespace(namespaceSlug);
-        Plugin plugin = publishedPlugin(namespace.getId(), pluginSlug);
+        Plugin plugin = resolvePlugin(namespaceSlug, pluginSlug);
         if (platformRoles.contains("SUPER_ADMIN")) {
             return plugin;
+        }
+        if (!plugin.isPublished()) {
+            if (userId != null && userId.equals(plugin.getOwnerId())) {
+                return plugin;
+            }
+            throw new DomainBadRequestException("error.plugin.notFound", pluginSlug);
         }
         VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
                 namespaceContexts.contextOf(namespace), actor(userId, userNsRoles, platformRoles));
@@ -193,12 +200,12 @@ public class PluginLabelAppService {
     }
 
     /**
-     * 已上架插件的唯一解析口径：同 slug 由 {@code uq_plugin_namespace_slug} 保证唯一，
-     * 未上架（无最新版本 / 隐藏 / 归档）与从不存在的区别由调用方的 message key 表达。
+     * 同 slug 的唯一解析口径：{@code uq_plugin_namespace_slug} 保证至多一行，读写路径共用。
+     *
+     * <p>不含任何"是否已上架"的判断——写路径要能挂摘未上架插件，读路径的过滤在调用方各自表达。
      */
-    private Plugin publishedPlugin(Long namespaceId, String pluginSlug) {
+    private Plugin pluginBySlug(Long namespaceId, String pluginSlug) {
         return pluginRepository.findByNamespaceIdAndSlug(namespaceId, pluginSlug).stream()
-                .filter(Plugin::isPublished)
                 .findFirst()
                 .orElseThrow(() -> new DomainBadRequestException("error.plugin.notFound", pluginSlug));
     }

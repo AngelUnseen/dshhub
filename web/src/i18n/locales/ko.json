@@ -3974,6 +3974,19 @@
         "resolvedHint": "제출 시 입력한 값이 아닌 서버에서 확인한 결과입니다"
       }
     },
+    "draft": {
+      "title": "아직 게시되지 않음",
+      "publishFailed": "최근 게시 시도 실패",
+      "retrying": "다시 시도 중…",
+      "visibilityLocked": "게시 전에는 공개 범위를 변경할 수 없으며, 게시 후 조정할 수 있습니다",
+      "stage": {
+        "SCAN_PASSED": "검사 통과, 게시 대기",
+        "PENDING_REVIEW": "검토 대기",
+        "APPROVED": "승인됨, 게시 대기",
+        "PUBLISHING": "게시 중",
+        "REJECTED": "반려됨"
+      }
+    },
     "review": {
       "reportTruncated": "검사 보고서가 잘렸습니다",
       "notListed": "이 버전은 아직 등록되지 않았습니다. 승인된 후에만 플러그인 마켓과 인덱스에 추가될 수 있습니다.",
