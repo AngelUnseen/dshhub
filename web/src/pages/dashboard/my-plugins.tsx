@@ -55,9 +55,6 @@ export function MyPluginsPage() {
   const visibleFilters = FILTERS.filter(value => value !== 'HIDDEN' || superAdmin)
   const effectiveFilter = filter === 'HIDDEN' && !superAdmin ? 'ALL' : filter
   const hasFilters = Boolean(q || namespace) || effectiveFilter !== 'ALL'
-  const platformAdmin = superAdmin || (user?.platformRoles?.includes('SKILL_ADMIN') ?? false)
-  const adminSpaces = new Set(namespaces.data?.filter(space =>
-    space.currentUserRole === 'OWNER' || space.currentUserRole === 'ADMIN').map(space => space.slug))
   const query: MyPluginQuery = {
     page,
     size: PAGE_SIZE,
@@ -209,7 +206,7 @@ export function MyPluginsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 {item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
                   name={item.packageName ?? item.slug} status={item.status} hidden={hidden}
-                  canManage={platformAdmin || adminSpaces.has(item.namespace)} canManageVersions />}
+                  canManage canManageVersions canGovern={superAdmin} />}
               </div>
             </div>
             {lifecycle === 'PUBLISHED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}

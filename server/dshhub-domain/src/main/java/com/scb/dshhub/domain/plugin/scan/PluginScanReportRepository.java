@@ -28,4 +28,7 @@ public interface PluginScanReportRepository {
     java.util.List<PluginScanReport> findLatestSucceededByVersionIdIn(java.util.List<Long> versionIds);
 
     PluginScanReport save(PluginScanReport report);
+
+    /** 删除版本行前解除报告对它的引用；报告本身保留（归属仍以提交为准）。 */
+    void detachVersion(Long pluginVersionId);
 }

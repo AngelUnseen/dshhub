@@ -49,7 +49,8 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
   const locale = i18n.resolvedLanguage ?? i18n.language
   const { user } = useAuth()
   const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
-  const canManage = namespaceAdmin || superAdmin || (user?.platformRoles?.includes('SKILL_ADMIN') ?? false)
+  // 与技能侧同口径：归档 / 撤版看空间管理员或所有者；隐藏 / 恢复看平台管理员。
+  const canManage = namespaceAdmin || superAdmin
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState('')
   const [label, setLabel] = useState('')
@@ -129,7 +130,8 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
                     </td>
                     <td className="p-2">
                       <PluginGovernanceControl namespace={namespace} slug={slug} name={title}
-                        status={rowStatus} hidden={row.hidden} canManage={canManage} canManageVersions={canManage} />
+                        status={rowStatus} hidden={row.hidden} canManage={canManage}
+                        canManageVersions={canManage} canGovern={superAdmin} />
                     </td>
                   </tr>
                 )

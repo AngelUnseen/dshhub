@@ -414,6 +414,12 @@ public class PluginVersion {
         this.status = PluginVersionStatus.REJECTED;
     }
 
+    /** 撤回审核：{@code PENDING_REVIEW -> SCAN_PASSED}，与技能侧撤回后回到待提交状态一致。 */
+    public void withdrawReview() {
+        requireStatus(PluginVersionStatus.PENDING_REVIEW);
+        this.status = PluginVersionStatus.SCAN_PASSED;
+    }
+
     public void yank(String actor) {
         requireNonBlank(actor, "actor");
         requireStatus(PluginVersionStatus.PUBLISHED);

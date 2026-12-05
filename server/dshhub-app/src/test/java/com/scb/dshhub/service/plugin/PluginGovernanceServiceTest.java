@@ -1,15 +1,15 @@
 package com.scb.dshhub.service.plugin;
 
-import static com.scb.dshhub.service.plugin.PluginGovernanceService.LifecycleAction.RESTORE;
-import static com.scb.dshhub.service.plugin.PluginGovernanceService.VersionAction.YANK;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.audit.AuditLogService;
@@ -27,6 +27,7 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -46,14 +47,33 @@ class PluginGovernanceServiceTest {
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
+    private final PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
     private final PluginIndexService index = mock(PluginIndexService.class);
     private final AuditLogService audit = mock(AuditLogService.class);
+    private final com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions =
+            mock(com.scb.dshhub.domain.plugin.PluginSubmitRepository.class);
+    private final com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks =
+            mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class);
+    private final com.scb.dshhub.storage.ObjectStorageService objectStorage =
+            mock(com.scb.dshhub.storage.ObjectStorageService.class);
+    private final org.springframework.context.ApplicationEventPublisher events =
+            mock(org.springframework.context.ApplicationEventPublisher.class);
     private final PluginGovernanceService service = new PluginGovernanceService(namespaces, plugins, versions,
-            mock(PluginScanReportRepository.class), mock(PluginScanWaiverRepository.class),
-            mock(NpmRegistryPort.class), index, audit, mock(RequestIdAccessor.class));
-    private final Actor author = new Actor(PluginVisibilityActor.of("author", Set.of(1L), false), false);
-    private final Actor admin = new Actor(PluginVisibilityActor.of("admin", Set.of(1L), Set.of(1L), false), false);
-    private final Actor root = new Actor(PluginVisibilityActor.of("root", Set.of(), true), true);
+            submissions, reports, mock(PluginScanWaiverRepository.class), reviewTasks,
+            mock(NpmRegistryPort.class), index, audit, mock(RequestIdAccessor.class), objectStorage,
+            new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
+            new com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer(),
+            new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2048, 200L * 1024L * 1024L,
+                    50L * 1024L * 1024L, 4L * 1024L * 1024L, 200, 64L * 1024L * 1024L),
+            events, new com.fasterxml.jackson.databind.ObjectMapper());
+    /** 所有者：作者本人，非空间管理员（技能侧 owner 可归档，插件侧同口径）。 */
+    private final Actor author = new Actor(PluginVisibilityActor.of("author", Set.of(1L), false));
+    /** 空间管理员：治理权限，但不是平台管理员（不能隐藏/恢复）。 */
+    private final Actor admin = new Actor(PluginVisibilityActor.of("admin", Set.of(1L), Set.of(1L), false));
+    /** 平台管理员。 */
+    private final Actor root = new Actor(PluginVisibilityActor.of("root", Set.of(), true));
+    /** 与插件无关的第三方。 */
+    private final Actor outsider = new Actor(PluginVisibilityActor.of("outsider", Set.of(9L), false));
     private final AuditRequestContext request = new AuditRequestContext("127.0.0.1", "test");
     private final Plugin plugin = new Plugin(1L, "demo", "dsh-plugin-demo", "author", PluginVisibility.PUBLIC);
 
@@ -74,47 +94,58 @@ class PluginGovernanceServiceTest {
         when(versions.findPublishedByPluginIdIn(List.of(2L))).thenAnswer(invocation ->
                 Stream.of(latest, previous).filter(PluginVersion::isIndexable).toList());
 
-        assertThat(service.changeVersion("team", "demo", "2.0.0", YANK, "QUALITY", author, request)
+        assertThat(service.yankVersion("team", "demo", "2.0.0", "quality", author, request)
                 .noInstallableVersions()).isFalse();
         assertThat(plugin.getLatestVersionId()).isEqualTo(previous.getId());
         assertThat(plugin.isPublished()).isTrue();
 
-        var result = service.changeVersion("team", "demo", "1.0.0", YANK, "QUALITY", author, request);
-        // 状态机会话：撤空版本不再“改成 HIDDEN”，只是指针清空 + 不再对外上架。
+        var result = service.yankVersion("team", "demo", "1.0.0", "quality", author, request);
+        // 撤空版本不再“改成 HIDDEN”，只是指针清空 + 不再对外上架。
         assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(result.noInstallableVersions()).isTrue();
         assertThat(plugin.getLatestVersionId()).isNull();
         assertThat(plugin.isPublished()).isFalse();
 
-        service.changeVersion("team", "demo", "1.0.0", YANK, "SECURITY", author, request);
-        assertThatThrownBy(() -> service.lifecycle("team", "demo", RESTORE, null, admin, request))
-                .isInstanceOf(DomainConflictException.class);
+        // 单向：已撤下的版本再撤一次是冲突，没有恢复分发的反向动作。
+        assertThatThrownBy(() -> service.yankVersion("team", "demo", "1.0.0", "again", author, request))
+                .isInstanceOf(PluginApiException.class);
         verify(index, times(2)).markDirty();
         verify(audit).record(eq("author"), eq("PLUGIN_VERSION_YANKED"), eq("PLUGIN_VERSION"), eq(3L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"),
-                eq("{\"reasonCode\":\"QUALITY\",\"noInstallableVersions\":true}"));
+                eq("{\"reason\":\"quality\",\"noInstallableVersions\":true}"));
     }
 
     @Test
-    void archiveRequiresManagePermissionAndIsIdempotent() {
+    void unyankRequiresAnAllowedScanReportAndKeepsThePointerOnTheRestoredVersion() {
+        PluginVersion version = listed("1.0.0", 3L);
+        version.yank("author");
+        when(versions.findPublishedByPluginIdIn(List.of(2L))).thenAnswer(invocation ->
+                Stream.of(version).filter(PluginVersion::isIndexable).toList());
+
+        assertThatThrownBy(() -> service.unyankVersion("team", "demo", "1.0.0", "mistake", author, request))
+                .isInstanceOf(DomainConflictException.class);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.YANKED);
+    }
+
+    @Test
+    void archiveAllowsOwnerAndSpaceAdminAndIsIdempotent() {
         plugin.pointToLatestVersion(3L);
 
-        assertThatThrownBy(() -> service.archive("team", "demo", "retired package", author, request))
+        assertThatThrownBy(() -> service.archive("team", "demo", "retired package", outsider, request))
                 .isInstanceOf(PluginApiException.class);
         assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
 
-        var result = service.archive("team", "demo", "retired package", admin, request);
+        // 所有者可归档：与技能侧 §6「归档 / 取消归档：owner 或 namespace ADMIN/OWNER」一致。
+        var result = service.archive("team", "demo", "retired package", author, request);
         assertThat(result.status()).isEqualTo(PluginStatus.ARCHIVED);
-        // 归档时间与操作人分别落在 updatedAt / updatedBy，不再有独立的 archived_* 列。
-        assertThat(plugin.getUpdatedAt()).isNotNull();
-        assertThat(plugin.getUpdatedBy()).isEqualTo("admin");
+        assertThat(plugin.getUpdatedBy()).isEqualTo("author");
         // 归档不删指针，取消归档时无需重建。
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.isPublished()).isFalse();
 
         service.archive("team", "demo", "retired package", admin, request);
         verify(index, times(1)).markDirty();
-        verify(audit).record(eq("admin"), eq("PLUGIN_ARCHIVED"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("author"), eq("PLUGIN_ARCHIVED"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), anyString());
     }
 
@@ -131,35 +162,47 @@ class PluginGovernanceServiceTest {
         assertThat(plugin.isHidden()).isTrue();
         assertThat(plugin.isPublished()).isFalse();
         verify(audit).record(eq("admin"), eq("PLUGIN_UNARCHIVED"), eq("PLUGIN"), eq(2L),
-                nullable(String.class), eq("127.0.0.1"), eq("test"), anyString());
+                nullable(String.class), eq("127.0.0.1"), eq("test"),
+                eq("{\"reason\":\"restored\",\"hidden\":true}"));
     }
 
     @Test
-    void setHiddenIsOrthogonalToStatusAndRequiresManagePermission() {
+    void hideIsPlatformGovernanceAndDoesNotTouchContainerStatusOrPointer() {
         plugin.pointToLatestVersion(3L);
-        PluginStatus before = plugin.getStatus();
 
-        assertThatThrownBy(() -> service.setHidden("team", "demo", true, author, request))
+        assertThatThrownBy(() -> service.hide("team", "demo", "policy", author, request))
+                .isInstanceOf(PluginApiException.class);
+        assertThatThrownBy(() -> service.hide("team", "demo", "policy", admin, request))
                 .isInstanceOf(PluginApiException.class);
         assertThat(plugin.isHidden()).isFalse();
 
-        service.setHidden("team", "demo", true, admin, request);
+        service.hide("team", "demo", "policy", root, request);
         assertThat(plugin.isHidden()).isTrue();
-        assertThat(plugin.getStatus()).isEqualTo(before);
-        assertThat(plugin.getHiddenBy()).isEqualTo("admin");
+        assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
+        assertThat(plugin.getHiddenBy()).isEqualTo("root");
         assertThat(plugin.getHiddenAt()).isNotNull();
+        assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.isPublished()).isFalse();
-        verify(audit).record(eq("admin"), eq("PLUGIN_SET_HIDDEN"), eq("PLUGIN"), eq(2L),
-                nullable(String.class), eq("127.0.0.1"), eq("test"),
-                eq("{\"hidden\":true}"));
+        verify(audit).record(eq("root"), eq("PLUGIN_HIDDEN"), eq("PLUGIN"), eq(2L),
+                nullable(String.class), eq("127.0.0.1"), eq("test"), eq("{\"reason\":\"policy\"}"));
+    }
 
-        service.setHidden("team", "demo", false, admin, request);
+    @Test
+    void unhideOnlyClearsTheHiddenFlagWithoutRepointingOrRevalidatingScan() {
+        plugin.hide("root");
+        plugin.pointToLatestVersion(3L);
+
+        var result = service.unhide("team", "demo", root, request);
+
+        assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(plugin.isHidden()).isFalse();
         assertThat(plugin.getHiddenAt()).isNull();
         assertThat(plugin.getHiddenBy()).isNull();
-        assertThat(plugin.getStatus()).isEqualTo(before);
-        assertThat(plugin.isPublished()).isTrue();
-        verify(index, times(2)).markDirty();
+        // 恢复不是重新发布：不重算 latest 指针、不重校验扫描报告。
+        assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
+        verifyNoInteractions(reports);
+        verify(audit).record(eq("root"), eq("PLUGIN_RESTORED"), eq("PLUGIN"), eq(2L),
+                nullable(String.class), eq("127.0.0.1"), eq("test"), nullable(String.class));
     }
 
     @Test
@@ -177,12 +220,158 @@ class PluginGovernanceServiceTest {
                 eq("{\"previousOwnerId\":\"author\",\"ownerId\":\"new-owner\"}"));
     }
 
-    private PluginVersion listed(String number, long id) {
-        PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, PluginSubmitSource.NPM, "author");
+    @Test
+    void governableVersionsRequireManagePermissionAndOnlyListPublishedOrYanked() {
+        PluginVersion published = version("1.0.0", 3L);
+        published.markPublished(3L);
+        PluginVersion rejected = version("2.0.0", 4L);
+        when(versions.findByPluginId(2L)).thenReturn(List.of(published, rejected));
+
+        assertThatThrownBy(() -> service.governableVersions("team", "demo", outsider))
+                .isInstanceOf(PluginApiException.class);
+        assertThat(service.governableVersions("team", "demo", author))
+                .extracting(PluginGovernanceService.PluginGovernableVersion::version)
+                .containsExactly("1.0.0");
+        verify(index, never()).markDirty();
+    }
+
+    @Test
+    void namespaceWithAtPrefixResolvesLikeSkillSideAndMissingNamespaceIsBadRequest() {
+        assertThat(service.archive("@team", "demo", null, author, request).status())
+                .isEqualTo(PluginStatus.ARCHIVED);
+        assertThatThrownBy(() -> service.archive("missing", "demo", null, author, request))
+                .isInstanceOf(DomainBadRequestException.class);
+    }
+
+    @Test
+    void deleteVersionOnlyAllowsUnpublishedVersionsAndDetachesReferences() {
+        PluginVersion published = listed("1.0.0", 3L);
+        PluginVersion rejected = version("2.0.0", 4L);
+        rejected.markAwaitingReview();
+        rejected.reject("PLUGIN_REVIEW_REJECTED");
+        when(versions.findByPluginId(2L)).thenReturn(List.of(published, rejected));
+
+        assertThatThrownBy(() -> service.deleteVersion("team", "demo", "1.0.0", author, request))
+                .isInstanceOf(DomainBadRequestException.class);
+
+        when(versions.findByPluginIdAndVersion(2L, "2.0.0")).thenReturn(Optional.of(rejected));
+        var result = service.deleteVersion("team", "demo", "2.0.0", author, request);
+
+        assertThat(result.action()).isEqualTo("DELETE_VERSION");
+        assertThat(result.versionId()).isEqualTo(4L);
+        verify(submissions).detachVersion(4L);
+        verify(reports).detachVersion(4L);
+        verify(versions).delete(rejected);
+    }
+
+    @Test
+    void deletingTheLastRemainingVersionIsRejected() {
+        PluginVersion rejected = version("2.0.0", 4L);
+        rejected.markAwaitingReview();
+        rejected.reject("PLUGIN_REVIEW_REJECTED");
+        when(versions.findByPluginIdAndVersion(2L, "2.0.0")).thenReturn(Optional.of(rejected));
+        when(versions.findByPluginId(2L)).thenReturn(List.of(rejected));
+
+        assertThatThrownBy(() -> service.deleteVersion("team", "demo", "2.0.0", author, request))
+                .isInstanceOf(DomainBadRequestException.class);
+        verify(versions, never()).delete(rejected);
+    }
+
+    @Test
+    void withdrawReviewReturnsTheVersionToScannedAndCancelsTheSubmission() {
+        PluginVersion version = version("1.0.0", 3L);
+        ReflectionTestUtils.setField(version, "status", PluginVersionStatus.PENDING_REVIEW);
+        com.scb.dshhub.domain.plugin.PluginSubmit submission = submission("1.0.0", "PENDING_REVIEW");
+        com.scb.dshhub.domain.review.ReviewTask task = com.scb.dshhub.domain.review.ReviewTask
+                .forPluginVersion(3L, 2L, 1L, "1.0.0", "author");
+        when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
+        when(reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
+                com.scb.dshhub.domain.review.ReviewSubjectType.PLUGIN_VERSION, 3L,
+                com.scb.dshhub.domain.review.ReviewTaskStatus.PENDING)).thenReturn(Optional.of(task));
+        when(submissions.findByPluginVersionId(3L)).thenReturn(Optional.of(submission));
+
+        var result = service.withdrawReview("team", "demo", "1.0.0", author, request);
+
+        assertThat(result.action()).isEqualTo("WITHDRAW_REVIEW");
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_PASSED);
+        assertThat(submission.getStatus()).isEqualTo(com.scb.dshhub.domain.plugin.PluginSubmitStatus.CANCELED);
+        verify(reviewTasks).delete(task);
+    }
+
+    @Test
+    void withdrawReviewOnlyAllowsTheSubmitter() {
+        PluginVersion version = version("1.0.0", 3L);
+        ReflectionTestUtils.setField(version, "status", PluginVersionStatus.PENDING_REVIEW);
+        com.scb.dshhub.domain.review.ReviewTask task = com.scb.dshhub.domain.review.ReviewTask
+                .forPluginVersion(3L, 2L, 1L, "1.0.0", "someone-else");
+        when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
+        when(reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
+                com.scb.dshhub.domain.review.ReviewSubjectType.PLUGIN_VERSION, 3L,
+                com.scb.dshhub.domain.review.ReviewTaskStatus.PENDING)).thenReturn(Optional.of(task));
+
+        assertThatThrownBy(() -> service.withdrawReview("team", "demo", "1.0.0", author, request))
+                .isInstanceOf(com.scb.dshhub.domain.shared.exception.DomainForbiddenException.class);
+        verify(reviewTasks, never()).delete(task);
+    }
+
+    @Test
+    void submitForReviewReopensTheCanceledSubmissionAndCreatesATask() {
+        PluginVersion version = version("1.0.0", 3L);
+        com.scb.dshhub.domain.plugin.PluginSubmit submission = submission("1.0.0", "CANCELED");
+        when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
+        when(submissions.findByPluginVersionId(3L)).thenReturn(Optional.of(submission));
+        when(reviewTasks.save(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var result = service.submitForReview("team", "demo", "1.0.0", author, request);
+
+        assertThat(result.action()).isEqualTo("SUBMIT_REVIEW");
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
+        assertThat(submission.getStatus())
+                .isEqualTo(com.scb.dshhub.domain.plugin.PluginSubmitStatus.PENDING_REVIEW);
+        verify(events).publishEvent(org.mockito.ArgumentMatchers.any(PluginReviewSubmittedEvent.class));
+    }
+
+    @Test
+    void confirmPublishRequiresAPrivatePluginAndQueuesTheUploadVersion() {
+        plugin.setVisibility(PluginVisibility.PRIVATE);
+        PluginVersion version = uploadVersion("1.0.0", 3L);
+        when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
+
+        var result = service.confirmPublish("team", "demo", "1.0.0", author, request);
+
+        assertThat(result.action()).isEqualTo("CONFIRM_PUBLISH");
+        assertThat(version.getNextAttemptAt()).isNotNull();
+        assertThat(version.getPublishAttempt()).isZero();
+
+        plugin.setVisibility(PluginVisibility.PUBLIC);
+        assertThatThrownBy(() -> service.confirmPublish("team", "demo", "1.0.0", author, request))
+                .isInstanceOf(DomainBadRequestException.class);
+    }
+
+    private com.scb.dshhub.domain.plugin.PluginSubmit submission(String number, String status) {
+        com.scb.dshhub.domain.plugin.PluginSubmit submission = new com.scb.dshhub.domain.plugin.PluginSubmit(
+                1L, "author", PluginSubmitSource.NPM, "dsh-plugin-demo", number);
+        ReflectionTestUtils.setField(submission, "status", status);
+        return submission;
+    }
+
+    private PluginVersion uploadVersion(String number, long id) {
+        PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, PluginSubmitSource.ZIP, "author");
         ReflectionTestUtils.setField(version, "id", id);
+        return version;
+    }
+
+    private PluginVersion listed(String number, long id) {
+        PluginVersion version = version(number, id);
         version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
         version.markPublished(id);
         when(versions.findByPluginIdAndVersion(2L, number)).thenReturn(Optional.of(version));
+        return version;
+    }
+
+    private PluginVersion version(String number, long id) {
+        PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, PluginSubmitSource.NPM, "author");
+        ReflectionTestUtils.setField(version, "id", id);
         return version;
     }
 }

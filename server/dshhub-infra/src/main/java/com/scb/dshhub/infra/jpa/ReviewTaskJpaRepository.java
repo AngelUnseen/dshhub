@@ -98,6 +98,9 @@ public interface ReviewTaskJpaRepository extends JpaRepository<ReviewTask, Long>
     @Override
     void deleteBySubjectTypeAndSubjectId(ReviewSubjectType subjectType, Long subjectId);
 
+    @Override
+    void deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType subjectType, Long subjectVersionId);
+
     @Modifying(clearAutomatically = true)
     @Query("""
         UPDATE ReviewTask t

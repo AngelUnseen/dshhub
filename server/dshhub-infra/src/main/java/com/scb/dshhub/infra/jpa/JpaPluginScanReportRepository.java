@@ -5,6 +5,7 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -53,4 +54,9 @@ public interface JpaPluginScanReportRepository
                 and (newer.createdAt > r.createdAt or (newer.createdAt = r.createdAt and newer.id > r.id)))
             """)
     List<PluginScanReport> findLatestSucceededByVersionIdIn(@Param("versionIds") List<Long> versionIds);
+
+    @Override
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update PluginScanReport r set r.pluginVersionId = null where r.pluginVersionId = :versionId")
+    void detachVersion(@Param("versionId") Long versionId);
 }

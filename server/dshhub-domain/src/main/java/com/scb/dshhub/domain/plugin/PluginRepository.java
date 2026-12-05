@@ -31,5 +31,8 @@ public interface PluginRepository {
 
     Plugin save(Plugin plugin);
 
+    /** 删除插件行；版本、标签与统计按 DDL 的外键级联一并清除。 */
+    void delete(Plugin plugin);
+
     void flush();
 }

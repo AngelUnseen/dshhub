@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -65,4 +66,18 @@ public interface JpaPluginSubmitRepository
             limit 1
             """, nativeQuery = true)
     Optional<PluginSubmit> findByPluginVersionId(@Param("versionId") Long versionId);
+
+    @Override
+    @Query("select s from PluginSubmit s where s.pluginId = :pluginId order by s.id desc")
+    List<PluginSubmit> findByPluginId(@Param("pluginId") Long pluginId);
+
+    @Override
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update PluginSubmit s set s.pluginVersionId = null where s.pluginVersionId = :versionId")
+    void detachVersion(@Param("versionId") Long versionId);
+
+    @Override
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from PluginSubmit s where s.pluginId = :pluginId")
+    void deleteByPluginId(@Param("pluginId") Long pluginId);
 }

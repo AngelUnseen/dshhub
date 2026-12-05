@@ -39,5 +39,8 @@ public interface PluginVersionRepository {
 
     PluginVersion save(PluginVersion version);
 
+    /** 删除版本行；调用方必须先解除提交与扫描报告对它的引用。 */
+    void delete(PluginVersion version);
+
     void flush();
 }

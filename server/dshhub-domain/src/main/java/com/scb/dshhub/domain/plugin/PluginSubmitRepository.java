@@ -30,7 +30,17 @@ public interface PluginSubmitRepository {
      */
     Optional<PluginSubmit> findByPluginVersionId(Long pluginVersionId);
 
+    List<PluginSubmit> findByPluginId(Long pluginId);
+
     PluginSubmit save(PluginSubmit submission);
+
+    /**
+     * 删除版本行前解除提交对它的引用：提交与扫描报告是历史记录，不随版本删除而消失。
+     */
+    void detachVersion(Long pluginVersionId);
+
+    /** 彻底删除插件时一并清除其提交记录（扫描报告由外键级联删除）。 */
+    void deleteByPluginId(Long pluginId);
 
     void flush();
 }

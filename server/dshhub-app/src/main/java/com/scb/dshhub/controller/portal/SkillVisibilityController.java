@@ -7,6 +7,7 @@ import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.SkillVisibilityAppService;
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -31,7 +32,7 @@ public class SkillVisibilityController extends BaseApiController {
     /**
      * 查询技能可见性。
      */
-    @io.swagger.v3.oas.annotations.Operation(operationId = "getSkillVisibility")
+    @Operation(operationId = "getSkillVisibility")
     @GetMapping("/{namespace}/{slug}/visibility")
     public ApiResponse<SkillVisibilityAppService.Result> current(@PathVariable String namespace,
             @PathVariable String slug, @RequestAttribute("userId") String actor,
@@ -42,7 +43,7 @@ public class SkillVisibilityController extends BaseApiController {
     /**
      * 修改技能可见性。
      */
-    @io.swagger.v3.oas.annotations.Operation(operationId = "changeSkillVisibility")
+    @Operation(operationId = "changeSkillVisibility")
     @PostMapping("/{namespace}/{slug}/visibility")
     public ApiResponse<SkillVisibilityAppService.Result> change(@PathVariable String namespace,
             @PathVariable String slug, @Valid @RequestBody ChangeVisibilityRequest request,

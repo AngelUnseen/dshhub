@@ -12,63 +12,73 @@ import { resolvePluginError } from './plugin-error-codes'
 import { pluginLabelQueryKeys } from './plugin-label-queries'
 
 type Version = components['schemas']['PluginGovernableVersion']
-type VersionReason = components['schemas']['PluginVersionYankRequest']['reasonCode']
 type PluginGovernanceResult = components['schemas']['PluginGovernanceResult']
+// 隐藏 / 恢复是平台治理动作；撤版 / 恢复版本仍是空间管理员与所有者的动作。
 type Action = 'HIDE' | 'RESTORE' | 'YANK' | 'UNYANK' | 'ARCHIVE' | 'UNARCHIVE'
 
-const versionReasons = ['QUALITY', 'SECURITY', 'MAINTENANCE', 'OTHER'] satisfies VersionReason[]
 const prefix = 'plugin.governance.'
 
-export function PluginGovernanceControl({ namespace, slug, name, status, hidden: isHidden, canManage, canManageVersions }: {
+export function PluginGovernanceControl({ namespace, slug, name, status, hidden: isHidden, canManage, canManageVersions, canGovern }: {
   namespace: string
   slug: string
   name: string
   status: string | undefined
   hidden?: boolean
+  /** 所有者 / 空间管理员：归档、取消归档。 */
   canManage: boolean
+  /** 所有者 / 空间管理员：撤下版本（单向）。 */
   canManageVersions: boolean
+  /** 平台管理员：隐藏 / 恢复上架。 */
+  canGovern: boolean
 }) {
   const { t } = useTranslation()
   const { user } = useAuth()
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
-  const [reasonCode, setReasonCode] = useState<VersionReason>('QUALITY')
   const [action, setAction] = useState<Action | ''>('')
   const [versionNumber, setVersionNumber] = useState('')
   const [feedback, setFeedback] = useState<string>()
-  const path = '/api/v1/plugins/' + [namespace, slug].map(encodeURIComponent).join('/')
+  const path = '/api/v1/admin/plugins/' + [namespace, slug].map(encodeURIComponent).join('/')
+  const ownerPath = '/api/v1/plugins/' + [namespace, slug].map(encodeURIComponent).join('/')
   const versionKey = ['plugins', 'governance', namespace, slug, user?.userId] as const
   const isVersionAction = action === 'YANK' || action === 'UNYANK'
+  const isGovernanceAction = action === 'HIDE' || action === 'RESTORE'
   const needsReason = action === 'ARCHIVE' || action === 'UNARCHIVE'
   const archived = status === 'ARCHIVED'
   const commands: Action[] = []
-  if (canManage && !archived && !isHidden) commands.push('HIDE')
-  if (canManage && !archived && isHidden) commands.push('RESTORE')
+  if (canGovern && !archived && !isHidden) commands.push('HIDE')
+  if (canGovern && !archived && isHidden) commands.push('RESTORE')
   if (canManageVersions && !archived) commands.push('YANK', 'UNYANK')
   if (canManage && !archived) commands.push('ARCHIVE')
   if (canManage && archived) commands.push('UNARCHIVE')
   const versions = useQuery({
     queryKey: versionKey,
-    queryFn: ({ signal }) => fetchJson<Version[]>(path + '/governance/versions', { signal }),
+    queryFn: ({ signal }) => fetchJson<Version[]>(ownerPath + '/governance/versions', { signal }),
     enabled: open && isVersionAction,
   })
   const eligible = versions.data?.filter(version => version.version
     && version.status === (action === 'YANK' ? 'PUBLISHED' : 'YANKED')) ?? []
   const mutation = useMutation({
     mutationFn: () => {
-      let endpoint = '/lifecycle'
-      let body: object = { action } satisfies { action: Action | '' }
+      let requestPath = ownerPath
+      let endpoint = '/archive'
+      let body: object = {}
       if (isVersionAction) {
+        requestPath = ownerPath
         endpoint = '/versions/' + encodeURIComponent(versionNumber) + '/yank'
-        body = { action, reasonCode } satisfies components['schemas']['PluginVersionYankRequest']
+        body = { action, reason: reason.trim() } satisfies components['schemas']['PluginVersionYankRequest']
+      } else if (isGovernanceAction) {
+        // 隐藏 / 恢复走平台入口，与技能侧 /api/v1/admin/skills/{id}/hide|unhide 同构。
+        requestPath = path
+        endpoint = action === 'HIDE' ? '/hide' : '/unhide'
+        body = { reason: reason.trim() } satisfies components['schemas']['AdminPluginActionRequest']
       } else if (action === 'ARCHIVE' || action === 'UNARCHIVE') {
+        requestPath = ownerPath
         endpoint = action === 'ARCHIVE' ? '/archive' : '/unarchive'
-        body = { reason: reason.trim() } satisfies components['schemas']['PluginGovernanceReasonRequest']
-      } else if (action === 'HIDE' || action === 'RESTORE') {
-        body = { action } satisfies components['schemas']['PluginLifecycleRequest']
+        body = { reason: reason.trim() } satisfies components['schemas']['AdminPluginActionRequest']
       }
-      return fetchJson<PluginGovernanceResult>(path + endpoint, {
+      return fetchJson<PluginGovernanceResult>(requestPath + endpoint, {
         method: 'POST', body: JSON.stringify(body), headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
       })
     },
@@ -99,7 +109,6 @@ export function PluginGovernanceControl({ namespace, slug, name, status, hidden:
         setAction('')
         setVersionNumber('')
         setReason('')
-        setReasonCode('QUALITY')
         setOpen(true)
       }}>{t(prefix + 'manage')}</Button>}
       {feedback && <p role="status" className="text-sm text-muted-foreground">{t(feedback)}</p>}
@@ -131,26 +140,18 @@ export function PluginGovernanceControl({ namespace, slug, name, status, hidden:
                 <SelectTrigger aria-label={t(prefix + 'chooseVersion')}><SelectValue placeholder={t(prefix + 'chooseVersion')} /></SelectTrigger>
                 <SelectContent>{eligible.map(({ version }) => version && <SelectItem key={version} value={version}>{version}</SelectItem>)}</SelectContent>
               </Select>}
-              <Select value={reasonCode} onValueChange={value => {
-                const code = versionReasons.find(candidate => candidate === value)
-                if (code) setReasonCode(code)
-              }} disabled={mutation.isPending}>
-                <SelectTrigger aria-label={t(prefix + 'reason')}><SelectValue /></SelectTrigger>
-                <SelectContent>{versionReasons.map(code => <SelectItem value={code} key={code}>{t(prefix + code)}</SelectItem>)}</SelectContent>
-              </Select>
             </>}
-            {needsReason && <label className="block space-y-2 text-sm font-medium">
+            {(needsReason || isVersionAction || isGovernanceAction) && <label className="block space-y-2 text-sm font-medium">
               <span>{t(prefix + 'reason')}</span>
-              <Textarea value={reason} onChange={event => setReason(event.target.value)} required
-                minLength={4} maxLength={1000} disabled={mutation.isPending} />
+              <Textarea value={reason} onChange={event => setReason(event.target.value)} maxLength={1000}
+                disabled={mutation.isPending} />
             </label>}
             {mutation.isError && <p role="alert" className="text-sm text-destructive">{t(error || prefix + 'error')}</p>}
             <DialogFooter>
               <Button type="button" variant="outline" disabled={mutation.isPending} onClick={() => setOpen(false)}>
                 {t('dialog.cancel')}
               </Button>
-              <Button type="submit" disabled={!action || mutation.isPending || (isVersionAction && !versionNumber)
-                || (needsReason && reason.trim().length < 4)}>
+              <Button type="submit" disabled={!action || mutation.isPending || (isVersionAction && !versionNumber)}>
                 {mutation.isPending ? t('dialog.processing') : t('dialog.confirm')}
               </Button>
             </DialogFooter>

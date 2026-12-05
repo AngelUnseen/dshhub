@@ -63,6 +63,10 @@ public interface ReviewTaskRepository {
     void deleteBySkillVersionIdIn(Collection<Long> skillVersionIds);
     void deleteBySkillId(Long skillId);
     void deleteBySubjectTypeAndSubjectId(ReviewSubjectType subjectType, Long subjectId);
+    /** Deletes the review history of one typed subject version; typed subjects only. */
+    default void deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType subjectType, Long subjectVersionId) {
+        throw new UnsupportedOperationException("Typed review subjects are not supported by this repository");
+    }
     void delete(ReviewTask reviewTask);
     int updateStatusWithVersion(Long id, ReviewTaskStatus status, String reviewedBy,
                                String reviewComment, Integer expectedVersion);

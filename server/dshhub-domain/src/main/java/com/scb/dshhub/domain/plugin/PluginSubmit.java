@@ -359,6 +359,19 @@ public class PluginSubmit {
         clearLease();
     }
 
+    /**
+     * 撤回后重新提审：{@code CANCELED -> PENDING_REVIEW}。
+     *
+     * <p>沿用同一条提交记录：制品仍在暂存区、扫描结论仍然有效，不重走扫描，只重建审核任务。
+     */
+    public void reopenForReview() {
+        requireStatus(PluginSubmitStatus.CANCELED);
+        this.errorCode = null;
+        this.errorDetail = null;
+        this.finishedAt = null;
+        this.status = PluginSubmitStatus.PENDING_REVIEW.name();
+    }
+
     /** 审核拒绝（终态）：制品从未离开暂存区，因此没有可撤的包。 */
     public void toReviewRejected(String reasonCode) {
         requireNonBlank(reasonCode, "reasonCode");

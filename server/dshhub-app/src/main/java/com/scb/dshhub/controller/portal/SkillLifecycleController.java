@@ -33,9 +33,6 @@ public class SkillLifecycleController extends BaseApiController {
 
     private final GovernanceWorkflowAppService governanceWorkflowAppService;
 
-    /**
-     * 创建技能生命周期管理控制器。
-     */
     public SkillLifecycleController(GovernanceWorkflowAppService governanceWorkflowAppService,
                                     ApiResponseFactory responseFactory) {
         super(responseFactory);
