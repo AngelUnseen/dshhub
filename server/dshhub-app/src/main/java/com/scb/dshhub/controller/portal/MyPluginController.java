@@ -33,7 +33,7 @@ public class MyPluginController extends BaseApiController {
     }
 
     /**
-     * 列出我提交的插件。
+     * 列出我的插件。
      */
     @GetMapping
     public ApiResponse<PageResponse<PluginSummaryResponse>> listMyPlugins(

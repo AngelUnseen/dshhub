@@ -289,20 +289,6 @@ public class PluginGovernanceService {
     }
 
     /**
-     * 可治理版本列表：已发布或已撤下的版本，权限与生命周期动作同口径。
-     */
-    @Transactional(readOnly = true)
-    public List<PluginVersion> governableVersions(Plugin plugin,
-                                                  String actorUserId,
-                                                  Map<Long, NamespaceRole> userNamespaceRoles) {
-        assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles);
-        return pluginVersionRepository.findByPluginId(plugin.getId()).stream()
-                .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED
-                        || version.getStatus() == PluginVersionStatus.YANKED)
-                .toList();
-    }
-
-    /**
      * 隐藏（下架）：只写 hidden 三列，不迁移 status、不改 latest 指针。平台治理动作。
      */
     @Transactional

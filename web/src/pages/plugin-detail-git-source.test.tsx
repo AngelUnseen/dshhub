@@ -12,7 +12,12 @@ let gitFields: { gitUrl?: string | null; gitCommit?: string | null; gitBranch?: 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
 }))
-vi.mock('react-i18next', () => ({
+vi.mock('@tanstack/react-query', async importOriginal => ({
+  ...await importOriginal<typeof import('@tanstack/react-query')>(),
+  useMutation: () => ({ isPending: false, mutate: vi.fn() }),
+}))
+vi.mock('react-i18next', async importOriginal => ({
+  ...await importOriginal<typeof import('react-i18next')>(),
   useTranslation: () => ({
     t: (key: string, options?: { count?: number; version?: string }) =>
       [key, options?.count ?? options?.version].filter(value => value !== undefined).join(' '),
@@ -24,6 +29,10 @@ vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () 
 vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
 vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({ PluginVisibilityDialog: () => null }))
 vi.mock('@/features/plugin/plugin-scan-report', () => ({ PluginScanReport: () => null }))
+vi.mock('@/features/plugin/plugin-governance-control', () => ({
+  PluginGovernanceControl: () => null,
+  PluginVersionYankButton: () => null,
+}))
 vi.mock('@/features/plugin/plugin-label-queries', () => ({
   toPluginLabels: () => [],
   usePluginLabelDetail: () => ({

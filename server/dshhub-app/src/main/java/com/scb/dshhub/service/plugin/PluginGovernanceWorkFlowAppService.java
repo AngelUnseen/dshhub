@@ -5,8 +5,6 @@ import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
 import com.scb.dshhub.service.AuditRequestContext;
-import com.scb.dshhub.service.plugin.PluginLifecycleAppService.PluginGovernableVersion;
-import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
@@ -27,7 +25,7 @@ public class PluginGovernanceWorkFlowAppService {
     }
 
     /**
-     * 归档插件
+     * 插件归档
      */
     public PluginLifecycleMutationResponse archivePlugin(String namespace,
                                                         String slug,
@@ -39,7 +37,7 @@ public class PluginGovernanceWorkFlowAppService {
     }
 
     /**
-     * 取消归档插件
+     * 取消插件归档
      */
     public PluginLifecycleMutationResponse unarchivePlugin(String namespace,
                                                           String slug,
@@ -50,7 +48,7 @@ public class PluginGovernanceWorkFlowAppService {
     }
 
     /**
-     * 删除版本
+     * 删除插件版本
      */
     public PluginLifecycleMutationResponse deleteVersion(String namespace,
                                                          String slug,
@@ -62,7 +60,7 @@ public class PluginGovernanceWorkFlowAppService {
     }
 
     /**
-     * 撤下版本
+     * 撤回插件版本
      */
     public PluginLifecycleMutationResponse yankVersion(String namespace,
                                                        String slug,
@@ -74,6 +72,9 @@ public class PluginGovernanceWorkFlowAppService {
         return pluginLifecycleAppService.yankVersion(namespace, slug, version, request, userId, userNsRoles, auditContext);
     }
 
+    /**
+     * 撤回审核申请
+     */
     public PluginLifecycleMutationResponse withdrawReview(String namespace,
                                                           String slug,
                                                           String version,
@@ -82,6 +83,9 @@ public class PluginGovernanceWorkFlowAppService {
         return pluginLifecycleAppService.withdrawReview(namespace, slug, version, userId, auditContext);
     }
 
+    /**
+     * 重新发布版本
+     */
     public PluginLifecycleMutationResponse rereleaseVersion(String namespace,
                                                             String slug,
                                                             String version,
@@ -93,6 +97,9 @@ public class PluginGovernanceWorkFlowAppService {
                 namespace, slug, version, request, userId, userNsRoles, auditContext);
     }
 
+    /**
+     * 提交版本审核
+     */
     public PluginLifecycleMutationResponse submitForReview(String namespace,
                                                            String slug,
                                                            String version,
@@ -102,6 +109,9 @@ public class PluginGovernanceWorkFlowAppService {
         return pluginLifecycleAppService.submitForReview(namespace, slug, version, userId, userNsRoles, auditContext);
     }
 
+    /**
+     * 确认版本发布
+     */
     public PluginLifecycleMutationResponse confirmPublish(String namespace,
                                                           String slug,
                                                           String version,
@@ -111,10 +121,4 @@ public class PluginGovernanceWorkFlowAppService {
         return pluginLifecycleAppService.confirmPublish(namespace, slug, version, userId, userNsRoles, auditContext);
     }
 
-    public List<PluginGovernableVersion> governableVersions(String namespace,
-                                                            String slug,
-                                                            String userId,
-                                                            Map<Long, NamespaceRole> userNsRoles) {
-        return pluginLifecycleAppService.governableVersions(namespace, slug, userId, userNsRoles);
-    }
 }

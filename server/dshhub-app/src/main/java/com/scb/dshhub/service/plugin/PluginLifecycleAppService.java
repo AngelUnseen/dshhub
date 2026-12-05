@@ -9,7 +9,6 @@ import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginSubmit;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
@@ -18,7 +17,6 @@ import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -53,8 +51,6 @@ public class PluginLifecycleAppService {
         this.pluginIndexService = pluginIndexService;
         this.requestIdAccessor = requestIdAccessor;
     }
-
-    public record PluginGovernableVersion(String version, PluginVersionStatus status) {}
 
     @Transactional
     public PluginLifecycleMutationResponse archivePlugin(String namespace,
@@ -236,17 +232,6 @@ public class PluginLifecycleAppService {
         pluginIndexService.markDirty();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "CONFIRM_PUBLISH",
                 confirmed.getStatus().name());
-    }
-
-    @Transactional(readOnly = true)
-    public List<PluginGovernableVersion> governableVersions(String namespace,
-                                                            String slug,
-                                                            String userId,
-                                                            Map<Long, NamespaceRole> userNamespaceRoles) {
-        Plugin plugin = findPlugin(namespace, slug);
-        return pluginGovernanceService.governableVersions(plugin, userId, normalizeRoles(userNamespaceRoles)).stream()
-                .map(version -> new PluginGovernableVersion(version.getVersion(), version.getStatus()))
-                .toList();
     }
 
     @Transactional

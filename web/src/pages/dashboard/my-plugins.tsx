@@ -206,7 +206,7 @@ export function MyPluginsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 {item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
                   name={item.packageName ?? item.slug} status={item.status} hidden={hidden}
-                  canManage canManageVersions canGovern={superAdmin} />}
+                  canManage canGovern={superAdmin} />}
               </div>
             </div>
             {lifecycle === 'PUBLISHED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}

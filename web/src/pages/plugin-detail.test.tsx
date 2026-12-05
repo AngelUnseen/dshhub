@@ -37,11 +37,15 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 vi.mock('@/shared/lib/toast', () => ({ toast: { error: toastError } }))
-vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: manager ? { userId: 'owner' } : null }) }))
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: manager ? { userId: 'owner' } : null, hasRole: () => false }) }))
 vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () => null }))
 vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
 vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({ PluginVisibilityDialog: () => <button>Change visibility</button> }))
 vi.mock('@/features/plugin/plugin-scan-report', () => ({ PluginScanReport: () => <p>Managed scan evidence</p> }))
+vi.mock('@/features/plugin/plugin-governance-control', () => ({
+  PluginGovernanceControl: () => null,
+  PluginVersionYankButton: ({ version }: { version: string }) => <button>Yank {version}</button>,
+}))
 vi.mock('@/features/plugin/plugin-label-queries', () => ({
   toPluginLabels: () => [],
   usePluginLabelDetail: () => ({
@@ -109,6 +113,13 @@ it('shows visibility editing only for eligible managed details', () => {
   active = false
   view.rerender(<PluginDetailPage />)
   expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
+})
+
+it('offers withdrawal beside the published version, never beside a yanked version', () => {
+  manager = true
+  render(<PluginDetailPage />)
+  expect(screen.getByRole('button', { name: 'Yank 2.0.0' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Yank 1.0.0' })).toBeNull()
 })
 
 it('S19 renders one copy action for the latest version and read-only history', async () => {

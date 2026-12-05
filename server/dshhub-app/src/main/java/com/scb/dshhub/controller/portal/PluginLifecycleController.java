@@ -11,13 +11,10 @@ import com.scb.dshhub.dto.PluginSubmitReviewRequest;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService;
-import com.scb.dshhub.service.plugin.PluginLifecycleAppService.PluginGovernableVersion;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -200,19 +197,4 @@ public class PluginLifecycleController extends BaseApiController {
                         AuditRequestContext.from(httpRequest)));
     }
 
-    /**
-     * 列出可治理的插件版本。
-     */
-    @GetMapping("/{namespace}/{slug}/governance/versions")
-    public ApiResponse<List<PluginGovernableVersion>> versions(@PathVariable String namespace,
-                                                               @PathVariable String slug,
-                                                               @RequestAttribute("userId") String userId,
-                                                               @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
-        return ok("response.success.read",
-                pluginGovernanceWorkFlowAppService.governableVersions(
-                        namespace,
-                        slug,
-                        userId,
-                        userNsRoles));
-    }
 }

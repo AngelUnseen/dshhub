@@ -230,21 +230,6 @@ class PluginLifecycleAppServiceTest {
     }
 
     @Test
-    void governableVersionsRequireManagePermissionAndOnlyListPublishedOrYanked() {
-        PluginVersion published = version("1.0.0", 3L);
-        published.markPublished(3L);
-        PluginVersion rejected = version("2.0.0", 4L);
-        when(versions.findByPluginId(2L)).thenReturn(List.of(published, rejected));
-
-        assertThatThrownBy(() -> service.governableVersions("team", "demo", outsider, outsiderRoles))
-                .isInstanceOf(PluginApiException.class);
-        assertThat(service.governableVersions("team", "demo", author, authorRoles))
-                .extracting(PluginLifecycleAppService.PluginGovernableVersion::version)
-                .containsExactly("1.0.0");
-        verify(index, never()).markDirty();
-    }
-
-    @Test
     void namespaceWithAtPrefixResolvesLikeSkillSideAndMissingNamespaceIsBadRequest() {
         assertThat(service.archivePlugin("@team", "demo", null, author, authorRoles, request).status())
                 .isEqualTo(PluginStatus.ARCHIVED.name());

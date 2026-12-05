@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import { useAuth } from '@/features/auth/use-auth'
 import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
+import { PluginGovernanceControl, PluginVersionYankButton } from '@/features/plugin/plugin-governance-control'
 import { PluginScanReport } from '@/features/plugin/plugin-scan-report'
 import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { PluginLabelPanel } from '@/features/plugin/plugin-label-panel'
@@ -150,9 +151,22 @@ export function PluginDetailPage() {
                     {version.publishTimestamp != null && <span>{new Date(version.publishTimestamp).toLocaleDateString(locale)}</span>}
                     {version.latest && <span>{t('plugin.pages.latest')}</span>}
                     {version.yanked && <span>{t('plugin.pages.yanked')}</span>}
+                    {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && version.version && !version.yanked && (
+                      <PluginVersionYankButton namespace={namespace} slug={slug} version={version.version}
+                        onSuccess={() => void detail.refetch()} />
+                    )}
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+          {user && (detail.data.canManageLifecycle || hasRole('SUPER_ADMIN')) && (
+            <section className="space-y-3">
+              <h2 className="font-heading text-xl font-semibold">{t('plugin.governance.manage')}</h2>
+              <PluginGovernanceControl namespace={namespace} slug={slug}
+                name={detail.data.displayName ?? detail.data.packageName ?? slug}
+                status={detail.data.status} hidden={detail.data.hidden}
+                canManage={detail.data.canManageLifecycle ?? false} canGovern={hasRole('SUPER_ADMIN')} />
             </section>
           )}
           {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && !detail.data.hidden && detail.data.publishedVersion && (

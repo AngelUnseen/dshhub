@@ -131,7 +131,7 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
                     <td className="p-2">
                       <PluginGovernanceControl namespace={namespace} slug={slug} name={title}
                         status={rowStatus} hidden={row.hidden} canManage={canManage}
-                        canManageVersions={canManage} canGovern={superAdmin} />
+                        canGovern={superAdmin} />
                     </td>
                   </tr>
                 )
