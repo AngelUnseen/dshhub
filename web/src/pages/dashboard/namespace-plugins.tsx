@@ -50,7 +50,7 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
   const { user } = useAuth()
   const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
   // 与技能侧同口径：归档 / 撤版看空间管理员或所有者；隐藏 / 恢复看平台管理员。
-  const canManage = namespaceAdmin || superAdmin
+  const canManage = namespaceAdmin
   const [keyword, setKeyword] = useState('')
   const [status, setStatus] = useState('')
   const [label, setLabel] = useState('')

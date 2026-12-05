@@ -34,7 +34,7 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
-import com.scb.dshhub.service.plugin.PluginGovernanceService.Actor;
+import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService.Actor;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -43,7 +43,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
-class PluginGovernanceServiceTest {
+class PluginGovernanceWorkFlowAppServiceTest {
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
@@ -58,7 +58,7 @@ class PluginGovernanceServiceTest {
             mock(com.scb.dshhub.storage.ObjectStorageService.class);
     private final org.springframework.context.ApplicationEventPublisher events =
             mock(org.springframework.context.ApplicationEventPublisher.class);
-    private final PluginGovernanceService service = new PluginGovernanceService(namespaces, plugins, versions,
+    private final PluginGovernanceWorkFlowAppService service = new PluginGovernanceWorkFlowAppService(namespaces, plugins, versions,
             submissions, reports, mock(PluginScanWaiverRepository.class), reviewTasks,
             mock(NpmRegistryPort.class), index, audit, mock(RequestIdAccessor.class), objectStorage,
             new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
@@ -230,7 +230,7 @@ class PluginGovernanceServiceTest {
         assertThatThrownBy(() -> service.governableVersions("team", "demo", outsider))
                 .isInstanceOf(PluginApiException.class);
         assertThat(service.governableVersions("team", "demo", author))
-                .extracting(PluginGovernanceService.PluginGovernableVersion::version)
+                .extracting(PluginGovernanceWorkFlowAppService.PluginGovernableVersion::version)
                 .containsExactly("1.0.0");
         verify(index, never()).markDirty();
     }

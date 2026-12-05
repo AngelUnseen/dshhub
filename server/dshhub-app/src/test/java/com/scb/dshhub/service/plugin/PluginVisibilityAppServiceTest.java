@@ -13,7 +13,6 @@ import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
@@ -40,7 +39,7 @@ class PluginVisibilityAppServiceTest {
     private final com.scb.dshhub.domain.plugin.PluginVersionRepository versions = mock(com.scb.dshhub.domain.plugin.PluginVersionRepository.class);
     private final com.scb.dshhub.domain.review.ReviewTaskRepository reviews = mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class);
     private final com.scb.dshhub.repository.PluginVisibilityQueryRepository pending = mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class);
-    private final PluginGovernanceService governance = mock(PluginGovernanceService.class);
+    private final PluginGovernanceWorkFlowAppService governance = mock(PluginGovernanceWorkFlowAppService.class);
     private final PluginVisibilityAppService service =
             new PluginVisibilityAppService(namespaces, plugins, versions, reviews, pending, governance, index, audit, requestId, clock);
     private final PluginVisibilityActor author = PluginVisibilityActor.of("author", Set.of(), false);

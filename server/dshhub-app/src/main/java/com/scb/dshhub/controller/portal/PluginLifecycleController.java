@@ -1,9 +1,8 @@
 package com.scb.dshhub.controller.portal;
 
-import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -13,15 +12,14 @@ import com.scb.dshhub.dto.PluginSubmitReviewRequest;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
 import com.scb.dshhub.dto.PluginVersionYankRequest;
 import com.scb.dshhub.service.AuditRequestContext;
-import com.scb.dshhub.service.plugin.PluginGovernanceService;
-import com.scb.dshhub.service.plugin.PluginGovernanceService.Actor;
-import com.scb.dshhub.service.plugin.PluginGovernanceService.PluginGovernableVersion;
-import com.scb.dshhub.service.plugin.PluginGovernanceService.PluginGovernanceResult;
+import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService;
+import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService.Actor;
+import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService.PluginGovernableVersion;
+import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService.PluginGovernanceResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,15 +36,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginLifecycleController extends BaseApiController {
 
-    private final PluginGovernanceService pluginGovernanceService;
+    private final PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService;
 
-    /**
-     * 创建插件生命周期管理控制器。
-     */
-    public PluginLifecycleController(PluginGovernanceService pluginGovernanceService,
+    public PluginLifecycleController(PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService,
                                      ApiResponseFactory responseFactory) {
         super(responseFactory);
-        this.pluginGovernanceService = pluginGovernanceService;
+        this.pluginGovernanceWorkFlowAppService = pluginGovernanceWorkFlowAppService;
     }
 
     /**
@@ -56,15 +51,15 @@ public class PluginLifecycleController extends BaseApiController {
     public ApiResponse<PluginGovernanceResult> archivePlugin(@PathVariable String namespace,
                                                              @PathVariable String slug,
                                                              @RequestBody(required = false) AdminPluginActionRequest request,
-                                                             @AuthenticationPrincipal PlatformPrincipal principal,
+                                                             @RequestAttribute("userId") String userId,
                                                              @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                              HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceService.archive(
+                pluginGovernanceWorkFlowAppService.archive(
                         namespace,
                         slug,
                         request == null ? null : request.reason(),
-                        actor(principal, userNsRoles),
+                        actor(userId, userNsRoles),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -75,15 +70,15 @@ public class PluginLifecycleController extends BaseApiController {
     public ApiResponse<PluginGovernanceResult> unarchivePlugin(@PathVariable String namespace,
                                                                @PathVariable String slug,
                                                                @RequestBody(required = false) AdminPluginActionRequest request,
-                                                               @AuthenticationPrincipal PlatformPrincipal principal,
+                                                               @RequestAttribute("userId") String userId,
                                                                @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                                HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceService.unarchive(
+                pluginGovernanceWorkFlowAppService.unarchive(
                         namespace,
                         slug,
                         request == null ? null : request.reason(),
-                        actor(principal, userNsRoles),
+                        actor(userId, userNsRoles),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -94,15 +89,15 @@ public class PluginLifecycleController extends BaseApiController {
     public ApiResponse<PluginLifecycleMutationResponse> deleteVersion(@PathVariable String namespace,
                                                                      @PathVariable String slug,
                                                                      @PathVariable String version,
-                                                                     @AuthenticationPrincipal PlatformPrincipal principal,
+                                                                     @RequestAttribute("userId") String userId,
                                                                      @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                                      HttpServletRequest httpRequest) {
         return ok("response.success.deleted",
-                pluginGovernanceService.deleteVersion(
+                pluginGovernanceWorkFlowAppService.deleteVersion(
                         namespace,
                         slug,
                         version,
-                        actor(principal, userNsRoles),
+                        actor(userId, userNsRoles),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -114,15 +109,15 @@ public class PluginLifecycleController extends BaseApiController {
                                                           @PathVariable String slug,
                                                           @PathVariable String version,
                                                           @RequestBody(required = false) PluginVersionYankRequest request,
-                                                          @AuthenticationPrincipal PlatformPrincipal principal,
+                                                          @RequestAttribute("userId") String userId,
                                                           @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                           HttpServletRequest httpRequest) {
-        Actor actor = actor(principal, userNsRoles);
+        Actor actor = actor(userId, userNsRoles);
         AuditRequestContext auditContext = AuditRequestContext.from(httpRequest);
         String reason = request == null ? null : request.reason();
         PluginGovernanceResult result = request != null && request.unyankRequested()
-                ? pluginGovernanceService.unyankVersion(namespace, slug, version, reason, actor, auditContext)
-                : pluginGovernanceService.yankVersion(namespace, slug, version, reason, actor, auditContext);
+                ? pluginGovernanceWorkFlowAppService.unyankVersion(namespace, slug, version, reason, actor, auditContext)
+                : pluginGovernanceWorkFlowAppService.yankVersion(namespace, slug, version, reason, actor, auditContext);
         return ok("response.success.updated", result);
     }
 
@@ -133,15 +128,14 @@ public class PluginLifecycleController extends BaseApiController {
     public ApiResponse<PluginLifecycleMutationResponse> withdrawReview(@PathVariable String namespace,
                                                                       @PathVariable String slug,
                                                                       @PathVariable String version,
-                                                                      @AuthenticationPrincipal PlatformPrincipal principal,
-                                                                      @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                                                      @RequestAttribute("userId") String userId,
                                                                       HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceService.withdrawReview(
+                pluginGovernanceWorkFlowAppService.withdrawReview(
                         namespace,
                         slug,
                         version,
-                        actor(principal, userNsRoles),
+                        actor(userId, null),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -153,16 +147,16 @@ public class PluginLifecycleController extends BaseApiController {
                                                                         @PathVariable String slug,
                                                                         @PathVariable String version,
                                                                         @Valid @RequestBody PluginVersionRereleaseRequest request,
-                                                                        @AuthenticationPrincipal PlatformPrincipal principal,
+                                                                        @RequestAttribute("userId") String userId,
                                                                         @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                                         HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceService.rereleaseVersion(
+                pluginGovernanceWorkFlowAppService.rereleaseVersion(
                         namespace,
                         slug,
                         version,
                         request.targetVersion(),
-                        actor(principal, userNsRoles),
+                        actor(userId, userNsRoles),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -173,15 +167,15 @@ public class PluginLifecycleController extends BaseApiController {
     public ApiResponse<PluginLifecycleMutationResponse> submitForReview(@PathVariable String namespace,
                                                                        @PathVariable String slug,
                                                                        @Valid @RequestBody PluginSubmitReviewRequest request,
-                                                                       @AuthenticationPrincipal PlatformPrincipal principal,
+                                                                       @RequestAttribute("userId") String userId,
                                                                        @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                                        HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceService.submitForReview(
+                pluginGovernanceWorkFlowAppService.submitForReview(
                         namespace,
                         slug,
                         request.version(),
-                        actor(principal, userNsRoles),
+                        actor(userId, userNsRoles),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -192,15 +186,15 @@ public class PluginLifecycleController extends BaseApiController {
     public ApiResponse<PluginLifecycleMutationResponse> confirmPublish(@PathVariable String namespace,
                                                                       @PathVariable String slug,
                                                                       @Valid @RequestBody PluginConfirmPublishRequest request,
-                                                                      @AuthenticationPrincipal PlatformPrincipal principal,
+                                                                      @RequestAttribute("userId") String userId,
                                                                       @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                                                       HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceService.confirmPublish(
+                pluginGovernanceWorkFlowAppService.confirmPublish(
                         namespace,
                         slug,
                         request.version(),
-                        actor(principal, userNsRoles),
+                        actor(userId, userNsRoles),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -210,22 +204,21 @@ public class PluginLifecycleController extends BaseApiController {
     @GetMapping("/{namespace}/{slug}/governance/versions")
     public ApiResponse<List<PluginGovernableVersion>> versions(@PathVariable String namespace,
                                                               @PathVariable String slug,
-                                                              @AuthenticationPrincipal PlatformPrincipal principal,
+                                                              @RequestAttribute("userId") String userId,
                                                               @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
         return ok("response.success.read",
-                pluginGovernanceService.governableVersions(
+                pluginGovernanceWorkFlowAppService.governableVersions(
                         namespace,
                         slug,
-                        actor(principal, userNsRoles)));
+                        actor(userId, userNsRoles)));
     }
 
     /**
      * 构建插件治理操作者身份。
      */
-    private static Actor actor(PlatformPrincipal principal, Map<Long, NamespaceRole> userNsRoles) {
-        if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
-            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated");
-        }
-        return new Actor(PluginActorProjections.actor(principal, userNsRoles));
+    private static Actor actor(String userId, Map<Long, NamespaceRole> userNsRoles) {
+        return new Actor(userId == null || userId.isBlank()
+                ? PluginVisibilityActor.anonymous()
+                : PluginVisibilityActor.of(userId, userNsRoles, false));
     }
 }

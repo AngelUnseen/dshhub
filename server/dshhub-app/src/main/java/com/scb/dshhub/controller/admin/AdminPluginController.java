@@ -10,9 +10,9 @@ import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.service.AuditRequestContext;
-import com.scb.dshhub.service.plugin.PluginGovernanceService;
-import com.scb.dshhub.service.plugin.PluginGovernanceService.Actor;
-import com.scb.dshhub.service.plugin.PluginGovernanceService.PluginGovernanceResult;
+import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService;
+import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService.Actor;
+import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService.PluginGovernanceResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Set;
@@ -31,15 +31,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin/plugins")
 public class AdminPluginController extends BaseApiController {
 
-    private final PluginGovernanceService pluginGovernanceService;
+    private final PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService;
 
     /**
      * 创建平台插件治理控制器。
      */
     public AdminPluginController(ApiResponseFactory responseFactory,
-                                 PluginGovernanceService pluginGovernanceService) {
+                                 PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService) {
         super(responseFactory);
-        this.pluginGovernanceService = pluginGovernanceService;
+        this.pluginGovernanceWorkFlowAppService = pluginGovernanceWorkFlowAppService;
     }
 
     /**
@@ -53,7 +53,7 @@ public class AdminPluginController extends BaseApiController {
                                                        @AuthenticationPrincipal PlatformPrincipal principal,
                                                        HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceService.hide(
+                pluginGovernanceWorkFlowAppService.hide(
                         namespace,
                         slug,
                         request == null ? null : request.reason(),
@@ -71,7 +71,7 @@ public class AdminPluginController extends BaseApiController {
                                                         @AuthenticationPrincipal PlatformPrincipal principal,
                                                         HttpServletRequest httpRequest) {
         return ok("response.success.updated",
-                pluginGovernanceService.unhide(
+                pluginGovernanceWorkFlowAppService.unhide(
                         namespace,
                         slug,
                         platformActor(principal),
@@ -88,7 +88,7 @@ public class AdminPluginController extends BaseApiController {
                                                                        @Valid @RequestBody AdminPluginOwnerTransferRequest request,
                                                                        @AuthenticationPrincipal PlatformPrincipal principal,
                                                                        HttpServletRequest httpRequest) {
-        pluginGovernanceService.transferOwner(namespace, slug, request.ownerId(), platformActor(principal),
+        pluginGovernanceWorkFlowAppService.transferOwner(namespace, slug, request.ownerId(), platformActor(principal),
                 AuditRequestContext.from(httpRequest));
         return ok("response.success.updated",
                 new AdminPluginOwnerTransferResponse(namespace, slug, request.ownerId().trim()));

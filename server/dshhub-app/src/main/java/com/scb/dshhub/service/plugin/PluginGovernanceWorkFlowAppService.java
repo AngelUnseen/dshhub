@@ -62,16 +62,16 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *
  * <p>授权口径与技能侧 {@code SkillGovernanceService} 对齐：
  * <ul>
- *   <li>归档 / 取消归档 / 撤版 / 列出可治理版本：所有者、空间 ADMIN/OWNER 或 SUPER_ADMIN；</li>
+ *   <li>归档 / 取消归档 / 撤版 / 列出可治理版本：所有者或空间 ADMIN/OWNER；</li>
  *   <li>隐藏 / 恢复：平台治理权限（{@code SUPER_ADMIN}），空间管理员不参与。</li>
  * </ul>
- * 平台角色不再从 portal 入口无条件放行：非所有者的平台管理员走
- * {@code /api/v1/admin/plugins} 的平台入口，与技能侧 {@code /api/v1/admin/skills} 同构。
+ * 平台角色不从 portal 入口参与判定：平台管理员走 {@code /api/v1/admin/plugins} 的平台入口，
+ * 与技能侧 {@code /api/v1/admin/skills} 同构。
  */
 @Service
 @Transactional
-public class PluginGovernanceService {
-    private static final Logger log = LoggerFactory.getLogger(PluginGovernanceService.class);
+public class PluginGovernanceWorkFlowAppService {
+    private static final Logger log = LoggerFactory.getLogger(PluginGovernanceWorkFlowAppService.class);
 
     private final NamespaceRepository namespaces;
     private final PluginRepository plugins;
@@ -91,14 +91,14 @@ public class PluginGovernanceService {
     private final ApplicationEventPublisher events;
     private final ObjectMapper mapper;
 
-    public PluginGovernanceService(NamespaceRepository namespaces, PluginRepository plugins,
-                                   PluginVersionRepository versions, PluginSubmitRepository submissions,
-                                   PluginScanReportRepository reports, PluginScanWaiverRepository waivers,
-                                   ReviewTaskRepository reviewTasks, NpmRegistryPort registry,
-                                   PluginIndexService index, AuditLogService audit, RequestIdAccessor requestId,
-                                   ObjectStorageService objectStorage, TarGzPackageReader packageReader,
-                                   NpmTarballNormalizer tarballNormalizer, ArchiveLimits archiveLimits,
-                                   ApplicationEventPublisher events, ObjectMapper mapper) {
+    public PluginGovernanceWorkFlowAppService(NamespaceRepository namespaces, PluginRepository plugins,
+                                              PluginVersionRepository versions, PluginSubmitRepository submissions,
+                                              PluginScanReportRepository reports, PluginScanWaiverRepository waivers,
+                                              ReviewTaskRepository reviewTasks, NpmRegistryPort registry,
+                                              PluginIndexService index, AuditLogService audit, RequestIdAccessor requestId,
+                                              ObjectStorageService objectStorage, TarGzPackageReader packageReader,
+                                              NpmTarballNormalizer tarballNormalizer, ArchiveLimits archiveLimits,
+                                              ApplicationEventPublisher events, ObjectMapper mapper) {
         this.namespaces = namespaces;
         this.plugins = plugins;
         this.versions = versions;
@@ -207,7 +207,7 @@ public class PluginGovernanceService {
             throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", plugin.getStatus());
         }
         PluginVersion version = versions.findByPluginIdAndVersion(plugin.getId(), versionNumber)
-                .orElseThrow(PluginGovernanceService::notFound);
+                .orElseThrow(PluginGovernanceWorkFlowAppService::notFound);
         PluginVersionStatus target = yank ? PluginVersionStatus.YANKED : PluginVersionStatus.PUBLISHED;
         PluginVersionStatus source = yank ? PluginVersionStatus.PUBLISHED : PluginVersionStatus.YANKED;
         if (version.getStatus() != source) {
@@ -248,7 +248,7 @@ public class PluginGovernanceService {
         Plugin plugin = load(namespace, slug);
         requirePermission(actor.canManage(plugin));
         PluginVersion version = versions.findByPluginIdAndVersion(plugin.getId(), versionNumber)
-                .orElseThrow(PluginGovernanceService::notFound);
+                .orElseThrow(PluginGovernanceWorkFlowAppService::notFound);
         if (version.getStatus() != PluginVersionStatus.SCAN_PASSED
                 && version.getStatus() != PluginVersionStatus.REJECTED) {
             throw new DomainBadRequestException("plugin.error.versionDeleteUnsupported", versionNumber);
@@ -285,7 +285,7 @@ public class PluginGovernanceService {
                                                           Actor actor, AuditRequestContext request) {
         Plugin plugin = load(namespace, slug);
         PluginVersion version = versions.findByPluginIdAndVersion(plugin.getId(), versionNumber)
-                .orElseThrow(PluginGovernanceService::notFound);
+                .orElseThrow(PluginGovernanceWorkFlowAppService::notFound);
         if (version.getStatus() != PluginVersionStatus.PENDING_REVIEW) {
             throw new DomainBadRequestException("review.withdraw.not_pending", version.getId());
         }
@@ -317,7 +317,7 @@ public class PluginGovernanceService {
         Plugin plugin = load(namespace, slug);
         requirePermission(actor.canManage(plugin));
         PluginVersion version = versions.findByPluginIdAndVersion(plugin.getId(), versionNumber)
-                .orElseThrow(PluginGovernanceService::notFound);
+                .orElseThrow(PluginGovernanceWorkFlowAppService::notFound);
         if (version.getStatus() != PluginVersionStatus.SCAN_PASSED) {
             throw new DomainBadRequestException("plugin.error.versionSubmitNotScanned", versionNumber);
         }
@@ -349,7 +349,7 @@ public class PluginGovernanceService {
             throw new DomainBadRequestException("plugin.error.confirmNotPrivate");
         }
         PluginVersion version = versions.findByPluginIdAndVersion(plugin.getId(), versionNumber)
-                .orElseThrow(PluginGovernanceService::notFound);
+                .orElseThrow(PluginGovernanceWorkFlowAppService::notFound);
         if (version.getStatus() != PluginVersionStatus.APPROVED
                 && version.getStatus() != PluginVersionStatus.SCAN_PASSED) {
             throw new DomainBadRequestException("plugin.error.versionConfirmNotUploaded", versionNumber);
@@ -382,7 +382,7 @@ public class PluginGovernanceService {
             throw new DomainBadRequestException("error.badRequest");
         }
         PluginVersion source = versions.findByPluginIdAndVersion(plugin.getId(), versionNumber)
-                .orElseThrow(PluginGovernanceService::notFound);
+                .orElseThrow(PluginGovernanceWorkFlowAppService::notFound);
         if (source.getStatus() != PluginVersionStatus.PUBLISHED) {
             throw new DomainBadRequestException("plugin.error.versionNotPublished", versionNumber);
         }
@@ -543,7 +543,7 @@ public class PluginGovernanceService {
                 .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", cleanNamespace))
                 .getId();
         return plugins.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
-                .findFirst().orElseThrow(PluginGovernanceService::notFound);
+                .findFirst().orElseThrow(PluginGovernanceWorkFlowAppService::notFound);
     }
 
     private List<PluginVersion> listed(Plugin plugin) {
