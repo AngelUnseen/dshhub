@@ -53,13 +53,13 @@ public class SkillDeleteAppService {
 
     @Transactional
     public DeleteResult deleteSkillById(Long skillId,
-                                        String actorUserId,
+                                        String userId,
                                         AuditRequestContext auditRequestContext) {
         Skill skill = skillRepository.findById(skillId)
                 .orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
         Namespace namespace = namespaceRepository.findById(skill.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", skill.getNamespaceId()));
-        return deleteExistingSkill(skill, namespace.getSlug(), skill.getSlug(), actorUserId, auditRequestContext, false, null);
+        return deleteExistingSkill(skill, namespace.getSlug(), skill.getSlug(), userId, auditRequestContext, false, null);
     }
 
     @Transactional
@@ -111,7 +111,7 @@ public class SkillDeleteAppService {
     private DeleteResult deleteExistingSkill(Skill skill,
                                              String namespace,
                                              String slug,
-                                             String actorUserId,
+                                             String userId,
                                              AuditRequestContext auditRequestContext,
                                              boolean enforcePortalOwnership,
                                              PlatformPrincipal principal) {
@@ -119,14 +119,14 @@ public class SkillDeleteAppService {
             throw new DomainForbiddenException("error.forbidden");
         }
         if (principal == null || !principal.platformRoles().contains("SKILL_ADMIN")) {
-            ownerAccess.assertCanWrite(skill, actorUserId,
+            ownerAccess.assertCanWrite(skill, userId,
                     principal == null ? java.util.Set.of() : principal.platformRoles());
         }
         searchIndexService.remove(skill.getId());
         skillHardDeleteService.hardDeleteSkill(
                 skill,
                 namespace,
-                actorUserId,
+                userId,
                 auditRequestContext != null ? auditRequestContext.clientIp() : null,
                 auditRequestContext != null ? auditRequestContext.userAgent() : null
         );

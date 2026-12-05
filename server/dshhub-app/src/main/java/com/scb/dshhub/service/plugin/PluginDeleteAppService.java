@@ -2,6 +2,7 @@ package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
@@ -37,30 +38,30 @@ public class PluginDeleteAppService {
     public record DeleteResult(Long pluginId, String namespace, String slug, boolean deleted) {
     }
 
-    private final NamespaceRepository namespaces;
-    private final PluginRepository plugins;
-    private final PluginVersionRepository versions;
-    private final PluginSubmitRepository submissions;
-    private final ReviewTaskRepository reviewTasks;
-    private final PluginIndexService index;
-    private final AuditLogService audit;
-    private final RequestIdAccessor requestId;
-    private final ObjectStorageService objectStorage;
+    private final NamespaceRepository namespaceRepository;
+    private final PluginRepository pluginRepository;
+    private final PluginVersionRepository pluginVersionRepository;
+    private final PluginSubmitRepository pluginSubmitRepository;
+    private final ReviewTaskRepository reviewTaskRepository;
+    private final PluginIndexService pluginIndexService;
+    private final AuditLogService auditLogService;
+    private final RequestIdAccessor requestIdAccessor;
+    private final ObjectStorageService objectStorageService;
 
-    public PluginDeleteAppService(NamespaceRepository namespaces, PluginRepository plugins,
-                                  PluginVersionRepository versions, PluginSubmitRepository submissions,
-                                  ReviewTaskRepository reviewTasks, PluginIndexService index,
-                                  AuditLogService audit, RequestIdAccessor requestId,
-                                  ObjectStorageService objectStorage) {
-        this.namespaces = namespaces;
-        this.plugins = plugins;
-        this.versions = versions;
-        this.submissions = submissions;
-        this.reviewTasks = reviewTasks;
-        this.index = index;
-        this.audit = audit;
-        this.requestId = requestId;
-        this.objectStorage = objectStorage;
+    public PluginDeleteAppService(NamespaceRepository namespaceRepository, PluginRepository pluginRepository,
+                                  PluginVersionRepository pluginVersionRepository, PluginSubmitRepository pluginSubmitRepository,
+                                  ReviewTaskRepository reviewTaskRepository, PluginIndexService pluginIndexService,
+                                  AuditLogService auditLogService, RequestIdAccessor requestIdAccessor,
+                                  ObjectStorageService objectStorageService) {
+        this.namespaceRepository = namespaceRepository;
+        this.pluginRepository = pluginRepository;
+        this.pluginVersionRepository = pluginVersionRepository;
+        this.pluginSubmitRepository = pluginSubmitRepository;
+        this.reviewTaskRepository = reviewTaskRepository;
+        this.pluginIndexService = pluginIndexService;
+        this.auditLogService = auditLogService;
+        this.requestIdAccessor = requestIdAccessor;
+        this.objectStorageService = objectStorageService;
     }
 
     @Transactional
@@ -70,13 +71,13 @@ public class PluginDeleteAppService {
         if (cleanNamespace == null || cleanNamespace.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
-        Long namespaceId = namespaces.findBySlug(cleanNamespace)
+        Long namespaceId = namespaceRepository.findBySlug(cleanNamespace)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", cleanNamespace))
                 .getId();
-        Plugin plugin = plugins.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
+        Plugin plugin = pluginRepository.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
                 .findFirst()
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", slug));
-        return deleteExisting(plugin, cleanNamespace, slug, actorId, auditContext);
+        return deleteExistingPlugin(plugin, cleanNamespace, slug, actorId, auditContext);
     }
 
     /** 门户入口：所有者本人或平台管理员可删除自己的插件。 */
@@ -88,10 +89,10 @@ public class PluginDeleteAppService {
         if (cleanNamespace == null || cleanNamespace.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
-        Long namespaceId = namespaces.findBySlug(cleanNamespace)
+        Long namespaceId = namespaceRepository.findBySlug(cleanNamespace)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", cleanNamespace))
                 .getId();
-        Plugin plugin = plugins.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
+        Plugin plugin = pluginRepository.findLockedByNamespaceIdAndSlug(namespaceId, slug).stream()
                 .findFirst()
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", slug));
         boolean platformAdmin = platformRoles != null
@@ -99,7 +100,7 @@ public class PluginDeleteAppService {
         if (!platformAdmin && !plugin.getOwnerId().equals(actorId)) {
             throw new com.scb.dshhub.domain.shared.exception.DomainForbiddenException("error.forbidden");
         }
-        return deleteExisting(plugin, cleanNamespace, slug, actorId, auditContext);
+        return deleteExistingPlugin(plugin, cleanNamespace, slug, actorId, auditContext);
     }
 
     /** 门户入口：按标识删除，权限同 {@link #deletePluginFromPortal}。 */
@@ -107,16 +108,16 @@ public class PluginDeleteAppService {
     public DeleteResult deletePluginByIdFromPortal(Long pluginId, String actorId,
                                                    java.util.Set<String> platformRoles,
                                                    AuditRequestContext auditContext) {
-        Plugin plugin = plugins.findById(pluginId)
+        Plugin plugin = pluginRepository.findById(pluginId)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", pluginId));
         boolean platformAdmin = platformRoles != null
                 && (platformRoles.contains("SUPER_ADMIN") || platformRoles.contains("SKILL_ADMIN"));
         if (!platformAdmin && !plugin.getOwnerId().equals(actorId)) {
             throw new com.scb.dshhub.domain.shared.exception.DomainForbiddenException("error.forbidden");
         }
-        String namespace = namespaces.findById(plugin.getNamespaceId())
+        String namespace = namespaceRepository.findById(plugin.getNamespaceId())
                 .map(item -> item.getSlug()).orElse("");
-        return deleteExisting(plugin, namespace, plugin.getSlug(), actorId, auditContext);
+        return deleteExistingPlugin(plugin, namespace, plugin.getSlug(), actorId, auditContext);
     }
 
     private String normalizeNamespace(String namespace) {
@@ -127,27 +128,32 @@ public class PluginDeleteAppService {
     }
 
     @Transactional
-    public DeleteResult deletePluginById(Long pluginId, String actorId, AuditRequestContext auditContext) {
-        Plugin plugin = plugins.findById(pluginId)
+    public DeleteResult deletePluginById(Long pluginId,
+                                         String userId,
+                                         AuditRequestContext auditRequestContext) {
+        Plugin plugin = pluginRepository.findById(pluginId)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", pluginId));
-        String namespace = namespaces.findById(plugin.getNamespaceId())
-                .map(item -> item.getSlug()).orElse("");
-        return deleteExisting(plugin, namespace, plugin.getSlug(), actorId, auditContext);
+        Namespace namespace = namespaceRepository.findById(plugin.getNamespaceId())
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", plugin.getNamespaceId()));
+        return deleteExistingPlugin(plugin, namespace.getSlug(), plugin.getSlug(), userId, auditRequestContext);
     }
 
-    private DeleteResult deleteExisting(Plugin plugin, String namespace, String slug, String actorId,
-                                        AuditRequestContext auditContext) {
+    private DeleteResult deleteExistingPlugin(Plugin plugin,
+                                              String namespace,
+                                              String slug,
+                                              String userId,
+                                              AuditRequestContext auditContext) {
         List<String> storageKeys = new ArrayList<>();
-        versions.findByPluginId(plugin.getId()).forEach(version -> storageKeys.add(version.getTarballKey()));
-        submissions.findByPluginId(plugin.getId()).forEach(item -> storageKeys.add(item.getStagedTarballKey()));
-        reviewTasks.deleteBySubjectTypeAndSubjectId(ReviewSubjectType.PLUGIN_VERSION, plugin.getId());
-        submissions.deleteByPluginId(plugin.getId());
-        plugins.delete(plugin);
-        plugins.flush();
-        index.markDirty();
+        pluginVersionRepository.findByPluginId(plugin.getId()).forEach(version -> storageKeys.add(version.getTarballKey()));
+        pluginSubmitRepository.findByPluginId(plugin.getId()).forEach(item -> storageKeys.add(item.getStagedTarballKey()));
+        reviewTaskRepository.deleteBySubjectTypeAndSubjectId(ReviewSubjectType.PLUGIN_VERSION, plugin.getId());
+        pluginSubmitRepository.deleteByPluginId(plugin.getId());
+        pluginRepository.delete(plugin);
+        pluginRepository.flush();
+        pluginIndexService.markDirty();
         deleteStorageAfterCommit(storageKeys);
-        audit.record(actorId, "DELETE_PLUGIN", "PLUGIN", plugin.getId(),
-                requestId.current(),
+        auditLogService.record(userId, "DELETE_PLUGIN", "PLUGIN", plugin.getId(),
+                requestIdAccessor.current(),
                 auditContext == null ? null : auditContext.clientIp(),
                 auditContext == null ? null : auditContext.userAgent(),
                 AuditDetail.builder().put("namespace", namespace).put("slug", slug)
@@ -175,7 +181,7 @@ public class PluginDeleteAppService {
 
     private void deleteStorage(List<String> keys) {
         try {
-            objectStorage.deleteObjects(keys);
+            objectStorageService.deleteObjects(keys);
         } catch (RuntimeException e) {
             log.warn("Failed to delete plugin storage after commit: keyCount={}", keys.size(), e);
         }
