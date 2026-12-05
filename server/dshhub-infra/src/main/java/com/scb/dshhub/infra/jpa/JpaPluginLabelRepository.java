@@ -3,13 +3,14 @@ package com.scb.dshhub.infra.jpa;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.PluginLabelRepository;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Repository;
 
 /**
  * {@link PluginLabelRepository} 的 JPA 适配器。
  *
- * <p>唯一键 {@code uq_plugin_label(plugin_id, label_id)} 由库兜底；适配器不吞异常，
- * 标签写入路径在插件行锁内判断是否已挂载，重复请求不会再次写入。
+ * <p>唯一键 {@code uq_plugin_label(plugin_id, label_id)} 由库兜底；适配器不吞异常、
+ * 也不在仓储里做业务判定，是否重复由调用方先用 {@link #findByPluginIdAndLabelId} 判断。
  */
 @Repository
 public class JpaPluginLabelRepository implements PluginLabelRepository {
@@ -39,10 +40,12 @@ public class JpaPluginLabelRepository implements PluginLabelRepository {
     }
 
     @Override
-    public void delete(Long pluginId, Long labelId) {
-        springData.findByPluginId(pluginId).stream()
-                .filter(link -> link.getLabelId().equals(labelId))
-                .findFirst()
-                .ifPresent(springData::delete);
+    public Optional<PluginLabel> findByPluginIdAndLabelId(Long pluginId, Long labelId) {
+        return springData.findByPluginIdAndLabelId(pluginId, labelId);
+    }
+
+    @Override
+    public void delete(PluginLabel link) {
+        springData.delete(link);
     }
 }

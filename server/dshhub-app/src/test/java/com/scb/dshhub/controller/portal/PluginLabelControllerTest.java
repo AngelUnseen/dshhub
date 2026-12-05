@@ -18,6 +18,7 @@ import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.label.LabelDefinition;
 import com.scb.dshhub.domain.label.LabelDefinitionRepository;
 import com.scb.dshhub.domain.label.LabelDefinitionService;
+import com.scb.dshhub.domain.label.LabelPermissionChecker;
 import com.scb.dshhub.domain.label.LabelTranslation;
 import com.scb.dshhub.domain.label.LabelType;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -29,6 +30,7 @@ import com.scb.dshhub.domain.plugin.PluginLabelRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginLabelService;
+import com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.exception.GlobalExceptionHandler;
 import com.scb.dshhub.metrics.DSHHubMetrics;
@@ -81,16 +83,19 @@ class PluginLabelControllerTest {
         var plugin = new Plugin(1L, "demo", "dsh-demo", "author", PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", 2L);
         plugin.pointToLatestVersion(42L);
-        when(plugins.findLockedPublishedByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
+        // 写路径与技能侧同形：按 namespace+slug 解析（不加行锁），领域服务再按 id 取一次资源。
+        when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
+        when(plugins.findById(2L)).thenReturn(Optional.of(plugin));
         var definition = new LabelDefinition("pick", type, true, 1, "super");
         ReflectionTestUtils.setField(definition, "id", 3L);
-        when(definitions.findBySlug("pick")).thenReturn(Optional.of(definition));
+        when(definitions.findBySlugIgnoreCase("pick")).thenReturn(Optional.of(definition));
         boolean attach = HttpMethod.PUT.equals(method);
         // attach 会把 save 的返回值投影成响应体，mock 默认返回 null 会让 List.of(...) 直接 NPE。
+        when(links.findByPluginId(2L)).thenReturn(List.of());
+        when(links.findByPluginIdAndLabelId(2L, 3L)).thenReturn(attach
+                ? Optional.empty()
+                : Optional.of(new PluginLabel(2L, 3L, "author")));
         when(links.save(any(PluginLabel.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        if (!attach) {
-            when(links.findByPluginId(2L)).thenReturn(List.of(new PluginLabel(2L, 3L, "author")));
-        }
 
         var clock = Clock.fixed(NOW, ZoneOffset.UTC);
         var responseFactory = new ApiResponseFactory(new StaticMessageSource(), clock, requestId);
@@ -98,9 +103,11 @@ class PluginLabelControllerTest {
         var labelDefinitions = mock(LabelDefinitionService.class);
         when(labelDefinitions.listByIds(any())).thenReturn(List.of(definition));
         when(labelDefinitions.listTranslationsByLabelIds(any())).thenReturn(Map.of());
-        var app = new PluginLabelAppService(namespaces, plugins, new PluginLabelService(links, definitions),
+        var app = new PluginLabelAppService(namespaces, plugins,
+                new PluginLabelService(plugins, definitions, links,
+                        new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class)), 10),
                 new LabelDtoProjector(labelDefinitions, new LabelLocalizationService()),
-                new PluginNamespaceContexts(), rbac, index, audit, requestId, clock);
+                new PluginNamespaceContexts(), rbac, index, audit, requestId);
         var mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, responseFactory))
                 .setControllerAdvice(new GlobalExceptionHandler(responseFactory,
                         mock(SensitiveLogSanitizer.class), mock(DSHHubMetrics.class), requestId))
@@ -124,14 +131,15 @@ class PluginLabelControllerTest {
             } else {
                 result.andExpect(jsonPath("$.data.message").value("Label detached"));
             }
-            assertThat(plugin.getUpdatedAt()).isEqualTo(NOW);
+            // 标签不是插件版本的一部分：挂摘只标脏索引，不动 updated_at（与技能侧一致）。
+            assertThat(plugin.getUpdatedAt()).isNull();
             verify(index).markDirty();
             verify(audit).record(eq(actor.id()), eq(attach ? "PLUGIN_LABEL_ATTACH" : "PLUGIN_LABEL_DETACH"),
                     eq("PLUGIN"), eq(2L), eq("trace-123"), any(), eq("S27"), contains("pick"));
             if (attach) {
                 verify(links).save(any(PluginLabel.class));
             } else {
-                verify(links).delete(2L, 3L);
+                verify(links).delete(any(PluginLabel.class));
             }
         } else {
             assertThat(plugin.getUpdatedAt()).isNull();
@@ -252,10 +260,11 @@ class PluginLabelControllerTest {
             var responseFactory = new ApiResponseFactory(new StaticMessageSource(),
                     Clock.fixed(NOW, ZoneOffset.UTC), requestId);
             var app = new PluginLabelAppService(namespaces, plugins,
-                    new PluginLabelService(links, mock(LabelDefinitionRepository.class)),
+                    new PluginLabelService(plugins, mock(LabelDefinitionRepository.class), links,
+                            new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class)), 10),
                     new LabelDtoProjector(definitions, new LabelLocalizationService()),
                     new PluginNamespaceContexts(), rbac, mock(PluginIndexService.class),
-                    mock(AuditLogService.class), requestId, Clock.fixed(NOW, ZoneOffset.UTC));
+                    mock(AuditLogService.class), requestId);
             this.mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, responseFactory))
                     .setControllerAdvice(new GlobalExceptionHandler(responseFactory,
                             mock(SensitiveLogSanitizer.class), mock(DSHHubMetrics.class), requestId))

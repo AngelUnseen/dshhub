@@ -3,6 +3,7 @@ package com.scb.dshhub.infra.jpa;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /**
@@ -15,4 +16,6 @@ public interface PluginLabelSpringDataRepository extends JpaRepository<PluginLab
     List<PluginLabel> findByPluginId(Long pluginId);
 
     List<PluginLabel> findByPluginIdIn(Collection<Long> pluginIds);
+
+    Optional<PluginLabel> findByPluginIdAndLabelId(Long pluginId, Long labelId);
 }

@@ -337,14 +337,15 @@ paths:
         挂标签（v2.21 替代原「改分类」端点）。权限：插件作者本人 / 空间 ADMIN / SUPER_ADMIN 可挂 `RECOMMENDED`；
         `PRIVILEGED` 仅 `SUPER_ADMIN` 可挂（判定复用技能侧 `canManageLabelType`）。
         标签候选来自 `GET /api/v1/labels`（与技能市场同一套词表），**客户端不能凭 slug 自造标签**——不在词表内返回 404。
-        挂载触发索引重建、写审计、刷新 `updated_at`。幂等：重复挂同标签返回 204 不报错。
+        挂载触发索引重建、写审计；标签不属于插件版本，**不改 `plugin.updated_at`**（与技能侧 `skill_label` 一致，
+        `updated_at` 只表达版本 / 可见性 / 归档这类插件本身的变更）。幂等：重复挂同标签返回 204 不报错。
       responses:
         '204': { description: 已挂载 }
         '403': { $ref: '#/components/responses/PluginError' }
         '404': { $ref: '#/components/responses/PluginError' }
     delete:
       security: [{ sessionCookie: [] }]
-      description: 摘标签（权限同上）；触发索引重建、写审计、刷新 `updated_at`。幂等：摘不存在的标签返回 204。
+      description: 摘标签（权限同上）；触发索引重建、写审计，同样不改 `plugin.updated_at`。幂等：摘不存在的标签返回 204。
       responses:
         '204': { description: 已摘除 }
         '403': { $ref: '#/components/responses/PluginError' }

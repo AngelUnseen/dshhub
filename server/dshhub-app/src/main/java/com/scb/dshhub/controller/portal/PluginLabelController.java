@@ -17,10 +17,6 @@ import org.springframework.web.bind.annotation.*;
 
 /**
  * 插件分类标签管理控制器。
- *
- * <p>形状与 {@link SkillLabelController} 保持一致：身份取 {@code AuthContextFilter} 投影的
- * {@code userId} / {@code userNsRoles} 请求属性（不解析 principal），三个方法都返回
- * {@code ApiResponse} 信封，读写状态码交给统一的响应工厂，不用方法级注解覆写。
  */
 @RestController
 @RequestMapping({
@@ -54,9 +50,6 @@ public class PluginLabelController extends BaseApiController {
 
     /**
      * 添加插件分类标签。
-     *
-     * <p>{@code labelSlug} 保留 {@code PluginLabelSlug} 词表约束（与技能侧唯一的注解差异，
-     * 那里是裸 String）；去掉只会让生成类型退化，不影响行为。
      */
     @PutMapping("/{labelSlug}")
     public ApiResponse<LabelDto> attachLabel(@PathVariable String namespace,

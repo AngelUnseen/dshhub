@@ -318,6 +318,7 @@ dshhub:
     max-definitions: ${DSHHUB_LABEL_MAX_DEFINITIONS:100}
     max-per-skill: ${DSHHUB_LABEL_MAX_PER_SKILL:10}
     max-per-suite: ${DSHHUB_LABEL_MAX_PER_SUITE:10}
+    max-per-plugin: ${DSHHUB_LABEL_MAX_PER_PLUGIN:10}
   search:
     engine: postgres
     rebuild-on-startup: false

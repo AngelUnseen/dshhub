@@ -61,6 +61,7 @@ public class SkillLabelAppService {
         this.requestIdAccessor = requestIdAccessor;
     }
 
+    @Transactional(readOnly = true)
     public List<LabelDto> listSkillLabels(String namespaceSlug,
                                           String skillSlug,
                                           String userId,
