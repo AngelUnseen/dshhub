@@ -72,7 +72,7 @@ class PluginPublishRetryServiceTest {
         when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
         plugin = new Plugin(NAMESPACE_ID, "demo", "demo", AUTHOR, PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "id", PLUGIN_ID);
-        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "demo")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "demo")).thenReturn(Optional.of(plugin));
         version = approvedZipVersion();
         when(versions.findByPluginIdAndVersion(PLUGIN_ID, "1.0.0")).thenReturn(Optional.of(version));
         when(requestIds.current()).thenReturn("request-test");

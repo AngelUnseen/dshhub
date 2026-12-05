@@ -162,7 +162,7 @@ public class PluginScanSummaryService {
             String namespaceSlug, String slug, String version, PluginVisibilityActor actor) {
         var namespace = namespaces.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) return PluginQueryService.Lookup.notFound();
-        var plugin = plugins.findByNamespaceIdAndSlug(namespace.get().getId(), slug).stream().findFirst();
+        var plugin = plugins.findByNamespaceIdAndSlug(namespace.get().getId(), slug);
         if (plugin.isEmpty()) return PluginQueryService.Lookup.notFound();
         if (!com.scb.dshhub.domain.plugin.service.PluginLabelService.canManage(plugin.get(), actor)) {
             return PluginQueryService.Lookup.forbidden();
@@ -192,9 +192,8 @@ public class PluginScanSummaryService {
     }
 
     private Optional<Plugin> findPublishedPlugin(Long namespaceId, String pluginSlug) {
-        return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug).stream()
-                .filter(Plugin::isPublished)
-                .findFirst();
+        return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug)
+                .filter(Plugin::isPublished);
     }
 
     private PluginScanReportResponse toResponse(PluginScanReport report) {

@@ -79,7 +79,7 @@ class PluginLabelControllerTest {
         ReflectionTestUtils.setField(plugin, "id", 2L);
         plugin.pointToLatestVersion(42L);
         // 写路径与技能侧同形：按 namespace+slug 解析（不加行锁），领域服务再按 id 取一次资源。
-        when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(Optional.of(plugin));
         when(plugins.findById(2L)).thenReturn(Optional.of(plugin));
         var definition = new LabelDefinition("pick", type, true, 1, "super");
         ReflectionTestUtils.setField(definition, "id", 3L);
@@ -221,7 +221,7 @@ class PluginLabelControllerTest {
                 .andExpect(jsonPath("$.msg").value("error.namespace.slug.notFound"));
 
         // 空间存在、插件不存在（含"从未上架"）走另一条 message key。
-        when(fixture.plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of());
+        when(fixture.plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(Optional.empty());
         fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.msg").value("error.plugin.notFound"));
@@ -283,7 +283,7 @@ class PluginLabelControllerTest {
             if (listed) {
                 plugin.pointToLatestVersion(42L);
             }
-            when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
+            when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(Optional.of(plugin));
 
             var requestId = mock(RequestIdAccessor.class);
             when(requestId.current()).thenReturn("trace-list");

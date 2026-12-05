@@ -92,7 +92,7 @@ class S18DistributionSourceSinglePointTest {
         ReflectionTestUtils.setField(namespace, "id", 1L);
         namespace.setStatus(NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
-        when(plugins.findByNamespaceSlugAndSlug("team-a", "hello")).thenReturn(List.of(plugin()));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin()));
         when(versions.findByPluginId(10L)).thenReturn(List.of(version()));
         queryService = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),

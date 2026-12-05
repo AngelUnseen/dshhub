@@ -159,7 +159,7 @@ class S17InstallPromptUniquenessTest {
         ReflectionTestUtils.setField(plugin, "id", 10L);
         plugin.setDisplayName("Hello plugin");
         plugin.pointToLatestVersion(20L);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin));
         when(versions.findByPluginId(10L)).thenReturn(List.of(history));
     }
 

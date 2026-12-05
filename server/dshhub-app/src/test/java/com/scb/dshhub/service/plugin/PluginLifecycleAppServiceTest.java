@@ -95,7 +95,7 @@ class PluginLifecycleAppServiceTest {
         ReflectionTestUtils.setField(namespace, "id", 1L);
         ReflectionTestUtils.setField(plugin, "id", 2L);
         when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
-        when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(Optional.of(plugin));
     }
 
     @Test

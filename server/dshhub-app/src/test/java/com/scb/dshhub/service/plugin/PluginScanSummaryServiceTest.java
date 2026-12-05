@@ -55,7 +55,7 @@ class PluginScanSummaryServiceTest {
         givenVisiblePublicPlugin();
         Plugin plugin = plugin(true, PluginVisibility.PUBLIC);
         when(plugin.getOwnerId()).thenReturn("new-owner");
-        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(Optional.of(plugin));
         PluginVersion published = version(PluginVersionStatus.PUBLISHED);
         when(versions.findByPluginIdAndVersion(1L, "1.1.0"))
                 .thenReturn(Optional.of(published));
@@ -166,7 +166,7 @@ class PluginScanSummaryServiceTest {
         PluginScanReport report = succeededReport(9L);
         when(hidden.isHidden()).thenReturn(true);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
-        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(hidden));
+        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(Optional.of(hidden));
         when(versions.findByPluginId(1L)).thenReturn(List.of(listed));
         when(scanReports.findLatestSucceededByVersionId(VERSION_ID)).thenReturn(Optional.of(report));
 
@@ -182,7 +182,7 @@ class PluginScanSummaryServiceTest {
         Namespace namespace = namespace();
         Plugin pending = plugin(false, PluginVisibility.PUBLIC);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
-        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(pending));
+        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(Optional.of(pending));
 
         PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
                 "team-a", "hello", "1.1.0", PluginVisibilityActor.anonymous());
@@ -291,7 +291,7 @@ class PluginScanSummaryServiceTest {
         Plugin plugin = plugin(true, visibility);
         PluginVersion listed = version(PluginVersionStatus.PUBLISHED);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
-        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(Optional.of(plugin));
         when(versions.findByPluginId(1L)).thenReturn(List.of(listed));
     }
 

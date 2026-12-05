@@ -39,7 +39,7 @@ class PluginDeleteAppServiceTest {
 
     @Test
     void deleteByNameReturnsNotDeletedWhenNamespaceIsMissing() {
-        when(plugins.findByNamespaceSlugAndSlug("global", "missing")).thenReturn(List.of());
+        when(plugins.findByNamespaceSlugAndSlug("global", "missing")).thenReturn(Optional.empty());
 
         var result = service.deletePlugin("@global", "missing", "admin", null);
 
@@ -49,7 +49,7 @@ class PluginDeleteAppServiceTest {
 
     @Test
     void portalDeleteReturnsNotDeletedWhenPluginIsMissing() {
-        when(plugins.findByNamespaceSlugAndSlug("global", "missing")).thenReturn(List.of());
+        when(plugins.findByNamespaceSlugAndSlug("global", "missing")).thenReturn(Optional.empty());
 
         var result = service.deletePluginFromPortal("global", "missing", principal("owner", Set.of()), null);
 
@@ -60,7 +60,7 @@ class PluginDeleteAppServiceTest {
     @Test
     void skillAdminCannotDeleteAnotherOwnersPluginFromPortal() {
         Plugin plugin = org.mockito.Mockito.mock(Plugin.class);
-        when(plugins.findByNamespaceSlugAndSlug("global", "demo")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceSlugAndSlug("global", "demo")).thenReturn(Optional.of(plugin));
         when(plugin.getOwnerId()).thenReturn("owner");
 
         assertThatThrownBy(() -> service.deletePluginFromPortal("global", "demo",
@@ -115,7 +115,7 @@ class PluginDeleteAppServiceTest {
     @Test
     void portalOwnerWriteCheckRunsBeforeDeletion() {
         Plugin plugin = org.mockito.Mockito.mock(Plugin.class);
-        when(plugins.findByNamespaceSlugAndSlug("global", "demo")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceSlugAndSlug("global", "demo")).thenReturn(Optional.of(plugin));
         when(plugin.getOwnerId()).thenReturn("owner");
         org.mockito.Mockito.doThrow(new DomainForbiddenException("error.plugin.owner.readOnly"))
                 .when(ownerAccess).assertCanWrite(plugin, "owner", Set.of("USER"));

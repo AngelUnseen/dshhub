@@ -12,10 +12,10 @@ public interface PluginRepository {
     Optional<Plugin> findLockedById(Long id);
     Optional<Plugin> findActiveByPackageName(String packageName);
     Optional<Plugin> findLockedActiveByPackageName(String packageName);
+    Optional<Plugin> findByNamespaceIdAndSlug(Long namespaceId, String slug);
+    Optional<Plugin> findByNamespaceSlugAndSlug(String namespaceSlug, String slug);
 
     List<Plugin> findByIdIn(List<Long> ids);
-    List<Plugin> findByNamespaceIdAndSlug(Long namespaceId, String slug);
-    List<Plugin> findByNamespaceSlugAndSlug(String namespaceSlug, String slug);
 
     Page<Plugin> findByCreatedBy(String createdBy, Pageable pageable);
     Page<Plugin> findByOwnerId(String ownerId, Pageable pageable);

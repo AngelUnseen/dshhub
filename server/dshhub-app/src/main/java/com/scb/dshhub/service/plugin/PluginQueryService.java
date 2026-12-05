@@ -269,8 +269,7 @@ public class PluginQueryService {
         if (namespace.isEmpty()) {
             return Lookup.notFound();
         }
-        Optional<Plugin> candidate = plugins.findByNamespaceIdAndSlug(namespace.get().getId(), pluginSlug).stream()
-                .findFirst();
+        Optional<Plugin> candidate = plugins.findByNamespaceIdAndSlug(namespace.get().getId(), pluginSlug);
         if (candidate.isEmpty() || actor == null || !actor.isAuthorOf(candidate.get())) {
             return Lookup.notFound();
         }
@@ -520,9 +519,8 @@ public class PluginQueryService {
     }
 
     private Optional<Plugin> findPublishedPlugin(Long namespaceId, String pluginSlug) {
-        return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug).stream()
-                .filter(Plugin::isPublished)
-                .findFirst();
+        return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug)
+                .filter(Plugin::isPublished);
     }
 
     private static String blankToNull(String value) {

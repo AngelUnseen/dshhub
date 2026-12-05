@@ -147,8 +147,7 @@ public class PluginLabelAppService {
      */
     private Plugin resolvePlugin(String namespaceSlug, String pluginSlug) {
         Namespace namespace = requireNamespace(namespaceSlug);
-        return pluginRepository.findByNamespaceIdAndSlug(namespace.getId(), pluginSlug).stream()
-                .findFirst()
+        return pluginRepository.findByNamespaceIdAndSlug(namespace.getId(), pluginSlug)
                 .orElseThrow(() -> new DomainBadRequestException("error.plugin.notFound", pluginSlug));
     }
 

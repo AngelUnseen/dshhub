@@ -29,8 +29,8 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     @Override
     @Query("select p from Plugin p join Namespace n on p.namespaceId = n.id "
             + "where n.slug = :namespaceSlug and p.slug = :slug")
-    List<Plugin> findByNamespaceSlugAndSlug(@Param("namespaceSlug") String namespaceSlug,
-                                            @Param("slug") String slug);
+    Optional<Plugin> findByNamespaceSlugAndSlug(@Param("namespaceSlug") String namespaceSlug,
+                                                @Param("slug") String slug);
 
     @Override
     @Query("select p from Plugin p where p.packageName = :packageName")

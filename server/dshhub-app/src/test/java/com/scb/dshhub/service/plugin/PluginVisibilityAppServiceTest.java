@@ -143,7 +143,7 @@ class PluginVisibilityAppServiceTest {
         when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
         Plugin plugin = new Plugin(1L, "hello", "dsh-plugin-hello", "author", visibility);
         ReflectionTestUtils.setField(plugin, "id", 2L);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin));
         plugin.pointToLatestVersion(3L);
         var version = mock(com.scb.dshhub.domain.plugin.PluginVersion.class);
         when(version.getId()).thenReturn(3L);

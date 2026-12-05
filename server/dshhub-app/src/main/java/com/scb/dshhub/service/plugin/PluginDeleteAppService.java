@@ -87,8 +87,7 @@ public class PluginDeleteAppService {
     }
 
     private Optional<Plugin> findPlugin(String namespaceSlug, String slug) {
-        return pluginRepository.findByNamespaceSlugAndSlug(namespaceSlug, slug)
-                .stream().findFirst();
+        return pluginRepository.findByNamespaceSlugAndSlug(namespaceSlug, slug);
     }
 
     private String normalizeNamespace(String namespace) {

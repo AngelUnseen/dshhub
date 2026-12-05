@@ -85,8 +85,7 @@ public class PluginPublishRetryService {
                              Set<String> platformRoles, AuditRequestContext context) {
         Namespace namespace = namespaces.findBySlug(namespaceSlug)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", namespaceSlug));
-        Plugin plugin = plugins.findByNamespaceIdAndSlug(namespace.getId(), pluginSlug).stream()
-                .findFirst()
+        Plugin plugin = plugins.findByNamespaceIdAndSlug(namespace.getId(), pluginSlug)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", pluginSlug));
         PluginVersion pluginVersion = versions.findByPluginIdAndVersion(plugin.getId(), version)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", version));

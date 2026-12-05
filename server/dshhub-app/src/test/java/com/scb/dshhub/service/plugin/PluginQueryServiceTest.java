@@ -100,7 +100,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(draft));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
 
         PluginQueryService.Lookup<PluginDetailResponse> lookup =
                 service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
@@ -114,7 +114,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.FROZEN);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(listed));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
 
         PluginQueryService.Lookup<PluginDetailResponse> lookup =
                 service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
@@ -129,7 +129,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.NAMESPACE_ONLY);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(listed));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
 
         PluginQueryService.Lookup<PluginDetailResponse> lookup =
                 service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
@@ -259,7 +259,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.FROZEN);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(listed));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
 
         PluginQueryService.Lookup<PluginQueryService.InstallTarget> lookup =
                 service.findInstallTarget("team-a", "hello", "1.0.0");
@@ -331,7 +331,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(listed));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
         when(versions.findByPluginId(10L)).thenReturn(List.of(yankedVersion()));
 
         assertThat(service.detail("team-a", "hello", PluginVisibilityActor.anonymous()).denial())
@@ -344,7 +344,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(listed));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
         PluginVersion publishing = new PluginVersion(10L, "2.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(publishing, "id", 30L);
@@ -378,7 +378,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(plugins.findByNamespaceIdAndSlug(1L, "hello"))
-                .thenReturn(List.of(listedPlugin(10L, 1L, "hello", visibility)));
+                .thenReturn(Optional.of(listedPlugin(10L, 1L, "hello", visibility)));
         when(versions.findByPluginId(10L)).thenReturn(List.of(gitVersion));
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Git(gitUrl, commit));
@@ -464,7 +464,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(draft));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
         when(versions.findByPluginId(10L)).thenReturn(List.of(
                 pendingVersion(30L, 10L, "0.1.0", PluginVersionStatus.PENDING_REVIEW)));
 
@@ -494,7 +494,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(draft));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
 
         PluginQueryService.Lookup<PluginDetailResponse> stranger =
                 service.detail("team-a", "hello", PluginVisibilityActor.of("stranger", Map.of(), false));
@@ -528,7 +528,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(draft));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
         when(versions.findByPluginId(10L)).thenReturn(List.of());
 
         PluginQueryService.Lookup<PluginDetailResponse> lookup =
@@ -550,7 +550,7 @@ class PluginQueryServiceTest {
         Namespace namespace = namespace(1L, "team-a", "Team A", namespaceStatus);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin plugin = listedPlugin(10L, 1L, "hello", visibility);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(List.of(plugin));
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin));
         when(versions.findByPluginId(10L)).thenReturn(List.of(
                 latestVersion(), listedVersion(20L, 10L, "1.0.0", 1_700_000_100L), yankedVersion()));
         when(resolver.resolve(anyString(), any(), any()))

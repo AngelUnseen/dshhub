@@ -279,8 +279,7 @@ public class PluginLifecycleAppService {
         String cleanNamespace = namespaceSlug.startsWith("@") ? namespaceSlug.substring(1) : namespaceSlug;
         Namespace namespace = namespaceRepository.findBySlug(cleanNamespace)
                 .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", cleanNamespace));
-        return pluginRepository.findByNamespaceIdAndSlug(namespace.getId(), pluginSlug).stream()
-                .findFirst()
+        return pluginRepository.findByNamespaceIdAndSlug(namespace.getId(), pluginSlug)
                 .orElseThrow(() ->  new DomainNotFoundException("error.plugin.notFound", cleanNamespace));
     }
 
