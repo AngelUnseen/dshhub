@@ -99,13 +99,13 @@ public class SkillDeleteAppService {
     private DeleteResult deleteSkillForActor(String namespace,
                                              String slug,
                                              String targetOwnerId,
-                                             String actorUserId,
+                                             String userId,
                                              AuditRequestContext auditRequestContext) {
         String normalizedNamespace = normalizeNamespace(namespace);
         List<Skill> candidates = skillRepository.findByNamespaceSlugAndSlug(normalizedNamespace, slug);
         Optional<Skill> target = resolveSkill(candidates, targetOwnerId, null);
         return target
-                .map(skill -> deleteExistingSkill(skill, normalizedNamespace, slug, actorUserId, auditRequestContext, false, null))
+                .map(skill -> deleteExistingSkill(skill, normalizedNamespace, slug, userId, auditRequestContext, false, null))
                 .orElseGet(() -> new DeleteResult(null, normalizedNamespace, slug, false));
     }
 

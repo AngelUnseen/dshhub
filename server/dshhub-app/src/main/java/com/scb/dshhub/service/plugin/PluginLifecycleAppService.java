@@ -53,13 +53,13 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse archivePlugin(String namespace,
-                                                         String slug,
+    public PluginLifecycleMutationResponse archivePlugin(String namespaceSlug,
+                                                         String pluginSlug,
                                                          AdminPluginActionRequest request,
                                                          String userId,
                                                          Map<Long, NamespaceRole> userNamespaceRoles,
                                                          AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         boolean changed = plugin.getStatus() != PluginStatus.ARCHIVED;
         Plugin archived = pluginGovernanceService.archivePlugin(
                 plugin,
@@ -77,12 +77,12 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse unarchivePlugin(String namespace,
-                                                           String slug,
+    public PluginLifecycleMutationResponse unarchivePlugin(String namespaceSlug,
+                                                           String pluginSlug,
                                                            String userId,
                                                            Map<Long, NamespaceRole> userNamespaceRoles,
                                                            AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         boolean changed = plugin.getStatus() == PluginStatus.ARCHIVED;
         Plugin restored = pluginGovernanceService.unarchivePlugin(
                 plugin,
@@ -99,13 +99,13 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse deleteVersion(String namespace,
-                                                         String slug,
+    public PluginLifecycleMutationResponse deleteVersion(String namespaceSlug,
+                                                         String pluginSlug,
                                                          String version,
                                                          String userId,
                                                          Map<Long, NamespaceRole> userNamespaceRoles,
                                                          AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
         pluginGovernanceService.deleteVersion(
                 plugin,
@@ -121,14 +121,14 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse yankVersion(String namespace,
-                                                       String slug,
+    public PluginLifecycleMutationResponse yankVersion(String namespaceSlug,
+                                                       String pluginSlug,
                                                        String version,
                                                        AdminPluginActionRequest request,
                                                        String userId,
                                                        Map<Long, NamespaceRole> userNamespaceRoles,
                                                        AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
         PluginVersion yanked = pluginGovernanceService.yankVersion(
                 plugin,
@@ -146,12 +146,12 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse withdrawReview(String namespace,
-                                                          String slug,
+    public PluginLifecycleMutationResponse withdrawReview(String namespaceSlug,
+                                                          String pluginSlug,
                                                           String version,
                                                           String userId,
                                                           AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
         PluginVersion withdrawn = pluginGovernanceService.withdrawReview(
                 plugin,
@@ -167,14 +167,14 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse rereleaseVersion(String namespace,
-                                                            String slug,
+    public PluginLifecycleMutationResponse rereleaseVersion(String namespaceSlug,
+                                                            String pluginSlug,
                                                             String version,
                                                             PluginVersionRereleaseRequest request,
                                                             String userId,
                                                             Map<Long, NamespaceRole> userNamespaceRoles,
                                                             AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
         PluginSubmit submission = pluginRereleaseAppService.rerelease(
                 plugin,
@@ -189,13 +189,13 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse submitForReview(String namespace,
-                                                           String slug,
+    public PluginLifecycleMutationResponse submitForReview(String namespaceSlug,
+                                                           String pluginSlug,
                                                            String version,
                                                            String userId,
                                                            Map<Long, NamespaceRole> userNamespaceRoles,
                                                            AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
         PluginVersion submitted = pluginGovernanceService.submitForReview(
                 plugin,
@@ -212,13 +212,13 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse confirmPublish(String namespace,
-                                                          String slug,
+    public PluginLifecycleMutationResponse confirmPublish(String namespaceSlug,
+                                                          String pluginSlug,
                                                           String version,
                                                           String userId,
                                                           Map<Long, NamespaceRole> userNamespaceRoles,
                                                           AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
         PluginVersion confirmed = pluginGovernanceService.confirmPublish(
                 plugin,
@@ -235,13 +235,13 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse hidePlugin(String namespace,
-                                                      String slug,
+    public PluginLifecycleMutationResponse hidePlugin(String namespaceSlug,
+                                                      String pluginSlug,
                                                       String reason,
                                                       String userId,
                                                       Set<String> platformRoles,
                                                       AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         pluginGovernanceService.hidePlugin(plugin, userId, platformRoles,
                 auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current(), reason);
         pluginIndexService.markDirty();
@@ -249,12 +249,12 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse unhidePlugin(String namespace,
-                                                        String slug,
+    public PluginLifecycleMutationResponse unhidePlugin(String namespaceSlug,
+                                                        String pluginSlug,
                                                         String userId,
                                                         Set<String> platformRoles,
                                                         AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         pluginGovernanceService.unhidePlugin(plugin, userId, platformRoles,
                 auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current());
         pluginIndexService.markDirty();
@@ -262,13 +262,13 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse transferOwner(String namespace,
-                                                         String slug,
+    public PluginLifecycleMutationResponse transferOwner(String namespaceSlug,
+                                                         String pluginSlug,
                                                          String newOwnerId,
                                                          String userId,
                                                          Set<String> platformRoles,
                                                          AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
+        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         pluginGovernanceService.transferOwner(plugin, newOwnerId, userId, platformRoles,
                 auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current());
         pluginIndexService.markDirty();

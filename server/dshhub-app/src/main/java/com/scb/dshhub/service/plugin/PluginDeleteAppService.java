@@ -45,14 +45,14 @@ public class PluginDeleteAppService {
     }
 
     @Transactional
-    public DeleteResult deletePlugin(String namespace, String slug, String actorId,
+    public DeleteResult deletePlugin(String namespace,
+                                     String slug,
+                                     String userId,
                                      AuditRequestContext auditContext) {
         String cleanNamespace = normalizeNamespace(namespace);
-        if (cleanNamespace == null || cleanNamespace.isBlank()) {
-            throw new DomainBadRequestException("error.badRequest");
-        }
-        return findPlugin(cleanNamespace, slug)
-                .map(plugin -> deleteExistingPlugin(plugin, cleanNamespace, slug, actorId,
+        Optional<Plugin> target = findPlugin(cleanNamespace, slug);
+        return target
+                .map(plugin -> deleteExistingPlugin(plugin, cleanNamespace, slug, userId,
                         auditContext, false, null))
                 .orElseGet(() -> new DeleteResult(null, cleanNamespace, slug, false));
     }
@@ -86,8 +86,8 @@ public class PluginDeleteAppService {
                 principal == null ? null : principal.userId(), auditContext, true, principal);
     }
 
-    private Optional<Plugin> findPlugin(String namespace, String slug) {
-        return namespaceRepository.findBySlug(namespace)
+    private Optional<Plugin> findPlugin(String namespaceSlug, String slug) {
+        return namespaceRepository.findBySlug(namespaceSlug)
                 .flatMap(item -> pluginRepository.findLockedByNamespaceIdAndSlug(item.getId(), slug)
                         .stream().findFirst());
     }
