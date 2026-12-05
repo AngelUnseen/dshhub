@@ -65,11 +65,13 @@ class PluginLifecycleAppServiceTest {
                     reviewTasks, audit, events, objectStorage);
     private final PluginRereleaseAppService rerelease = new PluginRereleaseAppService(governance, versions,
             submissions, objectStorage,
-            new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
-            new com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer(),
+            new com.scb.dshhub.domain.plugin.archive.PluginPackageRebuildService(
+                    new com.scb.dshhub.infra.plugin.archive.CommonsCompressTarballAssembler(
+                            new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
+                            new com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer())),
             new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2048, 200L * 1024L * 1024L,
                     50L * 1024L * 1024L, 4L * 1024L * 1024L, 200, 64L * 1024L * 1024L),
-            audit, requestId, new com.fasterxml.jackson.databind.ObjectMapper());
+            audit, requestId);
     private final PluginLifecycleAppService service = new PluginLifecycleAppService(namespaces, plugins, versions,
             governance, rerelease, index, requestId);
     /** 所有者：作者本人，空间普通成员但不是管理员（技能侧 owner 可归档，插件侧同口径）。 */
