@@ -426,12 +426,6 @@ public class PluginVersion {
         this.status = PluginVersionStatus.YANKED;
     }
 
-    public void unyank(String actor) {
-        requireNonBlank(actor, "actor");
-        requireStatus(PluginVersionStatus.YANKED);
-        this.status = PluginVersionStatus.PUBLISHED;
-    }
-
     public void attachScanReport(Long reportId, PluginScanVerdict verdict) {
         this.scanReportId = Objects.requireNonNull(reportId, "reportId must not be null");
         this.scanVerdict = verdict == null ? null : verdict.dbValue();

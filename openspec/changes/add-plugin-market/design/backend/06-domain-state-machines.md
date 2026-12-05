@@ -75,7 +75,6 @@ stateDiagram-v2
     PUBLISHING --> SCAN_PASSED: 重试耗尽/不可重试（免审空间：回待上架态）
     PUBLISHING --> PUBLISHED: 代发成功
     PUBLISHED --> YANKED: 撤版
-    YANKED --> PUBLISHED: 恢复（制品仍在，不走代发）
     PUBLISHED --> HIDDEN_BY_PARENT: 插件级下架
     REJECTED --> [*]
 ```
@@ -90,7 +89,7 @@ stateDiagram-v2
 > - **状态枚举不增不减，只收窄可达性**：`PUBLISHING` / `PUBLISH_FAILED` 仍保留在枚举与 CHECK 约束里（DB 里有历史含义、运维查"为什么没上架"时要能区分"从没排过队"与"排过队但失败"），但生成路径只有上传型来源。**不要再为 npm/git 造「直上」专用的新状态值**——那会让"发布"这一件事有两个状态名，索引与审计要写两套判断。
 > - **`APPROVED` 对 npm/git 是过路态、不落库**：审核通过时在同一事务内继续置 `PUBLISHED`（写 `publish_timestamp` + `markDirty` + `PLUGIN_VERSION_LISTED` 审计）。刻意不持久化 `APPROVED`，是为了不触发约束 `ck_plugin_version_publish_retry_coherence`（它要求 `status='APPROVED'` 时 `next_attempt_at IS NOT NULL`）——一个"待代发但永远不会被 worker 领走"的行会让队列谓词与告警长期误报。
 >
-> **无孤儿态自检**（每个态都有入边、每个终态可达）：`SCAN_PASSED` ← 起点 + `PUBLISHING` 免审失败回退；`PENDING_REVIEW` ← `SCAN_PASSED`；`APPROVED` ← `PENDING_REVIEW` 通过 + `PUBLISHING` 需审空间失败回退；`PUBLISHING` ← `SCAN_PASSED`（免审 zip/folder）/ `APPROVED`（zip/folder）/ 自身重试自环 / 手动重试；`PUBLISHED` ← `PUBLISHING` 成功（zip/folder）+ **`SCAN_PASSED` 免审直上（npm/git）+ `APPROVED` 审核通过直上（npm/git）** + `YANKED` 恢复；`REJECTED` ← `PENDING_REVIEW` 拒绝（终态）；`YANKED` ← `PUBLISHED` 撤版。
+> **无孤儿态自检**（每个态都有入边、每个终态可达）：`SCAN_PASSED` ← 起点 + `PUBLISHING` 免审失败回退；`PENDING_REVIEW` ← `SCAN_PASSED`；`APPROVED` ← `PENDING_REVIEW` 通过 + `PUBLISHING` 需审空间失败回退；`PUBLISHING` ← `SCAN_PASSED`（免审 zip/folder）/ `APPROVED`（zip/folder）/ 自身重试自环 / 手动重试；`PUBLISHED` ← `PUBLISHING` 成功（zip/folder）+ **`SCAN_PASSED` 免审直上（npm/git）+ `APPROVED` 审核通过直上（npm/git）**；`REJECTED` ← `PENDING_REVIEW` 拒绝（终态）；`YANKED` ← `PUBLISHED` 撤版。
 >
 > **旧的「已代发但未上架」态已删除，`PUBLISHED` 这个名字现在指「已发布、可安装」**：v2.2 曾用一个中间态表示"制品已推到私服、但本站还没上架"，这个语义在链路反转后不存在——代发成功即 `PUBLISHED`（`markDirty` 与代发在同一轮），代发失败就停在 `APPROVED`/`SCAN_PASSED`。删掉中间态还有一个好处：再也不会出现"私服上已经有、本站说没有"的窗口。
 >
@@ -116,8 +115,7 @@ stateDiagram-v2
 | 代发失败（需审核空间） | 4xx 不可重试，或 `publish_attempt >= maxAttempts` | 停在 `APPROVED`；`publish_error` 落脱敏原因；提交侧记 `PUBLISH_FAILED`；**审核结论保留** | `PLUGIN_PUBLISH_FAILED` |
 | 代发失败（免审空间） | 同上 | 退回 `SCAN_PASSED`；提交侧记 `PUBLISH_FAILED` | `PLUGIN_PUBLISH_FAILED` |
 | 手动重试发布 | 管理员（`SKILL_ADMIN`/`SUPER_ADMIN`）或作者，版本 ∈ {`APPROVED`, `SCAN_PASSED`} 且父插件未上架；幂等（重复调用不改首次审计） | `publish_attempt` 清零、`next_attempt_at=now`，回队列 | `PLUGIN_VERSION_PUBLISH_RETRIED` |
-| 撤版 YANKED | 所有者 / 空间 ADMIN/OWNER / `SUPER_ADMIN`；`status='PUBLISHED'`；理由可选（自由文本进审计） | 从索引移除（下一轮）；tarball 保留；若撤掉的是最后一个 `PUBLISHED` 版本 → `latest_version_id` 清空（派生展示态自动回落到「待上架」，**不允许"已上架但无可安装版本"**；容器 `status` 不变）、否则回填剩余最高 PUBLISHED 版本、`markDirty`；作者在「我的插件」看到「已无可安装版本」，恢复上架必须先有至少一个可上架版本 | `PLUGIN_VERSION_YANKED`（含 reason） |
-| 恢复版本 PUBLISHED | 同上；`status='YANKED'`；最近成功报告裁决非 red；私服仍可取到制品（否则 409 `publishArtifactMissing`）；幂等 | 直接 `PUBLISHED`（**不走代发**：制品没被删，重复 publish 同版本会被私服拒），父插件若为 `hidden` 需再走"恢复上架"；`markDirty` | `PLUGIN_VERSION_UNYANKED` |
+| 撤版 YANKED | 所有者 / 空间 ADMIN/OWNER / `SUPER_ADMIN`；`status='PUBLISHED'`；理由可选（自由文本进审计） | 从索引移除（下一轮）；tarball 保留；若撤掉的是最后一个 `PUBLISHED` 版本 → `latest_version_id` 清空（派生展示态自动回落到「待上架」，**不允许"已上架但无可安装版本"**；容器 `status` 不变）、否则回填剩余最高 PUBLISHED 版本、`markDirty`；作者在「我的插件」看到「已无可安装版本」，恢复上架必须先有至少一个可上架版本；**撤版是单向终态**（与技能侧一致，不提供恢复），npm 同版本不可重发，误撤后只能发新版本号 | `PLUGIN_VERSION_YANKED`（含 reason） |
 
 **"已通过/待上架"三态（`SCAN_PASSED` 未审、`APPROVED` 待上架、`PUBLISHING` 上架中）的可见性**（产品裁决 + 新链路补充）：三者都**没有可安装制品**，对非成员一律按"未上架"处理——详情页 404、安装文档 404、不进索引；空间成员与作者在「我的插件」/空间插件 tab 可见，能看到当前阶段、失败原因（`publish_error`）、`publish_attempt` 与「重试发布」入口。**作者本人还能打开详情页**：同一个 `GET /plugins/{ns}/{slug}` 按 `resolutionMode=OWNER_PREVIEW` 返回草稿口径，阶段、失败原因与重试入口都在那一页上（`10-api-portal-openapi.md §7.2.3`）；空间成员只是列表可见、点进详情仍是 404。理由：非成员看到它没有任何可行动作，只会误以为市场里有个坏插件；而作者必须看得见"卡在哪一步"。**这三个态只对 `zip`/`folder` 存在**：npm/git 版本从扫描通过（或审核通过）那一刻起就是 `PUBLISHED`，不存在"已通过但没上架"的窗口，作者也不会看到"等待发布"。
 

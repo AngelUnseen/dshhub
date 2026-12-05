@@ -7,9 +7,9 @@ import com.scb.dshhub.dto.AdminPluginOwnerTransferRequest;
 import com.scb.dshhub.dto.AdminPluginOwnerTransferResponse;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
+import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginLifecycleAppService;
-import com.scb.dshhub.service.plugin.PluginLifecycleAppService.PluginGovernanceResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -43,7 +43,7 @@ public class AdminPluginController extends BaseApiController {
      */
     @PostMapping("/{namespace}/{slug}/hide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ApiResponse<PluginGovernanceResult> hidePlugin(@PathVariable String namespace,
+    public ApiResponse<PluginLifecycleMutationResponse> hidePlugin(@PathVariable String namespace,
                                                           @PathVariable String slug,
                                                           @RequestBody(required = false) AdminPluginActionRequest request,
                                                           @AuthenticationPrincipal PlatformPrincipal principal,
@@ -63,7 +63,7 @@ public class AdminPluginController extends BaseApiController {
      */
     @PostMapping("/{namespace}/{slug}/unhide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ApiResponse<PluginGovernanceResult> unhidePlugin(@PathVariable String namespace,
+    public ApiResponse<PluginLifecycleMutationResponse> unhidePlugin(@PathVariable String namespace,
                                                             @PathVariable String slug,
                                                             @AuthenticationPrincipal PlatformPrincipal principal,
                                                             HttpServletRequest httpRequest) {

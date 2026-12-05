@@ -28,13 +28,10 @@ import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
-import com.scb.dshhub.dto.PluginVersionAction;
-import com.scb.dshhub.dto.PluginVersionYankRequest;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
 import java.util.List;
@@ -63,7 +60,7 @@ class PluginLifecycleAppServiceTest {
             mock(org.springframework.context.ApplicationEventPublisher.class);
     private final PluginLifecycleAppService service = new PluginLifecycleAppService(namespaces, plugins, versions,
             submissions, reports, mock(PluginScanWaiverRepository.class), reviewTasks,
-            mock(NpmRegistryPort.class), index, audit, mock(RequestIdAccessor.class), objectStorage,
+            index, audit, mock(RequestIdAccessor.class), objectStorage,
             new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
             new com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer(),
             new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2048, 200L * 1024L * 1024L,
@@ -101,39 +98,27 @@ class PluginLifecycleAppServiceTest {
         when(versions.findPublishedByPluginIdIn(List.of(2L))).thenAnswer(invocation ->
                 Stream.of(latest, previous).filter(PluginVersion::isIndexable).toList());
 
-        assertThat(service.yankVersion("team", "demo", "2.0.0", yank("quality"), author, authorRoles, request)
-                .noInstallableVersions()).isFalse();
+        var first = service.yankVersion("team", "demo", "2.0.0", reason("quality"), author, authorRoles, request);
+        assertThat(first.action()).isEqualTo("YANK");
+        assertThat(first.status()).isEqualTo(PluginVersionStatus.YANKED.name());
         assertThat(plugin.getLatestVersionId()).isEqualTo(previous.getId());
         assertThat(plugin.isPublished()).isTrue();
 
-        var result = service.yankVersion("team", "demo", "1.0.0", yank("quality"), author, authorRoles, request);
+        var result = service.yankVersion("team", "demo", "1.0.0", reason("quality"), author, authorRoles, request);
         // 撤空版本不再“改成 HIDDEN”，只是指针清空 + 不再对外上架。
-        assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE);
-        assertThat(result.noInstallableVersions()).isTrue();
+        assertThat(result.status()).isEqualTo(PluginVersionStatus.YANKED.name());
+        assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(plugin.getLatestVersionId()).isNull();
         assertThat(plugin.isPublished()).isFalse();
 
-        // 单向：已撤下的版本再撤一次是冲突，只有显式 UNYANK 才走恢复分支。
+        // 单向：已撤下的版本再撤一次是冲突，没有恢复分发的反向动作。
         assertThatThrownBy(() ->
-                service.yankVersion("team", "demo", "1.0.0", yank("again"), author, authorRoles, request))
+                service.yankVersion("team", "demo", "1.0.0", reason("again"), author, authorRoles, request))
                 .isInstanceOf(PluginApiException.class);
         verify(index, times(2)).markDirty();
         verify(audit).record(eq("author"), eq("PLUGIN_VERSION_YANKED"), eq("PLUGIN_VERSION"), eq(3L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"),
                 eq("{\"reason\":\"quality\",\"noInstallableVersions\":true}"));
-    }
-
-    @Test
-    void unyankRequiresAnAllowedScanReportAndKeepsThePointerOnTheRestoredVersion() {
-        PluginVersion version = listed("1.0.0", 3L);
-        version.yank("author");
-        when(versions.findPublishedByPluginIdIn(List.of(2L))).thenAnswer(invocation ->
-                Stream.of(version).filter(PluginVersion::isIndexable).toList());
-
-        assertThatThrownBy(() ->
-                service.yankVersion("team", "demo", "1.0.0", unyank("mistake"), author, authorRoles, request))
-                .isInstanceOf(DomainConflictException.class);
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.YANKED);
     }
 
     @Test
@@ -147,7 +132,8 @@ class PluginLifecycleAppServiceTest {
 
         // 所有者可归档：与技能侧 §6「归档 / 取消归档：owner 或 namespace ADMIN/OWNER」一致。
         var result = service.archivePlugin("team", "demo", reason("retired package"), author, authorRoles, request);
-        assertThat(result.status()).isEqualTo(PluginStatus.ARCHIVED);
+        assertThat(result.action()).isEqualTo("ARCHIVE");
+        assertThat(result.status()).isEqualTo(PluginStatus.ARCHIVED.name());
         assertThat(plugin.getUpdatedBy()).isEqualTo("author");
         // 归档不删指针，取消归档时无需重建。
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
@@ -160,20 +146,20 @@ class PluginLifecycleAppServiceTest {
     }
 
     @Test
-    void unarchiveReturnsToActiveWithoutUnhiding() {
+    void unarchiveReturnsToActiveWithoutUnhidingAndTakesNoReason() {
         service.archivePlugin("team", "demo", reason("retired package"), admin, adminRoles, request);
         plugin.hide("admin");
 
-        var result = service.unarchivePlugin("team", "demo", reason("restored"), admin, adminRoles, request);
+        var result = service.unarchivePlugin("team", "demo", admin, adminRoles, request);
 
-        assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE);
+        assertThat(result.action()).isEqualTo("UNARCHIVE");
+        assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE.name());
         assertThat(plugin.getUpdatedBy()).isEqualTo("admin");
         // 刻意不自动解除隐藏：误点取消归档不能直接把内容推回市场。
         assertThat(plugin.isHidden()).isTrue();
         assertThat(plugin.isPublished()).isFalse();
         verify(audit).record(eq("admin"), eq("PLUGIN_UNARCHIVED"), eq("PLUGIN"), eq(2L),
-                nullable(String.class), eq("127.0.0.1"), eq("test"),
-                eq("{\"reason\":\"restored\",\"hidden\":true}"));
+                nullable(String.class), eq("127.0.0.1"), eq("test"), eq("{\"hidden\":true}"));
     }
 
     @Test
@@ -186,7 +172,8 @@ class PluginLifecycleAppServiceTest {
                 .isInstanceOf(PluginApiException.class);
         assertThat(plugin.isHidden()).isFalse();
 
-        service.hidePlugin("team", "demo", "policy", root, platformAdmin, request);
+        var result = service.hidePlugin("team", "demo", "policy", root, platformAdmin, request);
+        assertThat(result.action()).isEqualTo("HIDE");
         assertThat(plugin.isHidden()).isTrue();
         assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(plugin.getHiddenBy()).isEqualTo("root");
@@ -204,7 +191,8 @@ class PluginLifecycleAppServiceTest {
 
         var result = service.unhidePlugin("team", "demo", root, platformAdmin, request);
 
-        assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE);
+        assertThat(result.action()).isEqualTo("UNHIDE");
+        assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE.name());
         assertThat(plugin.isHidden()).isFalse();
         assertThat(plugin.getHiddenAt()).isNull();
         assertThat(plugin.getHiddenBy()).isNull();
@@ -224,7 +212,8 @@ class PluginLifecycleAppServiceTest {
                 service.transferOwner("team", "demo", "   ", root, platformAdmin, request))
                 .isInstanceOf(DomainBadRequestException.class);
 
-        service.transferOwner("team", "demo", "  new-owner  ", root, platformAdmin, request);
+        var result = service.transferOwner("team", "demo", "  new-owner  ", root, platformAdmin, request);
+        assertThat(result.action()).isEqualTo("TRANSFER_OWNER");
         assertThat(plugin.getOwnerId()).isEqualTo("new-owner");
         assertThat(plugin.getCreatedBy()).isEqualTo("author");
         verify(audit).record(eq("root"), eq("PLUGIN_OWNER_TRANSFERRED"), eq("PLUGIN"), eq(2L),
@@ -250,7 +239,7 @@ class PluginLifecycleAppServiceTest {
     @Test
     void namespaceWithAtPrefixResolvesLikeSkillSideAndMissingNamespaceIsBadRequest() {
         assertThat(service.archivePlugin("@team", "demo", null, author, authorRoles, request).status())
-                .isEqualTo(PluginStatus.ARCHIVED);
+                .isEqualTo(PluginStatus.ARCHIVED.name());
         assertThatThrownBy(() -> service.archivePlugin("missing", "demo", null, author, authorRoles, request))
                 .isInstanceOf(DomainBadRequestException.class);
     }
@@ -322,7 +311,7 @@ class PluginLifecycleAppServiceTest {
                 com.scb.dshhub.domain.review.ReviewTaskStatus.PENDING)).thenReturn(Optional.of(task));
 
         assertThatThrownBy(() -> service.withdrawReview("team", "demo", "1.0.0", author, request))
-                .isInstanceOf(com.scb.dshhub.domain.shared.exception.DomainForbiddenException.class);
+                .isInstanceOf(DomainForbiddenException.class);
         verify(reviewTasks, never()).delete(task);
     }
 
@@ -358,14 +347,6 @@ class PluginLifecycleAppServiceTest {
         plugin.setVisibility(PluginVisibility.PUBLIC);
         assertThatThrownBy(() -> service.confirmPublish("team", "demo", "1.0.0", author, authorRoles, request))
                 .isInstanceOf(DomainBadRequestException.class);
-    }
-
-    private static PluginVersionYankRequest yank(String reason) {
-        return new PluginVersionYankRequest(reason, PluginVersionAction.YANK);
-    }
-
-    private static PluginVersionYankRequest unyank(String reason) {
-        return new PluginVersionYankRequest(reason, PluginVersionAction.UNYANK);
     }
 
     private static AdminPluginActionRequest reason(String reason) {

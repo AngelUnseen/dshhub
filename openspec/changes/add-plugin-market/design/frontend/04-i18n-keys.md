@@ -106,7 +106,7 @@ plugin.mine.filter.q / .status / .namespace / .label / .verdict / .inFlight
 plugin.table.column.plugin / .version / .status / .label / .verdict / .copyCount / .actions
                                           （`.copyCount` 为「我的插件」列表的复制提示词次数列，与 `plugin.card.copyCount` 同源同字段同文案、取 `promptCopyCount`，PRD §10 v2.20 S06；**不得新增浏览数列/键**）
 plugin.table.action.view / .hide / .restore / .reason / .resubmit / .review
-plugin.table.action.yank / .unyank / .archive / .unarchive
+plugin.table.action.yank / .archive / .unarchive
 plugin.table.action.yankConfirm / .archiveConfirm
 plugin.visibility.namespaceList.status.PENDING / .PUBLISHED / .HIDDEN / .ARCHIVED
                                           → 待审核 / 已上架 / 已隐藏 / 已归档

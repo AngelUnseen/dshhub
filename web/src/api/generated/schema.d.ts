@@ -8953,27 +8953,6 @@ export interface components {
             /** Format: int64 */
             reviewTaskId?: number;
         };
-        PluginVersionYankRequest: {
-            reason?: string;
-            /** @enum {string} */
-            action?: "YANK" | "UNYANK";
-        };
-        ApiResponsePluginGovernanceResult: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PluginGovernanceResult"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PluginGovernanceResult: {
-            /** @enum {string} */
-            status?: "ACTIVE" | "ARCHIVED";
-            noInstallableVersions?: boolean;
-        };
         ApiResponsePluginLifecycleMutationResponse: {
             /** Format: int32 */
             code?: number;
@@ -8995,6 +8974,7 @@ export interface components {
         };
         PluginVersionRereleaseRequest: {
             targetVersion: string;
+            confirmWarnings?: boolean;
         };
         PluginPublishRetryRequest: {
             action?: string;
@@ -16922,7 +16902,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PluginVersionYankRequest"];
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
             };
         };
         responses: {
@@ -16932,7 +16912,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
                 };
             };
         };
@@ -16950,7 +16930,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["PluginVersionYankRequest"];
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
             };
         };
         responses: {
@@ -16960,7 +16940,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
                 };
             };
         };
@@ -17135,11 +17115,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AdminPluginActionRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -17147,7 +17123,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
                 };
             };
         };
@@ -17162,11 +17138,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["AdminPluginActionRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -17174,7 +17146,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
                 };
             };
         };
@@ -17309,7 +17281,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
                 };
             };
         };
@@ -17336,7 +17308,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
                 };
             };
         };
@@ -19463,7 +19435,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
                 };
             };
         };
@@ -19517,7 +19489,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginGovernanceResult"];
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
                 };
             };
         };

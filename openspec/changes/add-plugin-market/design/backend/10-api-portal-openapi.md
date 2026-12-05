@@ -402,18 +402,16 @@ paths:
     post:
       security: [{ sessionCookie: [] }]
       description: >-
-        撤下 / 恢复单个版本。权限：空间 ADMIN、插件作者、SKILL_ADMIN、SUPER_ADMIN。
-        YANK 前置 status=PUBLISHED；UNYANK 前置 status=YANKED 且该版本最近一次成功报告裁决非 red，
-        且私服仍能取到该制品。两个方向都幂等（重复调用 200，不改首次审计的 reasonCode）。
+        撤下单个版本（单向，不提供恢复）。权限：空间 ADMIN、插件作者、SKILL_ADMIN、SUPER_ADMIN。
+        前置 status=PUBLISHED；重复调用返回 409。
       requestBody:
         content:
           application/json:
             schema:
               type: object
-              required: [action, reasonCode]
+              required: [reason]
               properties:
-                action: { type: string, enum: [YANK, UNYANK] }
-                reasonCode: { type: string, maxLength: 64, description: 预置原因码，前端下拉选择，不允许自由文本（避免把内部信息写进审计） }
+                reason: { type: string, maxLength: 1000, description: 自由文本理由，可选，只进审计 }
       responses:
         '200':
           description: >-
@@ -630,7 +628,7 @@ paths:
 
 #### 7.2.2 结构化错误码：每种同步校验失败都必须有稳定 `errorCode`（本次新增）
 
-**总则（硬约束，不是建议）**：`POST /plugins/submissions`、`POST /plugins/{ns}/{slug}/versions/{v}/{yank,unyank,publish}`、五个审核接口、三个预览接口——**每一类"同步校验失败"都必须返回**：
+**总则（硬约束，不是建议）**：`POST /plugins/submissions`、`POST /plugins/{ns}/{slug}/versions/{v}/{yank,publish}`、五个审核接口、三个预览接口——**每一类"同步校验失败"都必须返回**：
 
 1. **稳定 `errorCode`**：`SCREAMING_SNAKE` 常量，随 `error`（i18n key）一起返回。**`errorCode` 是契约，`message` 不是**——文案可以随时改、可以四语言不同，`errorCode` 一旦发布不得改名（要改就新增并在 §13 记录）。
 2. **结构化 `details`**：机器可读的上下文字段（哪个字段、哪个值、哪个冲突对象、剩余额度、重试提示），前端据此决定**渲染什么控件**（如"跳到原空间"按钮、"改版本号"指引），而不是靠读文案。

@@ -3956,7 +3956,6 @@
       "HIDE": "Unlist plugin",
       "RESTORE": "Restore listing",
       "YANK": "Yank version",
-      "UNYANK": "Restore version",
       "ARCHIVE": "Archive plugin",
       "UNARCHIVE": "Unarchive plugin",
       "QUALITY": "Quality issue",

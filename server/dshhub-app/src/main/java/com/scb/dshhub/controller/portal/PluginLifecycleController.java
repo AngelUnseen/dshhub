@@ -9,11 +9,9 @@ import com.scb.dshhub.dto.PluginConfirmPublishRequest;
 import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginSubmitReviewRequest;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
-import com.scb.dshhub.dto.PluginVersionYankRequest;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService;
 import com.scb.dshhub.service.plugin.PluginLifecycleAppService.PluginGovernableVersion;
-import com.scb.dshhub.service.plugin.PluginLifecycleAppService.PluginGovernanceResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -46,12 +44,12 @@ public class PluginLifecycleController extends BaseApiController {
      * 归档插件。
      */
     @PostMapping("/{namespace}/{slug}/archive")
-    public ApiResponse<PluginGovernanceResult> archivePlugin(@PathVariable String namespace,
-                                                             @PathVariable String slug,
-                                                             @RequestBody(required = false) AdminPluginActionRequest request,
-                                                             @RequestAttribute("userId") String userId,
-                                                             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
-                                                             HttpServletRequest httpRequest) {
+    public ApiResponse<PluginLifecycleMutationResponse> archivePlugin(@PathVariable String namespace,
+                                                                      @PathVariable String slug,
+                                                                      @RequestBody(required = false) AdminPluginActionRequest request,
+                                                                      @RequestAttribute("userId") String userId,
+                                                                      @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                                                      HttpServletRequest httpRequest) {
         return ok("response.success.updated",
                 pluginGovernanceWorkFlowAppService.archivePlugin(
                         namespace,
@@ -66,17 +64,15 @@ public class PluginLifecycleController extends BaseApiController {
      * 取消插件归档。
      */
     @PostMapping("/{namespace}/{slug}/unarchive")
-    public ApiResponse<PluginGovernanceResult> unarchivePlugin(@PathVariable String namespace,
-                                                               @PathVariable String slug,
-                                                               @RequestBody(required = false) AdminPluginActionRequest request,
-                                                               @RequestAttribute("userId") String userId,
-                                                               @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
-                                                               HttpServletRequest httpRequest) {
+    public ApiResponse<PluginLifecycleMutationResponse> unarchivePlugin(@PathVariable String namespace,
+                                                                        @PathVariable String slug,
+                                                                        @RequestAttribute("userId") String userId,
+                                                                        @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                                                        HttpServletRequest httpRequest) {
         return ok("response.success.updated",
                 pluginGovernanceWorkFlowAppService.unarchivePlugin(
                         namespace,
                         slug,
-                        request,
                         userId,
                         userNsRoles,
                         AuditRequestContext.from(httpRequest)));
@@ -103,16 +99,16 @@ public class PluginLifecycleController extends BaseApiController {
     }
 
     /**
-     * 撤下 / 恢复插件版本。
+     * 撤下插件版本。
      */
     @PostMapping("/{namespace}/{slug}/versions/{version}/yank")
-    public ApiResponse<PluginGovernanceResult> yankVersion(@PathVariable String namespace,
-                                                           @PathVariable String slug,
-                                                           @PathVariable String version,
-                                                           @RequestBody(required = false) PluginVersionYankRequest request,
-                                                           @RequestAttribute("userId") String userId,
-                                                           @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
-                                                           HttpServletRequest httpRequest) {
+    public ApiResponse<PluginLifecycleMutationResponse> yankVersion(@PathVariable String namespace,
+                                                                   @PathVariable String slug,
+                                                                   @PathVariable String version,
+                                                                   @RequestBody(required = false) AdminPluginActionRequest request,
+                                                                   @RequestAttribute("userId") String userId,
+                                                                   @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                                                   HttpServletRequest httpRequest) {
         return ok("response.success.updated",
                 pluginGovernanceWorkFlowAppService.yankVersion(
                         namespace,

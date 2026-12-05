@@ -106,7 +106,6 @@ classDiagram
         +retryPublish(actor)
         +reject(reasonCode)
         +yank(actor)
-        +unyank(actor)
         +attachScanReport(reportId, verdict)
         +isIndexable()
     }

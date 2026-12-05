@@ -4,10 +4,8 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
-import com.scb.dshhub.dto.PluginVersionYankRequest;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginLifecycleAppService.PluginGovernableVersion;
-import com.scb.dshhub.service.plugin.PluginLifecycleAppService.PluginGovernanceResult;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -31,25 +29,24 @@ public class PluginGovernanceWorkFlowAppService {
     /**
      * 归档插件
      */
-    public PluginGovernanceResult archivePlugin(String namespace,
-                                                String slug,
-                                                AdminPluginActionRequest request,
-                                                String userId,
-                                                Map<Long, NamespaceRole> userNsRoles,
-                                                AuditRequestContext auditContext) {
+    public PluginLifecycleMutationResponse archivePlugin(String namespace,
+                                                        String slug,
+                                                        AdminPluginActionRequest request,
+                                                        String userId,
+                                                        Map<Long, NamespaceRole> userNsRoles,
+                                                        AuditRequestContext auditContext) {
         return pluginLifecycleAppService.archivePlugin(namespace, slug, request, userId, userNsRoles, auditContext);
     }
 
     /**
      * 取消归档插件
      */
-    public PluginGovernanceResult unarchivePlugin(String namespace,
-                                                  String slug,
-                                                  AdminPluginActionRequest request,
-                                                  String userId,
-                                                  Map<Long, NamespaceRole> userNsRoles,
-                                                  AuditRequestContext auditContext) {
-        return pluginLifecycleAppService.unarchivePlugin(namespace, slug, request, userId, userNsRoles, auditContext);
+    public PluginLifecycleMutationResponse unarchivePlugin(String namespace,
+                                                          String slug,
+                                                          String userId,
+                                                          Map<Long, NamespaceRole> userNsRoles,
+                                                          AuditRequestContext auditContext) {
+        return pluginLifecycleAppService.unarchivePlugin(namespace, slug, userId, userNsRoles, auditContext);
     }
 
     /**
@@ -64,13 +61,16 @@ public class PluginGovernanceWorkFlowAppService {
         return pluginLifecycleAppService.deleteVersion(namespace, slug, version, userId, userNsRoles, auditContext);
     }
 
-    public PluginGovernanceResult yankVersion(String namespace,
-                                              String slug,
-                                              String version,
-                                              PluginVersionYankRequest request,
-                                              String userId,
-                                              Map<Long, NamespaceRole> userNsRoles,
-                                              AuditRequestContext auditContext) {
+    /**
+     * 撤下版本
+     */
+    public PluginLifecycleMutationResponse yankVersion(String namespace,
+                                                       String slug,
+                                                       String version,
+                                                       AdminPluginActionRequest request,
+                                                       String userId,
+                                                       Map<Long, NamespaceRole> userNsRoles,
+                                                       AuditRequestContext auditContext) {
         return pluginLifecycleAppService.yankVersion(namespace, slug, version, request, userId, userNsRoles, auditContext);
     }
 

@@ -24,7 +24,6 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
@@ -38,7 +37,6 @@ import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
-import com.scb.dshhub.dto.PluginVersionYankRequest;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
 import com.scb.dshhub.infra.plugin.archive.PackageArchive;
 import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
@@ -85,7 +83,6 @@ public class PluginLifecycleAppService {
     private final PluginScanReportRepository reports;
     private final PluginScanWaiverRepository waivers;
     private final ReviewTaskRepository reviewTasks;
-    private final NpmRegistryPort registry;
     private final PluginIndexService index;
     private final AuditLogService audit;
     private final RequestIdAccessor requestId;
@@ -99,7 +96,7 @@ public class PluginLifecycleAppService {
     public PluginLifecycleAppService(NamespaceRepository namespaces, PluginRepository plugins,
                                      PluginVersionRepository versions, PluginSubmitRepository submissions,
                                      PluginScanReportRepository reports, PluginScanWaiverRepository waivers,
-                                     ReviewTaskRepository reviewTasks, NpmRegistryPort registry,
+                                     ReviewTaskRepository reviewTasks,
                                      PluginIndexService index, AuditLogService audit, RequestIdAccessor requestId,
                                      ObjectStorageService objectStorage, TarGzPackageReader packageReader,
                                      NpmTarballNormalizer tarballNormalizer, ArchiveLimits archiveLimits,
@@ -111,7 +108,6 @@ public class PluginLifecycleAppService {
         this.reports = reports;
         this.waivers = waivers;
         this.reviewTasks = reviewTasks;
-        this.registry = registry;
         this.index = index;
         this.audit = audit;
         this.requestId = requestId;
@@ -123,17 +119,15 @@ public class PluginLifecycleAppService {
         this.mapper = mapper;
     }
 
-    public record PluginGovernanceResult(PluginStatus status, boolean noInstallableVersions) {}
-
     public record PluginGovernableVersion(String version, PluginVersionStatus status) {}
 
     @Transactional
-    public PluginGovernanceResult archivePlugin(String namespace,
-                                                String slug,
-                                                AdminPluginActionRequest request,
-                                                String userId,
-                                                Map<Long, NamespaceRole> userNamespaceRoles,
-                                                AuditRequestContext auditContext) {
+    public PluginLifecycleMutationResponse archivePlugin(String namespace,
+                                                         String slug,
+                                                         AdminPluginActionRequest request,
+                                                         String userId,
+                                                         Map<Long, NamespaceRole> userNamespaceRoles,
+                                                         AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
         assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
         boolean changed = plugin.getStatus() != PluginStatus.ARCHIVED;
@@ -142,25 +136,23 @@ public class PluginLifecycleAppService {
             record(plugin, null, "PLUGIN_ARCHIVED", affectedVersions(plugin).put("reason", reason(request)),
                     userId, auditContext);
         }
-        return new PluginGovernanceResult(plugin.getStatus(), !plugin.hasPublishedVersion());
+        return new PluginLifecycleMutationResponse(plugin.getId(), null, "ARCHIVE", plugin.getStatus().name());
     }
 
     @Transactional
-    public PluginGovernanceResult unarchivePlugin(String namespace,
-                                                  String slug,
-                                                  AdminPluginActionRequest request,
-                                                  String userId,
-                                                  Map<Long, NamespaceRole> userNamespaceRoles,
-                                                  AuditRequestContext auditContext) {
+    public PluginLifecycleMutationResponse unarchivePlugin(String namespace,
+                                                          String slug,
+                                                          String userId,
+                                                          Map<Long, NamespaceRole> userNamespaceRoles,
+                                                          AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
         assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
         if (plugin.getStatus() == PluginStatus.ARCHIVED) {
             plugin.unarchive(userId);
             record(plugin, null, "PLUGIN_UNARCHIVED",
-                    AuditDetail.builder().put("reason", reason(request)).put("hidden", plugin.isHidden()),
-                    userId, auditContext);
+                    AuditDetail.builder().put("hidden", plugin.isHidden()), userId, auditContext);
         }
-        return new PluginGovernanceResult(plugin.getStatus(), !plugin.hasPublishedVersion());
+        return new PluginLifecycleMutationResponse(plugin.getId(), null, "UNARCHIVE", plugin.getStatus().name());
     }
 
     @Transactional
@@ -204,19 +196,38 @@ public class PluginLifecycleAppService {
 
     /**
      * 撤下已发布版本：{@code PUBLISHED -> YANKED}。容器状态、其余版本与包名占用都不变。
-     * 请求里带 {@code action=UNYANK} 时改走恢复分支。
      */
     @Transactional
-    public PluginGovernanceResult yankVersion(String namespace,
-                                              String slug,
-                                              String version,
-                                              PluginVersionYankRequest request,
-                                              String userId,
-                                              Map<Long, NamespaceRole> userNamespaceRoles,
-                                              AuditRequestContext auditContext) {
-        boolean unyank = request != null && request.unyankRequested();
-        String reason = request == null ? null : request.reason();
-        return changeVersion(namespace, slug, version, unyank, reason, userId, userNamespaceRoles, auditContext);
+    public PluginLifecycleMutationResponse yankVersion(String namespace,
+                                                       String slug,
+                                                       String version,
+                                                       AdminPluginActionRequest request,
+                                                       String userId,
+                                                       Map<Long, NamespaceRole> userNamespaceRoles,
+                                                       AuditRequestContext auditContext) {
+        Plugin plugin = findPlugin(namespace, slug);
+        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
+        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
+            throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", plugin.getStatus());
+        }
+        PluginVersion pluginVersion = findVersion(plugin.getId(), version);
+        if (pluginVersion.getStatus() != PluginVersionStatus.PUBLISHED) {
+            throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_YANKABLE", "plugin.error.versionNotYankable",
+                    Map.of("version", version, "status", pluginVersion.getStatus(),
+                            "allowedFrom", List.of(PluginVersionStatus.PUBLISHED)));
+        }
+        pluginVersion.yank(userId);
+        List<PluginVersion> remaining = listed(plugin);
+        if (remaining.isEmpty()) {
+            plugin.clearLatestVersion();
+        } else {
+            plugin.pointToLatestVersion(remaining.getFirst().getId());
+        }
+        record(plugin, pluginVersion, "PLUGIN_VERSION_YANKED",
+                AuditDetail.builder().put("reason", reason(request)).put("noInstallableVersions", remaining.isEmpty()),
+                userId, auditContext);
+        return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "YANK",
+                pluginVersion.getStatus().name());
     }
 
     @Transactional
@@ -392,17 +403,17 @@ public class PluginLifecycleAppService {
      * 平台治理权限，与技能侧 {@code hideSkill} 对齐；平台入口的角色闸门在控制器上。
      */
     @Transactional
-    public PluginGovernanceResult hidePlugin(String namespace,
-                                             String slug,
-                                             String reason,
-                                             String userId,
-                                             Set<String> platformRoles,
-                                             AuditRequestContext auditContext) {
+    public PluginLifecycleMutationResponse hidePlugin(String namespace,
+                                                     String slug,
+                                                     String reason,
+                                                     String userId,
+                                                     Set<String> platformRoles,
+                                                     AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
         assertPlatformAdmin(platformRoles);
         plugin.hide(userId);
         record(plugin, null, "PLUGIN_HIDDEN", AuditDetail.builder().put("reason", reason), userId, auditContext);
-        return new PluginGovernanceResult(plugin.getStatus(), listed(plugin).isEmpty());
+        return new PluginLifecycleMutationResponse(plugin.getId(), null, "HIDE", plugin.getStatus().name());
     }
 
     /**
@@ -410,28 +421,28 @@ public class PluginLifecycleAppService {
      * 与技能侧 {@code unhideSkill} 一致；可见性仍由归档状态、可见范围与空间公开状态决定。
      */
     @Transactional
-    public PluginGovernanceResult unhidePlugin(String namespace,
-                                               String slug,
-                                               String userId,
-                                               Set<String> platformRoles,
-                                               AuditRequestContext auditContext) {
+    public PluginLifecycleMutationResponse unhidePlugin(String namespace,
+                                                       String slug,
+                                                       String userId,
+                                                       Set<String> platformRoles,
+                                                       AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespace, slug);
         assertPlatformAdmin(platformRoles);
         plugin.show();
         record(plugin, null, "PLUGIN_RESTORED", null, userId, auditContext);
-        return new PluginGovernanceResult(plugin.getStatus(), listed(plugin).isEmpty());
+        return new PluginLifecycleMutationResponse(plugin.getId(), null, "UNHIDE", plugin.getStatus().name());
     }
 
     /**
      * 转移归属人：只改 owner_id，created_by 保留创建人。仅 SUPER_ADMIN 可用。
      */
     @Transactional
-    public PluginGovernanceResult transferOwner(String namespace,
-                                                String slug,
-                                                String newOwnerId,
-                                                String userId,
-                                                Set<String> platformRoles,
-                                                AuditRequestContext auditContext) {
+    public PluginLifecycleMutationResponse transferOwner(String namespace,
+                                                        String slug,
+                                                        String newOwnerId,
+                                                        String userId,
+                                                        Set<String> platformRoles,
+                                                        AuditRequestContext auditContext) {
         assertPlatformAdmin(platformRoles);
         if (newOwnerId == null || newOwnerId.isBlank()) {
             throw new DomainBadRequestException("plugin.error.invalidOwner");
@@ -443,12 +454,12 @@ public class PluginLifecycleAppService {
                 requestId.current(), auditContext.clientIp(), auditContext.userAgent(),
                 AuditDetail.builder().put("previousOwnerId", previousOwnerId)
                         .put("ownerId", newOwnerId.trim()).build());
-        return new PluginGovernanceResult(plugin.getStatus(), !plugin.hasPublishedVersion());
+        return new PluginLifecycleMutationResponse(plugin.getId(), null, "TRANSFER_OWNER", plugin.getStatus().name());
     }
 
     /**
      * 恢复 npm 来源版本前的扫描闸门：恢复前仍要求裁决可放行，供可见性变更复用。
-     * 调用方都已有事务（{@link #changeVersion} / {@code PluginVisibilityAppService}），这里不再单独开启。
+     * 调用方都已有事务（{@code PluginVisibilityAppService}），这里不再单独开启。
      */
     PluginScanReport requireAllowedReport(Plugin plugin, PluginVersion version) {
         PluginScanReport report = reports.findLatestSucceededByVersionId(version.getId())
@@ -459,50 +470,6 @@ public class PluginLifecycleAppService {
             throw new DomainConflictException("plugin.error.versionNotYankable");
         }
         return report;
-    }
-
-    /**
-     * 撤下 / 恢复共用的版本状态迁移。恢复需要扫描可放行、npm 制品仍可取到。
-     */
-    private PluginGovernanceResult changeVersion(String namespace, String slug, String versionNumber, boolean unyank,
-                                                 String reason, String userId,
-                                                 Map<Long, NamespaceRole> userNamespaceRoles,
-                                                 AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespace, slug);
-        assertCanManageLifecycle(plugin, userId, userNamespaceRoles);
-        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
-            throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", plugin.getStatus());
-        }
-        PluginVersion version = findVersion(plugin.getId(), versionNumber);
-        PluginVersionStatus source = unyank ? PluginVersionStatus.YANKED : PluginVersionStatus.PUBLISHED;
-        if (version.getStatus() != source) {
-            throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_YANKABLE", "plugin.error.versionNotYankable",
-                    Map.of("version", versionNumber, "status", version.getStatus(),
-                            "allowedFrom", List.of(source)));
-        }
-        if (unyank) {
-            PluginScanReport report = requireAllowedReport(plugin, version);
-            if (version.getSourceType() == PluginSourceType.NPM) {
-                verifyArtifact(plugin, version);
-            }
-            version.attachScanReport(report.getId(), report.getVerdict());
-            if (report.getVerdict() == PluginScanVerdict.RED) {
-                version.markWaivedRed();
-            }
-            version.unyank(userId);
-        } else {
-            version.yank(userId);
-        }
-        List<PluginVersion> remaining = listed(plugin);
-        if (remaining.isEmpty()) {
-            plugin.clearLatestVersion();
-        } else {
-            plugin.pointToLatestVersion(remaining.getFirst().getId());
-        }
-        record(plugin, version, unyank ? "PLUGIN_VERSION_UNYANKED" : "PLUGIN_VERSION_YANKED",
-                AuditDetail.builder().put("reason", reason).put("noInstallableVersions", remaining.isEmpty()),
-                userId, auditContext);
-        return new PluginGovernanceResult(plugin.getStatus(), remaining.isEmpty());
     }
 
     /** 复制已上架制品，只改写包内版本号；内容变化必须重扫，因此走一条新的提交单。 */
@@ -546,21 +513,6 @@ public class PluginLifecycleAppService {
                     : file);
         }
         return tarballNormalizer.normalize(new PackageArchive(files)).bytes();
-    }
-
-    /**
-     * 恢复 npm 来源版本前确认制品仍在私服：私服删包后不能把索引指回一个取不到的版本。
-     */
-    private void verifyArtifact(Plugin plugin, PluginVersion version) {
-        try {
-            registry.resolveMetadata(plugin.getPackageName(), version.getVersion());
-        } catch (PluginApiException e) {
-            if (!"PLUGIN_NPM_PACKAGE_NOT_FOUND".equals(e.errorCode())) {
-                throw e;
-            }
-            throw new PluginApiException("PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING",
-                    "plugin.error.publishArtifactMissing", Map.of("version", version.getVersion()));
-        }
     }
 
     private void deleteStorageAfterCommit(List<String> storageKeys) {
