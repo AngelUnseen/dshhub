@@ -11,7 +11,7 @@ import com.scb.dshhub.domain.skill.SkillStatus;
 import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillReviewSubmitService;
 import com.scb.dshhub.domain.skill.validation.PackageEntry;
@@ -52,7 +52,7 @@ public class SkillSuiteBundleMemberExecutionService {
     private final NamespaceRepository namespaceRepository;
     private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
     private final SkillPublishService skillPublishService;
     private final SkillReviewSubmitService skillReviewSubmitService;
     private final ObjectStorageService objectStorageService;
@@ -66,7 +66,7 @@ public class SkillSuiteBundleMemberExecutionService {
             NamespaceRepository namespaceRepository,
             SkillRepository skillRepository,
             SkillVersionRepository skillVersionRepository,
-            VisibilityChecker visibilityChecker,
+            SkillVisibilityChecker skillVisibilityChecker,
             SkillPublishService skillPublishService,
             SkillReviewSubmitService skillReviewSubmitService,
             ObjectStorageService objectStorageService,
@@ -79,7 +79,7 @@ public class SkillSuiteBundleMemberExecutionService {
         this.namespaceRepository = namespaceRepository;
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
         this.skillPublishService = skillPublishService;
         this.skillReviewSubmitService = skillReviewSubmitService;
         this.objectStorageService = objectStorageService;
@@ -228,7 +228,7 @@ public class SkillSuiteBundleMemberExecutionService {
                 || skill.getStatus() != SkillStatus.ACTIVE
                 || skill.isHidden()
                 || skill.getVisibility() != member.getRequestedVisibility()
-                || !visibilityChecker.canAccess(
+                || !skillVisibilityChecker.canAccess(
                         skill, operation.getActorId(), actor.namespaceRoles(), actor.platformRoles())) {
             throw stateChanged();
         }

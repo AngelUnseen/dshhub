@@ -52,7 +52,7 @@ class SkillQueryServiceTest {
     private SkillTagRepository skillTagRepository;
     @Mock
     private ObjectStorageService objectStorageService;
-    private VisibilityChecker visibilityChecker;
+    private SkillVisibilityChecker skillVisibilityChecker;
     @Mock
     private PromotionRequestRepository promotionRequestRepository;
     @Mock
@@ -66,7 +66,7 @@ class SkillQueryServiceTest {
 
     @BeforeEach
     void setUp() {
-        visibilityChecker = new VisibilityChecker();
+        skillVisibilityChecker = new SkillVisibilityChecker();
         skillSlugResolutionService = new SkillSlugResolutionService(skillRepository);
         skillLifecycleProjectionService = new SkillLifecycleProjectionService(skillVersionRepository);
         service = new SkillQueryService(org.mockito.Mockito.mock(com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy.class), namespaceRepository,
@@ -75,7 +75,7 @@ class SkillQueryServiceTest {
                 skillFileRepository,
                 skillTagRepository,
                 objectStorageService,
-                visibilityChecker,
+                skillVisibilityChecker,
                 promotionRequestRepository,
                 reviewTaskRepository,
                 skillSlugResolutionService,
@@ -89,7 +89,7 @@ class SkillQueryServiceTest {
         var members = mock(com.scb.dshhub.domain.namespace.NamespaceMemberRepository.class);
         service = new SkillQueryService(new SkillOwnerAccessPolicy(namespaceRepository, members), namespaceRepository,
                 skillRepository, skillVersionRepository, skillFileRepository, skillTagRepository,
-                objectStorageService, visibilityChecker, promotionRequestRepository, reviewTaskRepository,
+                objectStorageService, skillVisibilityChecker, promotionRequestRepository, reviewTaskRepository,
                 skillSlugResolutionService, skillLifecycleProjectionService, userAccountRepository);
         Namespace namespace = new Namespace("team", "Team", "admin");
         setId(namespace, 1L);

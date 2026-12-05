@@ -6,7 +6,7 @@ import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.social.SkillRatingService;
 import com.scb.dshhub.domain.social.SkillStarService;
 import java.util.Map;
@@ -23,7 +23,7 @@ class SkillSocialAppServiceTest {
     private final SkillRepository skills = mock(SkillRepository.class);
     private final SkillStarService stars = mock(SkillStarService.class);
     private final SkillRatingService ratings = mock(SkillRatingService.class);
-    private final SkillSocialAppService service = new SkillSocialAppService(skills, new VisibilityChecker(), stars, ratings);
+    private final SkillSocialAppService service = new SkillSocialAppService(skills, new SkillVisibilityChecker(), stars, ratings);
     private Skill skill;
 
     @BeforeEach

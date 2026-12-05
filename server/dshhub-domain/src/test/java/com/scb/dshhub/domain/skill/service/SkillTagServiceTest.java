@@ -37,7 +37,7 @@ class SkillTagServiceTest {
     @Mock
     private SkillTagRepository skillTagRepository;
     @Mock
-    private VisibilityChecker visibilityChecker;
+    private SkillVisibilityChecker skillVisibilityChecker;
 
     private SkillTagService service;
     private SkillSlugResolutionService skillSlugResolutionService;
@@ -51,7 +51,7 @@ class SkillTagServiceTest {
                 skillRepository,
                 skillVersionRepository,
                 skillTagRepository,
-                visibilityChecker,
+                skillVisibilityChecker,
                 skillSlugResolutionService
         );
     }
@@ -182,7 +182,7 @@ class SkillTagServiceTest {
         when(namespaceRepository.findBySlug(namespaceSlug)).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, skillSlug)).thenReturn(List.of(skill));
         when(skillTagRepository.findBySkillId(1L)).thenReturn(List.of(tag1, tag2));
-        when(visibilityChecker.canAccess(eq(skill), isNull(), eq(java.util.Map.of()))).thenReturn(true);
+        when(skillVisibilityChecker.canAccess(eq(skill), isNull(), eq(java.util.Map.of()))).thenReturn(true);
 
         // Act
         List<SkillTag> result = service.listTags(namespaceSlug, skillSlug, null, java.util.Map.of());

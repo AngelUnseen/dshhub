@@ -18,7 +18,7 @@ import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.social.SkillRating;
 import com.scb.dshhub.domain.social.SkillRatingService;
 import com.scb.dshhub.observability.RequestIdAccessor;
@@ -51,7 +51,7 @@ class SkillReviewAppServiceTest {
         service = new SkillReviewAppService(
                 skillRepository,
                 skillVersionRepository,
-                new VisibilityChecker(),
+                new SkillVisibilityChecker(),
                 ratingService,
                 queryRepository,
                 auditLogService,

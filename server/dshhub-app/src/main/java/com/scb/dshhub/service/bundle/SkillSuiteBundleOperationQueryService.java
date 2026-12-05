@@ -6,7 +6,7 @@ import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.suite.SkillSuiteVersionRepository;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleExecutionOperation;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleExecutionOperationRepository;
@@ -39,7 +39,7 @@ public class SkillSuiteBundleOperationQueryService {
     private final NamespaceRepository namespaceRepository;
     private final SkillRepository skillRepository;
     private final SkillSuiteVersionRepository suiteVersionRepository;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
     private final SkillSuiteBundleOperationQueryRepository operationQueryRepository;
     private final MessageSource messageSource;
 
@@ -49,7 +49,7 @@ public class SkillSuiteBundleOperationQueryService {
             NamespaceRepository namespaceRepository,
             SkillRepository skillRepository,
             SkillSuiteVersionRepository suiteVersionRepository,
-            VisibilityChecker visibilityChecker,
+            SkillVisibilityChecker skillVisibilityChecker,
             SkillSuiteBundleOperationQueryRepository operationQueryRepository,
             MessageSource messageSource
     ) {
@@ -58,7 +58,7 @@ public class SkillSuiteBundleOperationQueryService {
         this.namespaceRepository = namespaceRepository;
         this.skillRepository = skillRepository;
         this.suiteVersionRepository = suiteVersionRepository;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
         this.operationQueryRepository = operationQueryRepository;
         this.messageSource = messageSource;
     }
@@ -150,7 +150,7 @@ public class SkillSuiteBundleOperationQueryService {
             Set<String> platformRoles
     ) {
         if (skill != null) {
-            return visibilityChecker.canAccess(skill, actorId, namespaceRoles, platformRoles);
+            return skillVisibilityChecker.canAccess(skill, actorId, namespaceRoles, platformRoles);
         }
         if (platformRoles.contains("SUPER_ADMIN") || visibility == SkillVisibility.PUBLIC) {
             return true;

@@ -15,7 +15,7 @@ import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.SecurityAuditResponse;
@@ -47,7 +47,7 @@ public class SecurityAuditController extends BaseApiController {
     private final SecurityAuditRepository securityAuditRepository;
     private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
     private final ObjectMapper objectMapper;
     private final SecurityScanRetryAppService securityScanRetryAppService;
 
@@ -57,7 +57,7 @@ public class SecurityAuditController extends BaseApiController {
     public SecurityAuditController(SecurityAuditRepository securityAuditRepository,
                                    SkillRepository skillRepository,
                                    SkillVersionRepository skillVersionRepository,
-                                   VisibilityChecker visibilityChecker,
+                                   SkillVisibilityChecker skillVisibilityChecker,
                                    ApiResponseFactory responseFactory,
                                    ObjectMapper objectMapper,
                                    SecurityScanRetryAppService securityScanRetryAppService) {
@@ -65,7 +65,7 @@ public class SecurityAuditController extends BaseApiController {
         this.securityAuditRepository = securityAuditRepository;
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
         this.objectMapper = objectMapper;
         this.securityScanRetryAppService = securityScanRetryAppService;
     }
@@ -148,7 +148,7 @@ public class SecurityAuditController extends BaseApiController {
         if (namespaceRole == NamespaceRole.ADMIN || namespaceRole == NamespaceRole.OWNER) {
             return true;
         }
-        return visibilityChecker.canAccess(skill, principal.userId(), namespaceRoles);
+        return skillVisibilityChecker.canAccess(skill, principal.userId(), namespaceRoles);
     }
 
     /**

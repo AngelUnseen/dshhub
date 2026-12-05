@@ -24,7 +24,7 @@ import com.scb.dshhub.domain.skill.SkillAvatarCandidate;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillQueryService;
 import com.scb.dshhub.dto.AvatarReviewSettingsResponse;
 import com.scb.dshhub.dto.SkillAvatarStatusResponse;
@@ -65,7 +65,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
     private final SkillAvatarImageProcessor imageProcessor;
     private final AvatarReviewSettingsService settings;
     private final AvatarModerationGateway moderation;
-    private final VisibilityChecker visibility;
+    private final SkillVisibilityChecker visibility;
     private final SkillQueryService skillQueries;
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
@@ -90,7 +90,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
     public SkillAvatarAppService(RbacService rbacService, SkillOwnerAccessPolicy ownerAccess, SkillJpaRepository skills, NamespaceRepository namespaces,
                                  SkillAvatarCandidateJpaRepository candidates, ObjectStorageService storage,
                                  SkillAvatarImageProcessor imageProcessor, AvatarReviewSettingsService settings,
-                                 AvatarModerationGateway moderation, VisibilityChecker visibility,
+                                 AvatarModerationGateway moderation, SkillVisibilityChecker visibility,
                                  SkillQueryService skillQueries, AuditLogService audit, RequestIdAccessor requestIds,
                                  EntityManager entityManager, PlatformTransactionManager transactionManager) {
         this.rbacService = rbacService;

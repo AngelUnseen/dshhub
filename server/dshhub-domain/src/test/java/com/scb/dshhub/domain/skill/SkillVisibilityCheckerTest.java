@@ -9,9 +9,9 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class VisibilityCheckerTest {
+class SkillVisibilityCheckerTest {
 
-    private VisibilityChecker checker;
+    private SkillVisibilityChecker checker;
     private Skill publicSkill;
     private Skill namespaceOnlySkill;
     private Skill privateSkill;
@@ -26,7 +26,7 @@ class VisibilityCheckerTest {
 
     @BeforeEach
     void setUp() {
-        checker = new VisibilityChecker();
+        checker = new SkillVisibilityChecker();
 
         publicSkill = new Skill(NAMESPACE_ID, "public-skill", OWNER_ID, SkillVisibility.PUBLIC);
         publicSkill.setLatestVersionId(10L);

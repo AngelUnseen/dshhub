@@ -9,7 +9,7 @@ import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -28,7 +28,7 @@ class SkillSuiteMemberStateResolverTest {
         SkillVersionRepository versionRepository = mock(SkillVersionRepository.class);
         NamespaceRepository namespaceRepository = mock(NamespaceRepository.class);
         SkillSuiteMemberStateResolver resolver = new SkillSuiteMemberStateResolver(
-                skillRepository, versionRepository, namespaceRepository, new VisibilityChecker());
+                skillRepository, versionRepository, namespaceRepository, new SkillVisibilityChecker());
 
         Namespace namespace = new Namespace("team", "Team", "owner");
         Skill skill = new Skill(1L, "private-helper", "skill-owner", SkillVisibility.PRIVATE);

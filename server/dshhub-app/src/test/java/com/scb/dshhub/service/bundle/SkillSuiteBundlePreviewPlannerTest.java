@@ -14,7 +14,7 @@ import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
 import com.scb.dshhub.domain.skill.validation.SkillPackageValidator;
 import com.scb.dshhub.domain.suite.SkillSuite;
@@ -81,7 +81,7 @@ class SkillSuiteBundlePreviewPlannerTest {
         planner = new SkillSuiteBundlePreviewPlanner(
                 namespaceRepository, skillRepository, skillVersionRepository, skillFileRepository,
                 suiteRepository, suiteVersionRepository, suiteMemberRepository,
-                new VisibilityChecker(), securityScanService,
+                new SkillVisibilityChecker(), securityScanService,
                 Clock.fixed(Instant.parse("2026-09-11T06:00:00Z"), ZoneOffset.UTC));
     }
 

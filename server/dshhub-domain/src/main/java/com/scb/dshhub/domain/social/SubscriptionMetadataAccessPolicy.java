@@ -4,8 +4,7 @@ import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.skill.Skill;
-import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.user.UserAccount;
 
 import java.util.Map;
@@ -15,15 +14,15 @@ import org.springframework.stereotype.Component;
 /** Authorization for metadata exposed by subscriptions and subscriber notifications. */
 @Component
 public class SubscriptionMetadataAccessPolicy {
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
 
     public SubscriptionMetadataAccessPolicy() {
-        this(new VisibilityChecker());
+        this(new SkillVisibilityChecker());
     }
 
     @Autowired
-    public SubscriptionMetadataAccessPolicy(VisibilityChecker visibilityChecker) {
-        this.visibilityChecker = visibilityChecker;
+    public SubscriptionMetadataAccessPolicy(SkillVisibilityChecker skillVisibilityChecker) {
+        this.skillVisibilityChecker = skillVisibilityChecker;
     }
 
     public boolean canAccessCurrent(Skill skill, Namespace namespace, UserAccount account,
@@ -35,7 +34,7 @@ public class SubscriptionMetadataAccessPolicy {
                 && !isOwnerOrManager(skill, account, namespaceRoles)) {
             return false;
         }
-        return visibilityChecker.canAccess(skill, account.getId(), namespaceRoles);
+        return skillVisibilityChecker.canAccess(skill, account.getId(), namespaceRoles);
     }
 
     public boolean canAccessYankedPublication(Skill skill, Namespace namespace, UserAccount account,

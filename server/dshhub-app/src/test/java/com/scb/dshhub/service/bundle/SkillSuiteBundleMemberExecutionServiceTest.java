@@ -11,7 +11,7 @@ import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillReviewSubmitService;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleCoordinate;
@@ -63,7 +63,7 @@ class SkillSuiteBundleMemberExecutionServiceTest {
         NamespaceRepository namespaceRepository = mock(NamespaceRepository.class);
         SkillRepository skillRepository = mock(SkillRepository.class);
         SkillVersionRepository versionRepository = mock(SkillVersionRepository.class);
-        VisibilityChecker visibilityChecker = mock(VisibilityChecker.class);
+        SkillVisibilityChecker skillVisibilityChecker = mock(SkillVisibilityChecker.class);
         SkillPublishService publishService = mock(SkillPublishService.class);
         SkillReviewSubmitService reviewSubmitService = mock(SkillReviewSubmitService.class);
         ObjectStorageService storage = mock(ObjectStorageService.class);
@@ -110,10 +110,10 @@ class SkillSuiteBundleMemberExecutionServiceTest {
         when(version.getVersion()).thenReturn("1.0.0");
         when(version.getStatus()).thenReturn(SkillVersionStatus.PUBLISHED);
         when(version.isDownloadReady()).thenReturn(true);
-        when(visibilityChecker.canAccess(skill, "actor", Map.of(), Set.of())).thenReturn(true);
+        when(skillVisibilityChecker.canAccess(skill, "actor", Map.of(), Set.of())).thenReturn(true);
         SkillSuiteBundleMemberExecutionService service = new SkillSuiteBundleMemberExecutionService(
                 operationRepository, memberRepository, actorContextService, namespaceRepository,
-                skillRepository, versionRepository, visibilityChecker, publishService,
+                skillRepository, versionRepository, skillVisibilityChecker, publishService,
                 reviewSubmitService, storage, objectMapper, Clock.fixed(now, ZoneOffset.UTC));
 
         var outcome = service.executeNext("operation");
@@ -150,7 +150,7 @@ class SkillSuiteBundleMemberExecutionServiceTest {
         NamespaceRepository namespaceRepository = mock(NamespaceRepository.class);
         SkillRepository skillRepository = mock(SkillRepository.class);
         SkillVersionRepository versionRepository = mock(SkillVersionRepository.class);
-        VisibilityChecker visibilityChecker = mock(VisibilityChecker.class);
+        SkillVisibilityChecker skillVisibilityChecker = mock(SkillVisibilityChecker.class);
         SkillPublishService publishService = mock(SkillPublishService.class);
         SkillReviewSubmitService reviewSubmitService = mock(SkillReviewSubmitService.class);
         ObjectStorageService storage = mock(ObjectStorageService.class);
@@ -203,7 +203,7 @@ class SkillSuiteBundleMemberExecutionServiceTest {
                 });
         SkillSuiteBundleMemberExecutionService service = new SkillSuiteBundleMemberExecutionService(
                 operationRepository, memberRepository, actorContextService, namespaceRepository,
-                skillRepository, versionRepository, visibilityChecker, publishService,
+                skillRepository, versionRepository, skillVisibilityChecker, publishService,
                 reviewSubmitService, storage, objectMapper, Clock.fixed(now, ZoneOffset.UTC));
 
         assertThat(service.executeNext("operation"))

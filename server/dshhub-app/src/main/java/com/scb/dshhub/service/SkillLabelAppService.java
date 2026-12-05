@@ -12,7 +12,7 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
 import com.scb.dshhub.dto.MessageResponse;
 import com.scb.dshhub.dto.LabelDto;
@@ -30,7 +30,7 @@ public class SkillLabelAppService {
 
     private final NamespaceRepository namespaceRepository;
     private final SkillRepository skillRepository;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
     private final SkillLabelService skillLabelService;
     private final LabelDtoProjector labelDtoProjector;
     private final RbacService rbacService;
@@ -41,7 +41,7 @@ public class SkillLabelAppService {
 
     public SkillLabelAppService(NamespaceRepository namespaceRepository,
                                 SkillRepository skillRepository,
-                                VisibilityChecker visibilityChecker,
+                                SkillVisibilityChecker skillVisibilityChecker,
                                 SkillLabelService skillLabelService,
                                 LabelDtoProjector labelDtoProjector,
                                 RbacService rbacService,
@@ -51,7 +51,7 @@ public class SkillLabelAppService {
                                 RequestIdAccessor requestIdAccessor) {
         this.namespaceRepository = namespaceRepository;
         this.skillRepository = skillRepository;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
         this.skillLabelService = skillLabelService;
         this.labelDtoProjector = labelDtoProjector;
         this.rbacService = rbacService;
@@ -139,7 +139,7 @@ public class SkillLabelAppService {
         if (platformRoles.contains("SUPER_ADMIN")) {
             return skill;
         }
-        if (!visibilityChecker.canAccess(skill, userId, normalizeRoles(userNsRoles))) {
+        if (!skillVisibilityChecker.canAccess(skill, userId, normalizeRoles(userNsRoles))) {
             throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
         }
         return skill;

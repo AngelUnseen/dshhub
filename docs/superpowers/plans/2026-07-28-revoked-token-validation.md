@@ -593,7 +593,7 @@ class CliRestrictedReadAuthorizationIntegrationTest {
 
 - [ ] **Step 2: Apply a reversible authorization mutation before the first run**
 
-Temporarily change only the PRIVATE arm in `VisibilityChecker.canAccess`:
+Temporarily change only the PRIVATE arm in `PluginVisibilityChecker.canAccess`:
 
 ```java
 case PRIVATE -> true;

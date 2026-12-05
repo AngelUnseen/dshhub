@@ -61,7 +61,7 @@ public class SkillQueryService {
     private final SkillFileRepository skillFileRepository;
     private final SkillTagRepository skillTagRepository;
     private final ObjectStorageService objectStorageService;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
     private final PromotionRequestRepository promotionRequestRepository;
     private final ReviewTaskRepository reviewTaskRepository;
     private final SkillSlugResolutionService skillSlugResolutionService;
@@ -76,7 +76,7 @@ public class SkillQueryService {
             SkillFileRepository skillFileRepository,
             SkillTagRepository skillTagRepository,
             ObjectStorageService objectStorageService,
-            VisibilityChecker visibilityChecker,
+            SkillVisibilityChecker skillVisibilityChecker,
             PromotionRequestRepository promotionRequestRepository,
             ReviewTaskRepository reviewTaskRepository,
             SkillSlugResolutionService skillSlugResolutionService,
@@ -89,7 +89,7 @@ public class SkillQueryService {
         this.skillFileRepository = skillFileRepository;
         this.skillTagRepository = skillTagRepository;
         this.objectStorageService = objectStorageService;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
         this.promotionRequestRepository = promotionRequestRepository;
         this.reviewTaskRepository = reviewTaskRepository;
         this.skillSlugResolutionService = skillSlugResolutionService;
@@ -255,7 +255,7 @@ public class SkillQueryService {
             throw new DomainForbiddenException("error.namespace.archived", namespaceSlug);
         }
 
-        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
+        if (!skillVisibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
             throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
         }
 
@@ -329,7 +329,7 @@ public class SkillQueryService {
 
         // Filter by visibility
         List<Skill> accessibleSkills = allSkills.stream()
-                .filter(skill -> visibilityChecker.canAccess(skill, currentUserId, userNsRoles))
+                .filter(skill -> skillVisibilityChecker.canAccess(skill, currentUserId, userNsRoles))
                 .collect(Collectors.toList());
 
         // Manual pagination
@@ -358,7 +358,7 @@ public class SkillQueryService {
         List<Skill> accessibleSkills = skillRepository
                 .findByNamespaceIdAndStatus(namespace.getId(), SkillStatus.ACTIVE)
                 .stream()
-                .filter(skill -> visibilityChecker.canAccess(skill, currentUserId, userNsRoles))
+                .filter(skill -> skillVisibilityChecker.canAccess(skill, currentUserId, userNsRoles))
                 .toList();
 
         Map<Long, SkillVersion> latestVersions = skillVersionRepository.findByIdIn(
@@ -1019,7 +1019,7 @@ public class SkillQueryService {
         if (skill.isHidden() && !canManageRestrictedSkill(skill, currentUserId, userNsRoles)) {
             throw new DomainForbiddenException("error.skill.access.denied", skill.getSlug());
         }
-        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles, platformRoles)) {
+        if (!skillVisibilityChecker.canAccess(skill, currentUserId, userNsRoles, platformRoles)) {
             throw new DomainForbiddenException("error.skill.access.denied", skill.getSlug());
         }
     }

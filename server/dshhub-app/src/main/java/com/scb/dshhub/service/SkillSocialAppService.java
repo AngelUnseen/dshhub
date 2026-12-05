@@ -5,7 +5,7 @@ import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.social.SkillRatingService;
 import com.scb.dshhub.domain.social.SkillStarService;
 import java.util.Map;
@@ -17,11 +17,11 @@ import org.springframework.stereotype.Service;
 @Service
 public class SkillSocialAppService {
     private final SkillRepository skills;
-    private final VisibilityChecker visibility;
+    private final SkillVisibilityChecker visibility;
     private final SkillStarService stars;
     private final SkillRatingService ratings;
 
-    public SkillSocialAppService(SkillRepository skills, VisibilityChecker visibility,
+    public SkillSocialAppService(SkillRepository skills, SkillVisibilityChecker visibility,
                                  SkillStarService stars, SkillRatingService ratings) {
         this.skills = skills;
         this.visibility = visibility;

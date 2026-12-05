@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.social.SkillStar;
 import com.scb.dshhub.domain.user.UserAccount;
 import jakarta.persistence.EntityManager;
@@ -138,7 +138,7 @@ class StarredSkillAccessPostgresTest {
     }
 
     private void assertPolicy(String user, Map<Long, NamespaceRole> roles, Set<String> platformRoles) {
-        var checker = new VisibilityChecker();
+        var checker = new SkillVisibilityChecker();
         List<Long> expected = fixtures.stream().filter(skill -> checker.canAccess(skill, user, roles, platformRoles))
                 .map(Skill::getId).toList();
         var result = query.findAccessible(user, roles, platformRoles, PageRequest.of(0, 50));

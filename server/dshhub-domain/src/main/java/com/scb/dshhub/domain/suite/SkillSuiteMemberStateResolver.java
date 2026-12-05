@@ -4,7 +4,7 @@ import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -24,18 +24,18 @@ public class SkillSuiteMemberStateResolver {
     private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
     private final NamespaceRepository namespaceRepository;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
 
     public SkillSuiteMemberStateResolver(
             SkillRepository skillRepository,
             SkillVersionRepository skillVersionRepository,
             NamespaceRepository namespaceRepository,
-            VisibilityChecker visibilityChecker
+            SkillVisibilityChecker skillVisibilityChecker
     ) {
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.namespaceRepository = namespaceRepository;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
     }
 
     public List<SkillSuiteMemberState> resolve(List<SkillSuiteVersionMember> members) {
@@ -49,7 +49,7 @@ public class SkillSuiteMemberStateResolver {
             Map<Long, NamespaceRole> namespaceRoles,
             Set<String> platformRoles
     ) {
-        return resolve(members, skill -> visibilityChecker.canAccess(
+        return resolve(members, skill -> skillVisibilityChecker.canAccess(
                 skill, userId, namespaceRoles, platformRoles));
     }
 

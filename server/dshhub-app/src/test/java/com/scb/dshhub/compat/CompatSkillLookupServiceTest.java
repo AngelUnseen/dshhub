@@ -14,7 +14,7 @@ import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
 import java.util.List;
 import java.util.Map;
@@ -28,14 +28,14 @@ class CompatSkillLookupServiceTest {
     private final NamespaceRepository namespaceRepository = mock(NamespaceRepository.class);
     private final SkillVersionRepository skillVersionRepository = mock(SkillVersionRepository.class);
     private final SkillSlugResolutionService skillSlugResolutionService = mock(SkillSlugResolutionService.class);
-    private final VisibilityChecker visibilityChecker = mock(VisibilityChecker.class);
+    private final SkillVisibilityChecker skillVisibilityChecker = mock(SkillVisibilityChecker.class);
 
     private final CompatSkillLookupService service = new CompatSkillLookupService(
             skillRepository,
             namespaceRepository,
             skillVersionRepository,
             skillSlugResolutionService,
-            visibilityChecker
+            skillVisibilityChecker
     );
 
     @Test
@@ -83,7 +83,7 @@ class CompatSkillLookupServiceTest {
         when(namespaceRepository.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(skillSlugResolutionService.resolve(1L, "priv", null, SkillSlugResolutionService.Preference.PUBLISHED))
                 .thenReturn(privateSkill);
-        when(visibilityChecker.canAccess(privateSkill, null, Map.of())).thenReturn(false);
+        when(skillVisibilityChecker.canAccess(privateSkill, null, Map.of())).thenReturn(false);
 
         assertThatThrownBy(() -> service.resolveVisible("team-a", "priv", null, Map.of()))
                 .isInstanceOf(DomainNotFoundException.class);
@@ -100,7 +100,7 @@ class CompatSkillLookupServiceTest {
         when(namespaceRepository.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(skillSlugResolutionService.resolve(1L, "priv", "admin-1", SkillSlugResolutionService.Preference.PUBLISHED))
                 .thenReturn(privateSkill);
-        when(visibilityChecker.canAccess(privateSkill, "admin-1", Map.of(1L, NamespaceRole.ADMIN))).thenReturn(true);
+        when(skillVisibilityChecker.canAccess(privateSkill, "admin-1", Map.of(1L, NamespaceRole.ADMIN))).thenReturn(true);
 
         CompatSkillLookupService.CompatSkillContext result = service.resolveVisible(
                 "team-a",

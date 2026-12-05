@@ -98,7 +98,8 @@ class SkillAvatarUploadPostgresTest {
     @MockBean SkillAvatarImageProcessor images;
     @MockBean AvatarReviewSettingsService settings;
     @MockBean AvatarModerationGateway gateway;
-    @MockBean VisibilityChecker visibility;
+    @MockBean
+    SkillVisibilityChecker visibility;
     @MockBean SkillQueryService queries;
     @MockBean AuditLogService audit;
     @MockBean RequestIdAccessor requestIds;

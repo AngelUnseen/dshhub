@@ -10,7 +10,7 @@ import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
 import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.observability.RequestIdAccessor;
@@ -39,7 +39,7 @@ class SkillLabelAppServiceTest {
     @Mock
     private SkillRepository skillRepository;
     @Mock
-    private VisibilityChecker visibilityChecker;
+    private SkillVisibilityChecker skillVisibilityChecker;
     @Mock
     private LabelDefinitionService labelDefinitionService;
     @Mock
@@ -62,7 +62,7 @@ class SkillLabelAppServiceTest {
         service = new SkillLabelAppService(
                 namespaceRepository,
                 skillRepository,
-                visibilityChecker,
+                skillVisibilityChecker,
                 skillLabelService,
                 new LabelDtoProjector(labelDefinitionService, labelLocalizationService),
                 rbacService,
@@ -86,7 +86,7 @@ class SkillLabelAppServiceTest {
         when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, "brainstorming")).thenReturn(List.of(otherUsersSkill, ownersSkill));
         when(rbacService.getUserRoleCodes("user-1")).thenReturn(Set.of());
-        when(visibilityChecker.canAccess(ownersSkill, "user-1", Map.of())).thenReturn(true);
+        when(skillVisibilityChecker.canAccess(ownersSkill, "user-1", Map.of())).thenReturn(true);
         when(skillLabelService.listSkillLabels(11L)).thenReturn(List.of());
 
         List<LabelDto> result = service.listSkillLabels(
@@ -98,7 +98,7 @@ class SkillLabelAppServiceTest {
 
         assertEquals(List.of(), result);
         verify(skillLabelService).listSkillLabels(11L);
-        verify(visibilityChecker, never()).canAccess(otherUsersSkill, "user-1", Map.of());
+        verify(skillVisibilityChecker, never()).canAccess(otherUsersSkill, "user-1", Map.of());
     }
 
     @Test
@@ -113,7 +113,7 @@ class SkillLabelAppServiceTest {
         when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(namespace));
         when(skillRepository.findByNamespaceIdAndSlug(1L, "brainstorming")).thenReturn(List.of(inaccessibleSkill));
         when(rbacService.getUserRoleCodes("user-1")).thenReturn(Set.of());
-        when(visibilityChecker.canAccess(inaccessibleSkill, "user-1", Map.of())).thenReturn(false);
+        when(skillVisibilityChecker.canAccess(inaccessibleSkill, "user-1", Map.of())).thenReturn(false);
 
         assertThrows(DomainForbiddenException.class, () -> service.listSkillLabels(
                 "global",

@@ -658,7 +658,7 @@ paths:
 
 1. 有 `PUBLISHED` 版本 → 按 §7.2.1 的公开口径返回，`resolutionMode=PUBLISHED`、`ownerPreviewVersion=null`。**与非作者看到的字节一致**，公开口径不因调用方是作者而变形；
 2. 没有任何 `PUBLISHED` 版本 → 若调用方是 `plugin.owner_id` 本人，返回同一 DTO 的草稿口径：`resolutionMode=OWNER_PREVIEW`、`ownerPreviewVersion={version, status, sourceType, publishAttempt, publishError}`（`publishError` 是「我的插件」那一套脱敏稳定码，前端按码取文案）；
-3. 其余（非作者、空间管理员、匿名）→ **404**，不泄漏存在性。这条边界与技能侧 `VisibilityChecker` 的"草稿只对作者"逐字同义。
+3. 其余（非作者、空间管理员、匿名）→ **404**，不泄漏存在性。这条边界与技能侧 `PluginVisibilityChecker` 的"草稿只对作者"逐字同义。
 
 草稿口径下这几组字段**必须为空**，不是"可以省略"：
 

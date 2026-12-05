@@ -20,7 +20,7 @@ import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillAvatarCandidate;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillQueryService;
 import com.scb.dshhub.infra.jpa.SkillAvatarCandidateJpaRepository;
 import com.scb.dshhub.infra.jpa.SkillJpaRepository;
@@ -53,7 +53,7 @@ class SkillAvatarAppServiceTest {
     @Mock private SkillAvatarImageProcessor imageProcessor;
     @Mock private AvatarReviewSettingsService settings;
     @Mock private AvatarModerationGateway moderation;
-    @Mock private VisibilityChecker visibility;
+    @Mock private SkillVisibilityChecker visibility;
     @Mock private SkillQueryService skillQueries;
     @Mock private AuditLogService audit;
     @Mock private RequestIdAccessor requestIds;

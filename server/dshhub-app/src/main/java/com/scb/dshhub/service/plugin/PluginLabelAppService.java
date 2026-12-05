@@ -6,13 +6,8 @@ import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginLabel;
-import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.domain.plugin.*;
 import com.scb.dshhub.domain.plugin.service.PluginLabelService;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
-import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.dto.MessageResponse;
@@ -32,12 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
  * 解析资源 → 判定可见性（仅读路径）→ 交给领域服务读写 → 用 {@link LabelDtoProjector} 投影
  * → 派发异步副作用（{@link TransactionUtil#afterCommit}）→ 写审计。
  *
- * <p>与技能侧保留的差异只有两条，都已确认是既定口径：
- * <ol>
- *   <li>排序用 {@link LabelDtoProjector#CATALOG_ORDER}（{@code sort_order, id}），技能侧用
- *       {@link LabelDtoProjector#TYPE_SLUG_ORDER}；</li>
- *   <li>读路径的 403 message key 用 {@code error.forbidden}，技能侧用 {@code error.skill.access.denied}。</li>
- * </ol>
+ * <p>与技能侧保留的差异只有一条，已确认是既定口径：排序用
+ * {@link LabelDtoProjector#CATALOG_ORDER}（{@code sort_order, id}），技能侧用
+ * {@link LabelDtoProjector#TYPE_SLUG_ORDER}。
  *
  * <p>副作用机制与技能侧完全一致：都是提交后派发异步任务，异步线程不能早于提交读到新数据。
  * 只是被派发的东西不同——技能侧重建设单个技能的搜索文档，插件侧标记索引需要重建
@@ -55,7 +47,7 @@ public class PluginLabelAppService {
     private final PluginRepository pluginRepository;
     private final PluginLabelService pluginLabelService;
     private final LabelDtoProjector labelDtoProjector;
-    private final PluginNamespaceContexts namespaceContexts;
+    private final PluginVisibilityChecker pluginVisibilityChecker;
     private final RbacService rbacService;
     private final PluginIndexSyncService pluginIndexSyncService;
     private final AuditLogService auditLogService;
@@ -65,7 +57,7 @@ public class PluginLabelAppService {
                                  PluginRepository pluginRepository,
                                  PluginLabelService pluginLabelService,
                                  LabelDtoProjector labelDtoProjector,
-                                 PluginNamespaceContexts namespaceContexts,
+                                 PluginVisibilityChecker pluginVisibilityChecker,
                                  RbacService rbacService,
                                  PluginIndexSyncService pluginIndexSyncService,
                                  AuditLogService auditLogService,
@@ -74,7 +66,7 @@ public class PluginLabelAppService {
         this.pluginRepository = pluginRepository;
         this.pluginLabelService = pluginLabelService;
         this.labelDtoProjector = labelDtoProjector;
-        this.namespaceContexts = namespaceContexts;
+        this.pluginVisibilityChecker = pluginVisibilityChecker;
         this.rbacService = rbacService;
         this.pluginIndexSyncService = pluginIndexSyncService;
         this.auditLogService = auditLogService;
@@ -84,9 +76,8 @@ public class PluginLabelAppService {
     /**
      * 列出插件已挂载的分类标签（详情页标签面板的权威读取源）。
      *
-     * <p>能读的条件与详情页逐条一致：已上架插件按可见性放行（不通过 403），
-     * 未上架插件只有作者本人能读（其他人按"不存在"返回 400）——草稿详情页上的标签面板
-     * 要能在同一套解析下拿到数据，否则作者能看见页面、却读不到自己的标签。
+     * <p>能读的条件与技能侧标签端点逐条一致：解析成功后交给
+     * {@link PluginVisibilityChecker} 判定（hidden / 未发布 / visibility），不通过返回 403。
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
@@ -118,7 +109,7 @@ public class PluginLabelAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId)
         );
-        TransactionUtil.afterCommit(() -> pluginIndexSyncService.rebuildPlugin());
+        TransactionUtil.afterCommit(pluginIndexSyncService::rebuildPlugin);
         recordAudit("PLUGIN_LABEL_ATTACH", userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return toDtos(List.of(attached)).getFirst();
     }
@@ -166,30 +157,20 @@ public class PluginLabelAppService {
      * 读路径的可见性判定，与 {@code SkillLabelAppService#resolveSkillForRead} 同形——
      * 先解析资源（不存在即 400），SUPER_ADMIN 直接放行，其余交给可见性判定。
      *
-     * <p>未上架插件单列一条：<b>只有作者本人可读</b>，与详情页 {@code OWNER_PREVIEW} 同口径——
-     * 作者能在草稿详情页上看到标签面板，就得能从同一个页面读到标签；其他人仍按"不存在"处理，
-     * 不因"作者有权限"而暴露这一行的存在性。
+     * <p>不再单列 {@code isPublished()} 门禁：未发布、hidden、visibility 全部由
+     * {@link PluginVisibilityChecker} 按技能侧同形规则判定，两个标签端点共用同一份口径。
      */
     private Plugin resolvePluginForRead(String namespaceSlug,
                                         String pluginSlug,
                                         String userId,
                                         Map<Long, NamespaceRole> userNsRoles,
                                         Set<String> platformRoles) {
-        Namespace namespace = requireNamespace(namespaceSlug);
         Plugin plugin = resolvePlugin(namespaceSlug, pluginSlug);
         if (platformRoles.contains("SUPER_ADMIN")) {
             return plugin;
         }
-        if (!plugin.isPublished()) {
-            if (userId != null && userId.equals(plugin.getOwnerId())) {
-                return plugin;
-            }
-            throw new DomainBadRequestException("error.plugin.notFound", pluginSlug);
-        }
-        VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
-                namespaceContexts.contextOf(namespace), actor(userId, userNsRoles, platformRoles));
-        if (!decision.canView()) {
-            throw new DomainForbiddenException("error.forbidden");
+        if (!pluginVisibilityChecker.canAccess(plugin, userId, normalizeRoles(userNsRoles), platformRoles)) {
+            throw new DomainForbiddenException("error.plugin.access.denied", pluginSlug);
         }
         return plugin;
     }
@@ -197,25 +178,6 @@ public class PluginLabelAppService {
     private Namespace requireNamespace(String namespaceSlug) {
         return namespaceRepository.findBySlug(namespaceSlug)
                 .orElseThrow(() -> new DomainBadRequestException("error.namespace.slug.notFound", namespaceSlug));
-    }
-
-    /**
-     * 同 slug 的唯一解析口径：{@code uq_plugin_namespace_slug} 保证至多一行，读写路径共用。
-     *
-     * <p>不含任何"是否已上架"的判断——写路径要能挂摘未上架插件，读路径的过滤在调用方各自表达。
-     */
-    private Plugin pluginBySlug(Long namespaceId, String pluginSlug) {
-        return pluginRepository.findByNamespaceIdAndSlug(namespaceId, pluginSlug).stream()
-                .findFirst()
-                .orElseThrow(() -> new DomainBadRequestException("error.plugin.notFound", pluginSlug));
-    }
-
-    private PluginVisibilityActor actor(String userId, Map<Long, NamespaceRole> userNsRoles,
-                                        Set<String> platformRoles) {
-        return userId == null
-                ? PluginVisibilityActor.anonymous()
-                : PluginVisibilityActor.of(userId, normalizeRoles(userNsRoles),
-                        platformRoles.contains("SUPER_ADMIN"));
     }
 
     private Map<Long, NamespaceRole> normalizeRoles(Map<Long, NamespaceRole> userNsRoles) {

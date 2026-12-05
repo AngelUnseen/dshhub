@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.suite.SkillSuiteVersion;
 import com.scb.dshhub.domain.suite.SkillSuiteVersionRepository;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleCoordinate;
@@ -71,7 +71,7 @@ class SkillSuiteBundleOperationQueryServiceTest {
         messages.setFallbackToSystemLocale(false);
         service = new SkillSuiteBundleOperationQueryService(
                 operationRepository, memberRepository, namespaceRepository,
-                skillRepository, suiteVersionRepository, new VisibilityChecker(), operationQueryRepository,
+                skillRepository, suiteVersionRepository, new SkillVisibilityChecker(), operationQueryRepository,
                 messages);
     }
 

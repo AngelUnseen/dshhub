@@ -1,6 +1,7 @@
 package com.scb.dshhub.config;
 
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.plugin.PluginVisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
 import com.scb.dshhub.domain.skill.validation.SkillPackageValidator;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleManifestParser;
@@ -44,7 +45,12 @@ public class DomainBeanConfig {
     }
 
     @Bean
-    public VisibilityChecker visibilityChecker() {
-        return new VisibilityChecker();
+    public SkillVisibilityChecker skillVisibilityChecker() {
+        return new SkillVisibilityChecker();
+    }
+
+    @Bean
+    public PluginVisibilityChecker pluginVisibilityChecker() {
+        return new PluginVisibilityChecker();
     }
 }

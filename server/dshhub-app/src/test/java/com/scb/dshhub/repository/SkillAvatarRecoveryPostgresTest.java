@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillAvatarCandidate;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillQueryService;
 import com.scb.dshhub.dto.AvatarReviewSettingsResponse;
 import com.scb.dshhub.infra.jpa.NamespaceJpaRepository;
@@ -98,7 +98,7 @@ class SkillAvatarRecoveryPostgresTest {
     @MockBean private SkillAvatarImageProcessor imageProcessor;
     @MockBean private AvatarReviewSettingsService settings;
     @MockBean private AvatarModerationGateway moderation;
-    @MockBean private VisibilityChecker visibility;
+    @MockBean private SkillVisibilityChecker visibility;
     @MockBean private SkillQueryService skillQueries;
     @MockBean private AuditLogService audit;
     @MockBean private RequestIdAccessor requestIds;

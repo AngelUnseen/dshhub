@@ -24,11 +24,7 @@ import com.scb.dshhub.domain.label.LabelType;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginLabel;
-import com.scb.dshhub.domain.plugin.PluginLabelRepository;
-import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.*;
 import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -40,7 +36,6 @@ import com.scb.dshhub.service.LabelDtoProjector;
 import com.scb.dshhub.service.LabelLocalizationService;
 import com.scb.dshhub.service.plugin.PluginIndexSyncService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
-import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -107,7 +102,7 @@ class PluginLabelControllerTest {
                 new PluginLabelService(plugins, definitions, links,
                         new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class)), 10),
                 new LabelDtoProjector(labelDefinitions, new LabelLocalizationService()),
-                new PluginNamespaceContexts(), rbac, index, audit, requestId);
+                new PluginVisibilityChecker(), rbac, index, audit, requestId);
         var mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, responseFactory))
                 .setControllerAdvice(new GlobalExceptionHandler(responseFactory,
                         mock(SensitiveLogSanitizer.class), mock(DSHHubMetrics.class), requestId))
@@ -190,19 +185,19 @@ class PluginLabelControllerTest {
     }
 
     @Test
-    void listLabelsStillHidesUnpublishedPluginsFromNonAuthors() throws Exception {
+    void listLabelsDeniesUnpublishedPluginsToNonAuthorsWith403() throws Exception {
         var fixture = new ListFixture(PluginVisibility.PUBLIC, false);
         when(fixture.rbac.getUserRoleCodes("stranger")).thenReturn(Set.of());
 
-        // 非作者（含空间管理员）按"不存在"处理：与详情页 OWNER_PREVIEW 同一条边界，不泄漏存在性。
+        // 未上架插件走 VisibilityChecker 的 latestVersionId 分支：仅作者可读，其余 403（与技能侧同形）。
         fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels").requestAttr("userId", "stranger"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.msg").value("error.plugin.notFound"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.msg").value("error.plugin.access.denied"));
         fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels")
                         .requestAttr("userId", "admin")
                         .requestAttr("userNsRoles", Map.of(1L, NamespaceRole.ADMIN)))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.msg").value("error.plugin.notFound"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.msg").value("error.plugin.access.denied"));
         verifyNoInteractions(fixture.definitions);
     }
 
@@ -212,7 +207,7 @@ class PluginLabelControllerTest {
 
         fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels"))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.msg").value("error.forbidden"));
+                .andExpect(jsonPath("$.msg").value("error.plugin.access.denied"));
         verifyNoInteractions(fixture.definitions);
     }
 
@@ -233,14 +228,14 @@ class PluginLabelControllerTest {
     }
 
     @Test
-    void listLabelsTreatsUnpublishedPluginsAsMissing() throws Exception {
+    void listLabelsDeniesUnpublishedPluginToAnonymousWith403() throws Exception {
         var fixture = new ListFixture(PluginVisibility.PUBLIC);
-        // 有记录但没有已上架版本：与"未上架"同义，不能因为可见性放行就返回标签。
+        // 有记录但没有已上架版本：VisibilityChecker 的 latestVersionId 分支拒绝匿名访问。
         fixture.plugin.clearLatestVersion();
 
         fixture.mvc.perform(get("/api/v1/plugins/team/demo/labels"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.msg").value("error.plugin.notFound"));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.msg").value("error.plugin.access.denied"));
     }
 
     static Stream<Arguments> permissions() {
@@ -298,7 +293,7 @@ class PluginLabelControllerTest {
                     new PluginLabelService(plugins, mock(LabelDefinitionRepository.class), links,
                             new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class)), 10),
                     new LabelDtoProjector(definitions, new LabelLocalizationService()),
-                    new PluginNamespaceContexts(), rbac, mock(PluginIndexSyncService.class),
+                    new PluginVisibilityChecker(), rbac, mock(PluginIndexSyncService.class),
                     mock(AuditLogService.class), requestId);
             this.mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, responseFactory))
                     .setControllerAdvice(new GlobalExceptionHandler(responseFactory,

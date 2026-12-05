@@ -44,7 +44,7 @@ public class SkillDownloadService {
     private final SkillFileRepository skillFileRepository;
     private final SkillTagRepository skillTagRepository;
     private final ObjectStorageService objectStorageService;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
     private final ApplicationEventPublisher eventPublisher;
     private final SkillSlugResolutionService skillSlugResolutionService;
 
@@ -56,7 +56,7 @@ public class SkillDownloadService {
             SkillFileRepository skillFileRepository,
             SkillTagRepository skillTagRepository,
             ObjectStorageService objectStorageService,
-            VisibilityChecker visibilityChecker,
+            SkillVisibilityChecker skillVisibilityChecker,
             ApplicationEventPublisher eventPublisher,
             SkillSlugResolutionService skillSlugResolutionService) {
         this.namespaceRepository = namespaceRepository;
@@ -66,7 +66,7 @@ public class SkillDownloadService {
         this.skillFileRepository = skillFileRepository;
         this.skillTagRepository = skillTagRepository;
         this.objectStorageService = objectStorageService;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
         this.eventPublisher = eventPublisher;
         this.skillSlugResolutionService = skillSlugResolutionService;
     }
@@ -298,7 +298,7 @@ public class SkillDownloadService {
         if (currentUserId == null && !isAnonymousDownloadAllowed(skill)) {
             throw new DomainForbiddenException("error.skill.access.denied", skill.getSlug());
         }
-        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
+        if (!skillVisibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
             throw new DomainForbiddenException("error.skill.access.denied", skill.getSlug());
         }
         if (namespace.getStatus() == NamespaceStatus.ARCHIVED

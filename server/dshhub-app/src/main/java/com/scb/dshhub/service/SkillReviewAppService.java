@@ -11,7 +11,7 @@ import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillStatus;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.social.SkillRating;
 import com.scb.dshhub.domain.social.SkillRatingService;
 import com.scb.dshhub.dto.PageResponse;
@@ -32,7 +32,7 @@ public class SkillReviewAppService {
 
     private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
     private final SkillRatingService ratingService;
     private final SkillReviewQueryRepository queryRepository;
     private final AuditLogService auditLogService;
@@ -40,14 +40,14 @@ public class SkillReviewAppService {
 
     public SkillReviewAppService(SkillRepository skillRepository,
                                  SkillVersionRepository skillVersionRepository,
-                                 VisibilityChecker visibilityChecker,
+                                 SkillVisibilityChecker skillVisibilityChecker,
                                  SkillRatingService ratingService,
                                  SkillReviewQueryRepository queryRepository,
                                  AuditLogService auditLogService,
                                  RequestIdAccessor requestIdAccessor) {
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
         this.ratingService = ratingService;
         this.queryRepository = queryRepository;
         this.auditLogService = auditLogService;
@@ -124,7 +124,7 @@ public class SkillReviewAppService {
                                       Set<String> platformRoles) {
         Skill skill = skillRepository.findById(skillId)
                 .orElseThrow(() -> new DomainNotFoundException("skill.not_found", skillId));
-        if (!visibilityChecker.canAccess(
+        if (!skillVisibilityChecker.canAccess(
                 skill,
                 userId,
                 namespaceRoles != null ? namespaceRoles : Map.of(),

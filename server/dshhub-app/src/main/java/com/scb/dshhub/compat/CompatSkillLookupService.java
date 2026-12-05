@@ -10,7 +10,7 @@ import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
 import java.util.Comparator;
 import java.util.List;
@@ -35,18 +35,18 @@ public class CompatSkillLookupService {
     private final NamespaceRepository namespaceRepository;
     private final SkillVersionRepository skillVersionRepository;
     private final SkillSlugResolutionService skillSlugResolutionService;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
 
     public CompatSkillLookupService(SkillRepository skillRepository,
                                     NamespaceRepository namespaceRepository,
                                     SkillVersionRepository skillVersionRepository,
                                     SkillSlugResolutionService skillSlugResolutionService,
-                                    VisibilityChecker visibilityChecker) {
+                                    SkillVisibilityChecker skillVisibilityChecker) {
         this.skillRepository = skillRepository;
         this.namespaceRepository = namespaceRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.skillSlugResolutionService = skillSlugResolutionService;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
     }
 
     public CompatSkillContext findByLegacySlug(String slug) {
@@ -79,7 +79,7 @@ public class CompatSkillLookupService {
             return false;
         }
         Map<Long, NamespaceRole> roles = userNsRoles != null ? userNsRoles : Map.of();
-        return visibilityChecker.canAccess(skill, currentUserId, roles);
+        return skillVisibilityChecker.canAccess(skill, currentUserId, roles);
     }
 
     public CompatSkillContext resolveVisible(String namespaceSlug, String skillSlug, String currentUserId) {

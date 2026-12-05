@@ -573,7 +573,7 @@ private boolean canDownload(SkillVersion version, Skill skill, String currentUse
 
 ### 11.7 管理员可见性
 
-**文件**：`VisibilityChecker.java`
+**文件**：`PluginVisibilityChecker.java`
 
 - SUPER_ADMIN 可以看到所有 skill，包括 UPLOADED 状态
 

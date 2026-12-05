@@ -14,7 +14,7 @@ import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.domain.skill.VisibilityChecker;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.suite.SkillSuite;
 import com.scb.dshhub.domain.suite.SkillSuiteActionContext;
 import com.scb.dshhub.domain.suite.SkillSuiteAuthorizationPolicy;
@@ -67,7 +67,7 @@ public class SkillSuiteBundlePreviewPlanner {
     private final SkillSuiteRepository suiteRepository;
     private final SkillSuiteVersionRepository suiteVersionRepository;
     private final SkillSuiteVersionMemberRepository suiteMemberRepository;
-    private final VisibilityChecker visibilityChecker;
+    private final SkillVisibilityChecker skillVisibilityChecker;
     private final SecurityScanService securityScanService;
     private final Clock clock;
 
@@ -79,7 +79,7 @@ public class SkillSuiteBundlePreviewPlanner {
             SkillSuiteRepository suiteRepository,
             SkillSuiteVersionRepository suiteVersionRepository,
             SkillSuiteVersionMemberRepository suiteMemberRepository,
-            VisibilityChecker visibilityChecker,
+            SkillVisibilityChecker skillVisibilityChecker,
             SecurityScanService securityScanService,
             Clock clock
     ) {
@@ -90,7 +90,7 @@ public class SkillSuiteBundlePreviewPlanner {
         this.suiteRepository = suiteRepository;
         this.suiteVersionRepository = suiteVersionRepository;
         this.suiteMemberRepository = suiteMemberRepository;
-        this.visibilityChecker = visibilityChecker;
+        this.skillVisibilityChecker = skillVisibilityChecker;
         this.securityScanService = securityScanService;
         this.clock = clock;
     }
@@ -472,7 +472,7 @@ public class SkillSuiteBundlePreviewPlanner {
                 && !skill.isHidden()
                 && version.isDownloadReady()
                 && version.getYankedAt() == null
-                && visibilityChecker.canAccess(skill, actorId, namespaceRoles, platformRoles)
+                && skillVisibilityChecker.canAccess(skill, actorId, namespaceRoles, platformRoles)
                 && audienceCompatible(
                         manifest.spec().visibility(), manifest.metadata().coordinate().namespace(),
                         skill.getVisibility(), coordinate.namespace());

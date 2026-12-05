@@ -3779,7 +3779,7 @@ public class SkillQueryService {
     private final SkillVersionRepository versionRepository;
     private final SkillFileRepository fileRepository;
     private final ObjectStorageService storageService;
-    private final VisibilityChecker visibilityChecker;
+    private final VisibilityChecker pluginVisibilityChecker;
 
     public SkillQueryService(NamespaceRepository namespaceRepository,
                              NamespaceMemberRepository memberRepository,
@@ -3787,14 +3787,14 @@ public class SkillQueryService {
                              SkillVersionRepository versionRepository,
                              SkillFileRepository fileRepository,
                              ObjectStorageService storageService,
-                             VisibilityChecker visibilityChecker) {
+                             VisibilityChecker pluginVisibilityChecker) {
         this.namespaceRepository = namespaceRepository;
         this.memberRepository = memberRepository;
         this.skillRepository = skillRepository;
         this.versionRepository = versionRepository;
         this.fileRepository = fileRepository;
         this.storageService = storageService;
-        this.visibilityChecker = visibilityChecker;
+        this.pluginVisibilityChecker = pluginVisibilityChecker;
     }
 
     public record SkillDetailDTO(
@@ -3810,7 +3810,7 @@ public class SkillQueryService {
         Skill skill = skillRepository.findByNamespaceIdAndSlug(ns.getId(), skillSlug)
                 .orElseThrow(() -> new IllegalArgumentException("Skill not found: " + skillSlug));
 
-        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
+        if (!pluginVisibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
             throw new IllegalArgumentException("Access denied to skill: " + skillSlug);
         }
 
@@ -4024,7 +4024,7 @@ public class SkillDownloadService {
     private final SkillVersionRepository versionRepository;
     private final SkillTagRepository tagRepository;
     private final ObjectStorageService storageService;
-    private final VisibilityChecker visibilityChecker;
+    private final VisibilityChecker pluginVisibilityChecker;
     private final ApplicationEventPublisher eventPublisher;
 
     public record DownloadResult(
@@ -4037,14 +4037,14 @@ public class SkillDownloadService {
                                 SkillVersionRepository versionRepository,
                                 SkillTagRepository tagRepository,
                                 ObjectStorageService storageService,
-                                VisibilityChecker visibilityChecker,
+                                VisibilityChecker pluginVisibilityChecker,
                                 ApplicationEventPublisher eventPublisher) {
         this.namespaceRepository = namespaceRepository;
         this.skillRepository = skillRepository;
         this.versionRepository = versionRepository;
         this.tagRepository = tagRepository;
         this.storageService = storageService;
-        this.visibilityChecker = visibilityChecker;
+        this.pluginVisibilityChecker = pluginVisibilityChecker;
         this.eventPublisher = eventPublisher;
     }
 
@@ -4087,7 +4087,7 @@ public class SkillDownloadService {
                 .orElseThrow(() -> new IllegalArgumentException("Namespace not found"));
         Skill skill = skillRepository.findByNamespaceIdAndSlug(ns.getId(), skillSlug)
                 .orElseThrow(() -> new IllegalArgumentException("Skill not found"));
-        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
+        if (!pluginVisibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
             throw new IllegalArgumentException("Access denied");
         }
         return skill;
@@ -5915,7 +5915,7 @@ public class DomainBeanConfig {
     }
 
     @Bean
-    public VisibilityChecker visibilityChecker() {
+    public VisibilityChecker pluginVisibilityChecker() {
         return new VisibilityChecker();
     }
 }

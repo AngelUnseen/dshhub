@@ -430,7 +430,7 @@ public class SkillStarService {
         Skill skill = skillRepository.findById(skillId)
             .orElseThrow(() -> new NotFoundException("Skill not found"));
 
-        if (!visibilityChecker.canAccess(skill, userId, ...)) {
+        if (!pluginVisibilityChecker.canAccess(skill, userId, ...)) {
             throw new ForbiddenException("No permission to access this skill");
         }
 
@@ -534,7 +534,7 @@ public class SkillRatingService {
         Skill skill = skillRepository.findById(skillId)
             .orElseThrow(() -> new NotFoundException("Skill not found"));
 
-        if (!visibilityChecker.canAccess(skill, userId, ...)) {
+        if (!pluginVisibilityChecker.canAccess(skill, userId, ...)) {
             throw new ForbiddenException("No permission to access this skill");
         }
 

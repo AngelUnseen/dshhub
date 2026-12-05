@@ -9,7 +9,7 @@ import java.util.Set;
  * Evaluates whether a caller may read a skill based on publication state, visibility, ownership,
  * and namespace roles.
  */
-public class VisibilityChecker {
+public class SkillVisibilityChecker {
 
     public boolean canAccess(Skill skill, String currentUserId, Map<Long, NamespaceRole> userNamespaceRoles) {
         return canAccess(skill, currentUserId, userNamespaceRoles, Set.of());
