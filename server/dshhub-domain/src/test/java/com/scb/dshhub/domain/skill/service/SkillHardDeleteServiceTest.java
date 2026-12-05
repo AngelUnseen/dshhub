@@ -100,8 +100,7 @@ class SkillHardDeleteServiceTest {
                 objectStorageService,
                 compensationService,
                 securityScanService,
-                auditLogService,
-                new ObjectMapper()
+                auditLogService
         );
     }
 

@@ -106,14 +106,18 @@ public class PluginVersion {
     @Column(name = "next_attempt_at")
     private Instant nextAttemptAt;
 
+    @Column(name = "created_by", nullable = false)
+    private String createdBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @Column(name = "updated_by")
+    private String updatedBy;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    @Column(name = "created_by", nullable = false, length = 255)
-    private String createdBy;
 
     protected PluginVersion() {
     }

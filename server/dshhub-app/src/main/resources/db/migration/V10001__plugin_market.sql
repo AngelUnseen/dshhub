@@ -18,12 +18,12 @@ CREATE TABLE plugin (
     icon_key            VARCHAR(512),
     hidden              BOOLEAN        NOT NULL DEFAULT FALSE,
     hidden_at           TIMESTAMPTZ,
-    hidden_by           VARCHAR(255),
+    hidden_by           VARCHAR(128),
     prompt_copy_count   BIGINT         NOT NULL DEFAULT 0,
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
-    created_by          VARCHAR(255)   NOT NULL,
-    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
-    updated_by          VARCHAR(255),
+    created_by          VARCHAR(128)   NOT NULL,
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by          VARCHAR(128),
+    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     search_vector       tsvector GENERATED ALWAYS AS (
         setweight(to_tsvector('simple', coalesce(package_name, '')), 'A') ||
         setweight(to_tsvector('simple', coalesce(display_name, '')), 'B') ||
@@ -65,7 +65,7 @@ CREATE TABLE plugin_label (
     plugin_id           BIGINT         NOT NULL REFERENCES plugin(id) ON DELETE CASCADE,
     label_id            BIGINT         NOT NULL REFERENCES label_definition(id) ON DELETE CASCADE,
     created_by          VARCHAR(128)   REFERENCES user_account(id),
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_plugin_label UNIQUE (plugin_id, label_id)
 );
 
@@ -101,9 +101,10 @@ CREATE TABLE plugin_version (
     publish_attempt     INT            NOT NULL DEFAULT 0,
     publish_error       VARCHAR(1000),
     next_attempt_at     TIMESTAMPTZ,
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
-    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
-    created_by          VARCHAR(255)   NOT NULL,
+    created_by          VARCHAR(128)   NOT NULL,
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by          VARCHAR(128),
+    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uq_plugin_version UNIQUE (plugin_id, version),
     CONSTRAINT ck_plugin_version_status CHECK (status IN (
         'SCAN_PASSED', 'PENDING_REVIEW', 'APPROVED', 'PUBLISHING', 'PUBLISHED', 'REJECTED', 'YANKED')),
@@ -170,7 +171,7 @@ CREATE TABLE plugin_scan_report (
     tarball_sha512      VARCHAR(128),
     duration_ms         INT,
     error_message       VARCHAR(2000),
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_plugin_scan_report_status CHECK (status IN ('SUCCESS', 'FAILED')),
     CONSTRAINT ck_plugin_scan_report_verdict CHECK (verdict IS NULL
         OR verdict IN ('clear', 'review', 'red')),
@@ -205,7 +206,7 @@ ALTER TABLE plugin_version
 CREATE TABLE plugin_submission (
     id                  BIGSERIAL      PRIMARY KEY,
     namespace_id        BIGINT         NOT NULL REFERENCES namespace(id),
-    submitted_by        VARCHAR(255)   NOT NULL,
+    submitted_by        VARCHAR(128)   NOT NULL,
     source              VARCHAR(8)     NOT NULL,
     status              VARCHAR(24)    NOT NULL,
     package_name        VARCHAR(214)   NOT NULL,
@@ -218,14 +219,14 @@ CREATE TABLE plugin_submission (
     scan_report_id      BIGINT         REFERENCES plugin_scan_report(id),
     verdict             VARCHAR(16),
     attempt_count       INT            NOT NULL DEFAULT 0,
-    next_attempt_at     TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    next_attempt_at     TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     lease_until         TIMESTAMPTZ,
     lease_owner         VARCHAR(64),
     error_code          VARCHAR(64),
     error_detail        VARCHAR(2000),
     finished_at         TIMESTAMPTZ,
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
-    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_plugin_submission_source CHECK (source IN ('npm', 'git', 'zip', 'folder')),
     CONSTRAINT ck_plugin_submission_status CHECK (status IN (
         'RECEIVED', 'MATERIALIZING', 'SCANNING', 'SCAN_RED',
@@ -274,10 +275,10 @@ CREATE TABLE plugin_scan_waiver (
     fingerprint         VARCHAR(128)   NOT NULL,
     first_submission_id BIGINT         NOT NULL REFERENCES plugin_submission(id) ON DELETE CASCADE,
     red_line_codes      JSONB          NOT NULL DEFAULT '[]'::jsonb,
-    waived_by           VARCHAR(255)   NOT NULL,
-    waived_at           TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    waived_by           VARCHAR(128)   NOT NULL,
+    waived_at           TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     waive_reason        VARCHAR(1000)  NOT NULL,
-    revoked_by          VARCHAR(255),
+    revoked_by          VARCHAR(128),
     revoked_at          TIMESTAMPTZ,
     CONSTRAINT uq_plugin_scan_waiver UNIQUE (package_name, version, fingerprint),
     CONSTRAINT ck_plugin_scan_waiver_reason CHECK (length(btrim(waive_reason)) >= 4),
@@ -299,7 +300,7 @@ CREATE TABLE plugin_stat_event (
     plugin_version_id   BIGINT         REFERENCES plugin_version(id),
     event               VARCHAR(16)    NOT NULL,
     dedup_key           VARCHAR(128)   NOT NULL,
-    created_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    created_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_plugin_stat_event_event CHECK (event IN ('view', 'copy_prompt')),
     CONSTRAINT uq_plugin_stat_event UNIQUE (plugin_id, event, dedup_key)
 );
@@ -333,7 +334,7 @@ CREATE TABLE plugin_index_state (
     current_size_bytes  BIGINT,
     last_built_at       TIMESTAMPTZ,
     last_error          VARCHAR(2000),
-    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_plugin_index_state_single_row CHECK (id = 1),
     CONSTRAINT ck_plugin_index_state_gen CHECK (gen >= built_gen AND built_gen >= 0)
 );
@@ -355,7 +356,7 @@ CREATE TABLE plugin_report (
     reporter_id     VARCHAR(255)  NOT NULL,
     reason_code     VARCHAR(32)   NOT NULL,
     details         VARCHAR(2000),
-    created_at      TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    created_at      TIMESTAMPTZ   NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_plugin_report_reason CHECK (reason_code IN (
         'misleading', 'malicious', 'license', 'spam', 'other'))
 );

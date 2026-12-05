@@ -2,6 +2,7 @@ package com.scb.dshhub.domain.skill.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.report.SkillReportRepository;
 import com.scb.dshhub.domain.review.PromotionRequestRepository;
@@ -56,7 +57,6 @@ public class SkillHardDeleteService {
     private final SkillStorageDeletionCompensationService compensationService;
     private final SecurityScanService securityScanService;
     private final AuditLogService auditLogService;
-    private final ObjectMapper objectMapper;
 
     public SkillHardDeleteService(SkillRepository skillRepository,
                                   SkillVersionRepository skillVersionRepository,
@@ -72,8 +72,7 @@ public class SkillHardDeleteService {
                                   ObjectStorageService objectStorageService,
                                   SkillStorageDeletionCompensationService compensationService,
                                   SecurityScanService securityScanService,
-                                  AuditLogService auditLogService,
-                                  ObjectMapper objectMapper) {
+                                  AuditLogService auditLogService) {
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.skillFileRepository = skillFileRepository;
@@ -89,7 +88,6 @@ public class SkillHardDeleteService {
         this.compensationService = compensationService;
         this.securityScanService = securityScanService;
         this.auditLogService = auditLogService;
-        this.objectMapper = objectMapper;
     }
 
     @Transactional
@@ -199,13 +197,9 @@ public class SkillHardDeleteService {
     }
 
     private String toAuditPayload(Skill skill) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("namespaceId", skill.getNamespaceId());
-        payload.put("slug", skill.getSlug());
-        try {
-            return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Failed to serialize hard-delete audit payload", e);
-        }
+        return AuditDetail.builder()
+                .put("namespaceId", skill.getNamespaceId())
+                .put("slug", skill.getSlug())
+                .build();
     }
 }

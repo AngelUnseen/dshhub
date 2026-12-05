@@ -92,17 +92,17 @@ public class Plugin {
     @Column(name = "prompt_copy_count", nullable = false)
     private long promptCopyCount;
 
+    @Column(name = "created_by", nullable = false)
+    private String createdBy;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @Column(name = "created_by", nullable = false, length = 255)
-    private String createdBy;
+    @Column(name = "updated_by")
+    private String updatedBy;
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
-    @Column(name = "updated_by", length = 255)
-    private String updatedBy;
 
         /** 标签实际存放在 {@code plugin_label}；聚合内只暴露 label id 集合。 */
     @Transient
