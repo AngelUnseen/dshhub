@@ -1,17 +1,11 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
-import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
-import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.storage.ObjectStorageService;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -30,20 +24,14 @@ import static org.mockito.Mockito.when;
 class PluginDeleteAppServiceTest {
     @Mock NamespaceRepository namespaces;
     @Mock PluginRepository plugins;
-    @Mock PluginVersionRepository versions;
-    @Mock PluginSubmitRepository submits;
-    @Mock ReviewTaskRepository reviews;
     @Mock PluginIndexService index;
-    @Mock AuditLogService audit;
-    @Mock RequestIdAccessor requestId;
-    @Mock ObjectStorageService storage;
+    @Mock PluginHardDeleteService hardDelete;
 
     private PluginDeleteAppService service;
 
     @BeforeEach
     void setUp() {
-        service = new PluginDeleteAppService(namespaces, plugins, versions, submits, reviews,
-                index, audit, requestId, storage);
+        service = new PluginDeleteAppService(namespaces, plugins, index, hardDelete);
     }
 
     @Test
@@ -53,7 +41,7 @@ class PluginDeleteAppServiceTest {
         var result = service.deletePlugin("@global", "missing", "admin", null);
 
         assertThat(result).isEqualTo(new PluginDeleteAppService.DeleteResult(null, "global", "missing", false));
-        verifyNoInteractions(plugins, versions, submits, reviews, index, audit, storage);
+        verifyNoInteractions(plugins, index, hardDelete);
     }
 
     @Test
@@ -66,7 +54,7 @@ class PluginDeleteAppServiceTest {
         var result = service.deletePluginFromPortal("global", "missing", "owner", Set.of(), null);
 
         assertThat(result.deleted()).isFalse();
-        verifyNoInteractions(versions, submits, reviews, index, audit, storage);
+        verifyNoInteractions(index, hardDelete);
     }
 
     @Test
@@ -80,7 +68,7 @@ class PluginDeleteAppServiceTest {
 
         assertThatThrownBy(() -> service.deletePluginFromPortal("global", "demo", "admin",
                 Set.of("SKILL_ADMIN"), null)).isInstanceOf(DomainForbiddenException.class);
-        verifyNoInteractions(versions, submits, reviews, index, audit, storage);
+        verifyNoInteractions(index, hardDelete);
     }
 
     @Test
@@ -93,6 +81,37 @@ class PluginDeleteAppServiceTest {
 
         assertThatThrownBy(() -> service.deletePluginByIdFromPortal(7L, "owner", Set.of(), null))
                 .isInstanceOf(DomainNotFoundException.class);
-        verifyNoInteractions(versions, submits, reviews, index, audit, storage);
+        verifyNoInteractions(index, hardDelete);
+    }
+
+    @Test
+    void deleteByIdReportsMissingPluginWithLocalizedPluginError() {
+        when(plugins.findById(7L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.deletePluginById(7L, "admin", null))
+                .isInstanceOfSatisfying(DomainNotFoundException.class, error -> {
+                    assertThat(error.messageCode()).isEqualTo("error.plugin.notFound");
+                    assertThat(error.messageArgs()).containsExactly(7L);
+                });
+        verifyNoInteractions(namespaces, index, hardDelete);
+    }
+
+    @Test
+    void deleteByIdMarksIndexDirtyAndDelegatesHardDelete() {
+        Plugin plugin = org.mockito.Mockito.mock(Plugin.class);
+        Namespace namespace = org.mockito.Mockito.mock(Namespace.class);
+        when(plugins.findById(7L)).thenReturn(Optional.of(plugin));
+        when(plugin.getId()).thenReturn(7L);
+        when(plugin.getNamespaceId()).thenReturn(1L);
+        when(plugin.getSlug()).thenReturn("demo");
+        when(namespace.getSlug()).thenReturn("global");
+        when(namespaces.findById(1L)).thenReturn(Optional.of(namespace));
+
+        var result = service.deletePluginById(7L, "admin", null);
+
+        assertThat(result).isEqualTo(new PluginDeleteAppService.DeleteResult(7L, "global", "demo", true));
+        org.mockito.InOrder order = org.mockito.Mockito.inOrder(index, hardDelete);
+        order.verify(index).markDirty();
+        order.verify(hardDelete).hardDeletePlugin(plugin, "global", "admin", null, null);
     }
 }

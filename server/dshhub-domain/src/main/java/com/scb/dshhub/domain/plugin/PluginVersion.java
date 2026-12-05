@@ -432,6 +432,11 @@ public class PluginVersion {
         this.scanWaived = verdict == PluginScanVerdict.RED && this.scanWaived;
     }
 
+    /** Breaks the report reference before a whole-plugin delete removes submissions and their reports. */
+    public void detachScanReport() {
+        this.scanReportId = null;
+    }
+
     /**
      * 标记"该版本的红线裁决已被有效放行"（冗余派生列，真源是 {@code plugin_scan_waiver}）。
      * 只有 red 可能为真——{@code ck_plugin_version_waived} 会拒绝其他组合。
