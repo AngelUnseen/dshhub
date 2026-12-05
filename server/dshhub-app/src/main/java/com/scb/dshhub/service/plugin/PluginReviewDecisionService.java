@@ -121,7 +121,7 @@ public class PluginReviewDecisionService {
             plugin.pointToLatestVersion(version.getId());
             plugins.save(plugin);
             submission.toPublished(plugin.getId(), version.getId());
-            index.markDirty();
+            index.rebuild();
             record(task, userId, "PLUGIN_VERSION_LISTED", null, context);
         } else {
             version.markApproved(userId);

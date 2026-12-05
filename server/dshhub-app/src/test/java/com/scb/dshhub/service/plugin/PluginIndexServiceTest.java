@@ -125,7 +125,7 @@ class PluginIndexServiceTest {
         when(stateRepository.lockById((short) 1)).thenReturn(Optional.of(state));
         ReflectionTestUtils.setField(state, "dirty", false);
 
-        service.markDirty();
+        service.rebuild();
 
         assertThat(state.isDirty()).isTrue();
         verify(stateRepository, times(1)).save(state);

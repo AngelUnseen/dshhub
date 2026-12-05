@@ -33,7 +33,7 @@ public class PluginIndexSyncService {
     public void rebuildPlugin() {
         for (int attempt = 1; attempt <= MARK_DIRTY_MAX_ATTEMPTS; attempt++) {
             try {
-                pluginIndexService.markDirty();
+                pluginIndexService.rebuild();
                 return;
             } catch (RuntimeException ex) {
                 if (attempt < MARK_DIRTY_MAX_ATTEMPTS) {

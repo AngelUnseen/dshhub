@@ -164,7 +164,7 @@ class PluginReviewDecisionServiceTest {
         // APPROVED 不落库：版本只走 markPublished 这一条迁移，容器状态不再因审核通过而变。
         verify(version, never()).markApproved(anyString());
         verify(version).markPublished(anyLong());
-        verify(index).markDirty();
+        verify(index).rebuild();
         var actions = ArgumentCaptor.forClass(String.class);
         verify(audit, Mockito.times(2)).record(eq("admin"), actions.capture(),
                 eq("REVIEW_TASK"), eq(TASK_ID), eq("request-test"), isNull(), isNull(), anyString());
@@ -199,7 +199,7 @@ class PluginReviewDecisionServiceTest {
 
         assertThat(result.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
         verify(version).markApproved("author");
-        verify(index, never()).markDirty();
+        verify(index, never()).rebuild();
         verify(versions).save(version);
         // 审核结论落库即生效：worker 停机（markPublishStopped）只会保留 APPROVED，不回滚。
         verify(version, never()).reject(anyString());
@@ -230,7 +230,7 @@ class PluginReviewDecisionServiceTest {
         service.decide(task, false, "bad bundle", "admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);
 
         verify(version).reject("PLUGIN_REVIEW_REJECTED");
-        verify(index, never()).markDirty();
+        verify(index, never()).rebuild();
         verify(version, never()).markPublished(anyLong());
     }
 

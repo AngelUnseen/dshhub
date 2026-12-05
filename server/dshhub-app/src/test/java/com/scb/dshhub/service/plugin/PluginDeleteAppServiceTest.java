@@ -8,7 +8,7 @@ import com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
-import java.util.List;
+
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,7 +107,7 @@ class PluginDeleteAppServiceTest {
 
         assertThat(result).isEqualTo(new PluginDeleteAppService.DeleteResult(7L, "global", "demo", true));
         org.mockito.InOrder order = org.mockito.Mockito.inOrder(index, hardDelete);
-        order.verify(index).markDirty();
+        order.verify(index).rebuild();
         order.verify(hardDelete).hardDeletePlugin(plugin, "global", "admin", null, null);
         org.mockito.Mockito.verify(ownerAccess).assertCanWrite(plugin, "admin", Set.of());
     }

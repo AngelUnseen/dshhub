@@ -129,7 +129,7 @@ public class PluginVisibilityAppService {
     }
     private void apply(Plugin plugin, PluginVisibility target, String actor, String reason, AuditRequestContext context, Long taskId) {
         record(plugin, actor, "PLUGIN_VISIBILITY_CHANGED", target, reason, context, taskId);
-        plugin.changeVisibility(target, actor, clock.instant()); plugins.save(plugin); index.markDirty();
+        plugin.changeVisibility(target, actor, clock.instant()); plugins.save(plugin); index.rebuild();
     }
     private void record(Plugin plugin, String actor, String action, PluginVisibility target, String reason, AuditRequestContext context) {
         record(plugin, actor, action, target, reason, context, null);

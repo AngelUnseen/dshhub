@@ -22,16 +22,16 @@ class PluginIndexSyncServiceTest {
     void markDirtyDelegatesToTheIndexService() {
         new PluginIndexSyncService(pluginIndexService).rebuildPlugin();
 
-        verify(pluginIndexService, times(1)).markDirty();
+        verify(pluginIndexService, times(1)).rebuild();
     }
 
     @Test
     @DisplayName("标脏失败重试一次后吞掉异常：业务已提交，不能因索引状态行没更新而回滚")
     void markDirtySwallowsTheFailureAfterRetrying() {
-        doThrow(new IllegalStateException("boom")).when(pluginIndexService).markDirty();
+        doThrow(new IllegalStateException("boom")).when(pluginIndexService).rebuild();
 
         assertThatCode(() -> new PluginIndexSyncService(pluginIndexService).rebuildPlugin())
                 .doesNotThrowAnyException();
-        verify(pluginIndexService, times(PluginIndexSyncService.MARK_DIRTY_MAX_ATTEMPTS)).markDirty();
+        verify(pluginIndexService, times(PluginIndexSyncService.MARK_DIRTY_MAX_ATTEMPTS)).rebuild();
     }
 }

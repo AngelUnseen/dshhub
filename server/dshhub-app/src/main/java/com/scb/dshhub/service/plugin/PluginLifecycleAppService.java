@@ -71,7 +71,7 @@ public class PluginLifecycleAppService {
                 request != null ? request.reason() : null
         );
         if (changed) {
-            pluginIndexService.markDirty();
+            pluginIndexService.rebuild();
         }
         return new PluginLifecycleMutationResponse(archived.getId(), null, "ARCHIVE", archived.getStatus().name());
     }
@@ -93,7 +93,7 @@ public class PluginLifecycleAppService {
                 requestIdAccessor.current()
         );
         if (changed) {
-            pluginIndexService.markDirty();
+            pluginIndexService.rebuild();
         }
         return new PluginLifecycleMutationResponse(restored.getId(), null, "UNARCHIVE", restored.getStatus().name());
     }
@@ -116,7 +116,7 @@ public class PluginLifecycleAppService {
                 auditContext.userAgent(),
                 requestIdAccessor.current()
         );
-        pluginIndexService.markDirty();
+        pluginIndexService.rebuild();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "DELETE_VERSION", version);
     }
 
@@ -140,7 +140,7 @@ public class PluginLifecycleAppService {
                 requestIdAccessor.current(),
                 request != null ? request.reason() : null
         );
-        pluginIndexService.markDirty();
+        pluginIndexService.rebuild();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "YANK",
                 yanked.getStatus().name());
     }
@@ -161,7 +161,7 @@ public class PluginLifecycleAppService {
                 auditContext.userAgent(),
                 requestIdAccessor.current()
         );
-        pluginIndexService.markDirty();
+        pluginIndexService.rebuild();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "WITHDRAW_REVIEW",
                 withdrawn.getStatus().name());
     }
@@ -206,7 +206,7 @@ public class PluginLifecycleAppService {
                 auditContext.userAgent(),
                 requestIdAccessor.current()
         );
-        pluginIndexService.markDirty();
+        pluginIndexService.rebuild();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "SUBMIT_REVIEW",
                 submitted.getStatus().name());
     }
@@ -229,7 +229,7 @@ public class PluginLifecycleAppService {
                 auditContext.userAgent(),
                 requestIdAccessor.current()
         );
-        pluginIndexService.markDirty();
+        pluginIndexService.rebuild();
         return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "CONFIRM_PUBLISH",
                 confirmed.getStatus().name());
     }
@@ -244,7 +244,7 @@ public class PluginLifecycleAppService {
         Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         pluginGovernanceService.hidePlugin(plugin, userId, platformRoles,
                 auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current(), reason);
-        pluginIndexService.markDirty();
+        pluginIndexService.rebuild();
         return new PluginLifecycleMutationResponse(plugin.getId(), null, "HIDE", plugin.getStatus().name());
     }
 
@@ -257,7 +257,7 @@ public class PluginLifecycleAppService {
         Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         pluginGovernanceService.unhidePlugin(plugin, userId, platformRoles,
                 auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current());
-        pluginIndexService.markDirty();
+        pluginIndexService.rebuild();
         return new PluginLifecycleMutationResponse(plugin.getId(), null, "UNHIDE", plugin.getStatus().name());
     }
 
@@ -271,7 +271,7 @@ public class PluginLifecycleAppService {
         Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         pluginGovernanceService.transferOwner(plugin, newOwnerId, userId, platformRoles,
                 auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current());
-        pluginIndexService.markDirty();
+        pluginIndexService.rebuild();
         return new PluginLifecycleMutationResponse(plugin.getId(), null, "TRANSFER_OWNER", plugin.getStatus().name());
     }
 

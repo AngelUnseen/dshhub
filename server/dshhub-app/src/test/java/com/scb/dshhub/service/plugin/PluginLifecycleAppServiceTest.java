@@ -123,7 +123,7 @@ class PluginLifecycleAppServiceTest {
         assertThatThrownBy(() ->
                 service.yankVersion("team", "demo", "1.0.0", reason("again"), author, authorRoles, request))
                 .isInstanceOf(PluginApiException.class);
-        verify(index, times(2)).markDirty();
+        verify(index, times(2)).rebuild();
         verify(audit).record(eq("author"), eq("PLUGIN_VERSION_YANKED"), eq("PLUGIN_VERSION"), eq(3L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"),
                 eq("{\"reason\":\"quality\",\"noInstallableVersions\":true}"));
@@ -148,7 +148,7 @@ class PluginLifecycleAppServiceTest {
         assertThat(plugin.isPublished()).isFalse();
 
         service.archivePlugin("team", "demo", reason("retired package"), admin, adminRoles, request);
-        verify(index, times(1)).markDirty();
+        verify(index, times(1)).rebuild();
         verify(audit).record(eq("author"), eq("PLUGIN_ARCHIVED"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), anyString());
     }

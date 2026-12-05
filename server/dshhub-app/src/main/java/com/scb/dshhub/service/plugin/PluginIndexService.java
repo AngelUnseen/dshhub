@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li><b>读路径</b>（{@link #currentIndex()}）：只读指针 + 内存缓存，<b>不查库</b>——
  *       登录态或审核故障不许把 {@code /dsh/index.json} 变成 5xx（design §4.4 最后一行）；</li>
- *   <li><b>写路径</b>：{@link #markDirty()} 与 {@link #loadInput()}，只被 worker 与治理动作调用。</li>
+ *   <li><b>写路径</b>：{@link #rebuild()} 与 {@link #loadInput()}，只被 worker 与治理动作调用。</li>
  * </ul>
  */
 @Service
@@ -153,7 +153,7 @@ public class PluginIndexService {
      * {@link PluginIndexSyncService} 在 {@code afterCommit} 里异步调用本方法。
      */
     @Transactional
-    public void markDirty() {
+    public void rebuild() {
         stateRepository.lockById(STATE_ID).ifPresent(state -> {
             state.markDirty(Instant.now(clock));
             stateRepository.save(state);

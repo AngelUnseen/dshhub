@@ -122,7 +122,7 @@ public class PluginDeleteAppService {
             ownerAccess.assertCanWrite(plugin, userId,
                     principal == null ? Set.of() : principal.platformRoles());
         }
-        pluginIndexService.markDirty();
+        pluginIndexService.rebuild();
         pluginHardDeleteService.hardDeletePlugin(
                 plugin,
                 namespace,

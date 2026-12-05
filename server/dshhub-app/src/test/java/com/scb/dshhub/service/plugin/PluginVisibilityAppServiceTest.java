@@ -21,7 +21,6 @@ import com.scb.dshhub.service.AuditRequestContext;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -55,7 +54,7 @@ class PluginVisibilityAppServiceTest {
 
         assertThat(plugin.getVisibility()).isEqualTo(to);
         assertThat(plugin.getUpdatedAt()).isEqualTo(clock.instant());
-        verify(index).markDirty();
+        verify(index).rebuild();
         verify(audit).record(eq("author"), eq("PLUGIN_VISIBILITY_CHANGED"), eq("PLUGIN"), eq(2L),
                 any(), eq("127.0.0.1"), eq("test"),
                 eq("{\"previous\":\"%s\",\"requested\":\"%s\",\"reasonCode\":\"policy\"}".formatted(from, to)));
@@ -130,7 +129,7 @@ class PluginVisibilityAppServiceTest {
         assertThat(plugin.getVisibility()).isEqualTo(PluginVisibility.PUBLIC);
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.getUpdatedBy()).isEqualTo("reviewer");
-        verify(index).markDirty();
+        verify(index).rebuild();
         verify(audit).record(eq("reviewer"), eq("PLUGIN_VISIBILITY_CHANGED"), eq("PLUGIN"), eq(2L), any(),
                 eq("127.0.0.1"), eq("test"), org.mockito.ArgumentMatchers.contains("\"reviewTaskId\":19"));
         org.mockito.Mockito.verify(versions, org.mockito.Mockito.never()).save(any());
