@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * {@code plugin_submission.source_payload} 的键与读写契约（DDL §6.2 列注释）。
+ * {@code plugin_version.source_payload} 的键与读写契约（DDL §6.2 列注释）。
  *
  * <p>npm 的 {@code resolvedVersion} 是"提交那一刻冻结的版本"，此后 materialize / scan / publish /
  * upsertVersion / 索引组装全程读这一个值，<b>任何阶段都不再调 {@code resolveLatest}</b>。
@@ -24,7 +24,7 @@ public final class PluginSubmitPayload {
     public static final String FILE_NAME = "fileName";
     public static final String REPOSITORY_URL = "url";
     public static final String VISIBILITY = "visibility";
-    /** Git 版本指纹（design §3.4.1）：提交时刻冻结，异步阶段解析后写回快照。 */
+    /** Git 版本指纹：同步受理时冻结，后续物化复用。 */
     public static final String GIT_BRANCH = "gitBranch";
     public static final String GIT_COMMIT = "gitCommit";
     public static final String GIT_RESOLVED_AT = "gitResolvedAt";
@@ -60,7 +60,7 @@ public final class PluginSubmitPayload {
         return payload;
     }
 
-    /** git 来源快照：只记仓库地址（commit / branch / resolved_at 在异步阶段解析后落版本行）。 */
+    /** git 来源快照的基础字段；受理服务随后写入冻结的 Git 指纹。 */
     public static Map<String, Object> git(String repositoryUrl, PluginVisibility visibility) {
         if (repositoryUrl == null || repositoryUrl.isBlank()) {
             throw new IllegalArgumentException("repositoryUrl must not be blank");
@@ -109,7 +109,7 @@ public final class PluginSubmitPayload {
     }
 
     /**
-     * 提交时选定的可见范围。{@code plugin_submission} 没有 visibility 列，因此它是快照的一部分；
+     * 提交时选定的可见范围。{@code plugin_version} 没有 visibility 列，因此它是快照的一部分；
      * 缺失即视为损坏（绝不兜底成 PUBLIC）。
      */
     public static Optional<PluginVisibility> visibility(Map<String, Object> payload) {

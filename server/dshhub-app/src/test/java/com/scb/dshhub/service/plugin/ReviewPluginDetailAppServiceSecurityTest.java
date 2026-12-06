@@ -17,19 +17,18 @@ import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
+import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
+import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.observability.RequestIdAccessor;
@@ -49,6 +48,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -67,13 +67,15 @@ import org.mockito.ArgumentCaptor;
  *   <li><b>S11</b>：410 路径对 {@code NpmRegistryPort} 调用为 0——由构造约束 +
  *       反射双重保证（服务类不持有任何 registry 依赖）。</li>
  * </ul>
+ *
+ * <p>全部入口以版本 ID 为键：暂存键、摘要与可读性都来自 {@code plugin_version}。
  */
 class ReviewPluginDetailAppServiceSecurityTest {
 
-    private static final Long SUBMISSION_ID = 11L;
     private static final Long VERSION_ID = 12L;
+    private static final Long PLUGIN_ID = 14L;
     private static final Long NAMESPACE_ID = 13L;
-    private static final String KEY = "plugin/staging/11/package.tgz";
+    private static final String VERSION_KEY = "plugin/staging/12/package.tgz";
     private static final String PATH = "README.md";
     private static final byte[] ARCHIVE = "staged archive".getBytes(StandardCharsets.UTF_8);
     private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
@@ -82,13 +84,11 @@ class ReviewPluginDetailAppServiceSecurityTest {
     private static final ReviewPluginDetailAppService.Actor ADMIN =
             new ReviewPluginDetailAppService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
 
-    private final PluginSubmitRepository submissions = mock(PluginSubmitRepository.class);
     private final ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
     private final ReviewPermissionChecker reviewPermissions = mock(ReviewPermissionChecker.class);
     private final RbacService rbac = mock(RbacService.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
-    private final PluginSubmit submission = mock(PluginSubmit.class);
     private final PluginVersion version = mock(PluginVersion.class);
     private final ObjectStorageService storage = mock(ObjectStorageService.class);
     private final PluginArchiveReaderPort archive = mock(PluginArchiveReaderPort.class);
@@ -102,26 +102,33 @@ class ReviewPluginDetailAppServiceSecurityTest {
     void setUp() {
         var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
                 Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
-        service = new ReviewPluginDetailAppService(submissions, versions, reviewTasks,
-                mock(PluginRepository.class), mock(PluginScanReportRepository.class),
+        PluginRepository plugins = mock(PluginRepository.class);
+        var plugin = mock(Plugin.class);
+        when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
+        service = new ReviewPluginDetailAppService(versions, reviewTasks, plugins,
+                mock(PluginScanReportRepository.class),
                 namespaces, reviewPermissions, rbac, storage, archive,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
                 requestIds, meters, CLOCK);
-        when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
-        when(submission.getId()).thenReturn(SUBMISSION_ID);
-        when(submission.getNamespaceId()).thenReturn(NAMESPACE_ID);
-        when(submission.getSubmittedBy()).thenReturn("author");
-        when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(submission.getStagedTarballKey()).thenReturn(KEY);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
-        when(storage.exists(KEY)).thenReturn(true);
+        when(version.getId()).thenReturn(VERSION_ID);
+        when(version.getPluginId()).thenReturn(PLUGIN_ID);
+        when(version.getCreatedBy()).thenReturn("author");
+        when(version.getStagedTarballKey()).thenReturn(VERSION_KEY);
+        when(storage.exists(VERSION_KEY)).thenReturn(true);
         stage(ARCHIVE);
         var entry = new StagedFileEntry(PATH, TEXT.length, false, false);
         when(archive.readIndex(any(), eq(LIMITS))).thenReturn(new StagedFileListing(
-                SUBMISSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, TEXT.length, LIMITS, List.of(entry)));
+                VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, TEXT.length, LIMITS, List.of(entry)));
         when(archive.readEntry(any(), eq(entry), eq(LIMITS)))
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
         when(archive.detectBinary(any(), eq(PATH))).thenReturn(new BinaryVerdict(false, false, "text/plain"));
+    }
+
+    @AfterEach
+    void tearDown() {
+        service.shutdown();
     }
 
     // ------------------------------------------------------------------
@@ -133,9 +140,9 @@ class ReviewPluginDetailAppServiceSecurityTest {
     @DisplayName("S5: path traversal payloads are rejected with 400/404 on content and download")
     void traversalPayloadsNeverSucceed(String path, int expectedStatus) {
         var contentFailure = assertThrows(PluginApiException.class,
-                () -> service.readText(SUBMISSION_ID, path, ADMIN));
+                () -> service.readVersionText(VERSION_ID, path, ADMIN));
         var downloadFailure = assertThrows(PluginApiException.class,
-                () -> service.openDownload(SUBMISSION_ID, path, ADMIN));
+                () -> service.openVersionDownload(VERSION_ID, path, ADMIN));
 
         assertThat(contentFailure.statusCode()).isEqualTo(expectedStatus);
         assertThat(downloadFailure.statusCode()).isEqualTo(expectedStatus);
@@ -166,19 +173,19 @@ class ReviewPluginDetailAppServiceSecurityTest {
     void textAbovePreviewLimitIsRejectedWithoutPartialContent() {
         var oversized = new StagedFileEntry(PATH, 513, false, false);
         when(archive.readIndex(any(), eq(LIMITS))).thenReturn(new StagedFileListing(
-                SUBMISSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, 513, LIMITS, List.of(oversized)));
+                VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, 513, LIMITS, List.of(oversized)));
         when(archive.readEntry(any(), eq(oversized), eq(LIMITS)))
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
 
         var failure = assertThrows(PluginApiException.class,
-                () -> service.readText(SUBMISSION_ID, PATH, ADMIN));
+                () -> service.readVersionText(VERSION_ID, PATH, ADMIN));
 
         assertThat(failure.statusCode()).isEqualTo(413);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_FILE_TOO_LARGE");
         // 不截断：超限拒绝整次读取，绝不返回前 N 字节（readEntry 零调用；readIndex 仅为白名单）。
         verify(archive, never()).readEntry(any(), any(), any());
         // 同一条目走下载端点仍然可用（≤ 单文件上限 1000 字节）。
-        var download = service.openDownload(SUBMISSION_ID, PATH, ADMIN);
+        var download = service.openVersionDownload(VERSION_ID, PATH, ADMIN);
         assertThat(download.bytes()).isEqualTo(TEXT);
     }
 
@@ -188,7 +195,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
         when(archive.readIndex(any(), eq(LIMITS))).thenThrow(new PluginApiException(
                 "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", "plugin.error.stagedArchiveLimitExceeded"));
 
-        var failure = assertThrows(PluginApiException.class, () -> service.list(SUBMISSION_ID, ADMIN));
+        var failure = assertThrows(PluginApiException.class, () -> service.listVersion(VERSION_ID, ADMIN));
 
         assertThat(failure.statusCode()).isEqualTo(422);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED");
@@ -201,14 +208,14 @@ class ReviewPluginDetailAppServiceSecurityTest {
 
     @ParameterizedTest
     @CsvSource({"true", "false"})
-    @DisplayName("S11: purged submissions return 410 and the service holds no registry dependency")
-    void purgedSubmissionNeverFallsBackToTheNpmRegistry(boolean recordKey) {
-        when(submission.getStagedTarballKey()).thenReturn(recordKey ? null : KEY);
-        if (!recordKey) {
-            when(storage.exists(KEY)).thenReturn(false);
+    @DisplayName("S11: purged staged packages return 410 and the service holds no registry dependency")
+    void purgedVersionNeverFallsBackToTheNpmRegistry(boolean dropKey) {
+        when(version.getStagedTarballKey()).thenReturn(dropKey ? null : VERSION_KEY);
+        if (!dropKey) {
+            when(storage.exists(VERSION_KEY)).thenReturn(false);
         }
 
-        var failure = assertThrows(PluginApiException.class, () -> service.list(SUBMISSION_ID, ADMIN));
+        var failure = assertThrows(PluginApiException.class, () -> service.listVersion(VERSION_ID, ADMIN));
 
         assertThat(failure.statusCode()).isEqualTo(410);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_FILE_PACKAGE_PURGED");
@@ -240,11 +247,11 @@ class ReviewPluginDetailAppServiceSecurityTest {
     @Test
     @DisplayName("S9: tampered staged bytes are rejected 409 with a mismatch alarm before reading text")
     void tamperedBytesAreRejectedBeforeReadingText() {
-        when(storage.getObject(KEY)).thenAnswer(
+        when(storage.getObject(VERSION_KEY)).thenAnswer(
                 invocation -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
 
         var failure = assertThrows(PluginApiException.class,
-                () -> service.readText(SUBMISSION_ID, PATH, ADMIN));
+                () -> service.readVersionText(VERSION_ID, PATH, ADMIN));
 
         assertThat(failure.statusCode()).isEqualTo(409);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
@@ -260,9 +267,8 @@ class ReviewPluginDetailAppServiceSecurityTest {
     }
 
     private void stage(byte[] bytes) {
-        when(submission.getTarballSha512()).thenReturn(sha512(bytes));
         when(version.getSha512()).thenReturn(sha512(bytes));
-        when(storage.getObject(KEY)).thenAnswer(invocation -> new ByteArrayInputStream(bytes));
+        when(storage.getObject(VERSION_KEY)).thenAnswer(invocation -> new ByteArrayInputStream(bytes));
     }
 
     private static String sha512(byte[] bytes) {

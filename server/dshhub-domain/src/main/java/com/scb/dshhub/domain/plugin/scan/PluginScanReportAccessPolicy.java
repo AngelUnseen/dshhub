@@ -16,7 +16,7 @@ import java.util.Set;
  * </ol>
  *
  * <p>放行集合与 {@code SecurityAuditController#canViewAudit}（技能侧同语义端点）逐项一致：
- * 平台 {@code SUPER_ADMIN} / {@code SKILL_ADMIN}、提交者本人、该提交所属空间的成员
+ * 平台 {@code SUPER_ADMIN} / {@code SKILL_ADMIN}、版本创建者本人、该版本所属空间的成员
  * （空间 {@code OWNER} / {@code ADMIN} 也在成员集合里）。
  *
  * <p>刻意<b>不</b>放行"任何人只要有 id 就能读"：报告 id 是自增的，可枚举。
@@ -33,15 +33,15 @@ public final class PluginScanReportAccessPolicy {
     /**
      * 判定一次治理侧报告读取。
      *
-     * @param submissionNamespaceId 该次提交所属空间 id；{@code null} 表示无法解析（按拒绝处理）
-     * @param submittedBy 提交者用户 id
+     * @param namespaceId 该版本所属空间 id；{@code null} 表示无法解析（按拒绝处理）
+     * @param createdBy 版本创建者用户 id
      * @param userId 当前用户 id；{@code null} 表示匿名
      * @param memberNamespaceIds 当前用户所在空间 id 集合（含 OWNER / ADMIN）
      * @param platformRoles 当前用户平台角色集合；{@code null} 视为空
      * @return 是否允许读取完整证据
      */
-    public static boolean canRead(Long submissionNamespaceId,
-                                  String submittedBy,
+    public static boolean canRead(Long namespaceId,
+                                  String createdBy,
                                   String userId,
                                   Set<Long> memberNamespaceIds,
                                   Set<String> platformRoles) {
@@ -54,13 +54,13 @@ public final class PluginScanReportAccessPolicy {
         if (userId == null || userId.isBlank()) {
             return false;
         }
-        if (Objects.equals(userId, submittedBy)) {
+        if (Objects.equals(userId, createdBy)) {
             return true;
         }
-        if (submissionNamespaceId == null) {
+        if (namespaceId == null) {
             // 空间解析不出来时宁可拒绝：把"数据不完整"当成"谁都能看"是最糟的默认值。
             return false;
         }
-        return memberNamespaceIds != null && memberNamespaceIds.contains(submissionNamespaceId);
+        return memberNamespaceIds != null && memberNamespaceIds.contains(namespaceId);
     }
 }

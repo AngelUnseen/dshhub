@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
@@ -29,9 +30,9 @@ class PluginVersionPublishChainTest {
     void approvalEntersThePublishQueue() {
         PluginVersion version = reviewPending();
 
-        version.markApproved("reviewer-1");
+        version.queueInternalPublication();
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(version.getNextAttemptAt()).isNotNull();
     }
 
@@ -55,7 +56,7 @@ class PluginVersionPublishChainTest {
 
         version.schedulePublishRetry(NOW.plusSeconds(4));
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(version.getPublishAttempt()).isEqualTo(1);
         assertThat(version.getNextAttemptAt()).isEqualTo(NOW.plusSeconds(4));
         assertThat(version.getPublishError()).isNull();
@@ -64,11 +65,11 @@ class PluginVersionPublishChainTest {
     @Test
     @DisplayName("免审失败退回的 SCAN_PASSED 行同样可以排队重试（约束允许该态携带 next_attempt_at）")
     void retryableFailureAlsoAppliesToScanPassedRows() {
-        PluginVersion version = scanPassed();
+        PluginVersion version = publishing();
 
         version.schedulePublishRetry(NOW.plusSeconds(2));
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_PASSED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(version.getPublishAttempt()).isEqualTo(1);
         assertThat(version.getNextAttemptAt()).isEqualTo(NOW.plusSeconds(2));
     }
@@ -80,10 +81,10 @@ class PluginVersionPublishChainTest {
 
         version.markPublishStopped("PLUGIN_NPM_UNAUTHORIZED");
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
         assertThat(version.getPublishError()).isEqualTo("PLUGIN_NPM_UNAUTHORIZED");
         assertThat(version.getPublishAttempt()).isEqualTo(1);
-        assertThat(version.getNextAttemptAt()).isNotNull();
+        assertThat(version.getNextAttemptAt()).isNull();
     }
 
     @Test
@@ -93,7 +94,7 @@ class PluginVersionPublishChainTest {
 
         version.markPublishStopped("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_PASSED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
         assertThat(version.getPublishError()).isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
         assertThat(version.getNextAttemptAt()).isNull();
     }
@@ -102,13 +103,13 @@ class PluginVersionPublishChainTest {
     @DisplayName("提交侧终态落点：需审核空间停 APPROVED（带线索），免审空间退 SCAN_PASSED（不带）")
     void terminalFailureSplitsByReviewRequirement() {
         PluginVersion reviewed = publishing();
-        reviewed.markPublishFailedTerminal("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED", true);
-        assertThat(reviewed.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
-        assertThat(reviewed.getNextAttemptAt()).isNotNull();
+        reviewed.failPublication("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
+        assertThat(reviewed.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
+        assertThat(reviewed.getNextAttemptAt()).isNull();
 
         PluginVersion exempt = publishing();
-        exempt.markPublishFailedTerminal("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED", false);
-        assertThat(exempt.getStatus()).isEqualTo(PluginVersionStatus.SCAN_PASSED);
+        exempt.failPublication("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
+        assertThat(exempt.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
         assertThat(exempt.getNextAttemptAt()).isNull();
     }
 
@@ -120,7 +121,7 @@ class PluginVersionPublishChainTest {
 
         version.queuePublishRetry("author");
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(version.getPublishAttempt()).isZero();
         assertThat(version.getPublishError()).isNull();
         assertThat(version.getNextAttemptAt()).isNotNull();
@@ -134,7 +135,7 @@ class PluginVersionPublishChainTest {
 
         version.queuePublishRetry("author");
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_PASSED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(version.getPublishAttempt()).isZero();
         assertThat(version.getNextAttemptAt()).isNotNull();
     }
@@ -164,25 +165,30 @@ class PluginVersionPublishChainTest {
                 .isInstanceOf(DomainConflictException.class);
     }
 
-    private PluginVersion scanPassed() {
-        return new PluginVersion(1L, "1.0.0", PluginSourceType.NPM, PluginSubmitSource.ZIP, "author");
+    private PluginVersion uploaded() {
+        PluginVersion version = PluginVersion.newSubmission(1L, "1.0.0", PluginSourceType.NPM,
+                PluginSubmitSource.ZIP, "author");
+        int attempt = version.beginScan();
+        version.attachScanReport(11L, PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
+        return version;
     }
 
     private PluginVersion reviewPending() {
-        PluginVersion version = scanPassed();
+        PluginVersion version = uploaded();
         version.markAwaitingReview();
         return version;
     }
 
     private PluginVersion approved() {
         PluginVersion version = reviewPending();
-        version.markApproved("reviewer-1");
+        version.queueInternalPublication();
         return version;
     }
 
     private PluginVersion publishing() {
-        PluginVersion version = scanPassed();
-        version.markPublishing();
+        PluginVersion version = uploaded();
+        version.queueInternalPublication();
         return version;
     }
 }

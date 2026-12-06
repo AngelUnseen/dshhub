@@ -9,6 +9,12 @@ public interface PluginVersionRepository {
 
     Optional<PluginVersion> findById(Long id);
 
+    /** Serialize scan attempt changes and scanner callbacks for one version. */
+    Optional<PluginVersion> findByIdForUpdate(Long id);
+
+    /** Due scans selected under FOR UPDATE SKIP LOCKED for competing workers. */
+    List<PluginVersion> findDispatchableScans(Instant now, int limit);
+
     Optional<PluginVersion> findByPluginIdAndVersion(Long pluginId, String version);
 
     List<PluginVersion> findByPluginId(Long pluginId);
@@ -21,20 +27,7 @@ public interface PluginVersionRepository {
          */
     List<PluginVersion> findPublishedByPluginIdIn(List<Long> pluginIds);
 
-    /**
-     * 代发队列（design §4.6 / tasks.md T13）：{@code status='APPROVED'} 且
-     * {@code next_attempt_at <= now} 且 {@code submission_source ∈ {zip, folder}} 的版本。
-     *
-     * <p>外加一个补充分支：{@code SCAN_PASSED} 且携带 {@code next_attempt_at} 的行——那只能来自
-     * 免审失败退回后的一次手动重试（免审空间的版本不落 {@code APPROVED}），没有这一支它们
-     * 将永远无法回到队列。新扫描通过（待审）的 {@code SCAN_PASSED} 行不带该列，不会被扫进来。
-     */
-    List<PluginVersion> findPublishQueued(Instant now, int limit);
-
-    /**
-     * 「我的插件」失败态投影：取多个插件下停在待上架态（{@code APPROVED}，或免审退回的
-     * {@code SCAN_PASSED}）的上传型来源版本。{@code npm/git} 版本审核通过即上架，不会出现。
-     */
+    /** Upload versions with publication in progress or stopped after failure. */
     List<PluginVersion> findAwaitingPublicationByPluginIdIn(List<Long> pluginIds);
 
     PluginVersion save(PluginVersion version);

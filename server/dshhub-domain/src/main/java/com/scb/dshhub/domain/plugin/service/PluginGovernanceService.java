@@ -8,8 +8,6 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -54,7 +52,6 @@ public class PluginGovernanceService {
 
     private final PluginRepository pluginRepository;
     private final PluginVersionRepository pluginVersionRepository;
-    private final PluginSubmitRepository pluginSubmitRepository;
     private final PluginScanReportRepository pluginScanReportRepository;
     private final PluginScanWaiverRepository pluginScanWaiverRepository;
     private final ReviewTaskRepository reviewTaskRepository;
@@ -64,7 +61,6 @@ public class PluginGovernanceService {
 
     public PluginGovernanceService(PluginRepository pluginRepository,
                                    PluginVersionRepository pluginVersionRepository,
-                                   PluginSubmitRepository pluginSubmitRepository,
                                    PluginScanReportRepository pluginScanReportRepository,
                                    PluginScanWaiverRepository pluginScanWaiverRepository,
                                    ReviewTaskRepository reviewTaskRepository,
@@ -73,7 +69,6 @@ public class PluginGovernanceService {
                                    ObjectStorageService objectStorageService) {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
-        this.pluginSubmitRepository = pluginSubmitRepository;
         this.pluginScanReportRepository = pluginScanReportRepository;
         this.pluginScanWaiverRepository = pluginScanWaiverRepository;
         this.reviewTaskRepository = reviewTaskRepository;
@@ -124,7 +119,7 @@ public class PluginGovernanceService {
     }
 
     /**
-     * 删除版本：只允许未公开发布的版本；删除前先解除提交单与扫描报告对它的外键引用。
+     * 删除版本：只允许未公开发布的版本；删除前先解除扫描报告对它的外键引用。
      */
     @Transactional
     public void deleteVersion(Plugin plugin,
@@ -135,7 +130,7 @@ public class PluginGovernanceService {
                               String userAgent,
                               String requestId) {
         assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles);
-        if (version.getStatus() != PluginVersionStatus.SCAN_PASSED
+        if (version.getStatus() != PluginVersionStatus.UPLOADED
                 && version.getStatus() != PluginVersionStatus.REJECTED) {
             throw new DomainBadRequestException("plugin.error.versionDeleteUnsupported", version.getVersion());
         }
@@ -143,7 +138,10 @@ public class PluginGovernanceService {
             throw new DomainBadRequestException("plugin.error.versionDeleteLastVersion", version.getVersion());
         }
         reviewTaskRepository.deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, version.getId());
-        pluginSubmitRepository.detachVersion(version.getId());
+        // fk_plugin_version_scan_report 阻止先删报告：先断开版本的报告指针，再删报告行。
+        version.detachScanReport();
+        pluginVersionRepository.save(version);
+        pluginVersionRepository.flush();
         pluginScanReportRepository.detachVersion(version.getId());
         // FK 约束阻止删除版本行：latest_version_id 还指向它时，必须先解开引用并 flush。
         if (version.getId().equals(plugin.getLatestVersionId())) {
@@ -216,20 +214,16 @@ public class PluginGovernanceService {
         if (!task.getSubmittedBy().equals(actorUserId)) {
             throw new DomainForbiddenException("review.withdraw.not_submitter");
         }
-        PluginSubmit submission = pluginSubmitRepository.findByPluginVersionId(version.getId())
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found_for_version", version.getId()));
         reviewTaskRepository.delete(task);
         version.withdrawReview();
         pluginVersionRepository.save(version);
-        submission.toCanceled("REVIEW_WITHDRAWN");
-        pluginSubmitRepository.save(submission);
         auditLogService.record(actorUserId, "REVIEW_WITHDRAW", "PLUGIN_VERSION", version.getId(), requestId,
                 clientIp, userAgent, AuditDetail.of("version", version.getVersion()));
         return version;
     }
 
     /**
-     * 提交版本审核：把撤回后停在 {@code SCAN_PASSED} 的版本重新送审，沿用同一条提交记录。
+     * 提交版本审核：把撤回后停在 {@code UPLOADED} 的版本重新送审。
      */
     @Transactional
     public PluginVersion submitForReview(Plugin plugin,
@@ -240,18 +234,13 @@ public class PluginGovernanceService {
                                          String userAgent,
                                          String requestId) {
         assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles);
-        if (version.getStatus() != PluginVersionStatus.SCAN_PASSED) {
+        if (version.getStatus() != PluginVersionStatus.UPLOADED) {
             throw new DomainBadRequestException("plugin.error.versionSubmitNotScanned", version.getVersion());
         }
-        PluginSubmit submission = pluginSubmitRepository.findByPluginVersionId(version.getId())
-                .orElseThrow(() -> new DomainBadRequestException(
-                        "plugin.error.versionSubmitNotScanned", version.getVersion()));
-        submission.reopenForReview();
-        pluginSubmitRepository.save(submission);
         version.markAwaitingReview();
         pluginVersionRepository.save(version);
         ReviewTask task = reviewTaskRepository.save(ReviewTask.forPluginVersion(version.getId(), plugin.getId(),
-                plugin.getNamespaceId(), version.getVersion(), submission.getSubmittedBy()));
+                plugin.getNamespaceId(), version.getVersion(), version.getCreatedBy()));
         eventPublisher.publishEvent(new PluginReviewSubmittedEvent(task.getId(), plugin.getNamespaceId(),
                 plugin.getPackageName(), version.getVersion(), Instant.now()));
         auditLogService.record(actorUserId, "SUBMIT_REVIEW", "PLUGIN_VERSION", version.getId(), requestId,
@@ -274,8 +263,7 @@ public class PluginGovernanceService {
         if (plugin.getVisibility() != PluginVisibility.PRIVATE) {
             throw new DomainBadRequestException("plugin.error.confirmNotPrivate");
         }
-        if (version.getStatus() != PluginVersionStatus.APPROVED
-                && version.getStatus() != PluginVersionStatus.SCAN_PASSED) {
+        if (version.getStatus() != PluginVersionStatus.PUBLISH_FAILED) {
             throw new DomainBadRequestException("plugin.error.versionConfirmNotUploaded", version.getVersion());
         }
         if (!version.getSubmissionSource().requiresPublication()) {

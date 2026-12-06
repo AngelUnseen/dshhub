@@ -36,9 +36,6 @@ public class PluginScanWaiver {
     @Column(nullable = false, length = 128)
     private String fingerprint;
 
-    @Column(name = "first_submission_id", nullable = false)
-    private Long firstSubmissionId;
-
     // 放行时命中的红线 code 快照，供治理侧与审计回溯；用户侧不展示（PRD v2.20 ②）。
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "red_line_codes", nullable = false, columnDefinition = "jsonb")
@@ -63,11 +60,10 @@ public class PluginScanWaiver {
     }
 
     public PluginScanWaiver(String packageName, String version, String fingerprint,
-                            Long firstSubmissionId, String waivedBy, String waiveReason) {
+                            String waivedBy, String waiveReason) {
         this.packageName = Objects.requireNonNull(packageName, "packageName must not be null");
         this.version = Objects.requireNonNull(version, "version must not be null");
         this.fingerprint = Objects.requireNonNull(fingerprint, "fingerprint must not be null");
-        this.firstSubmissionId = Objects.requireNonNull(firstSubmissionId, "submissionId must not be null");
         this.waivedBy = Objects.requireNonNull(waivedBy, "waivedBy must not be null");
         if (waiveReason == null || waiveReason.trim().length() < 4) {
             throw new IllegalArgumentException("waiveReason must contain at least 4 characters");

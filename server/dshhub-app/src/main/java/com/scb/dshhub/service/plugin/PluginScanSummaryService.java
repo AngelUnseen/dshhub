@@ -13,8 +13,6 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanReportAccessPolicy;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -57,7 +55,6 @@ public class PluginScanSummaryService {
     private final PluginVersionRepository versions;
     private final NamespaceRepository namespaces;
     private final PluginScanReportRepository scanReports;
-    private final PluginSubmitRepository submissions;
     private final PluginNamespaceContexts namespaceContexts;
     private final ObjectMapper objectMapper;
 
@@ -65,14 +62,12 @@ public class PluginScanSummaryService {
                                     PluginVersionRepository versions,
                                     NamespaceRepository namespaces,
                                     PluginScanReportRepository scanReports,
-                                    PluginSubmitRepository submissions,
                                     PluginNamespaceContexts namespaceContexts,
                                     ObjectMapper objectMapper) {
         this.plugins = Objects.requireNonNull(plugins, "plugins must not be null");
         this.versions = Objects.requireNonNull(versions, "versions must not be null");
         this.namespaces = Objects.requireNonNull(namespaces, "namespaces must not be null");
         this.scanReports = Objects.requireNonNull(scanReports, "scanReports must not be null");
-        this.submissions = Objects.requireNonNull(submissions, "submissions must not be null");
         this.namespaceContexts = Objects.requireNonNull(namespaceContexts,
                 "namespaceContexts must not be null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper must not be null");
@@ -146,10 +141,13 @@ public class PluginScanSummaryService {
             return PluginQueryService.Lookup.notFound();
         }
         PluginScanReport row = report.get();
-        Optional<PluginSubmit> submission = submissions.findById(row.getPluginSubmissionId());
-        Long namespaceId = submission.map(PluginSubmit::getNamespaceId).orElse(null);
-        String submittedBy = submission.map(PluginSubmit::getSubmittedBy).orElse(null);
-        if (!PluginScanReportAccessPolicy.canRead(namespaceId, submittedBy, userId,
+        PluginVersion version = row.getPluginVersionId() == null ? null
+                : versions.findById(row.getPluginVersionId()).orElse(null);
+        Plugin plugin = version == null ? null : plugins.findById(version.getPluginId()).orElse(null);
+        if (plugin == null) {
+            return PluginQueryService.Lookup.notFound();
+        }
+        if (!PluginScanReportAccessPolicy.canRead(plugin.getNamespaceId(), version.getCreatedBy(), userId,
                 memberNamespaceIds, platformRoles)) {
             return PluginQueryService.Lookup.forbidden();
         }
@@ -176,7 +174,7 @@ public class PluginScanSummaryService {
     /**
      * 该插件下用户可见的版本：{@code PUBLISHED}（可安装）与 {@code YANKED}（版本历史里仍在）。
      *
-     * <p>不含未上架版本（{@code SCAN_PASSED} / 待审 / 上架中）：这些状态的存在与否是治理信息，
+     * <p>不含未上架版本（{@code UPLOADED} / 待审 / 上架中）：这些状态的存在与否是治理信息，
      * 让匿名端点能区分就等于泄漏审核进度。
      */
     private Optional<PluginVersion> findVisibleVersion(Long pluginId, String version) {
@@ -200,7 +198,6 @@ public class PluginScanSummaryService {
         PluginScanVerdict verdict = report.getVerdict();
         return new PluginScanReportResponse(
                 report.getId(),
-                report.getPluginSubmissionId(),
                 report.getPluginVersionId(),
                 report.getAttemptNo(),
                 report.getStatus().name(),

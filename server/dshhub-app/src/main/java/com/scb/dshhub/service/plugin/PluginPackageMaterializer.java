@@ -1,27 +1,16 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.source.GitErrors;
-import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
-import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
-import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
-import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
-import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
+import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
-import com.scb.dshhub.domain.plugin.source.TarballRef;
-import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.infra.plugin.archive.PackageArchive;
 import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
-import com.scb.dshhub.infra.plugin.git.GitTreeReader;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,8 +20,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -41,75 +28,99 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * 提交物化（design §4.2 的 {@code PluginPackageMaterializer}）。
+ * 版本制品的物化：扫描与内部代发都只读受理时冻结、按版本 ID 暂存的同一份字节。
  *
- * <p>三条来源路径的差别只有"字节从哪来"：
- * <ul>
- *   <li><b>npm</b>：按提交快照里<b>已冻结</b>的版本下载 tarball（绝不重新 {@code resolveLatest}）；</li>
- *   <li><b>zip / folder</b>：受理时已规范化为 tarball 并写入暂存区，这里取回同一份字节并复核 sha512；</li>
- *   <li><b>git</b>：默认分支 HEAD → {@code depth=1} 浅克隆 → 根目录 {@code dsh.bundle} 校验 →
- *       规范化为同一份 tarball 并写入暂存区，供扫描与索引复用；不调用 {@code NpmRegistryPort.publish}。</li>
- * </ul>
- * 三条路径最终都做同一件事：解析 {@code package.json}、复核包名/版本与声明一致、
- * 校验包内声明的图标。任一条不通过即终态，绝不放行一个"看起来对"的包。
+ * <p>四种来源在受理时就已经把「被扫描 / 被分发」的字节写入暂存区并冻结 sha512：
+ * npm 下载、Git 克隆树规范化、zip / folder 解包规范化都发生在请求内（见
+ * {@code PluginNpmPreflight}、{@code PluginGitPreflight}、{@code PluginSubmitService#prepare}）。
+ * 因此这里不再有「按来源重新下载 / 重新克隆」的分支——扫描的字节与被代发的字节是同一个对象，
+ * 也是同一个摘要，任何一处都不允许重新解析上游。
+ *
+ * <p>物化只做三件事：取回暂存字节并复核 sha512、解析 {@code package.json}、复核包名与版本
+ * 与版本行一致。任一条不通过即终态，绝不放行一个"看起来对"的包。
  */
 public class PluginPackageMaterializer {
 
     private static final Logger log = LoggerFactory.getLogger(PluginPackageMaterializer.class);
-    private static final Duration GIT_CLONE_BUDGET = Duration.ofSeconds(60);
 
-    private final NpmRegistryPort npmRegistry;
     private final ObjectStorageService objectStorage;
     private final TarGzPackageReader tarGzPackageReader;
     private final PluginPackageInspector inspector;
     private final ArchiveLimits archiveLimits;
-    private final String internalRegistryUrl;
     private final Path workRoot;
-    private final GitSourceResolver gitResolver;
-    private final GitSourceConfig gitConfig;
-    private final NpmTarballNormalizer tarballNormalizerBean = new NpmTarballNormalizer();
 
-    /** 既有 npm / zip / folder 调用方（含既有单测）保留原构造器形状。 */
-    public PluginPackageMaterializer(NpmRegistryPort npmRegistry,
-                                     ObjectStorageService objectStorage,
+    public PluginPackageMaterializer(ObjectStorageService objectStorage,
                                      TarGzPackageReader tarGzPackageReader,
                                      PluginPackageInspector inspector,
                                      ArchiveLimits archiveLimits,
-                                     String internalRegistryUrl,
                                      Path workRoot) {
-        this(npmRegistry, objectStorage, tarGzPackageReader, inspector, archiveLimits,
-                internalRegistryUrl, workRoot, null, GitSourceConfig.disabled());
-    }
-
-    public PluginPackageMaterializer(NpmRegistryPort npmRegistry,
-                                     ObjectStorageService objectStorage,
-                                     TarGzPackageReader tarGzPackageReader,
-                                     PluginPackageInspector inspector,
-                                     ArchiveLimits archiveLimits,
-                                     String internalRegistryUrl,
-                                     Path workRoot,
-                                     GitSourceResolver gitResolver,
-                                     GitSourceConfig gitConfig) {
-        this.npmRegistry = npmRegistry;
         this.objectStorage = objectStorage;
         this.tarGzPackageReader = tarGzPackageReader;
         this.inspector = inspector;
         this.archiveLimits = archiveLimits;
-        this.internalRegistryUrl = internalRegistryUrl == null ? "" : internalRegistryUrl;
         this.workRoot = workRoot;
-        this.gitResolver = gitResolver;
-        this.gitConfig = gitConfig == null ? GitSourceConfig.disabled() : gitConfig;
     }
 
-    public StagedPackage materialize(PluginSubmit submission) {
-        PluginSubmitSource source = submission.getSource();
-        Path workDir = createWorkDir(submission.getId());
+    /** Internal publication reads only the accepted version's immutable artifact snapshot. */
+    public StagedPackage materializeForPublication(PluginVersion version, String packageName) {
+        if (!version.getSubmissionSource().requiresPublication()) {
+            throw new IllegalArgumentException("external plugin source needs no internal publication");
+        }
+        return materializeAcceptedVersion(version, packageName);
+    }
+
+    /** Scan the exact artifact frozen by acceptance, including npm and Git sources. */
+    public StagedPackage materializeForScan(PluginVersion version, String packageName) {
+        return materializeAcceptedVersion(version, packageName);
+    }
+
+    private StagedPackage materializeAcceptedVersion(PluginVersion version, String packageName) {
+        Path workDir = createWorkDir(version.getId());
         try {
-            return switch (source) {
-                case NPM -> materializeNpm(submission, workDir);
-                case ZIP, FOLDER -> materializeStagedArchive(submission, workDir);
-                case GIT -> materializeGit(submission, workDir);
-            };
+            String stagedKey = version.getStagedTarballKey();
+            if (stagedKey == null || stagedKey.isBlank()) {
+                throw new PluginApiException("PLUGIN_FILE_PACKAGE_PURGED", "plugin.error.stagedPackagePurged",
+                        Map.of("purgedAt", "", "retentionDays", 0,
+                                PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+            }
+            Path target = workDir.resolve("package.tgz");
+            try (InputStream stream = objectStorage.getObject(stagedKey)) {
+                Files.copy(stream, target, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                throw new IllegalStateException("failed to fetch the staged package", e);
+            }
+            byte[] bytes;
+            try {
+                bytes = Files.readAllBytes(target);
+            } catch (IOException e) {
+                throw new IllegalStateException("failed to read the staged package", e);
+            }
+            String sha512 = sha512Hex(bytes);
+            if (!sha512.equals(version.getSha512())) {
+                throw new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
+                        "plugin.error.stagedPackageMismatch",
+                        Map.of("versionId", version.getId(),
+                                "expectedSha512Prefix", prefix(version.getSha512()),
+                                "actualSha512Prefix", prefix(sha512),
+                                PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.CONTACT_ADMIN.code()));
+            }
+            PackageArchive archive = tarGzPackageReader.read(target, archiveLimits);
+            PackageArchive.File packageJson = archive.findRootFile("package.json")
+                    .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
+                            "plugin.error.invalidPackage",
+                            Map.of("sourceType", version.getSubmissionSource().dbValue(),
+                                    PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code())));
+            PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
+            if (!packageName.equals(inspection.packageName()) || !version.getVersion().equals(inspection.version())) {
+                throw new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
+                        "plugin.error.stagedPackageMismatch");
+            }
+            GitResolvedRef gitRef = version.getSubmissionSource() == PluginSubmitSource.GIT
+                    ? new GitResolvedRef(version.getGitBranch(), version.getGitCommit(),
+                            version.getGitResolvedAt()) : null;
+            return staged(version.getId(), version.getSubmissionSource(), inspection, archive, target,
+                    stagedKey, bytes.length, sha512, version.getGitUrl(), gitRef,
+                    version.getGitResolvedAt());
         } catch (RuntimeException e) {
             deleteQuietly(workDir);
             throw e;
@@ -121,119 +132,10 @@ public class PluginPackageMaterializer {
         deleteQuietly(workDir);
     }
 
-    private StagedPackage materializeNpm(PluginSubmit submission, Path workDir) {
-        String frozenVersion = PluginSubmitPayload.resolvedVersion(submission.getSourcePayload())
-                .orElseThrow(() -> new IllegalStateException(
-                        "npm submission is missing the frozen resolvedVersion"));
-        Path target = workDir.resolve("package.tgz");
-        TarballRef ref = npmRegistry.downloadTarball(submission.getPackageName(), frozenVersion, target);
-        PackageArchive archive = tarGzPackageReader.read(target, archiveLimits);
-        PackageArchive.File packageJson = archive.findRootFile("package.json")
-                .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                        "plugin.error.invalidPackage", Map.of("sourceType", "npm", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code())));
-        PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
-        verifyCoordinate(inspection, submission);
-        String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(submission.getId()));
-        upload(stagedKey, target, ref.sizeBytes());
-        return staged(submission, inspection, archive, target, stagedKey, ref.sizeBytes(), ref.sha512());
-    }
-
-    private StagedPackage materializeStagedArchive(PluginSubmit submission, Path workDir) {
-        String stagedKey = submission.getStagedTarballKey();
-        if (stagedKey == null || stagedKey.isBlank()) {
-            throw new PluginApiException("PLUGIN_FILE_PACKAGE_PURGED", "plugin.error.stagedPackagePurged",
-                    Map.of("purgedAt", "", "retentionDays", 0, PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
-        }
-        Path target = workDir.resolve("package.tgz");
-        try (InputStream stream = objectStorage.getObject(stagedKey)) {
-            Files.copy(stream, target, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            throw new IllegalStateException("failed to fetch the staged package", e);
-        }
-        byte[] bytes;
-        try {
-            bytes = Files.readAllBytes(target);
-        } catch (IOException e) {
-            throw new IllegalStateException("failed to read the staged package", e);
-        }
-        String sha512 = sha512Hex(bytes);
-        String expected = submission.getTarballSha512();
-        if (expected != null && !expected.equals(sha512)) {
-            throw new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
-                    "plugin.error.stagedPackageMismatch",
-                    Map.of("submissionId", submission.getId(),
-                            "expectedSha512Prefix", prefix(expected),
-                            "actualSha512Prefix", prefix(sha512),
-                            PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.CONTACT_ADMIN.code()));
-        }
-        PackageArchive archive = tarGzPackageReader.read(target, archiveLimits);
-        PackageArchive.File packageJson = archive.findRootFile("package.json")
-                .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                        "plugin.error.invalidPackage", Map.of("sourceType", "zip", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code())));
-        PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
-        verifyCoordinate(inspection, submission);
-        return staged(submission, inspection, archive, target, stagedKey, bytes.length, sha512);
-    }
-
-    /**
-     * Git 来源物化（design §4.2 / §3.4.1）：只取默认分支最新提交、{@code depth=1} 浅克隆，
-     * 之后<b>只</b>校验仓库根目录的 {@code package.json}；没有路径候选、没有自动探测。
-     */
-    private StagedPackage materializeGit(PluginSubmit submission, Path workDir) {
-        if (gitResolver == null || !gitConfig.gitEnabled()) {
-            throw GitErrors.unreachable("", "disabled");
-        }
-        String repositoryUrl = PluginSubmitPayload.repositoryUrl(submission.getSourcePayload())
-                .orElseThrow(() -> new IllegalStateException("git submission is missing its repository url"));
-        GitCloneUrl url = GitCloneUrl.parse(repositoryUrl, gitConfig);
-        GitResolvedRef ref = gitResolver.resolve(url);
-        Path tree = workDir.resolve("tree");
-        gitResolver.exportTree(url, ref, tree, GIT_CLONE_BUDGET);
-        PackageArchive archive = GitTreeReader.read(tree, archiveLimits);
-        // 精确匹配根目录：find("package.json") 而不是 findRootFile（后者会向下兼容一层目录）。
-        PackageArchive.File packageJson = archive.find("package.json")
-                .orElse(null);
-        PluginPackageInspection inspection;
-        try {
-            if (packageJson == null) {
-                throw GitErrors.packageNotFound(ref.commit());
-            }
-            inspection = inspector.inspectPackageJson(packageJson.bytes());
-        } catch (DomainBadRequestException e) {
-            // 缺 dsh.bundle / JSON 非法：调试细节只进日志，用户侧固定一句。
-            log.warn("Git repository root package.json failed validation: code={}, commit={}",
-                    e.getMessage(), ref.commit());
-            throw GitErrors.packageNotFound(ref.commit());
-        }
-        NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer(archive);
-        Path target = workDir.resolve("package.tgz");
-        try {
-            Files.write(target, normalized.bytes());
-        } catch (IOException e) {
-            throw new IllegalStateException("failed to write the normalized git package", e);
-        }
-        String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(submission.getId()));
-        upload(stagedKey, target, normalized.bytes().length);
-        return staged(submission, inspection, archive, target, stagedKey,
-                normalized.bytes().length, normalized.sha512(),
-                url.canonicalUrl(), ref, ref.resolvedAt());
-    }
-
-    private NpmTarballNormalizer.NormalizedTarball tarballNormalizer(PackageArchive archive) {
-        return tarballNormalizerBean.normalize(archive);
-    }
-
-    private StagedPackage staged(PluginSubmit submission, PluginPackageInspection inspection,
-                                 PackageArchive archive, Path target, String stagedKey,
-                                 long sizeBytes, String sha512) {
-        return staged(submission, inspection, archive, target, stagedKey, sizeBytes, sha512,
-                null, null, null);
-    }
-
-    private StagedPackage staged(PluginSubmit submission, PluginPackageInspection inspection,
-                                 PackageArchive archive, Path target, String stagedKey,
-                                 long sizeBytes, String sha512, String gitUrl, GitResolvedRef gitRef,
-                                 Instant gitResolvedAt) {
+    private StagedPackage staged(Long versionId, PluginSubmitSource source,
+                                 PluginPackageInspection inspection, PackageArchive archive,
+                                 Path target, String stagedKey, long sizeBytes, String sha512,
+                                 String gitUrl, GitResolvedRef gitRef, java.time.Instant gitResolvedAt) {
         byte[] iconBytes = readIcon(archive, inspection);
         PluginPackageInspection.IconValidation icon = inspection.declaresIcon()
                 ? inspector.validateIcon(iconBytes)
@@ -254,12 +156,12 @@ public class PluginPackageMaterializer {
         if (inspection.enginesDsh() != null) {
             metadata.put("enginesDsh", inspection.enginesDsh());
         }
-        metadata.put("submissionSource", submission.getSource().dbValue());
-        PluginSourceType sourceType = submission.getSource() == PluginSubmitSource.GIT
+        metadata.put("submissionSource", source.dbValue());
+        PluginSourceType sourceType = source == PluginSubmitSource.GIT
                 ? PluginSourceType.GIT
                 : PluginSourceType.NPM;
-        return new StagedPackage(submission.getId(), inspection.packageName(), inspection.version(),
-                sourceType, submission.getSource(), target, stagedKey, sizeBytes, sha512,
+        return new StagedPackage(versionId, inspection.packageName(), inspection.version(),
+                sourceType, source, target, stagedKey, sizeBytes, sha512,
                 inspection.enginesDsh(), readme, metadata, iconBytes,
                 icon.extension(), icon.contentType(),
                 gitUrl, gitRef == null ? null : gitRef.commit(),
@@ -280,37 +182,10 @@ public class PluginPackageMaterializer {
         return file.map(PackageArchive.File::bytes).orElse(null);
     }
 
-    private void verifyCoordinate(PluginPackageInspection inspection, PluginSubmit submission) {
-        if (submission.getSource() == PluginSubmitSource.GIT) {
-            // Git 坐标在物化前还是占位值：worker 在 markScanning 前写回真实 name/version。
-            return;
-        }
-        if (!inspection.packageName().equals(submission.getPackageName())) {
-            throw new PluginApiException("PLUGIN_VALIDATION_NAME_MISMATCH",
-                    "plugin.error.packageNameMismatch",
-                    Map.of("declared", submission.getPackageName(),
-                            "expected", inspection.packageName(), PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
-        }
-        if (!inspection.version().equals(submission.getVersion())) {
-            throw new PluginApiException("PLUGIN_VALIDATION_VERSION_MISMATCH",
-                    "plugin.error.packageNameMismatch",
-                    Map.of("declared", submission.getVersion(), "frozen", inspection.version(),
-                            PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
-        }
-    }
-
-    private void upload(String stagedKey, Path tarball, long sizeBytes) {
-        try (InputStream stream = Files.newInputStream(tarball)) {
-            objectStorage.putObject(stagedKey, stream, sizeBytes, "application/gzip");
-        } catch (IOException e) {
-            throw new IllegalStateException("failed to stage the plugin tarball", e);
-        }
-    }
-
-    private Path createWorkDir(Long submissionId) {
+    private Path createWorkDir(Long versionId) {
         try {
             Files.createDirectories(workRoot);
-            return Files.createTempDirectory(workRoot, "submission-" + submissionId + "-");
+            return Files.createTempDirectory(workRoot, "version-" + versionId + "-");
         } catch (IOException e) {
             throw new IllegalStateException("failed to prepare the materialisation workspace", e);
         }
@@ -356,10 +231,5 @@ public class PluginPackageMaterializer {
             return "";
         }
         return sha512.substring(0, Math.min(sha512.length(), 16)).toLowerCase(Locale.ROOT);
-    }
-
-    /** 上传型来源需要的内部 registry 地址（zip/folder 版本行的 {@code npm_registry}）。 */
-    public String internalRegistryUrl() {
-        return internalRegistryUrl;
     }
 }

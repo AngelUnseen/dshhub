@@ -13,14 +13,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.policy.RouteSecurityPolicyRegistry;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
+import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
-import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
-import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.dto.PluginDashboardItemResponse;
@@ -28,10 +26,11 @@ import com.scb.dshhub.dto.PluginPublishRetryRequest;
 import com.scb.dshhub.dto.PluginVersionReview;
 import com.scb.dshhub.dto.ReviewTaskResponse;
 import com.scb.dshhub.infra.jpa.JpaPluginVersionRepository;
+import com.scb.dshhub.infra.jpa.JpaPluginPublicationTaskRepository;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
-import com.scb.dshhub.service.plugin.PluginSubmitStateService;
+import com.scb.dshhub.service.plugin.PluginVersionStateService;
 import com.scb.dshhub.service.plugin.StagedPackage;
-import com.scb.dshhub.task.plugin.PluginSubmitWorker;
+import com.scb.dshhub.task.plugin.PluginPublicationWorker;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -104,20 +103,13 @@ class PluginPublishChainQaProbeTest {
     @Test
     @DisplayName("出队 SQL 谓词逐条对照 design §4.6：来源白名单、到期时间、队列态、排序、limit")
     void dequeuePredicateMatchesTheDesign() throws NoSuchMethodException {
-        String sql = dequeueQuery("findPublishQueued");
+        String sql = dequeueQuery();
 
         assertThat(sql).contains("next_attempt_at <= :now");
-        assertThat(sql).contains("submission_source in ('zip', 'folder')");
-        assertThat(sql).contains("status = 'APPROVED'");
-        // 免审失败退回 SCAN_PASSED 的行只有手动重试（next_attempt_at 非空）才回队列；
-        // 新扫描通过的 SCAN_PASSED 行不带该列，绝不会被 worker 领走。
-        assertThat(sql).contains("status = 'SCAN_PASSED' and next_attempt_at is not null");
-        assertThat(sql).contains("order by next_attempt_at asc");
+        assertThat(sql).contains("status = 'READY'", "status = 'CLAIMED'", "lease_until <= :now");
+        assertThat(sql).contains("order by next_attempt_at");
         assertThat(sql).contains("limit :limit");
-        // PUBLISHING 从不持久化（约束所迫），谓词不得收它；npm/git 不经代发。
-        assertThat(sql).doesNotContain("PUBLISHING");
-        assertThat(sql).doesNotContain("'npm'");
-        assertThat(sql).doesNotContain("'git'");
+        assertThat(sql).contains("for update skip locked");
     }
 
     @Test
@@ -129,9 +121,8 @@ class PluginPublishChainQaProbeTest {
         assertThat(query).isNotNull();
         String jpql = query.value();
         assertThat(jpql).contains("'zip', 'folder'");
-        assertThat(jpql).contains("PluginVersionStatus.APPROVED");
-        assertThat(jpql).contains("PluginVersionStatus.SCAN_PASSED");
-        assertThat(jpql).doesNotContain("PUBLISHED", "PENDING_REVIEW", "PUBLISHING", "REJECTED");
+        assertThat(jpql).contains("PluginVersionStatus.PUBLISHING", "PluginVersionStatus.PUBLISH_FAILED");
+        assertThat(jpql).doesNotContain("PUBLISHED", "PENDING_REVIEW", "REJECTED");
     }
 
     // ---------- 3. 状态机不变量 ----------
@@ -141,15 +132,14 @@ class PluginPublishChainQaProbeTest {
     void approvalEntersTheQueueAndDirectListingLeavesNoRetryResidue() {
         PluginVersion zipVersion = newVersion(PluginSubmitSource.ZIP);
         zipVersion.markAwaitingReview();
-        zipVersion.markApproved("reviewer-1");
-        assertThat(zipVersion.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
+        zipVersion.queueInternalPublication();
+        assertThat(zipVersion.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(zipVersion.getNextAttemptAt()).isNotNull();
 
         // npm/git 审核 → 同事务直接 PUBLISHED：APPROVED 不落库，重试线索必须清空，
         // 否则 ck_plugin_version_publish_retry_coherence 会拒绝这行。
         PluginVersion npmVersion = newVersion(PluginSubmitSource.NPM);
         npmVersion.markAwaitingReview();
-        npmVersion.markApproved("reviewer-1");
         npmVersion.markPublished(Instant.now().toEpochMilli());
         assertThat(npmVersion.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
         assertThat(npmVersion.getNextAttemptAt()).isNull();
@@ -165,7 +155,7 @@ class PluginPublishChainQaProbeTest {
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.REJECTED);
         assertThat(version.getPublishError()).isNull();
 
-        assertThatThrownBy(() -> version.markApproved("reviewer-1"))
+        assertThatThrownBy(version::queueInternalPublication)
                 .isInstanceOf(DomainConflictException.class);
         assertThatThrownBy(version::markAwaitingReview)
                 .isInstanceOf(DomainConflictException.class);
@@ -176,24 +166,24 @@ class PluginPublishChainQaProbeTest {
     }
 
     @Test
-    @DisplayName("可重试失败绝不写 publish_error（自动链不能被停机标记掐断）；免审终停退回 SCAN_PASSED 且无重试线索")
+    @DisplayName("可重试失败绝不写 publish_error；停机后落到 PUBLISH_FAILED 且无重试线索")
     void retryableFailureNeverStopsTheChainAndExemptTerminalFallsBackCleanly() {
         PluginVersion version = newVersion(PluginSubmitSource.ZIP);
         version.markAwaitingReview();
-        version.markApproved("reviewer-1");
+        version.queueInternalPublication();
 
         version.schedulePublishRetry(Instant.now().plusSeconds(4));
         assertThat(version.getPublishAttempt()).isEqualTo(1);
         assertThat(version.getPublishError()).isNull();
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(version.getNextAttemptAt()).isNotNull();
 
-        // 免审空间走 PUBLISHING → 失败终停：SCAN_PASSED + next_attempt_at 置 null，
-        // 等"手动重试"而非自动重发（design §5.2 的 PUBLISHING → SCAN_PASSED 边）。
+        // 免审空间走 PUBLISHING → 失败终停：PUBLISH_FAILED + next_attempt_at 置 null，
+        // 等"手动重试"而非自动重发（design §5.2 的 PUBLISHING → PUBLISH_FAILED 边）。
         PluginVersion exempt = newVersion(PluginSubmitSource.ZIP);
-        exempt.markPublishing();
+        exempt.queueInternalPublication();
         exempt.markPublishStopped("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
-        assertThat(exempt.getStatus()).isEqualTo(PluginVersionStatus.SCAN_PASSED);
+        assertThat(exempt.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
         assertThat(exempt.getNextAttemptAt()).isNull();
         assertThat(exempt.getPublishError()).isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
     }
@@ -201,18 +191,21 @@ class PluginPublishChainQaProbeTest {
     // ---------- 4. 停机提交收敛 ----------
 
     @Test
-    @DisplayName("PUBLISH_FAILED 的提交在重试成功后收敛为 PUBLISHED（手动重试成功路径）")
+    @DisplayName("PUBLISH_FAILED 的版本在重试成功后收敛为 PUBLISHED（手动重试成功路径）")
     void failedPublicationConvergesToListedWhenTheRetrySucceeds() {
-        PluginSubmit submission = new PluginSubmit(1L, "user-1",
-                PluginSubmitSource.ZIP, "demo", "1.0.0");
-        submission.toMaterializing();
-        submission.toScanning();
-        submission.toPublishing(31L, 41L);
-        submission.failTerminal("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED", "plugin.error.registryPublishFailed");
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISH_FAILED);
+        PluginVersion version = approvedQueueRow();
+        version.markPublishStopped("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
+        assertThat(version.getPublishError()).isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
 
-        submission.convergeToListed(31L, 41L);
-        assertThat(submission.getStatus()).isEqualTo(PluginSubmitStatus.PUBLISHED);
+        // 手动重试：清掉失败信息、计数归零、重新进入队列态。
+        version.queuePublishRetry("author");
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
+        assertThat(version.getPublishError()).isNull();
+        assertThat(version.getPublishAttempt()).isZero();
+
+        version.markPublished(Instant.now().toEpochMilli());
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
     }
 
     // ---------- 5. 4xx 脱敏 ----------
@@ -220,32 +213,32 @@ class PluginPublishChainQaProbeTest {
     @Test
     @DisplayName("4xx 不可重试：publish_error 只落稳定错误码，内部地址与凭据不外泄")
     void publishErrorIsSanitizedToTheStableErrorCode() {
-        PluginSubmitStateService state = Mockito.mock(PluginSubmitStateService.class);
+        PluginVersionStateService state = Mockito.mock(PluginVersionStateService.class);
         PluginPackageMaterializer materializer = Mockito.mock(PluginPackageMaterializer.class);
         NpmRegistryPort registry = Mockito.mock(NpmRegistryPort.class);
-        PluginSubmitWorker worker = new PluginSubmitWorker(state, materializer,
-                Mockito.mock(PluginTrustScanPort.class), new PluginScanDecision(), registry,
+        PluginPublicationWorker worker = new PluginPublicationWorker(state, materializer, registry,
                 new PluginSubmitRetryPolicy(5), 20);
 
         PluginVersion version = approvedQueueRow();
-        PluginSubmit submission = zipSubmission();
-        when(state.findSubmissionByVersion(77L)).thenReturn(Optional.of(submission));
-        when(state.claimBatch(any(), anyInt())).thenReturn(List.of());
-        when(state.findPublishQueuedVersions(any(Instant.class), anyInt()))
-                .thenReturn(List.of(version));
-        var staged = new StagedPackage(7L, "demo", "1.0.0", PluginSourceType.NPM,
+        Plugin plugin = Mockito.mock(Plugin.class);
+        when(plugin.getPackageName()).thenReturn("demo");
+        when(state.loadPublicationPlugin(version.getPluginId())).thenReturn(plugin);
+        when(state.claimPublicationTasks(any(), anyInt()))
+                .thenReturn(List.of(new PluginPublicationTask(77L, Instant.now())));
+        when(state.loadPublicationVersion(77L)).thenReturn(version);
+        var staged = new StagedPackage(77L, "demo", "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, null, "staged-package", 7L, "sha512-value",
                 null, null, Map.of(), null, null, null);
-        when(materializer.materialize(submission)).thenReturn(staged);
+        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
         Mockito.doThrow(new PluginApiException("PLUGIN_NPM_UNAUTHORIZED", "plugin.error.npmUnauthorized"))
                 .when(registry).publish(any(), eq("demo"), eq("1.0.0"));
 
-        worker.runOnce();
+        worker.dispatchPublicationTasks();
 
         // 脱敏的最终防线在 worker.sanitized（只取 errorCode）：落库口径不含 URL/userinfo/
         // password 形态的片段，也不含私服响应体。
         ArgumentCaptor<String> stored = ArgumentCaptor.forClass(String.class);
-        verify(state).markQueuedVersionFailed(eq(77L), stored.capture());
+        verify(state).failPublicationTask(eq(77L), any(), stored.capture());
         assertThat(stored.getValue()).isEqualTo("PLUGIN_NPM_UNAUTHORIZED")
                 .doesNotContain("://")
                 .doesNotContain("password")
@@ -301,29 +294,28 @@ class PluginPublishChainQaProbeTest {
         return Path.of("").toAbsolutePath().getParent().getParent();
     }
 
-    private static String dequeueQuery(String method) throws NoSuchMethodException {
-        Query query = JpaPluginVersionRepository.class.getMethod(method, Instant.class, int.class)
+    private static String dequeueQuery() throws NoSuchMethodException {
+        Query query = JpaPluginPublicationTaskRepository.class.getMethod("findClaimable", Instant.class, int.class)
                 .getAnnotation(Query.class);
-        assertThat(query).as("findPublishQueued must declare its native SQL explicitly").isNotNull();
+        assertThat(query).as("findClaimable must declare its native SQL explicitly").isNotNull();
         return query.value();
     }
 
     private static PluginVersion newVersion(PluginSubmitSource source) {
-        return new PluginVersion(31L, "1.0.0", PluginSourceType.NPM, source, "author");
+        PluginVersion version = PluginVersion.newSubmission(31L, "1.0.0", PluginSourceType.NPM,
+                source, "author");
+        int attempt = version.beginScan();
+        version.attachScanReport(41L, com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
+        return version;
     }
 
     private static PluginVersion approvedQueueRow() {
         PluginVersion version = newVersion(PluginSubmitSource.ZIP);
         ReflectionTestUtils.setField(version, "id", 77L);
         version.markAwaitingReview();
-        version.markApproved("reviewer-1");
+        version.queueInternalPublication();
         return version;
     }
 
-    private static PluginSubmit zipSubmission() {
-        PluginSubmit submission = new PluginSubmit(7L, "author",
-                PluginSubmitSource.ZIP, "demo", "1.0.0");
-        ReflectionTestUtils.setField(submission, "id", 7L);
-        return submission;
-    }
 }

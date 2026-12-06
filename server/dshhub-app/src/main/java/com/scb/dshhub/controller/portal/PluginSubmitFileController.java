@@ -52,10 +52,10 @@ public class PluginSubmitFileController extends BaseApiController {
     /**
      * 获取待审插件文件清单。
      */
-    @GetMapping("/submissions/{submissionId}/files")
+    @GetMapping("/versions/{versionId}/files")
     @RateLimit(category = "plugin-file-browse", authenticated = 60, anonymous = 0)
     public ResponseEntity<PluginStagedFileListingResponse> listing(
-            @PathVariable Long submissionId,
+            @PathVariable Long versionId,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
@@ -63,22 +63,22 @@ public class PluginSubmitFileController extends BaseApiController {
         return ResponseEntity.ok()
                 .headers(securityHeaders())
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(toListingResponse(pluginReviewDetails.list(submissionId, actor)));
+                .body(toListingResponse(pluginReviewDetails.listVersion(versionId, actor)));
     }
 
     /**
      * 获取待审插件文件内容。
      */
-    @GetMapping("/submissions/{submissionId}/files/content")
+    @GetMapping("/versions/{versionId}/files/content")
     @RateLimit(category = "plugin-file-browse", authenticated = 120, anonymous = 0)
     public ResponseEntity<?> content(
-            @PathVariable Long submissionId,
+            @PathVariable Long versionId,
             @RequestParam("path") String path,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
         ReviewPluginDetailAppService.Actor actor = requireActor(principal, roles, request);
-        ReviewPluginDetailAppService.StagedFilePayload payload = pluginReviewDetails.readText(submissionId, path, actor);
+        ReviewPluginDetailAppService.StagedFilePayload payload = pluginReviewDetails.readVersionText(versionId, path, actor);
         if (payload.binary() || payload.bytes() == null) {
             PluginStagedFileBinaryMetaResponse meta = new PluginStagedFileBinaryMetaResponse(
                     true, payload.detectedType(), payload.entry().path(),
@@ -99,16 +99,16 @@ public class PluginSubmitFileController extends BaseApiController {
     /**
      * 下载待审插件文件。
      */
-    @GetMapping("/submissions/{submissionId}/files/download")
+    @GetMapping("/versions/{versionId}/files/download")
     @RateLimit(category = "plugin-file-browse", authenticated = 10, anonymous = 0)
     public ResponseEntity<byte[]> download(
-            @PathVariable Long submissionId,
+            @PathVariable Long versionId,
             @RequestParam("path") String path,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest request) {
         ReviewPluginDetailAppService.Actor actor = requireActor(principal, roles, request);
-        ReviewPluginDetailAppService.StagedFilePayload payload = pluginReviewDetails.openDownload(submissionId, path, actor);
+        ReviewPluginDetailAppService.StagedFilePayload payload = pluginReviewDetails.openVersionDownload(versionId, path, actor);
         return ResponseEntity.ok()
                 .headers(securityHeaders())
                 .contentType(OCTET_STREAM)

@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 /** 一次请求返回完整扁平清单，不提供逐目录接口（design §16 S21）。 */
-public record StagedFileListing(Long submissionId,
+public record StagedFileListing(Long versionId,
                                 String sha512,
                                 Instant indexedAt,
                                 int entryCount,

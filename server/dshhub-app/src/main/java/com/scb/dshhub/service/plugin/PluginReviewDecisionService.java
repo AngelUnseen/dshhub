@@ -8,11 +8,11 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
+import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -37,8 +37,8 @@ public class PluginReviewDecisionService {
     private final PluginVisibilityAppService visibility;
     private final PluginRepository plugins;
     private final PluginVersionRepository versions;
+    private final PluginPublicationTaskRepository publicationTasks;
     private final PluginScanReportRepository reports;
-    private final PluginSubmitRepository submissions;
     private final PluginIndexService index;
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
@@ -47,14 +47,15 @@ public class PluginReviewDecisionService {
     private final ReviewPermissionChecker reviewPermissionChecker;
 
     public PluginReviewDecisionService(PluginRepository plugins, PluginVersionRepository versions,
-            PluginScanReportRepository reports, PluginSubmitRepository submissions,
+            PluginScanReportRepository reports,
+            PluginPublicationTaskRepository publicationTasks,
             PluginIndexService index, AuditLogService audit, RequestIdAccessor requestIds, ObjectMapper mapper,
             NamespaceRepository namespaces, ReviewPermissionChecker reviewPermissionChecker, PluginVisibilityAppService visibility) {
         this.visibility = visibility;
         this.plugins = plugins;
         this.versions = versions;
+        this.publicationTasks = publicationTasks;
         this.reports = reports;
-        this.submissions = submissions;
         this.index = index;
         this.audit = audit;
         this.requestIds = requestIds;
@@ -94,11 +95,11 @@ public class PluginReviewDecisionService {
         if (approve && plugin.getStatus() == PluginStatus.ARCHIVED) {
             throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE", "plugin.error.versionNotReviewable");
         }
-        PluginSubmit submission = submissions.findById(report(version).getPluginSubmissionId())
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
+        if (!version.getId().equals(report(version).getPluginVersionId())) {
+            throw new DomainBadRequestException("review.unsupported_subject");
+        }
         if (!task.getNamespaceId().equals(plugin.getNamespaceId())
-                || !plugin.getId().equals(version.getPluginId())
-                || !version.getId().equals(submission.getPluginVersionId())) {
+                || !plugin.getId().equals(version.getPluginId())) {
             throw new DomainBadRequestException("review.unsupported_subject");
         }
 
@@ -114,20 +115,19 @@ public class PluginReviewDecisionService {
 
         if (!approve) {
             version.reject("PLUGIN_REVIEW_REJECTED");
-            submission.toReviewRejected("PLUGIN_REVIEW_REJECTED");
-        } else if (submission.getSource() == PluginSubmitSource.NPM
-                || submission.getSource() == PluginSubmitSource.GIT) {
+        } else if (version.getSubmissionSource() == PluginSubmitSource.NPM
+                || version.getSubmissionSource() == PluginSubmitSource.GIT) {
             version.markPublished(now.toEpochMilli());
             plugin.pointToLatestVersion(version.getId());
             plugins.save(plugin);
-            submission.toPublished(plugin.getId(), version.getId());
             index.rebuild();
             record(task, userId, "PLUGIN_VERSION_LISTED", null, context);
         } else {
-            version.markApproved(userId);
+            // 审核通过与内部代发任务同一事务登记：提交后由任务 worker 领走。
+            version.queueInternalPublication();
+            publicationTasks.save(new PluginPublicationTask(version.getId(), now));
         }
         versions.save(version);
-        submissions.save(submission);
         return task;
     }
 
@@ -146,8 +146,9 @@ public class PluginReviewDecisionService {
             String detail = mapper.writeValueAsString(Map.of(
                     "selfReview", task.getSubmittedBy().equals(userId),
                     "reason", comment == null ? "" : comment,
+                    "reviewTaskId", task.getId(),
                     "pluginVersionId", task.getSubjectVersionId()));
-            audit.record(userId, action, "REVIEW_TASK", task.getId(), requestIds.current(),
+            audit.record(userId, action, "PLUGIN_VERSION", task.getSubjectVersionId(), requestIds.current(),
                     context == null ? null : context.clientIp(), context == null ? null : context.userAgent(), detail);
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Cannot serialize plugin review audit", exception);

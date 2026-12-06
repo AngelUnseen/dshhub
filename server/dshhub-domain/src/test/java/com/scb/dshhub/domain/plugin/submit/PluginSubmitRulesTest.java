@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.scb.dshhub.domain.namespace.NamespaceType;
-import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
 import java.time.Duration;
@@ -88,12 +88,12 @@ class PluginSubmitRulesTest {
         assertThat(PluginSubmitRouting.requiresReview(NamespaceType.GLOBAL, 9L)).isFalse();
 
         assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.NPM, false)).isEqualTo(PluginSubmitStatus.PUBLISHED);
+                PluginSubmitSource.NPM, false)).isEqualTo(PluginVersionStatus.PUBLISHED);
         assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.ZIP, false)).isEqualTo(PluginSubmitStatus.PUBLISHING);
+                PluginSubmitSource.ZIP, false)).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.ZIP, true)).isEqualTo(PluginSubmitStatus.PENDING_REVIEW);
+                PluginSubmitSource.ZIP, true)).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
         assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.GIT, true)).isEqualTo(PluginSubmitStatus.PENDING_REVIEW);
+                PluginSubmitSource.GIT, true)).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
     }
 }

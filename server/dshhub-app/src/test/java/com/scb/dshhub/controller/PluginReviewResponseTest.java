@@ -81,7 +81,7 @@ class PluginReviewResponseTest {
             assertThat(data.path("subjectType").asText()).isEqualTo("PLUGIN_VERSION");
         }
         if (surface == Surface.PLUGIN_DETAIL) {
-            assertThat(data.path("submissionId").asLong()).isEqualTo(42L);
+            assertThat(data.path("versionId").asLong()).isEqualTo(42L);
         }
         for (String field : List.of("publishState", "published", "publishAttempt", "publishError", "nextAttemptAt")) {
             assertThat(data.findValue(field)).as("%s exposes %s", surface, field).isNull();

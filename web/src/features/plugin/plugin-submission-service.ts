@@ -11,6 +11,7 @@
  */
 
 import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
+import type { components } from '@/api/generated/schema'
 import { ApiError } from '@/shared/lib/api-error'
 import {
   resolvePluginError,
@@ -41,11 +42,46 @@ export interface PluginSubmitRequest {
   packageFile?: File
 }
 
-/** `POST /api/web/plugins/submissions` 的 202 载荷（design §4.1）。 */
+type AcceptedWire = components['schemas']['PluginSubmissionAcceptedResponse']
+type ProgressWire = components['schemas']['PluginVersionProgressResponse']
+
+/** `POST /api/web/plugins/submissions` 的已验证 202 载荷。 */
 export interface PluginSubmissionAccepted {
-  submissionId: number
+  versionId: number
   status: string
   pollAfterMs: number
+}
+
+/** 版本状态以服务端当前记录为准；扫描和代发轮次可用于展示与诊断。 */
+export interface PluginVersionProgress {
+  versionId: number
+  status: string
+  scanAttempt: number
+  scanVerdict: string | null
+  scanWaived: boolean
+  publishAttempt: number
+  publishError: string | null
+}
+
+export function getPluginVersionProgress(versionId: number): Promise<PluginVersionProgress> {
+  return fetchJson<ProgressWire>(`${WEB_API_PREFIX}/plugins/versions/${versionId}/progress`).then((payload) => {
+    if (payload.versionId !== versionId || typeof payload.status !== 'string'
+      || typeof payload.scanAttempt !== 'number' || typeof payload.publishAttempt !== 'number'
+      || typeof payload.scanWaived !== 'boolean') {
+      throw new Error('Invalid plugin version progress response')
+    }
+    return { versionId, status: payload.status, scanAttempt: payload.scanAttempt,
+      scanVerdict: payload.scanVerdict ?? null, scanWaived: payload.scanWaived,
+      publishAttempt: payload.publishAttempt, publishError: payload.publishError ?? null }
+  })
+}
+
+function acceptedReceipt(payload: AcceptedWire): PluginSubmissionAccepted {
+  if (typeof payload.versionId !== 'number' || typeof payload.status !== 'string'
+    || typeof payload.pollAfterMs !== 'number') {
+    throw new Error('Invalid plugin submission response')
+  }
+  return { versionId: payload.versionId, status: payload.status, pollAfterMs: payload.pollAfterMs }
 }
 
 /** 带动作引导的插件错误描述；`guidance` 决定渲染哪个按钮。 */
@@ -171,11 +207,11 @@ export async function submitPlugin(request: PluginSubmitRequest): Promise<Plugin
     if (request.packageFile) {
       form.append('package', request.packageFile)
     }
-    return fetchJson<PluginSubmissionAccepted>(`${WEB_API_PREFIX}/plugins/submissions`, {
+    return acceptedReceipt(await fetchJson<AcceptedWire>(`${WEB_API_PREFIX}/plugins/submissions`, {
       method: 'POST',
       headers: getCsrfHeaders(),
       body: form,
-    })
+    }))
   }
 
   // JSON 来源：只有包名或 url，绝不带 version/path/ref/tag（服务端会 400）。
@@ -190,9 +226,9 @@ export async function submitPlugin(request: PluginSubmitRequest): Promise<Plugin
   if (request.url) {
     body.url = request.url
   }
-  return fetchJson<PluginSubmissionAccepted>(`${WEB_API_PREFIX}/plugins/submissions`, {
+  return acceptedReceipt(await fetchJson<AcceptedWire>(`${WEB_API_PREFIX}/plugins/submissions`, {
     method: 'POST',
     headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body),
-  })
+  }))
 }

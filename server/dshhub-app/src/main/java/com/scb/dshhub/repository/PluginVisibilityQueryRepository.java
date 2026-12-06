@@ -22,12 +22,9 @@ public class PluginVisibilityQueryRepository {
 
     public boolean hasPendingContent(Plugin plugin) {
         return entities.createQuery("""
-                select count(s) from PluginSubmit s where s.packageName = :name
-                and s.status in ('RECEIVED','MATERIALIZING','SCANNING','PENDING_REVIEW','PUBLISHING')
-                """, Long.class).setParameter("name", plugin.getPackageName()).getSingleResult() > 0
-                || entities.createQuery("""
                 select count(v) from PluginVersion v where v.pluginId = :id
-                and v.status in ('SCAN_PASSED','PENDING_REVIEW','APPROVED','PUBLISHING')
+                and v.status in ('DRAFT','SCANNING','SCAN_FAILED','UPLOADED',
+                                 'PENDING_REVIEW','PUBLISHING','PUBLISH_FAILED')
                 """, Long.class).setParameter("id", plugin.getId()).getSingleResult() > 0;
     }
 

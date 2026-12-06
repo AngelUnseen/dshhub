@@ -10,7 +10,7 @@ import java.util.List;
  * {@code response.json()}；同时下发服务端<b>实际生效</b>的上限 {@link Limits}，
  * 前端据此决定"可预览 / 只能下载"，不得自己硬编码上限。
  *
- * @param sha512    暂存包整包 sha512（与 {@code plugin_submission.tarball_sha512} 同源）
+ * @param sha512    暂存包整包 sha512（与 {@code plugin_version.sha512} 同源）
  * @param indexedAt 清单生成时刻（缓存命中时为首次遍历时刻）
  * @param entryCount 文件条目数（目录不产生条目）
  * @param totalBytes 整包解压总量

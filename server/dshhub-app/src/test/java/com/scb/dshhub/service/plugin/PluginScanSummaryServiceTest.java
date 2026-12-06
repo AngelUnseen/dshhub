@@ -15,8 +15,6 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -80,7 +78,6 @@ class PluginScanSummaryServiceTest {
     private PluginVersionRepository versions;
     private NamespaceRepository namespaces;
     private PluginScanReportRepository scanReports;
-    private PluginSubmitRepository submissions;
     private PluginScanSummaryService service;
 
     @BeforeEach
@@ -89,8 +86,7 @@ class PluginScanSummaryServiceTest {
         versions = mock(PluginVersionRepository.class);
         namespaces = mock(NamespaceRepository.class);
         scanReports = mock(PluginScanReportRepository.class);
-        submissions = mock(PluginSubmitRepository.class);
-        service = new PluginScanSummaryService(plugins, versions, namespaces, scanReports, submissions,
+        service = new PluginScanSummaryService(plugins, versions, namespaces, scanReports,
                 new PluginNamespaceContexts(), objectMapper);
     }
 
@@ -194,9 +190,8 @@ class PluginScanSummaryServiceTest {
     @DisplayName("治理面：提交者拿到完整证据，键集合逐键锁死")
     void governanceReportReturnsEveryEvidenceField() throws Exception {
         PluginScanReport report = succeededReport(9L);
-        PluginSubmit submission = submission();
+        givenGovernanceTarget();
         when(scanReports.findById(9L)).thenReturn(Optional.of(report));
-        when(submissions.findById(501L)).thenReturn(Optional.of(submission));
 
         PluginQueryService.Lookup<PluginScanReportResponse> lookup = service.governanceReport(
                 9L, SUBMITTER, Set.of(), Set.of("USER"));
@@ -218,13 +213,12 @@ class PluginScanSummaryServiceTest {
         assertThat(value.durationMs()).isEqualTo(1200);
         assertThat(value.errorMessage()).isNull();
         assertThat(value.attemptNo()).isEqualTo(1);
-        assertThat(value.submissionId()).isEqualTo(501L);
         assertThat(value.versionId()).isEqualTo(VERSION_ID);
         assertThat(value.createdAt()).isEqualTo(NOW);
 
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(value));
         assertThat(fieldNames(json)).containsExactlyInAnyOrder(
-                "reportId", "submissionId", "versionId", "attemptNo", "status", "verdict",
+                "reportId", "versionId", "attemptNo", "status", "verdict",
                 "capabilities", "redLineCodes", "summary", "report", "reportTruncated",
                 "toolVersion", "schemaVersion", "fingerprint", "tarballSha512", "durationMs",
                 "errorMessage", "createdAt");
@@ -238,9 +232,8 @@ class PluginScanSummaryServiceTest {
     @DisplayName("治理面：空间成员与 SKILL_ADMIN 可读，无关用户 403")
     void governanceReportAppliesTheAccessMatrix() {
         PluginScanReport report = succeededReport(9L);
-        PluginSubmit submission = submission();
+        givenGovernanceTarget();
         when(scanReports.findById(9L)).thenReturn(Optional.of(report));
-        when(submissions.findById(501L)).thenReturn(Optional.of(submission));
 
         assertThat(service.governanceReport(9L, "user-member", Set.of(NAMESPACE_ID), Set.of("USER"))
                 .isFound()).isTrue();
@@ -268,9 +261,8 @@ class PluginScanSummaryServiceTest {
     void governanceReportDegradesUnparsableJson() {
         PluginScanReport report = succeededReport(9L);
         ReflectionTestUtils.setField(report, "capabilities", "not-json");
-        PluginSubmit submission = submission();
+        givenGovernanceTarget();
         when(scanReports.findById(9L)).thenReturn(Optional.of(report));
-        when(submissions.findById(501L)).thenReturn(Optional.of(submission));
 
         PluginQueryService.Lookup<PluginScanReportResponse> lookup = service.governanceReport(
                 9L, SUBMITTER, Set.of(), Set.of());
@@ -328,9 +320,8 @@ class PluginScanSummaryServiceTest {
     }
 
     private PluginScanReport succeededReport(Long id) {
-        PluginScanReport report = new PluginScanReport(501L, 1, ScanReportStatus.SUCCESS,
+        PluginScanReport report = PluginScanReport.forVersion(VERSION_ID, 1, ScanReportStatus.SUCCESS,
                 PluginScanVerdict.CLEAR, "dsh-trust-check@0.2.1", 2);
-        report.setPluginVersionId(VERSION_ID);
         report.setCapabilities("[\"shell\"]");
         report.setRedLineCodes("[]");
         report.setSummary("{\"scored\":true}");
@@ -343,11 +334,12 @@ class PluginScanSummaryServiceTest {
         return report;
     }
 
-    private PluginSubmit submission() {
-        PluginSubmit submission = mock(PluginSubmit.class);
-        when(submission.getNamespaceId()).thenReturn(NAMESPACE_ID);
-        when(submission.getSubmittedBy()).thenReturn(SUBMITTER);
-        return submission;
+    private void givenGovernanceTarget() {
+        PluginVersion version = version(PluginVersionStatus.UPLOADED);
+        when(version.getCreatedBy()).thenReturn(SUBMITTER);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        Plugin plugin = plugin(false, PluginVisibility.PUBLIC);
+        when(plugins.findById(1L)).thenReturn(Optional.of(plugin));
     }
 
     private static List<String> fieldNames(JsonNode node) {

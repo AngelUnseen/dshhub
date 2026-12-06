@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 /**
- * S25 ③：确认前数据库中没有提交行，确认后恰好一行 + 一条 {@code PLUGIN_SUBMISSION_CREATED}。
+ * S25 ③：确认前数据库中没有版本，确认后恰好一行 + 一条版本受理审计。
  *
  * <p>这是一个**真实 HTTP + 真实数据库**测试：不启动 Spring 容器、不用 mock 替身，
  * 因此不会把前端 mock 测试冒充为 DB 集成证据。默认关闭，避免在无 Docker / 无 PostgreSQL
@@ -44,10 +44,10 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 @EnabledIfSystemProperty(named = "s25.integration", matches = "true")
 class S25SubmitAuditIntegrationTest {
 
-    private static final String CREATED_AUDIT_ACTION = "PLUGIN_SUBMISSION_CREATED";
+    private static final String CREATED_AUDIT_ACTION = "PLUGIN_VERSION_ACCEPTED";
 
     @Test
-    void confirmCreatesExactlyOneSubmissionAndOneAuditRow() throws Exception {
+    void confirmCreatesExactlyOneVersionAndOneAuditRow() throws Exception {
         String jdbcUrl = require("s25.db.jdbcUrl");
         String dbUser = require("s25.db.user");
         String dbPassword = require("s25.db.password");
@@ -57,16 +57,16 @@ class S25SubmitAuditIntegrationTest {
         String xsrfToken = System.getProperty("s25.xsrfToken", "");
         String packageName = "s25-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
 
-        long before = countSubmissions(jdbcUrl, dbUser, dbPassword, packageName);
-        assertThat(before).as("no submission may exist before the dialog confirmation").isZero();
+        long before = countVersions(jdbcUrl, dbUser, dbPassword, packageName);
+        assertThat(before).as("no version may exist before the dialog confirmation").isZero();
 
         HttpResponse<String> response = postZip(baseUrl, namespace, packageName, cookie, xsrfToken);
         assertThat(response.statusCode()).as("POST body: %s", response.body()).isEqualTo(202);
-        long submissionId = submissionIdFrom(response.body());
+        long versionId = versionIdFrom(response.body());
 
-        assertThat(countSubmissions(jdbcUrl, dbUser, dbPassword, packageName))
-            .as("confirmation must create exactly one submission").isEqualTo(1);
-        assertThat(countAudit(jdbcUrl, dbUser, dbPassword, submissionId))
+        assertThat(countVersions(jdbcUrl, dbUser, dbPassword, packageName))
+            .as("confirmation must create exactly one version").isEqualTo(1);
+        assertThat(countAudit(jdbcUrl, dbUser, dbPassword, versionId))
             .as("confirmation must write exactly one creation audit row").isEqualTo(1);
     }
 
@@ -76,11 +76,11 @@ class S25SubmitAuditIntegrationTest {
         return value;
     }
 
-    private static long countSubmissions(String url, String user, String password, String packageName)
+    private static long countVersions(String url, String user, String password, String packageName)
             throws SQLException {
         try (Connection connection = DriverManager.getConnection(url, user, password);
              PreparedStatement statement = connection.prepareStatement(
-                 "SELECT COUNT(*) FROM plugin_submission WHERE package_name = ?")) {
+                 "SELECT COUNT(*) FROM plugin_version v JOIN plugin p ON p.id = v.plugin_id WHERE p.package_name = ?")) {
             statement.setString(1, packageName);
             try (ResultSet rows = statement.executeQuery()) {
                 rows.next();
@@ -89,14 +89,14 @@ class S25SubmitAuditIntegrationTest {
         }
     }
 
-    private static long countAudit(String url, String user, String password, long submissionId)
+    private static long countAudit(String url, String user, String password, long versionId)
             throws SQLException {
         try (Connection connection = DriverManager.getConnection(url, user, password);
              PreparedStatement statement = connection.prepareStatement(
                  "SELECT COUNT(*) FROM audit_log WHERE action = ? AND target_type = ? AND target_id = ?")) {
             statement.setString(1, CREATED_AUDIT_ACTION);
-            statement.setString(2, "PLUGIN_SUBMISSION");
-            statement.setLong(3, submissionId);
+            statement.setString(2, "PLUGIN_VERSION");
+            statement.setLong(3, versionId);
             try (ResultSet rows = statement.executeQuery()) {
                 rows.next();
                 return rows.getLong(1);
@@ -104,15 +104,10 @@ class S25SubmitAuditIntegrationTest {
         }
     }
 
-    private static long submissionIdFrom(String body) {
-        int marker = body.indexOf("\"submissionId\"");
-        assumeTrue(marker >= 0, "202 body does not contain submissionId: " + body);
-        String rest = body.substring(marker + "\"submissionId\"".length());
-        int colon = rest.indexOf(':');
-        assumeTrue(colon >= 0, "malformed 202 body");
-        String digits = rest.substring(colon + 1).replaceAll("[^0-9]", "");
-        assumeTrue(!digits.isEmpty(), "missing numeric submissionId");
-        return Long.parseLong(digits);
+    private static long versionIdFrom(String body) {
+        var match = java.util.regex.Pattern.compile("\"versionId\"\\s*:\\s*(\\d+)").matcher(body);
+        assumeTrue(match.find(), "202 body does not contain versionId: " + body);
+        return Long.parseLong(match.group(1));
     }
 
     private static HttpResponse<String> postZip(String baseUrl, String namespace, String packageName,

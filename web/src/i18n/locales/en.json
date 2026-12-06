@@ -4244,12 +4244,21 @@
       "progress": {
         "title": "Submission received",
         "stage": {
-          "RECEIVED": "Received"
+          "DRAFT": "Received",
+          "SCANNING": "Scanning",
+          "SCAN_FAILED": "Scan failed",
+          "UPLOADED": "Uploaded",
+          "PENDING_REVIEW": "Pending review",
+          "PUBLISHING": "Publishing",
+          "PUBLISH_FAILED": "Publishing failed",
+          "PUBLISHED": "Published",
+          "REJECTED": "Rejected",
+          "YANKED": "Yanked"
         },
-        "submissionId": "Submission ID",
+        "versionId": "Version ID",
         "status": "Status",
         "pollAfter": "Suggested poll interval (ms)",
-        "receivedHint": "This is the actual receipt; no speculative progress is shown."
+        "receivedHint": "Status is updated from the server for this version."
       }
     },
     "error": {

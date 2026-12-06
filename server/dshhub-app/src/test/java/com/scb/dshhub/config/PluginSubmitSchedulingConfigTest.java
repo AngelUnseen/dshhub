@@ -2,7 +2,7 @@ package com.scb.dshhub.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.scb.dshhub.task.plugin.PluginSubmitWorker;
+import com.scb.dshhub.task.plugin.PluginVersionScanWorker;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,9 +79,9 @@ class PluginSubmitSchedulingConfigTest {
     }
 
     @Test
-    @DisplayName("PluginSubmitWorker.runOnce is bound to the dedicated scheduler by name")
+    @DisplayName("PluginVersionScanWorker.runOnce is bound to the dedicated scheduler by name")
     void runOnceTargetsThePluginScheduler() throws NoSuchMethodException {
-        Method runOnce = PluginSubmitWorker.class.getMethod("runOnce");
+        Method runOnce = PluginVersionScanWorker.class.getMethod("runOnce");
         Scheduled scheduled = runOnce.getAnnotation(Scheduled.class);
 
         assertThat(scheduled).isNotNull();
@@ -95,7 +95,7 @@ class PluginSubmitSchedulingConfigTest {
     @Test
     @DisplayName("no other @Scheduled in the worker accidentally relies on the default pool")
     void everyScheduledMethodInTheWorkerUsesThePluginScheduler() {
-        for (Method method : PluginSubmitWorker.class.getDeclaredMethods()) {
+        for (Method method : PluginVersionScanWorker.class.getDeclaredMethods()) {
             Scheduled scheduled = method.getAnnotation(Scheduled.class);
             if (scheduled == null) {
                 continue;

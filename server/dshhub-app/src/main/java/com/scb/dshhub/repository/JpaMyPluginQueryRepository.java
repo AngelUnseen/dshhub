@@ -68,12 +68,13 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                    OR POSITION(:keyword IN LOWER(COALESCE(p.display_name, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.summary, ''))) > 0)
               AND (published.id IS NULL
-                   OR preview.status IN ('PENDING_REVIEW', 'APPROVED', 'PUBLISHING')
+                   OR preview.status IN ('DRAFT', 'SCANNING', 'SCAN_FAILED', 'UPLOADED',
+                                         'PENDING_REVIEW', 'PUBLISHING', 'PUBLISH_FAILED')
                    OR EXISTS (
                        SELECT 1 FROM plugin_version awaiting
                        WHERE awaiting.plugin_id = p.id
                          AND awaiting.submission_source IN ('zip', 'folder')
-                         AND awaiting.status IN ('APPROVED', 'SCAN_PASSED')
+                         AND awaiting.status IN ('PUBLISHING', 'PUBLISH_FAILED')
                    ))
             """;
 

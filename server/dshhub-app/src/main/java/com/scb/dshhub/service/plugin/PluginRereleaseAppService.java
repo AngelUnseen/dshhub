@@ -5,9 +5,8 @@ import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
+import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -25,25 +24,32 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * 重新发布的编排：校验 → 取模板字节 → 重建 → 落一条新的提交单 → 写暂存区 → 审计。
+ * 重新发布的编排：校验 → 取模板字节 → 重建 → 建一条 {@code DRAFT} 版本 → 按版本 ID 暂存 → 审计。
  *
  * <p>重建本身（解包、改写 {@code package.json.version}、重新装配）已下沉到
  * {@link PluginPackageRebuildService}，由领域侧的 {@code PluginTarballAssembler} 端口注入
  * infra 的 tar.gz 实现。因此本类不再出现任何归档类型：换制品格式不需要改这个文件。
  *
- * <p>为什么重建要产出一条新的提交单：内容变了（版本号是包内容的一部分），
- * 已扫过的字节不再是被分发的字节，必须按新提交重扫、重审。
+ * <p>为什么重建要产出一条新的版本：内容变了（版本号是包内容的一部分），已扫过的字节不再是被分发的
+ * 字节，必须按新版本重扫、重审。创建 {@code DRAFT} 版本即是派发：版本扫描 worker 只认
+ * {@code plugin_version} 的到期行，不需要、也不允许再写一条提交单。
  */
 @Service
 public class PluginRereleaseAppService {
 
+    private static final Logger log = LoggerFactory.getLogger(PluginRereleaseAppService.class);
+
     private final PluginGovernanceService pluginGovernanceService;
     private final PluginVersionRepository pluginVersionRepository;
-    private final PluginSubmitRepository pluginSubmitRepository;
     private final ObjectStorageService objectStorageService;
     private final PluginPackageRebuildService rebuildService;
     private final ArchiveLimits archiveLimits;
@@ -52,7 +58,6 @@ public class PluginRereleaseAppService {
 
     public PluginRereleaseAppService(PluginGovernanceService pluginGovernanceService,
                                      PluginVersionRepository pluginVersionRepository,
-                                     PluginSubmitRepository pluginSubmitRepository,
                                      ObjectStorageService objectStorageService,
                                      PluginPackageRebuildService rebuildService,
                                      ArchiveLimits archiveLimits,
@@ -60,7 +65,6 @@ public class PluginRereleaseAppService {
                                      RequestIdAccessor requestIdAccessor) {
         this.pluginGovernanceService = pluginGovernanceService;
         this.pluginVersionRepository = pluginVersionRepository;
-        this.pluginSubmitRepository = pluginSubmitRepository;
         this.objectStorageService = objectStorageService;
         this.rebuildService = rebuildService;
         this.archiveLimits = archiveLimits;
@@ -69,15 +73,18 @@ public class PluginRereleaseAppService {
     }
 
     /**
-     * 复制已上架版本，生成一条待处理的新提交单（{@code status=RECEIVED}）。
+     * 复制已上架版本，生成一条待扫描的新版本（{@code status=DRAFT}）。
+     *
+     * <p>返回新建版本：调用方据它给出 {@code versionId} 与状态；扫描由版本 worker 认领
+     * {@code DRAFT} 行自动开始，不存在「提交单 ID 与版本 ID 两套标识」。
      */
     @Transactional
-    public PluginSubmit rerelease(Plugin plugin,
-                                 PluginVersion source,
-                                 String targetVersion,
-                                 String actorUserId,
-                                 Map<Long, NamespaceRole> userNamespaceRoles,
-                                 AuditRequestContext auditContext) {
+    public PluginVersion rerelease(Plugin plugin,
+                                   PluginVersion source,
+                                   String targetVersion,
+                                   String actorUserId,
+                                   Map<Long, NamespaceRole> userNamespaceRoles,
+                                   AuditRequestContext auditContext) {
         pluginGovernanceService.assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles);
         if (plugin.getStatus() == PluginStatus.ARCHIVED) {
             throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", plugin.getStatus());
@@ -97,37 +104,63 @@ public class PluginRereleaseAppService {
                 || pluginVersionRepository.findByPluginIdAndVersion(plugin.getId(), target).isPresent()) {
             throw new DomainBadRequestException("plugin.error.versionExists", target);
         }
-        if (pluginSubmitRepository.findActiveByPackageNameAndVersion(plugin.getPackageName(), target).isPresent()) {
-            throw new DomainConflictException("PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT");
-        }
         AssembledTarball repacked = repack(source, target);
-        PluginSubmit submission = new PluginSubmit(plugin.getNamespaceId(), actorUserId,
-                source.getSubmissionSource(), plugin.getPackageName(), target);
-        submission.setSourcePayload(PluginSubmitPayload.archive(target + ".tgz", plugin.getVisibility()));
-        PluginSubmit saved = pluginSubmitRepository.save(submission);
-        pluginSubmitRepository.flush();
-        String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(saved.getId()));
+        PluginVersion rereleased = PluginVersion.newSubmission(plugin.getId(), target,
+                PluginSourceType.NPM, source.getSubmissionSource(), actorUserId);
+        rereleased.setSourcePayload(PluginSubmitPayload.archive(target + ".tgz", plugin.getVisibility()));
+        rereleased.setNpmRegistry("");
+        rereleased.setSha512(repacked.sha512());
+        rereleased.setTarballSizeBytes((long) repacked.size());
+        try {
+            rereleased = pluginVersionRepository.save(rereleased);
+            pluginVersionRepository.flush();
+        } catch (DataIntegrityViolationException conflict) {
+            throw new DomainBadRequestException("plugin.error.versionExists", target);
+        }
+        String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(rereleased.getId()));
+        registerRollbackCleanup(stagedKey);
         try (ByteArrayInputStream stream = new ByteArrayInputStream(repacked.bytes())) {
             objectStorageService.putObject(stagedKey, stream, repacked.size(), "application/gzip");
         } catch (IOException e) {
             throw new IllegalStateException("failed to stage the rereleased package", e);
         }
-        saved.setStagedTarballKey(stagedKey);
-        saved.setTarballSha512(repacked.sha512());
-        pluginSubmitRepository.save(saved);
-        auditLogService.record(actorUserId, "RERELEASE_PLUGIN_VERSION", "PLUGIN_VERSION", source.getId(),
+        rereleased.setStagedTarballKey(stagedKey);
+        pluginVersionRepository.save(rereleased);
+        auditLogService.record(actorUserId, "RERELEASE_PLUGIN_VERSION", "PLUGIN_VERSION", rereleased.getId(),
                 requestIdAccessor.current(), auditContext.clientIp(), auditContext.userAgent(),
                 AuditDetail.builder().put("sourceVersion", source.getVersion()).put("targetVersion", target)
-                        .put("submissionId", saved.getId()).build());
-        return saved;
+                        .put("sourceVersionId", source.getId()).build());
+        return rereleased;
+    }
+
+    private void registerRollbackCleanup(String stagedKey) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    try {
+                        objectStorageService.deleteObject(stagedKey);
+                    } catch (RuntimeException cleanupFailure) {
+                        log.warn("Failed to clean rolled-back rerelease staging object");
+                    }
+                }
+            }
+        });
     }
 
     /**
      * 取回模板制品字节并重建。摘要直接取装配结果，不在这里重算——重算等于允许
      * 「写出去的字节」与「登记的 sha512」来自两次不同的计算。
+     *
+     * <p>优先读暂存键：受理时冻结的字节就是被审核、被分发的字节；{@code tarball_key}
+     * 只在扫描完成后才有值，用于兼容早期已扫版本。
      */
     private AssembledTarball repack(PluginVersion source, String targetVersion) {
-        String key = source.getTarballKey();
+        String key = source.getStagedTarballKey() == null || source.getStagedTarballKey().isBlank()
+                ? source.getTarballKey() : source.getStagedTarballKey();
         if (key == null || key.isBlank()) {
             throw new DomainConflictException("plugin.error.stagedPackagePurged");
         }

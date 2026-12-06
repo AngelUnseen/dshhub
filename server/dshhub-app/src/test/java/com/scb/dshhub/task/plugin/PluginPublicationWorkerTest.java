@@ -1,0 +1,332 @@
+package com.scb.dshhub.task.plugin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
+import com.scb.dshhub.domain.plugin.PluginSourceType;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
+import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
+import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
+import com.scb.dshhub.service.plugin.PluginVersionStateService;
+import com.scb.dshhub.service.plugin.StagedPackage;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.util.ReflectionTestUtils;
+
+/**
+ * 内部代发的执行链（design §4.4 / §4.6）。
+ *
+ * <p>队列只认 {@code plugin_publication_task}（版本 ID 唯一），因此这里断言的是：
+ * <ul>
+ *   <li>认领到的任务按版本 ID 读出冻结的暂存包，发出去的字节就是被扫过的那一份；</li>
+ *   <li>409 只有在 registry 完整性值与审批摘要一致时才收敛为上架，否则停机；</li>
+ *   <li>外部发布成功而数据库更新失败时，任务保持已认领，不误报失败也不虚报上架。</li>
+ * </ul>
+ */
+class PluginPublicationWorkerTest {
+
+    private static final long VERSION_ID = 77L;
+    private static final long PLUGIN_ID = 1L;
+    private static final int MAX_ATTEMPTS = 5;
+
+    @TempDir
+    Path workRoot;
+
+    private PluginVersionStateService state;
+    private PluginPackageMaterializer materializer;
+    private NpmRegistryPort npmRegistry;
+    private Plugin plugin;
+    private PluginPublicationWorker worker;
+
+    @BeforeEach
+    void setUp() {
+        state = mock(PluginVersionStateService.class);
+        materializer = mock(PluginPackageMaterializer.class);
+        npmRegistry = mock(NpmRegistryPort.class);
+        plugin = mock(Plugin.class);
+        when(plugin.getPackageName()).thenReturn("demo");
+        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
+        worker = new PluginPublicationWorker(state, materializer, npmRegistry,
+                new PluginSubmitRetryPolicy(MAX_ATTEMPTS), 20);
+    }
+
+    @Test
+    void claimedPublicationTaskCompletesAfterExternalPublish() {
+        PluginVersion version = queuedVersion(0);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
+        claim(List.of(new PluginPublicationTask(VERSION_ID, Instant.now())), version, staged);
+
+        worker.dispatchPublicationTasks();
+
+        verify(npmRegistry).publish(staged.tarballPath(), "demo", "1.0.0");
+        verify(state).completePublicationTask(eq(VERSION_ID), anyString(), eq(staged));
+        verify(state, never()).failPublicationTask(anyLong(), anyString(), anyString());
+        verify(state, never()).retryPublicationTask(anyLong(), anyString(), anyString(), any());
+        verify(materializer).cleanup(staged.tarballPath().getParent());
+    }
+
+    @Test
+    @DisplayName("external publish succeeded but the database update failed: the task stays claimed")
+    void externalSuccessAndDatabaseFailureKeepsTaskRecoverable() {
+        PluginVersion version = queuedVersion(0);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
+        claim(List.of(new PluginPublicationTask(VERSION_ID, Instant.now())), version, staged);
+        doThrow(new DataIntegrityViolationException("database unavailable"))
+                .when(state).completePublicationTask(eq(VERSION_ID), anyString(), eq(staged));
+
+        worker.dispatchPublicationTasks();
+
+        verify(npmRegistry).publish(staged.tarballPath(), "demo", "1.0.0");
+        verify(state, never()).failPublicationTask(anyLong(), anyString(), anyString());
+        verify(state, never()).retryPublicationTask(anyLong(), anyString(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("a task pointing at an external source is stopped instead of published")
+    void externalSourceTaskIsStopped() {
+        PluginVersion version = queuedVersion(0, PluginSubmitSource.NPM);
+
+        worker.publish(version);
+
+        verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_PUBLICATION_SOURCE_INVALID"));
+        verify(npmRegistry, never()).publish(any(), anyString(), anyString());
+        verify(materializer, never()).materializeForPublication(any(), anyString());
+    }
+
+    @Test
+    @DisplayName("a row that already carries a publish error is not re-published")
+    void stoppedRowIsNotRepublished() {
+        PluginVersion version = queuedVersion(0);
+        ReflectionTestUtils.setField(version, "publishError", "PLUGIN_NPM_UNAUTHORIZED");
+
+        worker.publish(version);
+
+        verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_PUBLICATION_RETRY_EXHAUSTED"));
+        verify(npmRegistry, never()).publish(any(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("a version whose attempt budget is already spent never reaches the registry")
+    void exhaustedAttemptBudgetStopsBeforePublishing() {
+        PluginVersion version = queuedVersion(MAX_ATTEMPTS);
+
+        worker.publish(version);
+
+        verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_PUBLICATION_RETRY_EXHAUSTED"));
+        verify(npmRegistry, never()).publish(any(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("an unreadable staged package stops the version: it cannot heal itself")
+    void unreadableStagedPackageStops() {
+        PluginVersion version = queuedVersion(0);
+        when(materializer.materializeForPublication(version, "demo"))
+                .thenThrow(new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
+                        "plugin.error.stagedPackageMismatch", Map.of()));
+
+        worker.publish(version);
+
+        verify(state).failPublicationTask(eq(VERSION_ID), anyString(),
+                eq("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH"));
+        verify(npmRegistry, never()).publish(any(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("an unexpected local failure is retried, not stopped")
+    void unexpectedMaterialisationFailureRetries() {
+        PluginVersion version = queuedVersion(0);
+        when(materializer.materializeForPublication(version, "demo"))
+                .thenThrow(new IllegalStateException("disk hiccup"));
+
+        worker.publish(version);
+
+        verify(state).retryPublicationTask(eq(VERSION_ID), anyString(),
+                eq("PLUGIN_NPM_REGISTRY_UNREACHABLE"), any(Instant.class));
+        verify(state, never()).failPublicationTask(anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("a 409 whose registry integrity matches the approved digest converges as listed")
+    void conflictWithMatchingDigestConverges() {
+        PluginVersion version = queuedVersion(0);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
+        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
+        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", Map.of()))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+        when(npmRegistry.resolveMetadata("demo", "1.0.0")).thenReturn(metadata(
+                "sha512-" + Base64.getEncoder().encodeToString(new byte[64])));
+
+        worker.publish(version);
+
+        verify(state).completePublicationTask(eq(VERSION_ID), anyString(), isNull());
+        verify(state, never()).failPublicationTask(anyLong(), anyString(), anyString());
+        verify(state, never()).retryPublicationTask(anyLong(), anyString(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("a 409 with different bytes stays unlisted: this is not the package we approved")
+    void conflictWithDifferentBytesStops() {
+        PluginVersion version = queuedVersion(0);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
+        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
+        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", Map.of()))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+        when(npmRegistry.resolveMetadata("demo", "1.0.0")).thenReturn(metadata("sha512-different"));
+
+        worker.publish(version);
+
+        verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_CONFLICT_VERSION_EXISTS"));
+        verify(state, never()).completePublicationTask(anyLong(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("a 409 without a readable artifact on the registry retries instead of guessing")
+    void conflictWithoutArtifactRetries() {
+        PluginVersion version = queuedVersion(0);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
+        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
+        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", Map.of()))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+        when(npmRegistry.resolveMetadata("demo", "1.0.0"))
+                .thenThrow(new PluginApiException("PLUGIN_NPM_PACKAGE_NOT_FOUND",
+                        "plugin.error.npmPackageNotFound", Map.of()));
+
+        worker.publish(version);
+
+        verify(state).retryPublicationTask(eq(VERSION_ID), anyString(),
+                eq("PLUGIN_NPM_REGISTRY_UNREACHABLE"), any(Instant.class));
+        verify(state, never()).completePublicationTask(anyLong(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("a non-retryable 4xx stops the version with only the sanitized error code")
+    void nonRetryableFailureStops() {
+        PluginVersion version = queuedVersion(0);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
+        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
+        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_NPM_UNAUTHORIZED", "plugin.error.npmUnauthorized", Map.of()))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+
+        worker.publish(version);
+
+        verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_NPM_UNAUTHORIZED"));
+        verify(state, never()).retryPublicationTask(anyLong(), anyString(), anyString(), any());
+        verify(state, never()).completePublicationTask(anyLong(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("an unreachable registry schedules an exponential backoff")
+    void retryableFailureSchedulesBackoff() {
+        PluginVersion version = queuedVersion(0);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
+        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
+        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_NPM_REGISTRY_UNREACHABLE",
+                "plugin.error.npmRegistryUnreachable", Map.of("retryable", true)))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+
+        worker.publish(version);
+
+        ArgumentCaptor<Instant> nextAttemptAt = ArgumentCaptor.forClass(Instant.class);
+        verify(state).retryPublicationTask(eq(VERSION_ID), anyString(),
+                eq("PLUGIN_NPM_REGISTRY_UNREACHABLE"), nextAttemptAt.capture());
+        // backoff(0) = 2^1 = 2 秒；断言落在 (now, now+3s) 的宽区间里，不钉死钟差。
+        Instant now = Instant.now();
+        assertThat(nextAttemptAt.getValue()).isAfter(now).isBefore(now.plusSeconds(3));
+        verify(state, never()).failPublicationTask(anyLong(), anyString(), anyString());
+        verify(state, never()).completePublicationTask(anyLong(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("exhausting maxAttempts stops the version and warns")
+    void exhaustionStopsWithAlert() {
+        PluginVersion version = queuedVersion(MAX_ATTEMPTS - 1);
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
+        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
+        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
+        doThrow(new PluginApiException("PLUGIN_NPM_REGISTRY_UNREACHABLE",
+                "plugin.error.npmRegistryUnreachable", Map.of("retryable", true)))
+                .when(npmRegistry).publish(any(), anyString(), anyString());
+
+        worker.publish(version);
+
+        verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_NPM_REGISTRY_UNREACHABLE"));
+        verify(state, never()).retryPublicationTask(anyLong(), anyString(), anyString(), any());
+        verify(state, never()).completePublicationTask(anyLong(), anyString(), any());
+    }
+
+    @Test
+    @DisplayName("the lease owner id always fits the 64 character column")
+    void ownerIdFitsTheColumn() {
+        assertThat(PluginWorkerIdentity.ownerId()).isNotBlank().hasSizeLessThanOrEqualTo(64);
+    }
+
+    private void claim(List<PluginPublicationTask> tasks, PluginVersion version, StagedPackage staged) {
+        when(state.claimPublicationTasks(anyString(), anyInt())).thenReturn(tasks);
+        when(state.loadPublicationVersion(VERSION_ID)).thenReturn(version);
+        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
+        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
+    }
+
+    private PluginVersion queuedVersion(int attemptCount) {
+        return queuedVersion(attemptCount, PluginSubmitSource.ZIP);
+    }
+
+    private PluginVersion queuedVersion(int attemptCount, PluginSubmitSource source) {
+        PluginVersion version = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM, source, "user-1");
+        ReflectionTestUtils.setField(version, "id", VERSION_ID);
+        version.setSha512("00".repeat(64));
+        int scanAttempt = version.beginScan();
+        version.attachScanReport(77L, PluginScanVerdict.CLEAR);
+        version.finishScan(scanAttempt, false);
+        if (source != PluginSubmitSource.NPM) {
+            version.markAwaitingReview();
+            version.queueInternalPublication();
+        }
+        for (int attempt = 0; attempt < attemptCount; attempt++) {
+            version.schedulePublishRetry(Instant.now().plusSeconds(60));
+        }
+        return version;
+    }
+
+    private StagedPackage staged(PluginSubmitSource source) {
+        return new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.NPM, source,
+                workRoot.resolve("version-77-abc").resolve("package.tgz"), "plugin/staging/77/package.tgz",
+                1024L, "sha512-value", null, "# demo", Map.of("name", "demo"), null, null, null);
+    }
+
+    private NpmPackageMetadata metadata(String shasum) {
+        return new NpmPackageMetadata("demo", "1.0.0", Map.of(),
+                "https://registry.example/demo/-/demo-1.0.0.tgz", shasum, Map.of(), List.of());
+    }
+}

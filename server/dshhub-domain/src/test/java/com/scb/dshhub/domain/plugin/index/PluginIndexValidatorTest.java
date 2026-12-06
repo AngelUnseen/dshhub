@@ -7,6 +7,7 @@ import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
@@ -44,6 +45,13 @@ class PluginIndexValidatorTest {
 
     private static LocalizedText title() {
         return LocalizedText.enOnly("Market");
+    }
+
+    private static void publish(PluginVersion version) {
+        int attempt = version.beginScan();
+        version.attachScanReport(1L, PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
+        version.markPublished(PUBLISHED_AT);
     }
 
     private static DshIndexVersion version(String value, Long timestamp, DshIndexSource source) {
@@ -249,7 +257,7 @@ class PluginIndexValidatorTest {
         plugin.pointToLatestVersion(1L);
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
-        entity.markPublished(PUBLISHED_AT);
+        publish(entity);
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
                 List.of(PluginIndexVersionRow.of(entity)));
 
@@ -281,7 +289,7 @@ class PluginIndexValidatorTest {
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
         entity.setSha512("recorded-sha512");
-        entity.markPublished(PUBLISHED_AT);
+        publish(entity);
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
                 List.of(new PluginIndexVersionRow(entity, "different-sha512")));
 
@@ -302,7 +310,7 @@ class PluginIndexValidatorTest {
         plugin.pointToLatestVersion(1L);
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");
-        entity.markPublished(PUBLISHED_AT);
+        publish(entity);
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
                 List.of(PluginIndexVersionRow.of(entity)));
 

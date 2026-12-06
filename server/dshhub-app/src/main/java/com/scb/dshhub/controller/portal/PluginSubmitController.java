@@ -10,11 +10,13 @@ import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginSubmissionAcceptedResponse;
 import com.scb.dshhub.dto.PluginSubmitCapabilitiesResponse;
+import com.scb.dshhub.dto.PluginVersionProgressResponse;
 import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginSubmitAccepted;
 import com.scb.dshhub.service.plugin.PluginSubmitCommand;
 import com.scb.dshhub.service.plugin.PluginSubmitService;
+import com.scb.dshhub.service.plugin.PluginVersionProgressService;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.Map;
@@ -23,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -42,16 +45,27 @@ import org.springframework.web.util.WebUtils;
 public class PluginSubmitController extends BaseApiController {
 
     private final PluginSubmitService submissionService;
+    private final PluginVersionProgressService progressService;
     private final ApiResponseFactory responseFactory;
 
     /**
      * 创建插件提交控制器。
      */
     public PluginSubmitController(PluginSubmitService submissionService,
+                                      PluginVersionProgressService progressService,
                                       ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.submissionService = submissionService;
+        this.progressService = progressService;
         this.responseFactory = responseFactory;
+    }
+
+    @GetMapping("/versions/{versionId}/progress")
+    public ApiResponse<PluginVersionProgressResponse> progress(
+            @PathVariable Long versionId,
+            @AuthenticationPrincipal PlatformPrincipal principal,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
+        return ok("response.success.read", progressService.get(versionId, requireActor(principal), roles));
     }
 
     /**
@@ -82,7 +96,8 @@ public class PluginSubmitController extends BaseApiController {
                 text(body.get("visibility")),
                 text(body.get("sourceType")),
                 body);
-        return accepted(submissionService.accept(command, actorId, roles, AuditRequestContext.from(request)));
+        PluginSubmitCommand prepared = submissionService.prepare(command, actorId, roles);
+        return accepted(submissionService.accept(prepared, actorId, roles, AuditRequestContext.from(request)));
     }
 
     /**
@@ -106,7 +121,8 @@ public class PluginSubmitController extends BaseApiController {
         }
         PluginSubmitCommand command = PluginSubmitCommand.multipart(namespace, visibility,
                 sourceType, packageFile.getOriginalFilename(), packageFile.getBytes());
-        return accepted(submissionService.accept(command, actorId, roles, AuditRequestContext.from(request)));
+        PluginSubmitCommand prepared = submissionService.prepare(command, actorId, roles);
+        return accepted(submissionService.accept(prepared, actorId, roles, AuditRequestContext.from(request)));
     }
 
     /**
@@ -124,7 +140,7 @@ public class PluginSubmitController extends BaseApiController {
     private ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> accepted(
             PluginSubmitAccepted result) {
         PluginSubmissionAcceptedResponse payload = new PluginSubmissionAcceptedResponse(
-                result.submissionId(), result.status(), result.pollAfterMs());
+                result.versionId(), result.status(), result.pollAfterMs());
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(responseFactory.ok("response.success.accepted", payload));
     }

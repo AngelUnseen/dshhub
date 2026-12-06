@@ -13,12 +13,7 @@ import java.util.Objects;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/**
- * 每次扫描尝试一行，归属以提交为准而非版本。
- *
- * <p>红线结果是 {@code SUCCESS + RED} 且没有版本，所以报告始终有挂载点；
- * 重扫新增一行，旧行永不覆盖。
- */
+/** Each scan attempt is one immutable row, owned by a version in the new runtime. */
 @Entity
 @Table(name = "plugin_scan_report")
 public class PluginScanReport {
@@ -27,10 +22,7 @@ public class PluginScanReport {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "plugin_submission_id", nullable = false)
-    private Long pluginSubmissionId;
-
-    @Column(name = "plugin_version_id")
+    @Column(name = "plugin_version_id", nullable = false)
     private Long pluginVersionId;
 
     @Column(name = "attempt_no", nullable = false)
@@ -85,26 +77,28 @@ public class PluginScanReport {
     protected PluginScanReport() {
     }
 
-    public PluginScanReport(Long pluginSubmissionId, int attemptNo, ScanReportStatus status,
-                            PluginScanVerdict verdict, String toolVersion, int schemaVersion) {
-        this.pluginSubmissionId = Objects.requireNonNull(pluginSubmissionId, "submissionId must not be null");
+    /** Every scan attempt is owned by a version; its attempt number is version-local. */
+    public static PluginScanReport forVersion(Long pluginVersionId, int attemptNo,
+                                              ScanReportStatus status, PluginScanVerdict verdict,
+                                              String toolVersion, int schemaVersion) {
+        PluginScanReport report = new PluginScanReport();
+        report.pluginVersionId = Objects.requireNonNull(pluginVersionId, "pluginVersionId must not be null");
         if (attemptNo < 1) {
             throw new IllegalArgumentException("attemptNo must start at 1");
         }
-        this.attemptNo = attemptNo;
-        this.status = Objects.requireNonNull(status, "status must not be null").name();
-        this.verdict = verdict == null ? null : verdict.dbValue();
-        this.toolVersion = Objects.requireNonNull(toolVersion, "toolVersion must not be null");
+        report.attemptNo = attemptNo;
+        report.status = Objects.requireNonNull(status, "status must not be null").name();
+        if (status == ScanReportStatus.SUCCESS && verdict == null
+                || status == ScanReportStatus.FAILED && verdict != null) {
+            throw new IllegalArgumentException("scan status and verdict disagree");
+        }
+        report.verdict = verdict == null ? null : verdict.dbValue();
+        report.toolVersion = Objects.requireNonNull(toolVersion, "toolVersion must not be null");
         if (schemaVersion <= 0) {
             throw new IllegalArgumentException("schemaVersion must be positive");
         }
-        this.schemaVersion = schemaVersion;
-        if (status == ScanReportStatus.FAILED && verdict != null) {
-            throw new IllegalArgumentException("a failed attempt must not carry a verdict");
-        }
-        if (status == ScanReportStatus.SUCCESS && verdict == null) {
-            throw new IllegalArgumentException("a successful attempt must carry a verdict");
-        }
+        report.schemaVersion = schemaVersion;
+        return report;
     }
 
     @PrePersist
@@ -114,10 +108,6 @@ public class PluginScanReport {
 
     public Long getId() {
         return id;
-    }
-
-    public Long getPluginSubmissionId() {
-        return pluginSubmissionId;
     }
 
     public Long getPluginVersionId() {
@@ -197,10 +187,6 @@ public class PluginScanReport {
 
     public Instant getCreatedAt() {
         return createdAt;
-    }
-
-    public void setPluginVersionId(Long pluginVersionId) {
-        this.pluginVersionId = pluginVersionId;
     }
 
     public void setFingerprint(String fingerprint) {

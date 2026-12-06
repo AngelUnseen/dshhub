@@ -20,6 +20,7 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.repository.PluginIndexQueryRepository;
@@ -163,19 +164,25 @@ class S23IndexVisibilityFilterTest {
         PluginVersion row = new PluginVersion(pluginId, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
-        row.markPublished(publishTimestamp);
+        promoteToPublished(row, id, publishTimestamp);
         return row;
+    }
+
+    /** A listed row must walk the real lifecycle: a PUBLISHED version always carries a verdict. */
+    private static void promoteToPublished(PluginVersion version, Long reportId, long publishTimestamp) {
+        int attempt = version.beginScan();
+        version.attachScanReport(reportId + 100_000L, PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
+        version.markPublished(publishTimestamp);
     }
     private static PluginScanReportRepository successfulReports() {
         var reports = mock(PluginScanReportRepository.class);
         when(reports.findLatestSucceededByVersionIdIn(org.mockito.ArgumentMatchers.anyList())).thenAnswer(call -> {
             java.util.List<Long> ids = call.getArgument(0);
             return ids.stream().map(id -> {
-                var report = new com.scb.dshhub.domain.plugin.scan.PluginScanReport(1L, 1,
+                return com.scb.dshhub.domain.plugin.scan.PluginScanReport.forVersion(id, 1,
                         com.scb.dshhub.domain.plugin.scan.ScanReportStatus.SUCCESS,
                         com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR, "test", 2);
-                report.setPluginVersionId(id);
-                return report;
             }).toList();
         });
         return reports;

@@ -1,0 +1,176 @@
+package com.scb.dshhub.task.plugin;
+
+import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
+import com.scb.dshhub.service.plugin.PluginVersionStateService;
+import com.scb.dshhub.service.plugin.StagedPackage;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+
+/**
+ * 内部代发的执行者：认领持久化任务行，把版本冻结的暂存包推到私服。
+ *
+ * <p>队列以 {@code plugin_publication_task}（版本 ID 唯一）为键，认领、租约、退避与停机都在
+ * 短事务里完成，外部发布调用留在事务外。审核通过、免审扫描通过与手动重试都会登记任务，
+ * 因此版本状态从 {@code PUBLISHING} 出发的所有路径共用这一条执行链。
+ *
+ * <p>幂等性由私服兜底：两个副本同时代发同一版本时，后到的会撞 {@code 409}，再按
+ * "先 view 再决定" 收敛为已上架（design §4.4）。外部发布成功后若数据库更新失败，
+ * 任务保持已认领，租约过期后重试并按固定包名/版本与完整性值对账，不会误报失败。
+ */
+@Component
+@ConditionalOnProperty(prefix = "dshhub.plugin.submission", name = "worker-enabled",
+        havingValue = "true", matchIfMissing = true)
+public class PluginPublicationWorker {
+
+    private static final Logger log = LoggerFactory.getLogger(PluginPublicationWorker.class);
+
+    private final PluginVersionStateService state;
+    private final PluginPackageMaterializer materializer;
+    private final NpmRegistryPort npmRegistry;
+    private final PluginSubmitRetryPolicy retryPolicy;
+    private final int batchSize;
+    private final String owner = PluginWorkerIdentity.ownerId();
+
+    public PluginPublicationWorker(PluginVersionStateService state,
+                                   PluginPackageMaterializer materializer,
+                                   NpmRegistryPort npmRegistry,
+                                   PluginSubmitRetryPolicy retryPolicy,
+                                   @Value("${dshhub.plugin.submission.batch-size:20}") int batchSize) {
+        this.state = state;
+        this.materializer = materializer;
+        this.npmRegistry = npmRegistry;
+        this.retryPolicy = retryPolicy;
+        this.batchSize = Math.max(batchSize, 1);
+    }
+
+    @Scheduled(fixedDelayString = "${dshhub.plugin.submission.interval-ms:5000}",
+            scheduler = com.scb.dshhub.config.PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME)
+    public void dispatchPublicationTasks() {
+        List<PluginPublicationTask> claimed;
+        try {
+            claimed = state.claimPublicationTasks(owner, batchSize);
+        } catch (RuntimeException e) {
+            log.warn("Failed to claim plugin publication tasks: {}", e.getClass().getSimpleName());
+            return;
+        }
+        for (PluginPublicationTask task : claimed) {
+            try {
+                publish(state.loadPublicationVersion(task.getPluginVersionId()));
+            } catch (RuntimeException e) {
+                // An expired lease is reclaimable. A database failure after an external publish
+                // must retain the task so the next attempt can reconcile name@version.
+                log.warn("Plugin publication task will be recovered: versionId={}, errorType={}",
+                        task.getPluginVersionId(), e.getClass().getSimpleName());
+            }
+        }
+    }
+
+    void publish(PluginVersion version) {
+        if (!version.getSubmissionSource().requiresPublication()) {
+            log.warn("Skipping a publication task for an external source: versionId={}", version.getId());
+            state.failPublicationTask(version.getId(), owner, "PLUGIN_PUBLICATION_SOURCE_INVALID");
+            return;
+        }
+        if (version.getPublishError() != null
+                || version.getPublishAttempt() >= retryPolicy.maxAttempts()) {
+            state.failPublicationTask(version.getId(), owner, "PLUGIN_PUBLICATION_RETRY_EXHAUSTED");
+            return;
+        }
+        String packageName = state.loadPublicationPlugin(version.getPluginId()).getPackageName();
+        StagedPackage staged;
+        try {
+            staged = materializer.materializeForPublication(version, packageName);
+        } catch (PluginApiException e) {
+            // 暂存包被清理/内容不一致等：不可自动修复，停机等人工介入。
+            state.failPublicationTask(version.getId(), owner, e.errorCode());
+            return;
+        } catch (RuntimeException e) {
+            retryOrFail(version, "PLUGIN_NPM_REGISTRY_UNREACHABLE");
+            return;
+        }
+        boolean published = false;
+        try {
+            npmRegistry.publish(staged.tarballPath(), staged.packageName(), staged.version());
+            published = true;
+        } catch (PluginApiException e) {
+            handlePublishError(version, packageName, e);
+        } catch (RuntimeException e) {
+            retryOrFail(version, "PLUGIN_NPM_REGISTRY_UNREACHABLE");
+        } finally {
+            Path workDir = staged.tarballPath() == null ? null : staged.tarballPath().getParent();
+            if (workDir != null) {
+                materializer.cleanup(workDir);
+            }
+        }
+        if (published) {
+            state.completePublicationTask(version.getId(), owner, staged);
+        }
+    }
+
+    private void handlePublishError(PluginVersion version, String packageName, PluginApiException e) {
+        if ("PLUGIN_CONFLICT_VERSION_EXISTS".equals(e.errorCode())) {
+            // Q1 幂等收敛（design §4.4）：私服对同 name@version 重复发布返回 409 时，
+            // 只有 registry 的完整性值与审批记录绑定的摘要一致，才收敛为已上架。
+            com.scb.dshhub.domain.plugin.source.NpmPackageMetadata metadata;
+            try {
+                metadata = npmRegistry.resolveMetadata(packageName, version.getVersion());
+            } catch (RuntimeException viewFailure) {
+                retryOrFail(version, "PLUGIN_NPM_REGISTRY_UNREACHABLE");
+                return;
+            }
+            String digest = version.getSha512();
+            if (digest == null || !digest.matches("[0-9a-fA-F]{128}")) {
+                state.failPublicationTask(version.getId(), owner, e.errorCode());
+                return;
+            }
+            String integrity = "sha512-" + java.util.Base64.getEncoder()
+                    .encodeToString(java.util.HexFormat.of().parseHex(digest));
+            if (!integrity.equals(metadata.shasum())) {
+                state.failPublicationTask(version.getId(), owner, e.errorCode());
+                return;
+            }
+            state.completePublicationTask(version.getId(), owner, null);
+            return;
+        }
+        if (isRetryable(e)) {
+            retryOrFail(version, e.errorCode());
+            return;
+        }
+        state.failPublicationTask(version.getId(), owner, e.errorCode());
+    }
+
+    /**
+     * 可重试失败的统一落点：还没到 {@code maxAttempts} 就排下一次（2^n 退避、cap 5m）；
+     * 已到就停机 + 告警。审核结论在任何分支都不回滚。
+     */
+    private void retryOrFail(PluginVersion version, String sanitizedErrorCode) {
+        if (version.getPublishAttempt() + 1 >= retryPolicy.maxAttempts()) {
+            state.failPublicationTask(version.getId(), owner, sanitizedErrorCode);
+            log.warn("Plugin publish retries exhausted; version stays unlisted until a manual retry: "
+                    + "versionId={}, attempt={}", version.getId(), version.getPublishAttempt() + 1);
+            return;
+        }
+        Instant nextAttemptAt = Instant.now().plus(retryPolicy.backoff(version.getPublishAttempt()));
+        state.retryPublicationTask(version.getId(), owner, sanitizedErrorCode, nextAttemptAt);
+    }
+
+    /** 私服不可达（含网络抖动）是唯一可自动重试的家族；凭据/包体问题重发也不会变好。 */
+    private static boolean isRetryable(PluginApiException e) {
+        if (Boolean.TRUE.equals(e.details().get("retryable"))) {
+            return true;
+        }
+        return "PLUGIN_NPM_REGISTRY_UNREACHABLE".equals(e.errorCode());
+    }
+}

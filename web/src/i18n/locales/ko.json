@@ -4242,12 +4242,21 @@
       "progress": {
         "title": "제출 접수 완료",
         "stage": {
-          "RECEIVED": "접수됨"
+          "DRAFT": "접수됨",
+          "SCANNING": "검사 중",
+          "SCAN_FAILED": "검사 실패",
+          "UPLOADED": "업로드됨",
+          "PENDING_REVIEW": "검토 대기",
+          "PUBLISHING": "게시 중",
+          "PUBLISH_FAILED": "게시 실패",
+          "PUBLISHED": "게시됨",
+          "REJECTED": "거부됨",
+          "YANKED": "게시 취소됨"
         },
-        "submissionId": "제출 ID",
+        "versionId": "버전 ID",
         "status": "상태",
         "pollAfter": "권장 폴링 간격(ms)",
-        "receivedHint": "실제 접수 결과만 표시하며 추정 진행 상태는 표시하지 않습니다."
+        "receivedHint": "이 버전의 상태는 서버에서 업데이트됩니다."
       }
     },
     "error": {

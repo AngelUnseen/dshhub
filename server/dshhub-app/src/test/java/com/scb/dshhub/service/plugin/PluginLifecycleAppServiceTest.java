@@ -51,8 +51,6 @@ class PluginLifecycleAppServiceTest {
     private final PluginScanWaiverRepository waivers = mock(PluginScanWaiverRepository.class);
     private final PluginIndexService index = mock(PluginIndexService.class);
     private final AuditLogService audit = mock(AuditLogService.class);
-    private final com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions =
-            mock(com.scb.dshhub.domain.plugin.PluginSubmitRepository.class);
     private final com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks =
             mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class);
     private final com.scb.dshhub.storage.ObjectStorageService objectStorage =
@@ -61,10 +59,10 @@ class PluginLifecycleAppServiceTest {
             mock(org.springframework.context.ApplicationEventPublisher.class);
     private final RequestIdAccessor requestId = mock(RequestIdAccessor.class);
     private final com.scb.dshhub.domain.plugin.service.PluginGovernanceService governance =
-            new com.scb.dshhub.domain.plugin.service.PluginGovernanceService(plugins, versions, submissions, reports, waivers,
+            new com.scb.dshhub.domain.plugin.service.PluginGovernanceService(plugins, versions, reports, waivers,
                     reviewTasks, audit, events, objectStorage);
     private final PluginRereleaseAppService rerelease = new PluginRereleaseAppService(governance, versions,
-            submissions, objectStorage,
+            objectStorage,
             new com.scb.dshhub.domain.plugin.archive.PluginPackageRebuildService(
                     new com.scb.dshhub.infra.plugin.archive.CommonsCompressTarballAssembler(
                             new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
@@ -254,7 +252,6 @@ class PluginLifecycleAppServiceTest {
 
         assertThat(result.action()).isEqualTo("DELETE_VERSION");
         assertThat(result.versionId()).isEqualTo(4L);
-        verify(submissions).detachVersion(4L);
         verify(reports).detachVersion(4L);
         verify(versions).delete(rejected);
     }
@@ -273,23 +270,20 @@ class PluginLifecycleAppServiceTest {
     }
 
     @Test
-    void withdrawReviewReturnsTheVersionToScannedAndCancelsTheSubmission() {
+    void withdrawReviewReturnsTheVersionToUploaded() {
         PluginVersion version = version("1.0.0", 3L);
         ReflectionTestUtils.setField(version, "status", PluginVersionStatus.PENDING_REVIEW);
-        com.scb.dshhub.domain.plugin.PluginSubmit submission = submission("1.0.0", "PENDING_REVIEW");
         com.scb.dshhub.domain.review.ReviewTask task = com.scb.dshhub.domain.review.ReviewTask
                 .forPluginVersion(3L, 2L, 1L, "1.0.0", "author");
         when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
         when(reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
                 com.scb.dshhub.domain.review.ReviewSubjectType.PLUGIN_VERSION, 3L,
                 com.scb.dshhub.domain.review.ReviewTaskStatus.PENDING)).thenReturn(Optional.of(task));
-        when(submissions.findByPluginVersionId(3L)).thenReturn(Optional.of(submission));
 
         var result = service.withdrawReview("team", "demo", "1.0.0", author, request);
 
         assertThat(result.action()).isEqualTo("WITHDRAW_REVIEW");
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_PASSED);
-        assertThat(submission.getStatus()).isEqualTo(com.scb.dshhub.domain.plugin.PluginSubmitStatus.CANCELED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.UPLOADED);
         verify(reviewTasks).delete(task);
     }
 
@@ -310,19 +304,15 @@ class PluginLifecycleAppServiceTest {
     }
 
     @Test
-    void submitForReviewReopensTheCanceledSubmissionAndCreatesATask() {
+    void submitForReviewUsesTheUploadedVersionAndCreatesATask() {
         PluginVersion version = version("1.0.0", 3L);
-        com.scb.dshhub.domain.plugin.PluginSubmit submission = submission("1.0.0", "CANCELED");
         when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
-        when(submissions.findByPluginVersionId(3L)).thenReturn(Optional.of(submission));
         when(reviewTasks.save(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.submitForReview("team", "demo", "1.0.0", author, authorRoles, request);
 
         assertThat(result.action()).isEqualTo("SUBMIT_REVIEW");
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
-        assertThat(submission.getStatus())
-                .isEqualTo(com.scb.dshhub.domain.plugin.PluginSubmitStatus.PENDING_REVIEW);
         verify(events).publishEvent(org.mockito.ArgumentMatchers.any(com.scb.dshhub.domain.event.PluginReviewSubmittedEvent.class));
     }
 
@@ -347,16 +337,15 @@ class PluginLifecycleAppServiceTest {
         return new AdminPluginActionRequest(reason);
     }
 
-    private com.scb.dshhub.domain.plugin.PluginSubmit submission(String number, String status) {
-        com.scb.dshhub.domain.plugin.PluginSubmit submission = new com.scb.dshhub.domain.plugin.PluginSubmit(
-                1L, "author", PluginSubmitSource.NPM, "dsh-plugin-demo", number);
-        ReflectionTestUtils.setField(submission, "status", status);
-        return submission;
-    }
-
     private PluginVersion uploadVersion(String number, long id) {
-        PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, PluginSubmitSource.ZIP, "author");
+        PluginVersion version = PluginVersion.newSubmission(2L, number, PluginSourceType.NPM,
+                PluginSubmitSource.ZIP, "author");
         ReflectionTestUtils.setField(version, "id", id);
+        int attempt = version.beginScan();
+        version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
+        version.queueInternalPublication();
+        version.failPublication("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
         return version;
     }
 
@@ -369,8 +358,12 @@ class PluginLifecycleAppServiceTest {
     }
 
     private PluginVersion version(String number, long id) {
-        PluginVersion version = new PluginVersion(2L, number, PluginSourceType.NPM, PluginSubmitSource.NPM, "author");
+        PluginVersion version = PluginVersion.newSubmission(2L, number, PluginSourceType.NPM,
+                PluginSubmitSource.NPM, "author");
         ReflectionTestUtils.setField(version, "id", id);
+        int attempt = version.beginScan();
+        version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
         return version;
     }
 }

@@ -109,7 +109,7 @@ class PluginSecurityScanControllerTest {
     @DisplayName("治理面：200 + 完整证据")
     void scanReportReturnsTheFullEvidence() {
         ObjectMapper objectMapper = new ObjectMapper();
-        PluginScanReportResponse evidence = new PluginScanReportResponse(9L, 501L, 77L, 1, "SUCCESS",
+        PluginScanReportResponse evidence = new PluginScanReportResponse(9L, 77L, 1, "SUCCESS",
                 "red", objectMapper.createArrayNode(), objectMapper.createArrayNode(),
                 objectMapper.createObjectNode(), objectMapper.createObjectNode(), true,
                 "dsh-trust-check@0.2.1", 2, "fp-abc", "sha512-value", 1200, null,

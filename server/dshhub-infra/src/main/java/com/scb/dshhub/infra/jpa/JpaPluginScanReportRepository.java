@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 
 /**
  * {@code plugin_scan_report} 的 JPA 适配器：一次尝试一行、永不覆盖
- * （{@code uq_plugin_scan_report_attempt} 保证同一提交的同一次尝试只有一行）。
+ * （{@code uq_plugin_scan_report_version_attempt} 保证同一版本的同一次尝试只有一行）。
  *
  * <p>按版本取"最近一次成功报告"用 {@code createdAt DESC, id DESC} 双键排序：
  * 只按 {@code createdAt} 排序时，同一毫秒内的两条成功报告（重扫恰好落在同一时间片）
@@ -23,10 +23,10 @@ public interface JpaPluginScanReportRepository
         extends JpaRepository<PluginScanReport, Long>, PluginScanReportRepository {
 
     @Override
-    @Query("select r from PluginScanReport r where r.pluginSubmissionId = :submissionId "
+    @Query("select r from PluginScanReport r where r.pluginVersionId = :versionId "
             + "and r.attemptNo = :attemptNo")
-    Optional<PluginScanReport> findBySubmissionIdAndAttempt(
-            @Param("submissionId") Long submissionId, @Param("attemptNo") int attemptNo);
+    Optional<PluginScanReport> findByVersionIdAndAttempt(
+            @Param("versionId") Long versionId, @Param("attemptNo") int attemptNo);
 
     /**
      * 该版本全部成功报告，按"最近一次"在前排序。
@@ -57,6 +57,6 @@ public interface JpaPluginScanReportRepository
 
     @Override
     @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("update PluginScanReport r set r.pluginVersionId = null where r.pluginVersionId = :versionId")
+    @Query("delete from PluginScanReport r where r.pluginVersionId = :versionId")
     void detachVersion(@Param("versionId") Long versionId);
 }

@@ -2,12 +2,11 @@
  * 插件提交页第一步（design §10.2、§4.1、S25）。
  *
  * 本页只持有表单状态；「下一步：确认」仅打开 ConfirmSubmitDialog，不发起任何请求。
- * 只有弹窗的「确认发布」调用 `submitPlugin` 一次；成功后按真实 202 载荷显示 RECEIVED，
- * 不编造轮询数据、不新增版本输入框或标签字段。
+ * 只有弹窗的「确认发布」调用 `submitPlugin` 一次；成功后按返回的版本 ID 查询真实进度。
  */
 
 import { useRef, useState, type InputHTMLAttributes } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { packageFolderAsZip } from '@/features/publish/folder-zip'
@@ -18,6 +17,7 @@ import { PluginSubmitBackButton } from '@/features/plugin/submit-back-button'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import {
   describeSubmissionError,
+  getPluginVersionProgress,
   preflightGitRepository,
   submitPlugin,
   type PluginSubmissionAccepted,
@@ -64,6 +64,16 @@ export function PluginSubmitPage() {
   const [attempted, setAttempted] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [submission, setSubmission] = useState<PluginSubmissionAccepted | null>(null)
+  const progress = useQuery({
+    queryKey: ['plugin-version-progress', submission?.versionId],
+    queryFn: () => getPluginVersionProgress(submission!.versionId),
+    enabled: submission !== null,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status
+      return status === 'PUBLISHED' || status === 'REJECTED' || status === 'YANKED'
+        ? false : submission?.pollAfterMs ?? false
+    },
+  })
   const [submitError, setSubmitError] = useState<PluginSubmissionErrorDescriptor | null>(null)
   const [gitPreflight, setGitPreflight] = useState<PluginGitPreflightResult | null>(null)
   const [gitPreflightRunning, setGitPreflightRunning] = useState(false)
@@ -173,10 +183,10 @@ export function PluginSubmitPage() {
           <h2 id="plugin-submit-received-heading" className="text-lg font-semibold">
             {t('plugin.submit.progress.title')}
           </h2>
-          <p role="status" className="mt-3 text-sm font-medium">{t('plugin.submit.progress.stage.RECEIVED')}</p>
+          <p role="status" className="mt-3 text-sm font-medium">{t(`plugin.submit.progress.stage.${progress.data?.status ?? submission.status}`, { defaultValue: progress.data?.status ?? submission.status })}</p>
           <dl className="mt-4 grid gap-2 text-sm">
-            <div className="flex gap-3"><dt className="text-muted-foreground">{t('plugin.submit.progress.submissionId')}</dt><dd>{submission.submissionId}</dd></div>
-            <div className="flex gap-3"><dt className="text-muted-foreground">{t('plugin.submit.progress.status')}</dt><dd>{submission.status}</dd></div>
+            <div className="flex gap-3"><dt className="text-muted-foreground">{t('plugin.submit.progress.versionId')}</dt><dd>{submission.versionId}</dd></div>
+            <div className="flex gap-3"><dt className="text-muted-foreground">{t('plugin.submit.progress.status')}</dt><dd>{progress.data?.status ?? submission.status}</dd></div>
             <div className="flex gap-3"><dt className="text-muted-foreground">{t('plugin.submit.progress.pollAfter')}</dt><dd>{submission.pollAfterMs}</dd></div>
           </dl>
           <p className="mt-4 text-xs leading-5 text-muted-foreground">{t('plugin.submit.progress.receivedHint')}</p>

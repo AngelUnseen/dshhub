@@ -24,7 +24,7 @@ export const PLUGIN_ICON_KEY_PREFIX = 'dsh/icons/'
 export const PLUGIN_ICON_EXTENSIONS = ['svg', 'png', 'jpg', 'webp'] as const
 export type PluginIconExtension = (typeof PLUGIN_ICON_EXTENSIONS)[number]
 
-/** 暂存包键：`plugin/staging/{submissionId}/package.tgz`（design §8.3）。 */
+/** 暂存包键：`plugin/staging/{versionId}/package.tgz`。 */
 export const PLUGIN_STAGING_KEY_PREFIX = 'plugin/staging/'
 export const PLUGIN_STAGING_KEY_SUFFIX = '/package.tgz'
 
@@ -46,7 +46,7 @@ export const PLUGIN_I18N_NAMESPACE = 'plugin'
 export const PLUGIN_GOVERNANCE_ONLY_I18N_PREFIX = 'plugin.scan.'
 
 const PLUGIN_KEY_PATTERN = /^[0-9a-f]{16}$/
-const SUBMISSION_ID_PATTERN = /^[A-Za-z0-9_-]+$/
+const STAGING_ID_PATTERN = /^[A-Za-z0-9_-]+$/
 
 export interface PluginIndexPointer {
   format: number
@@ -103,11 +103,11 @@ export function buildIconObjectKey(pluginKey: string, extension: PluginIconExten
   return `${PLUGIN_ICON_KEY_PREFIX}${pluginKey}.${extension}`
 }
 
-/** 为一次提交生成暂存包对象键。 */
-export function buildStagingObjectKey(submissionId: string | number): string {
-  const value = String(submissionId)
-  if (!SUBMISSION_ID_PATTERN.test(value)) {
-    throw new TypeError('submissionId contains unsupported characters')
+/** 为一个插件版本生成暂存包对象键。 */
+export function buildStagingObjectKey(versionId: string | number): string {
+  const value = String(versionId)
+  if (!STAGING_ID_PATTERN.test(value)) {
+    throw new TypeError('versionId contains unsupported characters')
   }
   return `${PLUGIN_STAGING_KEY_PREFIX}${value}${PLUGIN_STAGING_KEY_SUFFIX}`
 }

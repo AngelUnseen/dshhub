@@ -21,10 +21,10 @@ import java.util.function.Supplier;
  *
  * <p>契约逐条对应 §7.6：
  * <ul>
- *   <li><b>键 = {@code (submissionId, tarball sha512)}</b>：sha 变了必然重解压，
+ *   <li><b>键 = {@code (versionId, tarball sha512)}</b>：sha 变了必然重解压，
  *       同 sha 的字节内容寻址不变，TTL 内命中不再遍历；</li>
  *   <li><b>single-flight</b>：并发未命中只解压一次，其余等待同一份结果
- *       （§7.6.1 的"同一提交被两个审核人同时浏览"变体）；</li>
+ *       （§7.6.1 的"同一版本被两个审核人同时浏览"变体）；</li>
  *   <li><b>失败不缓存</b>：解压超限/篡改/不安全等失败结果不进缓存，下次请求重新走全量校验；</li>
  *   <li><b>TTL + 容量上限</b>：TTL 由 {@code DSHHUB_PLUGIN_FILE_INDEX_CACHE_TTL} 控制，
  *       容量由 {@code DSHHUB_PLUGIN_FILE_INDEX_CACHE_MAX} 控制，超出淘汰最旧。</li>
@@ -54,18 +54,18 @@ public final class PluginStagedFileIndexCache {
     /**
      * 取清单；未命中或 TTL 过期时执行 {@code loader}（并发同键只执行一次）。
      *
-     * @param submissionId 提交 id（缓存键的一部分）
-     * @param sha512       该提交记录在案的 tarball sha512（缓存键的另一部分）
+     * @param versionId 版本 id（缓存键的一部分）
+     * @param sha512       该版本记录在案的 tarball sha512（缓存键的另一部分）
      * @param loader       未命中时的装载闭包，只会遍历一次暂存 tarball
      * @return 可用的清单快照
      * @throws PluginApiException 装载失败（超限 422 / 不安全 422）或超出清单请求预算时抛出
      */
-    public synchronized StagedFileListing get(Long submissionId, String sha512,
+    public synchronized StagedFileListing get(Long versionId, String sha512,
                                               Supplier<StagedFileListing> loader) {
-        Objects.requireNonNull(submissionId, "submissionId must not be null");
+        Objects.requireNonNull(versionId, "versionId must not be null");
         Objects.requireNonNull(sha512, "sha512 must not be null");
         Objects.requireNonNull(loader, "loader must not be null");
-        String key = submissionId + ":" + sha512;
+        String key = versionId + ":" + sha512;
         Instant now = Instant.now(clock);
 
         CachedListing cached = listings.get(key);

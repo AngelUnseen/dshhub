@@ -28,7 +28,7 @@ class PluginMarketContractTest {
                 PluginMarketContract.iconObjectKey("0c981653eb38f219", "svg"));
         assertEquals("dsh/icons/0c981653eb38f219.webp",
                 PluginMarketContract.iconObjectKey("0c981653eb38f219", "webp"));
-        assertEquals("plugin/staging/sub-123/package.tgz", PluginMarketContract.stagingObjectKey("sub-123"));
+        assertEquals("plugin/staging/123/package.tgz", PluginMarketContract.stagingObjectKey("123"));
         assertThrows(IllegalArgumentException.class, () -> PluginMarketContract.stagingObjectKey("../escape"));
     }
 

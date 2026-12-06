@@ -60,7 +60,7 @@ class SkillVisibilityControllerTest {
         assertThat(schema.path("components").path("schemas").path("ManagementState")
                 .path("properties").has("requestedVisibility")).isTrue();
         assertThat(schema.path("components").path("schemas").path("PluginVersionReview")
-                .path("properties").has("submissionId")).isTrue();
+                .path("properties").has("versionId")).isTrue();
         String output = System.getProperty("dshhub.openapi.output");
         if (output != null && !output.isBlank()) { Files.writeString(Path.of(output), json); }
     }

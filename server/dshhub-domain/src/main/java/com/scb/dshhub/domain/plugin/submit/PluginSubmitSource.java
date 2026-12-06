@@ -1,7 +1,7 @@
 package com.scb.dshhub.domain.plugin.submit;
 
 /**
- * 内部提交渠道，记录在 {@code plugin_submission.source} 与
+ * 内部提交渠道，记录在 {@code plugin_version.submission_source} 与
  * {@code plugin_version.submission_source}；属于内部术语，绝不出现在用户可见文案里。
  */
 public enum PluginSubmitSource {

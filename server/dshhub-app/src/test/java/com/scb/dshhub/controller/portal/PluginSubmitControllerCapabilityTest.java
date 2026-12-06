@@ -41,7 +41,7 @@ class PluginSubmitControllerCapabilityTest {
 
     private final PluginSubmitService submissionService = mock(PluginSubmitService.class);
     private final PluginSubmitController controller = new PluginSubmitController(
-            submissionService, responseFactory());
+            submissionService, mock(com.scb.dshhub.service.plugin.PluginVersionProgressService.class), responseFactory());
 
     @Test
     @DisplayName("anonymous caller gets a structured 401, never a capability payload")

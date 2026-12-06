@@ -49,7 +49,7 @@ vi.mock('@/shared/ui/select', () => ({
   SelectValue: () => null,
 }))
 
-const ACCEPTED = { submissionId: 4242, status: 'RECEIVED', pollAfterMs: 2000 }
+const ACCEPTED = { versionId: 4242, status: 'DRAFT', pollAfterMs: 2000 }
 
 // 全量 vitest 用 forks worker 并发跑 ~320 个文件时，1s 默认 waitFor 会在慢机器上
 // 偶发超时（能力查询尚未渲染出 namespace option）；放宽到 5s，断言本身不变。
@@ -68,6 +68,10 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   if (url.endsWith('/api/v1/plugins/market')) return jsonResponse({ uploadSourcesEnabled: false }, 200)
   if (url.includes('/api/web/plugins/submissions') && init?.method === 'POST') {
     return jsonResponse(ACCEPTED, 202)
+  }
+  if (url.includes('/api/web/plugins/versions/4242/progress')) {
+    return jsonResponse({ versionId: 4242, status: 'DRAFT', scanAttempt: 0, scanVerdict: null,
+      scanWaived: false, publishAttempt: 0, publishError: null }, 200)
   }
   throw new Error(`unexpected fetch: ${url}`)
 })
@@ -135,7 +139,7 @@ describe('T05 / S25 two-step submission', () => {
     expect(submissionPosts()).toHaveLength(0)
 
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
-    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.RECEIVED')).toBeTruthy())
+    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.DRAFT')).toBeTruthy())
     expect(submissionPosts()).toHaveLength(1)
     const post = submissionPosts()[0]
     expect(post[0]).toBe('/api/web/plugins/submissions')
@@ -163,7 +167,7 @@ describe('T05 / S25 two-step submission', () => {
     expect(submissionPosts()).toHaveLength(0)
 
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
-    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.RECEIVED')).toBeTruthy())
+    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.DRAFT')).toBeTruthy())
     expect(submissionPosts()).toHaveLength(1)
     const body = JSON.parse(String(submissionPosts()[0][1]?.body)) as Record<string, unknown>
     expect(body.url).toBe('git@example.test/group/plugin.git')
@@ -202,7 +206,7 @@ describe('T05 / S25 two-step submission', () => {
       .toContain('publish.visibilityOptions.namespaceOnly')
 
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
-    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.RECEIVED')).toBeTruthy())
+    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.DRAFT')).toBeTruthy())
     const body = JSON.parse(String(submissionPosts()[0][1]?.body)) as Record<string, unknown>
     expect(body.visibility).toBe('NAMESPACE_ONLY')
   })
@@ -236,7 +240,7 @@ describe('T05 / S25 two-step submission', () => {
     fireEvent.change(screen.getByLabelText('plugin.submit.source.npm.name'), { target: { value: '@team/demo' } })
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
-    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.RECEIVED')).toBeTruthy())
+    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.DRAFT')).toBeTruthy())
     expect(screen.getByText('4242')).toBeTruthy()
     expect(screen.getByText('2000')).toBeTruthy()
     expect(screen.getByText('plugin.submit.progress.receivedHint')).toBeTruthy()

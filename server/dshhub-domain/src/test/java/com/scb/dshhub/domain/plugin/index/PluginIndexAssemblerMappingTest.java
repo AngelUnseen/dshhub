@@ -8,6 +8,7 @@ import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
@@ -55,8 +56,15 @@ class PluginIndexAssemblerMappingTest {
                 PluginSubmitSource.FOLDER, "author-1");
         entity.setGitUrl("https://git.example.com/team/bar.git");
         entity.setGitCommit(COMMIT);
-        entity.markPublished(publishTimestamp);
+        publish(entity, publishTimestamp);
         return entity;
+    }
+
+    private static void publish(PluginVersion version, long timestamp) {
+        int attempt = version.beginScan();
+        version.attachScanReport(1L, PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
+        version.markPublished(timestamp);
     }
 
     @Test
@@ -176,7 +184,7 @@ class PluginIndexAssemblerMappingTest {
         Plugin plugin = listedPlugin("bar");
         PluginVersion version = new PluginVersion(1L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
-        version.markPublished(1_800_000_000L);
+        publish(version, 1_800_000_000L);
         // 撤版再上架不会清 publishTimestamp，这里直接构造"PUBLISHED 但时间为空"的缺陷行。
         PluginVersion withoutTimestamp = new PluginVersion(1L, "1.0.1", PluginSourceType.GIT,
                 PluginSubmitSource.FOLDER, "author-1");

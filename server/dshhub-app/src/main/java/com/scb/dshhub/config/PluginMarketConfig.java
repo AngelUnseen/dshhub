@@ -291,21 +291,16 @@ public class PluginMarketConfig {
 
     @Bean
     public com.scb.dshhub.service.plugin.PluginPackageMaterializer pluginPackageMaterializer(
-            NpmRegistryHttpAdapter npmRegistryPort,
             ObjectStorageService objectStorage,
             TarGzPackageReader tarGzPackageReader,
             PluginPackageInspector pluginPackageInspector,
             ArchiveLimits pluginArchiveLimits,
-            @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
-            @Value("${dshhub.plugin.staging.work-root:}") String workRoot,
-            com.scb.dshhub.domain.plugin.source.GitSourceResolver gitSourceResolver,
-            com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig) {
+            @Value("${dshhub.plugin.staging.work-root:}") String workRoot) {
         Path root = workRoot == null || workRoot.isBlank()
                 ? Path.of(System.getProperty("java.io.tmpdir"), "dshhub-plugin-staging")
                 : Path.of(workRoot);
-        return new com.scb.dshhub.service.plugin.PluginPackageMaterializer(npmRegistryPort,
-                objectStorage, tarGzPackageReader, pluginPackageInspector, pluginArchiveLimits,
-                registryUrl, root, gitSourceResolver, gitSourceConfig);
+        return new com.scb.dshhub.service.plugin.PluginPackageMaterializer(objectStorage,
+                tarGzPackageReader, pluginPackageInspector, pluginArchiveLimits, root);
     }
 
     /**
@@ -327,7 +322,6 @@ public class PluginMarketConfig {
      */
     @Bean
     public com.scb.dshhub.service.plugin.PluginSubmitService pluginSubmissionService(
-            com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions,
             com.scb.dshhub.domain.plugin.PluginRepository plugins,
             com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
             com.scb.dshhub.domain.namespace.NamespaceRepository namespaces,
@@ -342,35 +336,39 @@ public class PluginMarketConfig {
             ArchiveLimits pluginArchiveLimits,
             com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig,
             com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig,
+            com.scb.dshhub.domain.plugin.source.GitSourceResolver gitSourceResolver,
             java.time.Clock clock) {
-        return new com.scb.dshhub.service.plugin.PluginSubmitService(submissions, plugins,
+        var gitPreflight = new com.scb.dshhub.service.plugin.PluginGitPreflight(
+                gitSourceResolver, pluginArchiveLimits, pluginPackageInspector);
+        var npmPreflight = new com.scb.dshhub.service.plugin.PluginNpmPreflight(
+                npmRegistryPort, new TarGzPackageReader(), pluginPackageInspector, pluginArchiveLimits);
+        return new com.scb.dshhub.service.plugin.PluginSubmitService(plugins,
                 versions, namespaces, namespaceMembers, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
                 pluginPackageInspector, objectStorage, auditLogService, requestIdAccessor,
-                pluginArchiveLimits, pluginSubmitCapabilityConfig, gitSourceConfig, clock);
+                pluginArchiveLimits, pluginSubmitCapabilityConfig, gitSourceConfig,
+                gitPreflight, npmPreflight, clock);
     }
 
     @Bean
-    public com.scb.dshhub.service.plugin.PluginSubmitStateService pluginSubmissionStateService(
-            com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions,
+    public com.scb.dshhub.service.plugin.PluginVersionStateService pluginVersionStateService(
             com.scb.dshhub.domain.plugin.PluginRepository plugins,
             com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
+            com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository publicationTasks,
             PluginScanReportRepository reports,
             PluginScanWaiverRepository waivers,
             PluginIndexStateRepository indexStates,
             com.scb.dshhub.domain.namespace.NamespaceRepository namespaces,
             com.scb.dshhub.domain.namespace.NamespaceMemberRepository namespaceMembers,
             com.scb.dshhub.domain.plugin.index.PluginIconStorePort iconStore,
-            PluginScanDecision pluginScanDecision,
             com.scb.dshhub.domain.audit.AuditLogService auditLogService,
             com.scb.dshhub.observability.RequestIdAccessor requestIdAccessor,
             PluginSubmitRetryPolicy retryPolicy,
-            org.springframework.core.env.Environment environment,
             java.time.Clock clock,
             com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks,
             org.springframework.context.ApplicationEventPublisher events) {
-        return new com.scb.dshhub.service.plugin.PluginSubmitStateService(submissions, plugins,
-                versions, reports, waivers, indexStates, namespaces, namespaceMembers, iconStore,
-                pluginScanDecision, auditLogService, requestIdAccessor, retryPolicy, environment, clock, reviewTasks, events);
+        return new com.scb.dshhub.service.plugin.PluginVersionStateService(plugins,
+                versions, publicationTasks, reports, waivers, indexStates, namespaces, namespaceMembers, iconStore,
+                auditLogService, requestIdAccessor, retryPolicy, clock, reviewTasks, events);
     }
 
     /**
@@ -388,7 +386,7 @@ public class PluginMarketConfig {
     }
 
     /**
-     * 暂存包清单缓存：键 {@code submissionId + tarball sha512}，single-flight（§7.6.2）。
+     * 暂存包清单缓存：键 {@code versionId + tarball sha512}，single-flight（§7.6.2）。
      */
     @Bean
     public PluginStagedFileIndexCache pluginStagedFileIndexCache(
@@ -403,7 +401,6 @@ public class PluginMarketConfig {
      */
     @Bean
     public ReviewPluginDetailAppService reviewPluginDetailAppService(
-            com.scb.dshhub.domain.plugin.PluginSubmitRepository submissions,
             com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
             com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks,
             com.scb.dshhub.domain.plugin.PluginRepository plugins,
@@ -421,7 +418,7 @@ public class PluginMarketConfig {
             RequestIdAccessor requestIdAccessor,
             MeterRegistry meterRegistry,
             Clock clock) {
-        return new ReviewPluginDetailAppService(submissions, versions, reviewTasks,
+        return new ReviewPluginDetailAppService(versions, reviewTasks,
                 plugins, reports, namespaces, reviewPermissions, rbac,
                 objectStorage, pluginArchiveReader, pluginStagedFileIndexCache,
                 pluginStagedFileProperties, pluginArchiveLimits, auditLogService, objectMapper,

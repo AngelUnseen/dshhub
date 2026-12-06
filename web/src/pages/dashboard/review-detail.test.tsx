@@ -272,11 +272,11 @@ describe('ReviewDetailPage', () => {
   it('shows frozen plugin evidence and uses the server decision permission', () => {
     const data = {
       id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
-      version: '1.2.0', status: 'PENDING', canReview: true,
+      version: '1.2.0', subjectVersionId: 42, status: 'PENDING', canReview: true,
       submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
     }
     useReviewPluginDetailMock.mockReturnValue({ data: {
-      submissionId: 42, report: '{"evidence":[]}',
+      versionId: 42, report: '{"evidence":[]}',
       packageName: '@example/demo-plugin', version: '1.2.0', tarballSha512: 'sha512-of-staged-package',
       scanFingerprint: 'scan-fingerprint', scanToolVersion: '1.0.0', scannedAt: '2026-03-19T00:00:01Z',
       verdict: 'clear', capabilities: ['network'], redLines: [],

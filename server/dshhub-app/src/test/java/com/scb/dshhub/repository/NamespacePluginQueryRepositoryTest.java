@@ -126,8 +126,7 @@ class NamespacePluginQueryRepositoryTest {
 
     private static void report(Session session, PluginVersion version, int attempt, PluginScanVerdict verdict,
                                String toolVersion) {
-        var report = new PluginScanReport(version.getId(), attempt, ScanReportStatus.SUCCESS, verdict, toolVersion, 1);
-        report.setPluginVersionId(version.getId());
-        session.persist(report);
+        session.persist(PluginScanReport.forVersion(version.getId(), attempt, ScanReportStatus.SUCCESS,
+                verdict, toolVersion, 1));
     }
 }

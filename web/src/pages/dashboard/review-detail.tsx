@@ -168,7 +168,7 @@ function ReviewDetailScreen({
   const isComparisonUnverified = hasBaseline && (comparisonQuery.isLoading || Boolean(comparisonQuery.error))
   const isApprovalBlocked = isDocumentationUnverified || isComparisonUnverified || isApprovalBlockedByScanning || isApprovalBlockedByAvatar || isAvatarOverrideReasonRequired
     || (isSuiteReview && !reviewSuiteDetail)
-    || (isPluginReview && (isPluginDetailError || pluginDetail?.submissionId == null))
+    || (isPluginReview && (isPluginDetailError || pluginDetail?.versionId == null))
     || (isSkillReview && (isLoadingReviewSkillDetail || !!reviewSkillDetailError || !reviewSkillDetail))
 
   const handleApprove = async () => {
@@ -339,7 +339,7 @@ function ReviewDetailScreen({
             : <Card className="p-4 text-sm text-muted-foreground">{t('review.scanUnavailable')}</Card>}
         </TabsContent>}
         {isPluginReview && <TabsContent value="plugin-files" className="motion-reduce:animate-none">
-          {hasPluginDetail ? <PluginFileBrowser key={pluginDetail.submissionId} submissionId={pluginDetail.submissionId} /> : pluginDetailStatus}
+          {hasPluginDetail ? <PluginFileBrowser key={pluginDetail.versionId} versionId={pluginDetail.versionId} /> : pluginDetailStatus}
         </TabsContent>}
         <TabsContent value="history" className="space-y-4 motion-reduce:animate-none">
           <section className="space-y-3">

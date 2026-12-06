@@ -13,11 +13,11 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityRules;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -253,7 +253,6 @@ class PluginSubmitServiceCapabilityTest {
         ArchiveLimits limits = new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L,
                 512L * 1024L, 10, 8L * 1024L * 1024L);
         return new PluginSubmitService(
-                mock(PluginSubmitRepository.class),
                 mock(PluginRepository.class),
                 mock(PluginVersionRepository.class),
                 namespaces,
@@ -267,6 +266,9 @@ class PluginSubmitServiceCapabilityTest {
                 mock(RequestIdAccessor.class),
                 limits,
                 config,
+                GitSourceConfig.disabled(),
+                mock(PluginGitPreflight.class),
+                mock(PluginNpmPreflight.class),
                 Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC));
     }
 

@@ -22,8 +22,7 @@ import java.time.Instant;
  * </ol>
  *
  * @param reportId 报告 id（治理页深链用）
- * @param submissionId 该次扫描归属的提交 id
- * @param versionId 关联版本 id；红线场景为 {@code null}（不产生版本）
+ * @param versionId 该次扫描归属的版本 id
  * @param attemptNo 第几次尝试（从 1 开始）
  * @param status {@code SUCCESS} / {@code FAILED}；只有 {@code SUCCESS} 才有 {@code verdict}
  * @param verdict 裁决 code；失败尝试为 {@code null}
@@ -41,7 +40,6 @@ import java.time.Instant;
  * @param createdAt 该次尝试的创建时间
  */
 public record PluginScanReportResponse(Long reportId,
-                                       Long submissionId,
                                        Long versionId,
                                        int attemptNo,
                                        String status,

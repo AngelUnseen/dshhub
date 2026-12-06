@@ -6,7 +6,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
@@ -176,7 +175,7 @@ public class PluginLifecycleAppService {
                                                             AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
-        PluginSubmit submission = pluginRereleaseAppService.rerelease(
+        PluginVersion rereleased = pluginRereleaseAppService.rerelease(
                 plugin,
                 pluginVersion,
                 request.targetVersion(),
@@ -184,8 +183,8 @@ public class PluginLifecycleAppService {
                 normalizeRoles(userNamespaceRoles),
                 auditContext
         );
-        return new PluginLifecycleMutationResponse(plugin.getId(), null, "RERELEASE_VERSION",
-                submission.getStatus().name());
+        return new PluginLifecycleMutationResponse(plugin.getId(), rereleased.getId(), "RERELEASE_VERSION",
+                rereleased.getStatus().name());
     }
 
     @Transactional

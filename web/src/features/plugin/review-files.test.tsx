@@ -18,10 +18,10 @@ const listing = {
   ],
 }
 
-function setup(submissionId: number | null = 42) {
+function setup(versionId: number | null = 42) {
   const client = new QueryClient()
   return render(<QueryClientProvider client={client}>
-    <PluginFileBrowser submissionId={submissionId} />
+    <PluginFileBrowser versionId={versionId} />
   </QueryClientProvider>)
 }
 
@@ -41,6 +41,7 @@ describe('PluginFileBrowser', () => {
 
     const folder = await screen.findByRole('button', { name: /docs/ })
     expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0]?.[0]).toContain('/api/web/plugins/versions/42/files')
     expect(within(folder).getByText('plugin.review.files.folderSummary')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /sample.html/ })).toBeNull()
     fireEvent.click(folder)
@@ -56,7 +57,7 @@ describe('PluginFileBrowser', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 
-  it('leaves the file browser visible without fetching when the submission is missing', () => {
+  it('leaves the file browser visible without fetching when the version is missing', () => {
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
     setup(null)

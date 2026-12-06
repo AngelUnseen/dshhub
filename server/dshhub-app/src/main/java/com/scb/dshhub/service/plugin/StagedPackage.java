@@ -14,7 +14,7 @@ import java.util.Map;
  * 的物理保证：两处拿到的是同一个文件，不是两次下载。Git 来源额外携带版本指纹，
  * 供落版本行与 {@code git+{url}#{commit}} 扫描 spec 使用。
  */
-public record StagedPackage(Long submissionId,
+public record StagedPackage(Long versionId,
                             String packageName,
                             String version,
                             PluginSourceType sourceType,
@@ -43,12 +43,12 @@ public record StagedPackage(Long submissionId,
     }
 
     /** 兼容既有 npm / zip / folder 调用方（无 Git 指纹）。 */
-    public StagedPackage(Long submissionId, String packageName, String version,
+    public StagedPackage(Long versionId, String packageName, String version,
                          PluginSourceType sourceType, PluginSubmitSource submissionSource,
                          Path tarballPath, String stagedTarballKey, long sizeBytes, String sha512,
                          String enginesDsh, String readmeSnapshot, Map<String, Object> metadataSnapshot,
                          byte[] iconBytes, String iconExtension, String iconContentType) {
-        this(submissionId, packageName, version, sourceType, submissionSource, tarballPath,
+        this(versionId, packageName, version, sourceType, submissionSource, tarballPath,
                 stagedTarballKey, sizeBytes, sha512, enginesDsh, readmeSnapshot, metadataSnapshot,
                 iconBytes, iconExtension, iconContentType, null, null, null, null);
     }

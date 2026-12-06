@@ -18,6 +18,7 @@ import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
@@ -167,8 +168,16 @@ class S17InstallPromptUniquenessTest {
         PluginVersion row = new PluginVersion(10L, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
-        row.markPublished(publishTimestamp);
+        promoteToPublished(row, id, publishTimestamp);
         return row;
+    }
+
+    /** A listed row must walk the real lifecycle: a PUBLISHED version always carries a verdict. */
+    private static void promoteToPublished(PluginVersion version, Long reportId, long publishTimestamp) {
+        int attempt = version.beginScan();
+        version.attachScanReport(reportId + 100_000L, PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
+        version.markPublished(publishTimestamp);
     }
 
     private static String lastPathSegment(String url) {

@@ -47,9 +47,9 @@ describe('T01 shared contract: object keys', () => {
     expect(() => buildIconObjectKey('ABCDEF0123456789', 'png')).toThrow(TypeError)
   })
 
-  it('freezes the staging key shape plugin/staging/{submissionId}/package.tgz', () => {
+  it('uses the version id for plugin/staging/{versionId}/package.tgz', () => {
     expect(PLUGIN_STAGING_KEY_PREFIX).toBe('plugin/staging/')
-    expect(buildStagingObjectKey('sub-123')).toBe('plugin/staging/sub-123/package.tgz')
+    expect(buildStagingObjectKey(123)).toBe('plugin/staging/123/package.tgz')
     expect(() => buildStagingObjectKey('../escape')).toThrow(TypeError)
   })
 })

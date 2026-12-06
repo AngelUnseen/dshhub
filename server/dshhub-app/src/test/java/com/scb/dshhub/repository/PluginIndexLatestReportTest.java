@@ -49,7 +49,8 @@ class PluginIndexLatestReportTest {
     }
     @Test void latestRedCannotFallBackToHistoricallyClearVersion() {
         var red = report(2L, PluginScanVerdict.RED, "new");
-        when(reports.findLatestSucceededByVersionIdIn(anyList())).thenReturn(List.of(red, report(3L, PluginScanVerdict.CLEAR, null)));
+        var oldClear = report(3L, PluginScanVerdict.CLEAR, null);
+        when(reports.findLatestSucceededByVersionIdIn(anyList())).thenReturn(List.of(red, oldClear));
         waivers(List.of());
         assertThat(query.loadIndexablePlugins(20).entries()).isEmpty();
         verify(reports).findLatestSucceededByVersionIdIn(List.of(2L,3L));
@@ -67,9 +68,9 @@ class PluginIndexLatestReportTest {
     @Test void redWaiverMustMatchPackageVersionAndFingerprint() {
         var red = report(2L, PluginScanVerdict.RED, "new");
         when(reports.findLatestSucceededByVersionIdIn(anyList())).thenReturn(List.of(red));
-        PluginScanWaiver wrong = new PluginScanWaiver("pkg", "2.0.0", "old", 1L, "admin", "reason");
+        PluginScanWaiver wrong = new PluginScanWaiver("pkg", "2.0.0", "old", "admin", "reason");
         waivers(List.of(wrong)); assertThat(query.loadIndexablePlugins(20).entries()).isEmpty();
-        PluginScanWaiver matching = new PluginScanWaiver("pkg", "2.0.0", "new", 1L, "admin", "reason");
+        PluginScanWaiver matching = new PluginScanWaiver("pkg", "2.0.0", "new", "admin", "reason");
         waivers(List.of(matching)); assertThat(query.loadIndexablePlugins(20).entries()).hasSize(1);
     }
     @Test void noReportsFailsClosed() {

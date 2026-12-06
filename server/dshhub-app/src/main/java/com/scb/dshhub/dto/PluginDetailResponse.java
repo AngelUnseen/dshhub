@@ -87,7 +87,7 @@ public record PluginDetailResponse(String namespace,
      * （与「我的插件」同一组字段、同一口径），前端按码取文案，<b>不</b>解析文本。
      *
      * @param version 版本号
-     * @param status 版本状态（{@code SCAN_PASSED} / {@code PENDING_REVIEW} / {@code APPROVED} /
+     * @param status 版本状态（{@code UPLOADED} / {@code PENDING_REVIEW} / {@code PUBLISHING} /
      *               {@code PUBLISHING} / {@code REJECTED}）
      * @param sourceType 来源（{@code npm} / {@code git} / {@code zip} / {@code folder}）
      * @param publishAttempt 已失败的发布次数

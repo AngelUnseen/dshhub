@@ -24,8 +24,6 @@ import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -51,20 +49,22 @@ class PluginReviewDecisionServiceTest {
     private static final long PLUGIN_ID = 21L;
     private static final long VERSION_ID = 31L;
     private static final long REPORT_ID = 41L;
-    private static final long SUBMISSION_ID = 51L;
     private static final long TASK_ID = 91L;
 
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
     private final PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
-    private final PluginSubmitRepository submissions = mock(PluginSubmitRepository.class);
+    private final com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository publicationTasks =
+            mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class);
     private final PluginIndexService index = mock(PluginIndexService.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final PluginReviewDecisionService service =
-            new PluginReviewDecisionService(plugins, versions, reports, submissions, index, audit, requestIds, mapper,
+            new PluginReviewDecisionService(plugins, versions, reports,
+                    publicationTasks,
+                    index, audit, requestIds, mapper,
                     namespaces, new ReviewPermissionChecker(), mock(PluginVisibilityAppService.class));
 
     @BeforeEach
@@ -86,7 +86,7 @@ class PluginReviewDecisionServiceTest {
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_AUTH_NO_PERMISSION");
         assertThat(failure.i18nKey()).isEqualTo("plugin.error.noPermission");
         assertThat(task.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
-        verifyNoInteractions(plugins, versions, reports, submissions, audit, index);
+        verifyNoInteractions(plugins, versions, reports, audit, index);
     }
 
     @ParameterizedTest
@@ -98,7 +98,6 @@ class PluginReviewDecisionServiceTest {
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
-        PluginSubmit submission = mock(PluginSubmit.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -107,10 +106,8 @@ class PluginReviewDecisionServiceTest {
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
         when(version.getScanReportId()).thenReturn(REPORT_ID);
         when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginSubmissionId()).thenReturn(SUBMISSION_ID);
-        when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
-        when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(submission.getSource()).thenReturn(PluginSubmitSource.ZIP);
+        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
+        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
         boolean platformAdmin = reviewer.equals("platform-admin");
@@ -126,7 +123,7 @@ class PluginReviewDecisionServiceTest {
 
         var detail = ArgumentCaptor.forClass(String.class);
         verify(audit).record(eq(reviewer), eq(approve ? "PLUGIN_REVIEW_APPROVED" : "PLUGIN_VERSION_REJECTED"),
-                eq("REVIEW_TASK"), eq(TASK_ID), eq("request-test"), isNull(), isNull(), detail.capture());
+                eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), detail.capture());
         var json = mapper.readTree(detail.getValue());
         assertThat(json.path("selfReview").isBoolean()).isTrue();
         assertThat(json.path("selfReview").booleanValue()).isEqualTo(selfReview);
@@ -141,7 +138,6 @@ class PluginReviewDecisionServiceTest {
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
-        PluginSubmit submission = mock(PluginSubmit.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -151,10 +147,8 @@ class PluginReviewDecisionServiceTest {
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
         when(version.getScanReportId()).thenReturn(REPORT_ID);
         when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginSubmissionId()).thenReturn(SUBMISSION_ID);
-        when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
-        when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(submission.getSource()).thenReturn(PluginSubmitSource.valueOf(source));
+        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
+        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.valueOf(source));
         when(requestIds.current()).thenReturn("request-test");
 
         ReviewTask result = service.decide(task, true, null, "admin",
@@ -162,12 +156,12 @@ class PluginReviewDecisionServiceTest {
 
         assertThat(result.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
         // APPROVED 不落库：版本只走 markPublished 这一条迁移，容器状态不再因审核通过而变。
-        verify(version, never()).markApproved(anyString());
+        verify(version, never()).queueInternalPublication();
         verify(version).markPublished(anyLong());
         verify(index).rebuild();
         var actions = ArgumentCaptor.forClass(String.class);
         verify(audit, Mockito.times(2)).record(eq("admin"), actions.capture(),
-                eq("REVIEW_TASK"), eq(TASK_ID), eq("request-test"), isNull(), isNull(), anyString());
+                eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), anyString());
         assertThat(actions.getAllValues()).containsExactly(
                 "PLUGIN_REVIEW_APPROVED", "PLUGIN_VERSION_LISTED");
     }
@@ -179,7 +173,6 @@ class PluginReviewDecisionServiceTest {
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
-        PluginSubmit submission = mock(PluginSubmit.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -188,17 +181,19 @@ class PluginReviewDecisionServiceTest {
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
         when(version.getScanReportId()).thenReturn(REPORT_ID);
         when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginSubmissionId()).thenReturn(SUBMISSION_ID);
-        when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
-        when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(submission.getSource()).thenReturn(PluginSubmitSource.ZIP);
+        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
+        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
         ReviewTask result = service.decide(task, true, null, "author",
                 Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);
 
         assertThat(result.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
-        verify(version).markApproved("author");
+        verify(version).queueInternalPublication();
+        var publicationTask = org.mockito.ArgumentCaptor.forClass(
+                com.scb.dshhub.domain.plugin.PluginPublicationTask.class);
+        verify(publicationTasks).save(publicationTask.capture());
+        assertThat(publicationTask.getValue().getPluginVersionId()).isEqualTo(VERSION_ID);
         verify(index, never()).rebuild();
         verify(versions).save(version);
         // 审核结论落库即生效：worker 停机（markPublishStopped）只会保留 APPROVED，不回滚。
@@ -212,7 +207,6 @@ class PluginReviewDecisionServiceTest {
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
         PluginScanReport report = mock(PluginScanReport.class);
-        PluginSubmit submission = mock(PluginSubmit.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -221,10 +215,8 @@ class PluginReviewDecisionServiceTest {
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
         when(version.getScanReportId()).thenReturn(REPORT_ID);
         when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginSubmissionId()).thenReturn(SUBMISSION_ID);
-        when(submissions.findById(SUBMISSION_ID)).thenReturn(Optional.of(submission));
-        when(submission.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(submission.getSource()).thenReturn(PluginSubmitSource.ZIP);
+        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
+        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
         service.decide(task, false, "bad bundle", "admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);

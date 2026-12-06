@@ -14,7 +14,7 @@ public interface PluginScanReportRepository {
 
     Optional<PluginScanReport> findById(Long id);
 
-    Optional<PluginScanReport> findBySubmissionIdAndAttempt(Long submissionId, int attemptNo);
+    Optional<PluginScanReport> findByVersionIdAndAttempt(Long versionId, int attemptNo);
 
     /**
      * 该版本最近一次 {@code status=SUCCESS} 的报告。
@@ -29,6 +29,6 @@ public interface PluginScanReportRepository {
 
     PluginScanReport save(PluginScanReport report);
 
-    /** 删除版本行前解除报告对它的引用；报告本身保留（归属仍以提交为准）。 */
+    /** Delete every scan report owned by the version before the version row is removed. */
     void detachVersion(Long pluginVersionId);
 }

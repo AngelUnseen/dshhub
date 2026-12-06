@@ -5733,38 +5733,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/{namespace}/{slug}/governance/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["versions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/{namespace}/{slug}/governance/versions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["versions_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/plugins/{namespace}/{slug}": {
         parameters: {
             query?: never;
@@ -5797,6 +5765,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/versions/{versionId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["progress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/versions/{versionId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["progress_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/versions/{versionId}/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/versions/{versionId}/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/versions/{versionId}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/versions/{versionId}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["content_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/versions/{versionId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/versions/{versionId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listing_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/plugins/submit-capabilities": {
         parameters: {
             query?: never;
@@ -5821,102 +5917,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["submitCapabilities_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/submissions/{submissionId}/files/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["download"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/submissions/{submissionId}/files/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["download_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/submissions/{submissionId}/files/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["content"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/submissions/{submissionId}/files/content": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["content_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/submissions/{submissionId}/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listing"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/submissions/{submissionId}/files": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listing_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8953,6 +8953,9 @@ export interface components {
             /** Format: int64 */
             reviewTaskId?: number;
         };
+        AdminPluginActionRequest: {
+            reason?: string;
+        };
         ApiResponsePluginLifecycleMutationResponse: {
             /** Format: int32 */
             code?: number;
@@ -8979,9 +8982,6 @@ export interface components {
         PluginPublishRetryRequest: {
             action?: string;
         };
-        AdminPluginActionRequest: {
-            reason?: string;
-        };
         PluginSubmitReviewRequest: {
             version: string;
         };
@@ -9001,7 +9001,7 @@ export interface components {
         };
         PluginSubmissionAcceptedResponse: {
             /** Format: int64 */
-            submissionId?: number;
+            versionId?: number;
             status?: string;
             /** Format: int64 */
             pollAfterMs?: number;
@@ -10266,7 +10266,7 @@ export interface components {
             capabilities?: string[];
             redLines?: string[];
             /** Format: int64 */
-            submissionId?: number;
+            versionId?: number;
             report?: string;
             reportTruncated?: boolean;
             previousVisibility?: string;
@@ -10496,8 +10496,6 @@ export interface components {
             /** Format: int64 */
             reportId?: number;
             /** Format: int64 */
-            submissionId?: number;
-            /** Format: int64 */
             versionId?: number;
             /** Format: int32 */
             attemptNo?: number;
@@ -10552,22 +10550,6 @@ export interface components {
             sourceType?: string;
             yanked?: boolean;
             latest?: boolean;
-        };
-        ApiResponseListPluginGovernableVersion: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PluginGovernableVersion"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PluginGovernableVersion: {
-            version?: string;
-            /** @enum {string} */
-            status?: "SCAN_PASSED" | "PENDING_REVIEW" | "APPROVED" | "PUBLISHING" | "PUBLISHED" | "REJECTED" | "YANKED";
         };
         ApiResponsePluginDetailResponse: {
             /** Format: int32 */
@@ -10628,31 +10610,32 @@ export interface components {
             id?: number;
             version?: string;
             /** @enum {string} */
-            status?: "SCAN_PASSED" | "PENDING_REVIEW" | "APPROVED" | "PUBLISHING" | "PUBLISHED" | "REJECTED" | "YANKED";
+            status?: "DRAFT" | "SCANNING" | "SCAN_FAILED" | "UPLOADED" | "PENDING_REVIEW" | "PUBLISHING" | "PUBLISH_FAILED" | "PUBLISHED" | "REJECTED" | "YANKED";
             /** Format: int64 */
             publishTimestamp?: number;
         };
-        ApiResponsePluginSubmitCapabilitiesResponse: {
+        ApiResponsePluginVersionProgressResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["PluginSubmitCapabilitiesResponse"];
+            data?: components["schemas"]["PluginVersionProgressResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
         };
-        NamespaceCapability: {
-            namespace?: string;
-            kind?: string;
-            available?: boolean;
-            reasonCode?: string;
-        };
-        PluginSubmitCapabilitiesResponse: {
-            available?: boolean;
-            reasonCode?: string;
-            namespaces?: components["schemas"]["NamespaceCapability"][];
+        PluginVersionProgressResponse: {
+            /** Format: int64 */
+            versionId?: number;
+            status?: string;
+            /** Format: int32 */
+            scanAttempt?: number;
+            scanVerdict?: string;
+            scanWaived?: boolean;
+            /** Format: int32 */
+            publishAttempt?: number;
+            publishError?: string;
         };
         Entry: {
             path?: string;
@@ -10683,6 +10666,28 @@ export interface components {
             totalBytes?: number;
             limits?: components["schemas"]["Limits"];
             entries?: components["schemas"]["Entry"][];
+        };
+        ApiResponsePluginSubmitCapabilitiesResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginSubmitCapabilitiesResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceCapability: {
+            namespace?: string;
+            kind?: string;
+            available?: boolean;
+            reasonCode?: string;
+        };
+        PluginSubmitCapabilitiesResponse: {
+            available?: boolean;
+            reasonCode?: string;
+            namespaces?: components["schemas"]["NamespaceCapability"][];
         };
         ApiResponsePluginMarketInfoResponse: {
             /** Format: int32 */
@@ -22631,52 +22636,6 @@ export interface operations {
             };
         };
     };
-    versions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListPluginGovernableVersion"];
-                };
-            };
-        };
-    };
-    versions_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListPluginGovernableVersion"];
-                };
-            };
-        };
-    };
     detail: {
         parameters: {
             query?: never;
@@ -22769,6 +22728,190 @@ export interface operations {
             };
         };
     };
+    progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginVersionProgressResponse"];
+                };
+            };
+        };
+    };
+    progress_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginVersionProgressResponse"];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    download_1: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    content: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    content_1: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    listing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
+                };
+            };
+        };
+    };
+    listing_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
+                };
+            };
+        };
+    };
     submitCapabilities: {
         parameters: {
             query?: never;
@@ -22805,146 +22948,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
-                };
-            };
-        };
-    };
-    download: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                submissionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    download_1: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                submissionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    content: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                submissionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": Record<string, never>;
-                };
-            };
-        };
-    };
-    content_1: {
-        parameters: {
-            query: {
-                path: string;
-            };
-            header?: never;
-            path: {
-                submissionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": Record<string, never>;
-                };
-            };
-        };
-    };
-    listing: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                submissionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
-                };
-            };
-        };
-    };
-    listing_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                submissionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
                 };
             };
         };

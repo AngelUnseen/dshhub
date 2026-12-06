@@ -4242,12 +4242,21 @@
       "progress": {
         "title": "提交已受理",
         "stage": {
-          "RECEIVED": "已受理"
+          "DRAFT": "已受理",
+          "SCANNING": "扫描中",
+          "SCAN_FAILED": "扫描失败",
+          "UPLOADED": "已暂存",
+          "PENDING_REVIEW": "待审核",
+          "PUBLISHING": "发布中",
+          "PUBLISH_FAILED": "发布失败",
+          "PUBLISHED": "已发布",
+          "REJECTED": "已拒绝",
+          "YANKED": "已撤下"
         },
-        "submissionId": "提交编号",
+        "versionId": "版本编号",
         "status": "状态",
         "pollAfter": "建议轮询间隔（毫秒）",
-        "receivedHint": "已收到提交回执；这里只展示本次回执，不展示推测的进度。"
+        "receivedHint": "状态由服务器按版本编号更新。"
       }
     },
     "error": {

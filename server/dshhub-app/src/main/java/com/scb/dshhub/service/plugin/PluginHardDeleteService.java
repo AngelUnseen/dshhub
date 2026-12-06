@@ -2,14 +2,17 @@ package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
-import com.scb.dshhub.domain.plugin.*;
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.util.ArrayList;
 import java.util.List;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -24,19 +27,20 @@ public class PluginHardDeleteService {
 
     private final PluginRepository pluginRepository;
     private final PluginVersionRepository pluginVersionRepository;
-    private final PluginSubmitRepository pluginSubmitRepository;
+    private final PluginScanReportRepository scanReportRepository;
     private final ReviewTaskRepository reviewTaskRepository;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final ObjectStorageService objectStorageService;
 
     public PluginHardDeleteService(PluginRepository pluginRepository, PluginVersionRepository pluginVersionRepository,
-                                   PluginSubmitRepository pluginSubmitRepository, ReviewTaskRepository reviewTaskRepository,
+                                   PluginScanReportRepository scanReportRepository,
+                                   ReviewTaskRepository reviewTaskRepository,
                                    AuditLogService auditLogService, RequestIdAccessor requestIdAccessor,
                                    ObjectStorageService objectStorageService) {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
-        this.pluginSubmitRepository = pluginSubmitRepository;
+        this.scanReportRepository = scanReportRepository;
         this.reviewTaskRepository = reviewTaskRepository;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
@@ -48,14 +52,19 @@ public class PluginHardDeleteService {
                                  String clientIp, String userAgent) {
         List<String> storageKeys = new ArrayList<>();
         List<PluginVersion> versions = pluginVersionRepository.findByPluginId(plugin.getId());
-        versions.forEach(version -> {
+        for (PluginVersion version : versions) {
+            // 暂存键与分发键可能不是同一个对象：两个都要在提交后清理。
+            storageKeys.add(version.getStagedTarballKey());
             storageKeys.add(version.getTarballKey());
             reviewTaskRepository.deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, version.getId());
+            // fk_plugin_version_scan_report 阻止先删报告：先断开版本的报告指针再删报告行。
             version.detachScanReport();
             pluginVersionRepository.save(version);
-        });
-        pluginSubmitRepository.findByPluginId(plugin.getId())
-                .forEach(submission -> storageKeys.add(submission.getStagedTarballKey()));
+        }
+        pluginVersionRepository.flush();
+        for (PluginVersion version : versions) {
+            scanReportRepository.detachVersion(version.getId());
+        }
         storageKeys.add(plugin.getIconKey());
 
         plugin.clearLatestVersion();
@@ -63,7 +72,6 @@ public class PluginHardDeleteService {
         pluginVersionRepository.flush();
         pluginRepository.flush();
         reviewTaskRepository.deleteBySubjectTypeAndSubjectId(ReviewSubjectType.PLUGIN_VERSION, plugin.getId());
-        pluginSubmitRepository.deleteByPluginId(plugin.getId());
         pluginRepository.delete(plugin);
         pluginRepository.flush();
         deleteStorageAfterCommit(storageKeys);

@@ -90,7 +90,7 @@ class NativePluginFilterPostgresTest {
 
         // APPROVED + zip 来源的等待发布版本 -> PENDING（awaiting 分支，无 preview）
         long awaiting = plugin("awaiting", "owner", team.getId(), PluginStatus.ACTIVE, false, base.plusSeconds(20));
-        version(awaiting, "2.0.0", PluginVersionStatus.APPROVED, PluginSubmitSource.ZIP, base.plusSeconds(20), null);
+        version(awaiting, "2.0.0", PluginVersionStatus.PUBLISH_FAILED, PluginSubmitSource.ZIP, base.plusSeconds(20), null);
 
         // PUBLISHING 工作版本 -> PENDING（preview 分支）
         long publishing = plugin("publishing", "owner", other.getId(), PluginStatus.ACTIVE, false,

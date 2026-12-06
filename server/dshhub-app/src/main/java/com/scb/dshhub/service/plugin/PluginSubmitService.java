@@ -20,14 +20,14 @@ import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginSubmit;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitFieldContract;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityRules;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
@@ -42,8 +42,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -56,11 +54,12 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 提交受理的同步校验路径（design §4.1）。
+ * 提交受理的同步校验路径；Git / npm / 上传包的预检先于受理事务运行。
  *
- * <p>这里只做毫秒级的事：身份/角色、提交能力开关、可见范围必填、字段夹带、一次
- * {@code resolveLatest} 并冻结版本、包名与 {@code name@version} 占用、压缩包安全、唯一索引兜底、
- * 写审计、返回 202。<b>不下载 tarball、不调用 scanner、不推送制品、不写索引</b>——那些全在 worker 里。
+ * <p>一次受理只做这些事：身份/角色、提交能力开关、可见范围、字段夹带、四来源在请求内
+ * 解析包坐标并冻结制品字节、包名与 {@code name@version} 占用、压缩包安全、唯一索引兜底、
+ * 写审计，然后创建 {@code Plugin} 与 {@code DRAFT} {@code PluginVersion} 并返回版本 ID。
+ * 扫描、审核与代发全部由版本状态机承接，受理路径不再写第二条状态记录。
  *
  * <p>四条不得违反的口径：
  * <ol>
@@ -76,12 +75,11 @@ public class PluginSubmitService {
 
     private static final Logger log = LoggerFactory.getLogger(PluginSubmitService.class);
 
-    public static final String AUDIT_ACTION_CREATED = "PLUGIN_SUBMISSION_CREATED";
+    public static final String AUDIT_ACTION_CREATED = "PLUGIN_VERSION_ACCEPTED";
 
     /** 上传包上限 50 MiB（design §14 / PRD §6.2）。 */
     public static final long MAX_UPLOAD_BYTES = 50L * 1024L * 1024L;
 
-    private final PluginSubmitRepository submissions;
     private final PluginRepository plugins;
     private final PluginVersionRepository versions;
     private final NamespaceRepository namespaces;
@@ -96,47 +94,28 @@ public class PluginSubmitService {
     private final ArchiveLimits archiveLimits;
     private final PluginSubmitCapabilityConfig capabilityConfig;
     private final GitSourceConfig gitConfig;
+    private final PluginGitPreflight gitPreflight;
+    private final PluginNpmPreflight npmPreflight;
     private final Clock clock;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    /** 既有调用方（未装配 Git）保持原构造器形状。 */
-    public PluginSubmitService(PluginSubmitRepository submissions,
-                                   PluginRepository plugins,
-                                   PluginVersionRepository versions,
-                                   NamespaceRepository namespaces,
-                                   com.scb.dshhub.domain.namespace.NamespaceMemberService namespaceMembers,
-                                   NpmRegistryPort npmRegistry,
-                                   SafeZipExtractor zipExtractor,
-                                   NpmTarballNormalizer tarballNormalizer,
-                                   PluginPackageInspector inspector,
-                                   ObjectStorageService objectStorage,
-                                   AuditLogService auditLogService,
-                                   RequestIdAccessor requestIdAccessor,
-                                   ArchiveLimits archiveLimits,
-                                   PluginSubmitCapabilityConfig capabilityConfig,
-                                   Clock clock) {
-        this(submissions, plugins, versions, namespaces, namespaceMembers, npmRegistry, zipExtractor, tarballNormalizer,
-                inspector, objectStorage, auditLogService, requestIdAccessor, archiveLimits,
-                capabilityConfig, GitSourceConfig.disabled(), clock);
-    }
-
-    public PluginSubmitService(PluginSubmitRepository submissions,
-                                   PluginRepository plugins,
-                                   PluginVersionRepository versions,
-                                   NamespaceRepository namespaces,
-                                   com.scb.dshhub.domain.namespace.NamespaceMemberService namespaceMembers,
-                                   NpmRegistryPort npmRegistry,
-                                   SafeZipExtractor zipExtractor,
-                                   NpmTarballNormalizer tarballNormalizer,
-                                   PluginPackageInspector inspector,
-                                   ObjectStorageService objectStorage,
-                                   AuditLogService auditLogService,
-                                   RequestIdAccessor requestIdAccessor,
-                                   ArchiveLimits archiveLimits,
-                                   PluginSubmitCapabilityConfig capabilityConfig,
-                                   GitSourceConfig gitConfig,
-                                   Clock clock) {
-        this.submissions = submissions;
+    public PluginSubmitService(PluginRepository plugins,
+                               PluginVersionRepository versions,
+                               NamespaceRepository namespaces,
+                               com.scb.dshhub.domain.namespace.NamespaceMemberService namespaceMembers,
+                               NpmRegistryPort npmRegistry,
+                               SafeZipExtractor zipExtractor,
+                               NpmTarballNormalizer tarballNormalizer,
+                               PluginPackageInspector inspector,
+                               ObjectStorageService objectStorage,
+                               AuditLogService auditLogService,
+                               RequestIdAccessor requestIdAccessor,
+                               ArchiveLimits archiveLimits,
+                               PluginSubmitCapabilityConfig capabilityConfig,
+                               GitSourceConfig gitConfig,
+                               PluginGitPreflight gitPreflight,
+                               PluginNpmPreflight npmPreflight,
+                               Clock clock) {
         this.plugins = plugins;
         this.versions = versions;
         this.namespaces = namespaces;
@@ -151,6 +130,8 @@ public class PluginSubmitService {
         this.archiveLimits = archiveLimits;
         this.capabilityConfig = capabilityConfig;
         this.gitConfig = gitConfig == null ? GitSourceConfig.disabled() : gitConfig;
+        this.gitPreflight = gitPreflight;
+        this.npmPreflight = npmPreflight;
         this.clock = clock;
     }
 
@@ -171,6 +152,36 @@ public class PluginSubmitService {
             case ZIP, FOLDER -> acceptUpload(command, namespace, visibility, source, actorId, auditContext);
             case GIT -> acceptGit(command, namespace, visibility, actorId, auditContext);
         };
+    }
+
+    /** Runs Git network and archive inspection before opening the acceptance transaction. */
+    public PluginSubmitCommand prepare(PluginSubmitCommand command, String actorId,
+                                       Map<Long, NamespaceRole> namespaceRoles) {
+        PluginSubmitSource source = requireSource(command.sourceType());
+        if (actorId == null || actorId.isBlank()) {
+            throw new DomainForbiddenException("plugin.error.noPermission");
+        }
+        Namespace namespace = requireNamespace(command.namespaceSlug());
+        requireMembership(namespace.getId(), namespaceRoles);
+        requireSubmitCapability(namespace);
+        requireVisibility(command.visibility());
+        if (source == PluginSubmitSource.ZIP || source == PluginSubmitSource.FOLDER) {
+            return command.withPreparedUpload(prepareUpload(command, source));
+        }
+        if (source == PluginSubmitSource.NPM) {
+            rejectUnsupportedFields("npm", command.rawPayload());
+            if (npmPreflight == null) {
+                throw new IllegalStateException("npm preflight is not configured");
+            }
+            return command.withPreparedNpm(npmPreflight.inspect(
+                    requirePackageName(command.packageName()), Instant.now(clock)));
+        }
+        rejectUnsupportedFields("git", command.rawPayload());
+        GitCloneUrl url = GitCloneUrl.parse(command.repositoryUrl(), gitConfig);
+        if (gitPreflight == null) {
+            throw new IllegalStateException("git preflight is not configured");
+        }
+        return command.withPreparedGit(gitPreflight.inspect(url));
     }
 
     /**
@@ -297,26 +308,59 @@ public class PluginSubmitService {
                                                AuditRequestContext auditContext) {
         rejectUnsupportedFields("npm", command.rawPayload());
         String packageName = requirePackageName(command.packageName());
-        Instant frozenAt = Instant.now(clock);
         // 提交时刻唯一一次 resolveLatest：结果立刻冻结进快照，后续链路只认这个值。
-        NpmPackageMetadata metadata = npmRegistry.resolveLatest(packageName);
-        String resolvedVersion = metadata.version();
+        PluginNpmPreflight.Result prepared = command.preparedNpm();
+        Instant frozenAt = prepared == null ? Instant.now(clock) : prepared.resolvedAt();
+        NpmPackageMetadata metadata = prepared == null ? npmRegistry.resolveLatest(packageName) : null;
+        String resolvedVersion = prepared == null ? metadata.version() : prepared.version();
         if (resolvedVersion == null || resolvedVersion.isBlank()) {
             throw new PluginApiException("PLUGIN_NPM_PRERELEASE_ONLY", "plugin.error.npmPrereleaseOnly",
                     details(PluginErrorGuidance.NONE, "packageName", packageName, "latestPrerelease", ""));
         }
         Map<String, Object> payload = PluginSubmitPayload.npm(
                 packageName, resolvedVersion, frozenAt, visibility);
-        PluginSubmit submission = new PluginSubmit(namespace.getId(), actorId,
-                PluginSubmitSource.NPM, packageName, resolvedVersion);
-        submission.setSourcePayload(payload);
-        return persistAccepted(submission, namespace, PluginSubmitSource.NPM, auditContext);
+        return acceptVersion(namespace, PluginSubmitSource.NPM, visibility, actorId, packageName,
+                resolvedVersion, payload, null,
+                prepared == null ? null : prepared.tarball(),
+                prepared == null ? null : prepared.sha512(), auditContext);
+    }
+
+    private void stagePreparedBytes(String key, byte[] bytes) {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            if (status != STATUS_COMMITTED) {
+                                try { objectStorage.deleteObject(key); }
+                                catch (RuntimeException e) { log.warn("Failed to clean rolled-back plugin staging object"); }
+                            }
+                        }
+                    });
+        }
+        objectStorage.putObject(key, new ByteArrayInputStream(bytes), bytes.length, "application/gzip");
     }
 
     private PluginSubmitAccepted acceptUpload(PluginSubmitCommand command, Namespace namespace,
                                                   PluginVisibility visibility,
                                                   PluginSubmitSource source, String actorId,
                                                   AuditRequestContext auditContext) {
+        PluginSubmitCommand.PreparedUpload prepared = command.preparedUpload() == null
+                ? prepareUpload(command, source) : command.preparedUpload();
+        PluginPackageInspection inspection = prepared.inspection();
+        NpmTarballNormalizer.NormalizedTarball normalized = prepared.tarball();
+        Map<String, Object> payload = PluginSubmitPayload.archive(
+                safeFileName(command.uploadedFileName()), visibility);
+        PluginSubmitAccepted accepted = acceptVersion(namespace, source, visibility, actorId,
+                inspection.packageName(), inspection.version(), payload, null,
+                normalized.bytes(), normalized.sha512(), auditContext);
+        log.info("Staged upload accepted: versionId={}, entries={}, bytes={}",
+                accepted.versionId(), normalized.entryCount(), normalized.uncompressedBytes());
+        return accepted;
+    }
+
+    private PluginSubmitCommand.PreparedUpload prepareUpload(PluginSubmitCommand command,
+                                                              PluginSubmitSource source) {
         if (!npmRegistry.supportsPublication()) {
             throw new PluginApiException("PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED", "plugin.error.uploadSourceDisabled");
         }
@@ -334,59 +378,89 @@ public class PluginSubmitService {
                         "plugin.error.invalidPackage",
                         details(PluginErrorGuidance.FIX_PACKAGE_JSON, "sourceType", source.dbValue())));
         PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
-        NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer.normalize(archive);
-
-        PluginSubmit submission = new PluginSubmit(namespace.getId(), actorId, source,
-                inspection.packageName(), inspection.version());
-        submission.setSourcePayload(PluginSubmitPayload.archive(
-                safeFileName(command.uploadedFileName()), visibility));
-        submission.setTarballSha512(normalized.sha512());
-        PluginSubmitAccepted accepted = persistAccepted(submission, namespace, source, auditContext);
-
-        String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(accepted.submissionId()));
-        storeStagedPackage(stagedKey, normalized);
-        PluginSubmit persisted = submissions.findById(accepted.submissionId())
-                .orElseThrow(() -> new IllegalStateException("submission disappeared after insert"));
-        persisted.setStagedTarballKey(stagedKey);
-        submissions.save(persisted);
-        log.info("Staged upload accepted: submissionId={}, entries={}, bytes={}",
-                accepted.submissionId(), normalized.entryCount(), normalized.uncompressedBytes());
-        return accepted;
+        return new PluginSubmitCommand.PreparedUpload(inspection, tarballNormalizer.normalize(archive));
     }
 
-    private PluginSubmitAccepted persistAccepted(PluginSubmit submission, Namespace namespace,
-                                                     PluginSubmitSource source,
-                                                     AuditRequestContext auditContext) {
-        String packageName = submission.getPackageName();
-        String version = submission.getVersion();
+    /**
+     * 受理事务唯一写入点：冲突检查 → 建插件/取插件 → 建 {@code DRAFT} 版本 → 按版本 ID 暂存。
+     *
+     * <p>对象存储写入发生在事务内，但回滚时由 {@link #stagePreparedBytes} 注册的
+     * afterCompletion 清理，绝不让数据库回滚留下一个孤儿对象。
+     */
+    private PluginSubmitAccepted acceptVersion(Namespace namespace, PluginSubmitSource source,
+                                               PluginVisibility visibility, String actorId,
+                                               String packageName, String version,
+                                               Map<String, Object> payload, PluginGitPreflight.Result git,
+                                               byte[] stagedBytes, String sha512,
+                                               AuditRequestContext auditContext) {
         Long pluginId = checkPackageNameAvailability(packageName, namespace.getId());
         if (pluginId != null) {
             versions.findByPluginIdAndVersion(pluginId, version).ifPresent(existing -> {
                 throw versionExists(packageName, version, source, existing.getStatus().name());
             });
         }
-        submissions.findActiveByPackageNameAndVersion(packageName, version).ifPresent(inFlight -> {
-            throw new PluginApiException("PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT",
-                    "plugin.error.submissionInFlight",
-                    details(PluginErrorGuidance.NONE,
-                            "packageName", packageName, "version", version,
-                            "submissionId", inFlight.getId(),
-                            "status", inFlight.getStatus().name()));
-        });
-        PluginSubmit saved;
-        try {
-            saved = submissions.save(submission);
-            submissions.flush();
-        } catch (DataIntegrityViolationException e) {
-            // 部分唯一索引 uq_plugin_submission_active 兜住并发同包同版本。
-            throw new PluginApiException("PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT",
-                    "plugin.error.submissionInFlight",
-                    details(PluginErrorGuidance.NONE,
-                            "packageName", packageName, "version", version, "submissionId", 0L,
-                            "status", "RECEIVED"));
+        String slug = PluginSlugRules.fromPackageName(packageName);
+        if (pluginId == null && plugins.findByNamespaceIdAndSlug(namespace.getId(), slug).isPresent()) {
+            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN",
+                    "plugin.error.packageNameTaken",
+                    details(PluginErrorGuidance.CONTACT_OWNER,
+                            "packageName", packageName, "slug", slug,
+                            "ownerNamespace", namespace.getSlug()));
         }
-        recordCreated(saved, auditContext);
-        return PluginSubmitAccepted.of(saved.getId());
+        PluginVersion acceptedVersion;
+        try {
+            Plugin plugin = pluginId == null
+                    ? plugins.save(new Plugin(namespace.getId(), slug, packageName, actorId, visibility))
+                    : plugins.findById(pluginId).orElseThrow();
+            PluginSourceType sourceType = source == PluginSubmitSource.GIT
+                    ? PluginSourceType.GIT : PluginSourceType.NPM;
+            acceptedVersion = PluginVersion.newSubmission(plugin.getId(), version,
+                    sourceType, source, actorId);
+            acceptedVersion.setSourcePayload(payload);
+            if (sourceType == PluginSourceType.GIT) {
+                acceptedVersion.setGitUrl(PluginSubmitPayload.repositoryUrl(payload).orElseThrow());
+                acceptedVersion.setGitCommit(git.ref().commit());
+                acceptedVersion.setGitBranch(git.ref().branch());
+                acceptedVersion.setGitResolvedAt(git.ref().resolvedAt());
+            } else {
+                acceptedVersion.setNpmRegistry("");
+            }
+            if (sha512 != null) {
+                acceptedVersion.setSha512(sha512);
+            }
+            acceptedVersion = versions.save(acceptedVersion);
+            versions.flush();
+        } catch (DataIntegrityViolationException e) {
+            // Unique constraints serialize concurrent acceptance after the read-side checks.
+            if (hasConstraint(e, "uq_plugin_namespace_slug")
+                    || hasConstraint(e, "uq_plugin_package_name")) {
+                throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN",
+                        "plugin.error.packageNameTaken",
+                        details(PluginErrorGuidance.CONTACT_OWNER,
+                                "packageName", packageName, "slug", slug,
+                                "ownerNamespace", namespace.getSlug()));
+            }
+            throw versionExists(packageName, version, source, "DRAFT");
+        }
+        if (stagedBytes != null) {
+            String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(acceptedVersion.getId()));
+            stagePreparedBytes(stagedKey, stagedBytes);
+            acceptedVersion.setStagedTarballKey(stagedKey);
+            acceptedVersion.setTarballSizeBytes((long) stagedBytes.length);
+            versions.save(acceptedVersion);
+        }
+        recordCreated(acceptedVersion, source, namespace.getId(), auditContext);
+        return PluginSubmitAccepted.of(acceptedVersion.getId());
+    }
+
+    private static boolean hasConstraint(Throwable error, String name) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && name.equalsIgnoreCase(violation.getConstraintName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -511,12 +585,8 @@ public class PluginSubmitService {
     }
 
     /**
-     * Git 来源同步受理（design §4.1）：只做字段夹带检查、地址形态与 host 白名单校验，
-     * 不做 ls-remote、不克隆、不读 package.json——那些是异步物化阶段的工作。
-     *
-     * <p>{@code plugin_submission.package_name/version} 非空，而版本只能从克隆出的
-     * package.json 得知；因此这里写入由规范化仓库地址派生的稳定占位坐标，异步物化后
-     * 由 {@code PluginSubmitStateService#updateGitCoordinates} 写回真实坐标与版本指纹。
+     * Git 来源在受理时解析默认分支、浅克隆并读取根目录 package.json；
+     * 真实坐标和版本指纹一起写入来源快照。
      */
     private PluginSubmitAccepted acceptGit(PluginSubmitCommand command, Namespace namespace,
                                                PluginVisibility visibility, String actorId,
@@ -524,46 +594,16 @@ public class PluginSubmitService {
         rejectUnsupportedFields("git", command.rawPayload());
         GitCloneUrl url = GitCloneUrl.parse(command.repositoryUrl(), gitConfig);
         Map<String, Object> payload = PluginSubmitPayload.git(url.canonicalUrl(), visibility);
-        String[] coordinates = gitPlaceholderCoordinates(url.canonicalUrl());
-        PluginSubmit submission = new PluginSubmit(namespace.getId(), actorId,
-                PluginSubmitSource.GIT, coordinates[0], coordinates[1]);
-        submission.setSourcePayload(payload);
-        return persistAccepted(submission, namespace, PluginSubmitSource.GIT, auditContext);
-    }
-
-    /** 从规范化地址派生稳定占位坐标；同步阶段绝不猜包内 name/version。 */
-    private static String[] gitPlaceholderCoordinates(String canonicalUrl) {
-        String path = canonicalUrl;
-        int query = path.indexOf('?');
-        if (query >= 0) {
-            path = path.substring(0, query);
+        if (gitPreflight == null) {
+            throw new IllegalStateException("git preflight is not configured");
         }
-        while (path.endsWith("/")) {
-            path = path.substring(0, path.length() - 1);
-        }
-        String repo = path.substring(path.lastIndexOf('/') + 1);
-        if (repo.endsWith(".git")) {
-            repo = repo.substring(0, repo.length() - 4);
-        }
-        String name = repo.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9._-]", "-");
-        if (name.isBlank()) {
-            name = "git-plugin";
-        }
-        if (!Character.isLetterOrDigit(name.charAt(0))) {
-            name = "p-" + name;
-        }
-        if (name.length() > 180) {
-            name = name.substring(0, 180);
-        }
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required for git placeholders", e);
-        }
-        String hash = java.util.HexFormat.of().formatHex(
-                digest.digest(canonicalUrl.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        return new String[]{name, "0.0.0+git." + hash.substring(0, 12)};
+        PluginGitPreflight.Result inspected = command.preparedGit() == null
+                ? gitPreflight.inspect(url) : command.preparedGit();
+        payload = PluginSubmitPayload.withGitRef(payload, inspected.ref().branch(),
+                inspected.ref().commit(), inspected.ref().resolvedAt());
+        return acceptVersion(namespace, PluginSubmitSource.GIT, visibility, actorId,
+                inspected.packageName(), inspected.version(), payload, inspected,
+                inspected.tarball(), inspected.sha512(), auditContext);
     }
 
     private void requireUploadPayload(PluginSubmitCommand command) {
@@ -582,22 +622,17 @@ public class PluginSubmitService {
         return base.length() <= 255 ? base : base.substring(base.length() - 255);
     }
 
-    private void storeStagedPackage(String stagedKey, NpmTarballNormalizer.NormalizedTarball normalized) {
-        try (ByteArrayInputStream stream = new ByteArrayInputStream(normalized.bytes())) {
-            objectStorage.putObject(stagedKey, stream, normalized.bytes().length, "application/gzip");
-        } catch (IOException e) {
-            throw new IllegalStateException("failed to stage the uploaded package", e);
-        }
-    }
-
-    private void recordCreated(PluginSubmit submission, AuditRequestContext auditContext) {
+    private void recordCreated(PluginVersion version, PluginSubmitSource source, Long namespaceId,
+                               AuditRequestContext auditContext) {
         Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("packageName", submission.getPackageName());
-        detail.put("version", submission.getVersion());
-        detail.put("sourceType", submission.getSource().dbValue());
-        detail.put("namespaceId", submission.getNamespaceId());
-        auditLogService.record(submission.getSubmittedBy(), AUDIT_ACTION_CREATED, "PLUGIN_SUBMISSION",
-                submission.getId(), requestIdAccessor.current(),
+        detail.put("packageName", plugins.findById(version.getPluginId())
+                .map(Plugin::getPackageName).orElse(""));
+        detail.put("version", version.getVersion());
+        detail.put("sourceType", source.dbValue());
+        detail.put("namespaceId", namespaceId);
+        detail.put("versionId", version.getId());
+        auditLogService.record(version.getCreatedBy(), AUDIT_ACTION_CREATED, "PLUGIN_VERSION",
+                version.getId(), requestIdAccessor.current(),
                 auditContext == null ? null : auditContext.clientIp(),
                 auditContext == null ? null : auditContext.userAgent(),
                 toJson(detail));

@@ -1,7 +1,7 @@
 package com.scb.dshhub.domain.plugin.submit;
 
 import com.scb.dshhub.domain.namespace.NamespaceType;
-import com.scb.dshhub.domain.plugin.PluginSubmitStatus;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 
 /**
  * 扫描通过后的分流判定（design §5.2 / §5.3）：是否需要人工审核。
@@ -35,13 +35,13 @@ public final class PluginSubmitRouting {
      * 扫描通过后的下一跳状态（不含审核通过/拒绝这两条人工边）。
      * 上传型来源与 npm/git 的差别只体现在这一处：{@code PUBLISHING} 只有上传型来源可达。
      */
-    public static PluginSubmitStatus nextStatusAfterScanPassed(PluginSubmitSource source,
+    public static PluginVersionStatus nextStatusAfterScanPassed(PluginSubmitSource source,
                                                                    boolean requiresReview) {
         if (requiresReview) {
-            return PluginSubmitStatus.PENDING_REVIEW;
+            return PluginVersionStatus.PENDING_REVIEW;
         }
         return source != null && source.requiresPublication()
-                ? PluginSubmitStatus.PUBLISHING
-                : PluginSubmitStatus.PUBLISHED;
+                ? PluginVersionStatus.PUBLISHING
+                : PluginVersionStatus.PUBLISHED;
     }
 }

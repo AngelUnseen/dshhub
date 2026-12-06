@@ -1,6 +1,8 @@
 package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
+import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
 import java.util.Map;
 
 /**
@@ -17,7 +19,13 @@ public record PluginSubmitCommand(String namespaceSlug,
                                       String packageName,
                                       String repositoryUrl,
                                       String uploadedFileName,
-                                      byte[] uploadedBytes) {
+                                      byte[] uploadedBytes,
+                                      PluginGitPreflight.Result preparedGit,
+                                      PluginNpmPreflight.Result preparedNpm,
+                                      PreparedUpload preparedUpload) {
+
+    public record PreparedUpload(PluginPackageInspection inspection,
+                                 NpmTarballNormalizer.NormalizedTarball tarball) {}
 
     public PluginSubmitCommand {
         rawPayload = rawPayload == null ? Map.of() : Map.copyOf(rawPayload);
@@ -30,13 +38,28 @@ public record PluginSubmitCommand(String namespaceSlug,
         return new PluginSubmitCommand(namespaceSlug, visibility, sourceType, rawPayload,
                 packageName == null ? null : String.valueOf(packageName),
                 url == null ? null : String.valueOf(url),
-                null, null);
+                null, null, null, null, null);
     }
 
     public static PluginSubmitCommand multipart(String namespaceSlug, String visibility,
                                                     String sourceType, String fileName, byte[] bytes) {
         return new PluginSubmitCommand(namespaceSlug, visibility, sourceType, Map.of(),
-                null, null, fileName, bytes);
+                null, null, fileName, bytes, null, null, null);
+    }
+
+    public PluginSubmitCommand withPreparedGit(PluginGitPreflight.Result result) {
+        return new PluginSubmitCommand(namespaceSlug, visibility, sourceType, rawPayload,
+                packageName, repositoryUrl, uploadedFileName, uploadedBytes, result, preparedNpm, preparedUpload);
+    }
+
+    public PluginSubmitCommand withPreparedNpm(PluginNpmPreflight.Result result) {
+        return new PluginSubmitCommand(namespaceSlug, visibility, sourceType, rawPayload,
+                packageName, repositoryUrl, uploadedFileName, uploadedBytes, preparedGit, result, preparedUpload);
+    }
+
+    public PluginSubmitCommand withPreparedUpload(PreparedUpload result) {
+        return new PluginSubmitCommand(namespaceSlug, visibility, sourceType, rawPayload,
+                packageName, repositoryUrl, uploadedFileName, uploadedBytes, preparedGit, preparedNpm, result);
     }
 
     /** 上传型来源（zip / folder）走 multipart，其余走 JSON。 */

@@ -373,6 +373,7 @@ class PluginQueryServiceTest {
         gitVersion.setGitCommit(commit);
         gitVersion.setGitBranch("main");
         gitVersion.setGitResolvedAt(NOW);
+        completeScan(gitVersion, 1L);
         gitVersion.markPublished(1_700_000_200L);
 
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
@@ -583,7 +584,7 @@ class PluginQueryServiceTest {
         PluginVersion row = new PluginVersion(pluginId, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
-        row.attachScanReport(id + 100, null);
+        completeScan(row, id + 100);
         row.markPublished(publishTimestamp);
         return row;
     }
@@ -598,9 +599,16 @@ class PluginQueryServiceTest {
     private static PluginVersion yankedVersion() {        PluginVersion row = new PluginVersion(10L, "0.9.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", 19L);
-        row.attachScanReport(119L, null);
+        completeScan(row, 119L);
         row.markPublished(1_700_000_000L);
         row.yank("author-1");
         return row;
+    }
+
+    private static void completeScan(PluginVersion version, Long reportId) {
+        int attempt = version.beginScan();
+        version.attachScanReport(reportId,
+                com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
     }
 }

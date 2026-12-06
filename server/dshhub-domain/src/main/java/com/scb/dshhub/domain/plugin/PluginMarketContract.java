@@ -179,11 +179,11 @@ public final class PluginMarketContract {
         return ICON_KEY_PREFIX + pluginKey + "." + extension;
     }
 
-        /** 生成暂存包对象键 `plugin/staging/{submissionId}/package.tgz`。 */
-    public static String stagingObjectKey(String submissionId) {
-        if (submissionId == null || !submissionId.matches("[A-Za-z0-9_-]+")) {
-            throw new IllegalArgumentException("unsupported submissionId");
+    /** 生成暂存包对象键 `plugin/staging/{versionId}/package.tgz`。 */
+    public static String stagingObjectKey(String versionId) {
+        if (versionId == null || !versionId.matches("[A-Za-z0-9_-]+")) {
+            throw new IllegalArgumentException("unsupported versionId");
         }
-        return STAGING_KEY_PREFIX + submissionId + STAGING_KEY_SUFFIX;
+        return STAGING_KEY_PREFIX + versionId + STAGING_KEY_SUFFIX;
     }
 }

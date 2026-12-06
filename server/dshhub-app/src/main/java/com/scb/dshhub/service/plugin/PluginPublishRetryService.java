@@ -9,6 +9,8 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
+import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -31,7 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <ol>
  *   <li><b>权限双向</b>：作者本人、空间 OWNER/ADMIN、平台管理员（SKILL_ADMIN / SUPER_ADMIN）
  *       都可发起；其余一律 403，且拒绝时状态与审计都不动；</li>
- *   <li><b>前置只认队列态</b>：版本 ∈ {APPROVED, SCAN_PASSED} 且父插件未上架；
+ *   <li><b>前置只认代发态</b>：版本处于 {@code PUBLISH_FAILED}，或已耗尽重试的 {@code PUBLISHING}；
  *       {@code npm/git} 来源恒不可重试（固定文案业务错误）——它们的制品本就在源上，
  *       审核通过即上架，没有"待发布"这一步；</li>
  *   <li><b>幂等</b>：已在队列中等候（计数为零、无停机原因、退避时间已到）时重复调用
@@ -52,6 +54,7 @@ public class PluginPublishRetryService {
     private final NamespaceRepository namespaces;
     private final PluginRepository plugins;
     private final PluginVersionRepository versions;
+    private final PluginPublicationTaskRepository publicationTasks;
     private final AuditLogService audit;
     private final RequestIdAccessor requestIds;
     private final Clock clock;
@@ -60,6 +63,7 @@ public class PluginPublishRetryService {
     public PluginPublishRetryService(NamespaceRepository namespaces,
                                      PluginRepository plugins,
                                      PluginVersionRepository versions,
+                                     PluginPublicationTaskRepository publicationTasks,
                                      AuditLogService audit,
                                      RequestIdAccessor requestIds,
                                      Clock clock,
@@ -67,6 +71,7 @@ public class PluginPublishRetryService {
         this.namespaces = namespaces;
         this.plugins = plugins;
         this.versions = versions;
+        this.publicationTasks = publicationTasks;
         this.audit = audit;
         this.requestIds = requestIds;
         this.clock = clock;
@@ -98,6 +103,10 @@ public class PluginPublishRetryService {
             return;
         }
         pluginVersion.queuePublishRetry(actorId);
+        PluginPublicationTask task = publicationTasks.findByVersionId(pluginVersion.getId())
+                .orElseThrow(() -> new IllegalStateException("publication task disappeared"));
+        task.restart(now);
+        publicationTasks.save(task);
         versions.save(pluginVersion);
         record(actorId, plugin, pluginVersion, context);
     }
@@ -117,7 +126,9 @@ public class PluginPublishRetryService {
             throw new PluginApiException(NOT_RETRYABLE, "plugin.error.publishNotRetryable");
         }
         PluginVersionStatus status = version.getStatus();
-        if (status != PluginVersionStatus.APPROVED && status != PluginVersionStatus.SCAN_PASSED) {
+        if (status != PluginVersionStatus.PUBLISH_FAILED
+                && !(status == PluginVersionStatus.PUBLISHING
+                    && isAlreadyQueued(version, Instant.now(clock)))) {
             throw new PluginApiException(NOT_RETRYABLE, "plugin.error.publishNotRetryable");
         }
         if (plugin.isPublished() || plugin.getStatus() == PluginStatus.ARCHIVED) {

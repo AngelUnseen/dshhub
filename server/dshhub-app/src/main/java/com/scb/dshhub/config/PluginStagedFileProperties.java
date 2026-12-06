@@ -13,8 +13,8 @@ import java.util.Objects;
  * @param browseEnabled       {@code DSHHUB_PLUGIN_FILE_BROWSE_ENABLED}；false 时三个浏览端点一律 503
  * @param indexTimeout        清单请求预算（默认 PT5S）；缓存命中时通常 &lt; 100ms
  * @param readTimeout         单文件请求预算（默认 PT10S）；顺序解压到目标条目，含对象存储读
- * @param indexCacheTtl       清单缓存 TTL（默认 PT10M）；键 = submissionId + tarball sha512
- * @param indexCacheMaxEntries 清单缓存最多缓存的提交数（默认 200），超出按加载时间淘汰最旧
+ * @param indexCacheTtl       清单缓存 TTL（默认 PT10M）；键 = versionId + tarball sha512
+ * @param indexCacheMaxEntries 清单缓存最多缓存的版本数（默认 200），超出按加载时间淘汰最旧
  */
 public record PluginStagedFileProperties(boolean browseEnabled,
                                          Duration indexTimeout,

@@ -219,6 +219,7 @@ class PluginInstallDocServiceTest {
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(version, "id", 21L);
         version.setEnginesDsh(enginesDsh);
+        completeScan(version);
         version.markPublished(1_700_000_200L);
         when(queryService.findInstallTarget("team-a", "hello", "1.1.0")).thenReturn(
                 PluginQueryService.Lookup.found(
@@ -229,9 +230,16 @@ class PluginInstallDocServiceTest {
         Plugin plugin = new Plugin(1L, slug, "dsh-plugin-" + slug, "author-1", PluginVisibility.PUBLIC);
         PluginVersion row = new PluginVersion(10L, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
+        completeScan(row);
         row.markPublished(1_700_000_000L);
         return new PluginIndexEntry(plugin, "team-a", "Team A", "Alice", null, null,
                 List.of(PluginIndexVersionRow.of(row)));
+    }
+
+    private static void completeScan(PluginVersion version) {
+        int attempt = version.beginScan();
+        version.attachScanReport(1L, com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
+        version.finishScan(attempt, false);
     }
 
     private static SitePresentationService sitePresentation(String siteName) {

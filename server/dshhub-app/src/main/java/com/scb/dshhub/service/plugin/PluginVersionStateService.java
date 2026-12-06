@@ -1,0 +1,451 @@
+package com.scb.dshhub.service.plugin;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
+import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
+import com.scb.dshhub.domain.namespace.NamespaceRepository;
+import com.scb.dshhub.domain.namespace.NamespaceType;
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.plugin.PluginMarketContract;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
+import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
+import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.domain.plugin.PluginStatus;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
+import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
+import com.scb.dshhub.domain.plugin.index.PluginIndexState;
+import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
+import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
+import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
+import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
+import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
+import com.scb.dshhub.domain.plugin.scan.ScanReportStatus;
+import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitRouting;
+import com.scb.dshhub.domain.review.ReviewTask;
+import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.observability.RequestIdAccessor;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * worker 的持久化边界：每个方法都是一个短事务，网络调用留在事务之外。
+ *
+ * <p>运行时状态机、扫描轮次与代发任务都以 {@code plugin_version} 为键：这里不存在第二个
+ * 状态载体，也没有「提交单」可回查。把"状态迁移 + 审计 + 索引标脏"放在同一个事务里，
+ * 是为了让"版本说已上架"和"索引该重建"两件事不会只落一半；跨步骤的长操作
+ * （读暂存包、扫描、代发）刻意留在事务外，否则一次 120s 的扫描会一直占着数据库连接。
+ */
+public class PluginVersionStateService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityRequests;
+
+    private static final Logger log = LoggerFactory.getLogger(PluginVersionStateService.class);
+
+    private static final int MAX_REPORT_JSON_CHARS = 1_000_000;
+
+    private final PluginRepository plugins;
+    private final PluginVersionRepository versions;
+    private final PluginPublicationTaskRepository publicationTasks;
+    private final PluginScanReportRepository reports;
+    private final PluginScanWaiverRepository waivers;
+    private final PluginIndexStateRepository indexStates;
+    private final NamespaceRepository namespaces;
+    private final NamespaceMemberRepository namespaceMembers;
+    private final PluginIconStorePort iconStore;
+    private final AuditLogService auditLogService;
+    private final RequestIdAccessor requestIdAccessor;
+    private final PluginSubmitRetryPolicy retryPolicy;
+    private final Clock clock;
+    private final ReviewTaskRepository reviewTasks;
+    private final org.springframework.context.ApplicationEventPublisher events;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    public PluginVersionStateService(PluginRepository plugins,
+                                     PluginVersionRepository versions,
+                                     PluginPublicationTaskRepository publicationTasks,
+                                     PluginScanReportRepository reports,
+                                     PluginScanWaiverRepository waivers,
+                                     PluginIndexStateRepository indexStates,
+                                     NamespaceRepository namespaces,
+                                     NamespaceMemberRepository namespaceMembers,
+                                     PluginIconStorePort iconStore,
+                                     AuditLogService auditLogService,
+                                     RequestIdAccessor requestIdAccessor,
+                                     PluginSubmitRetryPolicy retryPolicy,
+                                     Clock clock,
+                                     ReviewTaskRepository reviewTasks,
+                                     org.springframework.context.ApplicationEventPublisher events) {
+        this.plugins = plugins;
+        this.versions = versions;
+        this.publicationTasks = publicationTasks;
+        this.reports = reports;
+        this.waivers = waivers;
+        this.indexStates = indexStates;
+        this.namespaces = namespaces;
+        this.namespaceMembers = namespaceMembers;
+        this.iconStore = iconStore;
+        this.auditLogService = auditLogService;
+        this.requestIdAccessor = requestIdAccessor;
+        this.retryPolicy = retryPolicy;
+        this.clock = clock;
+        this.reviewTasks = reviewTasks;
+        this.events = events;
+    }
+
+    /** Version-owned scan claim; the query uses SKIP LOCKED across worker replicas. */
+    @Transactional
+    public List<PluginVersion> claimVersionScanBatch(String owner, int batchSize) {
+        Instant now = Instant.now(clock);
+        List<PluginVersion> due = versions.findDispatchableScans(now, Math.max(batchSize, 1));
+        for (PluginVersion version : due) {
+            version.claimScan(now, Duration.ofMinutes(5), owner);
+            versions.save(version);
+        }
+        versions.flush();
+        return due;
+    }
+
+    /** Commit report, verdict, review/publication work and distribution pointer atomically by version. */
+    @Transactional
+    public void completeVersionScan(Long versionId, int expectedAttempt, StagedPackage staged,
+                                    TrustCheckReport report, PluginScanDecision.ScanJudgement judgement) {
+        PluginVersion version = requireScanVersion(versionId);
+        assertVersionScanAttempt(version, expectedAttempt);
+        if (judgement.isError()) {
+            throw new IllegalArgumentException("scanner execution errors must use failVersionScan");
+        }
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during scan"));
+        requireAvailablePackage(plugin, plugin.getNamespaceId());
+        if (!plugin.getPackageName().equals(staged.packageName())
+                || !version.getVersion().equals(staged.version())
+                || !staged.sha512().equals(version.getSha512())) {
+            throw new com.scb.dshhub.domain.shared.exception.DomainConflictException(
+                    "PLUGIN_VERSION_COORDINATE_MISMATCH", versionId);
+        }
+        PluginScanReport scanReport = PluginScanReport.forVersion(versionId, expectedAttempt,
+                ScanReportStatus.SUCCESS, judgement.verdict(),
+                report.toolVersion() == null || report.toolVersion().isBlank() ? "unknown" : report.toolVersion(),
+                Math.max(1, report.schemaVersion()));
+        scanReport.setFingerprint(report.fingerprint());
+        scanReport.setTarballSha512(staged.sha512());
+        scanReport.setDurationMs((int) Math.min(report.durationMs(), Integer.MAX_VALUE));
+        scanReport.setCapabilities(toJson(report.capabilities() == null ? List.of() : report.capabilities()));
+        scanReport.setRedLineCodes(toJson(report.redLineCodes() == null ? List.of() : report.redLineCodes()));
+        scanReport.setSummary(toJson(report.summary()));
+        Map<String, Object> document = reportDocument(report, judgement);
+        String reportJson = toJson(document);
+        boolean truncated = reportJson.length() > MAX_REPORT_JSON_CHARS;
+        if (truncated) {
+            document.remove("scannerEvidence");
+            reportJson = toJson(document);
+        }
+        scanReport.setReport(reportJson.length() <= MAX_REPORT_JSON_CHARS ? reportJson : "{}", truncated);
+        Long reportId = reports.save(scanReport).getId();
+        version.attachScanReport(reportId, judgement.verdict());
+        version.setTarballKey(staged.stagedTarballKey());
+        version.setTarballSizeBytes(staged.sizeBytes());
+        version.setReadmeSnapshot(staged.readmeSnapshot());
+        version.setMetadataSnapshot(staged.metadataSnapshot());
+        version.setEnginesDsh(staged.enginesDsh());
+        boolean waived = judgement.isRed() && report.fingerprint() != null
+                && waivers.findByFingerprint(plugin.getPackageName(), version.getVersion(), report.fingerprint())
+                .filter(waiver -> waiver.isEffective()).isPresent();
+        if (waived) {
+            version.markWaivedRed();
+        }
+        boolean reviewRequired = isReviewRequired(plugin.getNamespaceId());
+        version.finishScan(expectedAttempt, reviewRequired);
+        if (judgement.isRed() && !waived) {
+            versions.save(version);
+            recordVersion(version.getCreatedBy(), "PLUGIN_SCAN_RED", versionId,
+                    Map.of("version", version.getVersion(), "reportId", reportId));
+            return;
+        }
+        if (reviewRequired) {
+            if (version.getStatus() == PluginVersionStatus.UPLOADED) {
+                version.requestReviewAfterWaiver();
+            }
+            versions.save(version);
+            ReviewTask task = reviewTasks.save(ReviewTask.forPluginVersion(versionId,
+                    plugin.getId(), plugin.getNamespaceId(), version.getVersion(), version.getCreatedBy()));
+            events.publishEvent(new PluginReviewSubmittedEvent(task.getId(), plugin.getNamespaceId(),
+                    plugin.getPackageName(), version.getVersion(), Instant.now(clock)));
+            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_AWAITING_REVIEW", versionId,
+                    Map.of("version", version.getVersion(), "reportId", reportId));
+            return;
+        }
+        if (version.getSubmissionSource().requiresPublication()) {
+            version.queueInternalPublication();
+            versions.save(version);
+            publicationTasks.save(new PluginPublicationTask(versionId, Instant.now(clock)));
+            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_PUBLISH_SCHEDULED", versionId,
+                    Map.of("version", version.getVersion(), "reportId", reportId));
+            return;
+        }
+        version.markPublished(Instant.now(clock).toEpochMilli());
+        versions.save(version);
+        plugin.pointToLatestVersion(versionId);
+        if (staged.hasIcon() && plugin.getIconKey() == null) {
+            String iconKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
+                    staged.iconBytes(), staged.iconContentType());
+            plugin.setIconKey(iconKey);
+        }
+        plugins.save(plugin);
+        markIndexDirty();
+        recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_LISTED", versionId,
+                Map.of("version", version.getVersion(), "reportId", reportId));
+    }
+
+    @Transactional
+    public void failVersionScan(Long versionId, int expectedAttempt, String errorCode,
+                                String sanitizedDetail, Instant retryAt) {
+        PluginVersion version = requireScanVersion(versionId);
+        assertVersionScanAttempt(version, expectedAttempt);
+        if (reports.findByVersionIdAndAttempt(versionId, expectedAttempt).isEmpty()) {
+            PluginScanReport report = PluginScanReport.forVersion(versionId, expectedAttempt,
+                    ScanReportStatus.FAILED, null, "n/a", 1);
+            report.setErrorMessage(truncate(errorCode + ": " + sanitizedDetail, 2000));
+            report.setTarballSha512(version.getSha512());
+            reports.save(report);
+        }
+        if (retryAt == null) {
+            version.failScan(expectedAttempt);
+        } else {
+            version.scheduleScanRetry(expectedAttempt, retryAt);
+        }
+        versions.save(version);
+        recordVersion(version.getCreatedBy(), retryAt == null ? "PLUGIN_SCAN_FAILED" : "PLUGIN_SCAN_RETRY",
+                versionId, Map.of("version", version.getVersion(), "errorCode", errorCode));
+    }
+
+    private static void assertVersionScanAttempt(PluginVersion version, int expectedAttempt) {
+        if (version.getStatus() != PluginVersionStatus.SCANNING
+                || expectedAttempt < 1 || version.getScanAttempt() != expectedAttempt) {
+            throw new com.scb.dshhub.domain.shared.exception.DomainConflictException(
+                    "PLUGIN_SCAN_STALE_ATTEMPT", expectedAttempt);
+        }
+    }
+
+    @Transactional
+    public List<PluginPublicationTask> claimPublicationTasks(String owner, int limit) {
+        Instant now = Instant.now(clock);
+        List<PluginPublicationTask> claimed = publicationTasks.findClaimable(now, Math.max(limit, 1));
+        for (PluginPublicationTask task : claimed) {
+            task.claim(owner, now, Duration.ofMinutes(5));
+            publicationTasks.save(task);
+        }
+        return claimed;
+    }
+
+    @Transactional(readOnly = true)
+    public PluginVersion loadPublicationVersion(Long versionId) {
+        return requireVersion(versionId);
+    }
+
+    @Transactional(readOnly = true)
+    public Plugin loadPublicationPlugin(Long pluginId) {
+        return plugins.findById(pluginId)
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
+    }
+
+    @Transactional
+    public void completePublicationTask(Long versionId, String owner, StagedPackage staged) {
+        PluginPublicationTask task = requirePublicationTask(versionId);
+        task.complete(owner, Instant.now(clock));
+        markQueuedVersionListed(versionId, staged);
+        publicationTasks.save(task);
+    }
+
+    @Transactional
+    public void retryPublicationTask(Long versionId, String owner, String errorCode, Instant nextAttemptAt) {
+        PluginPublicationTask task = requirePublicationTask(versionId);
+        Instant now = Instant.now(clock);
+        task.retry(owner, now, nextAttemptAt, errorCode);
+        markQueuedVersionRetry(versionId, errorCode, nextAttemptAt);
+        publicationTasks.save(task);
+    }
+
+    @Transactional
+    public void failPublicationTask(Long versionId, String owner, String errorCode) {
+        PluginPublicationTask task = requirePublicationTask(versionId);
+        task.fail(owner, Instant.now(clock), errorCode);
+        markQueuedVersionFailed(versionId, errorCode);
+        publicationTasks.save(task);
+    }
+
+    private PluginPublicationTask requirePublicationTask(Long versionId) {
+        return publicationTasks.findByVersionId(versionId)
+                .orElseThrow(() -> new IllegalStateException("publication task disappeared"));
+    }
+
+    /**
+     * 队列态代发成功（design §4.6 的 2xx 分支）：版本 {@code PUBLISHED} + {@code publish_timestamp}
+     * + 插件上架/指向最新版本 + 图标（若尚未入库）+ {@code markDirty}，全部在同一事务。
+     */
+    @Transactional
+    public void markQueuedVersionListed(Long versionId, StagedPackage staged) {
+        PluginVersion version = requireVersion(versionId);
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during publication"));
+        requireAvailablePackage(plugin, plugin.getNamespaceId());
+        if (visibilityRequests != null && visibilityRequests.pending(plugin.getId()).isPresent())
+            throw new com.scb.dshhub.domain.shared.exception.DomainConflictException("error.skill.visibility.pending");
+        long publishTimestamp = Instant.now(clock).toEpochMilli();
+        version.markPublished(publishTimestamp);
+        versions.save(version);
+
+        plugin.pointToLatestVersion(version.getId());
+        if (staged != null && staged.hasIcon() && plugin.getIconKey() == null) {
+            String iconKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
+                    staged.iconBytes(), staged.iconContentType());
+            plugin.setIconKey(iconKey);
+        }
+        plugins.save(plugin);
+        markIndexDirty();
+
+        Map<String, Object> detail = Map.of(
+                "version", version.getVersion(),
+                "packageName", plugin.getPackageName(),
+                "sourceType", version.getSubmissionSource().dbValue());
+        recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_LISTED", versionId, detail);
+        recordVersion(version.getCreatedBy(), "PLUGIN_LISTED", versionId, detail);
+    }
+
+    /**
+     * 队列态可重试失败（design §4.6 的 5xx/网络分支）：镜像计数 +1、顺延退避时间，
+     * 队列态与审核结论不动；审计 {@code PLUGIN_PUBLISH_RETRY}（warning 级语义）。
+     */
+    @Transactional
+    public void markQueuedVersionRetry(Long versionId, String sanitizedErrorCode, Instant nextAttemptAt) {
+        PluginVersion version = requireVersion(versionId);
+        version.schedulePublishRetry(nextAttemptAt);
+        versions.save(version);
+        recordVersion(version.getCreatedBy(), "PLUGIN_PUBLISH_RETRY", versionId,
+                Map.of("version", version.getVersion(),
+                        "errorCode", sanitizedErrorCode,
+                        "level", "warning",
+                        "publishAttempt", version.getPublishAttempt()));
+    }
+
+    /**
+     * 队列态停机（4xx 不可重试，或重试耗尽）：停在队列态 + 脱敏 {@code publish_error}，
+     * 审核结论不回滚；审计 {@code PLUGIN_PUBLISH_FAILED}。
+     */
+    @Transactional
+    public void markQueuedVersionFailed(Long versionId, String sanitizedErrorCode) {
+        PluginVersion version = requireVersion(versionId);
+        version.markPublishStopped(sanitizedErrorCode);
+        versions.save(version);
+        recordVersion(version.getCreatedBy(), "PLUGIN_PUBLISH_FAILED", versionId,
+                Map.of("version", version.getVersion(),
+                        "errorCode", sanitizedErrorCode,
+                        "retryable", false));
+    }
+
+    private PluginVersion requireVersion(Long versionId) {
+        return versions.findById(versionId)
+                .orElseThrow(() -> new IllegalStateException("plugin version not found: " + versionId));
+    }
+
+    private PluginVersion requireScanVersion(Long versionId) {
+        return versions.findByIdForUpdate(versionId)
+                .orElseThrow(() -> new IllegalStateException("plugin version not found: " + versionId));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isReviewRequired(Long namespaceId) {
+        NamespaceType type = namespaces.findById(namespaceId)
+                .map(namespace -> namespace.getType())
+                .orElse(NamespaceType.TEAM);
+        if (type != NamespaceType.TEAM) {
+            return false;
+        }
+        long memberCount = namespaceMembers.findByNamespaceId(namespaceId, PageRequest.of(0, 1))
+                .getTotalElements();
+        return PluginSubmitRouting.requiresReview(type, memberCount);
+    }
+
+    public PluginSubmitRetryPolicy retryPolicy() {
+        return retryPolicy;
+    }
+
+    private static void requireAvailablePackage(Plugin plugin, Long namespaceId) {
+        Map<String, Object> detail = Map.of("packageName", plugin.getPackageName());
+        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
+            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED", "plugin.error.packageNameArchived",
+                    detail);
+        }
+        if (!plugin.getNamespaceId().equals(namespaceId)) {
+            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", "plugin.error.packageNameTaken", detail);
+        }
+    }
+
+    private void markIndexDirty() {
+        try {
+            indexStates.findById((short) 1).ifPresent(state -> {
+                state.markDirty(Instant.now(clock));
+                indexStates.save(state);
+            });
+        } catch (RuntimeException e) {
+            log.warn("Failed to mark the plugin index dirty: {}", e.getClass().getSimpleName());
+        }
+    }
+
+    private Map<String, Object> reportDocument(TrustCheckReport report,
+                                               PluginScanDecision.ScanJudgement judgement) {
+        Map<String, Object> document = new LinkedHashMap<>();
+        document.put("schemaVersion", report.schemaVersion());
+        document.put("toolVersion", report.toolVersion());
+        document.put("errors", report.errors());
+        document.put("capabilities", report.capabilities());
+        document.put("redLines", report.redLineCodes());
+        document.put("summary", report.summary());
+        document.put("fingerprint", report.fingerprint());
+        document.put("outcome", judgement.outcome().name());
+        if (report.evidenceJson() != null) {
+            try {
+                document.put("scannerEvidence", objectMapper.readTree(report.evidenceJson()));
+            } catch (JsonProcessingException exception) {
+                throw new IllegalStateException("Invalid scanner evidence JSON", exception);
+            }
+        }
+        return document;
+    }
+
+    private String toJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("failed to serialize scan report content", e);
+        }
+    }
+
+    private void recordVersion(String actor, String action, Long versionId, Map<String, Object> detail) {
+        auditLogService.record(actor, action, "PLUGIN_VERSION", versionId,
+                requestIdAccessor.current(), null, null, toJson(detail));
+    }
+
+    private static String truncate(String value, int max) {
+        if (value == null) {
+            return null;
+        }
+        return value.length() <= max ? value : value.substring(0, max);
+    }
+}

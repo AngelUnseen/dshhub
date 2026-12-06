@@ -294,6 +294,9 @@ class PluginIndexRebuildWorkerTest {
         PluginVersion version = new PluginVersion(10L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(version, "id", 21L);
+        int scanAttempt = version.beginScan();
+        version.attachScanReport(1L, com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
+        version.finishScan(scanAttempt, false);
         version.markPublished(1_700_000_000L);
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team-a", "Team A", "Alice", "dev-tools", null,
                 List.of(PluginIndexVersionRow.of(version)));

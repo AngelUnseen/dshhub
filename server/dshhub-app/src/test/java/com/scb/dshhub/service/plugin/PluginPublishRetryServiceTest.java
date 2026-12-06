@@ -55,11 +55,15 @@ class PluginPublishRetryServiceTest {
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
+    private final com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository publicationTasks =
+            mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class);
+    private final com.scb.dshhub.domain.plugin.PluginPublicationTask publicationTask =
+            mock(com.scb.dshhub.domain.plugin.PluginPublicationTask.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final PluginPublishRetryService service = new PluginPublishRetryService(namespaces,
-            plugins, versions, audit, requestIds, Clock.systemUTC(), mapper);
+            plugins, versions, publicationTasks, audit, requestIds, Clock.systemUTC(), mapper);
 
     private Namespace namespace;
     private Plugin plugin;
@@ -75,6 +79,7 @@ class PluginPublishRetryServiceTest {
         when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "demo")).thenReturn(Optional.of(plugin));
         version = approvedZipVersion();
         when(versions.findByPluginIdAndVersion(PLUGIN_ID, "1.0.0")).thenReturn(Optional.of(version));
+        when(publicationTasks.findByVersionId(VERSION_ID)).thenReturn(Optional.of(publicationTask));
         when(requestIds.current()).thenReturn("request-test");
     }
 
@@ -87,10 +92,11 @@ class PluginPublishRetryServiceTest {
 
         service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null);
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(version.getPublishAttempt()).isZero();
         assertThat(version.getPublishError()).isNull();
         assertThat(version.getNextAttemptAt()).isNotNull();
+        verify(publicationTask).restart(any());
         var action = ArgumentCaptor.forClass(String.class);
         verify(audit).record(eq(AUTHOR), action.capture(), eq("PLUGIN_VERSION"), eq(VERSION_ID),
                 eq("request-test"), any(), any(), anyString());
@@ -133,7 +139,7 @@ class PluginPublishRetryServiceTest {
         assertThat(failure.statusCode()).isEqualTo(403);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_AUTH_NO_PERMISSION");
         // 审核通过本身已把版本排进发布队列（next_attempt_at = now）；403 不得改动它。
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.APPROVED);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(version.getPublishError()).isNull();
         verify(versions, never()).save(any());
         verify(audit, never()).record(anyString(), anyString(), anyString(), anyLong(),
@@ -159,11 +165,14 @@ class PluginPublishRetryServiceTest {
     }
 
     @Test
-    @DisplayName("版本不在 {APPROVED, SCAN_PASSED}：409 固定文案")
+    @DisplayName("版本不在 PUBLISH_FAILED：409 固定文案")
     void otherStatusesAreNotRetryable() {
         PluginVersion rejected = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, AUTHOR);
         ReflectionTestUtils.setField(rejected, "id", VERSION_ID);
+        int scanAttempt = rejected.beginScan();
+        rejected.attachScanReport(1L, com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
+        rejected.finishScan(scanAttempt, false);
         rejected.markAwaitingReview();
         rejected.reject("PLUGIN_REVIEW_REJECTED");
         when(versions.findByPluginIdAndVersion(PLUGIN_ID, "1.0.0")).thenReturn(Optional.of(rejected));
@@ -199,8 +208,11 @@ class PluginPublishRetryServiceTest {
         PluginVersion zipVersion = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, AUTHOR);
         ReflectionTestUtils.setField(zipVersion, "id", VERSION_ID);
+        int scanAttempt = zipVersion.beginScan();
+        zipVersion.attachScanReport(1L, com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
+        zipVersion.finishScan(scanAttempt, false);
         zipVersion.markAwaitingReview();
-        zipVersion.markApproved("reviewer-1");
+        zipVersion.queueInternalPublication();
         return zipVersion;
     }
 }

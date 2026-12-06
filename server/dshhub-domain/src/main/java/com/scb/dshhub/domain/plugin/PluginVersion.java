@@ -21,7 +21,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * 不可变版本记录，采用 design §5.2 的七态状态机。
+ * 插件版本记录。新受理链路以版本为运行时目标；旧提交链路尚未切换。
  *
  * <p>{@code PUBLISHING} 与发布重试只发生在上传型来源
  * （{@link PluginSubmitSource#requiresPublication()}）；npm/git 审核通过后直接 PUBLISHED。
@@ -78,12 +78,31 @@ public class PluginVersion {
     @Column(name = "metadata_snapshot", nullable = false, columnDefinition = "jsonb")
     private String metadataSnapshot = "{}";
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "source_payload", nullable = false, columnDefinition = "jsonb")
+    private String sourcePayload = "{}";
+
+    @Column(name = "staged_tarball_key", length = 512)
+    private String stagedTarballKey;
+
+    @Column(name = "scan_attempt", nullable = false)
+    private int scanAttempt;
+
+    @Column(name = "scan_lease_owner", length = 64)
+    private String scanLeaseOwner;
+
+    @Column(name = "scan_lease_until")
+    private Instant scanLeaseUntil;
+
+    @Column(name = "scan_next_attempt_at")
+    private Instant scanNextAttemptAt;
+
     @Column(name = "publish_timestamp")
     private Long publishTimestamp;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private PluginVersionStatus status = PluginVersionStatus.SCAN_PASSED;
+    private PluginVersionStatus status = PluginVersionStatus.DRAFT;
 
     @Column(name = "submission_source", nullable = false, length = 8)
     private String submissionSource;
@@ -129,10 +148,17 @@ public class PluginVersion {
         setSourceType(Objects.requireNonNull(sourceType, "sourceType must not be null"));
         setSubmissionSource(Objects.requireNonNull(submissionSource, "submissionSource must not be null"));
         this.createdBy = Objects.requireNonNull(createdBy, "createdBy must not be null");
-        this.status = PluginVersionStatus.SCAN_PASSED;
+        this.status = PluginVersionStatus.DRAFT;
         this.metadataSnapshot = "{}";
         this.publishAttempt = 0;
         this.scanWaived = false;
+    }
+
+    public static PluginVersion newSubmission(Long pluginId, String version, PluginSourceType sourceType,
+                                               PluginSubmitSource submissionSource, String createdBy) {
+        PluginVersion result = new PluginVersion(pluginId, version, sourceType, submissionSource, createdBy);
+        result.status = PluginVersionStatus.DRAFT;
+        return result;
     }
 
     @PrePersist
@@ -210,6 +236,30 @@ public class PluginVersion {
 
     public Map<String, Object> getMetadataSnapshot() {
         return MetadataJson.parse(metadataSnapshot);
+    }
+
+    public Map<String, Object> getSourcePayload() {
+        return MetadataJson.parse(sourcePayload);
+    }
+
+    public String getStagedTarballKey() {
+        return stagedTarballKey;
+    }
+
+    public int getScanAttempt() {
+        return scanAttempt;
+    }
+
+    public String getScanLeaseOwner() {
+        return scanLeaseOwner;
+    }
+
+    public Instant getScanLeaseUntil() {
+        return scanLeaseUntil;
+    }
+
+    public Instant getScanNextAttemptAt() {
+        return scanNextAttemptAt;
     }
 
     public PluginVersionStatus getStatus() {
@@ -304,112 +354,150 @@ public class PluginVersion {
         this.metadataSnapshot = MetadataJson.serialize(metadata == null ? Map.of() : metadata);
     }
 
-    public void markAwaitingReview() {
-        requireStatus(PluginVersionStatus.SCAN_PASSED);
+    public void setSourcePayload(Map<String, Object> payload) {
+        this.sourcePayload = MetadataJson.serialize(payload == null ? Map.of() : payload);
+    }
+
+    public void setStagedTarballKey(String stagedTarballKey) {
+        this.stagedTarballKey = stagedTarballKey;
+    }
+
+    /** New submissions start with a durable version before scanning is dispatched. */
+    public int beginScan() {
+        requireStatus(PluginVersionStatus.DRAFT, PluginVersionStatus.SCAN_FAILED,
+                PluginVersionStatus.UPLOADED);
+        this.scanAttempt += 1;
+        this.status = PluginVersionStatus.SCANNING;
+        this.scanNextAttemptAt = null;
+        return scanAttempt;
+    }
+
+    /** Claim one due scan under a database row lock; an expired lease starts a new attempt. */
+    public int claimScan(Instant now, java.time.Duration lease, String owner) {
+        Objects.requireNonNull(now, "now must not be null");
+        Objects.requireNonNull(lease, "lease must not be null");
+        requireNonBlank(owner, "owner");
+        if (status == PluginVersionStatus.SCANNING) {
+            if (scanLeaseUntil == null || scanLeaseUntil.isAfter(now)) {
+                throw new DomainConflictException("PLUGIN_SCAN_LEASE_ACTIVE", id);
+            }
+        } else {
+            requireStatus(PluginVersionStatus.DRAFT, PluginVersionStatus.SCAN_FAILED);
+            if (scanNextAttemptAt != null && scanNextAttemptAt.isAfter(now)) {
+                throw new DomainConflictException("PLUGIN_SCAN_NOT_DUE", id);
+            }
+        }
+        scanAttempt += 1;
+        status = PluginVersionStatus.SCANNING;
+        scanNextAttemptAt = null;
+        scanLeaseOwner = owner;
+        scanLeaseUntil = now.plus(lease);
+        return scanAttempt;
+    }
+
+    public void scheduleScanRetry(int expectedAttempt, Instant due) {
+        Objects.requireNonNull(due, "due must not be null");
+        failScan(expectedAttempt);
+        scanNextAttemptAt = due;
+    }
+
+    /** A scanner execution failure is distinct from a completed red-line judgement. */
+    public void failScan(int expectedAttempt) {
+        requireStatus(PluginVersionStatus.SCANNING);
+        requireScanAttempt(expectedAttempt);
+        this.status = PluginVersionStatus.SCAN_FAILED;
+        this.scanLeaseOwner = null;
+        this.scanLeaseUntil = null;
+    }
+
+    /** Completed scanning leaves the artifact staged when review or a waiver blocks release. */
+    public void finishScan(int expectedAttempt, boolean needsReview) {
+        requireStatus(PluginVersionStatus.SCANNING);
+        requireScanAttempt(expectedAttempt);
+        if (scanVerdict == null || scanReportId == null) {
+            throw new IllegalStateException("a completed scan requires an attached report and verdict");
+        }
+        this.status = getScanVerdict() == PluginScanVerdict.RED || !needsReview
+                ? PluginVersionStatus.UPLOADED : PluginVersionStatus.PENDING_REVIEW;
+        this.scanLeaseOwner = null;
+        this.scanLeaseUntil = null;
+    }
+
+    public void requestReviewAfterWaiver() {
+        requireStatus(PluginVersionStatus.UPLOADED);
+        if (getScanVerdict() != PluginScanVerdict.RED || !scanWaived) {
+            throw new DomainConflictException("PLUGIN_SCAN_RED_NOT_WAIVED", id);
+        }
         this.status = PluginVersionStatus.PENDING_REVIEW;
     }
 
-        /**
-         * 审核通过时一定写入 {@code next_attempt_at}，让
-         * {@code ck_plugin_version_publish_retry_coherence} 与发布队列谓词保持一致，
-         * 避免 APPROVED 行因为缺少重试时间而静默卡死。
-         */
-    public void markApproved(String reviewer) {
-        requireNonBlank(reviewer, "reviewer");
-        requireStatus(PluginVersionStatus.PENDING_REVIEW);
-        this.status = PluginVersionStatus.APPROVED;
+    private void requireScanAttempt(int expectedAttempt) {
+        if (expectedAttempt < 1 || scanAttempt != expectedAttempt) {
+            throw new DomainConflictException("PLUGIN_SCAN_STALE_ATTEMPT", expectedAttempt);
+        }
+    }
+
+    /** Review approval and review-free uploads both enter the same internal publication queue. */
+    public void queueInternalPublication() {
+        requireStatus(PluginVersionStatus.PENDING_REVIEW, PluginVersionStatus.UPLOADED,
+                PluginVersionStatus.PUBLISH_FAILED);
+        requireReleaseAllowed();
+        this.status = PluginVersionStatus.PUBLISHING;
+        this.publishError = null;
         this.nextAttemptAt = Instant.now(Clock.systemUTC());
     }
 
-    public void markPublishing() {
-        requireStatus(PluginVersionStatus.APPROVED, PluginVersionStatus.SCAN_PASSED);
-        this.status = PluginVersionStatus.PUBLISHING;
+    public void failPublication(String sanitizedError) {
+        requireNonBlank(sanitizedError, "sanitizedError");
+        requireStatus(PluginVersionStatus.PUBLISHING);
+        this.status = PluginVersionStatus.PUBLISH_FAILED;
+        this.publishError = truncateError(sanitizedError);
+        this.nextAttemptAt = null;
+    }
+
+    public void markAwaitingReview() {
+        requireStatus(PluginVersionStatus.UPLOADED);
+        requireReleaseAllowed();
+        this.status = PluginVersionStatus.PENDING_REVIEW;
     }
 
     public void markPublished(long publishTimestamp) {
-        requireStatus(PluginVersionStatus.SCAN_PASSED, PluginVersionStatus.APPROVED,
-                PluginVersionStatus.PUBLISHING, PluginVersionStatus.YANKED, PluginVersionStatus.PENDING_REVIEW);
+        requireStatus(PluginVersionStatus.PUBLISHING, PluginVersionStatus.PENDING_REVIEW,
+                PluginVersionStatus.UPLOADED);
+        requireReleaseAllowed();
         this.status = PluginVersionStatus.PUBLISHED;
         this.publishTimestamp = publishTimestamp;
         this.publishError = null;
         this.nextAttemptAt = null;
     }
 
-        /**
-     * 可重试失败留在 PUBLISHING 并重新计算退避时间；重试耗尽则回落到 APPROVED
-         * （需要审核的空间）。免审空间的调用方可再显式把它移回 SCAN_PASSED。
-         */
-    /**
-     * 版本侧代发重试链的"可重试失败"落点（design §4.6 / §5.2）：
-     * 队列态（{@code APPROVED}，或免审退回的 {@code SCAN_PASSED}）保持不变，
-     * 只推进镜像计数与退避时间。
-     *
-     * <p>可重试失败刻意<b>不写</b> {@code publish_error}：该列是"已停机"的标记，
-     * 写上它 worker 就会把这一行当作终态跳过，自动重试链会静默断掉。
-     * 用户在重试期间看到的阶段文案由状态本身决定，停机后才展示脱敏原因。
-     */
+    /** 可重试的代发失败保留 PUBLISHING，并安排下一次尝试。 */
     public void schedulePublishRetry(Instant nextAttemptAt) {
         Objects.requireNonNull(nextAttemptAt, "nextAttemptAt must not be null");
-        requireStatus(PluginVersionStatus.APPROVED, PluginVersionStatus.SCAN_PASSED);
+        requireStatus(PluginVersionStatus.PUBLISHING);
         this.publishAttempt += 1;
         this.publishError = null;
         this.nextAttemptAt = nextAttemptAt;
     }
 
-    /**
-     * 版本侧代发重试链的停机落点（4xx 不可重试，或重试耗尽）：保留队列态与审核结论，
-     * 只写脱敏原因（调用方必须传稳定错误码，不带私服地址等内部细节）。
-     *
-     * <p>需要审核空间的行停在 {@code APPROVED}（"已通过审核，等待发布"）；
-     * 免审空间的行退回 {@code SCAN_PASSED} 且不带重试线索——失败后等手动重试，
-     * 不自动重发（design §5.2 的 {@code PUBLISHING → SCAN_PASSED} 回退边）。
-     */
+    /** 代发停机后进入 PUBLISH_FAILED，保留脱敏原因供手动重试。 */
     public void markPublishStopped(String sanitizedError) {
         requireNonBlank(sanitizedError, "sanitizedError");
-        requireStatus(PluginVersionStatus.APPROVED, PluginVersionStatus.SCAN_PASSED,
-                PluginVersionStatus.PUBLISHING);
+        requireStatus(PluginVersionStatus.PUBLISHING);
         this.publishAttempt += 1;
         this.publishError = truncateError(sanitizedError);
-        if (this.status == PluginVersionStatus.PUBLISHING) {
-            this.status = PluginVersionStatus.SCAN_PASSED;
-            this.nextAttemptAt = null;
-        } else {
-            // ck_plugin_version_publish_retry_coherence：APPROVED 必须携带 next_attempt_at。
-            this.nextAttemptAt = Instant.now(Clock.systemUTC());
-        }
+        this.status = PluginVersionStatus.PUBLISH_FAILED;
+        this.nextAttemptAt = null;
     }
 
-    /**
-     * 手动重试发布（作者或管理员，design §5.2 手动重试行）：重试计数清零、清掉停机原因、
-     * {@code next_attempt_at = now} 重新回到代发队列；不重走扫描与审核。
-     * 队列态本身不变（免审空间的行保持 {@code SCAN_PASSED}，不制造 {@code APPROVED}）。
-     */
+    /** 手动重试清除失败信息，并从 PUBLISH_FAILED 回到 PUBLISHING。 */
     public void queuePublishRetry(String actor) {
         requireNonBlank(actor, "actor");
-        requireStatus(PluginVersionStatus.APPROVED, PluginVersionStatus.SCAN_PASSED);
+        requireStatus(PluginVersionStatus.PUBLISH_FAILED);
         this.publishAttempt = 0;
         this.publishError = null;
         this.nextAttemptAt = Instant.now(Clock.systemUTC());
-    }
-
-    /**
-     * 代发不可重试/重试耗尽的终态落点（design §5.2）：
-     * 需审核空间停在 {@code APPROVED}（"已通过、待上架"），免审空间退回 {@code SCAN_PASSED}。
-     * 需审核空间保留 {@code next_attempt_at}（约束要求 APPROVED 必须携带），
-     * 免审空间不带重试线索——失败后等手动重试，不自动重发。
-     */
-    public void markPublishFailedTerminal(String error, boolean requiresReview) {
-        requireNonBlank(error, "error");
-        requireStatus(PluginVersionStatus.PUBLISHING);
-        this.publishAttempt += 1;
-        this.publishError = truncateError(error);
-        if (requiresReview) {
-            this.status = PluginVersionStatus.APPROVED;
-            this.nextAttemptAt = Instant.now(Clock.systemUTC());
-        } else {
-            this.status = PluginVersionStatus.SCAN_PASSED;
-            this.nextAttemptAt = null;
-        }
+        this.status = PluginVersionStatus.PUBLISHING;
     }
 
     public void reject(String reasonCode) {
@@ -418,10 +506,10 @@ public class PluginVersion {
         this.status = PluginVersionStatus.REJECTED;
     }
 
-    /** 撤回审核：{@code PENDING_REVIEW -> SCAN_PASSED}，与技能侧撤回后回到待提交状态一致。 */
+    /** 撤回审核：{@code PENDING_REVIEW -> UPLOADED}。 */
     public void withdrawReview() {
         requireStatus(PluginVersionStatus.PENDING_REVIEW);
-        this.status = PluginVersionStatus.SCAN_PASSED;
+        this.status = PluginVersionStatus.UPLOADED;
     }
 
     public void yank(String actor) {
@@ -433,7 +521,8 @@ public class PluginVersion {
     public void attachScanReport(Long reportId, PluginScanVerdict verdict) {
         this.scanReportId = Objects.requireNonNull(reportId, "reportId must not be null");
         this.scanVerdict = verdict == null ? null : verdict.dbValue();
-        this.scanWaived = verdict == PluginScanVerdict.RED && this.scanWaived;
+        // A waiver belongs to a report fingerprint. A new report must prove it again.
+        this.scanWaived = false;
     }
 
     /** Breaks the report reference before a whole-plugin delete removes submissions and their reports. */
@@ -456,7 +545,7 @@ public class PluginVersion {
     public boolean isIndexable() {
         return status == PluginVersionStatus.PUBLISHED
                 && scanVerdict != null
-                && !PluginScanVerdict.fromDbValue(scanVerdict).blocksIndex();
+                && (!PluginScanVerdict.fromDbValue(scanVerdict).blocksIndex() || scanWaived);
     }
 
     /** 索引生成使用的完整检查：父插件对外发布且父 id 与本版本匹配。 */
@@ -474,6 +563,12 @@ public class PluginVersion {
             }
         }
         throw new DomainConflictException("PLUGIN_VERSION_STATUS_CONFLICT", this.status);
+    }
+
+    private void requireReleaseAllowed() {
+        if (getScanVerdict() == PluginScanVerdict.RED && !scanWaived) {
+            throw new DomainConflictException("PLUGIN_SCAN_RED_NOT_WAIVED", id);
+        }
     }
 
     private static void requireNonBlank(String value, String field) {

@@ -19,7 +19,6 @@ import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitFieldContract;
-import com.scb.dshhub.domain.plugin.PluginSubmitRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
@@ -53,12 +52,13 @@ class PluginGitSubmitFieldTest {
         ArchiveLimits limits = new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L,
                 512L * 1024L, 10, 8L * 1024L * 1024L);
         service = new PluginSubmitService(
-                mock(PluginSubmitRepository.class), mock(PluginRepository.class),
-                mock(PluginVersionRepository.class), namespaces, mock(com.scb.dshhub.domain.namespace.NamespaceMemberService.class), mock(NpmRegistryPort.class),
+                mock(PluginRepository.class), mock(PluginVersionRepository.class), namespaces,
+                mock(com.scb.dshhub.domain.namespace.NamespaceMemberService.class), mock(NpmRegistryPort.class),
                 new SafeZipExtractor(), new NpmTarballNormalizer(), new PluginPackageInspector(),
                 mock(ObjectStorageService.class), mock(AuditLogService.class),
                 mock(RequestIdAccessor.class), limits,
                 new PluginSubmitCapabilityConfig(true, false), GitSourceConfig.disabled(),
+                mock(PluginGitPreflight.class), mock(PluginNpmPreflight.class),
                 Clock.fixed(Instant.parse("2026-12-02T00:00:00Z"), ZoneOffset.UTC));
     }
 

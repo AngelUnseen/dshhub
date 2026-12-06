@@ -39,6 +39,7 @@ function envelope(body: unknown) {
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
+  if (url.endsWith('/api/v1/plugins/market')) return envelope({ uploadSourcesEnabled: true })
   if (url.includes('/api/v1/plugins/git/preflight')) {
     return envelope({
       ok: false,
@@ -50,7 +51,11 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
     })
   }
   if (url.includes('/api/web/plugins/submissions') && init?.method === 'POST') {
-    return envelope({ submissionId: 1, status: 'RECEIVED', pollAfterMs: 2000 })
+    return envelope({ versionId: 1, status: 'DRAFT', pollAfterMs: 2000 })
+  }
+  if (url.includes('/api/web/plugins/versions/1/progress')) {
+    return envelope({ versionId: 1, status: 'DRAFT', scanAttempt: 0, scanVerdict: null,
+      scanWaived: false, publishAttempt: 0, publishError: null })
   }
   throw new Error(`unexpected fetch: ${url}`)
 })
@@ -119,7 +124,7 @@ describe('T14 Git / folder source panels', () => {
     await waitFor(() => expect(zipFolder).toHaveBeenCalled())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
-    await waitFor(() => expect(screen.getByText('plugin.submit.progress.stage.RECEIVED')).toBeTruthy())
+    await waitFor(() => expect(screen.getByText('plugin.submit.progress.stage.DRAFT')).toBeTruthy())
     const bodies = fetchMock.mock.calls
       .filter(([input, init]) => String(input).includes('/submissions') && init?.method === 'POST')
       .map(([, init]) => init?.body as FormData)

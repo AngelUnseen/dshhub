@@ -72,10 +72,10 @@ class PluginMigrationContractTest {
     }
 
     @Test
-    void approvedVersionsRequireANextAttemptAt() throws IOException {
-        String sql = migration();
-        assertThat(sql).contains("CONSTRAINT ck_plugin_version_publish_retry_coherence CHECK (");
-        assertThat(sql).contains("AND (status <> 'APPROVED' OR next_attempt_at IS NOT NULL)");
+    void publicationRetryScheduleOnlyBelongsToPublishingVersions() throws IOException {
+        String sql = Files.readString(migrationDir().resolve("V10002__plugin_version_runtime_foundation.sql"));
+        assertThat(sql).contains("ALTER TABLE plugin_version DROP CONSTRAINT ck_plugin_version_publish_retry_coherence")
+                .contains("next_attempt_at IS NULL OR status = 'PUBLISHING'");
     }
 
     @Test
@@ -102,8 +102,8 @@ class PluginMigrationContractTest {
 
         List<String> orderedColumns = List.of("id ", "namespace_id", "slug", "package_name", "display_name",
                 "summary", "owner_id", "visibility", "status", "latest_version_id", "icon_key", "hidden ",
-                "hidden_at", "hidden_by", "prompt_copy_count", "created_at",
-                "created_by", "updated_at", "updated_by", "search_vector");
+                "hidden_at", "hidden_by", "prompt_copy_count", "created_by",
+                "created_at", "updated_by", "updated_at", "search_vector");
         int previous = -1;
         for (String column : orderedColumns) {
             int current = block.indexOf(column);
