@@ -5740,7 +5740,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail"];
+        get: operations["getPluginDetail"];
         put?: never;
         post?: never;
         delete: operations["deletePlugin_1"];
@@ -5756,7 +5756,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail_1"];
+        get: operations["getPluginDetail_1"];
         put?: never;
         post?: never;
         delete: operations["deletePlugin"];
@@ -6092,7 +6092,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail_2"];
+        get: operations["detail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6108,7 +6108,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail_3"];
+        get: operations["detail_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10571,14 +10571,21 @@ export interface components {
             publishError?: string;
         };
         PluginDetailResponse: {
+            /** Format: int64 */
+            id?: number;
             namespace?: string;
             slug?: string;
             packageName?: string;
             displayName?: string;
             summary?: string;
             iconUrl?: string;
-            author?: string;
-            homepage?: string;
+            ownerId?: string;
+            ownerDisplayName?: string;
+            /**
+             * Format: uri
+             * @description Absolute public plugin page URL, or null when no trusted public website is configured
+             */
+            webUrl?: string | null;
             visibility?: string;
             namespaceIsPublic?: boolean;
             statusKey?: string;
@@ -10591,9 +10598,7 @@ export interface components {
             gitUrl?: string;
             gitCommit?: string;
             gitBranch?: string;
-            versions?: components["schemas"]["PluginVersionSummaryResponse"][];
             labels?: components["schemas"]["LabelDto"][];
-            canManageLabels?: boolean;
             manualInstallCommand?: string;
             canManageLifecycle?: boolean;
             /** @enum {string} */
@@ -22636,7 +22641,7 @@ export interface operations {
             };
         };
     };
-    detail: {
+    getPluginDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -22682,7 +22687,7 @@ export interface operations {
             };
         };
     };
-    detail_1: {
+    getPluginDetail_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -23182,7 +23187,7 @@ export interface operations {
             };
         };
     };
-    detail_2: {
+    detail: {
         parameters: {
             query?: {
                 cursor?: string;
@@ -23207,7 +23212,7 @@ export interface operations {
             };
         };
     };
-    detail_3: {
+    detail_1: {
         parameters: {
             query?: {
                 cursor?: string;

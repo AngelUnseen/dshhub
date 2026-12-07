@@ -57,11 +57,12 @@ class PluginDetailControllerTest {
     void ignoresVersionQueryAndReturnsTheLatestPromptWithNoStore() throws Exception {
         String prompt = "Install demo@2.0.0 using the document for 2.0.0";
         var detail = new PluginDetailResponse(
-                10L, "team", "demo", "demo", null, null, null, "author", null,
+                10L, "team", "demo", "demo", null, null, null,
+                "owner-1", "Owner", "https://dshhub.example.com/plugins/team/demo",
                 "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
-                null, null, null, List.of(), List.of(), null, false, com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE, false, null, false,
+                null, null, null, List.of(), null, false, com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE, false, null, false,
                 PluginDetailResponse.ResolutionMode.PUBLISHED, null);
-        when(query.detail(eq("team"), eq("demo"), any())).thenReturn(PluginQueryService.Lookup.found(detail));
+        when(query.detail(eq("team"), eq("demo"), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";
         byte[] body = mvc.perform(get(path))
@@ -83,8 +84,7 @@ class PluginDetailControllerTest {
     void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
         when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any()))
                 .thenReturn(new PluginSearchAppService.SearchResponse(List.of(), 0, 0, 20));
-        when(query.versionList(eq("team"), eq("demo"), any()))
-                .thenReturn(PluginQueryService.Lookup.found(List.of()));
+        when(query.versionList(eq("team"), eq("demo"), any())).thenReturn(List.of());
 
         for (String path : List.of("/api/v1/plugins", "/api/v1/plugins/team/demo/versions")) {
             mvc.perform(get(path))

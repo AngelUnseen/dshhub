@@ -137,8 +137,8 @@ class S17InstallPromptUniquenessTest {
                 listedVersion(21L, "1.1.0", 1_700_000_200L));
 
         PluginDetailResponse detail = detail();
-
-        List<String> latests = detail.versions().stream()
+        // 版本历史已从详情响应里拆出去（与技能侧一致），由 GET /versions 单独提供。
+        List<String> latests = service.versionList("team-a", "hello", PluginVisibilityActor.anonymous()).stream()
                 .filter(PluginVersionSummaryResponse::latest)
                 .map(PluginVersionSummaryResponse::version)
                 .toList();
@@ -148,7 +148,7 @@ class S17InstallPromptUniquenessTest {
     // ---------------------------------------------------------------- fixtures
 
     private PluginDetailResponse detail() {
-        return service.detail("team-a", "hello", PluginVisibilityActor.anonymous()).value();
+        return service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
     }
 
     private void givenHistory(PluginVersion... history) {

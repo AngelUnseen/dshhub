@@ -10,6 +10,7 @@ import { PluginScanReport } from '@/features/plugin/plugin-scan-report'
 import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { PluginLabelPanel } from '@/features/plugin/plugin-label-panel'
 import { toPluginLabels, usePluginLabelDetail } from '@/features/plugin/plugin-label-queries'
+import { usePluginVersions } from '@/features/plugin/plugin-version-queries'
 import { PluginCopyButton } from '@/features/plugin/plugin-page-display'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
@@ -33,6 +34,10 @@ export function PluginDetailPage() {
   const canManageLabels = Boolean(user && (detail.data?.canManageLifecycle || hasRole('SUPER_ADMIN')))
   // 未上架插件的作者预览：与已上架分支共用同一套版式，只是没有安装信息、改由草稿横幅交代状态。
   const draft = detail.data?.resolutionMode === 'OWNER_PREVIEW' ? detail.data.ownerPreviewVersion : null
+  // 与技能侧同口径：版本历史由 GET /{namespace}/{slug}/versions 单独提供，不内联在详情响应里。
+  // 未上架插件没有可读版本（该接口 404），草稿态不发请求。
+  const versions = usePluginVersions(namespace, slug, detail.data?.resolutionMode === 'PUBLISHED')
+  const versionRows = versions.data ?? []
   const draftVersion = draft?.version
   // 扫描报告在草稿态指向待上架的那一份，上架后才是最新已上架版本。
   const scanVersion = draftVersion ?? detail.data?.latestVersion
@@ -67,7 +72,9 @@ export function PluginDetailPage() {
             {detail.data.iconUrl && <img className="size-12 rounded object-contain" src={detail.data.iconUrl} alt="" />}
             <h1 className="break-words font-heading text-3xl font-semibold">{detail.data.displayName ?? detail.data.packageName ?? slug}</h1>
             <p className="break-all font-mono text-sm">{detail.data.packageName}</p>
-            <p className="text-sm text-muted-foreground">{detail.data.author}</p>
+            {detail.data.ownerDisplayName && (
+              <p className="text-sm text-muted-foreground">{t('plugin.detail.authorLabel', { name: detail.data.ownerDisplayName })}</p>
+            )}
             {detail.data.statusKey && <p className="text-sm">{t(detail.data.statusKey)}</p>}
             {detail.data.noticeKey && <p className="text-sm text-muted-foreground">{t(detail.data.noticeKey)}</p>}
             <p className="whitespace-pre-wrap break-words">{detail.data.summary}</p>
@@ -142,11 +149,11 @@ export function PluginDetailPage() {
               </p>}
             </section>
           )}
-          {!!detail.data.versions?.length && (
+          {!!versionRows.length && (
             <section className="space-y-3">
               <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.history')}</h2>
               <ul className="divide-y divide-border">
-                {detail.data.versions.map(version => (
+                {versionRows.map(version => (
                   <li key={version.version} className="flex flex-wrap gap-x-4 gap-y-1 py-2 text-sm">
                     <span className="font-mono">{version.version}</span>
                     {(version.sourceType === 'npm' || version.sourceType === 'git') && <span>{version.sourceType}</span>}

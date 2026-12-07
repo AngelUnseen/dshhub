@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ApiError, fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
+import { getPluginVersionsQueryKey } from '@/shared/hooks/query-keys'
 import { Button } from '@/shared/ui/button'
 import { resolvePluginError } from './plugin-error-codes'
 import { pluginLabelQueryKeys } from './plugin-label-queries'
@@ -31,6 +32,8 @@ function useAction(namespace: string, slug: string, onSuccess?: () => void) {
         client.invalidateQueries({ queryKey: pluginLabelQueryKeys.namespace(namespace) }),
         client.invalidateQueries({ queryKey: pluginLabelQueryKeys.list }),
         client.invalidateQueries({ queryKey: pluginLabelQueryKeys.detail(namespace, slug) }),
+        // 版本历史现在由 GET /versions 单独提供（不再内联在详情里），撤版后必须一起失效。
+        client.invalidateQueries({ queryKey: getPluginVersionsQueryKey(namespace, slug) }),
       ])
       onSuccess?.()
     },

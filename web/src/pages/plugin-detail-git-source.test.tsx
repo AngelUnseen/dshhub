@@ -42,9 +42,15 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
       packageName: 'demo',
       latestVersion: '2.0.0',
       installPrompt: 'Install demo@2.0.0 using the document for 2.0.0',
-      versions: [{ version: '2.0.0', latest: true, sourceType: 'git' }],
+      resolutionMode: 'PUBLISHED',
       ...gitFields,
     },
+  }),
+}))
+vi.mock('@/features/plugin/plugin-version-queries', () => ({
+  usePluginVersions: () => ({
+    data: [{ version: '2.0.0', latest: true, sourceType: 'git' }],
+    refetch: vi.fn(),
   }),
 }))
 

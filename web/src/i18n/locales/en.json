@@ -3968,6 +3968,7 @@
       "error": "The action failed. Try again."
     },
     "detail": {
+      "authorLabel": "By {{name}}",
       "source": {
         "git": "Git source",
         "repo": "Repository",

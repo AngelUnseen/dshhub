@@ -5,12 +5,15 @@ import java.util.List;
 /**
  * {@code GET /api/v1/plugins/{namespace}/{slug}} 的响应体（design §7.2.1、§7.3）。
  *
- * <p>三条不能违反的口径：
+ * <p>字段口径与技能侧 {@link SkillDetailResponse} 对齐：<b>作者身份下发 {@code ownerId} +
+ * {@code ownerDisplayName}</b>（不预先渲染"作者是谁"这类展示串），<b>不内联版本历史</b>——
+ * 版本列表由 {@code GET /{namespace}/{slug}/versions} 单独提供，与技能侧
+ * {@code GET /skills/{namespace}/{slug}/versions} 同形。
+ *
+ * <p>其余不能违反的口径：
  * <ol>
  *   <li>{@code installPrompt} <b>只有一个</b>：句中两处版本由服务端同一个变量拼两次，
  *       逐字符相等且等于构造响应那一刻的最新 {@code PUBLISHED} 版本；前端不得拼、不得替换；</li>
- *   <li>{@code versions[]} 是只读历史，键集合见 {@link PluginVersionSummaryResponse}，
- *       不含逐版本提示词与安装路径；</li>
  *   <li>{@code visibility} 与 {@code namespaceIsPublic} <b>成对下发</b>：只给一个必然渲染错
  *       （{@code PUBLIC} 落私有空间仍是"上架但不进索引"）。</li>
  * </ol>
@@ -29,8 +32,9 @@ import java.util.List;
  * @param displayName 展示名（单语）；为空时前端回落 {@code packageName}
  * @param summary 一句话简介（单语）；可为 {@code null}
  * @param iconUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
- * @param author 作者展示名（由 {@code owner_id} 回查用户账号）；可为 {@code null}
- * @param homepage 详情页绝对 URL
+ * @param ownerId 作者用户 id；与技能侧同义，前端据此判定"是不是我自己的"
+ * @param ownerDisplayName 作者展示名（由 {@code ownerId} 回查用户账号）；账号缺失为 {@code null}
+ * @param webUrl 插件详情页绝对 URL
  * @param visibility 可见范围（{@code PUBLIC} / {@code NAMESPACE_ONLY} / {@code PRIVATE}）
  * @param namespaceIsPublic 所属空间是否公开（v1 口径：空间 {@code ACTIVE}）
  * @param statusKey 状态文案 i18n key（由 {@code PluginVisibilityPolicy} 决定）
@@ -42,9 +46,13 @@ import java.util.List;
  * @param gitUrl Git 来源最新上架版本的规范化仓库地址；非 Git 来源为 {@code null}
  * @param gitCommit Git 来源最新上架版本锁定的默认分支 HEAD commit；非 Git 来源为 {@code null}
  * @param gitBranch Git 来源最新上架版本锁定的默认分支名；非 Git 来源为 {@code null}
- * @param versions 只读版本历史
  * @param labels 已挂载标签；查询服务返回空列表，由控制器经 {@link #withLabels} 填入
  * @param manualInstallCommand 当前受限版本的手工安装命令
+ * @param canManageLifecycle 调用方能否管理该插件的生命周期（改可见性、撤版本等）
+ * @param status 插件状态（{@code ACTIVE} / {@code ARCHIVED}）
+ * @param hidden 是否被平台隐藏
+ * @param publishedVersion 最新已上架版本快照；未上架为 {@code null}
+ * @param hasPendingWork 是否有待处理的版本工作（审核中 / 发布中 / 待上架）
  * @param resolutionMode 本次响应的解析口径：{@code PUBLISHED}（已上架）或 {@code OWNER_PREVIEW}（作者看自己的未上架插件）
  * @param ownerPreviewVersion 未上架的最新版本；{@code PUBLISHED} 口径下恒为 {@code null}
  */
@@ -55,8 +63,11 @@ public record PluginDetailResponse(Long id,
                                    String displayName,
                                    String summary,
                                    String iconUrl,
-                                   String author,
-                                   String homepage,
+                                   String ownerId,
+                                   String ownerDisplayName,
+                                   @io.swagger.v3.oas.annotations.media.Schema(nullable = true, format = "uri",
+                                           description = "Absolute public plugin page URL, or null when no trusted public website is configured")
+                                   String webUrl,
                                    String visibility,
                                    boolean namespaceIsPublic,
                                    String statusKey,
@@ -68,7 +79,6 @@ public record PluginDetailResponse(Long id,
                                    String gitUrl,
                                    String gitCommit,
                                    String gitBranch,
-                                   List<PluginVersionSummaryResponse> versions,
                                    List<LabelDto> labels,
                                    String manualInstallCommand,
                                    boolean canManageLifecycle,
@@ -91,8 +101,8 @@ public record PluginDetailResponse(Long id,
      */
     public PluginDetailResponse withLabels(List<LabelDto> labels) {
         return new PluginDetailResponse(id, namespace, slug, packageName, displayName, summary, iconUrl,
-                author, homepage, visibility, namespaceIsPublic, statusKey, noticeKey, promptCopyCount,
-                latestVersion, installPrompt, npmRegistry, gitUrl, gitCommit, gitBranch, versions,
+                ownerId, ownerDisplayName, webUrl, visibility, namespaceIsPublic, statusKey, noticeKey,
+                promptCopyCount, latestVersion, installPrompt, npmRegistry, gitUrl, gitCommit, gitBranch,
                 labels != null ? labels : List.of(),
                 manualInstallCommand, canManageLifecycle, status, hidden, publishedVersion, hasPendingWork,
                 resolutionMode, ownerPreviewVersion);

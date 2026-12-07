@@ -4,8 +4,6 @@ import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
-import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
-import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginDetailResponse;
@@ -69,10 +67,10 @@ public class PluginController extends BaseApiController {
     /**
      * 获取插件详情。
      *
-     * <p>移植技能侧 {@code SkillController#getSkillDetail} 的分工：查询服务只解析资源与
-     * 详情投影，标签由控制器按已解析到的 {@code id} 调标签应用服务填入——与
-     * {@code GET /{namespace}/{slug}/labels} 共用同一个 {@link PluginLabelAppService}，
-     * 排序 / 展示名口径只维护一份；已经做过可见性裁决的请求不再重复解析资源。
+     * <p>与技能侧 {@code SkillController#getSkillDetail} 同一分工：查询服务解析资源、裁决可见性
+     * 并返回详情投影（看不到就抛 403 / 404 领域异常），控制器只把标签按已解析到的 {@code id}
+     * 填进响应——与 {@code GET /{namespace}/{slug}/labels} 共用同一个
+     * {@link PluginLabelAppService}，排序 / 展示名口径只维护一份。
      */
     @GetMapping("/{namespace}/{slug}")
     public ApiResponse<PluginDetailResponse> getPluginDetail(
@@ -80,21 +78,16 @@ public class PluginController extends BaseApiController {
             @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
-        PluginQueryService.Lookup<PluginDetailResponse> lookup =
+        PluginDetailResponse detail =
                 pluginQueryService.detail(namespace, slug, PluginActorProjections.actor(principal, roles));
-        if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
-            throw new DomainForbiddenException("error.forbidden");
-        }
-        if (lookup.denial() == PluginQueryService.Denial.NOT_FOUND) {
-            throw new DomainNotFoundException("error.notFound");
-        }
-        PluginDetailResponse detail = lookup.value();
         return ok("response.success.read",
                 detail.withLabels(pluginLabelAppService.listPluginLabelsByPluginId(detail.id())));
     }
 
     /**
-     * 列出插件版本。
+     * 列出可见版本。
+     *
+     * <p>版本历史不内联在详情响应里（与技能侧一致）：详情页单独调本接口渲染历史区块。
      */
     @GetMapping("/{namespace}/{slug}/versions")
     public ApiResponse<List<PluginVersionSummaryResponse>> listVersions(
@@ -102,14 +95,7 @@ public class PluginController extends BaseApiController {
             @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
-        PluginQueryService.Lookup<List<PluginVersionSummaryResponse>> lookup =
-                pluginQueryService.versionList(namespace, slug, PluginActorProjections.actor(principal, roles));
-        if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
-            throw new DomainForbiddenException("error.forbidden");
-        }
-        if (lookup.denial() == PluginQueryService.Denial.NOT_FOUND) {
-            throw new DomainNotFoundException("error.notFound");
-        }
-        return ok("response.success.read", lookup.value());
+        return ok("response.success.read",
+                pluginQueryService.versionList(namespace, slug, PluginActorProjections.actor(principal, roles)));
     }
 }

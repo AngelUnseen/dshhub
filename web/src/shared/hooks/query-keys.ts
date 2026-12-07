@@ -25,6 +25,11 @@ export function getPluginLabelsQueryKey(namespace: string, slug: string) {
   return ['labels', 'plugin', namespace, slug, getI18nCacheKey()] as const
 }
 
+/** 插件版本历史：与技能侧 `['skills', ns, slug, 'versions']` 同形，详情响应不再内联。 */
+export function getPluginVersionsQueryKey(namespace: string, slug: string) {
+  return ['plugins', 'versions', namespace, slug] as const
+}
+
 export function getAdminLabelDefinitionsQueryKey() {
   return ['labels', 'admin', getI18nCacheKey()] as const
 }

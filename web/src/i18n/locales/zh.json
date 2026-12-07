@@ -3966,6 +3966,7 @@
       "error": "操作失败，请重试。"
     },
     "detail": {
+      "authorLabel": "作者 {{name}}",
       "source": {
         "git": "Git 来源",
         "repo": "仓库地址",

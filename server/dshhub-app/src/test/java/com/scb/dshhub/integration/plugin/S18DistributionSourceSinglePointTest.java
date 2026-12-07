@@ -174,7 +174,7 @@ class S18DistributionSourceSinglePointTest {
 
     private String detailSourceType() {
         List<PluginVersionSummaryResponse> summaries = queryService.versionList("team-a", "hello",
-                PluginVisibilityActor.anonymous()).value();
+                PluginVisibilityActor.anonymous());
         return summaries.isEmpty() ? null : summaries.getFirst().sourceType();
     }
 

@@ -3966,6 +3966,7 @@
       "error": "작업에 실패했습니다. 다시 시도하세요."
     },
     "detail": {
+      "authorLabel": "작성자 {{name}}",
       "source": {
         "git": "Git 출처",
         "repo": "저장소 주소",

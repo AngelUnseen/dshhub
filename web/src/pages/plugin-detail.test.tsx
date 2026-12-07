@@ -7,6 +7,7 @@ import { PluginDetailPage } from './plugin-detail'
 const prompt = 'Install demo@2.0.0 using the document for 2.0.0'
 const copy = vi.fn().mockResolvedValue(undefined)
 const refetch = vi.fn()
+const versionsRefetch = vi.fn()
 const toastError = vi.hoisted(() => vi.fn())
 const retryPublish = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 let dataUpdatedAt: number
@@ -31,8 +32,8 @@ vi.mock('@/features/plugin/plugin-publish', () => ({
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number; version?: string }) =>
-      [key, options?.count ?? options?.version].filter(value => value !== undefined).join(' '),
+    t: (key: string, options?: { count?: number; version?: string; name?: string }) =>
+      [key, options?.count ?? options?.version ?? options?.name].filter(value => value !== undefined).join(' '),
     i18n: { resolvedLanguage: 'en' },
   }),
 }))
@@ -53,10 +54,11 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
     refetch,
     data: {
       packageName: 'demo',
+      ownerId: 'author-1',
+      ownerDisplayName: 'Alice',
       latestVersion: draft ? null : '2.0.0',
       installPrompt: draft ? null : prompt,
       promptCopyCount: 4,
-      versions: draft ? [] : [{ version: '2.0.0', latest: true }, { version: '1.0.0', yanked: true }],
       canManageLifecycle: manager,
       status: active ? 'ACTIVE' : 'ARCHIVED',
       hidden,
@@ -68,6 +70,13 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
     },
   }),
 }))
+// 版本历史与技能侧同形：详情不再内联 versions，历史区块单独取 GET /versions。
+vi.mock('@/features/plugin/plugin-version-queries', () => ({
+  usePluginVersions: () => ({
+    data: draft ? [] : [{ version: '2.0.0', latest: true }, { version: '1.0.0', yanked: true }],
+    refetch: versionsRefetch,
+  }),
+}))
 
 afterEach(() => {
   manager = false
@@ -75,6 +84,7 @@ afterEach(() => {
   active = true
   draft = false
   refetch.mockReset()
+  versionsRefetch.mockReset()
   cleanup()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
@@ -129,6 +139,8 @@ it('S19 renders one copy action for the latest version and read-only history', a
   expect(container.querySelector('select,[role=listbox],input[type=radio],input[name=version]')).toBeNull()
   expect(screen.getAllByRole('button')).toHaveLength(1)
   expect(screen.queryByText('Managed scan evidence')).toBeNull()
+  // 作者身份与技能侧同口径：页面用 ownerDisplayName 渲染，不再读预先拼好的 author 串。
+  expect(screen.getByText('plugin.detail.authorLabel Alice')).toBeTruthy()
   expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
   expect(screen.getByText('1.0.0')).toBeTruthy()
   expect(screen.getByText('plugin.pages.yanked')).toBeTruthy()
