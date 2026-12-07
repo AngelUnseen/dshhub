@@ -195,8 +195,8 @@ export function PluginDetailPage() {
               )}
             </div>
             <div className="flex items-center gap-4">
-              {detail.data.iconUrl ? (
-                <img className="size-16 shrink-0 rounded-xl object-contain" src={detail.data.iconUrl} alt="" />
+              {detail.data.avatarUrl ? (
+                <img className="size-16 shrink-0 rounded-xl object-contain" src={detail.data.avatarUrl} alt="" />
               ) : (
                 <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-2xl font-semibold uppercase text-primary">
                   {displayName.slice(0, 1)}

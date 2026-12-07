@@ -65,7 +65,7 @@ public class PluginHardDeleteService {
         for (PluginVersion version : versions) {
             scanReportRepository.detachVersion(version.getId());
         }
-        storageKeys.add(plugin.getIconKey());
+        storageKeys.add(plugin.getActiveAvatarId());
 
         plugin.clearLatestVersion();
         pluginRepository.save(plugin);

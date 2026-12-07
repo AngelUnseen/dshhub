@@ -172,7 +172,7 @@ class PluginLabelServiceTest {
         when(pluginRepository.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(labelDefinitionRepository.findBySlugIgnoreCase(LABEL_SLUG)).thenReturn(Optional.of(label));
         return new PluginLabelService(pluginRepository, labelDefinitionRepository, pluginLabelRepository,
-                new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class)), 10);
+                new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class), mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class)), 10);
     }
 
     private List<PluginLabel> fullLabelSet() {

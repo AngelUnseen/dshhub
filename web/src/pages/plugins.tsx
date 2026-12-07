@@ -123,7 +123,7 @@ export function PluginsPage() {
               <li key={key}>
                 <Card className="h-full space-y-2 p-4">
                   <div className="flex items-start justify-between gap-2">
-                    {item.iconUrl && <img className="size-8 rounded object-contain" src={item.iconUrl} alt="" loading="lazy" />}
+                    {item.avatarUrl && <img className="size-8 rounded object-contain" src={item.avatarUrl} alt="" loading="lazy" />}
                     <Link className="min-w-0 flex-1 break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
                       {item.displayName ?? item.packageName ?? item.slug}
                     </Link>

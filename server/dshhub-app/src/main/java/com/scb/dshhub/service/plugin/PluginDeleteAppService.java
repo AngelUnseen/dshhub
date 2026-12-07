@@ -54,7 +54,7 @@ public class PluginDeleteAppService {
                                      String userId,
                                      AuditRequestContext auditContext) {
         String normalizedNamespace = NameSpaceUtil.normalizeNamespace(namespace);
-        Optional<Plugin> target = pluginRepository.findByNamespaceSlugAndSlug(namespace, slug);
+        Optional<Plugin> target = pluginRepository.findByNamespaceSlugAndSlug(normalizedNamespace, slug);
         return target
                 .map(plugin -> deleteExistingPlugin(plugin, normalizedNamespace, slug, userId, auditContext, false, null))
                 .orElseGet(() -> new DeleteResult(null, normalizedNamespace, slug, false));
@@ -80,7 +80,7 @@ public class PluginDeleteAppService {
                                                PlatformPrincipal principal,
                                                AuditRequestContext auditContext) {
         String normalizedNamespace = NameSpaceUtil.normalizeNamespace(namespace);
-        Optional<Plugin> target = pluginRepository.findByNamespaceSlugAndSlug(namespace, slug);
+        Optional<Plugin> target = pluginRepository.findByNamespaceSlugAndSlug(normalizedNamespace, slug);
         return target
                 .map(plugin -> deleteExistingPlugin(plugin, normalizedNamespace, slug, principal.userId(), auditContext, true, principal))
                 .orElseGet(() -> new DeleteResult(null, normalizedNamespace, slug, false));

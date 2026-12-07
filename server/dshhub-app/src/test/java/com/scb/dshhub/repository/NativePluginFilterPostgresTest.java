@@ -11,6 +11,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
+import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.support.PostgresTestImage;
 import java.sql.Timestamp;
@@ -42,7 +43,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
 @Testcontainers(disabledWithoutDocker = true)
-@Import({JpaMyPluginQueryRepository.class, JpaHiddenPluginQueryRepository.class, PluginNamespaceContexts.class})
+@Import({JpaMyPluginQueryRepository.class, JpaHiddenPluginQueryRepository.class,
+        PluginNamespaceContexts.class, PluginOwnerDisplayNames.class})
 class NativePluginFilterPostgresTest {
 
     @Container
@@ -118,7 +120,8 @@ class NativePluginFilterPostgresTest {
         assertThat(first.getContent().getFirst().getOwnerId()).isEqualTo("owner");
         assertThat(first.getContent().getFirst().getPackageName()).isNotBlank();
 
-        Page<Plugin> second = pendingQueries.findPendingPlugins("owner", "", null, PageRequest.of(1, 2));
+        // 第二页：offset=1、limit=1，与第一页同口径只翻一页，验证分页确实落在数据库侧。
+        Page<Plugin> second = pendingQueries.findPendingPlugins("owner", "", null, PageRequest.of(1, 1));
         assertThat(second.getTotalElements()).isEqualTo(3);
         assertThat(second.getContent()).extracting(Plugin::getSlug).containsExactly("awaiting");
 
@@ -162,9 +165,16 @@ class NativePluginFilterPostgresTest {
     }
 
     private Namespace namespace(String slug) {
+        account("owner");
         Namespace persisted = entityManager.persistFlushFind(new Namespace(slug, slug, "owner"));
         entityManager.clear();
         return persisted;
+    }
+
+    /** namespace.created_by 是指向 user_account 的外键，先落账号再落空间。 */
+    private void account(String userId) {
+        jdbc.update("insert into user_account(id, display_name) values (?, ?) on conflict (id) do nothing",
+                userId, userId);
     }
 
     private long plugin(String slug, String owner, Long namespaceId, PluginStatus status, boolean hidden,
@@ -180,6 +190,8 @@ class NativePluginFilterPostgresTest {
     private void version(long pluginId, String number, PluginVersionStatus status, PluginSubmitSource source,
                          Instant createdAt, Instant publishedAt) {
         PluginVersion version = new PluginVersion(pluginId, number, PluginSourceType.NPM, source, "owner");
+        // ck_plugin_version_source_coherence：npm 来源必须带 registry 才算自洽。
+        version.setNpmRegistry("https://registry.npmjs.org");
         entityManager.persistAndFlush(version);
         jdbc.update("update plugin_version set status = ?, created_at = ?, updated_at = ?, published_at = ? "
                         + "where id = ?",

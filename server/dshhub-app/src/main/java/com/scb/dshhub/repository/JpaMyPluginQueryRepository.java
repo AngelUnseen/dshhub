@@ -116,7 +116,11 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
     public Page<Plugin> findPendingPlugins(String ownerId, String keyword, Long namespaceId,
                                            Pageable pageable) {
         String query = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
-        Long resolvedNamespaceId = namespaceId != null && namespaceId == -1L ? -1L : namespaceId;
+        // 同 JpaHiddenPluginQueryRepository：三元 else 分支会拆箱 null，显式判空。
+        Long resolvedNamespaceId = namespaceId;
+        if (resolvedNamespaceId != null && resolvedNamespaceId == -1L) {
+            resolvedNamespaceId = -1L;
+        }
         var rows = entityManager.createNativeQuery("SELECT p.* " + PENDING_FROM_WHERE
                 + " ORDER BY p.updated_at DESC NULLS LAST, p.id DESC", Plugin.class);
         var count = entityManager.createNativeQuery("SELECT COUNT(*) " + PENDING_FROM_WHERE);
@@ -190,7 +194,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 plugin.getPackageName(),
                 blankToNull(plugin.getDisplayName()),
                 blankToNull(plugin.getSummary()),
-                queryService.iconUrl(plugin.getIconKey()),
+                queryService.avatarUrl(plugin.getActiveAvatarId()),
                 firstNonBlank(ownerNames.get(plugin.getOwnerId()), namespace.getDisplayName()),
                 plugin.getStatus(),
                 publishedVersion,
@@ -200,7 +204,9 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 decision.statusKey(),
                 decision.noticeKey(),
                 null, null, null,
-                plugin.isHidden());
+                plugin.isHidden(),
+                // 作者工作区投影由应用服务按身份补（见 MyPluginAppService）。
+                null);
     }
 
     private Map<Long, Namespace> namespacesById(List<Plugin> plugins) {

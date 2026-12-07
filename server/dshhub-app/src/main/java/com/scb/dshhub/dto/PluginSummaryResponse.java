@@ -14,7 +14,7 @@ import java.util.List;
  * @param packageName npm 包名（卡片标题缺省展示它）
  * @param displayName 展示名（单语）；为空时前端回落 {@code packageName}
  * @param summary 一句话简介（单语）；为 {@code null} 时卡片不占位
- * @param iconUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
+ * @param avatarUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
  * @param author 作者展示名（由 {@code owner_id} 回查用户账号）；可为 {@code null}
  * @param status 插件生命周期状态
  * @param publishedVersion 当前最新已上架版本的生命周期摘要；与技能侧同用
@@ -29,6 +29,8 @@ import java.util.List;
  * @param awaitingPublishVersion 个人列表中的待发布版本；无此类版本时省略
  * @param publishError 待发布版本的脱敏错误码；无错误时省略
  * @param hidden 与 status 正交的隐藏标志；true 时前端「已隐藏」优先于状态文案
+ * @param managementState 作者工作区投影；只在「我的插件」下发，市场与空间列表恒为 {@code null}。
+ *        与技能侧 {@code SkillSummaryResponse#managementState} 同位置同用途——公开发现链路不带管理字段
  */
 public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     String namespace,
@@ -36,7 +38,7 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     String packageName,
                                     String displayName,
                                     String summary,
-                                    String iconUrl,
+                                    String avatarUrl,
                                     String author,
                                     PluginStatus status,
                                     PluginLifecycleVersionResponse publishedVersion,
@@ -48,36 +50,55 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) List<LabelDto> labels,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String awaitingPublishVersion,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String publishError,
-                                    boolean hidden) {
+                                    boolean hidden,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) ManagementState managementState) {
+
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
-            String summary, String iconUrl, String author, PluginStatus status,
+            String summary, String avatarUrl, String author, PluginStatus status,
             PluginLifecycleVersionResponse publishedVersion, Long promptCopyCount, String visibility,
             boolean namespaceIsPublic, String statusKey, String noticeKey, List<LabelDto> labels) {
-        this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, status,
+        this(id, namespace, slug, packageName, displayName, summary, avatarUrl, author, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
-                null, null, false);
+                null, null, false, null);
     }
 
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
-            String summary, String iconUrl, String author, PluginStatus status,
+            String summary, String avatarUrl, String author, PluginStatus status,
             PluginLifecycleVersionResponse publishedVersion, Long promptCopyCount, String visibility,
             boolean namespaceIsPublic, String statusKey, String noticeKey, List<LabelDto> labels,
             String awaitingPublishVersion, String publishError) {
-        this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, status,
+        this(id, namespace, slug, packageName, displayName, summary, avatarUrl, author, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
-                awaitingPublishVersion, publishError, false);
+                awaitingPublishVersion, publishError, false, null);
     }
 
     public PluginSummaryResponse withPublication(String awaitingPublishVersion, String publishError) {
-        return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, iconUrl, author,
+        return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, avatarUrl, author,
                 status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden);
+                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, managementState);
     }
 
     public PluginSummaryResponse withLabels(List<LabelDto> labels) {
-        return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, iconUrl, author,
+        return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, avatarUrl, author,
                 status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden);
+                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, managementState);
     }
 
+    public PluginSummaryResponse withManagementState(ManagementState state) {
+        return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, avatarUrl, author,
+                status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
+                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, state);
+    }
+
+    /**
+     * 作者工作区投影，与技能侧 {@code SkillSummaryResponse.ManagementState} 同形同义。
+     *
+     * <p>只收「我的插件」用得到、且公开发现链路不该看到的字段：{@code ownerReadOnly} 表达
+     * 「作者已不在该 TEAM 空间，写权被回收」（判定见 {@code PluginOwnerAccessPolicy#isReadOnly}）。
+     * 技能侧还带 {@code requestedVisibility} / {@code reviewTaskId} / {@code promotionRole} /
+     * 关联坐标——插件没有推广概念，可见范围申请目前只在详情页处理，故不在此发。
+     */
+    @Schema(name = "PluginManagementState")
+    public record ManagementState(boolean ownerReadOnly) {
+    }
 }

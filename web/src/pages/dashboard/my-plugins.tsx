@@ -185,6 +185,8 @@ export function MyPluginsPage() {
           // 展示态由 status + hidden + 是否有已上架版本派生，与后端 isListed() 同口径。
           const lifecycle = pluginLifecycle(item)
           const hidden = lifecycle === 'HIDDEN'
+          // 与技能侧同源：作者被移出 TEAM 空间后只剩查看与安装，管理入口整块不渲染。
+          const ownerReadOnly = item.managementState?.ownerReadOnly === true
           return item.namespace && item.slug && (
           <li key={`${item.namespace}/${item.slug}`} className="space-y-3 rounded-xl border bg-card p-4 sm:px-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -204,7 +206,7 @@ export function MyPluginsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {item.status && (
+                {item.status && !ownerReadOnly && (
                   <>
                     <PluginLifecycleControl namespace={item.namespace} slug={item.slug}
                       name={item.packageName ?? item.slug} status={item.status} canManage />
@@ -216,6 +218,7 @@ export function MyPluginsPage() {
               </div>
             </div>
             {lifecycle === 'PUBLISHED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
+            {ownerReadOnly && <p role="status" className="text-sm text-muted-foreground">{t('plugin.detail.ownerReadOnly')}</p>}
             {!hidden && item.awaitingPublishVersion && (
               <div className="w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -223,14 +226,16 @@ export function MyPluginsPage() {
                   <span className="text-muted-foreground">
                     {t('plugin.review.awaitingPublish')} · {item.awaitingPublishVersion}
                   </span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={retryPublish.isPending}
-                    onClick={() => startRetry(item)}
-                  >
-                    {t('plugin.review.publishRetry')}
-                  </Button>
+                  {!ownerReadOnly && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={retryPublish.isPending}
+                      onClick={() => startRetry(item)}
+                    >
+                      {t('plugin.review.publishRetry')}
+                    </Button>
+                  )}
                 </div>
                 {/* 脱敏原因：publishError 是稳定错误码，文案一律经 plugin-error-codes 的映射表。 */}
                 {item.publishError && (

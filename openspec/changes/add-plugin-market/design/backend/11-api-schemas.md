@@ -277,6 +277,7 @@ namespaceIsPublic:
 | 字段 | 口径 |
 |---|---|
 | `namespace` | 内部 DTO 只持有 `namespaceId`，响应里的 slug 由控制器按路径参数填入（技能侧 `SkillDetailDTO#namespaceId` → `SkillDetailResponse#namespace` 同一分工） |
-| 图标 | 内部 DTO 只持有 `iconKey`，响应里的 `iconUrl` 由控制器按 key 查图标存储换成绝对 URL（技能侧 `activeAvatarId` → `avatarUrl` 同一分工）；对象缺失时返回 `null`，前端用首字母占位，不是 500 |
+| 图标 | 内部 DTO 只持有 `activeAvatarId`（`plugin.active_avatar_id` 的存储标识），响应里的 `avatarUrl` 由控制器按它查图标存储换成绝对 URL（与技能侧 `activeAvatarId` → `avatarUrl` 完全同名同分工）；对象缺失时返回 `null`，前端用首字母占位，不是 500。摘要（市场卡片 / 「我的插件」）同样只发 `avatarUrl` |
+| `managementState` | 与技能侧同名同位置：只在「我的插件」下发（`{ownerReadOnly}`），市场与空间列表恒为空；公开发现链路因此不带任何管理字段。详见下条 |
 | `ownerReadOnly` | 与技能侧同名同义：作者本人已不在该 TEAM 空间（`PluginOwnerAccessPolicy#isReadOnly`，三条同时成立：作者本人、非超管、`TEAM` 且不在成员表）时恒为 `true`，且 `canManageLifecycle` 已扣掉；只收写权，查看与安装不受影响。`GLOBAL` 空间与超管永不只读 |
 

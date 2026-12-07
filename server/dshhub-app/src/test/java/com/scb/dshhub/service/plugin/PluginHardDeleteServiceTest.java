@@ -39,7 +39,7 @@ class PluginHardDeleteServiceTest {
         Plugin plugin = org.mockito.Mockito.mock(Plugin.class);
         PluginVersion version = org.mockito.Mockito.mock(PluginVersion.class);
         when(plugin.getId()).thenReturn(7L);
-        when(plugin.getIconKey()).thenReturn("plugin/icon/demo.png");
+        when(plugin.getActiveAvatarId()).thenReturn("plugin/icon/demo.png");
         when(version.getId()).thenReturn(11L);
         when(version.getStagedTarballKey()).thenReturn("plugin/staging/11/package.tgz");
         when(version.getTarballKey()).thenReturn("plugin/dist/11/package.tgz");

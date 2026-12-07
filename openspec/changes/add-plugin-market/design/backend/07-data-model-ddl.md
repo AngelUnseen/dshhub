@@ -38,7 +38,7 @@ CREATE TABLE plugin (
     title_en            VARCHAR(200),
     summary_zh          TEXT,
     summary_en          TEXT,
-    icon_key            VARCHAR(512),
+    active_avatar_id    VARCHAR(512),
     repository_url      VARCHAR(1000),
     author_display      VARCHAR(120),
     status              VARCHAR(16)    NOT NULL DEFAULT 'ACTIVE',

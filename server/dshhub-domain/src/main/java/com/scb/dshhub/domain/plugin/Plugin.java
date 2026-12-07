@@ -75,8 +75,9 @@ public class Plugin {
     @Column(name = "latest_version_id")
     private Long latestVersionId;
 
-    @Column(name = "icon_key", length = 512)
-    private String iconKey;
+    /** 图标对象键：与技能侧 {@code active_avatar_id} 同名同位置，但存的是图标存储里的标识而非头像行 id。 */
+    @Column(name = "active_avatar_id", length = 512)
+    private String activeAvatarId;
 
     /** 与 status 正交的隐藏标志：下架 / 治理隐藏共用这一档，不参与状态迁移。 */
     @Column(name = "hidden", nullable = false)
@@ -171,8 +172,8 @@ public class Plugin {
         return summary;
     }
 
-    public String getIconKey() {
-        return iconKey;
+    public String getActiveAvatarId() {
+        return activeAvatarId;
     }
 
     public PluginStatus getStatus() {
@@ -236,8 +237,8 @@ public class Plugin {
         this.summary = summary;
     }
 
-    public void setIconKey(String iconKey) {
-        this.iconKey = iconKey;
+    public void setActiveAvatarId(String activeAvatarId) {
+        this.activeAvatarId = activeAvatarId;
     }
 
     public void setVisibility(PluginVisibility visibility) {

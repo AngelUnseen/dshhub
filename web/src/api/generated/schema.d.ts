@@ -266,6 +266,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/labels/{labelSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["attachLabel_2"];
+        post?: never;
+        delete: operations["detachLabel_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/labels/{labelSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["attachLabel_3"];
+        post?: never;
+        delete: operations["detachLabel_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/{id}/read": {
         parameters: {
             query?: never;
@@ -490,110 +522,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/namespaces/{namespaceSlug}/github-sources/{entryId}/visibility": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 设置团队来源后续导入内容的可见范围 */
-        put: operations["setVisibility"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources/{entryId}/visibility": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 设置团队来源后续导入内容的可见范围 */
-        put: operations["setVisibility_1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{namespaceSlug}/github-sources/{entryId}/enabled": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 暂停或恢复团队 GitHub 来源同步 */
-        put: operations["setEnabled"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources/{entryId}/enabled": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 暂停或恢复团队 GitHub 来源同步 */
-        put: operations["setEnabled_1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{namespaceSlug}/github-sources/resolved/{sourceId}/ignore-patterns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看团队 GitHub 来源的候选路径忽略规则 */
-        get: operations["ignorePatterns"];
-        /** 设置团队 GitHub 来源的候选路径忽略规则 */
-        put: operations["updateIgnorePatterns"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources/resolved/{sourceId}/ignore-patterns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看团队 GitHub 来源的候选路径忽略规则 */
-        get: operations["ignorePatterns_1"];
-        /** 设置团队 GitHub 来源的候选路径忽略规则 */
-        put: operations["updateIgnorePatterns_1"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/web/authoring/drafts/{draftId}/files": {
         parameters: {
             query?: never;
@@ -646,56 +574,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update one explicit directory-group to Namespace entitlement mapping */
-        put: operations["updateOrganizationNamespaceEntitlement"];
-        post?: never;
-        /** Archive one Namespace entitlement mapping and revoke its source-owned grants */
-        delete: operations["removeOrganizationNamespaceEntitlement"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Users/{membershipId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getUser"];
-        put: operations["replaceUser"];
-        post?: never;
-        delete: operations["deleteUser"];
-        options?: never;
-        head?: never;
-        patch: operations["patchUser"];
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Groups/{groupId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getGroup"];
-        put: operations["replaceGroup"];
-        post?: never;
-        delete: operations["deleteGroup"];
-        options?: never;
-        head?: never;
-        patch: operations["patchGroup"];
         trace?: never;
     };
     "/api/v1/admin/users/{userId}/status": {
@@ -772,7 +650,7 @@ export interface paths {
             cookie?: never;
         };
         /** Read managed site presentation settings */
-        get: operations["current_5"];
+        get: operations["current_3"];
         /** Update site presentation settings */
         put: operations["update"];
         post?: never;
@@ -789,7 +667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_6"];
+        get: operations["current_4"];
         put: operations["update_1"];
         post?: never;
         delete?: never;
@@ -805,7 +683,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_7"];
+        get: operations["current_5"];
         put: operations["update_2"];
         post?: never;
         delete?: never;
@@ -871,167 +749,6 @@ export interface paths {
         };
         get?: never;
         put: operations["updateSortOrder"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/sources/{sourceId}/ignore-patterns": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看平台 GitHub 来源的候选路径忽略规则 */
-        get: operations["ignorePatterns_2"];
-        /** 设置平台 GitHub 来源的候选路径忽略规则 */
-        put: operations["updateIgnorePatterns_2"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/schedule-policy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 读取 GitHub 同步三类任务目标周期 */
-        get: operations["schedulePolicy"];
-        /** 按类别调整 GitHub 同步任务目标周期 */
-        put: operations["updateSchedulePolicy"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/platform-control": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 读取平台技能采集控制状态 */
-        get: operations["get_2"];
-        /** 暂停或恢复平台技能采集 */
-        put: operations["update_3"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/discovery-entries/{id}/enabled": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 启用或停用 GitHub 发现入口 */
-        put: operations["setEnabled_2"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/discovery-entries/search-rules/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 编辑仓库搜索规则并生成新版本 */
-        put: operations["updateSearchRule"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/deep-discovery/configuration": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 读取官方 GitHub 深度探索配置
-         * @description 配置启用与采集服务在线及执行状态独立
-         */
-        get: operations["get_3"];
-        /** 按配置版本更新官方 GitHub 深度探索设置 */
-        put: operations["update_4"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/credentials/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 替换系统级公开 GitHub 凭证并恢复健康状态 */
-        put: operations["replace"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/credentials/{id}/enabled": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** 启用或停用系统级公开 GitHub 凭证 */
-        put: operations["setEnabled_3"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/admission-policy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 读取 GitHub 同步准入水位与当前积压 */
-        get: operations["getAdmissionPolicy"];
-        /** 更新 GitHub 同步准入水位与候选预算 */
-        put: operations["updateAdmissionPolicy"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1617,38 +1334,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/skills/{skillId}/handover-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["start"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/skills/{skillId}/handover-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["start_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/skills/{namespace}/{slug}/visibility": {
         parameters: {
             query?: never;
@@ -2008,7 +1693,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_2"];
+        get: operations["current"];
         put?: never;
         post: operations["submit_2"];
         delete: operations["delete"];
@@ -2024,7 +1709,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["current_3"];
+        get: operations["current_1"];
         put?: never;
         post: operations["submit_1_1"];
         delete: operations["delete_1"];
@@ -2577,6 +2262,326 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/visibility/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/visibility/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdraw_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["yankVersion_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["yankVersion_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/withdraw-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawReview_4"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/withdraw-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawReview_5"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/rerelease": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rereleaseVersion_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/rerelease": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rereleaseVersion_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryPublish_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unarchivePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/unarchive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unarchivePlugin_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitForReview_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/submit-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitForReview_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/confirm-publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmPublish_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/confirm-publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmPublish_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archivePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["archivePlugin_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitMultipart_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitMultipart_1_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notification-email-contact/verify": {
         parameters: {
             query?: never;
@@ -2731,38 +2736,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["restoreNamespace_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{slug}/ownership/departed/{skillId}/convert": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["convertDepartedSkill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{slug}/ownership/departed/{skillId}/convert": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["convertDepartedSkill_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2929,144 +2902,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources/resolved/{sourceId}/retry-rejected-skill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 重新采集并送审一个已拒绝的团队 GitHub Skill */
-        post: operations["retryRejectedSkill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{namespaceSlug}/github-sources/resolved/{sourceId}/retry-rejected-skill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 重新采集并送审一个已拒绝的团队 GitHub Skill */
-        post: operations["retryRejectedSkill_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources/resolved/{sourceId}/rescan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 按现有任务队列安排团队 GitHub 来源重新检查 */
-        post: operations["rescan"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{namespaceSlug}/github-sources/resolved/{sourceId}/rescan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 按现有任务队列安排团队 GitHub 来源重新检查 */
-        post: operations["rescan_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources/conflicts/{ingestionId}/bind-skill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 确认团队 GitHub 来源与既有 Skill ID 的绑定 */
-        post: operations["bindExistingSkill"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{namespaceSlug}/github-sources/conflicts/{ingestionId}/bind-skill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 确认团队 GitHub 来源与既有 Skill ID 的绑定 */
-        post: operations["bindExistingSkill_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看团队 GitHub 公开仓库来源配置 */
-        get: operations["list_6"];
-        put?: never;
-        /** 为团队登记 GitHub 公开仓库 */
-        post: operations["create_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{namespaceSlug}/github-sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看团队 GitHub 公开仓库来源配置 */
-        get: operations["list_7"];
-        put?: never;
-        /** 为团队登记 GitHub 公开仓库 */
-        post: operations["create_3"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/web/namespaces": {
         parameters: {
             query?: never;
@@ -3157,102 +2992,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["accept_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/handover-requests/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reject_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/handover-requests/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reject_3"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/handover-requests/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/handover-requests/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancel_1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/handover-requests/{id}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["accept_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/handover-requests/{id}/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["accept_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3436,9 +3175,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["list_6"];
         put?: never;
-        post: operations["create_4"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3525,7 +3264,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/organizations/{organizationId}/oidc-preauthorizations": {
+    "/api/v1/plugins/git/preflight": {
         parameters: {
             query?: never;
             header?: never;
@@ -3534,477 +3273,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["createOidcPreauthorization"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/oidc-link/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["startOrganizationOidcLink"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/namespace-entitlements": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List explicit Organization directory-group to Namespace entitlement mappings */
-        get: operations["listOrganizationNamespaceEntitlements"];
-        put?: never;
-        /** Create an explicit directory-group to Namespace entitlement mapping */
-        post: operations["createOrganizationNamespaceEntitlement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/suspend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Suspend one Namespace entitlement mapping without deleting its grants or history */
-        post: operations["suspendOrganizationNamespaceEntitlement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/runs/{runId}/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Apply one current Namespace entitlement preview */
-        post: operations["applyOrganizationNamespaceEntitlement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Resume one suspended Namespace entitlement mapping */
-        post: operations["resumeOrganizationNamespaceEntitlement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Preview the exact grant changes for one Namespace entitlement mapping */
-        post: operations["previewOrganizationNamespaceEntitlement"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listOrganizationMembers"];
-        put?: never;
-        post: operations["addOrganizationMember"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/members/{userId}/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["grantOrganizationRole"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listLoginConnections"];
-        put?: never;
-        post: operations["createLoginConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/suspend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["suspendLoginConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["createLoginConnectionRevision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions/{revisionId}/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["testLoginConnectionRevision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions/{revisionId}/secret": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["writeLoginConnectionSecret"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions/{revisionId}/resume": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["resumeLoginConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/revisions/{revisionId}/activate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["activateLoginConnectionRevision"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}/disable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["disableLoginConnection"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-reconciliation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listFeishuSources"];
-        put?: never;
-        post: operations["createFeishuSource"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/test": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["testFeishuSource"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/suspend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["suspendFeishuSource"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/runs/{runId}/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["applyFeishuReconciliation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["previewFeishuReconciliation"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/activate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["activateFeishuSource"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["list_11"];
-        put?: never;
-        post: operations["create_5"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/suspend": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["suspend"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Users": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listUsers"];
-        put?: never;
-        post: operations["createUser"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listGroups"];
-        put?: never;
-        post: operations["createGroup"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/rotate-secret": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["rotateSecret"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/disable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["disable"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/activate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["activate"];
+        post: operations["preflight"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4117,70 +3386,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["changePassword"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/enterprise/discovery": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["discover"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/enterprise/confirmation/{attempt}/switch-account": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["switchEnterpriseLoginAccount"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/enterprise/confirmation/{attempt}/continue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["continueEnterpriseLogin"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/enterprise/confirmation/{attempt}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancelEnterpriseLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4390,7 +3595,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["yankVersion_2"];
+        post: operations["yankVersion_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4486,7 +3691,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["reject_4"];
+        post: operations["reject_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4503,6 +3708,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["approve_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/plugins/{namespace}/{slug}/unhide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unhidePlugin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/plugins/{namespace}/{slug}/owner": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transferOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/plugins/{namespace}/{slug}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["hidePlugin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4645,146 +3898,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listLabels_2"];
+        get: operations["listLabels_4"];
         put?: never;
         post: operations["createLabel"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/sources/{sourceId}/retry-rejected-skill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 重新采集并送审一个已拒绝的 GitHub Skill */
-        post: operations["retryRejectedSkill_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/sources/{sourceId}/rescan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 按现有任务队列安排平台 GitHub 来源重新检查 */
-        post: operations["rescan_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/discovery-entries/search-rules": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 创建初始停用的仓库搜索规则 */
-        post: operations["createSearchRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/discovery-entries/search-rules/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 预览搜索规则的仓库命中情况，不登记来源 */
-        post: operations["previewSearchRule"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/discovery-entries/curated-repositories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 登记精选 GitHub 公开仓库 */
-        post: operations["createCuratedRepository"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/discovery-entries/curated-owners": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 登记精选 GitHub 用户或组织 */
-        post: operations["createCuratedOwner"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/credentials": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看系统级公开 GitHub 凭证的脱敏状态 */
-        get: operations["list_14"];
-        put?: never;
-        /** 加密保存系统级公开 GitHub 凭证 */
-        post: operations["create_6"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/conflicts/{ingestionId}/bind-skill": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 确认平台 GitHub 来源与既有 Skill ID 的绑定 */
-        post: operations["bindExistingSkill_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4848,7 +3964,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel_2"];
+        post: operations["cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4887,6 +4003,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/plugins/{namespace}/{slug}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["state"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["changePluginVisibility"];
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/visibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["state_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["changePluginVisibility_1"];
+        trace?: never;
+    };
     "/api/v1/user/profile": {
         parameters: {
             query?: never;
@@ -4901,6 +4049,86 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateProfile"];
+        trace?: never;
+    };
+    "/dsh/install/{namespace}/{slug}/{version}.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["installDoc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/install/{namespace}/{slug}.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["installDocLatest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/install/index.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["installIndexDoc"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/index.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["index"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dsh/icons/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["icon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/web/suites/{namespace}/{slug}/versions": {
@@ -5181,102 +4409,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["list_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/skills/{skillId}/handover-request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["current"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/skills/{skillId}/handover-request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["current_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/skills/{skillId}/handover-recipients": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["recipients"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/skills/{skillId}/handover-recipients": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["recipients_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/skills/{skillId}/handover-capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["capabilities"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/skills/{skillId}/handover-capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["capabilities_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5893,6 +5025,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/{id}/plugin-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReviewPluginDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/reviews/{id}/plugin-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getReviewPluginDetail_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/reviews/{id}/file": {
         parameters: {
             query?: never;
@@ -6013,204 +5177,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getReviewDetail_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reviews/sync/{id}/source": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看同步审核的 GitHub 来源和许可证证据 */
-        get: operations["getSource"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/reviews/sync/{id}/source": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看同步审核的 GitHub 来源和许可证证据 */
-        get: operations["getSource_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reviews/sync/{id}/base-file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 预览同步审核基线版本的变更文件 */
-        get: operations["getBaseFile"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/reviews/sync/{id}/base-file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 预览同步审核基线版本的变更文件 */
-        get: operations["getBaseFile_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/reviews/sync/groups/{snapshotId}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listGithubReviewGroupMembers"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reviews/sync/groups/{snapshotId}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listGithubReviewGroupMembers_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/reviews/sync/groups/{snapshotId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getGithubReviewGroup"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reviews/sync/groups/{snapshotId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getGithubReviewGroup_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/reviews/sync/groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listGithubReviewGroups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reviews/sync/groups": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listGithubReviewGroups_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/reviews/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 按审核权限查询 GitHub 同步审核队列 */
-        get: operations["list_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/reviews/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 按审核权限查询 GitHub 同步审核队列 */
-        get: operations["list_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6639,6 +5605,422 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/security-scan/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["versionReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/security-scan/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["versionReport_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/security-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["securityScan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/security-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["securityScan_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listVersions_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listVersions_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLabels_2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listLabels_3"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPluginDetail"];
+        put?: never;
+        post?: never;
+        delete: operations["deletePlugin_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getPluginDetail_1"];
+        put?: never;
+        post?: never;
+        delete: operations["deletePlugin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/versions/{versionId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["progress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/versions/{versionId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["progress_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/versions/{versionId}/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/versions/{versionId}/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/versions/{versionId}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/versions/{versionId}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["content_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/versions/{versionId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/versions/{versionId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listing_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/submit-capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["submitCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/submit-capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["submitCapabilities_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/scan-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scanReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/scan-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["scanReport_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["market"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["market_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["searchPlugins_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/notifications/unread-count": {
         parameters: {
             query?: never;
@@ -6678,7 +6060,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6694,7 +6076,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6767,134 +6149,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/namespaces/{slug}/ownership/without-maintainer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listSkillsWithoutMaintainer"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{slug}/ownership/without-maintainer": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listSkillsWithoutMaintainer_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{slug}/ownership/departed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listDepartedOwnedSkills"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{slug}/ownership/departed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listDepartedOwnedSkills_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{slug}/ownership/conversions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listConversionProgress"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{slug}/ownership/conversions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listConversionProgress_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{slug}/members/{userId}/removal-impact": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["memberRemovalImpact"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{slug}/members/{userId}/removal-impact": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["memberRemovalImpact_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/web/namespaces/{slug}/member-candidates": {
         parameters: {
             query?: never;
@@ -6951,108 +6205,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["history_3"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看团队 GitHub 来源的发现与采集运行 */
-        get: operations["runs"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{namespaceSlug}/github-sources/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看团队 GitHub 来源的发现与采集运行 */
-        get: operations["runs_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources/resolved/{sourceId}/skills": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看团队 GitHub 来源的逐 Skill 路径状态 */
-        get: operations["skillPaths"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{namespaceSlug}/github-sources/resolved/{sourceId}/skills": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看团队 GitHub 来源的逐 Skill 路径状态 */
-        get: operations["skillPaths_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/namespaces/{namespaceSlug}/github-sources/resolved": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看团队已解析 GitHub 来源与摄入进度 */
-        get: operations["resolved"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/namespaces/{namespaceSlug}/github-sources/resolved": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看团队已解析 GitHub 来源与摄入进度 */
-        get: operations["resolved_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7225,6 +6377,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyPlugins"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/me/plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMyPlugins_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/namespaces/page": {
         parameters: {
             query?: never;
@@ -7313,70 +6497,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["listVisibleLabels_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/handover-requests/sent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["sent"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/handover-requests/sent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["sent_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/handover-requests/received": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["received"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/handover-requests/received": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["received_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7505,54 +6625,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["activity_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/github-repositories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listGithubCatalogRepositories"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/github-repositories/{repositoryId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getGithubCatalogRepository"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/github-repositories/{repositoryId}/snapshots/{snapshotId}/archive": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["downloadGithubRepositorySnapshot"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7774,7 +6846,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["list_4"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7790,7 +6862,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7889,7 +6961,7 @@ export interface paths {
             cookie?: never;
         };
         /** Read public site presentation settings */
-        get: operations["current_4"];
+        get: operations["current_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7995,143 +7067,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/organizations/{organizationId}/oidc-preauthorizations/candidates": {
+    "/api/v1/organizations/{organizationId}/login-connections": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["listOidcPreauthorizationCandidates"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/oidc-link/options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getOrganizationOidcLinkOptions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/namespace-entitlements/{mappingId}/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List the preview, apply and conflict history for one entitlement mapping */
-        get: operations["listOrganizationNamespaceEntitlementRuns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections/{connectionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getLoginConnection"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/login-connections/management": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getLoginConnectionManagement"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-reconciliation/{connectionId}/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listFeishuReconciliations"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/ServiceProviderConfig": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["serviceProviderConfig"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/Schemas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["schemas"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/directory-connections/{connectionId}/scim/v2/ResourceTypes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["resourceTypes"];
+        get: operations["listLoginConnections"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8243,55 +7186,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["capabilities_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/enterprise/{publicHandle}/start": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["start_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/enterprise/{publicHandle}/callback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["callback"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/enterprise/confirmation/{attempt}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["enterpriseLoginConfirmation"];
+        get: operations["capabilities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8307,7 +7202,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listUsers_1"];
+        get: operations["listUsers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8372,7 +7267,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_12"];
+        get: operations["list_7"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8421,329 +7316,6 @@ export interface paths {
             cookie?: never;
         };
         get: operations["searchMemberCandidates_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/worker-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看 GitHub 采集服务最后在线时间 */
-        get: operations["workerStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看平台 GitHub 来源及摄入进度 */
-        get: operations["sources"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/sources/{sourceId}/skills": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看平台 GitHub 来源的逐 Skill 路径状态 */
-        get: operations["skillPaths_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/runs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看平台 GitHub 发现与仓库采集运行 */
-        get: operations["runs_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/runs/{runId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看平台 GitHub 同步单次运行详情 */
-        get: operations["runDetail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/runs/{runId}/tasks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看平台 GitHub 同步单次运行的任务 */
-        get: operations["runTasks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/runs/{runId}/paths": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看平台 GitHub 同步单次运行的逐 Skill 路径结果 */
-        get: operations["runPaths"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/repositories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看平台全部发现方式的仓库 */
-        get: operations["repositories"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/repositories/{repositoryId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看统一仓库登记和最近检查摘要 */
-        get: operations["repository"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/repositories/{repositoryId}/paths": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看统一仓库技能路径及审核链接 */
-        get: operations["paths"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/repositories/{repositoryId}/origins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查看仓库全部持久出处 */
-        get: operations["origins"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/discovery-entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看 GitHub 发现规则与精选入口 */
-        get: operations["list_13"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/discovery-entries/search-rules/previews/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看搜索规则预览结果 */
-        get: operations["searchRulePreview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/deep-discovery/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看官方探索近期成果与当前积压 */
-        get: operations["summary_2"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/deep-discovery/repositories": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查询官方探索命中的仓库 */
-        get: operations["repositories_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/deep-discovery/repositories/{repositoryId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 按需读取仓库检查摘要 */
-        get: operations["repository_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/deep-discovery/repositories/{repositoryId}/provenance": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查询仓库命中出处 */
-        get: operations["provenance"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/deep-discovery/repositories/{repositoryId}/paths": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 分页查询仓库技能路径最新结果 */
-        get: operations["paths_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/github-sync/deep-discovery/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 查看官方探索渠道进度与等待原因 */
-        get: operations["progress"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8864,38 +7436,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/github-repositories/{repositoryId}/install-plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getGithubRepositoryInstallPlan"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cli/v1/github-repositories/{repositoryId}/install-plan": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getGithubRepositoryInstallPlan_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/cli/v1/auth/whoami": {
         parameters: {
             query?: never;
@@ -8973,6 +7513,54 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["deleteSkillById"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteVersion_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteVersion_3"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/id/{pluginId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deletePluginById"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9074,7 +7662,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/organizations/{organizationId}/role-bindings/{bindingId}": {
+    "/api/v1/plugins/id/{pluginId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -9084,23 +7672,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["revokeOrganizationRole"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/organizations/{organizationId}/oidc-preauthorizations/{claimId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["revokeOidcPreauthorization"];
+        delete: operations["deletePluginById_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9219,18 +7791,18 @@ export interface components {
             available?: boolean;
             members?: components["schemas"]["SkillSuiteMemberResponse"][];
         };
-        ApiResponseSkillLabelDto: {
+        ApiResponseLabelDto: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["SkillLabelDto"];
+            data?: components["schemas"]["LabelDto"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
         };
-        SkillLabelDto: {
+        LabelDto: {
             slug?: string;
             type?: string;
             displayName?: string;
@@ -9426,79 +7998,7 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-        };
-        GithubTeamSourceVisibilityRequest: {
-            visibility: string;
-        };
-        ApiResponseGithubDiscoveryEntryResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubDiscoveryEntryResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        Execution: {
-            /** Format: uuid */
-            taskId?: string;
-            /** Format: uuid */
-            runId?: string;
-            status?: string;
-            errorCode?: string;
-            /** Format: date-time */
-            retryAt?: string;
-        };
-        GithubDiscoveryEntryResponse: {
-            /** Format: uuid */
-            id?: string;
-            entryType?: string;
-            title?: string;
-            ownerLogin?: string;
-            repositoryName?: string;
-            /** Format: int64 */
-            repositoryId?: number;
-            sourceVisibility?: string;
-            selectors?: components["schemas"]["GithubSearchSelectorRequest"][];
-            /** Format: int64 */
-            ruleVersion?: number;
-            enabled?: boolean;
-            /** Format: int32 */
-            targetHours?: number;
-            /** Format: date-time */
-            nextDueAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            latestExecution?: components["schemas"]["Execution"];
-        };
-        GithubSearchSelectorRequest: {
-            kind?: string;
-            value?: string;
-            priority?: string;
-        };
-        GithubDiscoveryEntryEnabledRequest: {
-            enabled: boolean;
-        };
-        GithubSourceIgnoreRequest: {
-            ignorePatterns: string[];
-        };
-        ApiResponseGithubSourceIgnoreResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubSourceIgnoreResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSourceIgnoreResponse: {
-            /** Format: int64 */
-            sourceId?: number;
-            ignorePatterns?: string[];
+            pluginSubmitEnabled?: boolean;
         };
         SaveDraftFileRequest: {
             path: string;
@@ -9587,111 +8087,6 @@ export interface components {
             lastUsedAt?: string;
             capabilities?: string[];
             legacyCompat?: boolean;
-        };
-        EntitlementMappingUpdateRequest: {
-            /** Format: int64 */
-            namespaceId: number;
-            /** @enum {string} */
-            namespaceRole: "OWNER" | "ADMIN" | "MEMBER";
-        };
-        ApiResponseEntitlementMapping: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["EntitlementMapping"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        EntitlementMapping: {
-            id?: string;
-            connectionId?: string;
-            connectionProtocol?: string;
-            externalGroupId?: string;
-            groupDisplayName?: string;
-            /** Format: int64 */
-            namespaceId?: number;
-            namespaceSlug?: string;
-            namespaceDisplayName?: string;
-            /** @enum {string} */
-            namespaceRole?: "OWNER" | "ADMIN" | "MEMBER";
-            /** @enum {string} */
-            status?: "ACTIVE" | "SUSPENDED" | "ARCHIVED";
-            /** Format: int64 */
-            revision?: number;
-            latestRunStatus?: string;
-            manageable?: boolean;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        ScimEmail: {
-            value?: string;
-            type?: string;
-            primary?: boolean;
-        };
-        ScimEnterpriseUser: {
-            department?: string;
-            employeeNumber?: string;
-        };
-        ScimName: {
-            givenName?: string;
-            familyName?: string;
-        };
-        ScimUserRequest: {
-            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
-            schemas?: string[];
-            externalId?: string;
-            userName?: string;
-            displayName?: string;
-            active?: boolean;
-            name?: components["schemas"]["ScimName"];
-            emails?: components["schemas"]["ScimEmail"][];
-        };
-        ScimMeta: {
-            resourceType?: string;
-            created?: string;
-            lastModified?: string;
-            location?: string;
-            version?: string;
-        };
-        ScimUserResource: {
-            "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User"?: components["schemas"]["ScimEnterpriseUser"];
-            schemas?: string[];
-            id?: string;
-            externalId?: string;
-            userName?: string;
-            displayName?: string;
-            active?: boolean;
-            name?: components["schemas"]["ScimName"];
-            emails?: components["schemas"]["ScimEmail"][];
-            meta?: components["schemas"]["ScimMeta"];
-        };
-        ScimGroupMemberRequest: {
-            $ref?: string;
-            value: string;
-            type?: string;
-        };
-        ScimGroupRequest: {
-            schemas?: string[];
-            externalId?: string;
-            displayName: string;
-            members?: components["schemas"]["ScimGroupMemberRequest"][];
-        };
-        ScimGroupMember: {
-            value?: string;
-            type?: string;
-        };
-        ScimGroupResource: {
-            schemas?: string[];
-            id?: string;
-            externalId?: string;
-            displayName?: string;
-            members?: components["schemas"]["ScimGroupMember"][];
-            meta?: components["schemas"]["ScimMeta"];
         };
         AdminUserStatusUpdateRequest: {
             status: string;
@@ -9820,8 +8215,6 @@ export interface components {
             status?: string;
             displayName?: string;
             summary?: string;
-            /** Format: int32 */
-            syncRevision?: number;
         };
         SkillSummaryResponse: {
             /** Format: int64 */
@@ -9849,7 +8242,7 @@ export interface components {
             ownerPreviewVersion?: components["schemas"]["SkillLifecycleVersionResponse"];
             resolutionMode?: string;
             complianceSnapshot?: components["schemas"]["ComplianceSnapshotResponse"];
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
             avatarUrl?: string;
             managementState?: components["schemas"]["ManagementState"];
             hasVisibleSuites?: boolean;
@@ -9897,8 +8290,6 @@ export interface components {
             settings: components["schemas"]["SitePresentationSettings"];
             /** Format: int64 */
             version: number;
-            /** Format: int32 */
-            overviewMaxLength?: number | null;
         };
         NotificationEmailSettingsUpdateRequest: {
             enabled?: boolean;
@@ -10033,208 +8424,6 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
-        };
-        GithubSyncSchedulePolicyRequest: {
-            /** Format: int32 */
-            repositoryHours?: number;
-            /** Format: int32 */
-            curatedOwnerHours?: number;
-            /** Format: int32 */
-            searchRuleHours?: number;
-        };
-        ApiResponseGithubSyncSchedulePolicyResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubSyncSchedulePolicyResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncSchedulePolicyResponse: {
-            /** Format: int32 */
-            repositoryHours?: number;
-            /** Format: int32 */
-            curatedOwnerHours?: number;
-            /** Format: int32 */
-            searchRuleHours?: number;
-            effectiveRepositoryInterval?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        GithubPlatformControlUpdateRequest: {
-            /** Format: int64 */
-            expectedVersion: number;
-            paused: boolean;
-        };
-        ApiResponseGithubPlatformControlState: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubPlatformControlState"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubPlatformControlState: {
-            /** Format: int64 */
-            namespaceId?: number;
-            /** Format: int64 */
-            version?: number;
-            desiredPaused?: boolean;
-            state?: string;
-            /** Format: int64 */
-            pendingStopCount?: number;
-            /** Format: int64 */
-            expiredUnconfirmedCount?: number;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        GithubSearchRuleRequest: {
-            title: string;
-            selectors: components["schemas"]["GithubSearchSelectorRequest"][];
-            /** Format: int32 */
-            targetHours?: number;
-        };
-        ExclusionRequest: {
-            /** @enum {string} */
-            kind: "OWNER" | "REPOSITORY";
-            value: string;
-        };
-        GithubDeepDiscoveryConfigurationRequest: {
-            /** Format: int64 */
-            expectedVersion: number;
-            enabled: boolean;
-            /** @enum {string} */
-            budgetProfile: "ECONOMY" | "BALANCED" | "ACCELERATED";
-            exclusions: components["schemas"]["ExclusionRequest"][];
-        };
-        ApiResponseGithubDeepDiscoveryConfigurationResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubDeepDiscoveryConfigurationResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        Exclusion: {
-            /** @enum {string} */
-            kind?: "OWNER" | "REPOSITORY";
-            value?: string;
-        };
-        GithubDeepDiscoveryConfigurationResponse: {
-            /** Format: int64 */
-            version?: number;
-            enabled?: boolean;
-            /** @enum {string} */
-            budgetProfile?: "ECONOMY" | "BALANCED" | "ACCELERATED";
-            exclusions?: components["schemas"]["Exclusion"][];
-            /** @description 尚未装载官方策略时为空；配置启用不表示正在执行 */
-            strategyVersion?: string | null;
-            /** Format: date-time */
-            updatedAt?: string;
-            updatedBy?: string | null;
-        };
-        GithubCredentialUpsertRequest: {
-            label: string;
-            token: string;
-        };
-        ApiResponseGithubCredentialResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubCredentialResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubCredentialQuota: {
-            resource?: string;
-            /** Format: int32 */
-            remaining?: number;
-            /** Format: date-time */
-            resetAt?: string;
-            /** Format: date-time */
-            observedAt?: string;
-        };
-        GithubCredentialResponse: {
-            /** Format: uuid */
-            id?: string;
-            label?: string;
-            fingerprint?: string;
-            status?: string;
-            keyVersion?: string;
-            keyAvailable?: boolean;
-            /** Format: date-time */
-            rateLimitedUntil?: string;
-            /** Format: date-time */
-            lastUsedAt?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            quotas?: components["schemas"]["GithubCredentialQuota"][];
-        };
-        GithubCredentialEnabledRequest: {
-            enabled: boolean;
-        };
-        GithubSyncAdmissionPolicyUpdateRequest: {
-            /** Format: int32 */
-            globalHigh: number;
-            /** Format: int32 */
-            globalLow: number;
-            /** Format: int32 */
-            namespaceHigh: number;
-            /** Format: int32 */
-            namespaceLow: number;
-            /** Format: int32 */
-            candidatePendingLimit: number;
-            /** Format: int32 */
-            candidatePerLeaseLimit: number;
-        };
-        ApiResponseGithubSyncAdmissionPolicyResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubSyncAdmissionPolicyResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncAdmissionPolicyResponse: {
-            /** Format: int32 */
-            globalHigh?: number;
-            /** Format: int32 */
-            globalLow?: number;
-            /** Format: int32 */
-            namespaceHigh?: number;
-            /** Format: int32 */
-            namespaceLow?: number;
-            /** Format: int32 */
-            candidatePendingLimit?: number;
-            /** Format: int32 */
-            candidatePerLeaseLimit?: number;
-            globalPaused?: boolean;
-            /** Format: int32 */
-            globalUnresolvedCount?: number;
-            /** Format: int32 */
-            platformUnresolvedCount?: number;
-            /** Format: int32 */
-            platformPendingCandidateCount?: number;
-            platformPaused?: boolean;
-            /** Format: date-time */
-            updatedAt?: string;
         };
         SkillSuiteReasonRequest: {
             reason: string;
@@ -10376,44 +8565,6 @@ export interface components {
             overview?: string;
             /** @enum {string} */
             visibility?: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
-        };
-        SkillHandoverStartRequest: {
-            /** @enum {string} */
-            kind: "VOLUNTARY" | "RECOVERY" | "GOVERNANCE";
-            toUserId: string;
-            reason?: string;
-        };
-        ApiResponseSkillHandoverResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["SkillHandoverResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        SkillHandoverResponse: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            skillId?: number;
-            /** Format: int64 */
-            namespaceId?: number;
-            /** @enum {string} */
-            kind?: "VOLUNTARY" | "RECOVERY" | "GOVERNANCE";
-            toUserId?: string;
-            initiatedBy?: string;
-            reason?: string;
-            /** @enum {string} */
-            status?: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "INVALIDATED";
-            /** Format: date-time */
-            expiresAt?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            /** Format: date-time */
-            createdAt?: string;
         };
         ChangeVisibilityRequest: {
             /** @enum {string} */
@@ -10589,16 +8740,18 @@ export interface components {
         ReviewActionRequest: {
             comment?: string;
         };
-        ApiResponseReviewTaskResponse: {
+        PluginReviewStatus: {
+            status?: string;
+        };
+        /** @description Review decision envelope. Plugin version decisions expose only the status in data. */
+        ReviewDecisionResponseSchema: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["ReviewTaskResponse"];
+            data?: components["schemas"]["ReviewTaskResponse"] | components["schemas"]["PluginReviewStatus"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
         };
         ReviewTaskResponse: {
             /** Format: int64 */
@@ -10629,7 +8782,6 @@ export interface components {
             avatarRemoval?: boolean;
             previousVisibility?: string;
             requestedVisibility?: string;
-            originType?: string;
             displayName?: string;
             summary?: string;
             reviewKind?: string;
@@ -10669,6 +8821,17 @@ export interface components {
         ReviewTaskRequest: {
             /** Format: int64 */
             skillVersionId?: number;
+        };
+        ApiResponseReviewTaskResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["ReviewTaskResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
         };
         PromotionActionRequest: {
             comment?: string;
@@ -10771,6 +8934,78 @@ export interface components {
             sourceSkillId?: number;
             reason?: string;
         };
+        ApiResponseVisibilityResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["VisibilityResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        VisibilityResponse: {
+            /** @enum {string} */
+            visibility?: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** @enum {string} */
+            requestedVisibility?: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** Format: int64 */
+            reviewTaskId?: number;
+        };
+        AdminPluginActionRequest: {
+            reason?: string;
+        };
+        ApiResponsePluginLifecycleMutationResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginLifecycleMutationResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginLifecycleMutationResponse: {
+            /** Format: int64 */
+            pluginId?: number;
+            /** Format: int64 */
+            versionId?: number;
+            action?: string;
+            status?: string;
+        };
+        PluginVersionRereleaseRequest: {
+            targetVersion: string;
+            confirmWarnings?: boolean;
+        };
+        PluginPublishRetryRequest: {
+            action?: string;
+        };
+        PluginSubmitReviewRequest: {
+            version: string;
+        };
+        PluginConfirmPublishRequest: {
+            version: string;
+        };
+        ApiResponsePluginSubmissionAcceptedResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginSubmissionAcceptedResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginSubmissionAcceptedResponse: {
+            /** Format: int64 */
+            versionId?: number;
+            status?: string;
+            /** Format: int64 */
+            pollAfterMs?: number;
+        };
         VerifyRequest: {
             code?: string;
         };
@@ -10799,9 +9034,6 @@ export interface components {
         };
         TransferOwnershipRequest: {
             newOwnerId: string;
-        };
-        SkillRemediationRequest: {
-            reason?: string;
         };
         BatchMemberRequest: {
             members: components["schemas"]["MemberRequest"][];
@@ -10860,62 +9092,6 @@ export interface components {
         NamespaceLifecycleRequest: {
             reason?: string;
         };
-        GithubSyncRetrySkillRequest: {
-            skillPath: string;
-        };
-        ApiResponseGithubSourceRescanResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubSourceRescanResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSourceRescanResponse: {
-            /** Format: int64 */
-            sourceId?: number;
-            status?: string;
-            /** Format: uuid */
-            taskId?: string;
-            taskStatus?: string;
-            /** Format: date-time */
-            nextCheckAt?: string;
-        };
-        GithubSyncManualBindingRequest: {
-            /** Format: int64 */
-            skillId: number;
-            reason: string;
-        };
-        ApiResponseGithubSyncManualBindingResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubSyncManualBindingResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncManualBindingResponse: {
-            /** Format: uuid */
-            ingestionId?: string;
-            /** Format: int64 */
-            sourceId?: number;
-            /** Format: int64 */
-            skillId?: number;
-            skillSlug?: string;
-            skillPath?: string;
-            status?: string;
-        };
-        GithubTeamRepositoryRequest: {
-            ownerLogin: string;
-            repositoryName: string;
-            visibility?: string;
-        };
         NamespaceInvitationTokenRequest: {
             token: string;
         };
@@ -10954,9 +9130,6 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
-        };
-        SkillHandoverRejectRequest: {
-            note?: string;
         };
         ApiResponseGovernanceNotificationResponse: {
             /** Format: int32 */
@@ -11079,290 +9252,29 @@ export interface components {
         ClawHubDeleteResponse: {
             ok?: boolean;
         };
-        OidcPreauthorizationRequest: {
-            membershipId: string;
-            loginConnectionId: string;
-            expectedActiveRevisionId: string;
-            subject: string;
-        };
-        ApiResponseOidcPreauthorizationCandidateResponse: {
+        ApiResponsePluginGitPreflightResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["OidcPreauthorizationCandidateResponse"];
+            data?: components["schemas"]["PluginGitPreflightResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
         };
-        OidcPreauthorizationCandidateResponse: {
-            membershipId?: string;
-            displayName?: string;
-            userName?: string;
-            claimId?: string;
-            loginConnectionId?: string;
-        };
-        OrganizationOidcLinkStartRequest: {
-            publicHandle: string;
-            /** Format: password */
-            password: string;
-        };
-        ApiResponseOrganizationOidcLinkStartResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["OrganizationOidcLinkStartResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        OrganizationOidcLinkStartResponse: {
-            authorizationUrl: string;
-        };
-        EntitlementMappingRequest: {
-            connectionId: string;
-            externalGroupId: string;
-            /** Format: int64 */
-            namespaceId: number;
-            /** @enum {string} */
-            namespaceRole: "OWNER" | "ADMIN" | "MEMBER";
-        };
-        ApiResponseEntitlementRun: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["EntitlementRun"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        EntitlementChange: {
-            /** @enum {string} */
-            action?: "ADD" | "UPDATE" | "REMOVE";
-            userId?: string;
-            displayName?: string;
-            /** Format: int64 */
-            namespaceId?: number;
-            /** @enum {string} */
-            namespaceRole?: "OWNER" | "ADMIN" | "MEMBER";
-        };
-        EntitlementRun: {
-            id?: string;
-            mappingId?: string;
-            status?: string;
-            /** Format: int64 */
-            mappingRevision?: number;
-            sourceRevision?: string;
-            /** Format: int64 */
-            namespaceRevision?: number;
-            changes?: components["schemas"]["EntitlementChange"][];
-            errorCode?: string;
-            /** Format: date-time */
-            expiresAt?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            appliedAt?: string;
-        };
-        OrganizationMemberRequest: {
-            userId: string;
-        };
-        ApiResponseOrganizationMemberResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["OrganizationMemberResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        OrganizationMemberResponse: {
-            id?: string;
-            userId?: string;
-            displayName?: string;
-            status?: string;
-            /** Format: int64 */
-            authorityVersion?: number;
-            /** Format: date-time */
-            createdAt?: string;
-            roles?: components["schemas"]["OrganizationRoleBindingResponse"][];
-        };
-        OrganizationRoleBindingResponse: {
-            id?: string;
-            userId?: string;
-            role?: string;
-            status?: string;
-        };
-        OrganizationRoleGrantRequest: {
-            /** @enum {string} */
-            role: "ORG_OWNER" | "IDENTITY_ADMIN" | "LOGIN_SECRET_ADMIN" | "MEMBER_ADMIN" | "ORG_AUDITOR";
-        };
-        ApiResponseOrganizationRoleBindingResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["OrganizationRoleBindingResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LoginConnectionCreateRequest: {
-            displayName: string;
-            issuer: string;
-            clientId: string;
-        };
-        ApiResponseLoginConnectionResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LoginConnectionResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LoginConnectionHealthResponse: {
-            status?: string;
-            failureReason?: string;
-            /** Format: date-time */
-            checkedAt?: string;
-        };
-        LoginConnectionResponse: {
-            id?: string;
-            displayName?: string;
-            status?: string;
-            activeRevisionId?: string;
-            lastTestedRevisionId?: string;
-            activeRevision?: components["schemas"]["LoginConnectionRevisionResponse"];
-            latestRevision?: components["schemas"]["LoginConnectionRevisionResponse"];
-            health?: components["schemas"]["LoginConnectionHealthResponse"];
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        LoginConnectionRevisionResponse: {
-            id?: string;
-            /** Format: int64 */
-            revision?: number;
-            issuer?: string;
-            clientId?: string;
-            secretConfigured?: boolean;
-            /** Format: date-time */
-            createdAt?: string;
-        };
-        ConfirmedConnectionActionRequest: {
-            confirmed: boolean;
-        };
-        LoginConnectionRevisionCreateRequest: {
-            expectedRevisionId: string;
-            issuer: string;
-            clientId: string;
-        };
-        ApiResponseLoginConnectionTestResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LoginConnectionTestResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LoginConnectionTestResponse: {
-            success?: boolean;
-            revisionId?: string;
-            failureReason?: string;
-            /** Format: date-time */
-            checkedAt?: string;
-        };
-        LoginConnectionSecretRequest: {
-            clientSecret: string;
-        };
-        FeishuDirectorySourceRequest: {
-            groupId: string;
-        };
-        ApiResponseFeishuDirectorySource: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["FeishuDirectorySource"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        FeishuDirectorySource: {
-            id?: string;
-            groupId?: string;
-            /** @enum {string} */
-            status?: "DRAFT" | "ACTIVE" | "SUSPENDED" | "DISABLED";
-        };
-        ApiResponseFeishuDirectoryRun: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["FeishuDirectoryRun"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        FeishuDirectoryChange: {
-            /** @enum {string} */
-            action?: "ADD" | "UPDATE" | "REMOVE";
-            /** @enum {string} */
-            resource?: "GROUP" | "USER" | "MEMBERSHIP";
-            label?: string;
-        };
-        FeishuDirectoryRun: {
-            id?: string;
-            /** @enum {string} */
-            status?: "READY" | "NO_CHANGES" | "APPLIED" | "FAILED";
-            /** Format: date-time */
-            createdAt?: string;
-            groupName?: string;
-            changes?: components["schemas"]["FeishuDirectoryChange"][];
+        PluginGitPreflightResponse: {
+            ok?: boolean;
+            checks?: {
+                [key: string]: boolean;
+            };
+            resolved?: components["schemas"]["Resolved"];
+            transport?: string;
             errorCode?: string;
         };
-        ApiResponseDirectoryConnectionResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["DirectoryConnectionResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        DirectoryConnectionResponse: {
-            id?: string;
-            organizationId?: string;
-            protocol?: string;
-            status?: string;
-            /** Format: int64 */
-            secretVersion?: number;
-            tokenHint?: string;
-            scimBaseUrl?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-            bootstrapToken?: string;
+        Resolved: {
+            defaultBranch?: string;
+            headCommit?: string;
         };
         AuthorizeRequest: {
             userCode?: string;
@@ -11389,7 +9301,6 @@ export interface components {
             oauthProvider?: string;
             canChangePassword?: boolean;
             platformRoles?: string[];
-            skillHandoverEnabled?: boolean;
         };
         LocalRegisterRequest: {
             username: string;
@@ -11411,55 +9322,6 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
-        };
-        EnterpriseLoginDiscoveryRequest: {
-            identifier: string;
-            returnTo?: string;
-        };
-        ApiResponseEnterpriseLoginDiscoveryResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["EnterpriseLoginDiscoveryResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        AuthMethodResponse: {
-            id?: string;
-            methodType?: string;
-            provider?: string;
-            displayName?: string;
-            actionUrl?: string;
-        };
-        EnterpriseLoginDiscoveryResponse: {
-            publicMethods?: components["schemas"]["AuthMethodResponse"][];
-            organizations?: components["schemas"]["OrganizationLoginOptions"][];
-        };
-        LoginOption: {
-            displayName?: string;
-            actionUrl?: string;
-        };
-        OrganizationLoginOptions: {
-            slug?: string;
-            displayName?: string;
-            loginOptions?: components["schemas"]["LoginOption"][];
-        };
-        ApiResponseEnterpriseLoginConfirmationActionResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["EnterpriseLoginConfirmationActionResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        EnterpriseLoginConfirmationActionResponse: {
-            redirectTo: string;
         };
         DirectLoginRequest: {
             provider: string;
@@ -11601,6 +9463,25 @@ export interface components {
             id?: number;
             status?: string;
         };
+        AdminPluginOwnerTransferRequest: {
+            ownerId: string;
+        };
+        AdminPluginOwnerTransferResponse: {
+            namespace?: string;
+            slug?: string;
+            ownerId?: string;
+        };
+        ApiResponseAdminPluginOwnerTransferResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["AdminPluginOwnerTransferResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
         OrganizationCreateRequest: {
             slug: string;
             displayName: string;
@@ -11683,16 +9564,6 @@ export interface components {
             sortOrder?: number;
             translations: components["schemas"]["LabelTranslationItemRequest"][];
         };
-        JsonNode: Record<string, never>;
-        GithubCuratedRepositoryRequest: {
-            ownerLogin: string;
-            repositoryName: string;
-        };
-        GithubCuratedOwnerRequest: {
-            ownerLogin: string;
-            /** Format: int32 */
-            targetHours?: number;
-        };
         MergeVerifyRequest: {
             /** Format: int64 */
             mergeRequestId: number;
@@ -11741,7 +9612,6 @@ export interface components {
             slug?: string;
             version?: string;
             visibility?: string;
-            status?: string;
         };
         ApiResponseCliDryRunResponse: {
             /** Format: int32 */
@@ -11760,6 +9630,11 @@ export interface components {
             warnings?: string[];
             resolvedSlug?: string;
             resolvedVersion?: string;
+        };
+        VisibilityRequest: {
+            /** @enum {string} */
+            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            reasonCode?: string;
         };
         UpdateProfileRequest: {
             displayName?: string;
@@ -11785,22 +9660,6 @@ export interface components {
             pendingFields?: {
                 [key: string]: string;
             };
-        };
-        ScimGroupPatchFields: {
-            displayName?: string;
-            externalId?: string;
-            members?: components["schemas"]["ScimGroupMemberRequest"][];
-        };
-        ScimGroupPatchOperation: {
-            /** @enum {string} */
-            op: "add" | "replace" | "remove";
-            path?: string;
-            /** @description Display name, member array, or attributes when path is omitted */
-            value?: (string | components["schemas"]["ScimGroupMemberRequest"][] | components["schemas"]["ScimGroupPatchFields"]) | null;
-        };
-        ScimGroupPatchRequest: {
-            Operations: components["schemas"]["ScimGroupPatchOperation"][];
-            schemas?: string[];
         };
         ApiResponseListSkillSuiteVersionSummaryResponse: {
             /** Format: int32 */
@@ -11830,11 +9689,11 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
         };
-        ApiResponseListSkillLabelDto: {
+        ApiResponseListLabelDto: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["SkillLabelDto"][];
+            data?: components["schemas"]["LabelDto"][];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
@@ -12053,91 +9912,6 @@ export interface components {
             score?: number;
             rated?: boolean;
         };
-        ApiResponseHandoverRequestItemResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["HandoverRequestItemResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        HandoverRequestItemResponse: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            skillId?: number;
-            skillName?: string;
-            skillSlug?: string;
-            namespaceSlug?: string;
-            /** @enum {string} */
-            kind?: "VOLUNTARY" | "RECOVERY" | "GOVERNANCE";
-            /** @enum {string} */
-            status?: "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "INVALIDATED";
-            reason?: string;
-            initiatedBy?: string;
-            initiatedByName?: string;
-            toUserId?: string;
-            toUserDisplayName?: string;
-            /** Format: date-time */
-            expiresAt?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            decidedAt?: string;
-            skillVisibility?: string;
-            skillStatus?: string;
-            skillHidden?: boolean;
-            globalCopyNamespace?: string;
-            globalCopySlug?: string;
-            canDecide?: boolean;
-            canCancel?: boolean;
-        };
-        ApiResponsePageResponseRecipient: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseRecipient"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PageResponseRecipient: {
-            items?: components["schemas"]["Recipient"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        Recipient: {
-            userId?: string;
-            displayName?: string;
-            avatarUrl?: string;
-            /** @enum {string} */
-            role?: "OWNER" | "ADMIN" | "MEMBER";
-        };
-        ApiResponseSkillHandoverCapabilities: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["SkillHandoverCapabilities"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        SkillHandoverCapabilities: {
-            kinds?: ("VOLUNTARY" | "RECOVERY" | "GOVERNANCE")[];
-            /** Format: int64 */
-            pendingRequestId?: number;
-        };
         ApiResponseListSkillFileResponse: {
             /** Format: int32 */
             code?: number;
@@ -12169,24 +9943,6 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
-        GithubSkillSourceResponse: {
-            ownerLogin?: string;
-            repositoryName?: string;
-            skillPath?: string;
-            commitSha?: string;
-            /** Format: int32 */
-            syncRevision?: number;
-            licenseStatus?: string;
-            licenseDocuments?: components["schemas"]["LicenseDocument"][];
-            upstreamTag: components["schemas"]["UpstreamTag"];
-            /** @description Version declared in this Skill's SKILL.md, independent of repository tags */
-            declaredVersion?: string | null;
-        };
-        LicenseDocument: {
-            scope?: string;
-            path?: string;
-            bundled?: boolean;
-        };
         SkillVersionDetailResponse: {
             /** Format: int64 */
             id?: number;
@@ -12202,18 +9958,6 @@ export interface components {
             parsedMetadataJson?: string;
             manifestJson?: string;
             complianceSnapshot?: components["schemas"]["ComplianceSnapshotResponse"];
-            githubSource?: components["schemas"]["GithubSkillSourceResponse"];
-        };
-        UpstreamTag: {
-            /** @enum {string} */
-            status: "EXACT" | "AFTER_TAG" | "NO_TAG" | "UNKNOWN" | "UNRECORDED";
-            /** @enum {string} */
-            scope: "REPOSITORY";
-            tag?: string | null;
-            tagCommitSha?: string | null;
-            /** Format: int32 */
-            commitsAfterTag?: number | null;
-            reason?: string | null;
         };
         ApiResponseSkillVersionCompareResponse: {
             /** Format: int32 */
@@ -12300,8 +10044,6 @@ export interface components {
             /** Format: int64 */
             id?: number;
             version?: string;
-            /** Format: int32 */
-            syncRevision?: number;
             status?: string;
             changelog?: string | null;
             /** Format: int32 */
@@ -12425,7 +10167,7 @@ export interface components {
             ratingCount?: number;
             hidden?: boolean;
             namespace?: string;
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
             canManageLifecycle?: boolean;
             canSubmitPromotion?: boolean;
             canInteract?: boolean;
@@ -12439,7 +10181,6 @@ export interface components {
             memberOfSuites?: components["schemas"]["PageResponseSkillSuiteReferenceResponse"];
             avatarUrl?: string;
             ownerReadOnly?: boolean;
-            githubSource?: components["schemas"]["GithubSkillSourceResponse"];
             /**
              * Format: uri
              * @description Absolute public skill page URL, or null when no trusted public website is configured
@@ -12502,6 +10243,35 @@ export interface components {
             scanStatus?: string;
             readyForApproval?: boolean;
         };
+        ApiResponsePluginVersionReview: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginVersionReview"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginVersionReview: {
+            packageName?: string;
+            version?: string;
+            tarballSha512?: string;
+            scanFingerprint?: string;
+            scanToolVersion?: string;
+            /** Format: date-time */
+            scannedAt?: string;
+            verdict?: string;
+            capabilities?: string[];
+            redLines?: string[];
+            /** Format: int64 */
+            versionId?: number;
+            report?: string;
+            reportTruncated?: boolean;
+            previousVisibility?: string;
+            requestedVisibility?: string;
+        };
         ApiResponseListReviewTaskResponse: {
             /** Format: int32 */
             code?: number;
@@ -12512,175 +10282,6 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
-        };
-        ApiResponseGithubSyncReviewSourceResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubSyncReviewSourceResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        EvidenceDocument: {
-            scope?: string;
-            path?: string;
-            gitSha?: string;
-            sha256?: string;
-            /** Format: int64 */
-            size?: number;
-            bundled?: boolean;
-            text?: string;
-        };
-        FileChange: {
-            path?: string;
-            changeType?: string;
-            /** Format: int64 */
-            oldSize?: number;
-            /** Format: int64 */
-            newSize?: number;
-            oldSha256?: string;
-            newSha256?: string;
-        };
-        GithubSyncReviewSourceResponse: {
-            /** Format: uuid */
-            ingestionId?: string;
-            /** Format: uuid */
-            runId?: string;
-            /** Format: int64 */
-            sourceId?: number;
-            /** Format: int64 */
-            repositoryId?: number;
-            ownerLogin?: string;
-            repositoryName?: string;
-            commitSha?: string;
-            skillPath?: string;
-            contentSha256?: string;
-            /** Format: int32 */
-            syncRevision?: number;
-            ingestionStatus?: string;
-            /** Format: date-time */
-            receivedAt?: string;
-            evidence?: components["schemas"]["LicenseEvidence"];
-            /** Format: int64 */
-            baseVersionId?: number;
-            fileChanges?: components["schemas"]["FileChange"][];
-        };
-        LicenseEvidence: {
-            status?: string;
-            documents?: components["schemas"]["EvidenceDocument"][];
-        };
-        ApiResponsePageResponseGithubReviewGroupMemberResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseGithubReviewGroupMemberResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubReviewGroupMemberResponse: {
-            review?: components["schemas"]["ReviewTaskResponse"];
-            scanStatus?: string;
-        };
-        PageResponseGithubReviewGroupMemberResponse: {
-            items?: components["schemas"]["GithubReviewGroupMemberResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        ApiResponseGithubReviewGroupResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubReviewGroupResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubReviewGroupResponse: {
-            /** Format: int64 */
-            snapshotId?: number;
-            /** Format: int64 */
-            namespaceId?: number;
-            namespace?: string;
-            /** Format: int64 */
-            repositoryId?: number;
-            owner?: string;
-            repository?: string;
-            commitSha?: string;
-            /** Format: date-time */
-            capturedAt?: string;
-            /** Format: int64 */
-            total?: number;
-            /** Format: int64 */
-            scanPassed?: number;
-            /** Format: int64 */
-            scanWaiting?: number;
-            /** Format: int64 */
-            scanBlocked?: number;
-        };
-        ApiResponsePageResponseGithubReviewGroupResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseGithubReviewGroupResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PageResponseGithubReviewGroupResponse: {
-            items?: components["schemas"]["GithubReviewGroupResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        ApiResponsePageResponseGithubSyncReviewQueueItemResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseGithubSyncReviewQueueItemResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncReviewQueueItemResponse: {
-            review?: components["schemas"]["ReviewTaskResponse"];
-            /** Format: uuid */
-            ingestionId?: string;
-            /** Format: uuid */
-            runId?: string;
-            /** Format: int64 */
-            repositoryId?: number;
-            ownerLogin?: string;
-            repositoryName?: string;
-            skillPath?: string;
-            commitSha?: string;
-        };
-        PageResponseGithubSyncReviewQueueItemResponse: {
-            items?: components["schemas"]["GithubSyncReviewQueueItemResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
         };
         ApiResponseListReviewScopeResponse: {
             /** Format: int32 */
@@ -12807,7 +10408,7 @@ export interface components {
             available?: boolean;
             /** Format: date-time */
             updatedAt?: string;
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
         };
         ApiResponsePromotionState: {
             /** Format: int32 */
@@ -12878,6 +10479,296 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
+        };
+        ApiResponsePluginScanReportResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginScanReportResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        JsonNode: Record<string, never>;
+        PluginScanReportResponse: {
+            /** Format: int64 */
+            reportId?: number;
+            /** Format: int64 */
+            versionId?: number;
+            /** Format: int32 */
+            attemptNo?: number;
+            status?: string;
+            verdict?: string;
+            capabilities?: components["schemas"]["JsonNode"];
+            redLineCodes?: components["schemas"]["JsonNode"];
+            summary?: components["schemas"]["JsonNode"];
+            report?: components["schemas"]["JsonNode"];
+            reportTruncated?: boolean;
+            toolVersion?: string;
+            /** Format: int32 */
+            schemaVersion?: number;
+            fingerprint?: string;
+            tarballSha512?: string;
+            /** Format: int32 */
+            durationMs?: number;
+            errorMessage?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ApiResponsePluginScanSummaryResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginScanSummaryResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginScanSummaryResponse: {
+            scanStatus?: string;
+        };
+        ApiResponsePageResponsePluginVersionResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponsePluginVersionResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PageResponsePluginVersionResponse: {
+            items?: components["schemas"]["PluginVersionResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        PluginVersionResponse: {
+            /** Format: int64 */
+            id?: number;
+            version?: string;
+            status?: string;
+            changelog?: string | null;
+            /** Format: date-time */
+            publishedAt?: string | null;
+            /** Format: int64 */
+            totalSize?: number | null;
+            enginesDsh?: string | null;
+            sourceType?: string | null;
+        };
+        ApiResponsePluginDetailResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginDetailResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginDetailResponse: {
+            /** Format: int64 */
+            id?: number;
+            slug?: string;
+            displayName?: string;
+            ownerId?: string;
+            ownerDisplayName?: string;
+            summary?: string;
+            visibility?: string;
+            status?: string;
+            /** Format: int64 */
+            promptCopyCount?: number;
+            hidden?: boolean;
+            namespace?: string;
+            labels?: components["schemas"]["LabelDto"][];
+            canManageLifecycle?: boolean;
+            headlineVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            publishedVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            ownerPreviewVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            ownerPreviewReviewComment?: string;
+            resolutionMode?: string;
+            /**
+             * Format: uri
+             * @description Absolute icon URL, or null when the plugin has no icon
+             */
+            avatarUrl?: string | null;
+            ownerReadOnly?: boolean;
+            packageName?: string;
+            installPrompt?: string;
+            npmRegistry?: string;
+            gitUrl?: string;
+            gitCommit?: string;
+            manualInstallCommand?: string;
+            /**
+             * Format: uri
+             * @description Absolute public plugin page URL, or null when no trusted public website is configured
+             */
+            webUrl?: string | null;
+        };
+        PluginLifecycleVersionResponse: {
+            /** Format: int64 */
+            id?: number;
+            version?: string;
+            status?: string;
+            displayName?: string;
+            summary?: string;
+        };
+        ApiResponsePluginVersionProgressResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginVersionProgressResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginVersionProgressResponse: {
+            /** Format: int64 */
+            versionId?: number;
+            status?: string;
+            /** Format: int32 */
+            scanAttempt?: number;
+            scanVerdict?: string;
+            scanWaived?: boolean;
+            /** Format: int32 */
+            publishAttempt?: number;
+            publishError?: string;
+        };
+        Entry: {
+            path?: string;
+            /** Format: int64 */
+            size?: number;
+            binary?: boolean;
+            sensitive?: boolean;
+        };
+        Limits: {
+            /** Format: int32 */
+            maxEntries?: number;
+            /** Format: int64 */
+            maxUncompressedBytes?: number;
+            /** Format: int64 */
+            maxEntryBytes?: number;
+            /** Format: int64 */
+            maxTextBytes?: number;
+            /** Format: int32 */
+            maxRatio?: number;
+        };
+        PluginStagedFileListingResponse: {
+            sha512?: string;
+            /** Format: date-time */
+            indexedAt?: string;
+            /** Format: int32 */
+            entryCount?: number;
+            /** Format: int64 */
+            totalBytes?: number;
+            limits?: components["schemas"]["Limits"];
+            entries?: components["schemas"]["Entry"][];
+        };
+        ApiResponsePluginSubmitCapabilitiesResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginSubmitCapabilitiesResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        NamespaceCapability: {
+            namespace?: string;
+            kind?: string;
+            available?: boolean;
+            reasonCode?: string;
+        };
+        PluginSubmitCapabilitiesResponse: {
+            available?: boolean;
+            reasonCode?: string;
+            namespaces?: components["schemas"]["NamespaceCapability"][];
+        };
+        ApiResponsePluginMarketInfoResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginMarketInfoResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        IndexState: {
+            dirty?: boolean;
+            /** Format: int64 */
+            gen?: number;
+            /** Format: date-time */
+            lastBuiltAt?: string;
+            /** Format: int32 */
+            pluginCount?: number;
+        };
+        PluginMarketInfoResponse: {
+            indexUrl?: string;
+            installIndexDocUrl?: string;
+            enabled?: boolean;
+            uploadSourcesEnabled?: boolean;
+            indexState?: components["schemas"]["IndexState"];
+        };
+        ApiResponsePluginSearchResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginSearchResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginManagementState: {
+            ownerReadOnly?: boolean;
+        };
+        PluginSearchResponse: {
+            items?: components["schemas"]["PluginSummaryResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        PluginSummaryResponse: {
+            namespace?: string;
+            slug?: string;
+            packageName?: string;
+            displayName?: string;
+            summary?: string;
+            avatarUrl?: string;
+            author?: string;
+            /** @enum {string} */
+            status?: "ACTIVE" | "ARCHIVED";
+            publishedVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            /** Format: int64 */
+            promptCopyCount?: number;
+            visibility?: string;
+            namespaceIsPublic?: boolean;
+            statusKey?: string;
+            noticeKey?: string;
+            labels?: components["schemas"]["LabelDto"][];
+            awaitingPublishVersion?: string;
+            publishError?: string;
+            hidden?: boolean;
+            managementState?: components["schemas"]["PluginManagementState"];
         };
         ApiResponseMapStringLong: {
             /** Format: int32 */
@@ -12977,97 +10868,6 @@ export interface components {
             size?: number;
             sort?: string[];
         };
-        ApiResponsePageResponseDepartedSkillResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseDepartedSkillResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        DepartedSkillResponse: {
-            /** Format: int64 */
-            skillId?: number;
-            slug?: string;
-            displayName?: string;
-            namespaceSlug?: string;
-            /** Format: int64 */
-            namespaceId?: number;
-            ownershipType?: string;
-            ownerId?: string;
-            maintainerId?: string;
-            visibility?: string;
-            status?: string;
-            hidden?: boolean;
-        };
-        PageResponseDepartedSkillResponse: {
-            items?: components["schemas"]["DepartedSkillResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        ApiResponseListSkillConversionProgressResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["SkillConversionProgressResponse"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        Item: {
-            /** Format: int64 */
-            itemId?: number;
-            /** Format: int64 */
-            skillId?: number;
-            responsibility?: string;
-            status?: string;
-            /** Format: int32 */
-            recordedRevision?: number;
-            failureReason?: string;
-            /** Format: date-time */
-            processedAt?: string;
-        };
-        SkillConversionProgressResponse: {
-            /** Format: int64 */
-            conversionId?: number;
-            removedUserId?: string;
-            operatorId?: string;
-            reason?: string;
-            status?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: int64 */
-            pendingItems?: number;
-            items?: components["schemas"]["Item"][];
-        };
-        ApiResponseMemberRemovalImpactResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["MemberRemovalImpactResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        MemberRemovalImpactResponse: {
-            userId?: string;
-            /** Format: int64 */
-            ownedSkills?: number;
-            /** Format: int64 */
-            maintainedSkills?: number;
-            losesInternalAccessImmediately?: boolean;
-        };
         ApiResponsePageResponseMemberResponse: {
             /** Format: int32 */
             code?: number;
@@ -13158,173 +10958,6 @@ export interface components {
         InvitationStatus: {
             active?: boolean;
         };
-        ApiResponsePageResponseGithubSyncRunSummaryResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseGithubSyncRunSummaryResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncRunSummaryResponse: {
-            /** Format: uuid */
-            id?: string;
-            kind?: string;
-            status?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            finishedAt?: string;
-            /** Format: date-time */
-            nextRetryAt?: string;
-            /** Format: int64 */
-            taskCount?: number;
-            /** Format: int64 */
-            receivedPackages?: number;
-            /** Format: int64 */
-            processingPackages?: number;
-            /** Format: int64 */
-            pendingReviewPackages?: number;
-            /** Format: int64 */
-            blockedPackages?: number;
-            /** Format: int64 */
-            failedPackages?: number;
-            lastErrorCode?: string;
-            target?: components["schemas"]["GithubSyncRunTarget"];
-            /** Format: int64 */
-            targetCount?: number;
-        };
-        GithubSyncRunTarget: {
-            type?: string;
-            value?: string;
-        };
-        PageResponseGithubSyncRunSummaryResponse: {
-            items?: components["schemas"]["GithubSyncRunSummaryResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        ApiResponsePageResponseGithubSyncSkillPathResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseGithubSyncSkillPathResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncSkillPathResponse: {
-            skillPath?: string;
-            commitSha?: string;
-            acquisitionOutcome?: string;
-            acquisitionReason?: string;
-            /** Format: date-time */
-            acquisitionRetryAt?: string;
-            /** Format: date-time */
-            acquisitionUpdatedAt?: string;
-            /** Format: uuid */
-            ingestionId?: string;
-            ingestionStatus?: string;
-            ingestionErrorCode?: string;
-            targetSkillSlug?: string;
-            /** Format: int64 */
-            skillId?: number;
-            upstreamPresence?: string;
-            presenceCommitSha?: string;
-            /** Format: date-time */
-            missingSince?: string;
-            /** Format: int64 */
-            reviewId?: number;
-            reviewStatus?: string;
-            latestBindingIngestionStatus?: string;
-            retryRequested?: boolean;
-            retryInProgress?: boolean;
-            ignoredByCurrentPolicy?: boolean;
-        };
-        PageResponseGithubSyncSkillPathResponse: {
-            items?: components["schemas"]["GithubSyncSkillPathResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        ApiResponsePageResponseGithubSyncSourceSummaryResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseGithubSyncSourceSummaryResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncSourceSummaryResponse: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            repositoryId?: number;
-            ownerLogin?: string;
-            repositoryName?: string;
-            defaultBranch?: string;
-            visibility?: string;
-            status?: string;
-            lastObservedCommit?: string;
-            lastFullyProcessedCommit?: string;
-            /** Format: date-time */
-            nextCheckAt?: string;
-            lastErrorCode?: string;
-            /** Format: uuid */
-            latestTaskId?: string;
-            latestTaskStatus?: string;
-            latestTaskMode?: string;
-            latestTaskErrorCode?: string;
-            latestTaskErrorDetail?: string;
-            /** Format: date-time */
-            latestTaskRetryAt?: string;
-            /** Format: int64 */
-            receivedPackages?: number;
-            /** Format: int64 */
-            processingPackages?: number;
-            /** Format: int64 */
-            pendingReviewPackages?: number;
-            /** Format: int64 */
-            blockedPackages?: number;
-            /** Format: int64 */
-            failedPackages?: number;
-            /** Format: int64 */
-            trackedSkills?: number;
-        };
-        PageResponseGithubSyncSourceSummaryResponse: {
-            items?: components["schemas"]["GithubSyncSourceSummaryResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        ApiResponseListGithubDiscoveryEntryResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubDiscoveryEntryResponse"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
         ApiResponsePageResponseNamespaceResponse: {
             /** Format: int32 */
             code?: number;
@@ -13355,6 +10988,22 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+        };
+        Item: {
+            /** Format: int64 */
+            suiteId?: number;
+            namespace?: string;
+            slug?: string;
+            displayName?: string;
+            summary?: string;
+            version?: string;
+            suiteVersion?: string;
+            state?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            operationId?: string;
+            operationStatus?: string;
+            failureCode?: string;
         };
         MySkillSuiteWorkspaceResponse: {
             items?: components["schemas"]["Item"][];
@@ -13425,6 +11074,26 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
+        ApiResponsePageResponsePluginSummaryResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PageResponsePluginSummaryResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PageResponsePluginSummaryResponse: {
+            items?: components["schemas"]["PluginSummaryResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
         ApiResponsePageResponseMyNamespaceResponse: {
             /** Format: int32 */
             code?: number;
@@ -13460,6 +11129,7 @@ export interface components {
             canArchive?: boolean;
             canRestore?: boolean;
             canDelete?: boolean;
+            pluginSubmitEnabled?: boolean;
         };
         PageResponseMyNamespaceResponse: {
             items?: components["schemas"]["MyNamespaceResponse"][];
@@ -13480,26 +11150,6 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
-        };
-        ApiResponsePageResponseHandoverRequestItemResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseHandoverRequestItemResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PageResponseHandoverRequestItemResponse: {
-            items?: components["schemas"]["HandoverRequestItemResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
         };
         ApiResponseGovernanceSummaryResponse: {
             /** Format: int32 */
@@ -13604,91 +11254,6 @@ export interface components {
             page?: number;
             /** Format: int32 */
             size?: number;
-        };
-        ApiResponseGithubCatalogRepositoryPage: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubCatalogRepositoryPage"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubCatalogMember: {
-            /** Format: int64 */
-            id: number;
-            slug: string;
-            displayName: string;
-            summary?: string;
-            version: string;
-            /** Format: int32 */
-            syncRevision?: number;
-        };
-        GithubCatalogRepositoryPage: {
-            items: components["schemas"]["RepositorySummary"][];
-            /** Format: int64 */
-            total: number;
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            size: number;
-        };
-        RepositorySummary: {
-            repositoryId: string;
-            owner: string;
-            name: string;
-            /** Format: int64 */
-            memberCount: number;
-            preview?: components["schemas"]["GithubCatalogMember"][];
-        };
-        ApiResponseGithubCatalogRepositoryDetail: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubCatalogRepositoryDetail"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubCatalogRepositoryDetail: {
-            repository: components["schemas"]["RepositorySummary"];
-            items: components["schemas"]["GithubCatalogMember"][];
-            /** Format: int64 */
-            total: number;
-            /** Format: int32 */
-            page: number;
-            /** Format: int32 */
-            size: number;
-            snapshots: components["schemas"]["GithubRepositorySnapshot"][];
-            selectedSnapshotId?: string;
-            comparison?: components["schemas"]["GithubRepositorySnapshotComparison"];
-        };
-        GithubRepositorySnapshot: {
-            id: string;
-            commit: string;
-            /** Format: date-time */
-            capturedAt: string;
-            status: string;
-            /** Format: int64 */
-            memberCount: number;
-            /** Format: int64 */
-            availableCount: number;
-        };
-        GithubRepositorySnapshotChange: {
-            slug: string;
-            kind: string;
-            previousVersion?: string;
-            currentVersion?: string;
-        };
-        GithubRepositorySnapshotComparison: {
-            baseCommit: string;
-            /** Format: int64 */
-            total: number;
-            items: components["schemas"]["GithubRepositorySnapshotChange"][];
         };
         ApiResponseListValidationFindingResponse: {
             /** Format: int32 */
@@ -13933,7 +11498,7 @@ export interface components {
             /** Format: int64 */
             updatedAt?: number;
             latestVersion?: components["schemas"]["LatestVersion"];
-            labels?: components["schemas"]["SkillLabelDto"][];
+            labels?: components["schemas"]["LabelDto"][];
         };
         ApiResponseListSecurityAuditResponse: {
             /** Format: int32 */
@@ -14094,10 +11659,6 @@ export interface components {
             canViewLoginConnections?: boolean;
             canManageLoginConnections?: boolean;
             canRotateLoginSecrets?: boolean;
-            canViewDirectoryConnections?: boolean;
-            canManageDirectoryConnections?: boolean;
-            canRotateDirectorySecrets?: boolean;
-            canManageNamespaceEntitlements?: boolean;
             canManageMembers?: boolean;
             canViewAudit?: boolean;
         };
@@ -14117,8 +11678,6 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
-            canSelfLinkOidc?: boolean;
-            hasLinkedOidc?: boolean;
         };
         PageResponseOrganizationSummaryResponse: {
             items?: components["schemas"]["OrganizationSummaryResponse"][];
@@ -14159,114 +11718,6 @@ export interface components {
             updatedAt?: string;
             permissions?: components["schemas"]["OrganizationPermissionsResponse"];
         };
-        ApiResponsePageResponseOidcPreauthorizationCandidateResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseOidcPreauthorizationCandidateResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PageResponseOidcPreauthorizationCandidateResponse: {
-            items?: components["schemas"]["OidcPreauthorizationCandidateResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        ApiResponseOrganizationOidcLinkOptionsResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["OrganizationOidcLinkOptionsResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        Connection: {
-            publicHandle: string;
-            displayName: string;
-        };
-        OrganizationOidcLinkOptionsResponse: {
-            connections: components["schemas"]["Connection"][];
-        };
-        ApiResponseEntitlementIndex: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["EntitlementIndex"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        EntitlementConnection: {
-            id?: string;
-            protocol?: string;
-            groups?: components["schemas"]["EntitlementGroup"][];
-        };
-        EntitlementGroup: {
-            externalId?: string;
-            displayName?: string;
-            /** Format: int32 */
-            memberCount?: number;
-        };
-        EntitlementIndex: {
-            manageable?: boolean;
-            mappings?: components["schemas"]["EntitlementMapping"][];
-            connections?: components["schemas"]["EntitlementConnection"][];
-            namespaces?: components["schemas"]["EntitlementNamespace"][];
-            /** Format: int32 */
-            candidateLimit?: number;
-            groupCandidatesTruncated?: boolean;
-            namespaceCandidatesTruncated?: boolean;
-        };
-        EntitlementNamespace: {
-            /** Format: int64 */
-            id?: number;
-            slug?: string;
-            displayName?: string;
-            canGrantOwner?: boolean;
-        };
-        ApiResponseListEntitlementRun: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["EntitlementRun"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        ApiResponsePageResponseOrganizationMemberResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseOrganizationMemberResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PageResponseOrganizationMemberResponse: {
-            items?: components["schemas"]["OrganizationMemberResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
         ApiResponsePageResponseLoginConnectionSummaryResponse: {
             /** Format: int32 */
             code?: number;
@@ -14302,77 +11753,6 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
-        ApiResponseLoginConnectionManagementResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["LoginConnectionManagementResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        LoginConnectionManagementResponse: {
-            enabled?: boolean;
-        };
-        ApiResponseFeishuDirectoryIndex: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["FeishuDirectoryIndex"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        FeishuDirectoryIndex: {
-            enabled?: boolean;
-            sources?: components["schemas"]["FeishuDirectorySource"][];
-        };
-        ApiResponseListFeishuDirectoryRun: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["FeishuDirectoryRun"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        ApiResponseListDirectoryConnectionResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["DirectoryConnectionResponse"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        ScimListResponse: {
-            Resources?: components["schemas"]["ScimUserResource"][];
-            schemas?: string[];
-            /** Format: int32 */
-            totalResults?: number;
-            /** Format: int32 */
-            startIndex?: number;
-            /** Format: int32 */
-            itemsPerPage?: number;
-        };
-        ScimGroupListResponse: {
-            Resources?: components["schemas"]["ScimGroupResource"][];
-            schemas?: string[];
-            /** Format: int64 */
-            totalResults?: number;
-            /** Format: int32 */
-            startIndex?: number;
-            /** Format: int32 */
-            itemsPerPage?: number;
-        };
         ApiResponseListAuthProviderResponse: {
             /** Format: int32 */
             code?: number;
@@ -14400,6 +11780,13 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
+        AuthMethodResponse: {
+            id?: string;
+            methodType?: string;
+            provider?: string;
+            displayName?: string;
+            actionUrl?: string;
+        };
         ApiResponseLocalAuthCapabilitiesResponse: {
             /** Format: int32 */
             code?: number;
@@ -14415,22 +11802,6 @@ export interface components {
             passwordLoginEnabled?: boolean;
             selfRegistrationEnabled?: boolean;
             registrationAvailable?: boolean;
-        };
-        ApiResponseEnterpriseLoginConfirmationResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["EnterpriseLoginConfirmationResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        EnterpriseLoginConfirmationResponse: {
-            organizationName: string;
-            accountName?: string | null;
-            linking: boolean;
         };
         AdminUserSummaryResponse: {
             id?: string;
@@ -14611,528 +11982,6 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
-        ApiResponseGithubSyncWorkerStatusResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubSyncWorkerStatusResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncWorkerStatusResponse: {
-            /** Format: date-time */
-            lastSeenAt?: string;
-            online?: boolean;
-        };
-        ApiResponseGithubSyncRunDetailResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubSyncRunDetailResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncRunDetailResponse: {
-            /** Format: uuid */
-            id?: string;
-            kind?: string;
-            status?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            finishedAt?: string;
-            /** Format: int64 */
-            taskCount?: number;
-            /** Format: int64 */
-            pathCount?: number;
-            /** Format: date-time */
-            nextRetryAt?: string;
-            /** Format: int64 */
-            receivedPackages?: number;
-            /** Format: int64 */
-            processingPackages?: number;
-            /** Format: int64 */
-            pendingReviewPackages?: number;
-            /** Format: int64 */
-            blockedPackages?: number;
-            /** Format: int64 */
-            failedPackages?: number;
-            lastErrorCode?: string;
-        };
-        ApiResponsePageResponseGithubSyncRunTaskResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseGithubSyncRunTaskResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncRunTaskResponse: {
-            /** Format: uuid */
-            id?: string;
-            /** Format: int64 */
-            sourceId?: number;
-            repository?: string;
-            kind?: string;
-            mode?: string;
-            status?: string;
-            fixedCommitSha?: string;
-            lastErrorCode?: string;
-            /** Format: date-time */
-            retryAt?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            completedAt?: string;
-        };
-        PageResponseGithubSyncRunTaskResponse: {
-            items?: components["schemas"]["GithubSyncRunTaskResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        ApiResponsePageResponseGithubSyncRunPathResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageResponseGithubSyncRunPathResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncRunPathResponse: {
-            /** Format: uuid */
-            taskId?: string;
-            /** Format: int64 */
-            sourceId?: number;
-            repository?: string;
-            skillPath?: string;
-            commitSha?: string;
-            outcome?: string;
-            reason?: string;
-            ingestionStatus?: string;
-            ingestionErrorCode?: string;
-            reviewStatus?: string;
-            /** Format: date-time */
-            retryAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        PageResponseGithubSyncRunPathResponse: {
-            items?: components["schemas"]["GithubSyncRunPathResponse"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-        };
-        ApiResponsePageGithubSyncRepositorySummary: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageGithubSyncRepositorySummary"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncRepositorySummary: {
-            /** Format: int64 */
-            repositoryId?: number;
-            /** Format: int64 */
-            sourceId?: number;
-            /** Format: int64 */
-            candidateId?: number;
-            owner?: string;
-            name?: string;
-            /** Format: date-time */
-            firstSeenAt?: string;
-            /** @enum {string} */
-            state?: "REGISTERED" | "PENDING" | "VALIDATING" | "NO_VALID_SKILL" | "VALIDATION_FAILED" | "UNREACHABLE" | "BOUND_WITHOUT_SOURCE";
-            /** @enum {string} */
-            sourceStatus?: "ACTIVE" | "PAUSED" | "UNREACHABLE";
-            candidateStatus?: string;
-            originTypes?: ("CURATED_REPOSITORY" | "CURATED_OWNER" | "SEARCH_RULE" | "OFFICIAL_DISCOVERY" | "TEAM_CONFIG")[];
-        };
-        PageGithubSyncRepositorySummary: {
-            items?: components["schemas"]["GithubSyncRepositorySummary"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: date-time */
-            asOf?: string;
-        };
-        ApiResponseGithubSyncRepositoryDetail: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubSyncRepositoryDetail"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncRepositoryDetail: {
-            repository?: components["schemas"]["GithubSyncRepositorySummary"];
-            /** Format: uuid */
-            latestRunId?: string;
-            /** Format: date-time */
-            lastCheckedAt?: string;
-            /** Format: date-time */
-            nextCheckAt?: string;
-            lastErrorCode?: string;
-        };
-        ApiResponsePageGithubDeepDiscoveryPathResult: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageGithubDeepDiscoveryPathResult"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubDeepDiscoveryPathResult: {
-            skillPath?: string;
-            outcome?: string;
-            reasonCode?: string;
-            /** Format: int64 */
-            skillId?: number;
-            /** Format: int64 */
-            versionId?: number;
-            /** Format: int64 */
-            reviewId?: number;
-            /** Format: uuid */
-            runId?: string;
-            /** Format: date-time */
-            observedAt?: string;
-        };
-        PageGithubDeepDiscoveryPathResult: {
-            items?: components["schemas"]["GithubDeepDiscoveryPathResult"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: date-time */
-            asOf?: string;
-        };
-        ApiResponsePageGithubSyncRepositoryOrigin: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PageGithubSyncRepositoryOrigin"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubSyncRepositoryOrigin: {
-            /** @enum {string} */
-            originType?: "CURATED_REPOSITORY" | "CURATED_OWNER" | "SEARCH_RULE" | "OFFICIAL_DISCOVERY" | "TEAM_CONFIG";
-            originKey?: string;
-            /** Format: date-time */
-            firstSeenAt?: string;
-            /** Format: date-time */
-            lastSeenAt?: string;
-            /** Format: uuid */
-            entryId?: string;
-            channel?: string;
-            /** Format: uuid */
-            queryId?: string;
-            /** Format: uuid */
-            runId?: string;
-            /** Format: int64 */
-            seedRepositoryId?: number;
-        };
-        PageGithubSyncRepositoryOrigin: {
-            items?: components["schemas"]["GithubSyncRepositoryOrigin"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: date-time */
-            asOf?: string;
-        };
-        ApiResponseGithubDeepDiscoverySummary: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubDeepDiscoverySummary"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubDeepDiscoveryCurrent: {
-            /** Format: int64 */
-            pendingRepositoryChecks?: number;
-            /** Format: int64 */
-            pendingReviewVersions?: number;
-            /** Format: date-time */
-            observedAt?: string;
-        };
-        GithubDeepDiscoveryRecent: {
-            /** Format: date-time */
-            from?: string;
-            /** Format: date-time */
-            until?: string;
-            /** Format: int64 */
-            newCandidateRepositories?: number;
-            /** Format: int64 */
-            firstValidRepositories?: number;
-            /** Format: int64 */
-            newSkills?: number;
-            /** Format: int64 */
-            updatedVersions?: number;
-            complete?: boolean;
-            /** Format: date-time */
-            availableSince?: string;
-        };
-        GithubDeepDiscoverySummary: {
-            /** Format: int64 */
-            configurationVersion?: number;
-            strategyVersion?: string;
-            state?: string;
-            /** Format: date-time */
-            observedAt?: string;
-            worker?: components["schemas"]["GithubOfficialWorkerAvailabilityResponse"];
-            recent?: components["schemas"]["GithubDeepDiscoveryRecent"];
-            current?: components["schemas"]["GithubDeepDiscoveryCurrent"];
-            waits?: components["schemas"]["GithubDeepDiscoveryWait"][];
-            recentRunIds?: string[];
-        };
-        GithubDeepDiscoveryWait: {
-            reason?: string;
-            affectedWork?: string[];
-            continuingWork?: string[];
-            /** Format: date-time */
-            retryAt?: string;
-            recoveryCondition?: string;
-            action?: string;
-        };
-        GithubOfficialWorkerAvailabilityResponse: {
-            state?: string;
-            /** Format: date-time */
-            lastSeenAt?: string;
-            /** Format: int64 */
-            compatibleInstanceCount?: number;
-            /** Format: date-time */
-            observedAt?: string;
-        };
-        ApiResponseDiscoveryPageGithubDeepDiscoveryRepositorySummary: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["DiscoveryPageGithubDeepDiscoveryRepositorySummary"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        DiscoveryPageGithubDeepDiscoveryRepositorySummary: {
-            items?: components["schemas"]["GithubDeepDiscoveryRepositorySummary"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: date-time */
-            asOf?: string;
-        };
-        GithubDeepDiscoveryRepositorySummary: {
-            /** Format: int64 */
-            repositoryId?: number;
-            owner?: string;
-            name?: string;
-            /** Format: date-time */
-            firstDiscoveredAt?: string;
-            /** Format: date-time */
-            lastDiscoveredAt?: string;
-            /** @enum {string} */
-            status?: "PENDING" | "VALIDATING" | "VALID" | "NO_VALID_SKILL" | "VALIDATION_FAILED" | "UNREACHABLE";
-            channels?: ("REPOSITORY_METADATA" | "README" | "OWNER_EXPANSION")[];
-            /** Format: int64 */
-            sourceId?: number;
-            paused?: boolean;
-            waitReason?: string;
-            /** Format: int64 */
-            candidateId?: number;
-        };
-        ApiResponseGithubDeepDiscoveryRepositoryDetail: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubDeepDiscoveryRepositoryDetail"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubDeepDiscoveryRepositoryDetail: {
-            repository?: components["schemas"]["GithubDeepDiscoveryRepositorySummary"];
-            /** Format: date-time */
-            lastCheckedAt?: string;
-            /** Format: date-time */
-            nextEligibleAt?: string;
-            notImportedReason?: string;
-            waits?: components["schemas"]["GithubDeepDiscoveryWait"][];
-            /** Format: uuid */
-            latestRunId?: string;
-            /** Format: date-time */
-            historyAvailableSince?: string;
-        };
-        ApiResponseDiscoveryPageGithubDeepDiscoveryProvenance: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["DiscoveryPageGithubDeepDiscoveryProvenance"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        DiscoveryPageGithubDeepDiscoveryProvenance: {
-            items?: components["schemas"]["GithubDeepDiscoveryProvenance"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: date-time */
-            asOf?: string;
-        };
-        GithubDeepDiscoveryProvenance: {
-            /** Format: uuid */
-            id?: string;
-            /** @enum {string} */
-            channel?: "REPOSITORY_METADATA" | "README" | "OWNER_EXPANSION";
-            strategyVersion?: string;
-            /** Format: uuid */
-            queryId?: string;
-            /** Format: int64 */
-            queryVersion?: number;
-            /** Format: uuid */
-            shardId?: string;
-            /** Format: uuid */
-            runId?: string;
-            /** Format: date-time */
-            firstSeenAt?: string;
-            /** Format: date-time */
-            lastSeenAt?: string;
-            /** Format: int64 */
-            seedRepositoryId?: number;
-        };
-        ApiResponseDiscoveryPageGithubDeepDiscoveryPathResult: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["DiscoveryPageGithubDeepDiscoveryPathResult"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        DiscoveryPageGithubDeepDiscoveryPathResult: {
-            items?: components["schemas"]["GithubDeepDiscoveryPathResult"][];
-            /** Format: int64 */
-            total?: number;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            /** Format: date-time */
-            asOf?: string;
-        };
-        ApiResponseGithubDeepDiscoveryProgress: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubDeepDiscoveryProgress"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubDeepDiscoveryChannelProgress: {
-            /** @enum {string} */
-            channel?: "REPOSITORY_METADATA" | "README" | "OWNER_EXPANSION";
-            state?: string;
-            /** Format: int64 */
-            completedShards?: number;
-            /** Format: int64 */
-            pendingShards?: number;
-            /** Format: int64 */
-            gapShards?: number;
-            /** Format: date-time */
-            lastProgressAt?: string;
-            waits?: components["schemas"]["GithubDeepDiscoveryWait"][];
-        };
-        GithubDeepDiscoveryProgress: {
-            strategyVersion?: string;
-            /** Format: date-time */
-            observedAt?: string;
-            channels?: components["schemas"]["GithubDeepDiscoveryChannelProgress"][];
-            quotas?: components["schemas"]["GithubDeepDiscoveryQuota"][];
-            quotaObservationsTruncated?: boolean;
-        };
-        GithubDeepDiscoveryQuota: {
-            resource?: string;
-            subjectKey?: string;
-            state?: string;
-            /** Format: int64 */
-            remaining?: number;
-            /** Format: date-time */
-            observedAt?: string;
-            /** Format: date-time */
-            validUntil?: string;
-            /** Format: date-time */
-            retryAt?: string;
-        };
-        ApiResponseListGithubCredentialResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubCredentialResponse"][];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
         ApiResponsePageResponseAuditLogItemResponse: {
             /** Format: int32 */
             code?: number;
@@ -15204,7 +12053,6 @@ export interface components {
             versionId: number;
             fingerprint: string;
             downloadUrl: string;
-            githubSource?: components["schemas"]["GithubSkillSourceResponse"];
         };
         ApiResponseCliSearchResponse: {
             /** Format: int32 */
@@ -15257,35 +12105,6 @@ export interface components {
             items?: components["schemas"]["CliNamespaceSyncItemResponse"][];
             nextCursor?: string;
         };
-        ApiResponseGithubRepositoryInstallPlanResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["GithubRepositoryInstallPlanResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        GithubRepositoryInstallPlanResponse: {
-            repositoryId: string;
-            owner: string;
-            name: string;
-            members: components["schemas"]["Member"][];
-        };
-        Member: {
-            /** Format: int64 */
-            skillId: number;
-            namespace: string;
-            slug: string;
-            displayName: string;
-            version: string;
-            /** Format: int64 */
-            versionId: number;
-            fingerprint: string;
-            downloadUrl: string;
-        };
         ApiResponseCliWhoAmIResponse: {
             /** Format: int32 */
             code?: number;
@@ -15324,6 +12143,24 @@ export interface components {
             slug?: string;
             deleted?: boolean;
         };
+        ApiResponsePluginDeleteResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginDeleteResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+        };
+        PluginDeleteResponse: {
+            /** Format: int64 */
+            pluginId?: number;
+            namespace?: string;
+            slug?: string;
+            deleted?: boolean;
+        };
         ClawHubUnstarResponse: {
             ok?: boolean;
             unstarred?: boolean;
@@ -15346,6 +12183,31 @@ export interface components {
             action?: string;
             namespace?: string;
             slug?: string;
+        };
+        NpmSubmissionRequest: {
+            namespace: string;
+            /** @enum {string} */
+            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** @enum {string} */
+            sourceType: "npm";
+            packageName: string;
+        };
+        GitSubmissionRequest: {
+            namespace: string;
+            /** @enum {string} */
+            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** @enum {string} */
+            sourceType: "git";
+            url: string;
+        };
+        MultipartSubmissionRequest: {
+            namespace: string;
+            /** @enum {string} */
+            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
+            /** @enum {string} */
+            sourceType: "zip" | "folder";
+            /** Format: binary */
+            package: string;
         };
     };
     responses: never;
@@ -15429,7 +12291,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -15477,7 +12339,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -16129,7 +12991,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
@@ -16177,12 +13039,108 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
                 };
             };
         };
     };
     detachLabel_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    attachLabel_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
+                };
+            };
+        };
+    };
+    detachLabel_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
+                };
+            };
+        };
+    };
+    attachLabel_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                labelSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseLabelDto"];
+                };
+            };
+        };
+    };
+    detachLabel_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -16714,214 +13672,6 @@ export interface operations {
             };
         };
     };
-    setVisibility: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                entryId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubTeamSourceVisibilityRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    setVisibility_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                entryId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubTeamSourceVisibilityRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    setEnabled: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                entryId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubDiscoveryEntryEnabledRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    setEnabled_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                entryId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubDiscoveryEntryEnabledRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    ignorePatterns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceIgnoreResponse"];
-                };
-            };
-        };
-    };
-    updateIgnorePatterns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSourceIgnoreRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceIgnoreResponse"];
-                };
-            };
-        };
-    };
-    ignorePatterns_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceIgnoreResponse"];
-                };
-            };
-        };
-    };
-    updateIgnorePatterns_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSourceIgnoreRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceIgnoreResponse"];
-                };
-            };
-        };
-    };
     listDraftFiles: {
         parameters: {
             query?: never;
@@ -17094,278 +13844,6 @@ export interface operations {
             };
         };
     };
-    updateOrganizationNamespaceEntitlement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                mappingId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EntitlementMappingUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
-                };
-            };
-        };
-    };
-    removeOrganizationNamespaceEntitlement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                mappingId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
-                };
-            };
-        };
-    };
-    getUser: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-                membershipId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimUserResource"];
-                };
-            };
-        };
-    };
-    replaceUser: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                organizationId: string;
-                connectionId: string;
-                membershipId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/scim+json": components["schemas"]["ScimUserRequest"];
-                "application/json": components["schemas"]["ScimUserRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimUserResource"];
-                };
-            };
-        };
-    };
-    deleteUser: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                organizationId: string;
-                connectionId: string;
-                membershipId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    patchUser: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                organizationId: string;
-                connectionId: string;
-                membershipId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/scim+json": components["schemas"]["JsonNode"];
-                "application/json": components["schemas"]["JsonNode"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimUserResource"];
-                };
-            };
-        };
-    };
-    getGroup: {
-        parameters: {
-            query?: {
-                excludedAttributes?: string;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-                groupId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimGroupResource"];
-                };
-            };
-        };
-    };
-    replaceGroup: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                organizationId: string;
-                connectionId: string;
-                groupId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/scim+json": components["schemas"]["ScimGroupRequest"];
-                "application/json": components["schemas"]["ScimGroupRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimGroupResource"];
-                };
-            };
-        };
-    };
-    deleteGroup: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                organizationId: string;
-                connectionId: string;
-                groupId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Group deleted */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    patchGroup: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string;
-            };
-            path: {
-                organizationId: string;
-                connectionId: string;
-                groupId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/scim+json": components["schemas"]["ScimGroupPatchRequest"];
-                "application/json": components["schemas"]["ScimGroupPatchRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimGroupResource"];
-                };
-            };
-        };
-    };
     updateUserStatus: {
         parameters: {
             query?: never;
@@ -17512,7 +13990,7 @@ export interface operations {
             };
         };
     };
-    current_5: {
+    current_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -17556,7 +14034,7 @@ export interface operations {
             };
         };
     };
-    current_6: {
+    current_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -17600,7 +14078,7 @@ export interface operations {
             };
         };
     };
-    current_7: {
+    current_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -17783,334 +14261,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListLabelDefinitionResponse"];
-                };
-            };
-        };
-    };
-    ignorePatterns_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceIgnoreResponse"];
-                };
-            };
-        };
-    };
-    updateIgnorePatterns_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSourceIgnoreRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceIgnoreResponse"];
-                };
-            };
-        };
-    };
-    schedulePolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncSchedulePolicyResponse"];
-                };
-            };
-        };
-    };
-    updateSchedulePolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSyncSchedulePolicyRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncSchedulePolicyResponse"];
-                };
-            };
-        };
-    };
-    get_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubPlatformControlState"];
-                };
-            };
-        };
-    };
-    update_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubPlatformControlUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubPlatformControlState"];
-                };
-            };
-        };
-    };
-    setEnabled_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubDiscoveryEntryEnabledRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    updateSearchRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSearchRuleRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    get_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDeepDiscoveryConfigurationResponse"];
-                };
-            };
-        };
-    };
-    update_4: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubDeepDiscoveryConfigurationRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDeepDiscoveryConfigurationResponse"];
-                };
-            };
-        };
-    };
-    replace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubCredentialUpsertRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubCredentialResponse"];
-                };
-            };
-        };
-    };
-    setEnabled_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubCredentialEnabledRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubCredentialResponse"];
-                };
-            };
-        };
-    };
-    getAdmissionPolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncAdmissionPolicyResponse"];
-                };
-            };
-        };
-    };
-    updateAdmissionPolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSyncAdmissionPolicyUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncAdmissionPolicyResponse"];
                 };
             };
         };
@@ -18939,58 +15089,6 @@ export interface operations {
             };
         };
     };
-    start: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SkillHandoverStartRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverResponse"];
-                };
-            };
-        };
-    };
-    start_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SkillHandoverStartRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverResponse"];
-                };
-            };
-        };
-    };
     getSkillVisibility: {
         parameters: {
             query?: never;
@@ -19609,7 +15707,7 @@ export interface operations {
             };
         };
     };
-    current_2: {
+    current: {
         parameters: {
             query?: never;
             header?: never;
@@ -19686,7 +15784,7 @@ export interface operations {
             };
         };
     };
-    current_3: {
+    current_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -19828,11 +15926,7 @@ export interface operations {
                 displayName?: string;
                 shortDescription?: string;
                 overview?: string;
-                /** @description Optional release note for this version, at most 4000 characters */
-                changelog?: string;
                 resetPresentation?: boolean;
-                /** @description Optional exact Skill record to update (REQ-ADDR-05) */
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -19871,11 +15965,7 @@ export interface operations {
                 displayName?: string;
                 shortDescription?: string;
                 overview?: string;
-                /** @description Optional release note for this version, at most 4000 characters */
-                changelog?: string;
                 resetPresentation?: boolean;
-                /** @description Optional exact Skill record to update (REQ-ADDR-05) */
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -20070,13 +16160,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -20096,13 +16186,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -20122,13 +16212,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -20148,13 +16238,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Review decision recorded */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
+                    "*/*": components["schemas"]["ReviewDecisionResponseSchema"];
                 };
             };
         };
@@ -20262,7 +16352,6 @@ export interface operations {
                 namespaceId?: number;
                 q?: string;
                 reviewKind?: string;
-                originType?: string;
                 scanVerdict?: string;
                 page?: number;
                 size?: number;
@@ -20316,7 +16405,6 @@ export interface operations {
                 namespaceId?: number;
                 q?: string;
                 reviewKind?: string;
-                originType?: string;
                 scanVerdict?: string;
                 page?: number;
                 size?: number;
@@ -20771,6 +16859,539 @@ export interface operations {
             };
         };
     };
+    withdraw: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    withdraw_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    yankVersion_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    yankVersion_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    withdrawReview_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    withdrawReview_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    rereleaseVersion_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginVersionRereleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    rereleaseVersion_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginVersionRereleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    retryPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PluginPublishRetryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    retryPublish_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PluginPublishRetryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    unarchivePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    unarchivePlugin_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    submitForReview_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginSubmitReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    submitForReview_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginSubmitReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    confirmPublish_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginConfirmPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    confirmPublish_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PluginConfirmPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    archivePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    archivePlugin_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    submitMultipart_2: {
+        parameters: {
+            query: {
+                namespace: string;
+                visibility?: string;
+                sourceType: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    package: string;
+                };
+                "application/json": {
+                    [key: string]: Record<string, never>;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSubmissionAcceptedResponse"];
+                };
+            };
+        };
+    };
+    submitMultipart_1_1: {
+        parameters: {
+            query: {
+                namespace: string;
+                visibility?: string;
+                sourceType: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["MultipartSubmissionRequest"];
+                "application/json": components["schemas"]["NpmSubmissionRequest"] | components["schemas"]["GitSubmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSubmissionAcceptedResponse"];
+                };
+            };
+        };
+    };
     verify: {
         parameters: {
             query?: never;
@@ -21003,60 +17624,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseNamespaceResponse"];
-                };
-            };
-        };
-    };
-    convertDepartedSkill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["SkillRemediationRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
-                };
-            };
-        };
-    };
-    convertDepartedSkill_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["SkillRemediationRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseMessageResponse"];
                 };
             };
         };
@@ -21457,256 +18024,6 @@ export interface operations {
             };
         };
     };
-    retryRejectedSkill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSyncRetrySkillRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceRescanResponse"];
-                };
-            };
-        };
-    };
-    retryRejectedSkill_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSyncRetrySkillRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceRescanResponse"];
-                };
-            };
-        };
-    };
-    rescan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceRescanResponse"];
-                };
-            };
-        };
-    };
-    rescan_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceRescanResponse"];
-                };
-            };
-        };
-    };
-    bindExistingSkill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                ingestionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSyncManualBindingRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncManualBindingResponse"];
-                };
-            };
-        };
-    };
-    bindExistingSkill_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                ingestionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSyncManualBindingRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncManualBindingResponse"];
-                };
-            };
-        };
-    };
-    list_6: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    create_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubTeamRepositoryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    list_7: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    create_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespaceSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubTeamRepositoryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
     listNamespaces: {
         parameters: {
             query: {
@@ -21891,146 +18208,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAccepted"];
-                };
-            };
-        };
-    };
-    reject_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["SkillHandoverRejectRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverResponse"];
-                };
-            };
-        };
-    };
-    reject_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["SkillHandoverRejectRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverResponse"];
-                };
-            };
-        };
-    };
-    cancel: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverResponse"];
-                };
-            };
-        };
-    };
-    cancel_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverResponse"];
-                };
-            };
-        };
-    };
-    accept_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverResponse"];
-                };
-            };
-        };
-    };
-    accept_3: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverResponse"];
                 };
             };
         };
@@ -22351,7 +18528,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    list_6: {
         parameters: {
             query?: {
                 page?: number;
@@ -22376,7 +18553,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -22569,18 +18746,18 @@ export interface operations {
             };
         };
     };
-    createOidcPreauthorization: {
+    preflight: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                organizationId: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OidcPreauthorizationRequest"];
+                "application/json": {
+                    [key: string]: Record<string, never>;
+                };
             };
         };
         responses: {
@@ -22590,912 +18767,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseOidcPreauthorizationCandidateResponse"];
-                };
-            };
-        };
-    };
-    startOrganizationOidcLink: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrganizationOidcLinkStartRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkStartResponse"];
-                };
-            };
-        };
-    };
-    listOrganizationNamespaceEntitlements: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEntitlementIndex"];
-                };
-            };
-        };
-    };
-    createOrganizationNamespaceEntitlement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EntitlementMappingRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
-                };
-            };
-        };
-    };
-    suspendOrganizationNamespaceEntitlement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                mappingId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
-                };
-            };
-        };
-    };
-    applyOrganizationNamespaceEntitlement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                mappingId: string;
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEntitlementRun"];
-                };
-            };
-        };
-    };
-    resumeOrganizationNamespaceEntitlement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                mappingId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEntitlementMapping"];
-                };
-            };
-        };
-    };
-    previewOrganizationNamespaceEntitlement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                mappingId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEntitlementRun"];
-                };
-            };
-        };
-    };
-    listOrganizationMembers: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseOrganizationMemberResponse"];
-                };
-            };
-        };
-    };
-    addOrganizationMember: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrganizationMemberRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseOrganizationMemberResponse"];
-                };
-            };
-        };
-    };
-    grantOrganizationRole: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OrganizationRoleGrantRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseOrganizationRoleBindingResponse"];
-                };
-            };
-        };
-    };
-    listLoginConnections: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseLoginConnectionSummaryResponse"];
-                };
-            };
-        };
-    };
-    createLoginConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginConnectionCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
-                };
-            };
-        };
-    };
-    suspendLoginConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmedConnectionActionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
-                };
-            };
-        };
-    };
-    createLoginConnectionRevision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginConnectionRevisionCreateRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
-                };
-            };
-        };
-    };
-    testLoginConnectionRevision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-                revisionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionTestResponse"];
-                };
-            };
-        };
-    };
-    writeLoginConnectionSecret: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-                revisionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LoginConnectionSecretRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
-                };
-            };
-        };
-    };
-    resumeLoginConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-                revisionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmedConnectionActionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
-                };
-            };
-        };
-    };
-    activateLoginConnectionRevision: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-                revisionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmedConnectionActionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
-                };
-            };
-        };
-    };
-    disableLoginConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ConfirmedConnectionActionRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
-                };
-            };
-        };
-    };
-    listFeishuSources: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseFeishuDirectoryIndex"];
-                };
-            };
-        };
-    };
-    createFeishuSource: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FeishuDirectorySourceRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
-                };
-            };
-        };
-    };
-    testFeishuSource: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
-                };
-            };
-        };
-    };
-    suspendFeishuSource: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
-                };
-            };
-        };
-    };
-    applyFeishuReconciliation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseFeishuDirectoryRun"];
-                };
-            };
-        };
-    };
-    previewFeishuReconciliation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseFeishuDirectoryRun"];
-                };
-            };
-        };
-    };
-    activateFeishuSource: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseFeishuDirectorySource"];
-                };
-            };
-        };
-    };
-    list_11: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListDirectoryConnectionResponse"];
-                };
-            };
-        };
-    };
-    create_5: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseDirectoryConnectionResponse"];
-                };
-            };
-        };
-    };
-    suspend: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseDirectoryConnectionResponse"];
-                };
-            };
-        };
-    };
-    listUsers: {
-        parameters: {
-            query?: {
-                startIndex?: number;
-                count?: number;
-                filter?: string;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimListResponse"];
-                };
-            };
-        };
-    };
-    createUser: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/scim+json": components["schemas"]["ScimUserRequest"];
-                "application/json": components["schemas"]["ScimUserRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimUserResource"];
-                };
-            };
-        };
-    };
-    listGroups: {
-        parameters: {
-            query?: {
-                startIndex?: number;
-                count?: number;
-                filter?: string;
-                excludedAttributes?: string;
-            };
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimGroupListResponse"];
-                };
-            };
-        };
-    };
-    createGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/scim+json": components["schemas"]["ScimGroupRequest"];
-                "application/json": components["schemas"]["ScimGroupRequest"];
-            };
-        };
-        responses: {
-            /** @description Existing group returned for a replay */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimGroupResource"];
-                };
-            };
-            /** @description Group created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": components["schemas"]["ScimGroupResource"];
-                };
-            };
-        };
-    };
-    rotateSecret: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseDirectoryConnectionResponse"];
-                };
-            };
-        };
-    };
-    disable: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseDirectoryConnectionResponse"];
-                };
-            };
-        };
-    };
-    activate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseDirectoryConnectionResponse"];
+                    "*/*": components["schemas"]["ApiResponsePluginGitPreflightResponse"];
                 };
             };
         };
@@ -23664,102 +18936,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseVoid"];
-                };
-            };
-        };
-    };
-    discover: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EnterpriseLoginDiscoveryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEnterpriseLoginDiscoveryResponse"];
-                };
-            };
-        };
-    };
-    switchEnterpriseLoginAccount: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt: string;
-            };
-            cookie?: {
-                "__Secure-SKILLHUB_ENT_CONFIRMATION"?: string;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationActionResponse"];
-                };
-            };
-        };
-    };
-    continueEnterpriseLogin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt: string;
-            };
-            cookie?: {
-                "__Secure-SKILLHUB_ENT_CONFIRMATION"?: string;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationActionResponse"];
-                };
-            };
-        };
-    };
-    cancelEnterpriseLogin: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt: string;
-            };
-            cookie?: {
-                "__Secure-SKILLHUB_ENT_CONFIRMATION"?: string;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationActionResponse"];
                 };
             };
         };
@@ -24063,7 +19239,7 @@ export interface operations {
             };
         };
     };
-    yankVersion_2: {
+    yankVersion_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -24209,7 +19385,7 @@ export interface operations {
             };
         };
     };
-    reject_4: {
+    reject_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -24253,6 +19429,83 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseProfileReviewMutationResponse"];
+                };
+            };
+        };
+    };
+    unhidePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    transferOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginOwnerTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminPluginOwnerTransferResponse"];
+                };
+            };
+        };
+    };
+    hidePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminPluginActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
                 };
             };
         };
@@ -24480,7 +19733,7 @@ export interface operations {
             };
         };
     };
-    listLabels_2: {
+    listLabels_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -24520,220 +19773,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLabelDefinitionResponse"];
-                };
-            };
-        };
-    };
-    retryRejectedSkill_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSyncRetrySkillRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceRescanResponse"];
-                };
-            };
-        };
-    };
-    rescan_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSourceRescanResponse"];
-                };
-            };
-        };
-    };
-    createSearchRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSearchRuleRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    previewSearchRule: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSearchRuleRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePreview"];
-                };
-            };
-        };
-    };
-    createCuratedRepository: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubCuratedRepositoryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    createCuratedOwner: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubCuratedOwnerRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    list_14: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListGithubCredentialResponse"];
-                };
-            };
-        };
-    };
-    create_6: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubCredentialUpsertRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubCredentialResponse"];
-                };
-            };
-        };
-    };
-    bindExistingSkill_2: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ingestionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GithubSyncManualBindingRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncManualBindingResponse"];
                 };
             };
         };
@@ -24810,7 +19849,7 @@ export interface operations {
             };
         };
     };
-    cancel_2: {
+    cancel: {
         parameters: {
             query?: never;
             header?: never;
@@ -24849,8 +19888,6 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     visibility?: string;
-                    changelog?: string;
-                    skillId?: string;
                 };
             };
         };
@@ -24896,6 +19933,106 @@ export interface operations {
             };
         };
     };
+    state: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    changePluginVisibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    state_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
+    changePluginVisibility_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VisibilityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVisibilityResponse"];
+                };
+            };
+        };
+    };
     getProfile: {
         parameters: {
             query?: never;
@@ -24936,6 +20073,117 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUpdateProfileResponse"];
+                };
+            };
+        };
+    };
+    installDoc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    installDocLatest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    installIndexDoc: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    index: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    icon: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };
@@ -25004,7 +20252,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -25027,7 +20275,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -25273,8 +20521,6 @@ export interface operations {
             query?: {
                 q?: string;
                 namespace?: string;
-                /** @description Skill origin; omitted means all sources */
-                source?: "all" | "platform" | "github";
                 label?: string[];
                 /** @description Optional response expansions. Supported value: labels */
                 include?: string[];
@@ -25349,151 +20595,9 @@ export interface operations {
             };
         };
     };
-    current: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseHandoverRequestItemResponse"];
-                };
-            };
-        };
-    };
-    current_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseHandoverRequestItemResponse"];
-                };
-            };
-        };
-    };
-    recipients: {
-        parameters: {
-            query?: {
-                q?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseRecipient"];
-                };
-            };
-        };
-    };
-    recipients_1: {
-        parameters: {
-            query?: {
-                q?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseRecipient"];
-                };
-            };
-        };
-    };
-    capabilities: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverCapabilities"];
-                };
-            };
-        };
-    };
-    capabilities_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                skillId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseSkillHandoverCapabilities"];
-                };
-            };
-        };
-    };
     listFiles: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -25517,9 +20621,7 @@ export interface operations {
     };
     listFiles_1: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -25545,7 +20647,6 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -25572,7 +20673,6 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -25597,9 +20697,7 @@ export interface operations {
     };
     downloadVersion: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -25631,9 +20729,7 @@ export interface operations {
     };
     downloadVersion_1: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -25665,9 +20761,7 @@ export interface operations {
     };
     getVersionDetail: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -25715,9 +20809,7 @@ export interface operations {
     };
     getVersionDetail_1: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -25768,7 +20860,6 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -25795,7 +20886,6 @@ export interface operations {
             query: {
                 from: string;
                 to: string;
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -25823,7 +20913,6 @@ export interface operations {
                 page?: number;
                 size?: number;
                 downloadableOnly?: boolean;
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -25851,7 +20940,6 @@ export interface operations {
                 page?: number;
                 size?: number;
                 downloadableOnly?: boolean;
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -25875,9 +20963,7 @@ export interface operations {
     };
     listFilesByTag: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -25901,9 +20987,7 @@ export interface operations {
     };
     listFilesByTag_1: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -25929,7 +21013,6 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -25956,7 +21039,6 @@ export interface operations {
         parameters: {
             query: {
                 path: string;
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -25981,9 +21063,7 @@ export interface operations {
     };
     downloadByTag: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -26007,9 +21087,7 @@ export interface operations {
     };
     downloadByTag_1: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -26201,7 +21279,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -26224,16 +21302,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
     };
     downloadLatest: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -26256,9 +21332,7 @@ export interface operations {
     };
     downloadLatest_1: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -26375,9 +21449,7 @@ export interface operations {
     };
     getSkillDetail: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -26425,9 +21497,7 @@ export interface operations {
     };
     getSkillDetail_1: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -26563,6 +21633,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseReviewSkillDetailResponse"];
+                };
+            };
+        };
+    };
+    getReviewPluginDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginVersionReview"];
+                };
+            };
+        };
+    };
+    getReviewPluginDetail_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginVersionReview"];
                 };
             };
         };
@@ -26747,314 +21861,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseReviewTaskResponse"];
-                };
-            };
-        };
-    };
-    getSource: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncReviewSourceResponse"];
-                };
-            };
-        };
-    };
-    getSource_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncReviewSourceResponse"];
-                };
-            };
-        };
-    };
-    getBaseFile: {
-        parameters: {
-            query: {
-                path: string;
-                /** @description 是否按 256 KiB 上限读取预览；缺省 false 保留原读取行为 */
-                preview?: boolean;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    getBaseFile_1: {
-        parameters: {
-            query: {
-                path: string;
-                /** @description 是否按 256 KiB 上限读取预览；缺省 false 保留原读取行为 */
-                preview?: boolean;
-            };
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": string;
-                };
-            };
-        };
-    };
-    listGithubReviewGroupMembers: {
-        parameters: {
-            query?: {
-                status?: string;
-                namespaceId?: number;
-                q?: string;
-                reviewKind?: string;
-                page?: number;
-                size?: number;
-                sortDirection?: string;
-            };
-            header?: never;
-            path: {
-                snapshotId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubReviewGroupMemberResponse"];
-                };
-            };
-        };
-    };
-    listGithubReviewGroupMembers_1: {
-        parameters: {
-            query?: {
-                status?: string;
-                namespaceId?: number;
-                q?: string;
-                reviewKind?: string;
-                page?: number;
-                size?: number;
-                sortDirection?: string;
-            };
-            header?: never;
-            path: {
-                snapshotId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubReviewGroupMemberResponse"];
-                };
-            };
-        };
-    };
-    getGithubReviewGroup: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                snapshotId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubReviewGroupResponse"];
-                };
-            };
-        };
-    };
-    getGithubReviewGroup_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                snapshotId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubReviewGroupResponse"];
-                };
-            };
-        };
-    };
-    listGithubReviewGroups: {
-        parameters: {
-            query?: {
-                status?: string;
-                namespaceId?: number;
-                q?: string;
-                reviewKind?: string;
-                page?: number;
-                size?: number;
-                sortDirection?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubReviewGroupResponse"];
-                };
-            };
-        };
-    };
-    listGithubReviewGroups_1: {
-        parameters: {
-            query?: {
-                status?: string;
-                namespaceId?: number;
-                q?: string;
-                reviewKind?: string;
-                page?: number;
-                size?: number;
-                sortDirection?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubReviewGroupResponse"];
-                };
-            };
-        };
-    };
-    list_2: {
-        parameters: {
-            query: {
-                status: string;
-                namespaceId?: number;
-                page?: number;
-                size?: number;
-                sortDirection?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncReviewQueueItemResponse"];
-                };
-            };
-        };
-    };
-    list_3: {
-        parameters: {
-            query: {
-                status: string;
-                namespaceId?: number;
-                page?: number;
-                size?: number;
-                sortDirection?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncReviewQueueItemResponse"];
                 };
             };
         };
@@ -27653,6 +22459,658 @@ export interface operations {
             };
         };
     };
+    versionReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginScanReportResponse"];
+                };
+            };
+        };
+    };
+    versionReport_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginScanReportResponse"];
+                };
+            };
+        };
+    };
+    securityScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginScanSummaryResponse"];
+                };
+            };
+        };
+    };
+    securityScan_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginScanSummaryResponse"];
+                };
+            };
+        };
+    };
+    listVersions_2: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionResponse"];
+                };
+            };
+        };
+    };
+    listVersions_3: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionResponse"];
+                };
+            };
+        };
+    };
+    listLabels_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
+                };
+            };
+        };
+    };
+    listLabels_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
+                };
+            };
+        };
+    };
+    getPluginDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDetailResponse"];
+                };
+            };
+        };
+    };
+    deletePlugin_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDeleteResponse"];
+                };
+            };
+        };
+    };
+    getPluginDetail_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDetailResponse"];
+                };
+            };
+        };
+    };
+    deletePlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDeleteResponse"];
+                };
+            };
+        };
+    };
+    progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginVersionProgressResponse"];
+                };
+            };
+        };
+    };
+    progress_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginVersionProgressResponse"];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    download_1: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    content: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    content_1: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    listing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
+                };
+            };
+        };
+    };
+    listing_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
+                };
+            };
+        };
+    };
+    submitCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
+                };
+            };
+        };
+    };
+    submitCapabilities_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
+                };
+            };
+        };
+    };
+    scanReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginScanReportResponse"];
+                };
+            };
+        };
+    };
+    scanReport_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginScanReportResponse"];
+                };
+            };
+        };
+    };
+    market: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginMarketInfoResponse"];
+                };
+            };
+        };
+    };
+    market_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginMarketInfoResponse"];
+                };
+            };
+        };
+    };
+    searchPlugins: {
+        parameters: {
+            query?: {
+                q?: string;
+                namespace?: string;
+                label?: string[];
+                /** @description Optional response expansions. Supported value: labels */
+                include?: string[];
+                sortBy?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSearchResponse"];
+                };
+            };
+        };
+    };
+    searchPlugins_1: {
+        parameters: {
+            query?: {
+                q?: string;
+                namespace?: string;
+                label?: string[];
+                /** @description Optional response expansions. Supported value: labels */
+                include?: string[];
+                sortBy?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginSearchResponse"];
+                };
+            };
+        };
+    };
     unreadCount: {
         parameters: {
             query?: never;
@@ -27693,7 +23151,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_2: {
         parameters: {
             query?: {
                 category?: string;
@@ -27717,7 +23175,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    list_3: {
         parameters: {
             query?: {
                 category?: string;
@@ -27831,200 +23289,6 @@ export interface operations {
             };
         };
     };
-    listSkillsWithoutMaintainer: {
-        parameters: {
-            query: {
-                keyword?: string;
-                pageable: components["schemas"]["Pageable"];
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseDepartedSkillResponse"];
-                };
-            };
-        };
-    };
-    listSkillsWithoutMaintainer_1: {
-        parameters: {
-            query: {
-                keyword?: string;
-                pageable: components["schemas"]["Pageable"];
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseDepartedSkillResponse"];
-                };
-            };
-        };
-    };
-    listDepartedOwnedSkills: {
-        parameters: {
-            query: {
-                keyword?: string;
-                pageable: components["schemas"]["Pageable"];
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseDepartedSkillResponse"];
-                };
-            };
-        };
-    };
-    listDepartedOwnedSkills_1: {
-        parameters: {
-            query: {
-                keyword?: string;
-                pageable: components["schemas"]["Pageable"];
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseDepartedSkillResponse"];
-                };
-            };
-        };
-    };
-    listConversionProgress: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillConversionProgressResponse"];
-                };
-            };
-        };
-    };
-    listConversionProgress_1: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillConversionProgressResponse"];
-                };
-            };
-        };
-    };
-    memberRemovalImpact: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseMemberRemovalImpactResponse"];
-                };
-            };
-        };
-    };
-    memberRemovalImpact_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                slug: string;
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseMemberRemovalImpactResponse"];
-                };
-            };
-        };
-    };
     searchMemberCandidates: {
         parameters: {
             query: {
@@ -28121,158 +23385,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseInvitationHistoryPage"];
-                };
-            };
-        };
-    };
-    runs: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                namespaceSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncRunSummaryResponse"];
-                };
-            };
-        };
-    };
-    runs_1: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                namespaceSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncRunSummaryResponse"];
-                };
-            };
-        };
-    };
-    skillPaths: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncSkillPathResponse"];
-                };
-            };
-        };
-    };
-    skillPaths_1: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                namespaceSlug: string;
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncSkillPathResponse"];
-                };
-            };
-        };
-    };
-    resolved: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                namespaceSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncSourceSummaryResponse"];
-                };
-            };
-        };
-    };
-    resolved_1: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                namespaceSlug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncSourceSummaryResponse"];
                 };
             };
         };
@@ -28519,6 +23631,58 @@ export interface operations {
             };
         };
     };
+    listMyPlugins: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                filter?: string;
+                q?: string;
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginSummaryResponse"];
+                };
+            };
+        };
+    };
+    listMyPlugins_1: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+                filter?: string;
+                q?: string;
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginSummaryResponse"];
+                };
+            };
+        };
+    };
     listMyNamespacesPage: {
         parameters: {
             query: {
@@ -28618,7 +23782,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -28638,99 +23802,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListSkillLabelDto"];
-                };
-            };
-        };
-    };
-    sent: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseHandoverRequestItemResponse"];
-                };
-            };
-        };
-    };
-    sent_1: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseHandoverRequestItemResponse"];
-                };
-            };
-        };
-    };
-    received: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseHandoverRequestItemResponse"];
-                };
-            };
-        };
-    };
-    received_1: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseHandoverRequestItemResponse"];
+                    "*/*": components["schemas"]["ApiResponseListLabelDto"];
                 };
             };
         };
@@ -28911,80 +23983,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePageResponseGovernanceActivityItemResponse"];
-                };
-            };
-        };
-    };
-    listGithubCatalogRepositories: {
-        parameters: {
-            query?: {
-                q?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubCatalogRepositoryPage"];
-                };
-            };
-        };
-    };
-    getGithubCatalogRepository: {
-        parameters: {
-            query?: {
-                snapshotId?: number;
-                q?: string;
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                repositoryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubCatalogRepositoryDetail"];
-                };
-            };
-        };
-    };
-    downloadGithubRepositorySnapshot: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                repositoryId: number;
-                snapshotId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Repository snapshot ZIP */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/zip": string;
                 };
             };
         };
@@ -29313,7 +24311,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    list_4: {
         parameters: {
             query?: {
                 status?: string;
@@ -29337,7 +24335,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    list_5: {
         parameters: {
             query?: {
                 status?: string;
@@ -29492,7 +24490,7 @@ export interface operations {
             };
         };
     };
-    current_4: {
+    current_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -29651,7 +24649,7 @@ export interface operations {
             };
         };
     };
-    listOidcPreauthorizationCandidates: {
+    listLoginConnections: {
         parameters: {
             query?: {
                 page?: number;
@@ -29671,192 +24669,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseOidcPreauthorizationCandidateResponse"];
-                };
-            };
-        };
-    };
-    getOrganizationOidcLinkOptions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseOrganizationOidcLinkOptionsResponse"];
-                };
-            };
-        };
-    };
-    listOrganizationNamespaceEntitlementRuns: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                mappingId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListEntitlementRun"];
-                };
-            };
-        };
-    };
-    getLoginConnection: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionResponse"];
-                };
-            };
-        };
-    };
-    getLoginConnectionManagement: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseLoginConnectionManagementResponse"];
-                };
-            };
-        };
-    };
-    listFeishuReconciliations: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListFeishuDirectoryRun"];
-                };
-            };
-        };
-    };
-    serviceProviderConfig: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": {
-                        [key: string]: Record<string, never>;
-                    };
-                };
-            };
-        };
-    };
-    schemas: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": {
-                        [key: string]: Record<string, never>;
-                    }[];
-                };
-            };
-        };
-    };
-    resourceTypes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                connectionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/scim+json": {
-                        [key: string]: Record<string, never>;
-                    }[];
+                    "*/*": components["schemas"]["ApiResponsePageResponseLoginConnectionSummaryResponse"];
                 };
             };
         };
@@ -29988,7 +24801,7 @@ export interface operations {
             };
         };
     };
-    capabilities_2: {
+    capabilities: {
         parameters: {
             query?: never;
             header?: never;
@@ -30008,79 +24821,7 @@ export interface operations {
             };
         };
     };
-    start_2: {
-        parameters: {
-            query?: {
-                returnTo?: string;
-                reauthenticate?: boolean;
-            };
-            header?: never;
-            path: {
-                publicHandle: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    callback: {
-        parameters: {
-            query?: {
-                state?: string;
-                code?: string;
-            };
-            header?: never;
-            path: {
-                publicHandle: string;
-            };
-            cookie?: {
-                SKILLHUB_ENT_BINDING?: string;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    enterpriseLoginConfirmation: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                attempt: string;
-            };
-            cookie?: {
-                "__Secure-SKILLHUB_ENT_CONFIRMATION"?: string;
-            };
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseEnterpriseLoginConfirmationResponse"];
-                };
-            };
-        };
-    };
-    listUsers_1: {
+    listUsers: {
         parameters: {
             query?: {
                 search?: string;
@@ -30174,7 +24915,7 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    list_7: {
         parameters: {
             query?: {
                 status?: string;
@@ -30272,460 +25013,6 @@ export interface operations {
             };
         };
     };
-    workerStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncWorkerStatusResponse"];
-                };
-            };
-        };
-    };
-    sources: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncSourceSummaryResponse"];
-                };
-            };
-        };
-    };
-    skillPaths_2: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                sourceId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncSkillPathResponse"];
-                };
-            };
-        };
-    };
-    runs_2: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-                kind?: "DISCOVERY" | "REPOSITORY_SYNC";
-                status?: "QUEUED" | "LEASED" | "RETRY_WAIT" | "PARTIAL" | "ACQUISITION_COMPLETE" | "FAILED";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncRunSummaryResponse"];
-                };
-            };
-        };
-    };
-    runDetail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncRunDetailResponse"];
-                };
-            };
-        };
-    };
-    runTasks: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncRunTaskResponse"];
-                };
-            };
-        };
-    };
-    runPaths: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-            };
-            header?: never;
-            path: {
-                runId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponseGithubSyncRunPathResponse"];
-                };
-            };
-        };
-    };
-    repositories: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-                asOf?: string;
-                q?: string;
-                originType?: "CURATED_REPOSITORY" | "CURATED_OWNER" | "SEARCH_RULE" | "OFFICIAL_DISCOVERY" | "TEAM_CONFIG";
-                state?: "REGISTERED" | "PENDING" | "VALIDATING" | "NO_VALID_SKILL" | "VALIDATION_FAILED" | "UNREACHABLE" | "BOUND_WITHOUT_SOURCE";
-                sourceStatus?: "ACTIVE" | "PAUSED" | "UNREACHABLE";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageGithubSyncRepositorySummary"];
-                };
-            };
-        };
-    };
-    repository: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                repositoryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubSyncRepositoryDetail"];
-                };
-            };
-        };
-    };
-    paths: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-                asOf?: string;
-            };
-            header?: never;
-            path: {
-                repositoryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageGithubDeepDiscoveryPathResult"];
-                };
-            };
-        };
-    };
-    origins: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-                asOf?: string;
-            };
-            header?: never;
-            path: {
-                repositoryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePageGithubSyncRepositoryOrigin"];
-                };
-            };
-        };
-    };
-    list_13: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseListGithubDiscoveryEntryResponse"];
-                };
-            };
-        };
-    };
-    searchRulePreview: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePreview"];
-                };
-            };
-        };
-    };
-    summary_2: {
-        parameters: {
-            query: {
-                from: string;
-                until: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDeepDiscoverySummary"];
-                };
-            };
-        };
-    };
-    repositories_1: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-                asOf?: string;
-                q?: string;
-                status?: "PENDING" | "VALIDATING" | "VALID" | "NO_VALID_SKILL" | "VALIDATION_FAILED" | "UNREACHABLE";
-                channel?: "REPOSITORY_METADATA" | "README" | "OWNER_EXPANSION";
-                paused?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseDiscoveryPageGithubDeepDiscoveryRepositorySummary"];
-                };
-            };
-        };
-    };
-    repository_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                repositoryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDeepDiscoveryRepositoryDetail"];
-                };
-            };
-        };
-    };
-    provenance: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-                asOf?: string;
-            };
-            header?: never;
-            path: {
-                repositoryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseDiscoveryPageGithubDeepDiscoveryProvenance"];
-                };
-            };
-        };
-    };
-    paths_1: {
-        parameters: {
-            query?: {
-                page?: number;
-                size?: number;
-                asOf?: string;
-            };
-            header?: never;
-            path: {
-                repositoryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseDiscoveryPageGithubDeepDiscoveryPathResult"];
-                };
-            };
-        };
-    };
-    progress: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubDeepDiscoveryProgress"];
-                };
-            };
-        };
-    };
     listAuditLogs: {
         parameters: {
             query?: {
@@ -30781,9 +25068,7 @@ export interface operations {
     };
     downloadVersion_2: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -30809,7 +25094,6 @@ export interface operations {
         parameters: {
             query?: {
                 version?: string;
-                skillId?: number;
             };
             header?: never;
             path: {
@@ -30833,9 +25117,7 @@ export interface operations {
     };
     downloadLatest_2: {
         parameters: {
-            query?: {
-                skillId?: number;
-            };
+            query?: never;
             header?: never;
             path: {
                 namespace: string;
@@ -30900,50 +25182,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCliNamespaceSyncResponse"];
-                };
-            };
-        };
-    };
-    getGithubRepositoryInstallPlan: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                repositoryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubRepositoryInstallPlanResponse"];
-                };
-            };
-        };
-    };
-    getGithubRepositoryInstallPlan_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                repositoryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseGithubRepositoryInstallPlanResponse"];
                 };
             };
         };
@@ -31052,6 +25290,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseSkillDeleteResponse"];
+                };
+            };
+        };
+    };
+    deleteVersion_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    deleteVersion_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    deletePluginById: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pluginId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginDeleteResponse"];
                 };
             };
         };
@@ -31188,13 +25496,12 @@ export interface operations {
             };
         };
     };
-    revokeOrganizationRole: {
+    deletePluginById_1: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                organizationId: string;
-                bindingId: string;
+                pluginId: number;
             };
             cookie?: never;
         };
@@ -31206,30 +25513,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseOrganizationRoleBindingResponse"];
-                };
-            };
-        };
-    };
-    revokeOidcPreauthorization: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                organizationId: string;
-                claimId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
+                    "*/*": components["schemas"]["ApiResponsePluginDeleteResponse"];
                 };
             };
         };

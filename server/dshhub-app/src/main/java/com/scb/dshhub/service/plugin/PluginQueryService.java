@@ -134,7 +134,8 @@ public class PluginQueryService {
      * @param packageName npm 包名
      * @param displayName 展示名
      * @param summary 一句话简介
-     * @param iconUrl 图标绝对 URL
+     * @param activeAvatarId 图标对象键；DTO 只持存储标识，绝对 URL 由控制器换出
+     *        （与技能侧 {@code activeAvatarId} → {@code avatarUrl} 同位置同分工）
      * @param ownerId 作者用户 id
      * @param ownerDisplayName 作者展示名；账号缺失为 {@code null}
      * @param visibility 可见范围
@@ -180,7 +181,7 @@ public class PluginQueryService {
                                   VersionProjection ownerPreviewVersion,
                                   String ownerPreviewReviewComment,
                                   String resolutionMode,
-                                  String iconKey,
+                                  String activeAvatarId,
                                   boolean ownerReadOnly,
                                   String packageName,
                                   String installPrompt,
@@ -299,10 +300,10 @@ public class PluginQueryService {
         return new PluginDetailDTO(
                 plugin.getId(),
                 plugin.getSlug(),
-                blankToNull(plugin.getDisplayName()),
+                plugin.getDisplayName(),
                 plugin.getOwnerId(),
                 ownerDisplayName,
-                blankToNull(plugin.getSummary()),
+                plugin.getSummary(),
                 plugin.getVisibility().name(),
                 plugin.getStatus().name(),
                 plugin.getPromptCopyCount(),
@@ -315,13 +316,13 @@ public class PluginQueryService {
                 ownerPreviewVersion,
                 ownerPreviewReviewComment,
                 projection.resolutionMode().name(),
-                blankToNull(plugin.getIconKey()),
+                plugin.getActiveAvatarId(),
                 isReadOnly,
                 plugin.getPackageName(),
                 installPrompt,
                 restrictedSource.map(DshIndexSource::registry).orElse(null),
-                gitSource ? blankToNull(headline.getGitUrl()) : null,
-                gitSource ? blankToNull(headline.getGitCommit()) : null,
+                gitSource ? headline.getGitUrl() : null,
+                gitSource ? headline.getGitCommit() : null,
                 manualInstallCommand);
     }
 
@@ -518,14 +519,14 @@ public class PluginQueryService {
     }
 
     /** 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）。 */
-    public String iconUrl(String iconObjectKey) {
-        if (iconObjectKey == null || iconObjectKey.isBlank()) {
+    public String avatarUrl(String activeAvatarId) {
+        if (activeAvatarId == null || activeAvatarId.isBlank()) {
             return null;
         }
-        if (!pluginIconStorePort.find(iconObjectKey).isPresent()) {
+        if (!pluginIconStorePort.find(activeAvatarId).isPresent()) {
             return null;
         }
-        return pluginPublicUrlBuilder.resolve(iconObjectKey);
+        return pluginPublicUrlBuilder.resolve(activeAvatarId);
     }
 
     /**

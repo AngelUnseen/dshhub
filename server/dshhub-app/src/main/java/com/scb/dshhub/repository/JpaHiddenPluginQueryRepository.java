@@ -39,7 +39,12 @@ public class JpaHiddenPluginQueryRepository implements HiddenPluginQueryReposito
     @Transactional(readOnly = true)
     public Page<Plugin> search(String keyword, Long namespaceId, Pageable pageable) {
         String normalized = keyword == null ? "" : keyword.trim().toLowerCase(Locale.ROOT);
-        Long resolvedNamespaceId = namespaceId != null && namespaceId == -1L ? -1L : namespaceId;
+        // -1 是「无可见空间」哨兵：交给 SQL 自然是空集。原写法把判断塞进三元，
+        // 而三元的 else 分支会把 null 拆箱成 long，不筛空间时反 NPE，故显式判空。
+        Long resolvedNamespaceId = namespaceId;
+        if (resolvedNamespaceId != null && resolvedNamespaceId == -1L) {
+            resolvedNamespaceId = -1L;
+        }
         var rows = entityManager.createNativeQuery("SELECT p.* " + HIDDEN_FROM_WHERE
                 + " ORDER BY p.updated_at DESC NULLS LAST, p.id DESC", Plugin.class);
         var count = entityManager.createNativeQuery("SELECT COUNT(*) " + HIDDEN_FROM_WHERE);

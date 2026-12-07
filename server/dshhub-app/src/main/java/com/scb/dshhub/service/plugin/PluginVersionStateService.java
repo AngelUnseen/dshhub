@@ -204,10 +204,10 @@ public class PluginVersionStateService {
         version.markPublished(Instant.now(clock));
         versions.save(version);
         plugin.pointToLatestVersion(versionId);
-        if (staged.hasIcon() && plugin.getIconKey() == null) {
-            String iconKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
+        if (staged.hasIcon() && plugin.getActiveAvatarId() == null) {
+            String avatarKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                     staged.iconBytes(), staged.iconContentType());
-            plugin.setIconKey(iconKey);
+            plugin.setActiveAvatarId(avatarKey);
         }
         plugins.save(plugin);
         markIndexDirty();
@@ -313,10 +313,10 @@ public class PluginVersionStateService {
         versions.save(version);
 
         plugin.pointToLatestVersion(version.getId());
-        if (staged != null && staged.hasIcon() && plugin.getIconKey() == null) {
-            String iconKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
+        if (staged != null && staged.hasIcon() && plugin.getActiveAvatarId() == null) {
+            String avatarKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                     staged.iconBytes(), staged.iconContentType());
-            plugin.setIconKey(iconKey);
+            plugin.setActiveAvatarId(avatarKey);
         }
         plugins.save(plugin);
         markIndexDirty();

@@ -104,7 +104,7 @@ public class PluginController extends BaseApiController {
                 toLifecycleVersion(detail.ownerPreviewVersion()),
                 detail.ownerPreviewReviewComment(),
                 detail.resolutionMode(),
-                pluginQueryService.iconUrl(detail.iconKey()),
+                pluginQueryService.avatarUrl(detail.activeAvatarId()),
                 detail.ownerReadOnly(),
                 detail.packageName(),
                 detail.installPrompt(),

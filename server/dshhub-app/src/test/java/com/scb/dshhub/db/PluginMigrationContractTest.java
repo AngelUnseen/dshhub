@@ -101,7 +101,7 @@ class PluginMigrationContractTest {
                 sql.indexOf("COMMENT ON TABLE plugin IS"));
 
         List<String> orderedColumns = List.of("id ", "namespace_id", "slug", "package_name", "display_name",
-                "summary", "owner_id", "visibility", "status", "latest_version_id", "icon_key", "hidden ",
+                "summary", "owner_id", "visibility", "status", "latest_version_id", "active_avatar_id", "hidden ",
                 "hidden_at", "hidden_by", "prompt_copy_count", "created_by",
                 "created_at", "updated_by", "updated_at", "search_vector");
         int previous = -1;

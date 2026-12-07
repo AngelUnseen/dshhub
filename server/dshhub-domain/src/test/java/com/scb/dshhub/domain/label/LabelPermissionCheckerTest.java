@@ -11,7 +11,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class LabelPermissionCheckerTest {
 
-    private final LabelPermissionChecker checker = new LabelPermissionChecker(org.mockito.Mockito.mock(com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy.class));
+    private final LabelPermissionChecker checker = new LabelPermissionChecker(
+            org.mockito.Mockito.mock(com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy.class),
+            org.mockito.Mockito.mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class));
     private final SkillSuite suite = new SkillSuite(1L, "starter", "Starter", "author");
 
     @Test
@@ -52,7 +54,8 @@ class LabelPermissionCheckerTest {
         var namespace = new com.scb.dshhub.domain.namespace.Namespace("team", "Team", "admin");
         org.mockito.Mockito.when(namespaces.findById(1L)).thenReturn(java.util.Optional.of(namespace));
         var policy = new com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy(namespaces, members);
-        var realChecker = new LabelPermissionChecker(policy);
+        var realChecker = new LabelPermissionChecker(policy,
+                org.mockito.Mockito.mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class));
         var skill = new com.scb.dshhub.domain.skill.Skill(1L, "demo", "author",
                 com.scb.dshhub.domain.skill.SkillVisibility.PRIVATE);
         assertThat(realChecker.canManageSkillLabel(skill, label(LabelType.RECOMMENDED), "author", Map.of(), Set.of())).isFalse();
@@ -61,6 +64,33 @@ class LabelPermissionCheckerTest {
         org.mockito.Mockito.when(members.findByNamespaceIdAndUserId(1L, "author"))
                 .thenReturn(java.util.Optional.of(org.mockito.Mockito.mock(com.scb.dshhub.domain.namespace.NamespaceMember.class)));
         assertThat(realChecker.canManageSkillLabel(skill, label(LabelType.RECOMMENDED), "author", Map.of(1L, NamespaceRole.MEMBER), Set.of())).isTrue();
+    }
+
+    @Test
+    void pluginLabelsFollowTheSameReadOnlyRuleAsSkills() {
+        var namespaces = org.mockito.Mockito.mock(com.scb.dshhub.domain.namespace.NamespaceRepository.class);
+        var members = org.mockito.Mockito.mock(com.scb.dshhub.domain.namespace.NamespaceMemberRepository.class);
+        var pluginPolicy = new com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy(namespaces, members);
+        var realChecker = new LabelPermissionChecker(
+                org.mockito.Mockito.mock(com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy.class), pluginPolicy);
+        var plugin = org.mockito.Mockito.mock(com.scb.dshhub.domain.plugin.Plugin.class);
+        var namespace = org.mockito.Mockito.mock(com.scb.dshhub.domain.namespace.Namespace.class);
+        org.mockito.Mockito.when(plugin.getOwnerId()).thenReturn("author");
+        org.mockito.Mockito.when(plugin.getNamespaceId()).thenReturn(1L);
+        org.mockito.Mockito.when(namespaces.findById(1L)).thenReturn(java.util.Optional.of(namespace));
+        org.mockito.Mockito.when(namespace.getType()).thenReturn(com.scb.dshhub.domain.namespace.NamespaceType.TEAM);
+        org.mockito.Mockito.when(members.findByNamespaceIdAndUserId(1L, "author"))
+                .thenReturn(java.util.Optional.empty());
+
+        // 被移出 TEAM 空间的作者：读路径扣掉管理权，写路径（标签）同样拒绝。
+        assertThat(realChecker.canManagePluginLabel(
+                plugin, label(LabelType.RECOMMENDED), "author", Map.of(), Set.of())).isFalse();
+
+        org.mockito.Mockito.when(members.findByNamespaceIdAndUserId(1L, "author"))
+                .thenReturn(java.util.Optional.of(org.mockito.Mockito.mock(
+                        com.scb.dshhub.domain.namespace.NamespaceMember.class)));
+        assertThat(realChecker.canManagePluginLabel(
+                plugin, label(LabelType.RECOMMENDED), "author", Map.of(1L, NamespaceRole.MEMBER), Set.of())).isTrue();
     }
 
     private LabelDefinition label(LabelType type) {

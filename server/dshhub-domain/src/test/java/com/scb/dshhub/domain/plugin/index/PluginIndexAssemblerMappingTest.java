@@ -109,9 +109,9 @@ class PluginIndexAssemblerMappingTest {
     @DisplayName("作者优先取归属人展示名，缺失才回落空间名；主标签为空时字段缺省；图标对象键转相对路径")
     void mapsAuthorCategoryAndIcon() {
         Plugin plugin = listedPlugin("bar");
-        plugin.setIconKey("dsh/icons/0123456789abcdef.png");
+        plugin.setActiveAvatarId("dsh/icons/0123456789abcdef.png");
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队空间", null, null,
-                plugin.getIconKey(), List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
+                plugin.getActiveAvatarId(), List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
 
         DshIndexDocument document = assemblerReturning(
                 new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"))

@@ -106,7 +106,7 @@ public class PluginIndexQueryRepository {
 
     public boolean isPublicIcon(String objectKey) {
         return entityManager.createQuery("""
-                select p from Plugin p where p.iconKey = :key
+                select p from Plugin p where p.activeAvatarId = :key
                 and p.status = com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE
                 and p.hidden = false
                 and p.latestVersionId is not null
@@ -184,7 +184,7 @@ public class PluginIndexQueryRepository {
             }
             entries.add(new PluginIndexEntry(plugin, namespace.getSlug(), namespace.getDisplayName(),
                     ownerNames.get(plugin.getOwnerId()), primaryCategoryByPlugin.get(plugin.getId()),
-                    plugin.getIconKey(), rows));
+                    plugin.getActiveAvatarId(), rows));
         }
         return new IndexRows(entries, overflow);
     }

@@ -31,7 +31,7 @@
 | `plugins[].name` | `plugin.package_name`（**不是** `namespace/slug`） | — |
 | `plugins[].title` | `{zh: title_zh, en: title_en}`；`title_en` 缺失时回落 `package_name` | 两字段皆空 → `package_name` |
 | `plugins[].description` | `{zh: summary_zh, en: summary_en}` | 两字段皆空 → 省略该键 |
-| `plugins[].icon` | `icons/{pluginKey}.{ext}`（相对路径，与 `index.json` 同级解析）。SVG 图标即团队裁决的 `icons/{pluginKey}.svg`；位图按实际字节类型取 `png`/`jpg`/`webp`，不把 PNG 改名成 `.svg`。**图标唯一来源是包内声明**，≤32 KiB，校验规则见 §4.2 第 6 条 | `icon_key` 为空 → **省略该键**（不写占位图 URL，占位由站内前端做）；非法图标在物化阶段就被拦下，不可能走到索引生成 |
+| `plugins[].icon` | `icons/{pluginKey}.{ext}`（相对路径，与 `index.json` 同级解析）。SVG 图标即团队裁决的 `icons/{pluginKey}.svg`；位图按实际字节类型取 `png`/`jpg`/`webp`，不把 PNG 改名成 `.svg`。**图标唯一来源是包内声明**，≤32 KiB，校验规则见 §4.2 第 6 条 | `active_avatar_id` 为空 → **省略该键**（不写占位图 URL，占位由站内前端做）；非法图标在物化阶段就被拦下，不可能走到索引生成 |
 | `plugins[].author` | `plugin.author_display`；为空回落空间 `display_name` | 两者皆空 → 省略 |
 | `plugins[].homepage` | 详情页绝对 URL：`{publicBaseUrl}{basePath}/plugins/{ns}/{slug}` | base url 未配置 → **构建失败**（不能产出相对 homepage） |
 | `plugins[].repository` | `plugin.repository_url` → `{url}`；一插件一仓库、包在根目录，**不输出 `directory` 字段** | 无仓库 → 省略 |

@@ -100,7 +100,7 @@ class PluginLabelControllerTest {
         when(labelDefinitions.listTranslationsByLabelIds(any())).thenReturn(Map.of());
         var app = new PluginLabelAppService(namespaces, plugins,
                 new PluginLabelService(plugins, definitions, links,
-                        new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class)), 10),
+                        new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class), mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class)), 10),
                 new LabelDtoProjector(labelDefinitions, new LabelLocalizationService()),
                 new PluginVisibilityChecker(), rbac, index, audit, requestId);
         var mvc = MockMvcBuilders.standaloneSetup(new PluginLabelController(app, responseFactory))
@@ -292,7 +292,7 @@ class PluginLabelControllerTest {
                     Clock.fixed(NOW, ZoneOffset.UTC), requestId);
             var app = new PluginLabelAppService(namespaces, plugins,
                     new PluginLabelService(plugins, mock(LabelDefinitionRepository.class), links,
-                            new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class)), 10),
+                            new LabelPermissionChecker(mock(SkillOwnerAccessPolicy.class), mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class)), 10),
                     new LabelDtoProjector(definitions, new LabelLocalizationService()),
                     new PluginVisibilityChecker(), rbac, mock(PluginIndexSyncService.class),
                     mock(AuditLogService.class), requestId);

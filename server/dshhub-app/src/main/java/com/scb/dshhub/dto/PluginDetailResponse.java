@@ -19,8 +19,8 @@ import java.util.List;
  *       逐字符相等且等于构造响应那一刻的最新 {@code PUBLISHED} 版本；前端不得拼、不得替换；</li>
  *   <li>可见范围只由 {@code visibility} 一个字段表达，与技能侧同口径——插件没有「空间是否公开」
  *       这一维，不为它另发字段或状态文案；</li>
- *   <li>{@code iconKey} 只在内部 DTO 上出现，响应下发的是由控制器按 key 查存储换来的绝对
- *       {@code iconUrl}（与技能侧 {@code activeAvatarId} → {@code avatarUrl} 同一分工）。</li>
+ *   <li>{@code activeAvatarId} 只在内部 DTO 上出现，响应下发的是由控制器按它查图标存储换来的
+ *       绝对 {@code avatarUrl}（与技能侧 {@code activeAvatarId} → {@code avatarUrl} 同一分工）。</li>
  * </ol>
  *
  * <p>不下发任何披露字段（裁决 / 能力 / 红线 / 证据 / 摘要 / 免责）：用户侧本期不展示披露。
@@ -54,7 +54,7 @@ import java.util.List;
  *        与技能侧同名字段同源（审核任务上的 {@code reviewComment}），前端按纯文本展示
  * @param resolutionMode 本次响应的解析口径：{@code PUBLISHED}（已上架）或 {@code OWNER_PREVIEW}（作者看自己的未上架插件）。
  *        与技能侧同为字符串，契约不绑定枚举——前端按字面量比较，新增口径不必改契约
- * @param iconUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
+ * @param avatarUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
  * @param ownerReadOnly 作者本人是否已不在该 TEAM 空间（只能查看、不能修改）；
  *        与技能侧同名字段同义，前端据此显示只读提示条
  * @param packageName npm 包名
@@ -85,7 +85,7 @@ public record PluginDetailResponse(Long id,
                                    String resolutionMode,
                                    @Schema(format = "uri", nullable = true,
                                            description = "Absolute icon URL, or null when the plugin has no icon")
-                                   String iconUrl,
+                                   String avatarUrl,
                                    boolean ownerReadOnly,
                                    String packageName,
                                    String installPrompt,

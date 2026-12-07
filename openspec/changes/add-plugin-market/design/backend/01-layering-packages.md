@@ -47,7 +47,7 @@ classDiagram
         +String titleEn
         +String summaryZh
         +String summaryEn
-        +String iconKey
+        +String activeAvatarId
         +String repositoryUrl
         +String authorDisplay
         +PluginStatus status

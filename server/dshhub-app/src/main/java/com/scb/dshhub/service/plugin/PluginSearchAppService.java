@@ -174,7 +174,7 @@ public class PluginSearchAppService {
                 published.getId(), published.getVersion(), published.getStatus().name());
         return new PluginSummaryResponse(plugin.getId(), namespace.getSlug(), plugin.getSlug(), plugin.getPackageName(),
                 blankToNull(plugin.getDisplayName()), blankToNull(plugin.getSummary()),
-                pluginQueryService.iconUrl(plugin.getIconKey()),
+                pluginQueryService.avatarUrl(plugin.getActiveAvatarId()),
                 firstNonBlank(ownerNames.get(plugin.getOwnerId()), namespace.getDisplayName()),
                 plugin.getStatus(), publishedVersion,
                 plugin.getPromptCopyCount(), plugin.getVisibility().name(), context.isPublic(),

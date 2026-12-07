@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -32,8 +33,9 @@ class MyPluginAppServiceTest {
     private final HiddenPluginQueryRepository hiddenQueries = mock(HiddenPluginQueryRepository.class);
     private final PluginLifecycleProjectionService projections = mock(PluginLifecycleProjectionService.class);
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
+    private final PluginOwnerAccessPolicy ownerAccess = mock(PluginOwnerAccessPolicy.class);
     private final MyPluginAppService service =
-            new MyPluginAppService(plugins, queries, hiddenQueries, projections, namespaces);
+            new MyPluginAppService(plugins, queries, hiddenQueries, projections, namespaces, ownerAccess);
 
     @Test
     void unfilteredListUsesOwnerIdFastPathAndEnrichesPublicationState() {
@@ -50,7 +52,9 @@ class MyPluginAppServiceTest {
 
         var page = service.listMyPlugins("owner", 1, 10);
 
-        assertThat(page.items()).containsExactly(summary.withPublication("2.0.0", "publish.failed"));
+        assertThat(page.items()).containsExactly(
+                summary.withPublication("2.0.0", "publish.failed")
+                        .withManagementState(new PluginSummaryResponse.ManagementState(false)));
         assertThat(page.total()).isEqualTo(21);
         assertThat(page.page()).isEqualTo(1);
         assertThat(page.size()).isEqualTo(10);
@@ -122,7 +126,7 @@ class MyPluginAppServiceTest {
 
         var page = service.listMyPlugins("owner", 0, 10, filter, Set.of());
 
-        assertThat(page.items()).containsExactly(summary(1L));
+        assertThat(page.items()).containsExactly(managed(1L));
         assertThat(page.total()).isEqualTo(1);
         verify(queries).findOwnPlugins("owner", null, null);
     }
@@ -143,7 +147,7 @@ class MyPluginAppServiceTest {
 
         var page = service.listMyPlugins("owner", 0, 10, "ALL", "keyword", null, Set.of());
 
-        assertThat(page.items()).containsExactly(summary(4L));
+        assertThat(page.items()).containsExactly(managed(4L));
         assertThat(page.total()).isEqualTo(1);
     }
 
@@ -158,9 +162,25 @@ class MyPluginAppServiceTest {
 
         var page = service.listMyPlugins("owner", 0, 10, "ARCHIVED", Set.of());
 
-        assertThat(page.items()).containsExactly(summary(1L));
+        assertThat(page.items()).containsExactly(managed(1L));
         assertThat(page.total()).isEqualTo(1);
         verify(projections, never()).projectForOwnerSummary(any());
+    }
+
+    @Test
+    void formerTeamMemberIsProjectedReadOnlyOnTheOwnerWorkspace() {
+        Plugin plugin = plugin(7L, PluginStatus.ACTIVE, false);
+        var pageable = PageRequest.of(0, 10);
+        when(plugins.findByOwnerId("owner", pageable))
+                .thenReturn(new PageImpl<>(List.of(plugin), pageable, 1));
+        when(queries.getPluginSummaries(List.of(plugin), "owner")).thenReturn(List.of(summary(7L)));
+        when(queries.getAwaitingPublication(List.of(plugin))).thenReturn(Map.of());
+        when(ownerAccess.isReadOnly(plugin, "owner", Set.of())).thenReturn(true);
+
+        var page = service.listMyPlugins("owner", 0, 10);
+
+        assertThat(page.items()).containsExactly(
+                summary(7L).withManagementState(new PluginSummaryResponse.ManagementState(true)));
     }
 
     private PluginLifecycleProjectionService.Projection projection(String publishedStatus, String previewStatus) {
@@ -188,6 +208,11 @@ class MyPluginAppServiceTest {
         when(plugin.isHidden()).thenReturn(hidden);
         when(plugin.hasPublishedVersion()).thenReturn(listed);
         return plugin;
+    }
+
+    /** 非 HIDDEN 视图都会带上作者工作区投影（默认非只读）。 */
+    private PluginSummaryResponse managed(long id) {
+        return summary(id).withManagementState(new PluginSummaryResponse.ManagementState(false));
     }
 
     private PluginSummaryResponse summary(long id) {

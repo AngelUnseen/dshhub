@@ -127,7 +127,7 @@ class JpaMyPluginQueryRepositoryTest {
     void marketCardKeysAreLocked() throws Exception {
         Plugin listed = plugin(1L, PluginVisibility.PUBLIC, 128L);
         when(listed.getNamespaceId()).thenReturn(10L);
-        when(queryService.iconUrl("icon-key")).thenReturn("https://hub.example.com/dsh/icons/k.svg");
+        when(queryService.avatarUrl("icon-key")).thenReturn("https://hub.example.com/dsh/icons/k.svg");
         givenListedVersion(1L, "1.2.3", 1_800_000_000L);
 
         PluginPage page = searchMarket(List.of(listed),
@@ -141,7 +141,7 @@ class JpaMyPluginQueryRepositoryTest {
         assertThat(card.publishedVersion()).isNotNull();
         assertThat(card.publishedVersion()).isEqualTo(
                 new PluginLifecycleVersionResponse(501L, "1.2.3", PluginVersionStatus.PUBLISHED.name()));
-        assertThat(card.iconUrl()).isEqualTo("https://hub.example.com/dsh/icons/k.svg");
+        assertThat(card.avatarUrl()).isEqualTo("https://hub.example.com/dsh/icons/k.svg");
         assertThat(card.visibility()).isEqualTo("PUBLIC");
         assertThat(card.namespaceIsPublic()).isTrue();
         assertThat(card.statusKey()).isEqualTo("plugin.visibility.status.published");
@@ -149,7 +149,7 @@ class JpaMyPluginQueryRepositoryTest {
 
         Set<String> keys = keysOf(card);
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "displayName",
-                "summary", "iconUrl", "author", "status", "publishedVersion", "promptCopyCount",
+                "summary", "avatarUrl", "author", "status", "publishedVersion", "promptCopyCount",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "hidden");
         assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict",
                 "capabilities", "redLineCodes", "installPrompt", "repositoryUrl", "title", "description");
@@ -270,10 +270,11 @@ class JpaMyPluginQueryRepositoryTest {
         Set<String> keys = keysOf(item);
         // T13 新增的发布等待面：作者凭 awaitingPublishVersion/publishError 看到
         // 「已通过审核，等待发布」与脱敏原因（design §4.6 附表）；其余口径不变。
+        // managementState 只在作者工作区下发（与技能侧同位置）：作者被移出空间时据此只读。
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "status",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey",
-                "promptCopyCount", "displayName", "summary", "iconUrl", "author", "publishedVersion",
-                "awaitingPublishVersion", "publishError", "hidden");
+                "promptCopyCount", "displayName", "summary", "avatarUrl", "author", "publishedVersion",
+                "awaitingPublishVersion", "publishError", "hidden", "managementState");
         assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict", "capabilities",
                 "redLineCodes", "title", "description", "repositoryUrl");
     }
@@ -292,7 +293,8 @@ class JpaMyPluginQueryRepositoryTest {
         when(pluginRepository.findByOwnerId(any(), any())).thenReturn(
                 new PageImpl<>(plugins, PageRequest.of(page, size), plugins.size()));
         return new MyPluginAppService(pluginRepository, repository, mock(HiddenPluginQueryRepository.class),
-                mock(PluginLifecycleProjectionService.class), mock(NamespaceRepository.class))
+                mock(PluginLifecycleProjectionService.class), mock(NamespaceRepository.class),
+                mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class))
                 .listMyPlugins("user-1", page, size, null, keyword, null, Set.of());
     }
 
@@ -326,10 +328,10 @@ class JpaMyPluginQueryRepositoryTest {
         when(plugin.getStatus()).thenReturn(PluginStatus.ACTIVE);
         when(plugin.getVisibility()).thenReturn(visibility);
         when(plugin.getPromptCopyCount()).thenReturn(promptCopyCount);
-        when(plugin.getIconKey()).thenReturn("icon-key");
+        when(plugin.getActiveAvatarId()).thenReturn("icon-key");
         when(plugin.getUpdatedAt()).thenReturn(Instant.parse("2026-11-15T00:00:00Z"));
         when(plugin.getCreatedBy()).thenReturn("user-" + id);
-        when(queryService.iconUrl("icon-key")).thenReturn(null);
+        when(queryService.avatarUrl("icon-key")).thenReturn(null);
         return plugin;
     }
 

@@ -3,6 +3,7 @@ package com.scb.dshhub.service.plugin;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -44,18 +45,21 @@ public class MyPluginAppService {
     private final HiddenPluginQueryRepository hiddenPluginQueryRepository;
     private final PluginLifecycleProjectionService pluginLifecycleProjectionService;
     private final NamespaceRepository namespaceRepository;
+    private final PluginOwnerAccessPolicy pluginOwnerAccessPolicy;
 
     /** 构造注入各仓储与生命周期投影服务，编排「我的插件」查询链路。 */
     public MyPluginAppService(PluginRepository pluginRepository,
                               MyPluginQueryRepository myPluginQueryRepository,
                               HiddenPluginQueryRepository hiddenPluginQueryRepository,
                               PluginLifecycleProjectionService pluginLifecycleProjectionService,
-                              NamespaceRepository namespaceRepository) {
+                              NamespaceRepository namespaceRepository,
+                              PluginOwnerAccessPolicy pluginOwnerAccessPolicy) {
         this.pluginRepository = pluginRepository;
         this.myPluginQueryRepository = myPluginQueryRepository;
         this.hiddenPluginQueryRepository = hiddenPluginQueryRepository;
         this.pluginLifecycleProjectionService = pluginLifecycleProjectionService;
         this.namespaceRepository = namespaceRepository;
+        this.pluginOwnerAccessPolicy = pluginOwnerAccessPolicy;
     }
 
     /**
@@ -133,10 +137,17 @@ public class MyPluginAppService {
 
         if (normalizedFilter != MyPluginFilter.HIDDEN) {
             var awaitingVersions = myPluginQueryRepository.getAwaitingPublication(pluginPage.getContent());
+            Map<Long, Plugin> pluginsById = pluginPage.getContent().stream()
+                    .collect(java.util.stream.Collectors.toMap(Plugin::getId, plugin -> plugin));
             items = items.stream().map(item -> {
                 var awaiting = awaitingVersions.get(item.id());
+                Plugin plugin = pluginsById.get(item.id());
+                // 只读降级与技能侧同源：作者被移出 TEAM 空间后，「我的插件」只展示不给改。
+                boolean readOnly = plugin != null
+                        && pluginOwnerAccessPolicy.isReadOnly(plugin, userId, platformRoles);
                 return item.withPublication(awaiting == null ? null : awaiting.getVersion(),
-                        awaiting == null ? null : awaiting.getPublishError());
+                                awaiting == null ? null : awaiting.getPublishError())
+                        .withManagementState(new PluginSummaryResponse.ManagementState(readOnly));
             }).toList();
         }
 

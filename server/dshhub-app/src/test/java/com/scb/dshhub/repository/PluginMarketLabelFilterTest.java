@@ -195,7 +195,8 @@ class PluginMarketLabelFilterTest {
                     .contains("matching", "first", "pending");
             var workspaceService = new MyPluginAppService(domainPlugins, workspace,
                     mock(HiddenPluginQueryRepository.class),
-                    new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()), namespaces);
+                    new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()), namespaces,
+                    mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class));
             assertThat(workspaceService.listMyPlugins("owner", 0, 20, "PUBLISHED", "dsh-", "sample", Set.of()).items())
                     .allMatch(item -> item.status() == PluginStatus.ACTIVE && item.publishedVersion() != null);
             assertThat(workspace.findOwnPlugins("owner", null, -1L)).isEmpty();

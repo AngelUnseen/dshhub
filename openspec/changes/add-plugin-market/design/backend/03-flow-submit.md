@@ -214,6 +214,6 @@ sequenceDiagram
 | 允许类型 | SVG、PNG、JPEG、WebP（按**魔数**判定，不看扩展名） | 四类覆盖显式声明与常见导出；按魔数判定避免 `.svg` 里塞 PNG 这类"改名骗过校验" |
 | SVG 附加限制 | 无 `<script`、无 `on*=` 事件属性、无外部引用（`http(s)://`、`xlink:href` 指向站外） | SVG 会被直接作为 `<img src>` 与索引资源分发，带脚本的 SVG 是最常见的存储型风险 |
 | 非法时的行为 | `VALIDATION_FAILED` 终态 + `plugin.error.iconInvalid` + 具体原因（超限/类型/脚本） | 失败要可自修；只返回"图标非法"会让作者反复试 |
-| 未声明时 | `icon_key` 留空，索引省略 `icon` 键，列表卡片用站内占位 | 不写 `null`、不写占位图 URL（见 §8.1） |
+| 未声明时 | `active_avatar_id` 留空，索引省略 `icon` 键，列表卡片用站内占位 | 不写 `null`、不写占位图 URL（见 §8.1） |
 | 落盘键 | `dsh/icons/{pluginKey}.{svg\|png\|jpg\|webp}` | 与索引里 `icons/{pluginKey}.{ext}` 同构，`ext` 取实际字节类型 |
 

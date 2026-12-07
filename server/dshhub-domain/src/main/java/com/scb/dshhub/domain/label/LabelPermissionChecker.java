@@ -1,6 +1,7 @@
 package com.scb.dshhub.domain.label;
 
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy;
 import com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.skill.Skill;
@@ -14,9 +15,12 @@ import org.springframework.stereotype.Component;
 @Component
 public class LabelPermissionChecker {
     private final SkillOwnerAccessPolicy ownerAccess;
+    private final PluginOwnerAccessPolicy pluginOwnerAccess;
 
-    public LabelPermissionChecker(SkillOwnerAccessPolicy ownerAccess) {
+    public LabelPermissionChecker(SkillOwnerAccessPolicy ownerAccess,
+                                  PluginOwnerAccessPolicy pluginOwnerAccess) {
         this.ownerAccess = ownerAccess;
+        this.pluginOwnerAccess = pluginOwnerAccess;
     }
 
 
@@ -56,8 +60,10 @@ public class LabelPermissionChecker {
      * 平台 SUPER_ADMIN → 放行；匿名 → 拒绝；标签类型不可管理 → 拒绝；
      * 其余看「是本插件作者」或「是本空间 OWNER / ADMIN」。
      *
-     * <p>技能侧还多一道 {@code SkillOwnerAccessPolicy.isReadOnly}（TEAM 空间里被移出成员的作者降级为只读）。
-     * 插件没有这条降级规则：归属由 {@code owner_id} 单独表达，空间成员关系不回收插件写权。
+     * <p>与技能侧同形，同样有只读降级：TEAM 空间里被移出成员的作者经
+     * {@link PluginOwnerAccessPolicy#isReadOnly} 判为只读，标签写权一并回收——读路径（详情下发
+     * {@code canManageLifecycle=false}）与写路径（{@code attachLabel} / {@code detachLabel}）
+     * 用的是同一条判定，不存在"页面看不到、接口还能改"的缝。
      *
      * @param plugin 插件聚合
      * @param labelDefinition 目标标签定义（用于 PRIVILEGED 类型判定）
@@ -72,6 +78,9 @@ public class LabelPermissionChecker {
                                         Set<String> platformRoles) {
         if (platformRoles.contains("SUPER_ADMIN")) {
             return true;
+        }
+        if (pluginOwnerAccess.isReadOnly(plugin, userId, platformRoles)) {
+            return false;
         }
         if (userId == null || !canManageLabelType(labelDefinition.getType(), false)) {
             return false;

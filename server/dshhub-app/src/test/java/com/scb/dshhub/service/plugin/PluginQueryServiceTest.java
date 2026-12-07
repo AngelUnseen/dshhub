@@ -347,20 +347,20 @@ class PluginQueryServiceTest {
 
     @Test
     @DisplayName("图标：对象不存在时返回 null，让前端用首字母占位（不是 500）")
-    void iconUrlIsNullWhenTheObjectIsMissing() {
+    void avatarUrlIsNullWhenTheObjectIsMissing() {
         when(iconStore.find("dsh/icons/0123456789abcdef.png")).thenReturn(Optional.empty());
 
-        assertThat(service.iconUrl("dsh/icons/0123456789abcdef.png")).isNull();
-        assertThat(service.iconUrl(null)).isNull();
+        assertThat(service.avatarUrl("dsh/icons/0123456789abcdef.png")).isNull();
+        assertThat(service.avatarUrl(null)).isNull();
     }
 
     @Test
     @DisplayName("图标：对象存在时返回绝对 URL")
-    void iconUrlIsAbsoluteWhenTheObjectExists() {
+    void avatarUrlIsAbsoluteWhenTheObjectExists() {
         when(iconStore.find("dsh/icons/0123456789abcdef.png")).thenReturn(
                 Optional.of(new IconAsset("dsh/icons/0123456789abcdef.png", new byte[] {1}, "image/png")));
 
-        assertThat(service.iconUrl("dsh/icons/0123456789abcdef.png"))
+        assertThat(service.avatarUrl("dsh/icons/0123456789abcdef.png"))
                 .isEqualTo(BASE_URL + "/dsh/icons/0123456789abcdef.png");
     }
 
