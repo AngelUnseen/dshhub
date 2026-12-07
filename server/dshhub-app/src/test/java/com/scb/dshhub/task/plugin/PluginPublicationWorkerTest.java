@@ -322,7 +322,7 @@ class PluginPublicationWorkerTest {
     private StagedPackage staged(PluginSubmitSource source) {
         return new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.NPM, source,
                 workRoot.resolve("version-77-abc").resolve("package.tgz"), "plugin/staging/77/package.tgz",
-                1024L, "sha512-value", null, "# demo", Map.of("name", "demo"), null, null, null);
+                1024L, "sha512-value", null, "# demo", "{\"name\":\"demo\"}", null, null, null);
     }
 
     private NpmPackageMetadata metadata(String shasum) {

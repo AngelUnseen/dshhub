@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
@@ -54,7 +55,7 @@ class PluginGitSubmitFieldTest {
         service = new PluginSubmitService(
                 mock(PluginRepository.class), mock(PluginVersionRepository.class), namespaces,
                 mock(com.scb.dshhub.domain.namespace.NamespaceMemberService.class), mock(NpmRegistryPort.class),
-                new SafeZipExtractor(), new NpmTarballNormalizer(), new PluginPackageInspector(),
+                new SafeZipExtractor(), new NpmTarballNormalizer(), new PluginMetadataParser(),
                 mock(ObjectStorageService.class), mock(AuditLogService.class),
                 mock(RequestIdAccessor.class), limits,
                 new PluginSubmitCapabilityConfig(true, false), GitSourceConfig.disabled(),

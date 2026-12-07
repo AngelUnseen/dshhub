@@ -124,7 +124,7 @@ CREATE TABLE plugin_version (
     tarball_size_bytes  BIGINT,
     sha512              VARCHAR(128),
     readme_snapshot     TEXT,
-    metadata_snapshot   JSONB          NOT NULL DEFAULT '{}'::jsonb,
+    parsed_metadata_json JSONB,
     publish_timestamp   BIGINT,
     status              VARCHAR(16)    NOT NULL DEFAULT 'SCAN_PASSED',
     submission_source   VARCHAR(8)     NOT NULL,

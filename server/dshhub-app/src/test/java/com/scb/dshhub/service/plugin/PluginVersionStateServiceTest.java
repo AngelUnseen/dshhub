@@ -203,6 +203,60 @@ class PluginVersionStateServiceTest {
     }
 
     @Test
+    @DisplayName("a new version inherits the portal presentation of the version already listed")
+    void newVersionInheritsPresentationFromTheLatestPublishedVersion() {
+        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
+        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
+                "fingerprint", "tool", 2, 5L);
+        when(versions.findPublishedByPluginIdIn(List.of(PLUGIN_ID)))
+                .thenReturn(List.of(publishedVersion("0.9.0",
+                        "{\"name\":\"demo\",\"shortDescriptionOverride\":\"门户简介\",\"overviewOverride\":\"门户概览\"}")));
+
+        service.completeVersionScan(VERSION_ID, 1,
+                staged(PluginSubmitSource.NPM, "{\"name\":\"demo\",\"description\":\"包内描述\"}"),
+                report, new PluginScanDecision().judge(report));
+
+        assertThat(version.getParsedMetadataJson())
+                .contains("\"shortDescriptionOverride\":\"门户简介\"")
+                .contains("\"overviewOverride\":\"门户概览\"")
+                .contains("\"presentationInheritedFrom\":\"0.9.0\"");
+    }
+
+    @Test
+    @DisplayName("a package that declares its own overview is not overwritten by inheritance")
+    void packageDeclaredOverviewBlocksInheritance() {
+        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
+        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
+                "fingerprint", "tool", 2, 5L);
+        when(versions.findPublishedByPluginIdIn(List.of(PLUGIN_ID)))
+                .thenReturn(List.of(publishedVersion("0.9.0",
+                        "{\"name\":\"demo\",\"shortDescriptionOverride\":\"门户简介\"}")));
+
+        service.completeVersionScan(VERSION_ID, 1,
+                staged(PluginSubmitSource.NPM,
+                        "{\"name\":\"demo\",\"frontmatter\":{\"dsh\":{\"overview\":\"包内概览\"}}}"),
+                report, new PluginScanDecision().judge(report));
+
+        // 没有继承发生就不重写快照：原样落库，避免为了补 null 键把作者写的内容重新序列化一遍。
+        assertThat(version.getParsedMetadataJson())
+                .isEqualTo("{\"name\":\"demo\",\"frontmatter\":{\"dsh\":{\"overview\":\"包内概览\"}}}")
+                .doesNotContain("门户简介");
+    }
+
+    @Test
+    @DisplayName("with no listed predecessor the snapshot is written as parsed")
+    void noPredecessorLeavesTheSnapshotUntouched() {
+        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
+        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
+                "fingerprint", "tool", 2, 5L);
+
+        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.NPM), report,
+                new PluginScanDecision().judge(report));
+
+        assertThat(version.getParsedMetadataJson()).isEqualTo("{\"name\":\"demo\"}");
+    }
+
+    @Test
     @DisplayName("CLEAR + git takes the same direct listing branch as npm")
     void clearGitListsDirectly() {
         PluginVersion version = scanningVersion(PluginSubmitSource.GIT);
@@ -278,7 +332,7 @@ class PluginVersionStateServiceTest {
                 "fingerprint", "tool", 2, 5L);
         StagedPackage tampered = new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, null, "plugin/staging/41/package.tgz", 7L, "other-sha",
-                null, null, Map.of(), null, null, null);
+                null, null, "{}", null, null, null);
 
         assertThatThrownBy(() -> service.completeVersionScan(VERSION_ID, 1, tampered, report,
                 new PluginScanDecision().judge(report)))
@@ -453,8 +507,21 @@ class PluginVersionStateServiceTest {
     }
 
     private StagedPackage staged(PluginSubmitSource source) {
+        return staged(source, "{\"name\":\"demo\"}");
+    }
+
+    private StagedPackage staged(PluginSubmitSource source, String parsedMetadataJson) {
         return new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.NPM, source, null,
                 "plugin/staging/41/package.tgz", 7L, SHA512, null, "# demo",
-                Map.of("name", "demo"), null, null, null);
+                parsedMetadataJson, null, null, null);
+    }
+
+    /** 上一已上架版本，只用于版本继承取数。 */
+    private PluginVersion publishedVersion(String version, String parsedMetadataJson) {
+        PluginVersion previous = PluginVersion.newSubmission(PLUGIN_ID, version, PluginSourceType.NPM,
+                PluginSubmitSource.NPM, "user-1");
+        ReflectionTestUtils.setField(previous, "id", 42L);
+        previous.setParsedMetadataJson(parsedMetadataJson);
+        return previous;
     }
 }

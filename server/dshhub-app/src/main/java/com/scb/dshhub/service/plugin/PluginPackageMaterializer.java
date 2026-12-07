@@ -7,6 +7,7 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
@@ -47,17 +48,20 @@ public class PluginPackageMaterializer {
     private final ObjectStorageService objectStorage;
     private final TarGzPackageReader tarGzPackageReader;
     private final PluginPackageInspector inspector;
+    private final PluginMetadataParser metadataParser;
     private final ArchiveLimits archiveLimits;
     private final Path workRoot;
 
     public PluginPackageMaterializer(ObjectStorageService objectStorage,
                                      TarGzPackageReader tarGzPackageReader,
                                      PluginPackageInspector inspector,
+                                     PluginMetadataParser metadataParser,
                                      ArchiveLimits archiveLimits,
                                      Path workRoot) {
         this.objectStorage = objectStorage;
         this.tarGzPackageReader = tarGzPackageReader;
         this.inspector = inspector;
+        this.metadataParser = metadataParser;
         this.archiveLimits = archiveLimits;
         this.workRoot = workRoot;
     }
@@ -111,7 +115,7 @@ public class PluginPackageMaterializer {
                             "plugin.error.invalidPackage",
                             Map.of("sourceType", version.getSubmissionSource().dbValue(),
                                     PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code())));
-            PluginMetadata metadata = inspector.inspectPackageJson(packageJson.bytes());
+            PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
             if (!packageName.equals(metadata.name()) || !version.getVersion().equals(metadata.version())) {
                 throw new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
                         "plugin.error.stagedPackageMismatch");
@@ -151,14 +155,14 @@ public class PluginPackageMaterializer {
         String readme = archive.findReadme()
                 .map(file -> inspector.snapshotReadme(new String(file.bytes(), StandardCharsets.UTF_8)))
                 .orElse(null);
-        PluginMetadata complete = metadata.withReadme(readme);
-        Map<String, Object> snapshot = PluginMetadataJson.toSnapshot(complete);
+        PluginMetadata complete = metadata.withBody(readme);
+        String parsedMetadataJson = PluginMetadataJson.toJson(complete);
         PluginSourceType sourceType = source == PluginSubmitSource.GIT
                 ? PluginSourceType.GIT
                 : PluginSourceType.NPM;
         return new StagedPackage(versionId, complete.name(), complete.version(),
                 sourceType, source, target, stagedKey, sizeBytes, sha512,
-                complete.enginesDsh(), complete.body(), snapshot, iconBytes,
+                complete.enginesDsh(), complete.body(), parsedMetadataJson, iconBytes,
                 icon.extension(), icon.contentType(),
                 gitUrl, gitRef == null ? null : gitRef.commit(),
                 gitRef == null ? null : gitRef.branch(),

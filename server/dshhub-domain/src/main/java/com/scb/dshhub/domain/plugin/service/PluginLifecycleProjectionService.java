@@ -202,13 +202,19 @@ public class PluginLifecycleProjectionService {
             return null;
         }
         PluginMetadata metadata = null;
-
+        if (version.getParsedMetadataJson() != null) {
+            try {
+                metadata = metadataReader.readValue(version.getParsedMetadataJson());
+            } catch (java.io.IOException ignored) {
+                // Legacy versions can have no usable snapshot; keep the existing container fallback.
+            }
+        }
         return new VersionProjection(
                 version.getId(),
                 version.getVersion(),
                 version.getStatus().name(),
-                version.getMetadataSnapshotJson(),
-                null,
-                null);
+                version.getParsedMetadataJson(),
+                metadata == null ? null : metadata.displayName(),
+                metadata == null ? null : metadata.shortDescription());
     }
 }

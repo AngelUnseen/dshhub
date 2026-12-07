@@ -16,7 +16,7 @@ import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
-import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
 import com.scb.dshhub.domain.plugin.PluginStatus;
@@ -87,7 +87,7 @@ public class PluginSubmitService {
     private final com.scb.dshhub.domain.namespace.NamespaceMemberService namespaceMembers;
     private final SafeZipExtractor zipExtractor;
     private final NpmTarballNormalizer tarballNormalizer;
-    private final PluginPackageInspector inspector;
+    private final PluginMetadataParser metadataParser;
     private final ObjectStorageService objectStorage;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
@@ -106,7 +106,7 @@ public class PluginSubmitService {
                                NpmRegistryPort npmRegistry,
                                SafeZipExtractor zipExtractor,
                                NpmTarballNormalizer tarballNormalizer,
-                               PluginPackageInspector inspector,
+                               PluginMetadataParser metadataParser,
                                ObjectStorageService objectStorage,
                                AuditLogService auditLogService,
                                RequestIdAccessor requestIdAccessor,
@@ -123,7 +123,7 @@ public class PluginSubmitService {
         this.npmRegistry = npmRegistry;
         this.zipExtractor = zipExtractor;
         this.tarballNormalizer = tarballNormalizer;
-        this.inspector = inspector;
+        this.metadataParser = metadataParser;
         this.objectStorage = objectStorage;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
@@ -377,7 +377,7 @@ public class PluginSubmitService {
                 .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
                         "plugin.error.invalidPackage",
                         details(PluginErrorGuidance.FIX_PACKAGE_JSON, "sourceType", source.dbValue())));
-        PluginMetadata metadata = inspector.inspectPackageJson(packageJson.bytes());
+        PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
         return new PluginSubmitCommand.PreparedUpload(metadata, tarballNormalizer.normalize(archive));
     }
 

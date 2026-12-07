@@ -5,6 +5,7 @@ import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,13 +28,16 @@ public class PluginNpmPreflight {
     private final NpmRegistryPort registry;
     private final TarGzPackageReader reader;
     private final PluginPackageInspector inspector;
+    private final PluginMetadataParser metadataParser;
     private final ArchiveLimits limits;
 
     public PluginNpmPreflight(NpmRegistryPort registry, TarGzPackageReader reader,
-                              PluginPackageInspector inspector, ArchiveLimits limits) {
+                              PluginPackageInspector inspector, PluginMetadataParser metadataParser,
+                              ArchiveLimits limits) {
         this.registry = Objects.requireNonNull(registry);
         this.reader = Objects.requireNonNull(reader);
         this.inspector = Objects.requireNonNull(inspector);
+        this.metadataParser = Objects.requireNonNull(metadataParser);
         this.limits = Objects.requireNonNull(limits);
     }
 
@@ -57,7 +61,7 @@ public class PluginNpmPreflight {
             var packageJson = archive.findRootFile("package.json")
                     .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
                             "plugin.error.invalidPackage"));
-            var packageMetadata = inspector.inspectPackageJson(packageJson.bytes());
+            var packageMetadata = metadataParser.parse(packageJson.bytes());
             if (!packageName.equals(packageMetadata.name()) || !version.equals(packageMetadata.version())) {
                 throw new PluginApiException("PLUGIN_VALIDATION_NAME_MISMATCH",
                         "plugin.error.packageNameMismatch");

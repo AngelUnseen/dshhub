@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceMemberService;
@@ -237,7 +238,7 @@ class PluginUploadPreflightTest {
     private PluginSubmitService service(ArchiveLimits limits) {
         return new PluginSubmitService(plugins, versions, namespaces,
                 mock(NamespaceMemberService.class), npmRegistry, new SafeZipExtractor(),
-                new NpmTarballNormalizer(), new PluginPackageInspector(), storage,
+                new NpmTarballNormalizer(), new PluginMetadataParser(), storage,
                 mock(AuditLogService.class), mock(RequestIdAccessor.class), limits,
                 new PluginSubmitCapabilityConfig(true, true), GitSourceConfig.disabled(),
                 mock(PluginGitPreflight.class), mock(PluginNpmPreflight.class),

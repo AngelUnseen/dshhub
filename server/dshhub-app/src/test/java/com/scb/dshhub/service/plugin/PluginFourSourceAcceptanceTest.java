@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceMemberService;
@@ -124,7 +125,7 @@ class PluginFourSourceAcceptanceTest {
 
         service = new PluginSubmitService(plugins, versions, namespaces,
                 mock(NamespaceMemberService.class), npmRegistry, new SafeZipExtractor(),
-                new NpmTarballNormalizer(), new PluginPackageInspector(), storage, auditLogService,
+                new NpmTarballNormalizer(), new PluginMetadataParser(), storage, auditLogService,
                 mock(RequestIdAccessor.class),
                 new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L, 512L * 1024L, 10,
                         8L * 1024L * 1024L),

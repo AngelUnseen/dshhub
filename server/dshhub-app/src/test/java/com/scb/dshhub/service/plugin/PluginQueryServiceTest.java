@@ -87,7 +87,7 @@ class PluginQueryServiceTest {
         service = new PluginQueryService(plugins, versions, namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
                 iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC),
-                ownerDisplayNames, new PluginLifecycleProjectionService(versions),
+                ownerDisplayNames, new PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()),
                 org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 

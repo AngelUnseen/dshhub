@@ -75,8 +75,8 @@ public class PluginVersion {
     private String readmeSnapshot;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "metadata_snapshot", nullable = false, columnDefinition = "jsonb")
-    private String metadataSnapshot = "{}";
+    @Column(name = "parsed_metadata_json", columnDefinition = "jsonb")
+    private String parsedMetadataJson;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "source_payload", nullable = false, columnDefinition = "jsonb")
@@ -149,7 +149,6 @@ public class PluginVersion {
         setSubmissionSource(Objects.requireNonNull(submissionSource, "submissionSource must not be null"));
         this.createdBy = Objects.requireNonNull(createdBy, "createdBy must not be null");
         this.status = PluginVersionStatus.DRAFT;
-        this.metadataSnapshot = "{}";
         this.publishAttempt = 0;
         this.scanWaived = false;
     }
@@ -234,18 +233,16 @@ public class PluginVersion {
         return readmeSnapshot;
     }
 
-    public Map<String, Object> getMetadataSnapshot() {
-        return MetadataJson.parse(metadataSnapshot);
-    }
-
     /**
      * 版本级元数据快照原文（JSON）。
      *
-     * <p>与技能侧 {@code SkillVersion#getParsedMetadataJson} 同角色：投影需要把快照原样带出去时用，
-     * 只有要读某个键时才走 {@link #getMetadataSnapshot()}（那一步会解析）。
+     * <p>与技能侧 {@code SkillVersion#getParsedMetadataJson} 同名同角色：投影需要把快照原样带出去时用它。
+     * 需要按键取值时由调用方自行解析（例如 {@code MetadataJson#parse}），实体不提供类型化副本。
+     *
+     * <p>物化之前为 {@code null}（草稿 / 尚未扫描完成），调用方必须判空再解析。
      */
-    public String getMetadataSnapshotJson() {
-        return metadataSnapshot;
+    public String getParsedMetadataJson() {
+        return parsedMetadataJson;
     }
 
     public Map<String, Object> getSourcePayload() {
@@ -360,8 +357,9 @@ public class PluginVersion {
         this.readmeSnapshot = readmeSnapshot;
     }
 
-    public void setMetadataSnapshot(Map<String, Object> metadata) {
-        this.metadataSnapshot = MetadataJson.serialize(metadata == null ? Map.of() : metadata);
+    /** 原样落库，不做 {@code "{}"} 兜底：空快照与"尚未物化"是两件事，不能互相冒充。 */
+    public void setParsedMetadataJson(String parsedMetadataJson) {
+        this.parsedMetadataJson = parsedMetadataJson;
     }
 
     public void setSourcePayload(Map<String, Object> payload) {

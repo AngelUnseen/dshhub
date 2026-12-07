@@ -30,7 +30,8 @@ class PluginLifecycleProjectionServiceTest {
     private static final String OWNER = "author-1";
 
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
-    private final PluginLifecycleProjectionService service = new PluginLifecycleProjectionService(versions);
+    private final PluginLifecycleProjectionService service =
+            new PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper());
 
     @Test
     @DisplayName("已上架版本取最新：publishTimestamp 大的一版胜出（不是最旧的那一版）")
@@ -138,10 +139,14 @@ class PluginLifecycleProjectionServiceTest {
     }
 
     @Test
-    @DisplayName("版本投影与技能侧同形：带元数据快照，但没有版本级展示名 / 简介")
-    void versionProjectionCarriesSnapshotWithoutVersionLevelNaming() {
+    @DisplayName("版本投影从元数据快照解析展示名与简介，与技能侧同名同义")
+    void versionProjectionParsesDisplayNameAndShortDescriptionFromTheSnapshot() {
         PluginVersion published = publishedVersion(20L, "1.0.0", 1_700_000_100L);
-        published.setMetadataSnapshot(java.util.Map.<String, Object>of("name", "dsh-plugin-hello", "version", "1.0.0"));
+        published.setParsedMetadataJson("""
+                {"name":"dsh-plugin-hello","description":"一句话简介","version":"1.0.0",
+                 "body":null,"frontmatter":{"name":"dsh-plugin-hello"},"displayNameOverride":null,
+                 "shortDescriptionOverride":null,"overviewOverride":null,"presentationInheritedFrom":null}
+                """);
         when(versions.findPublishedByPluginIdIn(List.of(PLUGIN_ID))).thenReturn(List.of(published));
         when(versions.findByPluginId(PLUGIN_ID)).thenReturn(List.of(published));
 
@@ -150,7 +155,20 @@ class PluginLifecycleProjectionServiceTest {
         assertThat(projection.publishedVersion().id()).isEqualTo(20L);
         assertThat(projection.publishedVersion().status()).isEqualTo(PluginVersionStatus.PUBLISHED.name());
         assertThat(projection.publishedVersion().parsedMetadataJson()).contains("dsh-plugin-hello");
-        // 插件版本的展示名与简介在插件聚合上（跨版本共享），投影层不造版本级假快照。
+        assertThat(projection.publishedVersion().displayName()).isEqualTo("dsh-plugin-hello");
+        assertThat(projection.publishedVersion().summary()).isEqualTo("一句话简介");
+    }
+
+    @Test
+    @DisplayName("历史快照里没有可解析的键时，版本投影的展示字段为空而不是抛错")
+    void legacySnapshotWithoutPresentationKeysProjectsNulls() {
+        PluginVersion published = publishedVersion(21L, "1.0.1", 1_700_000_200L);
+        published.setParsedMetadataJson("{\"enginesDsh\":\">=1.0.0\",\"submissionSource\":\"npm\"}");
+        when(versions.findPublishedByPluginIdIn(List.of(PLUGIN_ID))).thenReturn(List.of(published));
+        when(versions.findByPluginId(PLUGIN_ID)).thenReturn(List.of(published));
+
+        var projection = service.projectForViewer(plugin(), null, Map.of());
+
         assertThat(projection.publishedVersion().displayName()).isNull();
         assertThat(projection.publishedVersion().summary()).isNull();
     }

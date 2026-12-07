@@ -117,7 +117,7 @@ class PluginVersionScanWorkerTest {
         StagedPackage staged = new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.GIT,
                 workRoot.resolve("version-41").resolve("package.tgz"),
-                "plugin/staging/41/package.tgz", 7L, "sha512", null, null, Map.of(),
+                "plugin/staging/41/package.tgz", 7L, "sha512", null, null, "{}",
                 null, null, null,
                 "https://git.example/demo.git", "a".repeat(40), "main", Instant.now());
         when(materializer.materializeForScan(version, "demo")).thenReturn(staged);
@@ -267,6 +267,6 @@ class PluginVersionScanWorkerTest {
         return new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.NPM, source,
                 workRoot.resolve("version-41-abc").resolve("package.tgz"),
                 "plugin/staging/41/package.tgz", 7L, "sha512", null, "# demo",
-                Map.of("name", "demo"), null, null, null);
+                "{\"name\":\"demo\"}", null, null, null);
     }
 }

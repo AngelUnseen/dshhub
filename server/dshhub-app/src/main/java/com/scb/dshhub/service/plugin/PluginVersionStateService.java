@@ -20,6 +20,8 @@ import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
@@ -162,7 +164,7 @@ public class PluginVersionStateService {
         version.setTarballKey(staged.stagedTarballKey());
         version.setTarballSizeBytes(staged.sizeBytes());
         version.setReadmeSnapshot(staged.readmeSnapshot());
-        version.setMetadataSnapshot(staged.metadataSnapshot());
+        version.setParsedMetadataJson(snapshotWithInheritedPresentation(version, staged.parsedMetadataJson()));
         version.setEnginesDsh(staged.enginesDsh());
         boolean waived = judgement.isRed() && report.fingerprint() != null
                 && waivers.findByFingerprint(plugin.getPackageName(), version.getVersion(), report.fingerprint())
@@ -367,6 +369,31 @@ public class PluginVersionStateService {
     private PluginVersion requireScanVersion(Long versionId) {
         return versions.findByIdForUpdate(versionId)
                 .orElseThrow(() -> new IllegalStateException("plugin version not found: " + versionId));
+    }
+
+    /**
+     * 把上一已上架版本的展示覆盖值继承进本次快照。
+     *
+     * <p>与技能侧 {@code SkillPublishService} 的版本继承分支同一规则，判定本身在
+     * {@link PluginMetadata#inheritPresentationFrom}；这里只负责取来源版本与读写快照。
+     * 插件没有"提交时填写展示信息"的入口，因此不需要额外判断本次是否显式传值。
+     *
+     * <p>继承落在扫描完成、快照首次写库的这一刻：这是 {@code parsed_metadata_json} 的唯一写入点，
+     * 换到别的层会让同一份元数据被写两次。
+     */
+    private String snapshotWithInheritedPresentation(PluginVersion version, String parsedMetadataJson) {
+        PluginMetadata metadata = PluginMetadataJson.fromJson(parsedMetadataJson);
+        if (metadata == null) {
+            return parsedMetadataJson;
+        }
+        PluginVersion previous = versions.findPublishedByPluginIdIn(List.of(version.getPluginId())).stream()
+                .filter(candidate -> !candidate.getId().equals(version.getId()))
+                .findFirst()
+                .orElse(null);
+        PluginMetadata inherited = metadata.inheritPresentationFrom(
+                PluginMetadataJson.fromJson(previous == null ? null : previous.getParsedMetadataJson()),
+                previous == null ? null : previous.getVersion());
+        return inherited == metadata ? parsedMetadataJson : PluginMetadataJson.toJson(inherited);
     }
 
     @Transactional(readOnly = true)

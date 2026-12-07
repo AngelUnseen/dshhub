@@ -228,7 +228,7 @@ class PluginPublishChainQaProbeTest {
         when(state.loadPublicationVersion(77L)).thenReturn(version);
         var staged = new StagedPackage(77L, "demo", "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, null, "staged-package", 7L, "sha512-value",
-                null, null, Map.of(), null, null, null);
+                null, null, "{}", null, null, null);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
         Mockito.doThrow(new PluginApiException("PLUGIN_NPM_UNAUTHORIZED", "plugin.error.npmUnauthorized"))
                 .when(registry).publish(any(), eq("demo"), eq("1.0.0"));

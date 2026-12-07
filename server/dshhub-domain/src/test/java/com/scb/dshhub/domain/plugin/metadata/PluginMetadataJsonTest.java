@@ -17,7 +17,7 @@ class PluginMetadataJsonTest {
 
         assertThat(snapshot.keySet()).containsExactly(
                 "name", "description", "version", "body", "frontmatter",
-                "displayNameOverride", "summaryOverride", "overviewOverride",
+                "displayNameOverride", "shortDescriptionOverride", "overviewOverride",
                 "presentationInheritedFrom");
     }
 
@@ -26,6 +26,32 @@ class PluginMetadataJsonTest {
         Map<String, Object> snapshot = PluginMetadataJson.toSnapshot(metadata());
 
         assertThat(snapshot).doesNotContainKeys("enginesDsh", "submissionSource");
+    }
+
+    @Test
+    void snapshotRoundTripsForVersionInheritance() {
+        PluginMetadata restored = PluginMetadataJson.fromJson(PluginMetadataJson.toJson(metadata()));
+
+        assertThat(restored).isEqualTo(metadata());
+    }
+
+    @Test
+    void readingIgnoresKeysThatOnlyLegacyRowsHad() {
+        PluginMetadata legacy = PluginMetadataJson.fromJson(
+                "{\"name\":\"dsh-plugin-hello\",\"version\":\"0.9.0\","
+                        + "\"enginesDsh\":\">=1.0.0\",\"submissionSource\":\"NPM\"}");
+
+        assertThat(legacy.name()).isEqualTo("dsh-plugin-hello");
+        assertThat(legacy.version()).isEqualTo("0.9.0");
+        assertThat(legacy.displayName()).isEqualTo("dsh-plugin-hello");
+        assertThat(legacy.shortDescriptionOverride()).isNull();
+        assertThat(legacy.presentationInheritedFrom()).isNull();
+    }
+
+    @Test
+    void readingAnAbsentSnapshotYieldsNull() {
+        assertThat(PluginMetadataJson.fromJson(null)).isNull();
+        assertThat(PluginMetadataJson.fromJson("  ")).isNull();
     }
 
     private PluginMetadata metadata() {

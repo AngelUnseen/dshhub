@@ -9,6 +9,7 @@ import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.infra.plugin.git.GitTreeReader;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
@@ -25,12 +26,15 @@ public class PluginGitPreflight {
     private final GitSourceResolver resolver;
     private final ArchiveLimits limits;
     private final PluginPackageInspector inspector;
+    private final PluginMetadataParser metadataParser;
 
     public PluginGitPreflight(GitSourceResolver resolver, ArchiveLimits limits,
-                              PluginPackageInspector inspector) {
+                              PluginPackageInspector inspector,
+                              PluginMetadataParser metadataParser) {
         this.resolver = Objects.requireNonNull(resolver);
         this.limits = Objects.requireNonNull(limits);
         this.inspector = Objects.requireNonNull(inspector);
+        this.metadataParser = Objects.requireNonNull(metadataParser);
     }
 
     public record Result(String packageName, String version, GitResolvedRef ref,
@@ -65,7 +69,7 @@ public class PluginGitPreflight {
                     .orElseThrow(() -> GitErrors.packageNotFound(ref.commit()));
             PluginMetadata metadata;
             try {
-                metadata = inspector.inspectPackageJson(packageJson.bytes());
+                metadata = metadataParser.parse(packageJson.bytes());
             } catch (DomainBadRequestException e) {
                 throw GitErrors.packageNotFound(ref.commit());
             }

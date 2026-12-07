@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
 import com.scb.dshhub.domain.plugin.source.GitErrors;
@@ -46,7 +47,8 @@ class PluginGitPreflightTest {
         var preflight = new PluginGitPreflight(resolver,
                 new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
                         512L * 1024L, 10, 8L * 1024L * 1024L),
-                new PluginPackageInspector());
+                new PluginPackageInspector(),
+                new PluginMetadataParser());
         var result = preflight.inspect(url());
         assertThat(result.packageName()).isEqualTo("@team/demo");
         assertThat(result.version()).isEqualTo("1.2.3");
@@ -73,7 +75,8 @@ class PluginGitPreflightTest {
         var preflight = new PluginGitPreflight(resolver,
                 new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
                         512L * 1024L, 10, 8L * 1024L * 1024L),
-                new PluginPackageInspector());
+                new PluginPackageInspector(),
+                new PluginMetadataParser());
         assertThatThrownBy(() -> preflight.inspect(url()))
                 .isInstanceOf(PluginApiException.class)
                 .extracting(error -> ((PluginApiException) error).errorCode())
@@ -95,7 +98,8 @@ class PluginGitPreflightTest {
         var preflight = new PluginGitPreflight(resolver,
                 new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
                         512L * 1024L, 10, 8L * 1024L * 1024L),
-                new PluginPackageInspector());
+                new PluginPackageInspector(),
+                new PluginMetadataParser());
 
         assertThatThrownBy(() -> preflight.inspect(url()))
                 .isInstanceOf(PluginApiException.class)
@@ -120,7 +124,8 @@ class PluginGitPreflightTest {
         var preflight = new PluginGitPreflight(resolver,
                 new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
                         512L * 1024L, 10, 8L * 1024L * 1024L),
-                new PluginPackageInspector());
+                new PluginPackageInspector(),
+                new PluginMetadataParser());
 
         assertThat(preflight.inspect(url()).ref().resolvedAt()).isEqualTo(ref.resolvedAt());
     }

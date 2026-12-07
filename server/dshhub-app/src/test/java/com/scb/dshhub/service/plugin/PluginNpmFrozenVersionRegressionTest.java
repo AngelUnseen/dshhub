@@ -12,6 +12,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
@@ -123,7 +124,7 @@ class PluginNpmFrozenVersionRegressionTest {
 
         submissionService = new PluginSubmitService(plugins, versions, namespaces,
                 mock(NamespaceMemberService.class), npmRegistry, new SafeZipExtractor(),
-                new NpmTarballNormalizer(), new PluginPackageInspector(), objectStorage,
+                new NpmTarballNormalizer(), new PluginMetadataParser(), objectStorage,
                 mock(AuditLogService.class), mock(RequestIdAccessor.class), limits,
                 new PluginSubmitCapabilityConfig(true, false), GitSourceConfig.disabled(),
                 mock(PluginGitPreflight.class), preflight, clock);
@@ -204,7 +205,7 @@ class PluginNpmFrozenVersionRegressionTest {
                 com.scb.dshhub.domain.plugin.PluginSourceType.NPM,
                 com.scb.dshhub.domain.plugin.submit.PluginSubmitSource.NPM, null,
                 "plugin/staging/31/package.tgz", tarball.length, sha512, null, null,
-                Map.of("name", "demo"), null, null, null);
+                "{\"name\":\"demo\"}", null, null, null);
         TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
                 "fingerprint-1.0.0", "dsh-trust-check@0.2.1", 2, 15L);
         PluginScanDecision.ScanJudgement judgement = new PluginScanDecision().judge(report);

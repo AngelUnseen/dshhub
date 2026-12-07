@@ -400,7 +400,7 @@ class PluginRereleaseAppServiceTest {
         return new StagedPackage(version.getId(), plugin.getPackageName(), version.getVersion(),
                 PluginSourceType.NPM, version.getSubmissionSource(), null,
                 version.getStagedTarballKey(), version.getTarballSizeBytes(), version.getSha512(),
-                null, null, Map.of("name", plugin.getPackageName()), null, null, null);
+                null, null, "{\"name\":\"" + plugin.getPackageName() + "\"}", null, null, null);
     }
 
     private Namespace globalNamespace() {

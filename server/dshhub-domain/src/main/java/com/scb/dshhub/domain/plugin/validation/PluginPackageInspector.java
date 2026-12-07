@@ -1,25 +1,21 @@
 package com.scb.dshhub.domain.plugin.validation;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
-import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
-import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
-import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * 包内元数据的纯校验规则（design §4.1 / §4.2 关键不变量 6）。
+ * 包内图标的纯校验规则（design §4.1 / §4.2 关键不变量 6）。
  *
  * <p>本类只做"字节 → 结论"的确定性判断，不碰存储、不碰网络、不抛业务状态迁移，
  * 因此可以被同步受理与异步物化两条路径共用，避免同一份规则写两遍。
+ *
+ * <p>清单（{@code package.json}）的解析与结构校验在
+ * {@link com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser}，
+ * 本类只负责图标与 README 快照这类"包内文件"规则。
  *
  * <p>图标规则：声明了就必须合格——静默丢弃会让作者以为上传成功；
  * 未声明则直接无图标，不报错。
@@ -32,15 +28,8 @@ public class PluginPackageInspector {
     /** README 快照上限，避免把整份文档塞进版本行。 */
     public static final int MAX_README_CHARS = 100_000;
 
-    public static final String PACKAGE_JSON_MISSING = "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING";
-    public static final String PACKAGE_JSON_INVALID = "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID";
-    public static final String BUNDLE_DECL_MISSING = "PLUGIN_VALIDATION_BUNDLE_DECL_MISSING";
     public static final String ICON_INVALID = "PLUGIN_VALIDATION_ICON_INVALID";
 
-    private static final Pattern EXACT_SEMVER = Pattern.compile(
-            "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$");
-    private static final Pattern NPM_NAME = Pattern.compile(
-            "^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$");
     private static final Pattern SVG_EVENT_HANDLER = Pattern.compile(
             "<[a-zA-Z][^>]*\\son[a-zA-Z]+\\s*=");
     private static final Pattern SVG_SCRIPT = Pattern.compile("(?i)<\\s*script");
@@ -48,56 +37,6 @@ public class PluginPackageInspector {
             "(?i)(?:xlink:href|href|src)\\s*=\\s*[\"']\\s*(?:https?:)?//");
 
     private static final Set<String> ICON_EXTENSIONS = Set.copyOf(PluginMarketContract.ICON_EXTENSIONS);
-
-    private static final TypeReference<Map<String, Object>> PACKAGE_JSON_TYPE = new TypeReference<>() {
-    };
-
-    private final ObjectMapper objectMapper = new ObjectMapper();
-
-    private final PluginMetadataParser metadataParser = new PluginMetadataParser();
-
-    /**
-     * 解析 {@code package.json} 并执行同步校验。
-     *
-     * <p>校验与建模的分工：结构合法性（包名形态、精确 SemVer、{@code dsh.bundle} 必须声明）
-     * 留在这里，因为错误码是冻结的对外契约、且被同步受理与异步物化两条路径共用；
-     * 键值抽取交给 {@link PluginMetadataParser}，同一次提交只解析一次 JSON。
-     *
-     * @throws DomainBadRequestException 缺失/非法/未声明 {@code dsh.bundle}，错误码取自 T01 冻结集合
-     */
-    public PluginMetadata inspectPackageJson(byte[] raw) {
-        if (raw == null || raw.length == 0) {
-            throw new DomainBadRequestException(PACKAGE_JSON_MISSING);
-        }
-        JsonNode root;
-        try {
-            root = objectMapper.readTree(new String(raw, StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
-        }
-        if (root == null || !root.isObject()) {
-            throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
-        }
-        PluginMetadata metadata = metadataParser.parse(
-                objectMapper.convertValue(root, PACKAGE_JSON_TYPE));
-        String packageName = metadata.name();
-        if (packageName == null || !NPM_NAME.matcher(packageName).matches()) {
-            throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
-        }
-        String version = metadata.version();
-        if (version == null || !isExactSemver(version)) {
-            throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
-        }
-        if (!declaresBundle(root)) {
-            throw new DomainBadRequestException(BUNDLE_DECL_MISSING);
-        }
-        return metadata;
-    }
-
-    /** 精确 SemVer（不接受 range、dist-tag、`^1.2.3`、`latest`）。 */
-    public boolean isExactSemver(String version) {
-        return version != null && EXACT_SEMVER.matcher(version).matches();
-    }
 
     /** {@code engines.dsh} 只做形态检查：非空且不含范围连接符以外的东西时接受，非法则拒绝。 */
     public boolean validateEnginesDsh(String range) {
@@ -184,24 +123,6 @@ public class PluginPackageInspector {
             return null;
         }
         return raw.length() <= MAX_README_CHARS ? raw : raw.substring(0, MAX_README_CHARS);
-    }
-
-    private boolean declaresBundle(JsonNode root) {
-        JsonNode dsh = root.path("dsh");
-        if (!dsh.isObject()) {
-            return false;
-        }
-        JsonNode bundle = dsh.path("bundle");
-        if (bundle.isMissingNode() || bundle.isNull()) {
-            return false;
-        }
-        if (bundle.isTextual()) {
-            return !bundle.asText().isBlank();
-        }
-        if (bundle.isBoolean()) {
-            return bundle.asBoolean();
-        }
-        return bundle.isObject() || bundle.isArray();
     }
 
     private boolean isPng(byte[] bytes) {

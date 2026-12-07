@@ -1,76 +1,23 @@
 package com.scb.dshhub.domain.plugin.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
-import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
-import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /**
- * 包元数据与图标校验（design §4.1 / §4.2 图标校验表，PRD §11 验收 10）。
+ * 图标与 README 快照校验（design §4.2 图标校验表，PRD §11 验收 10）。
  *
  * <p>图标按<b>魔数</b>判类型，不按扩展名；SVG 另外禁止脚本、事件属性与外部引用。
+ * 清单（{@code package.json}）的解析与结构校验见
+ * {@code com.scb.dshhub.domain.plugin.metadata.PluginMetadataParserTest}。
  */
 class PluginPackageInspectorTest {
 
     private final PluginPackageInspector inspector = new PluginPackageInspector();
-
-    @Test
-    void validPackageJsonIsAccepted() {
-        PluginMetadata metadata = inspector.inspectPackageJson(json("""
-                {"name":"@team/bar","version":"1.2.3","dsh":{"bundle":"index.js","icon":"icon.png"},
-                 "engines":{"dsh":">=1.0.0"}}
-                """));
-
-        assertThat(metadata.name()).isEqualTo("@team/bar");
-        assertThat(metadata.version()).isEqualTo("1.2.3");
-        assertThat(metadata.enginesDsh()).isEqualTo(">=1.0.0");
-        assertThat(metadata.iconPath()).isEqualTo("icon.png");
-        assertThat(metadata.coordinate()).isEqualTo("@team/bar@1.2.3");
-    }
-
-    @Test
-    void missingPackageJsonIsRejectedWithFrozenErrorCode() {
-        assertThatThrownBy(() -> inspector.inspectPackageJson(new byte[0]))
-                .isInstanceOf(DomainBadRequestException.class)
-                .hasMessageContaining(PluginPackageInspector.PACKAGE_JSON_MISSING);
-        assertThat(PluginMarketContract.SYNCHRONOUS_ERROR_CODES)
-                .contains(PluginPackageInspector.PACKAGE_JSON_MISSING);
-    }
-
-    @Test
-    void malformedPackageJsonIsRejected() {
-        assertThatThrownBy(() -> inspector.inspectPackageJson(json("{\"name\":\"x\",")))
-                .isInstanceOf(DomainBadRequestException.class)
-                .hasMessageContaining(PluginPackageInspector.PACKAGE_JSON_INVALID);
-    }
-
-    @Test
-    void versionRangeInsteadOfExactSemverIsRejected() {
-        assertThatThrownBy(() -> inspector.inspectPackageJson(json("""
-                {"name":"bar","version":"^1.2.3","dsh":{"bundle":"index.js"}}
-                """)))
-                .isInstanceOf(DomainBadRequestException.class)
-                .hasMessageContaining(PluginPackageInspector.PACKAGE_JSON_INVALID);
-        assertThat(inspector.isExactSemver("1.2.3")).isTrue();
-        assertThat(inspector.isExactSemver("1.2.3-beta.1")).isTrue();
-        assertThat(inspector.isExactSemver("latest")).isFalse();
-        assertThat(inspector.isExactSemver("1.2")).isFalse();
-    }
-
-    @Test
-    void missingBundleDeclarationIsRejected() {
-        assertThatThrownBy(() -> inspector.inspectPackageJson(json("""
-                {"name":"bar","version":"1.0.0"}
-                """)))
-                .isInstanceOf(DomainBadRequestException.class)
-                .hasMessageContaining(PluginPackageInspector.BUNDLE_DECL_MISSING);
-    }
 
     @Test
     void pngIconIsDetectedByMagicNumber() {
@@ -143,10 +90,6 @@ class PluginPackageInspectorTest {
 
         assertThat(inspector.snapshotReadme(huge)).hasSize(PluginPackageInspector.MAX_README_CHARS);
         assertThat(inspector.snapshotReadme(" ")).isNull();
-    }
-
-    private byte[] json(String value) {
-        return value.getBytes(StandardCharsets.UTF_8);
     }
 
     private byte[] svg(String value) {

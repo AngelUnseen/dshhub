@@ -169,14 +169,18 @@ classDiagram
         +String lastError
     }
 
+    class PluginMetadataParser {
+        <<service>>
+        +parse(byte[] raw) PluginMetadata
+        +isExactSemver(String version) boolean
+    }
+
     class PluginPackageInspector {
         <<service>>
-        +inspectPackageJson(byte[] raw) PluginMetadata
-        +validateSemver(String version) boolean
         +validateEnginesDsh(String range) boolean
-        +extractIcon(PluginArchive archive) Optional~IconAsset~
-        +validateIcon(IconAsset icon) PluginIconValidation
-        +snapshotReadme(PluginArchive archive) String
+        +validateIcon(byte[] bytes) PluginIconValidation
+        +snapshotReadme(String raw) String
+        +allowedIconExtensions() Set~String~
     }
 
     class PluginIndexAssembler {
@@ -313,7 +317,7 @@ classDiagram
     PluginIndexState "1" --> "0..1" PluginIndexPublisherPort : pointer
     PluginIndexAssembler ..> Plugin : reads
     PluginIndexAssembler ..> PluginVersion : reads
-    PluginPackageInspector ..> PluginSubmit : validates
+    PluginMetadataParser ..> PluginSubmit : parses_and_validates
     PluginScanDecision ..> PluginScanReport : decides
     ReviewPluginDetailAppService ..> PluginSubmit : asserts_visibility
     ReviewPluginDetailAppService ..> PluginStagedFileIndexCache : caches_listing

@@ -5,9 +5,6 @@ import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 /**
  * 物化结果：暂存 tarball 的本地路径、对象键、sha512 与包元数据。
@@ -27,7 +24,7 @@ public record StagedPackage(Long versionId,
                             String sha512,
                             String enginesDsh,
                             String readmeSnapshot,
-                            Map<String, Object> metadataSnapshot,
+                            String parsedMetadataJson,
                             byte[] iconBytes,
                             String iconExtension,
                             String iconContentType,
@@ -37,10 +34,6 @@ public record StagedPackage(Long versionId,
                             Instant gitResolvedAt) {
 
     public StagedPackage {
-        // 快照里允许出现 null 值（未填写的展示覆盖值就是 null），Map.copyOf 会直接拒绝，
-        // 因此用保序的不可变副本，同时保持写入侧的键序稳定。
-        metadataSnapshot = metadataSnapshot == null ? Map.of()
-                : Collections.unmodifiableMap(new LinkedHashMap<>(metadataSnapshot));
         boolean anyGit = gitUrl != null || gitCommit != null || gitBranch != null || gitResolvedAt != null;
         if (anyGit && (gitUrl == null || gitCommit == null || gitBranch == null || gitResolvedAt == null)) {
             throw new IllegalArgumentException("git fingerprint fields must be supplied together");
@@ -51,10 +44,10 @@ public record StagedPackage(Long versionId,
     public StagedPackage(Long versionId, String packageName, String version,
                          PluginSourceType sourceType, PluginSubmitSource submissionSource,
                          Path tarballPath, String stagedTarballKey, long sizeBytes, String sha512,
-                         String enginesDsh, String readmeSnapshot, Map<String, Object> metadataSnapshot,
+                         String enginesDsh, String readmeSnapshot, String parsedMetadataJson,
                          byte[] iconBytes, String iconExtension, String iconContentType) {
         this(versionId, packageName, version, sourceType, submissionSource, tarballPath,
-                stagedTarballKey, sizeBytes, sha512, enginesDsh, readmeSnapshot, metadataSnapshot,
+                stagedTarballKey, sizeBytes, sha512, enginesDsh, readmeSnapshot, parsedMetadataJson,
                 iconBytes, iconExtension, iconContentType, null, null, null, null);
     }
 

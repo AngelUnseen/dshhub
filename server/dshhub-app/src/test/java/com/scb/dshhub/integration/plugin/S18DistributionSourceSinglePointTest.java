@@ -106,7 +106,7 @@ class S18DistributionSourceSinglePointTest {
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class),
-                new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions),
+                new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()),
                 org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceMemberService;
@@ -71,7 +72,7 @@ class PluginNpmAcceptedArtifactTest {
         when(versions.findById(8L)).thenAnswer(call -> Optional.ofNullable(acceptedVersion.get()));
         return new PluginSubmitService(plugins, versions, namespaces,
                 mock(NamespaceMemberService.class),
-                registry, new SafeZipExtractor(), new NpmTarballNormalizer(), new PluginPackageInspector(),
+                registry, new SafeZipExtractor(), new NpmTarballNormalizer(), new PluginMetadataParser(),
                 storage, mock(AuditLogService.class), mock(RequestIdAccessor.class),
                 new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
                         512L * 1024L, 10, 8L * 1024L * 1024L),

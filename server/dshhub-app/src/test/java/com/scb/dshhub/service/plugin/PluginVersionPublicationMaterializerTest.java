@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -32,7 +33,7 @@ class PluginVersionPublicationMaterializerTest {
 
     private PluginPackageMaterializer materializer() {
         return new PluginPackageMaterializer(storage, new TarGzPackageReader(),
-                new PluginPackageInspector(),
+                new PluginPackageInspector(), new PluginMetadataParser(),
                 new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
                         512L * 1024L, 10, 8L * 1024L * 1024L), workRoot);
     }

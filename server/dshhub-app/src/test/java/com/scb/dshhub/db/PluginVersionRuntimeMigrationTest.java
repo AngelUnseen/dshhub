@@ -70,6 +70,15 @@ class PluginVersionRuntimeMigrationTest {
                     SELECT column_default FROM information_schema.columns
                     WHERE table_name = 'plugin_version' AND column_name = 'status'
                     """, String.class)).contains("DRAFT");
+            // 元数据快照与 skill_version.parsed_metadata_json 同口径：可空、无默认值。
+            assertThat(jdbc.queryForObject("""
+                    SELECT is_nullable FROM information_schema.columns
+                    WHERE table_name = 'plugin_version' AND column_name = 'parsed_metadata_json'
+                    """, String.class)).isEqualTo("YES");
+            assertThat(jdbc.queryForObject("""
+                    SELECT column_default FROM information_schema.columns
+                    WHERE table_name = 'plugin_version' AND column_name = 'parsed_metadata_json'
+                    """, String.class)).isNull();
             assertThat(jdbc.queryForObject("""
                     SELECT pg_get_constraintdef(oid) FROM pg_constraint
                     WHERE conname = 'fk_plugin_scan_report_version'

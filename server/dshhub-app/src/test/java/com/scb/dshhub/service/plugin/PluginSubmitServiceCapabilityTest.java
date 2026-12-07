@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
@@ -260,7 +261,7 @@ class PluginSubmitServiceCapabilityTest {
                 mock(NpmRegistryPort.class),
                 new SafeZipExtractor(),
                 new NpmTarballNormalizer(),
-                new PluginPackageInspector(),
+                new PluginMetadataParser(),
                 mock(ObjectStorageService.class),
                 mock(AuditLogService.class),
                 mock(RequestIdAccessor.class),

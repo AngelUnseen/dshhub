@@ -4,6 +4,7 @@ import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
@@ -56,6 +57,11 @@ public class PluginMarketConfig {
     @Bean
     public PluginPackageInspector pluginPackageInspector() {
         return new PluginPackageInspector();
+    }
+
+    @Bean
+    public PluginMetadataParser pluginMetadataParser() {
+        return new PluginMetadataParser();
     }
 
     @Bean
@@ -294,13 +300,14 @@ public class PluginMarketConfig {
             ObjectStorageService objectStorage,
             TarGzPackageReader tarGzPackageReader,
             PluginPackageInspector pluginPackageInspector,
+            PluginMetadataParser pluginMetadataParser,
             ArchiveLimits pluginArchiveLimits,
             @Value("${dshhub.plugin.staging.work-root:}") String workRoot) {
         Path root = workRoot == null || workRoot.isBlank()
                 ? Path.of(System.getProperty("java.io.tmpdir"), "dshhub-plugin-staging")
                 : Path.of(workRoot);
         return new com.scb.dshhub.service.plugin.PluginPackageMaterializer(objectStorage,
-                tarGzPackageReader, pluginPackageInspector, pluginArchiveLimits, root);
+                tarGzPackageReader, pluginPackageInspector, pluginMetadataParser, pluginArchiveLimits, root);
     }
 
     /**
@@ -330,6 +337,7 @@ public class PluginMarketConfig {
             SafeZipExtractor safeZipExtractor,
             NpmTarballNormalizer npmTarballNormalizer,
             PluginPackageInspector pluginPackageInspector,
+            PluginMetadataParser pluginMetadataParser,
             ObjectStorageService objectStorage,
             com.scb.dshhub.domain.audit.AuditLogService auditLogService,
             com.scb.dshhub.observability.RequestIdAccessor requestIdAccessor,
@@ -339,12 +347,13 @@ public class PluginMarketConfig {
             com.scb.dshhub.domain.plugin.source.GitSourceResolver gitSourceResolver,
             java.time.Clock clock) {
         var gitPreflight = new com.scb.dshhub.service.plugin.PluginGitPreflight(
-                gitSourceResolver, pluginArchiveLimits, pluginPackageInspector);
+                gitSourceResolver, pluginArchiveLimits, pluginPackageInspector, pluginMetadataParser);
         var npmPreflight = new com.scb.dshhub.service.plugin.PluginNpmPreflight(
-                npmRegistryPort, new TarGzPackageReader(), pluginPackageInspector, pluginArchiveLimits);
+                npmRegistryPort, new TarGzPackageReader(), pluginPackageInspector, pluginMetadataParser,
+                pluginArchiveLimits);
         return new com.scb.dshhub.service.plugin.PluginSubmitService(plugins,
                 versions, namespaces, namespaceMembers, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
-                pluginPackageInspector, objectStorage, auditLogService, requestIdAccessor,
+                pluginMetadataParser, objectStorage, auditLogService, requestIdAccessor,
                 pluginArchiveLimits, pluginSubmitCapabilityConfig, gitSourceConfig,
                 gitPreflight, npmPreflight, clock);
     }

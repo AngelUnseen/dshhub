@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.doThrow;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceMemberService;
@@ -78,7 +79,7 @@ class PluginGitAcceptanceCoordinatesTest {
                 GitSourceConfig.PREFIX + "url-templates", "git.corp=ssh://git@git.corp:2222/{path}"));
         return new PluginSubmitService(plugins, versions, namespaces,
                 mock(NamespaceMemberService.class), mock(NpmRegistryPort.class),
-                new SafeZipExtractor(), new NpmTarballNormalizer(), new PluginPackageInspector(),
+                new SafeZipExtractor(), new NpmTarballNormalizer(), new PluginMetadataParser(),
                 storage, audit, mock(RequestIdAccessor.class),
                 new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
                         512L * 1024L, 10, 8L * 1024L * 1024L),

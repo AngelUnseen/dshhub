@@ -9,6 +9,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
@@ -35,7 +36,7 @@ class PluginNpmPreflightTest {
 
     private PluginNpmPreflight preflight() {
         return new PluginNpmPreflight(registry, new TarGzPackageReader(),
-                new PluginPackageInspector(), new ArchiveLimits(2000, 50L * 1024L * 1024L,
+                new PluginPackageInspector(), new PluginMetadataParser(), new ArchiveLimits(2000, 50L * 1024L * 1024L,
                 8L * 1024L * 1024L, 512L * 1024L, 10, 8L * 1024L * 1024L));
     }
 
