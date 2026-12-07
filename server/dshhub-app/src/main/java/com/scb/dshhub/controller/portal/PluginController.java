@@ -85,8 +85,10 @@ public class PluginController extends BaseApiController {
         Map<Long, NamespaceRole> namespaceRoles = userNsRoles != null ? userNsRoles : Map.of();
         Set<String> platformRoles = principal == null || principal.platformRoles() == null
                 ? Set.of() : principal.platformRoles();
-        PluginQueryService.PluginDetailDTO detail = pluginQueryService.detail(
+
+        PluginQueryService.PluginDetailDTO detail = pluginQueryService.getPluginDetail(
                 namespace, slug, userId, namespaceRoles, platformRoles);
+
         PluginDetailResponse response = new PluginDetailResponse(
                 detail.id(),
                 detail.namespace(),

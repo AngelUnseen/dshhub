@@ -96,7 +96,7 @@ class PluginQueryServiceTest {
     void detailIsNotFoundWhenTheNamespaceIsMissing() {
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.detail("team-a", "hello", null, Map.of(), Set.of()))
+        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of()))
                 .isInstanceOf(DomainNotFoundException.class);
     }
 
@@ -108,7 +108,7 @@ class PluginQueryServiceTest {
         Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
 
-        assertThatThrownBy(() -> service.detail("team-a", "hello", null, Map.of(), Set.of()))
+        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of()))
                 .isInstanceOf(DomainNotFoundException.class);
     }
 
@@ -120,7 +120,7 @@ class PluginQueryServiceTest {
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
 
-        assertThatThrownBy(() -> service.detail("team-a", "hello", null, Map.of(), Set.of()))
+        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of()))
                 .isInstanceOf(DomainForbiddenException.class);
         verify(versions, never()).findByPluginId(any());
     }
@@ -133,7 +133,7 @@ class PluginQueryServiceTest {
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.NAMESPACE_ONLY);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
 
-        assertThatThrownBy(() -> service.detail("team-a", "hello", null, Map.of(), Set.of()))
+        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of()))
                 .isInstanceOf(DomainForbiddenException.class);
     }
 
@@ -142,7 +142,7 @@ class PluginQueryServiceTest {
     void detailCarriesVisibilityAndNamespacePublicityTogether() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        PluginDetailDTO response = service.detail("team-a", "hello", null, Map.of(), Set.of());
+        PluginDetailDTO response = service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
 
         assertThat(response.visibility()).isEqualTo("PUBLIC");
         assertThat(response.namespaceIsPublic()).isTrue();
@@ -156,7 +156,7 @@ class PluginQueryServiceTest {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
         when(ownerDisplayNames.resolveOne("author-1")).thenReturn("Alice");
 
-        PluginDetailDTO response = service.detail("team-a", "hello", null, Map.of(), Set.of());
+        PluginDetailDTO response = service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
 
         assertThat(response.ownerId()).isEqualTo("author-1");
         assertThat(response.ownerDisplayName()).isEqualTo("Alice");
@@ -167,7 +167,7 @@ class PluginQueryServiceTest {
     void installPromptUsesOneVersionVariableTwice() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        PluginDetailDTO response = service.detail("team-a", "hello", null, Map.of(), Set.of());
+        PluginDetailDTO response = service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
 
         String expectedUrl = BASE_URL + "/dsh/install/team-a/hello/1.1.0.md";
         assertThat(response.latestVersion()).isEqualTo("1.1.0");
@@ -336,7 +336,7 @@ class PluginQueryServiceTest {
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
         when(versions.findByPluginId(10L)).thenReturn(List.of(yankedVersion()));
 
-        assertThatThrownBy(() -> service.detail("team-a", "hello", null, Map.of(), Set.of()))
+        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of()))
                 .isInstanceOf(DomainNotFoundException.class);
     }
 
@@ -388,7 +388,7 @@ class PluginQueryServiceTest {
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Git(gitUrl, commit));
 
-        PluginDetailDTO detail = service.detail("team-a", "hello",
+        PluginDetailDTO detail = service.getPluginDetail("team-a", "hello",
                 "author-1", Map.of(), Set.of());
 
         assertThat(detail.gitUrl()).isEqualTo(gitUrl);
@@ -405,7 +405,7 @@ class PluginQueryServiceTest {
     void npmDetailDoesNotExposeGitFields() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        PluginDetailDTO detail = service.detail("team-a", "hello",
+        PluginDetailDTO detail = service.getPluginDetail("team-a", "hello",
                 null, Map.of(), Set.of());
 
         assertThat(detail.gitUrl()).isNull();
@@ -453,14 +453,14 @@ class PluginQueryServiceTest {
             var caller = callers.get(i);
             if (canView.get(i)) {
                 PluginDetailDTO detail =
-                        service.detail("team-a", "hello", caller.userId(), caller.roles(), caller.platformRoles());
+                        service.getPluginDetail("team-a", "hello", caller.userId(), caller.roles(), caller.platformRoles());
                 assertThat(detail.statusKey()).isEqualTo("plugin.visibility.status." + status);
                 assertThat(detail.manualInstallCommand() == null).isEqualTo(inPublicIndex);
                 assertThat(detail.installPrompt() != null).isEqualTo(inPublicIndex);
                 assertThat(detail.npmRegistry()).isEqualTo(inPublicIndex ? null : "https://registry.npmjs.org");
             } else {
                 // 看不到就是 403 异常：不再由调用方读 denial 再翻译成状态码。
-                assertThatThrownBy(() -> service.detail("team-a", "hello",
+                assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello",
                         caller.userId(), caller.roles(), caller.platformRoles()))
                         .isInstanceOf(DomainForbiddenException.class);
             }
@@ -485,7 +485,7 @@ class PluginQueryServiceTest {
         when(versions.findById(30L)).thenReturn(Optional.of(pending));
 
         PluginDetailDTO detail =
-                service.detail("team-a", "hello", "author-1", Map.of(), Set.of());
+                service.getPluginDetail("team-a", "hello", "author-1", Map.of(), Set.of());
 
         assertThat(detail.resolutionMode()).isEqualTo("OWNER_PREVIEW");
         assertThat(detail.ownerPreviewVersion().version()).isEqualTo("0.1.0");
@@ -517,13 +517,13 @@ class PluginQueryServiceTest {
         Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
 
-        assertThatThrownBy(() -> service.detail("team-a", "hello",
+        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello",
                 "stranger", Map.of(), Set.of()))
                 .isInstanceOf(DomainNotFoundException.class);
-        assertThatThrownBy(() -> service.detail("team-a", "hello",
+        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello",
                 "admin-1", Map.of(1L, NamespaceRole.ADMIN), Set.of()))
                 .isInstanceOf(DomainNotFoundException.class);
-        assertThatThrownBy(() -> service.detail("team-a", "hello", null, Map.of(), Set.of()))
+        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of()))
                 .isInstanceOf(DomainNotFoundException.class);
         // 非作者连版本表都不该查：一次查询都没有，才谈得上"不泄漏"。
         verify(versions, never()).findByPluginId(10L);
@@ -534,7 +534,7 @@ class PluginQueryServiceTest {
     void publishedDetailStaysOnThePublishedResolution() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        PluginDetailDTO detail = service.detail("team-a", "hello",
+        PluginDetailDTO detail = service.getPluginDetail("team-a", "hello",
                 "author-1", Map.of(), Set.of());
 
         assertThat(detail.resolutionMode()).isEqualTo("PUBLISHED");
@@ -555,14 +555,14 @@ class PluginQueryServiceTest {
         when(versions.findByPluginId(10L)).thenReturn(rows);
         when(versions.findById(40L)).thenReturn(Optional.of(pending));
 
-        PluginDetailDTO author = service.detail("team-a", "hello", "author-1", Map.of(), Set.of());
-        PluginDetailDTO namespaceAdmin = service.detail("team-a", "hello",
+        PluginDetailDTO author = service.getPluginDetail("team-a", "hello", "author-1", Map.of(), Set.of());
+        PluginDetailDTO namespaceAdmin = service.getPluginDetail("team-a", "hello",
                 "ns-admin", Map.of(1L, NamespaceRole.ADMIN), Set.of());
-        PluginDetailDTO namespaceOwner = service.detail("team-a", "hello",
+        PluginDetailDTO namespaceOwner = service.getPluginDetail("team-a", "hello",
                 "ns-owner", Map.of(1L, NamespaceRole.OWNER), Set.of());
-        PluginDetailDTO member = service.detail("team-a", "hello",
+        PluginDetailDTO member = service.getPluginDetail("team-a", "hello",
                 "member", Map.of(1L, NamespaceRole.MEMBER), Set.of());
-        PluginDetailDTO stranger = service.detail("team-a", "hello", "stranger", Map.of(), Set.of());
+        PluginDetailDTO stranger = service.getPluginDetail("team-a", "hello", "stranger", Map.of(), Set.of());
 
         for (PluginDetailDTO manager : List.of(author, namespaceAdmin, namespaceOwner)) {
             // headline / 安装信息仍指向已上架版本，在途版本只作为附加上下文。
@@ -590,7 +590,7 @@ class PluginQueryServiceTest {
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
         when(versions.findByPluginId(10L)).thenReturn(List.of());
 
-        assertThatThrownBy(() -> service.detail("team-a", "hello",
+        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello",
                 "author-1", Map.of(), Set.of()))
                 .isInstanceOf(DomainNotFoundException.class);
     }

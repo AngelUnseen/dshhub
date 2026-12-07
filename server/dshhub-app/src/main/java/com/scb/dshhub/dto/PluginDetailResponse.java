@@ -22,7 +22,7 @@ import java.util.List;
  *
  * <p>不下发任何披露字段（裁决 / 能力 / 红线 / 证据 / 摘要 / 免责）：用户侧本期不展示披露。
  *
- * <p>本记录由控制器装配：{@code PluginQueryService#detail} 返回的是
+ * <p>本记录由控制器装配：{@code PluginQueryService#getPluginDetail} 返回的是
  * {@code PluginQueryService.PluginDetailDTO}（不含标签与 {@code webUrl}），控制器再按 {@code id}
  * 调 {@code PluginLabelAppService#listPluginLabelsByPluginId} 填入标签、按 namespace / slug 拼
  * {@code webUrl}——与技能侧 {@code SkillController#getSkillDetail} 同一分工，标签与

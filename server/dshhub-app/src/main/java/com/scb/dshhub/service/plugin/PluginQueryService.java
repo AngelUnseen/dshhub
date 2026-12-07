@@ -279,7 +279,7 @@ public class PluginQueryService {
      * @throws DomainNotFoundException 空间 / 插件不存在、未上架且调用方不是作者、或没有任何已上架版本
      */
     @Transactional(readOnly = true)
-    public PluginDetailDTO detail(String namespaceSlug, String pluginSlug,
+    public PluginDetailDTO getPluginDetail(String namespaceSlug, String pluginSlug,
                                   String userId,
                                   Map<Long, NamespaceRole> namespaceRoles,
                                   Set<String> platformRoles) {

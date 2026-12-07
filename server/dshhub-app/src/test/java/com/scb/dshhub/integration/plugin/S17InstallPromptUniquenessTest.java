@@ -154,7 +154,7 @@ class S17InstallPromptUniquenessTest {
     // ---------------------------------------------------------------- fixtures
 
     private PluginQueryService.PluginDetailDTO detail() {
-        return service.detail("team-a", "hello", null, Map.of(), Set.of());
+        return service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
     }
 
     private void givenHistory(PluginVersion... history) {
