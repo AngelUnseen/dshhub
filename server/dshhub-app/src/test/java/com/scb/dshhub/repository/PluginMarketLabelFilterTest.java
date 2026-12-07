@@ -39,6 +39,7 @@ import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -100,7 +101,7 @@ class PluginMarketLabelFilterTest {
             when(published.getPluginId()).thenReturn(matching.getId());
             when(published.getVersion()).thenReturn("1.2.3");
             when(published.getStatus()).thenReturn(PluginVersionStatus.PUBLISHED);
-            when(published.getPublishTimestamp()).thenReturn(1_800_000_000L);
+            when(published.getPublishedAt()).thenReturn(Instant.ofEpochSecond(1_800_000_000L));
             when(versions.findPublishedByPluginIdIn(anyList())).thenAnswer(invocation -> {
                 var pluginIds = (java.util.List<Long>) invocation.getArgument(0);
                 return pluginIds.contains(published.getPluginId()) ? List.of(published) : List.of();

@@ -537,7 +537,7 @@ paths:
         通过。对 subjectType=PLUGIN_VERSION：**按提交来源分两种走向**——
         ① 来源 `zip`/`folder`：版本 PENDING_REVIEW → APPROVED，review_task 结案，代发由 worker 在下一轮领走
         （不在此接口内调用私服）；② 来源 `npm`/`git`：版本 **PENDING_REVIEW → PUBLISHED 直接上架**（同一事务，`APPROVED` 不落库），
-        `publish_timestamp` 与 `markDirty` 一并写入——npm 的包本来就在源上、git 按仓库地址 + 提交号分发，**都不需要代发**
+        `published_at` 与 `markDirty` 一并写入——npm 的包本来就在源上、git 按仓库地址 + 提交号分发，**都不需要代发**
         （`PRD §6.2`/`§11` 第 17 项）。响应体**只有** `status`，**不得**再返回 `publishScheduled` 之类发布/代发状态字段
         （审核页不需要知道平台内部何时推送，§7.2 五条硬规则 1）。
         **审批权限**沿用通用 `ReviewPermissionChecker.canReview`，按命名空间类型、当前用户的角色及是否自审判定。
@@ -580,7 +580,7 @@ paths:
 
 关于审核通过/拒绝的六条硬规则（链路反转后两条不变，本次补四条：权限同源、允许自审并留痕、两轴正交、审核面口径只谈上架与否）：
 
-1. **通过 = 落库即生效；是否需要代发由来源决定**。`approve` 接口内不调用私服（`publish` 是外部网络调用，可能几十秒）。**zip/folder**：版本 `PENDING_REVIEW → APPROVED`、review_task 结案、写审计，代发交给 worker，作者侧显示"已通过审核，等待发布"；**npm/git**：版本 `PENDING_REVIEW → PUBLISHED` **直接上架**（同一事务写 `publish_timestamp` + `markDirty`），作者侧看到的就是「已上架」，**没有"等待发布"这一态**。响应体**只有** `status`。
+1. **通过 = 落库即生效；是否需要代发由来源决定**。`approve` 接口内不调用私服（`publish` 是外部网络调用，可能几十秒）。**zip/folder**：版本 `PENDING_REVIEW → APPROVED`、review_task 结案、写审计，代发交给 worker，作者侧显示"已通过审核，等待发布"；**npm/git**：版本 `PENDING_REVIEW → PUBLISHED` **直接上架**（同一事务写 `published_at` + `markDirty`），作者侧看到的就是「已上架」，**没有"等待发布"这一态**。响应体**只有** `status`。
 2. **拒绝 = 终态，无任何撤销动作**。制品从未推送，`REJECTED` 就是结束；审核人不需要为"撤销已发布"再等一个异步结果（v2.2 的 `revokeState` 字段与整条撤包链路已删除）。
 3. **暂存文件沿用审核详情的访问权限**。审批使用通用审核权限。
 4. **自审审计**。获准自审时，`PLUGIN_REVIEW_APPROVED` 与 `PLUGIN_VERSION_REJECTED` 记录 `selfReview: true`。其他审批记录 `false`。
@@ -614,7 +614,7 @@ paths:
 
 | 字段 | 规则 |
 |---|---|
-| `latestVersion` | 只读，当前最新 `PUBLISHED` 版本（按 `publish_timestamp` 取最大值）。页面上没有任何控件能改变它 |
+| `latestVersion` | 只读，当前最新 `PUBLISHED` 版本（按 `published_at` 取最大值）。页面上没有任何控件能改变它 |
 | `installPrompt` | 服务端渲染好的整句：`请按照 {publicBaseUrl}/dsh/install/{ns}/{slug}/{version}.md 安装 DSH 插件 {packageName}@{version}。` 两处 `{version}` **由同一个变量拼两次**；前端不得拼、不得替换、不得二次模板化 |
 | `versions[]` | **不内联在详情响应里**：版本历史由 `GET /plugins/{namespace}/{slug}/versions` 单独提供，与技能侧 `GET /skills/.../versions` 逐字段同形——`id` / `version` / `status` / `changelog` / `publishedAt` / `totalSize` / `enginesDsh` / `sourceType`（只写 `npm` / `git`，**不展示内部主机名、registry 域名、仓库主机地址**，PRD §5.1 v2.19 ⑧）。**不显示「该版本裁决徽标」**（PRD §5.1 v2.19 ③）。**不含**逐版本提示词、**不含**逐版本复制或安装入口、**不含**安装文档路径字段。多给一个可复制版本，就等于让用户能装到一个"当前详情页没在卖"的版本，`PRD §5.2` 的"永远指向确定版本"当场失效。可见范围按身份判定：作者 / 空间 `ADMIN`·`OWNER` / 平台超管看到全部状态（按 `lifecycleListPriority` 排序），其他人只见 `PUBLISHED`；「当前版本」由详情下发的 `publishedVersion`（或草稿口径的 `ownerPreviewVersion`）比对得出，接口不再下发 `latest` 标志 |
 | 不做 | 不做 `VersionSelect`（下拉 / 单选 / 输入框都不做）、不接受 `?version=` 查询参数、不提供按版本的 `installPrompt`（§16 S19 有 DOM 断言 + 接口断言） |

@@ -197,7 +197,7 @@ class PluginVersionStateServiceTest {
                 new PluginScanDecision().judge(report));
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
-        assertThat(version.getPublishTimestamp()).isNotNull();
+        assertThat(version.getPublishedAt()).isNotNull();
         verify(publicationTasks, never()).save(any());
         verify(indexStates).save(any(PluginIndexState.class));
     }
@@ -389,7 +389,7 @@ class PluginVersionStateServiceTest {
         service.markQueuedVersionListed(VERSION_ID, staged(PluginSubmitSource.ZIP));
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
-        assertThat(version.getPublishTimestamp()).isNotNull();
+        assertThat(version.getPublishedAt()).isNotNull();
         verify(indexStates).save(any(PluginIndexState.class));
         // 容器状态恒为 ACTIVE；「已上架」由此刻写入的 latestVersionId 派生。
         assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);

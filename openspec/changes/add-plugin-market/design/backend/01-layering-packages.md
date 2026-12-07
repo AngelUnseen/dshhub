@@ -90,7 +90,7 @@ classDiagram
         +String sha512
         +String readmeSnapshot
         +Map metadataSnapshot
-        +long publishTimestamp
+        +Instant publishedAt
         +PluginVersionStatus status
         +PluginSubmitSource submissionSource
         +PluginScanVerdict scanVerdict
@@ -101,7 +101,7 @@ classDiagram
         +markAwaitingReview()
         +markApproved(reviewer)
         +markPublishing()
-        +markPublished(publishTimestamp)
+        +markPublished(publishedAt)
         +markPublishFailed(error, retryable)
         +retryPublish(actor)
         +reject(reasonCode)

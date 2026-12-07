@@ -125,7 +125,7 @@ CREATE TABLE plugin_version (
     sha512              VARCHAR(128),
     readme_snapshot     TEXT,
     parsed_metadata_json JSONB,
-    publish_timestamp   BIGINT,
+    published_at        TIMESTAMPTZ,
     status              VARCHAR(16)    NOT NULL DEFAULT 'SCAN_PASSED',
     submission_source   VARCHAR(8)     NOT NULL,
     scan_verdict        VARCHAR(16),
@@ -169,8 +169,9 @@ COMMENT ON COLUMN plugin_version.publish_attempt IS '代发尝试次数；PUBLIS
 COMMENT ON COLUMN plugin_version.publish_error IS '最后一次代发失败的脱敏原因（稳定错误码，不含 URL userinfo / token）；代发成功或重试成功后清空';
 COMMENT ON COLUMN plugin_version.next_attempt_at IS '下一次代发尝试时间；退避重试与手动重试共用，NULL 表示不在队列中';
 COMMENT ON COLUMN plugin_version.submission_source IS '内部记录提交来源（zip/folder 会代发为 npm），不写进索引';
+COMMENT ON COLUMN plugin_version.published_at IS '上架时间（绝对时刻 TIMESTAMPTZ，与 skill_version.published_at 同型）；索引输出时折算为 Unix 秒';
 
-CREATE INDEX idx_plugin_version_listed ON plugin_version (plugin_id, publish_timestamp DESC)
+CREATE INDEX idx_plugin_version_listed ON plugin_version (plugin_id, published_at DESC)
     WHERE status = 'PUBLISHED';
 CREATE INDEX idx_plugin_version_status ON plugin_version (status, updated_at DESC);
 CREATE INDEX idx_plugin_version_report ON plugin_version (scan_report_id);

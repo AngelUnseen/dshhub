@@ -403,7 +403,7 @@ class PluginRereleaseAppServiceTest {
         if (source.requiresPublication()) {
             row.queueInternalPublication();
         }
-        row.markPublished(1_700_000_000L);
+        row.markPublished(Instant.ofEpochSecond(1_700_000_000L));
         return row;
     }
 

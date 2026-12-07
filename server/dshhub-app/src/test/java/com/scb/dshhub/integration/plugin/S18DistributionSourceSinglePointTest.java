@@ -208,7 +208,7 @@ class S18DistributionSourceSinglePointTest {
         int attempt = version.beginScan();
         version.attachScanReport(reportId + 100_000L, PluginScanVerdict.CLEAR);
         version.finishScan(attempt, false);
-        version.markPublished(publishTimestamp);
+        version.markPublished(Instant.ofEpochSecond(publishTimestamp));
     }
 
     /** 扫描主代码：谁在调 {@code resolver.resolve(...)}。 */

@@ -20,6 +20,7 @@ import com.scb.dshhub.dto.SitePresentationSection;
 import com.scb.dshhub.dto.SitePresentationSettings;
 import com.scb.dshhub.repository.PluginIndexQueryRepository;
 import com.scb.dshhub.service.SitePresentationService;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -220,7 +221,7 @@ class PluginInstallDocServiceTest {
         ReflectionTestUtils.setField(version, "id", 21L);
         version.setEnginesDsh(enginesDsh);
         completeScan(version);
-        version.markPublished(1_700_000_200L);
+        version.markPublished(Instant.ofEpochSecond(1_700_000_200L));
         when(queryService.findInstallTarget("team-a", "hello", "1.1.0")).thenReturn(
                 PluginQueryService.Lookup.found(
                         new PluginQueryService.InstallTarget(plugin, version, source, "team-a")));
@@ -231,7 +232,7 @@ class PluginInstallDocServiceTest {
         PluginVersion row = new PluginVersion(10L, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         completeScan(row);
-        row.markPublished(1_700_000_000L);
+        row.markPublished(Instant.ofEpochSecond(1_700_000_000L));
         return new PluginIndexEntry(plugin, "team-a", "Team A", "Alice", null, null,
                 List.of(PluginIndexVersionRow.of(row)));
     }

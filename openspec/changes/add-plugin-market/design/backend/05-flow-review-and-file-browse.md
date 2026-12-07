@@ -62,7 +62,7 @@ sequenceDiagram
         WK->>V: 取 status='APPROVED' 且 next_attempt_at <= now 且 submission_source ∈ {zip,folder} 的版本
         WK->>N: publish(tarball, name, version)
         alt 2xx
-            WK->>V: PUBLISHED + publish_timestamp
+            WK->>V: PUBLISHED + published_at
             WK->>I: markDirty()
             WK->>A: record(PLUGIN_VERSION_LISTED)
         else 4xx（不可重试：409 版本冲突 / 401 凭据 / 422 包不合法）

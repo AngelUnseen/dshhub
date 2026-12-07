@@ -112,7 +112,7 @@ public final class PluginIndexAssembler {
 
         for (PluginIndexVersionRow row : entry.versions()) {
             PluginVersion version = row.version();
-            if (version.getPublishTimestamp() == null) {
+            if (version.getPublishedAt() == null) {
                 // 上架时间为 NULL 的 PUBLISHED 版本是缺陷，不是可跳过的条目（§8.1 versions[].publishTimestamp）。
                 errors.add(IndexValidationError.of(IndexValidationError.RULE_PUBLISH_TIMESTAMP,
                         "MISSING_PUBLISH_TIMESTAMP", packageName + "@" + version.getVersion()));
@@ -128,7 +128,8 @@ public final class PluginIndexAssembler {
                         "SHA512_MISMATCH", packageName + "@" + version.getVersion()));
                 continue;
             }
-            versions.add(new DshIndexVersion(version.getVersion(), version.getPublishTimestamp(),
+            // 领域层是 Instant，索引契约（versions[].publishTimestamp）仍是 Unix 秒：只在这一层折算。
+            versions.add(new DshIndexVersion(version.getVersion(), version.getPublishedAt().getEpochSecond(),
                     blankToNull(version.getEnginesDsh()), source));
         }
         versions.sort(Comparator

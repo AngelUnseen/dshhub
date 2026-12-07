@@ -302,7 +302,7 @@ class JpaMyPluginQueryRepositoryTest {
         when(listed.getId()).thenReturn(500L + pluginId);
         when(listed.getPluginId()).thenReturn(pluginId);
         when(listed.getVersion()).thenReturn(version);
-        when(listed.getPublishTimestamp()).thenReturn(publishTimestamp);
+        when(listed.getPublishedAt()).thenReturn(Instant.ofEpochSecond(publishTimestamp));
         when(listed.getStatus()).thenReturn(PluginVersionStatus.PUBLISHED);
         when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of(listed));
     }

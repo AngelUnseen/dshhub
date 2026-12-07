@@ -15,6 +15,7 @@ import com.scb.dshhub.search.SearchQueryService;
 import com.scb.dshhub.search.SearchResult;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -146,20 +147,20 @@ public class PostgresPluginFullTextQueryService implements SearchQueryService {
                     .comparing(PostgresPluginFullTextQueryService::sortName, String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(byId);
             default -> Comparator
-                    .comparing((Plugin plugin) -> latestPublishTimestamp(versionsByPlugin.get(plugin.getId())),
+                    .comparing((Plugin plugin) -> latestPublishedAt(versionsByPlugin.get(plugin.getId())),
                             Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(Plugin::getUpdatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                     .thenComparing(byId.reversed());
         };
     }
 
-    /** 最新一次上架时间（Unix 秒，与 {@code PluginVersion#getPublishTimestamp} 同单位）。 */
-    private Long latestPublishTimestamp(List<PluginVersion> listedVersions) {
+    /** 最新一次上架时间（绝对时刻，与 {@code PluginVersion#getPublishedAt} 同源）。 */
+    private Instant latestPublishedAt(List<PluginVersion> listedVersions) {
         if (listedVersions == null || listedVersions.isEmpty()) {
             return null;
         }
         return listedVersions.stream()
-                .map(PluginVersion::getPublishTimestamp)
+                .map(PluginVersion::getPublishedAt)
                 .filter(Objects::nonNull)
                 .max(Comparator.naturalOrder())
                 .orElse(null);

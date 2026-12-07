@@ -87,7 +87,7 @@ stateDiagram-v2
 > - **`submission_source ∈ {zip, folder}`**：这两种上传内容原本不在任何可分发的源上，平台必须先把它规范化成 npm 包、推送到内部源，才能进索引被 `dsh plugin add` 装到。所以它们走 `SCAN_PASSED`/`APPROVED` → `PUBLISHING` → `PUBLISHED`，失败落 `PUBLISH_FAILED`。
 > - **`submission_source ∈ {npm, git}`**：npm 的包本来就在源上（提交时冻结的 `name@version` 可直接按 registry 地址分发），Git 按仓库地址 + 提交号分发。**两者都不需要代发**，所以 `SCAN_PASSED`/`APPROVED` → **直接 `PUBLISHED`**，**永不出现 `PUBLISHING`，也永不落 `PUBLISH_FAILED`**。
 > - **状态枚举不增不减，只收窄可达性**：`PUBLISHING` / `PUBLISH_FAILED` 仍保留在枚举与 CHECK 约束里（DB 里有历史含义、运维查"为什么没上架"时要能区分"从没排过队"与"排过队但失败"），但生成路径只有上传型来源。**不要再为 npm/git 造「直上」专用的新状态值**——那会让"发布"这一件事有两个状态名，索引与审计要写两套判断。
-> - **`APPROVED` 对 npm/git 是过路态、不落库**：审核通过时在同一事务内继续置 `PUBLISHED`（写 `publish_timestamp` + `markDirty` + `PLUGIN_VERSION_LISTED` 审计）。刻意不持久化 `APPROVED`，是为了不触发约束 `ck_plugin_version_publish_retry_coherence`（它要求 `status='APPROVED'` 时 `next_attempt_at IS NOT NULL`）——一个"待代发但永远不会被 worker 领走"的行会让队列谓词与告警长期误报。
+> - **`APPROVED` 对 npm/git 是过路态、不落库**：审核通过时在同一事务内继续置 `PUBLISHED`（写 `published_at` + `markDirty` + `PLUGIN_VERSION_LISTED` 审计）。刻意不持久化 `APPROVED`，是为了不触发约束 `ck_plugin_version_publish_retry_coherence`（它要求 `status='APPROVED'` 时 `next_attempt_at IS NOT NULL`）——一个"待代发但永远不会被 worker 领走"的行会让队列谓词与告警长期误报。
 >
 > **无孤儿态自检**（每个态都有入边、每个终态可达）：`SCAN_PASSED` ← 起点 + `PUBLISHING` 免审失败回退；`PENDING_REVIEW` ← `SCAN_PASSED`；`APPROVED` ← `PENDING_REVIEW` 通过 + `PUBLISHING` 需审空间失败回退；`PUBLISHING` ← `SCAN_PASSED`（免审 zip/folder）/ `APPROVED`（zip/folder）/ 自身重试自环 / 手动重试；`PUBLISHED` ← `PUBLISHING` 成功（zip/folder）+ **`SCAN_PASSED` 免审直上（npm/git）+ `APPROVED` 审核通过直上（npm/git）**；`REJECTED` ← `PENDING_REVIEW` 拒绝（终态）；`YANKED` ← `PUBLISHED` 撤版。
 >
@@ -106,12 +106,12 @@ stateDiagram-v2
 | 落库为 SCAN_PASSED | 扫描 `review`/`clear`（**两个空间都一样**） | 版本行；**制品留在暂存区**；不进索引 | `PLUGIN_VERSION_CREATED` |
 | 转 PENDING_REVIEW | 空间**需审核** | 建 `review_task(PLUGIN_VERSION)`；通知审核人；**私服无该版本** | `PLUGIN_VERSION_AWAITING_REVIEW` |
 | 免审直接 PUBLISHING | 空间**免审** 且来源 `zip`/`folder` | 进代发队列 | `PLUGIN_VERSION_PUBLISH_SCHEDULED` |
-| 免审直接 PUBLISHED（npm/git） | 空间**免审** 且来源 `npm`/`git` | 同一事务内置 `PUBLISHED` + `publish_timestamp=now` + `markDirty`；**不写 `next_attempt_at`、不进代发队列、不出现 `PUBLISHING`** | `PLUGIN_VERSION_LISTED`（detailJson 带 `sourceType`，用于区分"代发成功"与"本就无需代发"两类上架） |
+| 免审直接 PUBLISHED（npm/git） | 空间**免审** 且来源 `npm`/`git` | 同一事务内置 `PUBLISHED` + `published_at=now` + `markDirty`；**不写 `next_attempt_at`、不进代发队列、不出现 `PUBLISHING`** | `PLUGIN_VERSION_LISTED`（detailJson 带 `sourceType`，用于区分"代发成功"与"本就无需代发"两类上架） |
 | 审核通过 → APPROVED | 版本 `PENDING_REVIEW`、任务 pending，来源 `zip`/`folder` | `APPROVED` 且 **`next_attempt_at = now`**（不设这一列会被队列谓词过滤掉）；review_task 结案；worker 下一轮领走代发；**审核结论不回滚** | `PLUGIN_REVIEW_APPROVED` |
-| 审核通过 → 直接 PUBLISHED（npm/git） | 版本 `PENDING_REVIEW`、任务 pending，来源 `npm`/`git` | review_task 结案；**同一事务内**置 `PUBLISHED` + `publish_timestamp=now` + `markDirty`；**`APPROVED` 不落库**、不排代发 | `PLUGIN_REVIEW_APPROVED` + `PLUGIN_VERSION_LISTED`（同一事务两条） |
+| 审核通过 → 直接 PUBLISHED（npm/git） | 版本 `PENDING_REVIEW`、任务 pending，来源 `npm`/`git` | review_task 结案；**同一事务内**置 `PUBLISHED` + `published_at=now` + `markDirty`；**`APPROVED` 不落库**、不排代发 | `PLUGIN_REVIEW_APPROVED` + `PLUGIN_VERSION_LISTED`（同一事务两条） |
 | 审核拒绝 → REJECTED | 版本 `PENDING_REVIEW`、任务 pending | `REJECTED`（终态）；review_task 结案；暂存包按保留策略清理；**无撤包动作** | `PLUGIN_VERSION_REJECTED`（含 reviewer / comment） |
 | 代发重试 | 私服 5xx / 连接失败 | `publish_attempt++`；`next_attempt_at=now+backoff`；自环等待 | `PLUGIN_PUBLISH_RETRY`（warning 级） |
-| 代发成功 → PUBLISHED | 私服返回 2xx | `publish_timestamp=now`；`PUBLISHED`；`markDirty` | `PLUGIN_VERSION_LISTED` |
+| 代发成功 → PUBLISHED | 私服返回 2xx | `published_at=now`；`PUBLISHED`；`markDirty` | `PLUGIN_VERSION_LISTED` |
 | 代发失败（需审核空间） | 4xx 不可重试，或 `publish_attempt >= maxAttempts` | 停在 `APPROVED`；`publish_error` 落脱敏原因；提交侧记 `PUBLISH_FAILED`；**审核结论保留** | `PLUGIN_PUBLISH_FAILED` |
 | 代发失败（免审空间） | 同上 | 退回 `SCAN_PASSED`；提交侧记 `PUBLISH_FAILED` | `PLUGIN_PUBLISH_FAILED` |
 | 手动重试发布 | 管理员（`SKILL_ADMIN`/`SUPER_ADMIN`）或作者，版本 ∈ {`APPROVED`, `SCAN_PASSED`} 且父插件未上架；幂等（重复调用不改首次审计） | `publish_attempt` 清零、`next_attempt_at=now`，回队列 | `PLUGIN_VERSION_PUBLISH_RETRIED` |
@@ -182,11 +182,11 @@ stateDiagram-v2
 | → `SCAN_RED` | 裁决 red | `redLines` 非空 | **写报告 `SUCCESS+RED`（`plugin_scan_report.plugin_submission_id`，`attempt_no`）**；不建版本、不写私服、不标脏索引 | `PLUGIN_SCAN_RED`（含 code 与 fingerprint） |
 | → `PENDING_REVIEW` | 裁决 review/clear**且空间需审核** | 建版本（`SCAN_PASSED`）→ 立即转 `PENDING_REVIEW` | 建 `review_task(PLUGIN_VERSION)`；通知审核人；**制品留在暂存区，私服无该版本** | `PLUGIN_SCAN_PASSED` |
 | → `PUBLISHING`（免审，zip/folder） | 裁决 review/clear**且空间免审** | 建版本（`SCAN_PASSED`）→ 立即代发 | 调 `NpmRegistryPort.publish` | `PLUGIN_SCAN_PASSED` |
-| → `PUBLISHED`（免审直上，npm/git） | 裁决 review/clear**且空间免审** | 建版本（`SCAN_PASSED`）→ 同一事务置 `PUBLISHED` | `publish_timestamp=now`；`markDirty`；**不调 `NpmRegistryPort.publish`**（npm 的制品本就在源上、git 按地址+提交号分发） | `PLUGIN_SCAN_PASSED` + `PLUGIN_VERSION_LISTED` |
+| → `PUBLISHED`（免审直上，npm/git） | 裁决 review/clear**且空间免审** | 建版本（`SCAN_PASSED`）→ 同一事务置 `PUBLISHED` | `published_at=now`；`markDirty`；**不调 `NpmRegistryPort.publish`**（npm 的制品本就在源上、git 按地址+提交号分发） | `PLUGIN_SCAN_PASSED` + `PLUGIN_VERSION_LISTED` |
 | → `PUBLISHING`（审核后，zip/folder） | 审核通过 | 版本 `PENDING_REVIEW`、任务 pending | 版本 → `APPROVED` → worker 领走；`review_task` 结案 | `PLUGIN_REVIEW_APPROVED` |
 | → `PUBLISHED`（审核后直上，npm/git） | 审核通过 | 版本 `PENDING_REVIEW`、任务 pending | 版本 → `PUBLISHED`（**`APPROVED` 不落库**）；`review_task` 结案；`markDirty` | `PLUGIN_REVIEW_APPROVED` + `PLUGIN_VERSION_LISTED` |
 | `PUBLISHING` 自环 | 私服 5xx / 连接失败 | `attempt_count < maxAttempts` | `attempt_count++`、`next_attempt_at = now + backoff(2^n, cap 5m)` | `PLUGIN_PUBLISH_RETRY`（warning 级） |
-| → `PUBLISHED` | 代发 + 落库成功 | 私服返回 2xx | 版本 `PUBLISHED`；回填 `plugin_scan_report.plugin_version_id`；`publish_timestamp=now`；`markDirty` | `PLUGIN_VERSION_LISTED` |
+| → `PUBLISHED` | 代发 + 落库成功 | 私服返回 2xx | 版本 `PUBLISHED`；回填 `plugin_scan_report.plugin_version_id`；`published_at=now`；`markDirty` | `PLUGIN_VERSION_LISTED` |
 | → `SCAN_FAILED` | 解析失败或重试耗尽 | `attempt_count >= maxAttempts` 或不可重试错误 | 写 `error_code` | `PLUGIN_SCAN_FAILED` |
 | → `REVIEW_REJECTED` | 审核拒绝 | 版本 `PENDING_REVIEW`、任务 pending | 版本 `REJECTED`（终态）；**无撤包动作**——制品从未推送 | `PLUGIN_VERSION_REJECTED` |
 | → `PUBLISH_FAILED` | 代发不可重试/耗尽 | 私服 4xx 或 `attempt_count >= maxAttempts` | 版本停在 `APPROVED`（需审核）/ `SCAN_PASSED`（免审）；`publish_error` 落脱敏原因；**审核结论不回滚** | `PLUGIN_PUBLISH_FAILED` |

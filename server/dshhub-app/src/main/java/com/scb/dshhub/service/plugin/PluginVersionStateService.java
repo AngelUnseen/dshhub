@@ -201,7 +201,7 @@ public class PluginVersionStateService {
                     Map.of("version", version.getVersion(), "reportId", reportId));
             return;
         }
-        version.markPublished(Instant.now(clock).toEpochMilli());
+        version.markPublished(Instant.now(clock));
         versions.save(version);
         plugin.pointToLatestVersion(versionId);
         if (staged.hasIcon() && plugin.getIconKey() == null) {
@@ -298,7 +298,7 @@ public class PluginVersionStateService {
     }
 
     /**
-     * 队列态代发成功（design §4.6 的 2xx 分支）：版本 {@code PUBLISHED} + {@code publish_timestamp}
+     * 队列态代发成功（design §4.6 的 2xx 分支）：版本 {@code PUBLISHED} + {@code published_at}
      * + 插件上架/指向最新版本 + 图标（若尚未入库）+ {@code markDirty}，全部在同一事务。
      */
     @Transactional
@@ -309,8 +309,7 @@ public class PluginVersionStateService {
         requireAvailablePackage(plugin, plugin.getNamespaceId());
         if (visibilityRequests != null && visibilityRequests.pending(plugin.getId()).isPresent())
             throw new com.scb.dshhub.domain.shared.exception.DomainConflictException("error.skill.visibility.pending");
-        long publishTimestamp = Instant.now(clock).toEpochMilli();
-        version.markPublished(publishTimestamp);
+        version.markPublished(Instant.now(clock));
         versions.save(version);
 
         plugin.pointToLatestVersion(version.getId());

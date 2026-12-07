@@ -229,7 +229,7 @@ public class PluginIndexQueryRepository {
             result.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
         }
         result.values().forEach(list -> list.sort(Comparator
-                .comparing(PluginVersion::getPublishTimestamp, Comparator.reverseOrder())
+                .comparing(PluginVersion::getPublishedAt, Comparator.reverseOrder())
                 .thenComparing(PluginVersion::getId, Comparator.reverseOrder())));
         return result;
     }

@@ -9,7 +9,7 @@ import java.util.Objects;
  * 会被 writer 写出，因此上传方式（{@code submission_source}）在结构上就进不了索引（§8.4 第 17 条）。
  *
  * @param version 精确 SemVer
- * @param publishTimestamp 上架时间（Unix 秒）
+ * @param publishTimestamp 上架时间（Unix 秒）；由 {@code plugin_version.published_at}（TIMESTAMPTZ）折算而来
  * @param enginesDsh 声明的 DSH 版本约束；{@code null} 时 {@code engines} 整键省略
  * @param source 分发来源判定结果
  */

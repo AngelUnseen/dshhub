@@ -568,7 +568,7 @@ public class PluginQueryService {
         assertPublishedAccessible(namespace, plugin, userId, userNsRoles);
 
         Comparator<PluginVersion> newestFirst = Comparator
-                .comparing(PluginVersion::getPublishTimestamp,
+                .comparing(PluginVersion::getPublishedAt,
                         Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(PluginVersion::getCreatedAt,
                         Comparator.nullsLast(Comparator.reverseOrder()))
@@ -774,7 +774,7 @@ public class PluginQueryService {
                 .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED
                         || version.getStatus() == PluginVersionStatus.YANKED)
                 .sorted(Comparator
-                        .comparing(PluginVersion::getPublishTimestamp,
+                        .comparing(PluginVersion::getPublishedAt,
                                 Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(PluginVersion::getId, Comparator.reverseOrder()))
                 .toList();
@@ -783,7 +783,7 @@ public class PluginQueryService {
     private Optional<PluginVersion> latestPublished(List<PluginVersion> history) {
         return history.stream()
                 .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED)
-                .max(Comparator.comparing(PluginVersion::getPublishTimestamp,
+                .max(Comparator.comparing(PluginVersion::getPublishedAt,
                         Comparator.nullsFirst(Comparator.naturalOrder())));
     }
 

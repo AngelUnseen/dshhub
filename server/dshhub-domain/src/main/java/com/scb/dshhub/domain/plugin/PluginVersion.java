@@ -97,8 +97,8 @@ public class PluginVersion {
     @Column(name = "scan_next_attempt_at")
     private Instant scanNextAttemptAt;
 
-    @Column(name = "publish_timestamp")
-    private Long publishTimestamp;
+    @Column(name = "published_at")
+    private Instant publishedAt;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
@@ -193,9 +193,9 @@ public class PluginVersion {
         return changelog;
     }
 
-    /** 上架时间（Unix 秒）；只有 {@code PUBLISHED} 版本才有值。索引生成要求它必须存在。 */
-    public Long getPublishTimestamp() {
-        return publishTimestamp;
+    /** 上架时间（绝对时刻）；只有 {@code PUBLISHED} 版本才有值。索引生成要求它必须存在。 */
+    public Instant getPublishedAt() {
+        return publishedAt;
     }
 
     public PluginSourceType getSourceType() {
@@ -483,12 +483,12 @@ public class PluginVersion {
         this.status = PluginVersionStatus.PENDING_REVIEW;
     }
 
-    public void markPublished(long publishTimestamp) {
+    public void markPublished(Instant publishedAt) {
         requireStatus(PluginVersionStatus.PUBLISHING, PluginVersionStatus.PENDING_REVIEW,
                 PluginVersionStatus.UPLOADED);
         requireReleaseAllowed();
         this.status = PluginVersionStatus.PUBLISHED;
-        this.publishTimestamp = publishTimestamp;
+        this.publishedAt = Objects.requireNonNull(publishedAt, "publishedAt must not be null");
         this.publishError = null;
         this.nextAttemptAt = null;
     }

@@ -117,7 +117,7 @@ public class PluginReviewDecisionService {
             version.reject("PLUGIN_REVIEW_REJECTED");
         } else if (version.getSubmissionSource() == PluginSubmitSource.NPM
                 || version.getSubmissionSource() == PluginSubmitSource.GIT) {
-            version.markPublished(now.toEpochMilli());
+            version.markPublished(now);
             plugin.pointToLatestVersion(version.getId());
             plugins.save(plugin);
             index.rebuild();

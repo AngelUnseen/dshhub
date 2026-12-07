@@ -51,7 +51,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             LEFT JOIN LATERAL (
                 SELECT published.id, published.created_at FROM plugin_version published
                 WHERE published.plugin_id = p.id AND published.status = 'PUBLISHED'
-                ORDER BY published.publish_timestamp DESC NULLS LAST,
+                ORDER BY published.published_at DESC NULLS LAST,
                          published.created_at DESC, published.id DESC
                 LIMIT 1
             ) published ON TRUE
@@ -226,7 +226,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             result.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
         }
         result.values().forEach(list -> list.sort(Comparator
-                .comparing(PluginVersion::getPublishTimestamp, Comparator.nullsLast(Comparator.reverseOrder()))
+                .comparing(PluginVersion::getPublishedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(PluginVersion::getId, Comparator.reverseOrder())));
         return result;
     }

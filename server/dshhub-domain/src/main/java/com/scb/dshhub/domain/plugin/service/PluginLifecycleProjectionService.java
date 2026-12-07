@@ -82,14 +82,14 @@ public class PluginLifecycleProjectionService {
             .thenComparing(PluginVersion::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
     /**
-     * 已上架版本的新近度：{@code publishTimestamp} 优先，{@code createdAt + id} 兜底。
+     * 已上架版本的新近度：{@code publishedAt} 优先，{@code createdAt + id} 兜底。
      *
      * <p><b>升序</b>定义（取最新用 {@code max}，按新到旧排用 {@code reversed()}）——与技能侧
      * {@code versionComparator()} 同一约定。此前这里写成反向比较器却仍用 {@code max}，
      * 实际取到的是最旧的一版。
      */
     private static final Comparator<PluginVersion> PUBLISHED_RECENCY = Comparator
-            .comparing(PluginVersion::getPublishTimestamp, Comparator.nullsLast(Comparator.naturalOrder()))
+            .comparing(PluginVersion::getPublishedAt, Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(PluginVersion::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(PluginVersion::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 

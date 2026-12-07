@@ -186,7 +186,7 @@ sequenceDiagram
                     WK->>Q: failTerminal(plugin.error.registryPublishFailed)
                     WK->>A: record(PLUGIN_PUBLISH_FAILED)
                 else 代发成功
-                    WK->>DB: 回填 report.plugin_version_id + publish_timestamp
+                    WK->>DB: 回填 report.plugin_version_id + published_at
                     WK->>DB: version PUBLISHED
                     WK->>Q: toListed(pluginId, versionId)
                     WK->>I: markDirty()

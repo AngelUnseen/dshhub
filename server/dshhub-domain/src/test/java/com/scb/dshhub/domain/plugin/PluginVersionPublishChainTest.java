@@ -41,10 +41,10 @@ class PluginVersionPublishChainTest {
     void npmAndGitApprovalListsDirectly() {
         PluginVersion version = reviewPending();
 
-        version.markPublished(NOW.toEpochMilli());
+        version.markPublished(NOW);
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
-        assertThat(version.getPublishTimestamp()).isEqualTo(NOW.toEpochMilli());
+        assertThat(version.getPublishedAt()).isEqualTo(NOW);
         assertThat(version.getPublishError()).isNull();
         assertThat(version.getNextAttemptAt()).isNull();
     }
@@ -154,7 +154,7 @@ class PluginVersionPublishChainTest {
     @DisplayName("不在队列态的行不能排队重试：PUBLISHED/PENDING_REVIEW 直接拒绝")
     void retryIsRejectedOutsideTheQueueStates() {
         PluginVersion listed = reviewPending();
-        listed.markPublished(NOW.toEpochMilli());
+        listed.markPublished(NOW);
         PluginVersion pending = reviewPending();
 
         assertThatThrownBy(() -> listed.queuePublishRetry("author"))

@@ -46,7 +46,7 @@ public interface JpaPluginVersionRepository
 
     @Override
     @Query("select v from PluginVersion v where v.pluginId = :pluginId and v.status = :status"
-            + " order by v.publishTimestamp desc, v.id desc")
+            + " order by v.publishedAt desc, v.id desc")
     List<PluginVersion> findByPluginIdAndStatus(@Param("pluginId") Long pluginId,
                                                 @Param("status") PluginVersionStatus status);
 
@@ -59,7 +59,7 @@ public interface JpaPluginVersionRepository
     @Override
     @Query("select v from PluginVersion v where v.pluginId in :pluginIds"
             + " and v.status = com.scb.dshhub.domain.plugin.PluginVersionStatus.PUBLISHED"
-            + " order by v.publishTimestamp desc, v.id desc")
+            + " order by v.publishedAt desc, v.id desc")
     List<PluginVersion> findPublishedByPluginIdIn(@Param("pluginIds") List<Long> pluginIds);
 
     /** 「我的插件」失败态投影：待上架的上传型来源版本（{@code npm/git} 审核通过即上架，不出现）。 */

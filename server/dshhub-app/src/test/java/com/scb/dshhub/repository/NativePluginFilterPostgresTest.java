@@ -14,7 +14,6 @@ import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.support.PostgresTestImage;
 import java.sql.Timestamp;
-import java.sql.Types;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +25,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -85,7 +83,7 @@ class NativePluginFilterPostgresTest {
 
         // published + 更新的 PENDING_REVIEW 工作版本 -> PENDING（preview 分支）
         long preview = plugin("preview", "owner", team.getId(), PluginStatus.ACTIVE, false, base);
-        version(preview, "1.0.0", PluginVersionStatus.PUBLISHED, PluginSubmitSource.NPM, base, 100L);
+        version(preview, "1.0.0", PluginVersionStatus.PUBLISHED, PluginSubmitSource.NPM, base, base);
         version(preview, "1.1.0", PluginVersionStatus.PENDING_REVIEW, PluginSubmitSource.ZIP, base.plusSeconds(10), null);
 
         // APPROVED + zip 来源的等待发布版本 -> PENDING（awaiting 分支，无 preview）
@@ -100,7 +98,7 @@ class NativePluginFilterPostgresTest {
 
         // 负样本：只有已上架版本、hidden=true、容器已归档、别的 owner
         long listed = plugin("listed", "owner", team.getId(), PluginStatus.ACTIVE, false, base.plusSeconds(40));
-        version(listed, "4.0.0", PluginVersionStatus.PUBLISHED, PluginSubmitSource.NPM, base.plusSeconds(40), 400L);
+        version(listed, "4.0.0", PluginVersionStatus.PUBLISHED, PluginSubmitSource.NPM, base.plusSeconds(40), base.plusSeconds(40));
         long flagged = plugin("flagged", "owner", team.getId(), PluginStatus.ACTIVE, true, base.plusSeconds(50));
         version(flagged, "5.0.0", PluginVersionStatus.PENDING_REVIEW, PluginSubmitSource.ZIP,
                 base.plusSeconds(50), null);
@@ -180,13 +178,13 @@ class NativePluginFilterPostgresTest {
     }
 
     private void version(long pluginId, String number, PluginVersionStatus status, PluginSubmitSource source,
-                         Instant createdAt, Long publishTimestamp) {
+                         Instant createdAt, Instant publishedAt) {
         PluginVersion version = new PluginVersion(pluginId, number, PluginSourceType.NPM, source, "owner");
         entityManager.persistAndFlush(version);
-        jdbc.update("update plugin_version set status = ?, created_at = ?, updated_at = ?, publish_timestamp = ? "
+        jdbc.update("update plugin_version set status = ?, created_at = ?, updated_at = ?, published_at = ? "
                         + "where id = ?",
                 status.name(), Timestamp.from(createdAt), Timestamp.from(createdAt),
-                new SqlParameterValue(Types.BIGINT, publishTimestamp), version.getId());
+                publishedAt == null ? null : Timestamp.from(publishedAt), version.getId());
         entityManager.clear();
     }
 }

@@ -16,7 +16,6 @@ import com.scb.dshhub.dto.PluginVersionResponse;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
-import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -150,13 +149,12 @@ public class PluginController extends BaseApiController {
 
     /** 版本行投影：领域对象 → API 契约只发生在控制器，与技能侧同一分工。 */
     private static PluginVersionResponse toVersionResponse(PluginVersion version, String sourceType) {
-        Long publishTimestamp = version.getPublishTimestamp();
         return new PluginVersionResponse(
                 version.getId(),
                 version.getVersion(),
                 version.getStatus().name(),
                 version.getChangelog(),
-                publishTimestamp == null ? null : Instant.ofEpochSecond(publishTimestamp),
+                version.getPublishedAt(),
                 version.getTarballSizeBytes(),
                 version.getEnginesDsh() == null || version.getEnginesDsh().isBlank()
                         ? null : version.getEnginesDsh(),

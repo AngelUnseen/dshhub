@@ -89,7 +89,7 @@
 **A. 索引生成失败（指针未切换）**
 
 1. 看 `plugin_index_state.last_error` 与日志 `plugin.index.build{result=failure}` 附近的 `validate` 失败项。
-2. 常见根因：某版本 `publish_timestamp` 为 NULL、`homepage` 因 `DSHHUB_PUBLIC_BASE_URL` 为空而无法生成、同一 `pluginKey` 冲突、`name` 重复（历史脏数据）。
+2. 常见根因：某版本 `published_at` 为 NULL、`homepage` 因 `DSHHUB_PUBLIC_BASE_URL` 为空而无法生成、同一 `pluginKey` 冲突、`name` 重复（历史脏数据）。
 3. 修复数据后 `UPDATE plugin_index_state SET dirty = TRUE, lease_until = NULL, last_error = NULL WHERE id = 1;` 触发重建。
 4. 期间 DSH 仍拿到上一版索引（可用），无需紧急操作。
 

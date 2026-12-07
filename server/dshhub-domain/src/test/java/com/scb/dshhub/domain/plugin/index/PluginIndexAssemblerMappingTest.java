@@ -64,7 +64,7 @@ class PluginIndexAssemblerMappingTest {
         int attempt = version.beginScan();
         version.attachScanReport(1L, PluginScanVerdict.CLEAR);
         version.finishScan(attempt, false);
-        version.markPublished(timestamp);
+        version.markPublished(Instant.ofEpochSecond(timestamp));
     }
 
     @Test

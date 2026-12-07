@@ -36,9 +36,9 @@
 | `plugins[].homepage` | 详情页绝对 URL：`{publicBaseUrl}{basePath}/plugins/{ns}/{slug}` | base url 未配置 → **构建失败**（不能产出相对 homepage） |
 | `plugins[].repository` | `plugin.repository_url` → `{url}`；一插件一仓库、包在根目录，**不输出 `directory` 字段** | 无仓库 → 省略 |
 | `plugins[].metadata.category` | 该插件的**主标签**：`plugin_label` join `label_definition`，取 `sort_order` 数值最小者的 slug | **无标签 → 整体省略 `category` 字段**（不写空串、不写占位；该字段不在 required 内） |
-| `plugins[].versions[]` | 该插件全部 `status='PUBLISHED'` 版本，按 `publish_timestamp` **倒序** | 0 个 → 整个插件不进索引（`versions` 不能为空） |
+| `plugins[].versions[]` | 该插件全部 `status='PUBLISHED'` 版本，按 `published_at` **倒序** | 0 个 → 整个插件不进索引（`versions` 不能为空） |
 | `versions[].version` | 精确 SemVer | 生成期校验，非法即构建失败 |
-| `versions[].publishTimestamp` | `plugin_version.publish_timestamp`（Unix 秒，上架时间；不是提交时间） | 为 NULL 的 PUBLISHED 版本视为缺陷 → 构建失败 |
+| `versions[].publishTimestamp` | `plugin_version.published_at`（TIMESTAMPTZ 绝对时刻，输出时折算为 Unix 秒；上架时间，不是提交时间） | 为 NULL 的 PUBLISHED 版本视为缺陷 → 构建失败 |
 | `versions[].source` | **只由 `resolveDistributionSource(version)` 的判定结果填充**（§8.1.1）：镜像里有该包该版本 → `{type:"npm", registry}`；明确 404 才 → `{type:"git", url, commit}`（包固定在仓库根目录，**无 `path`**）。**不按 `submission_source` 回填、不双写** | registry 为空 / commit 非 40 hex → 构建失败；探测超时或 5xx → **构建失败并保留上一版**（不降级）；两者都无 → 构建失败（§8.4 第 16 条） |
 | `versions[].engines.dsh` | `plugin_version.engines_dsh` | 为空 → `engines` 整体省略；**不得**填入"未声明"等文案 |
 

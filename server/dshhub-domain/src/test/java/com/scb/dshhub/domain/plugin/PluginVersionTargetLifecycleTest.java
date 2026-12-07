@@ -81,7 +81,7 @@ class PluginVersionTargetLifecycleTest {
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
         assertThat(version.getNextAttemptAt()).isNull();
         version.queueInternalPublication();
-        version.markPublished(123L);
+        version.markPublished(Instant.ofEpochMilli(123L));
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
         assertThat(version.getPublishError()).isNull();
     }
@@ -95,7 +95,7 @@ class PluginVersionTargetLifecycleTest {
         assertThat(version.isIndexable()).isFalse();
         version.markWaivedRed();
         version.queueInternalPublication();
-        version.markPublished(123L);
+        version.markPublished(Instant.ofEpochMilli(123L));
         assertThat(version.isIndexable()).isTrue();
     }
 

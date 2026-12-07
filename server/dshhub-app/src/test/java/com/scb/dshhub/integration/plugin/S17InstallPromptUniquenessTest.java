@@ -189,7 +189,7 @@ class S17InstallPromptUniquenessTest {
         int attempt = version.beginScan();
         version.attachScanReport(reportId + 100_000L, PluginScanVerdict.CLEAR);
         version.finishScan(attempt, false);
-        version.markPublished(publishTimestamp);
+        version.markPublished(Instant.ofEpochSecond(publishTimestamp));
     }
 
     private static String lastPathSegment(String url) {

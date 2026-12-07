@@ -140,7 +140,7 @@ class PluginPublishChainQaProbeTest {
         // 否则 ck_plugin_version_publish_retry_coherence 会拒绝这行。
         PluginVersion npmVersion = newVersion(PluginSubmitSource.NPM);
         npmVersion.markAwaitingReview();
-        npmVersion.markPublished(Instant.now().toEpochMilli());
+        npmVersion.markPublished(Instant.now());
         assertThat(npmVersion.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
         assertThat(npmVersion.getNextAttemptAt()).isNull();
         assertThat(npmVersion.getPublishError()).isNull();
@@ -159,7 +159,7 @@ class PluginPublishChainQaProbeTest {
                 .isInstanceOf(DomainConflictException.class);
         assertThatThrownBy(version::markAwaitingReview)
                 .isInstanceOf(DomainConflictException.class);
-        assertThatThrownBy(() -> version.markPublished(Instant.now().toEpochMilli()))
+        assertThatThrownBy(() -> version.markPublished(Instant.now()))
                 .isInstanceOf(DomainConflictException.class);
         assertThatThrownBy(() -> version.queuePublishRetry("author"))
                 .isInstanceOf(DomainConflictException.class);
@@ -204,7 +204,7 @@ class PluginPublishChainQaProbeTest {
         assertThat(version.getPublishError()).isNull();
         assertThat(version.getPublishAttempt()).isZero();
 
-        version.markPublished(Instant.now().toEpochMilli());
+        version.markPublished(Instant.now());
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
     }
 

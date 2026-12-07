@@ -132,7 +132,7 @@ public class PluginSearchAppService {
         Map<Long, List<PluginVersion>> versionsByPluginId = versionRepository.findPublishedByPluginIdIn(pluginIds).stream()
                 .collect(Collectors.groupingBy(PluginVersion::getPluginId));
         Comparator<PluginVersion> latestFirst = Comparator
-                .comparing(PluginVersion::getPublishTimestamp, Comparator.nullsLast(Comparator.reverseOrder()))
+                .comparing(PluginVersion::getPublishedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(PluginVersion::getId, Comparator.reverseOrder());
         versionsByPluginId.values().forEach(versions -> versions.sort(latestFirst));
 

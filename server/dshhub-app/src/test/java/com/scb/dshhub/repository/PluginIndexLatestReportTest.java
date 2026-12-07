@@ -9,6 +9,7 @@ import com.scb.dshhub.domain.plugin.*;
 import com.scb.dshhub.domain.plugin.scan.*;
 import com.scb.dshhub.service.plugin.*;
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.*;
 
@@ -34,9 +35,9 @@ class PluginIndexLatestReportTest {
         when(ns.getSlug()).thenReturn("team"); when(ns.getDisplayName()).thenReturn("Team");
         when(namespaces.findByIdIn(List.of(10L))).thenReturn(List.of(ns));
         when(current.getId()).thenReturn(2L); when(current.getPluginId()).thenReturn(1L);
-        when(current.getVersion()).thenReturn("2.0.0"); when(current.getPublishTimestamp()).thenReturn(2L);
+        when(current.getVersion()).thenReturn("2.0.0"); when(current.getPublishedAt()).thenReturn(Instant.ofEpochSecond(2L));
         when(old.getId()).thenReturn(3L); when(old.getPluginId()).thenReturn(1L);
-        when(old.getVersion()).thenReturn("1.0.0"); when(old.getPublishTimestamp()).thenReturn(1L);
+        when(old.getVersion()).thenReturn("1.0.0"); when(old.getPublishedAt()).thenReturn(Instant.ofEpochSecond(1L));
         when(versions.findPublishedByPluginIdIn(List.of(1L))).thenReturn(List.of(current, old));
         query = new PluginIndexQueryRepository(em, namespaces, versions, mock(PluginLabelRepository.class),
                 mock(LabelDefinitionRepository.class), mock(LabelTranslationRepository.class), reports,

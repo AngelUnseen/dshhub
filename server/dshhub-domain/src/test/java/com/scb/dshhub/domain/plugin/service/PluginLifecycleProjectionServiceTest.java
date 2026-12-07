@@ -189,7 +189,7 @@ class PluginLifecycleProjectionServiceTest {
         int attempt = row.beginScan();
         row.attachScanReport(id + 100, PluginScanVerdict.CLEAR);
         row.finishScan(attempt, false);
-        row.markPublished(publishTimestamp);
+        row.markPublished(Instant.ofEpochSecond(publishTimestamp));
         return row;
     }
 

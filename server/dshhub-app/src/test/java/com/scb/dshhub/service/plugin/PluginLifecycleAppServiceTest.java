@@ -34,6 +34,7 @@ import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -352,7 +353,7 @@ class PluginLifecycleAppServiceTest {
     private PluginVersion listed(String number, long id) {
         PluginVersion version = version(number, id);
         version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
-        version.markPublished(id);
+        version.markPublished(Instant.ofEpochMilli(id));
         when(versions.findByPluginIdAndVersion(2L, number)).thenReturn(Optional.of(version));
         return version;
     }

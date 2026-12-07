@@ -31,6 +31,7 @@ import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskStatus;
 import com.scb.dshhub.observability.RequestIdAccessor;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -157,7 +158,7 @@ class PluginReviewDecisionServiceTest {
         assertThat(result.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
         // APPROVED 不落库：版本只走 markPublished 这一条迁移，容器状态不再因审核通过而变。
         verify(version, never()).queueInternalPublication();
-        verify(version).markPublished(anyLong());
+        verify(version).markPublished(any(Instant.class));
         verify(index).rebuild();
         var actions = ArgumentCaptor.forClass(String.class);
         verify(audit, Mockito.times(2)).record(eq("admin"), actions.capture(),
@@ -223,7 +224,7 @@ class PluginReviewDecisionServiceTest {
 
         verify(version).reject("PLUGIN_REVIEW_REJECTED");
         verify(index, never()).rebuild();
-        verify(version, never()).markPublished(anyLong());
+        verify(version, never()).markPublished(any(Instant.class));
     }
 
     private static ReviewTask task() {

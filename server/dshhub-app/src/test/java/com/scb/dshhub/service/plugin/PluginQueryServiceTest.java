@@ -393,7 +393,7 @@ class PluginQueryServiceTest {
         gitVersion.setGitBranch("main");
         gitVersion.setGitResolvedAt(NOW);
         completeScan(gitVersion, 1L);
-        gitVersion.markPublished(1_700_000_200L);
+        gitVersion.markPublished(Instant.ofEpochSecond(1_700_000_200L));
 
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
@@ -687,7 +687,7 @@ class PluginQueryServiceTest {
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
         completeScan(row, id + 100);
-        row.markPublished(publishTimestamp);
+        row.markPublished(Instant.ofEpochSecond(publishTimestamp));
         return row;
     }
 
@@ -702,7 +702,7 @@ class PluginQueryServiceTest {
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", 19L);
         completeScan(row, 119L);
-        row.markPublished(1_700_000_000L);
+        row.markPublished(Instant.ofEpochSecond(1_700_000_000L));
         row.yank("author-1");
         return row;
     }

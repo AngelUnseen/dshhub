@@ -51,7 +51,7 @@ class PluginIndexValidatorTest {
         int attempt = version.beginScan();
         version.attachScanReport(1L, PluginScanVerdict.CLEAR);
         version.finishScan(attempt, false);
-        version.markPublished(PUBLISHED_AT);
+        version.markPublished(Instant.ofEpochSecond(PUBLISHED_AT));
     }
 
     private static DshIndexVersion version(String value, Long timestamp, DshIndexSource source) {

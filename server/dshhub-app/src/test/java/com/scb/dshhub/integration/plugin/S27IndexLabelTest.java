@@ -38,6 +38,7 @@ import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -137,7 +138,7 @@ class S27IndexLabelTest {
         int attempt = version.beginScan();
         version.attachScanReport(reportId + 100_000L, PluginScanVerdict.CLEAR);
         version.finishScan(attempt, false);
-        version.markPublished(publishTimestamp);
+        version.markPublished(Instant.ofEpochSecond(publishTimestamp));
     }
     private static PluginScanReportRepository successfulReports() {
         var reports = mock(PluginScanReportRepository.class);
