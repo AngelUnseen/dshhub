@@ -10,7 +10,10 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService.Projection;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService.ResolutionMode;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService.VersionProjection;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginRepository;
@@ -26,7 +29,6 @@ import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.PluginDetailResponse;
-import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import java.time.Clock;
@@ -168,10 +170,18 @@ public class PluginQueryService {
      * @param canManageLifecycle 调用方能否管理该插件
      * @param status 插件状态
      * @param hidden 是否被平台隐藏
+     * @param headlineVersion 页面应当展示的版本：已上架优先，无上架版本时是作者预览那份
      * @param publishedVersion 最新已上架版本快照
      * @param hasPendingWork 是否有待处理的版本工作
      * @param resolutionMode 本次响应的解析口径
-     * @param ownerPreviewVersion 未上架的最新版本
+     * @param ownerPreviewVersion 作者预览的版本快照
+     * @param ownerPreviewSourceType 作者预览版本的来源（{@code npm} / {@code git} / {@code zip} / {@code folder}）
+     * @param ownerPreviewPublishAttempt 作者预览版本已失败的发布次数
+     * @param ownerPreviewPublishError 作者预览版本最近一次发布的脱敏失败原因
+     *
+     * <p>版本三件套直接承载领域投影 {@link VersionProjection}，不在这里转成响应快照——
+     * DTO 只回答"该给谁看哪一版"，摊平成 API 契约是控制器的事（与技能侧 {@code SkillDetailDTO}
+     * 同一分工：领域投影出域，控制器做最后一步装配）。
      */
     public record PluginDetailDTO(Long id,
                                   String namespace,
@@ -197,10 +207,14 @@ public class PluginQueryService {
                                   boolean canManageLifecycle,
                                   String status,
                                   boolean hidden,
-                                  PluginLifecycleVersionResponse publishedVersion,
+                                  VersionProjection headlineVersion,
+                                  VersionProjection publishedVersion,
                                   boolean hasPendingWork,
                                   String resolutionMode,
-                                  PluginDetailResponse.OwnerPreviewVersion ownerPreviewVersion) {
+                                  VersionProjection ownerPreviewVersion,
+                                  String ownerPreviewSourceType,
+                                  Integer ownerPreviewPublishAttempt,
+                                  String ownerPreviewPublishError) {
     }
 
     private final PluginRepository pluginRepository;
@@ -212,6 +226,7 @@ public class PluginQueryService {
     private final PluginNamespaceContexts pluginNamespaceContexts;
     private final Clock clock;
     private final PluginOwnerDisplayNames pluginOwnerDisplayNames;
+    private final PluginLifecycleProjectionService pluginLifecycleProjectionService;
     private final com.scb.dshhub.repository.PluginVisibilityQueryRepository pluginVisibilityQueryRepository;
 
     /** 只读来源缓存：key = {@code name@version}，TTL 60s。 */
@@ -229,6 +244,7 @@ public class PluginQueryService {
                               PluginNamespaceContexts pluginNamespaceContexts,
                               Clock clock,
                               PluginOwnerDisplayNames pluginOwnerDisplayNames,
+                              PluginLifecycleProjectionService pluginLifecycleProjectionService,
                               com.scb.dshhub.repository.PluginVisibilityQueryRepository pluginVisibilityQueryRepository) {
         this.pluginRepository = Objects.requireNonNull(pluginRepository, "plugins must not be null");
         this.pluginVersionRepository = Objects.requireNonNull(pluginVersionRepository, "versions must not be null");
@@ -238,6 +254,8 @@ public class PluginQueryService {
         this.pluginIconStorePort = Objects.requireNonNull(pluginIconStorePort, "iconStore must not be null");
         this.pluginNamespaceContexts = Objects.requireNonNull(pluginNamespaceContexts, "namespaceContexts must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.pluginLifecycleProjectionService = Objects.requireNonNull(pluginLifecycleProjectionService,
+                "lifecycleProjections must not be null");
         this.pluginVisibilityQueryRepository = Objects.requireNonNull(pluginVisibilityQueryRepository, "visibilityQueries must not be null");
         this.pluginOwnerDisplayNames = Objects.requireNonNull(pluginOwnerDisplayNames, "ownerDisplayNames must not be null");
     }
@@ -269,27 +287,59 @@ public class PluginQueryService {
                                   Set<String> platformRoles) {
         Optional<ReadablePlugin> readable = readablePlugin(namespaceSlug, pluginSlug,
                 userId, namespaceRoles, platformRoles);
-        if (readable.isEmpty()) {
-            // 404 在这里有两义："根本没有"，与"作者自己的未上架插件"——后者按 OWNER_PREVIEW 返回。
-            return ownerPreview(namespaceSlug, pluginSlug, userId, namespaceRoles, platformRoles);
+        if (readable.isPresent()) {
+            return publishedDetail(readable.get(), userId, namespaceRoles, platformRoles);
         }
-        Namespace namespace = readable.get().namespace();
-        Plugin plugin = readable.get().plugin();
-        VisibilityDecision decision = readable.get().decision();
+        // 404 在这里有两义："根本没有"，与"作者自己的未上架插件"——后者按 OWNER_PREVIEW 返回。
+        return ownerPreviewDetail(namespaceSlug, pluginSlug, userId, namespaceRoles, platformRoles);
+    }
+
+    /**
+     * 已上架口径：版本三件套全部来自
+     * {@link PluginLifecycleProjectionService#projectForViewer}，与技能侧
+     * {@code SkillQueryService#getSkillDetail} 同一分工——投影回答"这份插件该给谁看哪一份版本"，
+     * 这里只按投影选中的版本装配安装信息。
+     *
+     * <p>已上架插件也可能带着一个<b>更新的在途版本</b>：投影按调用方身份决定要不要解析它
+     * （作者本人 + 空间 {@code ADMIN} / {@code OWNER}），解析出来就随详情一起下发为
+     * {@code ownerPreviewVersion}——与技能侧 {@code getSkillDetail} 完全同口径。
+     * 此时 {@code resolutionMode} 仍是 {@code PUBLISHED}、{@code headlineVersion} 仍是已上架版本，
+     * 页面读 {@code ownerPreviewVersion} 渲染"在途版本"提示，不会把草稿当成当前版本。
+     *
+     * <p>非管理者拿到的 {@code ownerPreviewVersion} 为 {@code null}，因此公开口径下
+     * <b>字节与非管理者一致</b>，不因为"你恰好是管理者"就多出一份版本。
+     *
+     * @param readable 已通过「已上架 + 可见性」判定的插件
+     * @param userId 调用方用户 id
+     * @param namespaceRoles 调用方的 {@code namespaceId → role} 表
+     * @param platformRoles 调用方的平台角色码
+     * @return 已上架口径的详情投影
+     * @throws DomainNotFoundException 没有任何 {@code PUBLISHED} 版本行（与"未上架"同义）
+     */
+    private PluginDetailDTO publishedDetail(ReadablePlugin readable, String userId,
+                                            Map<Long, NamespaceRole> namespaceRoles,
+                                            Set<String> platformRoles) {
+        Namespace namespace = readable.namespace();
+        Plugin plugin = readable.plugin();
+        VisibilityDecision decision = readable.decision();
+        String namespaceSlug = namespace.getSlug();
         // 再取一次空间投影：PluginNamespaceContexts.contextOf 是无 I/O 的纯投影（见其类注释）。
         PluginNamespaceContext context = pluginNamespaceContexts.contextOf(namespace);
-        List<PluginVersion> history = history(plugin.getId());
-        Optional<PluginVersion> latest = latestPublished(history);
-        if (latest.isEmpty()) {
+        Projection projection = pluginLifecycleProjectionService.projectForViewer(plugin, userId, namespaceRoles);
+        VersionProjection publishedVersion = projection.publishedVersion();
+        if (publishedVersion == null) {
             // 没有任何 PUBLISHED 版本 → 详情页 404（与"未上架"同义）。
-            throw notFound(pluginSlug);
+            throw notFound(plugin.getSlug());
         }
+        // 安装信息只认投影选出来的那一份版本行：不在这里按 publishTimestamp 再排一次序，
+        // 否则"页面显示 1.1.0、安装句写 1.0.0"这种漂移就有第二个入口。
+        PluginVersion latestVersion = pluginVersionRepository.findById(publishedVersion.id())
+                .orElseThrow(() -> notFound(plugin.getSlug()));
         // 同一个 version 变量拼两处：安装文档 URL 的 {version} 段 + name@{version}。
-        String version = latest.get().getVersion();
+        String version = latestVersion.getVersion();
         String installPrompt = decision.inIndex() ? installPrompt(namespaceSlug, plugin.getSlug(),
                 plugin.getPackageName(), version) : null;
         // Git 溯源只取最新 PUBLISHED 版本锁定的指纹，与预检 / 物化写入的是同一组值（PRD 验收 9）。
-        PluginVersion latestVersion = latest.get();
         boolean gitSource = latestVersion.getSourceType() == PluginSourceType.GIT;
         String packageName = plugin.getPackageName();
         Optional<DshIndexSource> manualSource = decision.inIndex()
@@ -301,6 +351,9 @@ public class PluginQueryService {
         String gitUrl = gitSource ? blankToNull(latestVersion.getGitUrl()) : null;
         String gitCommit = gitSource ? blankToNull(latestVersion.getGitCommit()) : null;
         String gitBranch = gitSource ? blankToNull(latestVersion.getGitBranch()) : null;
+        // 在途版本（只有管理者拿得到）：快照来自投影，三项明细来自它指向的版本行。
+        VersionProjection previewVersion = projection.ownerPreviewVersion();
+        PendingPreview preview = pendingPreview(previewVersion);
         return new PluginDetailDTO(
                 plugin.getId(),
                 namespaceSlug,
@@ -327,20 +380,56 @@ public class PluginQueryService {
                 PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles),
                 plugin.getStatus().name(),
                 plugin.isHidden(),
-                new PluginLifecycleVersionResponse(
-                        latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus().name()),
+                projection.headlineVersion(),
+                publishedVersion,
                 pluginVisibilityQueryRepository.hasPendingContent(plugin),
                 ResolutionMode.PUBLISHED.name(),
-                null);
+                // 在途版本按投影下发：管理者（作者 + 空间 ADMIN/OWNER）拿得到，其余为 null。
+                previewVersion,
+                preview.sourceType(),
+                preview.publishAttempt(),
+                preview.publishError());
+    }
+
+    /**
+     * 在途版本的草稿明细（来源 / 失败次数 / 脱敏失败码），与「我的插件」同一组字段。
+     *
+     * <p>已上架口径只有版本快照，明细要按快照里的 id 回查版本行；从未上架口径已经拿到了版本行，
+     * 直接用 {@link PendingPreview#of}——两条路径共用同一组装，字段不可能各写一套。
+     */
+    private PendingPreview pendingPreview(VersionProjection projection) {
+        if (projection == null) {
+            return PendingPreview.NONE;
+        }
+        return pluginVersionRepository.findById(projection.id())
+                .map(PendingPreview::of)
+                .orElse(PendingPreview.NONE);
+    }
+
+    /** 在途版本的三项草稿明细；{@link #NONE} 表示没有可展示的在途版本。 */
+    private record PendingPreview(String sourceType, Integer publishAttempt, String publishError) {
+        private static final PendingPreview NONE = new PendingPreview(null, null, null);
+
+        private static PendingPreview of(PluginVersion version) {
+            return new PendingPreview(version.getSourceType().dbValue(),
+                    version.getPublishAttempt(), blankToNull(version.getPublishError()));
+        }
     }
 
     /**
      * 未上架插件的作者预览（与技能侧 {@code ResolutionMode.OWNER_PREVIEW} 同口径）：
      * 「已上架 + 可见性」判定失败之后，才按作者身份取同一行插件，给出一份草稿详情。
      *
+     * <p>哪一份版本算"作者预览"由
+     * {@link PluginLifecycleProjectionService#projectForViewer} 决定（与「我的插件」筛选同一口径），
+     * 这里只按它给出的版本 id 取版本行装配草稿明细。
+     *
      * <p>三条硬边界：
      * <ol>
-     *   <li><b>只有作者本人</b>——空间管理员与非成员一律 404，不泄漏存在性（技能侧草稿同样只对作者开放）；</li>
+     *   <li><b>从未上架 → 只有作者本人</b>：这条边界在技能侧由 {@code SkillVisibilityChecker} 兜住
+     *       （{@code latestVersionId == null} 时只放行作者），插件侧的对等位置就是这里——
+     *       <b>不是</b>投影的 {@code canManage}。投影的草稿预览对空间管理员开放，服务的是
+     *       "已上架 + 更新的在途版本"那种情形（见 {@link #publishedDetail}）；</li>
      *   <li><b>不返回安装信息</b>：{@code latestVersion} / {@code installPrompt} / {@code manualInstallCommand}
      *       全为 {@code null}——未上架没有可安装制品，凑一个"假版本"就等于承诺了装不上的东西（设计 §5.2）；</li>
      *   <li><b>不带可见性状态文案</b>：{@code statusKey} / {@code noticeKey} 为 {@code null}，
@@ -356,29 +445,40 @@ public class PluginQueryService {
      * @return 作者预览详情投影
      * @throws DomainNotFoundException 空间 / 插件不存在、调用方不是作者，或还没有可预览的版本行
      */
-    private PluginDetailDTO ownerPreview(String namespaceSlug, String pluginSlug,
-                                         String userId,
-                                         Map<Long, NamespaceRole> namespaceRoles,
-                                         Set<String> platformRoles) {
+    private PluginDetailDTO ownerPreviewDetail(String namespaceSlug, String pluginSlug,
+                                               String userId,
+                                               Map<Long, NamespaceRole> namespaceRoles,
+                                               Set<String> platformRoles) {
         Optional<Namespace> namespace = namespaceRepository.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
             // 空间缺失与"插件缺失"分开报：与技能侧 error.namespace.slug.notFound 同形。
             throw new DomainNotFoundException("error.namespace.slug.notFound", namespaceSlug);
         }
         Optional<Plugin> candidate = pluginRepository.findByNamespaceIdAndSlug(namespace.get().getId(), pluginSlug);
-        if (candidate.isEmpty() || userId == null || !userId.equals(candidate.get().getOwnerId())) {
+        if (candidate.isEmpty()) {
             throw notFound(pluginSlug);
         }
         Plugin plugin = candidate.get();
-        Optional<PluginVersion> preview = previewVersion(plugin.getId());
-        if (preview.isEmpty()) {
-            // 扫描通过之前没有版本行；那种状态连插件草稿都还没落成，没有可预览的内容。
+        // 走到这里说明这行插件没有任何已上架版本（findPublishedPlugin 已过滤）。
+        // 「从未上架」只在作者本人面前存在：与技能侧 SkillVisibilityChecker 的
+        // latestVersionId == null 分支同义，空间管理员也不例外（不泄漏存在性）。
+        if (userId == null || !userId.equals(plugin.getOwnerId())) {
             throw notFound(pluginSlug);
         }
-        PluginVersion version = preview.get();
+        Projection projection = pluginLifecycleProjectionService.projectForViewer(plugin, userId, namespaceRoles);
+        VersionProjection ownerPreviewVersion = projection.ownerPreviewVersion();
+        if (ownerPreviewVersion == null) {
+            // 作者但还没有版本行：扫描通过之前连插件草稿都还没落成，没有可预览的内容。
+            throw notFound(pluginSlug);
+        }
+        PluginVersion version = pluginVersionRepository.findById(ownerPreviewVersion.id())
+                .orElseThrow(() -> notFound(pluginSlug));
         PluginNamespaceContext context = pluginNamespaceContexts.contextOf(namespace.get());
         boolean manage = PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles);
         boolean gitSource = version.getSourceType() == PluginSourceType.GIT;
+        PendingPreview preview = PendingPreview.of(version);
+        // 草稿口径下 headline 就是这份草稿：隐藏 / 归档的插件仍然留着 PUBLISHED 版本行，
+        // 用投影的 headlineVersion 会指向一份当前不该展示的已上架版本。
         return new PluginDetailDTO(
                 plugin.getId(),
                 namespaceSlug,
@@ -404,31 +504,14 @@ public class PluginQueryService {
                 manage,
                 plugin.getStatus().name(),
                 plugin.isHidden(),
+                ownerPreviewVersion,
                 null,
                 pluginVisibilityQueryRepository.hasPendingContent(plugin),
                 ResolutionMode.OWNER_PREVIEW.name(),
-                new PluginDetailResponse.OwnerPreviewVersion(
-                        version.getVersion(),
-                        version.getStatus().name(),
-                        version.getSourceType().dbValue(),
-                        version.getPublishAttempt(),
-                        blankToNull(version.getPublishError())));
-    }
-
-    /**
-     * 作者预览的版本：最新的未上架版本。
-     *
-     * <p>{@code REJECTED} 也算——被拒的那一份必须让作者看得见，否则他只知道"没上架"、不知道"被拒了什么"。
-     * {@code YANKED} 不算：那是曾经上架、后被撤下的版本，不属于"待上架"。
-     */
-    private Optional<PluginVersion> previewVersion(Long pluginId) {
-        return pluginVersionRepository.findByPluginId(pluginId).stream()
-                .filter(version -> version.getStatus() != PluginVersionStatus.PUBLISHED
-                        && version.getStatus() != PluginVersionStatus.YANKED)
-                .max(Comparator
-                        .comparing(PluginVersion::getCreatedAt,
-                                Comparator.nullsFirst(Comparator.naturalOrder()))
-                        .thenComparing(PluginVersion::getId, Comparator.nullsFirst(Comparator.naturalOrder())));
+                ownerPreviewVersion,
+                preview.sourceType(),
+                preview.publishAttempt(),
+                preview.publishError());
     }
 
     /**

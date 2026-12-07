@@ -69,9 +69,6 @@ public class SkillController extends BaseApiController {
 
     private final SkillWebUrls skillWebUrls;
 
-    /**
-     * 创建技能详情、版本、文件与下载控制器。
-     */
     public SkillController(
             SkillQueryService skillQueryService,
             SkillDownloadService skillDownloadService,

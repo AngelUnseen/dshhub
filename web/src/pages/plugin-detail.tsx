@@ -11,7 +11,13 @@ import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { PluginLabelPanel } from '@/features/plugin/plugin-label-panel'
 import { toPluginLabels, usePluginLabelDetail } from '@/features/plugin/plugin-label-queries'
 import { usePluginVersions } from '@/features/plugin/plugin-version-queries'
-import { PluginCopyButton } from '@/features/plugin/plugin-page-display'
+import {
+  getPluginHeadlineVersion,
+  getPluginOwnerPreviewVersion,
+  getPluginPublishedVersion,
+  isPluginOwnerPreview,
+  PluginCopyButton,
+} from '@/features/plugin/plugin-page-display'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
 import { Button } from '@/shared/ui/button'
@@ -32,15 +38,22 @@ export function PluginDetailPage() {
   // 与技能详情页（skill-detail.tsx）同口径：详情不再下发 canManageLabels，
   // 标签面板的可见性由 canManageLifecycle 或超管身份决定。
   const canManageLabels = Boolean(user && (detail.data?.canManageLifecycle || hasRole('SUPER_ADMIN')))
+  // 版本三件套与技能详情页（skill-detail.tsx）同一读法：page 只读投影，不自己按口径拼版本。
+  const headlineVersion = detail.data ? getPluginHeadlineVersion(detail.data) : null
+  const publishedVersion = detail.data ? getPluginPublishedVersion(detail.data) : null
+  const ownerPreviewVersion = detail.data ? getPluginOwnerPreviewVersion(detail.data) : null
   // 未上架插件的作者预览：与已上架分支共用同一套版式，只是没有安装信息、改由草稿横幅交代状态。
-  const draft = detail.data?.resolutionMode === 'OWNER_PREVIEW' ? detail.data.ownerPreviewVersion : null
+  const isDraft = detail.data ? isPluginOwnerPreview(detail.data) : false
+  // 草稿口径下 headline 就是这份草稿（后端 projection 保证），横幅与重试都读它。
+  const draftVersion = isDraft ? ownerPreviewVersion?.version ?? headlineVersion?.version ?? null : null
+  const draftStatus = isDraft ? ownerPreviewVersion?.status ?? headlineVersion?.status : undefined
+  const draftError = detail.data?.ownerPreviewPublishError ?? null
   // 与技能侧同口径：版本历史由 GET /{namespace}/{slug}/versions 单独提供，不内联在详情响应里。
   // 未上架插件没有可读版本（该接口 404），草稿态不发请求。
   const versions = usePluginVersions(namespace, slug, detail.data?.resolutionMode === 'PUBLISHED')
   const versionRows = versions.data ?? []
-  const draftVersion = draft?.version
-  // 扫描报告在草稿态指向待上架的那一份，上架后才是最新已上架版本。
-  const scanVersion = draftVersion ?? detail.data?.latestVersion
+  // 扫描报告在草稿态指向待上架的那一份，上架后才是最新已上架版本（headline 在两种口径下都等于它）。
+  const scanVersion = isDraft ? ownerPreviewVersion?.version : publishedVersion?.version
 
   const retry = useMutation({
     mutationFn: (version: string) => retryPluginPublish(namespace, slug, version),
@@ -52,7 +65,7 @@ export function PluginDetailPage() {
 
     return detail.refetch({ throwOnError: true, cancelRefetch: false }).then(result => {
       const latestPrompt = result.data?.installPrompt
-      if (!result.data?.latestVersion || !latestPrompt) throw new Error('Install prompt is unavailable')
+      if (!getPluginPublishedVersion(result.data ?? {}) || !latestPrompt) throw new Error('Install prompt is unavailable')
       return latestPrompt
     })
   }
@@ -71,7 +84,13 @@ export function PluginDetailPage() {
           <header className="space-y-3">
             {detail.data.iconUrl && <img className="size-12 rounded object-contain" src={detail.data.iconUrl} alt="" />}
             <h1 className="break-words font-heading text-3xl font-semibold">{detail.data.displayName ?? detail.data.packageName ?? slug}</h1>
-            <p className="break-all font-mono text-sm">{detail.data.packageName}</p>
+            <p className="break-all font-mono text-sm">
+              {detail.data.packageName}
+              {headlineVersion?.version && (
+                <span className="ml-2 rounded-full bg-secondary/60 px-2.5 py-0.5 text-[11px] font-semibold text-secondary-foreground"
+                  title={`v${headlineVersion.version}`}>v{headlineVersion.version}</span>
+              )}
+            </p>
             {detail.data.ownerDisplayName && (
               <p className="text-sm text-muted-foreground">{t('plugin.detail.authorLabel', { name: detail.data.ownerDisplayName })}</p>
             )}
@@ -80,7 +99,7 @@ export function PluginDetailPage() {
             <p className="whitespace-pre-wrap break-words">{detail.data.summary}</p>
             <PluginHeaderLabels labels={labels} />
           </header>
-          {draft && (
+          {isDraft && (
             <section className="space-y-2 border-y border-border py-4" data-testid="plugin-draft-banner">
               <h2 className="font-heading text-lg font-semibold">{t('plugin.draft.title')}</h2>
               {/* 固定口径文案：与审核页同一句，四语言齐平（PRD §6.5）。 */}
@@ -89,15 +108,15 @@ export function PluginDetailPage() {
                 <p className="text-sm">
                   <span className="font-mono">{draftVersion}</span>
                   {' · '}
-                  {t(`plugin.draft.stage.${draft.status}`)}
+                  {t(`plugin.draft.stage.${draftStatus}`)}
                 </p>
               )}
-              {draft.publishError && (
+              {draftError && (
                 <p role="alert" className="text-sm text-destructive">
-                  {t('plugin.draft.publishFailed')} · {t(resolvePluginError(draft.publishError).i18nKey)}
+                  {t('plugin.draft.publishFailed')} · {t(resolvePluginError(draftError).i18nKey)}
                 </p>
               )}
-              {draftVersion && RETRYABLE_VERSION_STATUSES.includes(draft.status ?? '') && (
+              {draftVersion && RETRYABLE_VERSION_STATUSES.includes(draftStatus ?? '') && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
@@ -119,6 +138,19 @@ export function PluginDetailPage() {
               <p className="text-sm text-muted-foreground">{t('plugin.draft.visibilityLocked')}</p>
             </section>
           )}
+          {/* 已上架插件仍可能带一个更新的在途版本：后端只对管理者（作者 + 空间管理员）下发它，
+              与技能侧的「有版本待审核」同一情形——headline 不变，只多一行上下文。 */}
+          {!isDraft && ownerPreviewVersion?.version && (
+            <section className="space-y-1 border-y border-border py-3 text-sm" data-testid="plugin-pending-version">
+              <p>
+                {t('plugin.draft.pendingTitle')}
+                {' · '}
+                <span className="font-mono">v{ownerPreviewVersion.version}</span>
+                {ownerPreviewVersion.status && ` · ${t(`plugin.draft.stage.${ownerPreviewVersion.status}`)}`}
+              </p>
+              <p className="text-muted-foreground">{t('plugin.draft.pendingHint')}</p>
+            </section>
+          )}
           {detail.data.gitCommit && (
             <section className="space-y-1 border-b border-border pb-4 text-sm" data-testid="plugin-git-source">
               <h2 className="font-heading text-lg font-semibold">{t('plugin.detail.source.git')}</h2>
@@ -129,10 +161,11 @@ export function PluginDetailPage() {
               <p className="text-muted-foreground">{t('plugin.detail.source.resolvedHint')}</p>
             </section>
           )}
-          {detail.data.latestVersion && detail.data.installPrompt && (
+          {publishedVersion?.version && detail.data.installPrompt && (
             <section className="space-y-3 border-y border-border py-5">
               <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.install')}</h2>
-              <p>{t('plugin.pages.currentVersion', { version: detail.data.latestVersion })}</p>
+              {/* 安装块只认已上架版本：草稿没有可安装制品，安装句在草稿口径下也是 null。 */}
+              <p>{t('plugin.pages.currentVersion', { version: publishedVersion.version })}</p>
               <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{detail.data.installPrompt}</p>
               <PluginCopyButton value={resolveInstallPrompt.bind(null, detail.data.installPrompt)} prompt
                 onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
@@ -179,7 +212,7 @@ export function PluginDetailPage() {
                 canManage={detail.data.canManageLifecycle ?? false} canGovern={hasRole('SUPER_ADMIN')} />
             </section>
           )}
-          {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && !detail.data.hidden && detail.data.publishedVersion && (
+          {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && !detail.data.hidden && publishedVersion && (
             <PluginVisibilityDialog key={user.userId + '/' + coordinate} namespace={namespace} slug={slug}
               visibility={detail.data.visibility ?? 'PRIVATE'} disabled={detail.data.hasPendingWork} />
           )}

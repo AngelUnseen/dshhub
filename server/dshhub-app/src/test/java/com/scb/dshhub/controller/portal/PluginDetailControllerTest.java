@@ -22,6 +22,7 @@ import com.scb.dshhub.domain.namespace.NamespaceMember;
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginStatus;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.dto.PluginScanReportResponse;
 import com.scb.dshhub.dto.PluginScanSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
@@ -59,12 +60,14 @@ class PluginDetailControllerTest {
     @Test
     void ignoresVersionQueryAndReturnsTheLatestPromptWithNoStore() throws Exception {
         String prompt = "Install demo@2.0.0 using the document for 2.0.0";
+        // 详情投影承载领域版本投影，控制器再转成 PluginLifecycleVersionResponse（与技能侧同一分工）。
+        var published = new PluginLifecycleProjectionService.VersionProjection(21L, "2.0.0", "PUBLISHED");
         var detail = new PluginQueryService.PluginDetailDTO(
                 10L, "team", "demo", "demo", null, null, null,
                 "owner-1", "Owner",
                 "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
-                null, null, null, null, false, PluginStatus.ACTIVE.name(), false, null, false,
-                "PUBLISHED", null);
+                null, null, null, null, false, PluginStatus.ACTIVE.name(), false,
+                published, published, false, "PUBLISHED", null, null, null, null);
         when(query.detail(eq("team"), eq("demo"), any(), any(), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";
@@ -77,6 +80,10 @@ class PluginDetailControllerTest {
                 .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))))
                 .andExpect(jsonPath("$.data.latestVersion").value("2.0.0"))
                 .andExpect(jsonPath("$.data.installPrompt").value(prompt))
+                // 版本三件套与技能侧同名同义：页面只读 headlineVersion 决定展示哪一版。
+                .andExpect(jsonPath("$.data.headlineVersion.version").value("2.0.0"))
+                .andExpect(jsonPath("$.data.publishedVersion.version").value("2.0.0"))
+                .andExpect(jsonPath("$.data.ownerPreviewVersion").doesNotExist())
                 // 详情页 URL 由控制器拼（与技能侧同一分工），不是查询服务产出的字段。
                 .andExpect(jsonPath("$.data.webUrl").value("https://dshhub.example.com/plugins/team/demo"))
                 .andReturn().getResponse().getContentAsByteArray();

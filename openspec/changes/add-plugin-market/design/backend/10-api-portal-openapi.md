@@ -654,9 +654,9 @@ paths:
 
 `GET /api/{v1,web}/plugins/{ns}/{slug}` 的解析顺序是**先"已上架 + 可见性"，再"作者预览"**：
 
-1. 有 `PUBLISHED` 版本 → 按 §7.2.1 的公开口径返回，`resolutionMode=PUBLISHED`、`ownerPreviewVersion=null`。**与非作者看到的字节一致**，公开口径不因调用方是作者而变形；
-2. 没有任何 `PUBLISHED` 版本 → 若调用方是 `plugin.owner_id` 本人，返回同一 DTO 的草稿口径：`resolutionMode=OWNER_PREVIEW`、`ownerPreviewVersion={version, status, sourceType, publishAttempt, publishError}`（`publishError` 是「我的插件」那一套脱敏稳定码，前端按码取文案）；
-3. 其余（非作者、空间管理员、匿名）→ **404**，不泄漏存在性。这条边界与技能侧 `PluginVisibilityChecker` 的"草稿只对作者"逐字同义。
+1. 有 `PUBLISHED` 版本 → 按 §7.2.1 的公开口径返回，`resolutionMode=PUBLISHED`、`headlineVersion` 与安装信息都指向已上架版本；`ownerPreviewVersion` 按调用方身份决定——调用方是**管理者**（`plugin.owner_id` 本人，或该空间的 `ADMIN` / `OWNER`，见 `PluginLifecycleProjectionService#canManage`）且存在比已上架版本更新的在途版本时随详情下发这一份（`ownerPreviewSourceType` / `ownerPreviewPublishAttempt` / `ownerPreviewPublishError` 同步给出），非管理者恒为 `null`。**在途版本不顶替 headline**：页面临时提示"有更新的版本待上架"，当前展示与安装句仍是已上架版本；
+2. 没有任何 `PUBLISHED` 版本 → 若调用方是 `plugin.owner_id` 本人，返回同一 DTO 的草稿口径：`resolutionMode=OWNER_PREVIEW`，`ownerPreviewVersion` 与 `publishedVersion` / `headlineVersion` 同为生命周期版本快照 `{id, version, status, displayName, summary}`（与技能侧同形），草稿专属明细拍平成三个标量 `ownerPreviewSourceType` / `ownerPreviewPublishAttempt` / `ownerPreviewPublishError`（`publishError` 是「我的插件」那一套脱敏稳定码，前端按码取文案）；
+3. 其余（非作者、空间管理员、匿名）→ **404**，不泄漏存在性。这条与技能侧 `SkillVisibilityChecker` 的 `latestVersionId == null → 仅作者` 同义：**从未上架**的草稿只有作者能打开，空间管理员也不行；管理员能看到的是第 1 条里那种"已上架 + 更新的在途版本"。
 
 草稿口径下这几组字段**必须为空**，不是"可以省略"：
 
@@ -664,8 +664,10 @@ paths:
 |---|---|
 | `latestVersion` / `installPrompt` / `manualInstallCommand` | 未上架没有可安装制品。页面上只要有一个看起来能装的版本号，用户就会去复制它，而实际没有分发对象（与 §7.2.1「安装提示词全站只有一句」同源） |
 | `statusKey` / `noticeKey` | 「已上架 / 仅命名空间 / 私有」这张判定表对未上架插件没有意义；状态由页面按 `resolutionMode` 自己渲染草稿横幅，后端不下发一套"假可见性" |
-| `publishedVersion` | 同上；草稿的版本只走 `ownerPreviewVersion` |
+| `publishedVersion` | 同上；草稿的版本只走 `ownerPreviewVersion` / `headlineVersion` |
 | `versions[]` | 只保留已上架历史（`PUBLISHED` / `YANKED`）。草稿版本不进这一列——它是治理进度，不是公开版本历史 |
+
+版本解析统一走 `PluginLifecycleProjectionService#projectForViewer`（与技能侧 `SkillLifecycleProjectionService#projectForViewer` 同名同义、同一组入参）：响应里的 `headlineVersion` / `publishedVersion` / `ownerPreviewVersion` 三件套都由它产出，页面只读 `headlineVersion` 决定"当前展示哪一版"（`PUBLISHED` 口径下等于 `publishedVersion`，`OWNER_PREVIEW` 口径下等于 `ownerPreviewVersion`）。草稿预览的可见范围与技能侧**完全一致**：作者本人 + 该空间 `ADMIN` / `OWNER`。「从未上架 → 只有作者」两边都不在投影里，而是外层闸门（技能侧 `SkillVisibilityChecker`、插件侧 `PluginQueryService#ownerPreviewDetail`）。
 
 页面内容按"与公开详情同一套版式"实现：横幅（阶段 + 固定口径文案「该版本尚未上架，通过后才会进入插件市场与索引」+ 失败原因 + 重试发布）、标签面板（可挂摘）、扫描报告（指向草稿版本）、Git 溯源（若来源为 git）。**不给可见性编辑入口**：`PATCH /plugins/{ns}/{slug}/visibility` 的 `assertActive` 要求已上架（§8.4），未上架阶段只能在提交时确定。
 

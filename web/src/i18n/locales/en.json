@@ -3981,6 +3981,8 @@
       "publishFailed": "Last publish attempt failed",
       "retrying": "Retrying…",
       "visibilityLocked": "Visibility cannot be changed before publishing; you can adjust it after the plugin is published",
+      "pendingTitle": "Pending version",
+      "pendingHint": "This version is not published yet; it replaces the current version only after approval",
       "stage": {
         "SCAN_PASSED": "Scan passed, awaiting publish",
         "PENDING_REVIEW": "Awaiting review",

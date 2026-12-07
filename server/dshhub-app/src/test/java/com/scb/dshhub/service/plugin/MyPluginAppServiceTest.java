@@ -165,9 +165,9 @@ class MyPluginAppServiceTest {
 
     private PluginLifecycleProjectionService.Projection projection(String publishedStatus, String previewStatus) {
         PluginLifecycleProjectionService.VersionProjection published = publishedStatus == null ? null
-                : new PluginLifecycleProjectionService.VersionProjection(1L, "1.0.0", publishedStatus, 1L);
+                : new PluginLifecycleProjectionService.VersionProjection(1L, "1.0.0", publishedStatus);
         PluginLifecycleProjectionService.VersionProjection preview = previewStatus == null ? null
-                : new PluginLifecycleProjectionService.VersionProjection(2L, "2.0.0", previewStatus, null);
+                : new PluginLifecycleProjectionService.VersionProjection(2L, "2.0.0", previewStatus);
         PluginLifecycleProjectionService.VersionProjection headline = published != null ? published : preview;
         PluginLifecycleProjectionService.ResolutionMode mode = headline == null
                 ? PluginLifecycleProjectionService.ResolutionMode.NONE

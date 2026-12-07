@@ -3979,6 +3979,8 @@
       "publishFailed": "最近一次发布失败",
       "retrying": "正在重试…",
       "visibilityLocked": "可见范围在未上架前不可修改，上架后可调整",
+      "pendingTitle": "在途版本",
+      "pendingHint": "该版本尚未上架，通过后才会替换当前展示的版本",
       "stage": {
         "SCAN_PASSED": "扫描通过，待上架",
         "PENDING_REVIEW": "等待审核",

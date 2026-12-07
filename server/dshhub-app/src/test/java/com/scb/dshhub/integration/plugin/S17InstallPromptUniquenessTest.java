@@ -20,6 +20,7 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
@@ -79,7 +80,9 @@ class S17InstallPromptUniquenessTest {
         service = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                mock(PluginOwnerDisplayNames.class), org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
+                mock(PluginOwnerDisplayNames.class),
+                new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions),
+                org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 
     @Test
@@ -165,6 +168,10 @@ class S17InstallPromptUniquenessTest {
         plugin.pointToLatestVersion(20L);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin));
         when(versions.findByPluginId(10L)).thenReturn(List.of(history));
+        // 版本三件套由 PluginLifecycleProjectionService 解析（与「我的插件」同一口径）。
+        when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(
+                Arrays.stream(history).filter(row -> row.getStatus() == PluginVersionStatus.PUBLISHED).toList());
+        Arrays.stream(history).forEach(row -> when(versions.findById(row.getId())).thenReturn(Optional.of(row)));
     }
 
     private static PluginVersion listedVersion(Long id, String version, long publishTimestamp) {

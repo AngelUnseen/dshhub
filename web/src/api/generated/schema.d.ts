@@ -10571,14 +10571,6 @@ export interface components {
             errorCode?: string;
             errorArgs?: string[];
         };
-        OwnerPreviewVersion: {
-            version?: string;
-            status?: string;
-            sourceType?: string;
-            /** Format: int32 */
-            publishAttempt?: number;
-            publishError?: string;
-        };
         PluginDetailResponse: {
             /** Format: int64 */
             id?: number;
@@ -10612,10 +10604,15 @@ export interface components {
             canManageLifecycle?: boolean;
             status?: string;
             hidden?: boolean;
+            headlineVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
             publishedVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
             hasPendingWork?: boolean;
             resolutionMode?: string;
-            ownerPreviewVersion?: components["schemas"]["OwnerPreviewVersion"];
+            ownerPreviewVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            ownerPreviewSourceType?: string;
+            /** Format: int32 */
+            ownerPreviewPublishAttempt?: number;
+            ownerPreviewPublishError?: string;
         };
         PluginLifecycleVersionResponse: {
             /** Format: int64 */

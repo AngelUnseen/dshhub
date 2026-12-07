@@ -238,6 +238,16 @@ public class PluginVersion {
         return MetadataJson.parse(metadataSnapshot);
     }
 
+    /**
+     * 版本级元数据快照原文（JSON）。
+     *
+     * <p>与技能侧 {@code SkillVersion#getParsedMetadataJson} 同角色：投影需要把快照原样带出去时用，
+     * 只有要读某个键时才走 {@link #getMetadataSnapshot()}（那一步会解析）。
+     */
+    public String getMetadataSnapshotJson() {
+        return metadataSnapshot;
+    }
+
     public Map<String, Object> getSourcePayload() {
         return MetadataJson.parse(sourcePayload);
     }

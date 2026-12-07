@@ -15,6 +15,8 @@ let manager = false
 let hidden = false
 let active = true
 let draft = false
+// 已上架插件仍带一个更新的在途版本（后端只对管理者下发）。
+let pending = false
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
@@ -62,11 +64,18 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
       canManageLifecycle: manager,
       status: active ? 'ACTIVE' : 'ARCHIVED',
       hidden,
+      // 版本三件套与后端投影同形：草稿口径下 headline 就是 ownerPreviewVersion。
+      headlineVersion: draft
+        ? { id: 2, version: '0.1.0', status: 'APPROVED' }
+        : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
       publishedVersion: draft ? null : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
-      resolutionMode: draft ? 'OWNER_PREVIEW' : 'PUBLISHED',
       ownerPreviewVersion: draft
-        ? { version: '0.1.0', status: 'APPROVED', sourceType: 'npm', publishAttempt: 1, publishError: null }
-        : null,
+        ? { id: 2, version: '0.1.0', status: 'APPROVED' }
+        : pending ? { id: 3, version: '2.1.0', status: 'PENDING_REVIEW' } : null,
+      ownerPreviewSourceType: draft ? 'npm' : pending ? 'git' : null,
+      ownerPreviewPublishAttempt: draft ? 1 : pending ? 0 : null,
+      ownerPreviewPublishError: null,
+      resolutionMode: draft ? 'OWNER_PREVIEW' : 'PUBLISHED',
     },
   }),
 }))
@@ -83,6 +92,7 @@ afterEach(() => {
   hidden = false
   active = true
   draft = false
+  pending = false
   refetch.mockReset()
   versionsRefetch.mockReset()
   cleanup()
@@ -109,6 +119,22 @@ it('renders the owner preview for an unpublished plugin without any install info
 
   fireEvent.click(screen.getByRole('button', { name: 'plugin.review.publishRetry' }))
   expect(retryPublish).toHaveBeenCalledWith('team', 'demo', '0.1.0')
+})
+
+it('shows the in-flight version beside a published plugin without replacing the published one', () => {
+  manager = true
+  pending = true
+  render(<PluginDetailPage />)
+
+  const block = screen.getByTestId('plugin-pending-version')
+  expect(block.textContent).toContain('plugin.draft.pendingTitle')
+  expect(block.textContent).toContain('2.1.0')
+  expect(block.textContent).toContain('plugin.draft.stage.PENDING_REVIEW')
+  expect(block.textContent).toContain('plugin.draft.pendingHint')
+  // 已上架口径不变：草稿横幅不出现，安装块与版本历史仍指向已上架版本。
+  expect(screen.queryByTestId('plugin-draft-banner')).toBeNull()
+  expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
+  expect(screen.getByText('plugin.pages.history')).toBeTruthy()
 })
 
 it('shows visibility editing only for eligible managed details', () => {
@@ -153,7 +179,11 @@ it('S19 renders one copy action for the latest version and read-only history', a
 it('S17 refreshes stale details and copies the replacement prompt verbatim', async () => {
   dataUpdatedAt = Date.now() - 61_000
   const replacement = 'Install demo@1.0.0 using the document for 1.0.0'
-  refetch.mockResolvedValue({ data: { latestVersion: '1.0.0', installPrompt: replacement } })
+  refetch.mockResolvedValue({ data: {
+    latestVersion: '1.0.0',
+    installPrompt: replacement,
+    publishedVersion: { id: 3, version: '1.0.0', status: 'PUBLISHED' },
+  } })
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
 
   render(<PluginDetailPage />)

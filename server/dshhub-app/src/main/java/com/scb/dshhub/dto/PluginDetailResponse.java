@@ -54,12 +54,21 @@ import java.util.List;
  * @param canManageLifecycle 调用方能否管理该插件的生命周期（改可见性、撤版本等）
  * @param status 插件状态码（{@code ACTIVE} / {@code ARCHIVED}）；与技能侧同为字符串，契约不绑定领域枚举
  * @param hidden 是否被平台隐藏
+ * @param headlineVersion 页面应当展示的版本：{@code PUBLISHED} 口径下等于 {@code publishedVersion}，
+ *        {@code OWNER_PREVIEW} 口径下等于 {@code ownerPreviewVersion}。与技能侧同名字段同义——
+ *        前端只读这一个字段决定"当前展示哪一版"，不必自己按口径拼
  * @param publishedVersion 最新已上架版本快照；未上架为 {@code null}。与技能侧同用
  *        {@link PluginLifecycleVersionResponse}
  * @param hasPendingWork 是否有待处理的版本工作（审核中 / 发布中 / 待上架）
  * @param resolutionMode 本次响应的解析口径：{@code PUBLISHED}（已上架）或 {@code OWNER_PREVIEW}（作者看自己的未上架插件）。
  *        与技能侧同为字符串，契约不绑定枚举——前端按字面量比较，新增口径不必改契约
- * @param ownerPreviewVersion 未上架的最新版本；{@code PUBLISHED} 口径下恒为 {@code null}
+ * @param ownerPreviewVersion 作者预览的版本快照（{@code version} / {@code status} 与
+ *        {@code headlineVersion} 同一份）；{@code PUBLISHED} 口径下恒为 {@code null}
+ * @param ownerPreviewSourceType 作者预览版本的来源（{@code npm} / {@code git} / {@code zip} / {@code folder}）；
+ *        只在 {@code OWNER_PREVIEW} 口径下非空
+ * @param ownerPreviewPublishAttempt 作者预览版本已失败的发布次数；只在 {@code OWNER_PREVIEW} 口径下非空
+ * @param ownerPreviewPublishError 作者预览版本最近一次发布的脱敏失败原因（稳定错误码，前端按码取文案）；
+ *        只在 {@code OWNER_PREVIEW} 口径下可能非空
  */
 public record PluginDetailResponse(Long id,
                                    String namespace,
@@ -90,28 +99,12 @@ public record PluginDetailResponse(Long id,
                                    boolean canManageLifecycle,
                                    String status,
                                    boolean hidden,
+                                   PluginLifecycleVersionResponse headlineVersion,
                                    PluginLifecycleVersionResponse publishedVersion,
                                    boolean hasPendingWork,
                                    String resolutionMode,
-                                   OwnerPreviewVersion ownerPreviewVersion) {
-
-    /**
-     * 作者预览的版本快照。
-     *
-     * <p>只在 {@code resolutionMode=OWNER_PREVIEW} 下非空。{@code publishError} 是脱敏后的稳定错误码
-     * （与「我的插件」同一组字段、同一口径），前端按码取文案，<b>不</b>解析文本。
-     *
-     * @param version 版本号
-     * @param status 版本状态（{@code UPLOADED} / {@code PENDING_REVIEW} / {@code PUBLISHING} /
-     *               {@code PUBLISH_FAILED} / {@code REJECTED}）
-     * @param sourceType 来源（{@code npm} / {@code git} / {@code zip} / {@code folder}）
-     * @param publishAttempt 已失败的发布次数
-     * @param publishError 最近一次发布的脱敏失败原因；没有失败时为 {@code null}
-     */
-    public record OwnerPreviewVersion(String version,
-                                      String status,
-                                      String sourceType,
-                                      int publishAttempt,
-                                      String publishError) {
-    }
+                                   PluginLifecycleVersionResponse ownerPreviewVersion,
+                                   String ownerPreviewSourceType,
+                                   Integer ownerPreviewPublishAttempt,
+                                   String ownerPreviewPublishError) {
 }

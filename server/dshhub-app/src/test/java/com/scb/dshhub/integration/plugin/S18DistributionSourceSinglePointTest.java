@@ -100,10 +100,14 @@ class S18DistributionSourceSinglePointTest {
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin()));
         when(versions.findByPluginId(10L)).thenReturn(List.of(version()));
+        when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(List.of(version()));
+        when(versions.findById(any())).thenReturn(Optional.of(version()));
         queryService = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
                 Clock.fixed(NOW, ZoneOffset.UTC),
-                mock(PluginOwnerDisplayNames.class), org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
+                mock(PluginOwnerDisplayNames.class),
+                new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions),
+                org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 
     @Test

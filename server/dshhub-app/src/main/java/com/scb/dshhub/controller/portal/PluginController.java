@@ -4,10 +4,12 @@ import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginDetailResponse;
+import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginMarketInfoResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginIndexService;
@@ -37,9 +39,6 @@ public class PluginController extends BaseApiController {
     private final PluginIndexService pluginIndexService;
     private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
 
-    /**
-     * 创建公开插件市场控制器。
-     */
     public PluginController(PluginQueryService pluginQueryService,
                             PluginLabelAppService pluginLabelAppService,
                             PluginIndexService pluginIndexService,
@@ -115,10 +114,14 @@ public class PluginController extends BaseApiController {
                 detail.canManageLifecycle(),
                 detail.status(),
                 detail.hidden(),
-                detail.publishedVersion(),
+                toLifecycleVersion(detail.headlineVersion()),
+                toLifecycleVersion(detail.publishedVersion()),
                 detail.hasPendingWork(),
                 detail.resolutionMode(),
-                detail.ownerPreviewVersion());
+                toLifecycleVersion(detail.ownerPreviewVersion()),
+                detail.ownerPreviewSourceType(),
+                detail.ownerPreviewPublishAttempt(),
+                detail.ownerPreviewPublishError());
         return ok("response.success.read", response);
     }
 
@@ -143,5 +146,21 @@ public class PluginController extends BaseApiController {
         Page<PluginVersionSummaryResponse> versions = pluginQueryService.versionList(
                 namespace, slug, userId, namespaceRoles, platformRoles, PageRequest.of(page, size));
         return ok("response.success.read", PageResponse.from(versions));
+    }
+
+    /**
+     * 转换版本生命周期响应。
+     *
+     * <p>领域投影 {@code VersionProjection} → API 契约的这一步只发生在控制器：查询服务返回的
+     * 详情投影承载领域类型，不预先摊平成响应快照。与技能侧
+     * {@code SkillController#toLifecycleVersion} 同一分工。
+     */
+    private PluginLifecycleVersionResponse toLifecycleVersion(
+            PluginLifecycleProjectionService.VersionProjection projection) {
+        if (projection == null) {
+            return null;
+        }
+        return new PluginLifecycleVersionResponse(projection.id(), projection.version(),
+                projection.status(), projection.displayName(), projection.summary());
     }
 }

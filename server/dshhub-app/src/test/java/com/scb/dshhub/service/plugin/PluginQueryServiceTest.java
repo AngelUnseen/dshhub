@@ -28,6 +28,7 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
@@ -86,7 +87,8 @@ class PluginQueryServiceTest {
         service = new PluginQueryService(plugins, versions, namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
                 iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC),
-                ownerDisplayNames, org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
+                ownerDisplayNames, new PluginLifecycleProjectionService(versions),
+                org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 
     @Test
@@ -226,7 +228,7 @@ class PluginQueryServiceTest {
         assertThat(java.util.Arrays.stream(PluginDetailResponse.class.getRecordComponents())
                 .map(java.lang.reflect.RecordComponent::getName))
                 .doesNotContain("versions")
-                .contains("ownerId", "ownerDisplayName", "webUrl");
+                .contains("ownerId", "ownerDisplayName", "webUrl", "headlineVersion");
     }
 
     @Test
@@ -381,6 +383,8 @@ class PluginQueryServiceTest {
         when(plugins.findByNamespaceIdAndSlug(1L, "hello"))
                 .thenReturn(Optional.of(listedPlugin(10L, 1L, "hello", visibility)));
         when(versions.findByPluginId(10L)).thenReturn(List.of(gitVersion));
+        when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(List.of(gitVersion));
+        when(versions.findById(21L)).thenReturn(Optional.of(gitVersion));
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Git(gitUrl, commit));
 
@@ -476,8 +480,9 @@ class PluginQueryServiceTest {
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
-        when(versions.findByPluginId(10L)).thenReturn(List.of(
-                pendingVersion(30L, 10L, "0.1.0", PluginVersionStatus.PENDING_REVIEW)));
+        PluginVersion pending = pendingVersion(30L, 10L, "0.1.0", PluginVersionStatus.PENDING_REVIEW);
+        when(versions.findByPluginId(10L)).thenReturn(List.of(pending));
+        when(versions.findById(30L)).thenReturn(Optional.of(pending));
 
         PluginDetailDTO detail =
                 service.detail("team-a", "hello", "author-1", Map.of(), Set.of());
@@ -485,6 +490,13 @@ class PluginQueryServiceTest {
         assertThat(detail.resolutionMode()).isEqualTo("OWNER_PREVIEW");
         assertThat(detail.ownerPreviewVersion().version()).isEqualTo("0.1.0");
         assertThat(detail.ownerPreviewVersion().status()).isEqualTo("PENDING_REVIEW");
+        // 草稿口径下 headline 就是这份草稿（页面只读 headlineVersion 决定展示哪一版）。
+        assertThat(detail.headlineVersion()).isEqualTo(detail.ownerPreviewVersion());
+        assertThat(detail.publishedVersion()).isNull();
+        // 草稿明细：来源 / 失败次数 / 脱敏失败码与「我的插件」同一组字段。
+        assertThat(detail.ownerPreviewSourceType()).isEqualTo(PluginSourceType.NPM.dbValue());
+        assertThat(detail.ownerPreviewPublishAttempt()).isZero();
+        assertThat(detail.ownerPreviewPublishError()).isNull();
         // 未上架没有可安装制品：这三个字段必须为空，前端才不会拼出装不上的命令。
         assertThat(detail.latestVersion()).isNull();
         assertThat(detail.installPrompt()).isNull();
@@ -498,7 +510,7 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("未上架插件：非作者一律 404，空间管理员也不例外（不泄漏存在性）")
+    @DisplayName("从未上架的插件：非作者一律 404，空间管理员也不例外（与技能侧 latestVersionId == null 的闸门同义）")
     void nonOwnerNeverSeesAnUnpublishedPlugin() {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
@@ -518,7 +530,7 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("已上架插件：口径仍是 PUBLISHED，不带作者预览版本")
+    @DisplayName("已上架插件：口径仍是 PUBLISHED，没有人能拿到在途版本（这份插件没有在途版本）")
     void publishedDetailStaysOnThePublishedResolution() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
@@ -526,7 +538,47 @@ class PluginQueryServiceTest {
                 "author-1", Map.of(), Set.of());
 
         assertThat(detail.resolutionMode()).isEqualTo("PUBLISHED");
+        // 这组夹具里没有比 1.1.0 更新的版本行，所以管理者也拿不到预览。
         assertThat(detail.ownerPreviewVersion()).isNull();
+        assertThat(detail.ownerPreviewSourceType()).isNull();
+        assertThat(detail.headlineVersion()).isEqualTo(detail.publishedVersion());
+        assertThat(detail.publishedVersion().version()).isEqualTo("1.1.0");
+    }
+
+    @Test
+    @DisplayName("已上架 + 更新的在途版本：作者与空间管理员都随详情拿到 ownerPreviewVersion（与技能侧同口径）")
+    void publishedDetailCarriesThePendingVersionForManagers() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+        PluginVersion pending = pendingVersion(40L, 10L, "1.2.0", PluginVersionStatus.PENDING_REVIEW);
+        List<PluginVersion> rows = List.of(latestVersion(),
+                listedVersion(20L, 10L, "1.0.0", 1_700_000_100L), yankedVersion(), pending);
+        when(versions.findByPluginId(10L)).thenReturn(rows);
+        when(versions.findById(40L)).thenReturn(Optional.of(pending));
+
+        PluginDetailDTO author = service.detail("team-a", "hello", "author-1", Map.of(), Set.of());
+        PluginDetailDTO namespaceAdmin = service.detail("team-a", "hello",
+                "ns-admin", Map.of(1L, NamespaceRole.ADMIN), Set.of());
+        PluginDetailDTO namespaceOwner = service.detail("team-a", "hello",
+                "ns-owner", Map.of(1L, NamespaceRole.OWNER), Set.of());
+        PluginDetailDTO member = service.detail("team-a", "hello",
+                "member", Map.of(1L, NamespaceRole.MEMBER), Set.of());
+        PluginDetailDTO stranger = service.detail("team-a", "hello", "stranger", Map.of(), Set.of());
+
+        for (PluginDetailDTO manager : List.of(author, namespaceAdmin, namespaceOwner)) {
+            // headline / 安装信息仍指向已上架版本，在途版本只作为附加上下文。
+            assertThat(manager.resolutionMode()).isEqualTo("PUBLISHED");
+            assertThat(manager.headlineVersion().version()).isEqualTo("1.1.0");
+            assertThat(manager.latestVersion()).isEqualTo("1.1.0");
+            assertThat(manager.ownerPreviewVersion().version()).isEqualTo("1.2.0");
+            assertThat(manager.ownerPreviewSourceType()).isEqualTo(PluginSourceType.NPM.dbValue());
+            assertThat(manager.ownerPreviewPublishAttempt()).isZero();
+        }
+        // 非管理者看不到在途版本：公开口径的字节不因"你恰好是成员"而多一份草稿。
+        for (PluginDetailDTO other : List.of(member, stranger)) {
+            assertThat(other.ownerPreviewVersion()).isNull();
+            assertThat(other.ownerPreviewSourceType()).isNull();
+            assertThat(other.ownerPreviewPublishAttempt()).isNull();
+        }
     }
 
     @Test
@@ -557,8 +609,14 @@ class PluginQueryServiceTest {
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin plugin = listedPlugin(10L, 1L, "hello", visibility);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin));
-        when(versions.findByPluginId(10L)).thenReturn(List.of(
-                latestVersion(), listedVersion(20L, 10L, "1.0.0", 1_700_000_100L), yankedVersion()));
+        List<PluginVersion> rows = List.of(
+                latestVersion(), listedVersion(20L, 10L, "1.0.0", 1_700_000_100L), yankedVersion());
+        when(versions.findByPluginId(10L)).thenReturn(rows);
+        // 详情 / 版本三件套由 PluginLifecycleProjectionService 解析：仓储侧同一份版本行。
+        when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(rows.stream()
+                .filter(row -> row.getStatus() == PluginVersionStatus.PUBLISHED)
+                .toList());
+        rows.forEach(row -> when(versions.findById(row.getId())).thenReturn(Optional.of(row)));
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
         when(iconStore.find(anyString())).thenReturn(Optional.empty());

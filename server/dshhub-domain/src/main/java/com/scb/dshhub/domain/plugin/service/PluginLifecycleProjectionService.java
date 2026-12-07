@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.plugin.service;
 
+import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -13,23 +14,55 @@ import java.util.Objects;
 import org.springframework.stereotype.Service;
 
 /**
- * 插件侧生命周期投影，方法与技能侧 {@code SkillLifecycleProjectionService} 一一对齐。
+ * 插件侧生命周期投影，方法与技能侧 {@code SkillLifecycleProjectionService} 一一对齐：
+ * {@code projectForViewer} / {@code projectForOwnerSummary} / {@code projectPublishedSummaries}
+ * 同名同义，{@link VersionProjection} 与 {@link Projection} 也是同一组字段。
  *
  * <p>筛选判定只允许消费这里的投影结果，不允许调用方直接拿单一 {@code PluginStatus} 比较：
  * 插件有版本态与插件态两层状态，卡片上的「待审核 / 已发布 / 已拒绝」都发生在版本层。
+ *
+ * <p>与技能侧完全同口径，包括<b>草稿预览的可见范围</b>：作者本人 + 该空间的
+ * {@code ADMIN} / {@code OWNER} 都能看到比已上架版本更新的在途版本（技能侧
+ * {@code SkillLifecycleProjectionService#canManage} 同一组判定）。
+ *
+ * <p>「从未上架 → 只有作者」不在这层：技能侧由 {@code SkillVisibilityChecker} 挡住
+ * （{@code latestVersionId == null} 只放行作者），插件侧的对应闸门在
+ * {@code PluginQueryService#ownerPreviewDetail}，两边分工一致——投影只回答"这份插件该给谁看哪一份版本"。
  */
 @Service
 public class PluginLifecycleProjectionService {
 
-    /** 版本解析模式。 */
+    /** 版本解析模式；三值与技能侧同名同义。 */
     public enum ResolutionMode {
         PUBLISHED,
         OWNER_PREVIEW,
         NONE
     }
 
-    /** 一层版本投影；只带卡片需要的字段，不泄漏扫描证据。 */
-    public record VersionProjection(Long id, String version, String status, Long publishTimestamp) {}
+    /**
+     * 一层版本投影；只带卡片与详情需要的字段，不泄漏扫描证据。
+     *
+     * <p>字段与技能侧 {@code SkillLifecycleProjectionService.VersionProjection} 逐一对应：
+     * {@code parsedMetadataJson} 在技能侧是 SKILL.md 解析快照，在插件侧是版本级 package 元数据快照。
+     * 插件版本不落版本级展示名与简介（展示名 / 简介在插件聚合上，跨版本共享），因此
+     * {@code displayName} / {@code summary} 恒为 {@code null}，保留字段只为两侧同形。
+     */
+    public record VersionProjection(
+            Long id,
+            String version,
+            String status,
+            String parsedMetadataJson,
+            String displayName,
+            String summary
+    ) {
+        public VersionProjection(Long id, String version, String status, String parsedMetadataJson) {
+            this(id, version, status, parsedMetadataJson, null, null);
+        }
+
+        public VersionProjection(Long id, String version, String status) {
+            this(id, version, status, null, null, null);
+        }
+    }
 
     /** 一个插件的完整投影：headline 优先展示已上架版本，无上架版本时展示 owner 的最新工作版本。 */
     public record Projection(VersionProjection headlineVersion,
@@ -42,16 +75,41 @@ public class PluginLifecycleProjectionService {
             .comparing(PluginVersion::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
             .thenComparing(PluginVersion::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
-    /** 已上架版本的新近度：publishTimestamp 优先，createdAt + id 兜底。 */
-    private static final Comparator<PluginVersion> PUBLISHED_ORDER = Comparator
-            .comparing(PluginVersion::getPublishTimestamp, Comparator.nullsLast(Comparator.reverseOrder()))
-            .thenComparing(PluginVersion::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
-            .thenComparing(PluginVersion::getId, Comparator.nullsLast(Comparator.reverseOrder()));
+    /**
+     * 已上架版本的新近度：{@code publishTimestamp} 优先，{@code createdAt + id} 兜底。
+     *
+     * <p><b>升序</b>定义（取最新用 {@code max}，按新到旧排用 {@code reversed()}）——与技能侧
+     * {@code versionComparator()} 同一约定。此前这里写成反向比较器却仍用 {@code max}，
+     * 实际取到的是最旧的一版。
+     */
+    private static final Comparator<PluginVersion> PUBLISHED_RECENCY = Comparator
+            .comparing(PluginVersion::getPublishTimestamp, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(PluginVersion::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(PluginVersion::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final PluginVersionRepository pluginVersionRepository;
 
     public PluginLifecycleProjectionService(PluginVersionRepository pluginVersionRepository) {
         this.pluginVersionRepository = Objects.requireNonNull(pluginVersionRepository, "versions must not be null");
+    }
+
+    /**
+     * 调用方视角：解析已上架版本，<b>并且</b>只对可管理者（作者本人 + 空间 {@code ADMIN} /
+     * {@code OWNER}）解析比它更新的工作版本——与技能侧 {@code projectForViewer} 同名同义、
+     * 同一组入参、同一组判定。
+     *
+     * @param plugin 插件聚合
+     * @param currentUserId 调用方用户 id；匿名只拿得到已上架口径
+     * @param userNsRoles 调用方的 {@code namespaceId → role} 表，用于判定空间管理角色
+     * @return 三件套版本投影与解析口径
+     */
+    public Projection projectForViewer(Plugin plugin, String currentUserId,
+                                       Map<Long, NamespaceRole> userNsRoles) {
+        PluginVersion published = resolvePublishedVersion(plugin);
+        PluginVersion preview = canManage(plugin, currentUserId, userNsRoles)
+                ? resolveNewerNonPublishedVersion(plugin, published)
+                : null;
+        return buildProjection(published, preview);
     }
 
     /** 作者视角：解析已上架版本 + 比它更新的工作版本。 */
@@ -71,7 +129,7 @@ public class PluginLifecycleProjectionService {
         for (PluginVersion version : pluginVersionRepository.findPublishedByPluginIdIn(ids)) {
             listedByPlugin.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
         }
-        listedByPlugin.values().forEach(list -> list.sort(PUBLISHED_ORDER));
+        listedByPlugin.values().forEach(list -> list.sort(PUBLISHED_RECENCY.reversed()));
 
         Map<Long, Projection> result = new HashMap<>();
         for (Plugin plugin : plugins) {
@@ -93,9 +151,26 @@ public class PluginLifecycleProjectionService {
         return new Projection(headlineVersion, publishedVersion, ownerPreviewVersion, mode);
     }
 
+    /**
+     * 在途版本对谁可见：作者本人 + 该空间 {@code ADMIN} / {@code OWNER}。
+     *
+     * <p>与技能侧 {@code SkillLifecycleProjectionService#canManage} 逐字同义（同一组入参、
+     * 同一个 {@link NamespaceRole} 判定）。匿名调用方一律 {@code false}。
+     */
+    private boolean canManage(Plugin plugin, String currentUserId, Map<Long, NamespaceRole> userNsRoles) {
+        if (currentUserId == null) {
+            return false;
+        }
+        Map<Long, NamespaceRole> roles = userNsRoles != null ? userNsRoles : Map.of();
+        NamespaceRole role = roles.get(plugin.getNamespaceId());
+        return plugin.getOwnerId().equals(currentUserId)
+                || role == NamespaceRole.ADMIN
+                || role == NamespaceRole.OWNER;
+    }
+
     private PluginVersion resolvePublishedVersion(Plugin plugin) {
         return pluginVersionRepository.findPublishedByPluginIdIn(List.of(plugin.getId())).stream()
-                .max(PUBLISHED_ORDER)
+                .max(PUBLISHED_RECENCY)
                 .orElse(null);
     }
 
@@ -116,7 +191,12 @@ public class PluginLifecycleProjectionService {
         if (version == null) {
             return null;
         }
-        return new VersionProjection(version.getId(), version.getVersion(), version.getStatus().name(),
-                version.getPublishTimestamp());
+        return new VersionProjection(
+                version.getId(),
+                version.getVersion(),
+                version.getStatus().name(),
+                version.getMetadataSnapshotJson(),
+                null,
+                null);
     }
 }
