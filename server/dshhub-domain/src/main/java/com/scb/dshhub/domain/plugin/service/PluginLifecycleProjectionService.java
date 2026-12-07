@@ -48,10 +48,10 @@ public class PluginLifecycleProjectionService {
             .thenComparing(PluginVersion::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
             .thenComparing(PluginVersion::getId, Comparator.nullsLast(Comparator.reverseOrder()));
 
-    private final PluginVersionRepository versions;
+    private final PluginVersionRepository pluginVersionRepository;
 
-    public PluginLifecycleProjectionService(PluginVersionRepository versions) {
-        this.versions = Objects.requireNonNull(versions, "versions must not be null");
+    public PluginLifecycleProjectionService(PluginVersionRepository pluginVersionRepository) {
+        this.pluginVersionRepository = Objects.requireNonNull(pluginVersionRepository, "versions must not be null");
     }
 
     /** 作者视角：解析已上架版本 + 比它更新的工作版本。 */
@@ -68,7 +68,7 @@ public class PluginLifecycleProjectionService {
         }
         List<Long> ids = plugins.stream().map(Plugin::getId).filter(Objects::nonNull).distinct().toList();
         Map<Long, List<PluginVersion>> listedByPlugin = new HashMap<>();
-        for (PluginVersion version : versions.findPublishedByPluginIdIn(ids)) {
+        for (PluginVersion version : pluginVersionRepository.findPublishedByPluginIdIn(ids)) {
             listedByPlugin.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
         }
         listedByPlugin.values().forEach(list -> list.sort(PUBLISHED_ORDER));
@@ -94,7 +94,7 @@ public class PluginLifecycleProjectionService {
     }
 
     private PluginVersion resolvePublishedVersion(Plugin plugin) {
-        return versions.findPublishedByPluginIdIn(List.of(plugin.getId())).stream()
+        return pluginVersionRepository.findPublishedByPluginIdIn(List.of(plugin.getId())).stream()
                 .max(PUBLISHED_ORDER)
                 .orElse(null);
     }
@@ -104,7 +104,7 @@ public class PluginLifecycleProjectionService {
      * 早于上架版本的拒绝 / 待审历史视为已结算，不参与筛选。
      */
     private PluginVersion resolveNewerNonPublishedVersion(Plugin plugin, PluginVersion publishedVersion) {
-        return versions.findByPluginId(plugin.getId()).stream()
+        return pluginVersionRepository.findByPluginId(plugin.getId()).stream()
                 .filter(version -> version.getStatus() != PluginVersionStatus.PUBLISHED
                         && version.getStatus() != PluginVersionStatus.YANKED)
                 .filter(version -> publishedVersion == null || RECENCY.compare(version, publishedVersion) > 0)

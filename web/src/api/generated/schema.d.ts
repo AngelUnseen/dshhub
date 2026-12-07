@@ -10612,20 +10612,18 @@ export interface components {
             canManageLifecycle?: boolean;
             status?: string;
             hidden?: boolean;
-            publishedVersion?: components["schemas"]["PublishedVersion"];
+            publishedVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
             hasPendingWork?: boolean;
-            /** @enum {string} */
-            resolutionMode?: "PUBLISHED" | "OWNER_PREVIEW";
+            resolutionMode?: string;
             ownerPreviewVersion?: components["schemas"]["OwnerPreviewVersion"];
         };
-        PublishedVersion: {
+        PluginLifecycleVersionResponse: {
             /** Format: int64 */
             id?: number;
             version?: string;
-            /** @enum {string} */
-            status?: "DRAFT" | "SCANNING" | "SCAN_FAILED" | "UPLOADED" | "PENDING_REVIEW" | "PUBLISHING" | "PUBLISH_FAILED" | "PUBLISHED" | "REJECTED" | "YANKED";
-            /** Format: int64 */
-            publishTimestamp?: number;
+            status?: string;
+            displayName?: string;
+            summary?: string;
         };
         ApiResponsePluginVersionProgressResponse: {
             /** Format: int32 */
@@ -10760,7 +10758,7 @@ export interface components {
             latestVersion?: string;
             /** @enum {string} */
             status?: "ACTIVE" | "ARCHIVED";
-            publishedVersion?: components["schemas"]["PublishedVersion"];
+            publishedVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
             /** Format: int64 */
             promptCopyCount?: number;
             visibility?: string;

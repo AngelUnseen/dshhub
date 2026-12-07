@@ -10,6 +10,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService.ResolutionMode;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginRepository;
@@ -25,6 +26,7 @@ import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.PluginDetailResponse;
+import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import java.time.Clock;
@@ -195,9 +197,9 @@ public class PluginQueryService {
                                   boolean canManageLifecycle,
                                   String status,
                                   boolean hidden,
-                                  PluginSummaryResponse.PublishedVersion publishedVersion,
+                                  PluginLifecycleVersionResponse publishedVersion,
                                   boolean hasPendingWork,
-                                  PluginDetailResponse.ResolutionMode resolutionMode,
+                                  String resolutionMode,
                                   PluginDetailResponse.OwnerPreviewVersion ownerPreviewVersion) {
     }
 
@@ -325,11 +327,10 @@ public class PluginQueryService {
                 PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles),
                 plugin.getStatus().name(),
                 plugin.isHidden(),
-                new PluginSummaryResponse.PublishedVersion(
-                        latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus(),
-                        latestVersion.getPublishTimestamp()),
+                new PluginLifecycleVersionResponse(
+                        latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus().name()),
                 pluginVisibilityQueryRepository.hasPendingContent(plugin),
-                PluginDetailResponse.ResolutionMode.PUBLISHED,
+                ResolutionMode.PUBLISHED.name(),
                 null);
     }
 
@@ -343,7 +344,7 @@ public class PluginQueryService {
      *   <li><b>不返回安装信息</b>：{@code latestVersion} / {@code installPrompt} / {@code manualInstallCommand}
      *       全为 {@code null}——未上架没有可安装制品，凑一个"假版本"就等于承诺了装不上的东西（设计 §5.2）；</li>
      *   <li><b>不带可见性状态文案</b>：{@code statusKey} / {@code noticeKey} 为 {@code null}，
-     *       页面按 {@link PluginDetailResponse.ResolutionMode} 自己渲染草稿横幅——"已上架 / 仅命名空间 / 私有"
+     *       页面按 {@code resolutionMode=OWNER_PREVIEW} 自己渲染草稿横幅——"已上架 / 仅命名空间 / 私有"
      *       这套判定表在未上架插件上没有意义。</li>
      * </ol>
      *
@@ -405,7 +406,7 @@ public class PluginQueryService {
                 plugin.isHidden(),
                 null,
                 pluginVisibilityQueryRepository.hasPendingContent(plugin),
-                PluginDetailResponse.ResolutionMode.OWNER_PREVIEW,
+                ResolutionMode.OWNER_PREVIEW.name(),
                 new PluginDetailResponse.OwnerPreviewVersion(
                         version.getVersion(),
                         version.getStatus().name(),

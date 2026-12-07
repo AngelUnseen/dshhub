@@ -12,6 +12,7 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
+import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.search.SearchQuery;
 import com.scb.dshhub.search.SearchQueryService;
@@ -169,8 +170,8 @@ public class PluginSearchAppService {
         var context = namespaceContexts.contextOf(namespace);
         var decision = PluginVisibilityPolicy.evaluate(plugin, context, userId, namespaceRoles, platformRoles);
         PluginVersion published = versions.isEmpty() ? null : versions.getFirst();
-        var publishedVersion = published == null ? null : new PluginSummaryResponse.PublishedVersion(
-                published.getId(), published.getVersion(), published.getStatus(), published.getPublishTimestamp());
+        var publishedVersion = published == null ? null : new PluginLifecycleVersionResponse(
+                published.getId(), published.getVersion(), published.getStatus().name());
         return new PluginSummaryResponse(plugin.getId(), namespace.getSlug(), plugin.getSlug(), plugin.getPackageName(),
                 blankToNull(plugin.getDisplayName()), blankToNull(plugin.getSummary()),
                 pluginQueryService.iconUrl(plugin.getIconKey()),

@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import java.util.List;
 
 /**
@@ -19,7 +18,8 @@ import java.util.List;
  * @param author 作者展示名（由 {@code owner_id} 回查用户账号）；可为 {@code null}
  * @param latestVersion 当前最新已上架版本；无 {@code PUBLISHED} 版本时为 {@code null}
  * @param status 插件生命周期状态
- * @param publishedVersion 当前最新已上架版本的生命周期摘要
+ * @param publishedVersion 当前最新已上架版本的生命周期摘要；与技能侧同用
+ *        {@link PluginLifecycleVersionResponse}，无 {@code PUBLISHED} 版本时为 {@code null}
  * @param promptCopyCount 复制提示词次数（与详情页、「我的插件」同源同字段）
  * @param visibility 可见范围（市场页只列 {@code PUBLIC}）
  * @param namespaceIsPublic 所属空间是否公开（市场页只列公开空间）
@@ -40,7 +40,7 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     String author,
                                     String latestVersion,
                                     PluginStatus status,
-                                    PublishedVersion publishedVersion,
+                                    PluginLifecycleVersionResponse publishedVersion,
                                     long promptCopyCount,
                                     String visibility,
                                     boolean namespaceIsPublic,
@@ -52,8 +52,8 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     boolean hidden) {
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
             String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
-            PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
-            String statusKey, String noticeKey, List<LabelDto> labels) {
+            PluginLifecycleVersionResponse publishedVersion, long promptCopyCount, String visibility,
+            boolean namespaceIsPublic, String statusKey, String noticeKey, List<LabelDto> labels) {
         this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
                 null, null, false);
@@ -61,8 +61,8 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
 
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
             String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
-            PublishedVersion publishedVersion, long promptCopyCount, String visibility, boolean namespaceIsPublic,
-            String statusKey, String noticeKey, List<LabelDto> labels,
+            PluginLifecycleVersionResponse publishedVersion, long promptCopyCount, String visibility,
+            boolean namespaceIsPublic, String statusKey, String noticeKey, List<LabelDto> labels,
             String awaitingPublishVersion, String publishError) {
         this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
@@ -80,7 +80,5 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                 latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
                 statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden);
     }
-
-    public record PublishedVersion(Long id, String version, PluginVersionStatus status, Long publishTimestamp) {}
 
 }

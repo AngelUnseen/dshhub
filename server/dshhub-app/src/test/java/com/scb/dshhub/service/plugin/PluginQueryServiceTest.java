@@ -482,7 +482,7 @@ class PluginQueryServiceTest {
         PluginDetailDTO detail =
                 service.detail("team-a", "hello", "author-1", Map.of(), Set.of());
 
-        assertThat(detail.resolutionMode()).isEqualTo(PluginDetailResponse.ResolutionMode.OWNER_PREVIEW);
+        assertThat(detail.resolutionMode()).isEqualTo("OWNER_PREVIEW");
         assertThat(detail.ownerPreviewVersion().version()).isEqualTo("0.1.0");
         assertThat(detail.ownerPreviewVersion().status()).isEqualTo("PENDING_REVIEW");
         // 未上架没有可安装制品：这三个字段必须为空，前端才不会拼出装不上的命令。
@@ -525,7 +525,7 @@ class PluginQueryServiceTest {
         PluginDetailDTO detail = service.detail("team-a", "hello",
                 "author-1", Map.of(), Set.of());
 
-        assertThat(detail.resolutionMode()).isEqualTo(PluginDetailResponse.ResolutionMode.PUBLISHED);
+        assertThat(detail.resolutionMode()).isEqualTo("PUBLISHED");
         assertThat(detail.ownerPreviewVersion()).isNull();
     }
 

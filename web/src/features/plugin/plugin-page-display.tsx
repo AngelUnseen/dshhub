@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { components } from '@/api/generated/schema'
 import { useCopyToClipboard } from '@/shared/lib/clipboard'
 import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/button'
 
 export type PluginLifecycle = 'PENDING' | 'PUBLISHED' | 'HIDDEN' | 'ARCHIVED'
+
+/** 插件生命周期版本快照；与技能侧 `SkillLifecycleVersionResponse` 同一组字段。 */
+export type PluginLifecycleVersion = components['schemas']['PluginLifecycleVersionResponse']
 
 /**
  * 展示态由后端两个正交字段派生，和后端 `Plugin#isPublished()` 同一口径：
@@ -16,7 +20,7 @@ export type PluginLifecycle = 'PENDING' | 'PUBLISHED' | 'HIDDEN' | 'ARCHIVED'
 export function pluginLifecycle(plugin: {
   status?: string
   hidden?: boolean
-  publishedVersion?: unknown
+  publishedVersion?: PluginLifecycleVersion | null
 }): PluginLifecycle {
   if (plugin.status === 'ARCHIVED') return 'ARCHIVED'
   if (plugin.hidden) return 'HIDDEN'

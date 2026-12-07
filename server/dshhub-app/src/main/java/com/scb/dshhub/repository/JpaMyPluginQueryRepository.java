@@ -8,6 +8,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
+import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
@@ -180,8 +181,8 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                                             VisibilityDecision decision, Map<String, String> ownerNames) {
         PluginNamespaceContext context = namespaceContexts.contextOf(namespace);
         PluginVersion published = listedVersions.isEmpty() ? null : listedVersions.getFirst();
-        var publishedVersion = published == null ? null : new PluginSummaryResponse.PublishedVersion(
-                published.getId(), published.getVersion(), published.getStatus(), published.getPublishTimestamp());
+        var publishedVersion = published == null ? null : new PluginLifecycleVersionResponse(
+                published.getId(), published.getVersion(), published.getStatus().name());
         return new PluginSummaryResponse(
                 plugin.getId(),
                 namespace.getSlug(),

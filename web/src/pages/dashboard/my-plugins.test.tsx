@@ -142,7 +142,7 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
   it('keeps listed plugins free of any publish-state block', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({
       status: 'ACTIVE',
-      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED', publishTimestamp: 1_700_000_000 },
+      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
       latestVersion: '2.0.0',
       visibility: 'NAMESPACE_ONLY',
       noticeKey: 'plugin.visibility.notice.namespaceOnly',
@@ -159,7 +159,7 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({
       status: 'ACTIVE',
       hidden: true,
-      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED', publishTimestamp: 1_700_000_000 },
+      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
       statusKey: 'plugin.visibility.status.published',
       awaitingPublishVersion: '1.0.0',
     })]))

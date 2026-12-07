@@ -54,9 +54,11 @@ import java.util.List;
  * @param canManageLifecycle 调用方能否管理该插件的生命周期（改可见性、撤版本等）
  * @param status 插件状态码（{@code ACTIVE} / {@code ARCHIVED}）；与技能侧同为字符串，契约不绑定领域枚举
  * @param hidden 是否被平台隐藏
- * @param publishedVersion 最新已上架版本快照；未上架为 {@code null}
+ * @param publishedVersion 最新已上架版本快照；未上架为 {@code null}。与技能侧同用
+ *        {@link PluginLifecycleVersionResponse}
  * @param hasPendingWork 是否有待处理的版本工作（审核中 / 发布中 / 待上架）
- * @param resolutionMode 本次响应的解析口径：{@code PUBLISHED}（已上架）或 {@code OWNER_PREVIEW}（作者看自己的未上架插件）
+ * @param resolutionMode 本次响应的解析口径：{@code PUBLISHED}（已上架）或 {@code OWNER_PREVIEW}（作者看自己的未上架插件）。
+ *        与技能侧同为字符串，契约不绑定枚举——前端按字面量比较，新增口径不必改契约
  * @param ownerPreviewVersion 未上架的最新版本；{@code PUBLISHED} 口径下恒为 {@code null}
  */
 public record PluginDetailResponse(Long id,
@@ -88,28 +90,20 @@ public record PluginDetailResponse(Long id,
                                    boolean canManageLifecycle,
                                    String status,
                                    boolean hidden,
-                                   PluginSummaryResponse.PublishedVersion publishedVersion,
+                                   PluginLifecycleVersionResponse publishedVersion,
                                    boolean hasPendingWork,
-                                   ResolutionMode resolutionMode,
+                                   String resolutionMode,
                                    OwnerPreviewVersion ownerPreviewVersion) {
-
-    /** 详情的两种解析口径；与技能侧 {@code ResolutionMode} 同名同义。 */
-    public enum ResolutionMode {
-        /** 有已上架版本，走公开口径。 */
-        PUBLISHED,
-        /** 尚未上架，只有作者本人能看到这份预览。 */
-        OWNER_PREVIEW
-    }
 
     /**
      * 作者预览的版本快照。
      *
-     * <p>只在 {@link ResolutionMode#OWNER_PREVIEW} 下非空。{@code publishError} 是脱敏后的稳定错误码
+     * <p>只在 {@code resolutionMode=OWNER_PREVIEW} 下非空。{@code publishError} 是脱敏后的稳定错误码
      * （与「我的插件」同一组字段、同一口径），前端按码取文案，<b>不</b>解析文本。
      *
      * @param version 版本号
      * @param status 版本状态（{@code UPLOADED} / {@code PENDING_REVIEW} / {@code PUBLISHING} /
-     *               {@code PUBLISHING} / {@code REJECTED}）
+     *               {@code PUBLISH_FAILED} / {@code REJECTED}）
      * @param sourceType 来源（{@code npm} / {@code git} / {@code zip} / {@code folder}）
      * @param publishAttempt 已失败的发布次数
      * @param publishError 最近一次发布的脱敏失败原因；没有失败时为 {@code null}

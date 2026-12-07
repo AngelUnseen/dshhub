@@ -21,6 +21,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
+import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginPage;
@@ -139,8 +140,8 @@ class JpaMyPluginQueryRepositoryTest {
         // 容器状态只剩 ACTIVE / ARCHIVED；「已上架」由 publishedVersion 是否为空派生。
         assertThat(card.status()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(card.publishedVersion()).isNotNull();
-        assertThat(card.publishedVersion()).isEqualTo(new PluginSummaryResponse.PublishedVersion(
-                501L, "1.2.3", PluginVersionStatus.PUBLISHED, 1_800_000_000L));
+        assertThat(card.publishedVersion()).isEqualTo(
+                new PluginLifecycleVersionResponse(501L, "1.2.3", PluginVersionStatus.PUBLISHED.name()));
         assertThat(card.iconUrl()).isEqualTo("https://hub.example.com/dsh/icons/k.svg");
         assertThat(card.visibility()).isEqualTo("PUBLIC");
         assertThat(card.namespaceIsPublic()).isTrue();

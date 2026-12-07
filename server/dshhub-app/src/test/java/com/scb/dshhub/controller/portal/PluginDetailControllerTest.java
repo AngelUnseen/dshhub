@@ -22,7 +22,6 @@ import com.scb.dshhub.domain.namespace.NamespaceMember;
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginScanReportResponse;
 import com.scb.dshhub.dto.PluginScanSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
@@ -65,7 +64,7 @@ class PluginDetailControllerTest {
                 "owner-1", "Owner",
                 "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
                 null, null, null, null, false, PluginStatus.ACTIVE.name(), false, null, false,
-                PluginDetailResponse.ResolutionMode.PUBLISHED, null);
+                "PUBLISHED", null);
         when(query.detail(eq("team"), eq("demo"), any(), any(), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";
