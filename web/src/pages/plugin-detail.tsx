@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Clock, Globe, Lock, RefreshCw, Terminal, User, Users } from 'lucide-react'
+import { Archive, ArrowLeft, Clock, Globe, Lock, ShieldAlert, Terminal, User, Users } from 'lucide-react'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import { useAuth } from '@/features/auth/use-auth'
 import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
-import { PluginGovernanceControl, PluginVersionYankButton } from '@/features/plugin/plugin-governance-control'
+import { PluginGovernanceControl, PluginLifecycleControl, PluginVersionYankButton } from '@/features/plugin/plugin-governance-control'
 import { PluginScanReport } from '@/features/plugin/plugin-scan-report'
 import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { InstallForDshButton } from '@/features/plugin/install-for-dsh-button'
@@ -81,7 +81,10 @@ export function PluginDetailPage() {
   // 审核流程徽标与技能侧同一判定：只有作者预览口径、且版本在审核 / 扫描中才提示。
   const isReviewFlowPending = isDraft
     && ['PENDING_REVIEW', 'SCANNING', 'SCAN_FAILED'].includes(headlineVersion?.status ?? '')
-  const hasPendingOwnerPreview = ownerPreviewVersion?.status === 'PENDING_REVIEW'
+  // 可见性弹窗的置灰口径与服务端 PluginVisibilityQueryRepository.hasPendingWork() 对齐：
+  // 只要有在途版本（草稿 / 扫描 / 待审核 / 发布中 / 发布失败）服务端就 409 plugin.visibility.pending，
+  // 所以这里就按「有没有在途版本」判，不再只盯 PENDING_REVIEW 一档。
+  const hasInFlightVersion = ownerPreviewVersion != null
   const hasRejectedOwnerPreview = ownerPreviewVersion?.status === 'REJECTED'
   // 审核意见：generated OpenAPI 快照尚未重新生成（make generate-api），此处先做局部窄化。
   const reviewComment = (detail.data as { ownerPreviewReviewComment?: string } | undefined)
@@ -453,22 +456,33 @@ export function PluginDetailPage() {
             </Card>
           )}
 
-          {user && (detail.data.canManageLifecycle || hasRole('SUPER_ADMIN')) && (
+          {/* 两张卡：归档归作者/空间管理员（生命周期），下架/恢复只归超管（平台治理）。
+              两件事权限与语义都不同，合在一张「治理操作」卡里会让作者看见自己点不动的按钮。 */}
+          {user && detail.data.canManageLifecycle && (
             <Card className="p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <RefreshCw className="w-4 h-4 text-muted-foreground" />
-                <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.governance.manage')}</span>
+                <Archive className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.lifecycleTitle')}</span>
               </div>
-              <PluginGovernanceControl namespace={namespace} slug={slug}
-                name={displayName}
-                status={detail.data.status} hidden={detail.data.hidden}
-                canManage={detail.data.canManageLifecycle ?? false} canGovern={hasRole('SUPER_ADMIN')} />
+              <PluginLifecycleControl namespace={namespace} slug={slug} name={displayName}
+                status={detail.data.status} canManage />
+            </Card>
+          )}
+
+          {user && hasRole('SUPER_ADMIN') && detail.data.status !== 'ARCHIVED' && (
+            <Card className="p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <ShieldAlert className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.governanceTitle')}</span>
+              </div>
+              <PluginGovernanceControl namespace={namespace} slug={slug} name={displayName}
+                status={detail.data.status} hidden={detail.data.hidden} canGovern />
             </Card>
           )}
 
           {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && !detail.data.hidden && publishedVersion && (
             <PluginVisibilityDialog key={user.userId + '/' + coordinate} namespace={namespace} slug={slug}
-              visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasPendingOwnerPreview} />
+              visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasInFlightVersion} />
           )}
 
           {user && detail.data.canManageLifecycle && scanVersion && (

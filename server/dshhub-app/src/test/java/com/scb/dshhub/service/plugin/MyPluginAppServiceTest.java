@@ -192,7 +192,7 @@ class MyPluginAppServiceTest {
 
     private PluginSummaryResponse summary(long id) {
         return new PluginSummaryResponse(id, "team", "demo-" + id, "dsh-demo-" + id,
-                null, null, null, null, null, PluginStatus.ACTIVE, null, 0L, "PRIVATE", true,
+                null, null, null, null, PluginStatus.ACTIVE, null, 0L, "PRIVATE", true,
                 null, null, null);
     }
 }

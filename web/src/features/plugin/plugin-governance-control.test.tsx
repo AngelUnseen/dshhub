@@ -1,0 +1,57 @@
+/** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { ReactNode } from 'react'
+import { createInstance } from 'i18next'
+import { I18nextProvider } from 'react-i18next'
+import en from '@/i18n/locales/en.json'
+import { PluginGovernanceControl, PluginLifecycleControl } from './plugin-governance-control'
+
+const copy = en.plugin.governance
+
+async function mount(node: ReactNode) {
+  const i18n = createInstance()
+  await i18n.init({ lng: 'en', fallbackLng: false, resources: { en: { translation: en } } })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}>{node}</QueryClientProvider></I18nextProvider>)
+}
+
+function buttons() {
+  return screen.queryAllByRole('button').map(button => button.textContent)
+}
+
+describe('plugin governance split', () => {
+  afterEach(cleanup)
+
+  it('gives the owner archive and unarchive, and nothing else', async () => {
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ACTIVE" canManage />)
+    expect(buttons()).toEqual([copy.ARCHIVE])
+  })
+
+  it('swaps archive for unarchive once the plugin is archived', async () => {
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ARCHIVED" canManage />)
+    expect(buttons()).toEqual([copy.UNARCHIVE])
+  })
+
+  it('renders no lifecycle action without the manage capability', async () => {
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ACTIVE" canManage={false} />)
+    expect(buttons()).toEqual([])
+  })
+
+  it('keeps hide and restore on the governance side, driven by the hidden flag', async () => {
+    await mount(<PluginGovernanceControl namespace="team" slug="demo" name="demo" status="ACTIVE" canGovern />)
+    expect(buttons()).toEqual([copy.HIDE])
+    cleanup()
+    await mount(<PluginGovernanceControl namespace="team" slug="demo" name="demo" status="ACTIVE" hidden canGovern />)
+    expect(buttons()).toEqual([copy.RESTORE])
+  })
+
+  it('drops governance actions for archived plugins and for non-governors', async () => {
+    await mount(<PluginGovernanceControl namespace="team" slug="demo" name="demo" status="ARCHIVED" canGovern />)
+    expect(buttons()).toEqual([])
+    cleanup()
+    await mount(<PluginGovernanceControl namespace="team" slug="demo" name="demo" status="ACTIVE" canGovern={false} />)
+    expect(buttons()).toEqual([])
+  })
+})

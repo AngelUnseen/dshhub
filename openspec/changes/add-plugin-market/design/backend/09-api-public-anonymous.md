@@ -9,8 +9,9 @@
 
 市场搜索响应包含 `items`、`total`、`page` 和 `size`。
 市场摘要返回插件生命周期状态 `status` 和当前最新已上架版本 `publishedVersion`。
-版本摘要包含 `id`、`version`、`status`、`publishTimestamp`。兼容字段 `latestVersion`
-取同一版本的版本号。没有已上架版本时，两个版本字段均为 `null`。
+版本摘要包含 `id`、`version`、`status`、`publishTimestamp`；版本号只从 `publishedVersion.version` 读，
+不再下发扁平的兼容字段 `latestVersion`（市场卡片与「我的插件」同口径，页面只有一处版本来源）。
+没有已上架版本时 `publishedVersion` 为 `null`。
 
 ```yaml
 openapi: 3.1.0

@@ -6,7 +6,7 @@ import { useAuth } from '@/features/auth/use-auth'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
 import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
 import { pluginLifecycle } from '@/features/plugin/plugin-page-display'
-import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
+import { PluginGovernanceControl, PluginLifecycleControl } from '@/features/plugin/plugin-governance-control'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import { useVisibleLabels } from '@/shared/hooks/use-label-queries'
 import { useDebounce } from '@/shared/hooks/use-debounce'
@@ -129,9 +129,12 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
                       {lifecycle === 'PUBLISHED' && row.noticeKey && <p className="text-muted-foreground">{t(row.noticeKey)}</p>}
                     </td>
                     <td className="p-2">
-                      <PluginGovernanceControl namespace={namespace} slug={slug} name={title}
-                        status={rowStatus} hidden={row.hidden} canManage={canManage}
-                        canGovern={superAdmin} />
+                      <div className="flex flex-wrap gap-2">
+                        <PluginLifecycleControl namespace={namespace} slug={slug} name={title}
+                          status={rowStatus} canManage={canManage} />
+                        <PluginGovernanceControl namespace={namespace} slug={slug} name={title}
+                          status={rowStatus} hidden={row.hidden} canGovern={superAdmin} />
+                      </div>
                     </td>
                   </tr>
                 )

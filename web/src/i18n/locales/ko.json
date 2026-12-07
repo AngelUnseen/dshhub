@@ -3973,6 +3973,8 @@
       "rejectedBadge": "검토 반려",
       "rejectedFeedbackLabel": "검토자 의견",
       "rejectedFeedbackFallback": "반려 의견이 제공되지 않았습니다.",
+      "lifecycleTitle": "수명 주기",
+      "governanceTitle": "플랫폼 거버넌스",
       "authorLabel": "작성자 {{name}}",
       "back": "뒤로 가기",
       "tabOverview": "개요",

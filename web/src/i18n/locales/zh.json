@@ -3973,6 +3973,8 @@
       "rejectedBadge": "审核未通过",
       "rejectedFeedbackLabel": "拒绝反馈",
       "rejectedFeedbackFallback": "管理员未填写拒绝反馈。",
+      "lifecycleTitle": "生命周期",
+      "governanceTitle": "平台治理",
       "authorLabel": "作者 {{name}}",
       "back": "返回上一页",
       "tabOverview": "概述",

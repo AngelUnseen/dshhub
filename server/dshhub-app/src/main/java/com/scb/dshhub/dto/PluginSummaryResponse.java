@@ -16,10 +16,10 @@ import java.util.List;
  * @param summary 一句话简介（单语）；为 {@code null} 时卡片不占位
  * @param iconUrl 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）
  * @param author 作者展示名（由 {@code owner_id} 回查用户账号）；可为 {@code null}
- * @param latestVersion 当前最新已上架版本；无 {@code PUBLISHED} 版本时为 {@code null}
  * @param status 插件生命周期状态
  * @param publishedVersion 当前最新已上架版本的生命周期摘要；与技能侧同用
- *        {@link PluginLifecycleVersionResponse}，无 {@code PUBLISHED} 版本时为 {@code null}
+ *        {@link PluginLifecycleVersionResponse}，无 {@code PUBLISHED} 版本时为 {@code null}。
+ *        版本号只从这里读，不再另发扁平的 {@code latestVersion}
  * @param promptCopyCount 复制提示词次数（与详情页、「我的插件」同源同字段）
  * @param visibility 可见范围（市场页只列 {@code PUBLIC}）
  * @param namespaceIsPublic 所属空间是否公开（市场页只列公开空间）
@@ -38,7 +38,6 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     String summary,
                                     String iconUrl,
                                     String author,
-                                    String latestVersion,
                                     PluginStatus status,
                                     PluginLifecycleVersionResponse publishedVersion,
                                     long promptCopyCount,
@@ -51,33 +50,33 @@ public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String publishError,
                                     boolean hidden) {
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
-            String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
+            String summary, String iconUrl, String author, PluginStatus status,
             PluginLifecycleVersionResponse publishedVersion, long promptCopyCount, String visibility,
             boolean namespaceIsPublic, String statusKey, String noticeKey, List<LabelDto> labels) {
-        this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
+        this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
                 null, null, false);
     }
 
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
-            String summary, String iconUrl, String author, String latestVersion, PluginStatus status,
+            String summary, String iconUrl, String author, PluginStatus status,
             PluginLifecycleVersionResponse publishedVersion, long promptCopyCount, String visibility,
             boolean namespaceIsPublic, String statusKey, String noticeKey, List<LabelDto> labels,
             String awaitingPublishVersion, String publishError) {
-        this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, latestVersion, status,
+        this(id, namespace, slug, packageName, displayName, summary, iconUrl, author, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
                 awaitingPublishVersion, publishError, false);
     }
 
     public PluginSummaryResponse withPublication(String awaitingPublishVersion, String publishError) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, iconUrl, author,
-                latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
+                status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
                 statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden);
     }
 
     public PluginSummaryResponse withLabels(List<LabelDto> labels) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, iconUrl, author,
-                latestVersion, status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
+                status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
                 statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden);
     }
 

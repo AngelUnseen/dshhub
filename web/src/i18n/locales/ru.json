@@ -3979,6 +3979,8 @@
       "rejectedBadge": "Ревью отклонено",
       "rejectedFeedbackLabel": "Комментарий ревьюера",
       "rejectedFeedbackFallback": "Комментарий об отклонении не предоставлен.",
+      "lifecycleTitle": "Жизненный цикл",
+      "governanceTitle": "Управление платформой",
       "authorLabel": "Автор: {{name}}",
       "back": "Назад",
       "tabOverview": "Обзор",

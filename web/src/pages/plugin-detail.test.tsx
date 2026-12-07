@@ -47,9 +47,12 @@ vi.mock('@/shared/lib/toast', () => ({ toast: { error: toastError } }))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: manager ? { userId: 'owner' } : null, hasRole: () => false }) }))
 vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () => null }))
 vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
-vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({ PluginVisibilityDialog: () => <button>Change visibility</button> }))
+vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({
+  PluginVisibilityDialog: ({ disabled }: { disabled?: boolean }) => <button disabled={disabled}>Change visibility</button>,
+}))
 vi.mock('@/features/plugin/plugin-scan-report', () => ({ PluginScanReport: () => <p>Managed scan evidence</p> }))
 vi.mock('@/features/plugin/plugin-governance-control', () => ({
+  PluginLifecycleControl: () => null,
   PluginGovernanceControl: () => null,
   PluginVersionYankButton: ({ version }: { version: string }) => <button>Yank {version}</button>,
 }))
@@ -186,6 +189,11 @@ it('shows visibility editing only for eligible managed details', () => {
   active = false
   view.rerender(<PluginDetailPage />)
   expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
+  // 有在途版本（服务端 hasPendingWork 会 409 plugin.visibility.pending）：入口保留但置灰。
+  active = true
+  pending = true
+  view.rerender(<PluginDetailPage />)
+  expect(screen.getByRole('button', { name: 'Change visibility' })).toHaveProperty('disabled', true)
 })
 
 it('offers withdrawal beside the published version, never beside a yanked version', () => {
@@ -234,7 +242,6 @@ it('S17 refreshes stale details and copies the replacement prompt verbatim', asy
   dataUpdatedAt = Date.now() - 61_000
   const replacement = 'Install demo@1.0.0 using the document for 1.0.0'
   refetch.mockResolvedValue({ data: {
-    latestVersion: '1.0.0',
     installPrompt: replacement,
     publishedVersion: { id: 3, version: '1.0.0', status: 'PUBLISHED' },
   } })

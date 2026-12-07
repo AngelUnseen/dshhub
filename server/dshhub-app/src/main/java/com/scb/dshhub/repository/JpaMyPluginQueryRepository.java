@@ -192,7 +192,6 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 blankToNull(plugin.getSummary()),
                 queryService.iconUrl(plugin.getIconKey()),
                 firstNonBlank(ownerNames.get(plugin.getOwnerId()), namespace.getDisplayName()),
-                publishedVersion == null ? null : publishedVersion.version(),
                 plugin.getStatus(),
                 publishedVersion,
                 plugin.getPromptCopyCount(),

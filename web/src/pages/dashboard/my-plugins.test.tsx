@@ -59,7 +59,6 @@ function makeItem(overrides: Item = {}): Item {
     namespaceIsPublic: true,
     statusKey: 'plugin.visibility.status.namespaceOnly',
     noticeKey: null,
-    latestVersion: null,
     promptCopyCount: 0,
     ...overrides,
   }
@@ -143,7 +142,6 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({
       status: 'ACTIVE',
       publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
-      latestVersion: '2.0.0',
       visibility: 'NAMESPACE_ONLY',
       noticeKey: 'plugin.visibility.notice.namespaceOnly',
     })]))

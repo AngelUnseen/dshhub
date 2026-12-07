@@ -176,7 +176,7 @@ public class PluginSearchAppService {
                 blankToNull(plugin.getDisplayName()), blankToNull(plugin.getSummary()),
                 pluginQueryService.iconUrl(plugin.getIconKey()),
                 firstNonBlank(ownerNames.get(plugin.getOwnerId()), namespace.getDisplayName()),
-                publishedVersion == null ? null : publishedVersion.version(), plugin.getStatus(), publishedVersion,
+                plugin.getStatus(), publishedVersion,
                 plugin.getPromptCopyCount(), plugin.getVisibility().name(), context.isPublic(),
                 decision.statusKey(), decision.noticeKey(), null);
     }

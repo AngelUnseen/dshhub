@@ -32,6 +32,7 @@ vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () =>
 vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({ PluginVisibilityDialog: () => null }))
 vi.mock('@/features/plugin/plugin-scan-report', () => ({ PluginScanReport: () => null }))
 vi.mock('@/features/plugin/plugin-governance-control', () => ({
+  PluginLifecycleControl: () => null,
   PluginGovernanceControl: () => null,
   PluginVersionYankButton: () => null,
 }))
@@ -42,7 +43,6 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
     refetch: vi.fn(),
     data: {
       packageName: 'demo',
-      latestVersion: '2.0.0',
       installPrompt: 'Install demo@2.0.0 using the document for 2.0.0',
       resolutionMode: 'PUBLISHED',
       ...gitFields,

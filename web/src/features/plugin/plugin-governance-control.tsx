@@ -47,27 +47,45 @@ function errorKey(error: unknown) {
     : prefix + 'error'
 }
 
-export function PluginGovernanceControl({ namespace, slug, name, status, hidden, canManage, canGovern }: {
-  namespace: string; slug: string; name: string; status: string | undefined; hidden?: boolean
-  canManage: boolean; canGovern: boolean
+/** 单个生命周期动作按钮：确认弹窗、失败原因与成功回调都在这一处，调用方只管给出动作。 */
+function PluginActionButton({ namespace, slug, name, action }: {
+  namespace: string; slug: string; name: string; action: Action
 }) {
   const { t } = useTranslation()
-  const [action, setAction] = useState<Action | null>(null)
+  const [open, setOpen] = useState(false)
   const mutation = useAction(namespace, slug)
-  const actions: Action[] = []
-  if (canGovern && status !== 'ARCHIVED') actions.push(hidden ? 'RESTORE' : 'HIDE')
-  if (canManage) actions.push(status === 'ARCHIVED' ? 'UNARCHIVE' : 'ARCHIVE')
-  return <div className="flex flex-wrap gap-2">
-    {actions.map(value => <Button key={value} size="sm" variant="outline"
-      onClick={() => { mutation.reset(); setAction(value) }}>{t(prefix + value)}</Button>)}
-    <ConfirmDialog open={action !== null} onOpenChange={open => { if (!open) setAction(null) }}
-      title={action ? t(prefix + action) : ''}
+  return <>
+    <Button size="sm" variant="outline" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + action)}</Button>
+    <ConfirmDialog open={open} onOpenChange={setOpen}
+      title={t(prefix + action)}
       description={<>{name}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
-      confirmText={action ? t(prefix + action) : undefined}
+      confirmText={t(prefix + action)}
       variant={action === 'ARCHIVE' || action === 'HIDE' ? 'destructive' : 'default'}
       closeOnConfirm={false}
-      onConfirm={async () => { if (action) try { await mutation.mutateAsync({ action }); setAction(null) } catch { /* Error is shown in the dialog. */ } }} />
-  </div>
+      onConfirm={async () => { try { await mutation.mutateAsync({ action }); setOpen(false) } catch { /* Error is shown in the dialog. */ } }} />
+  </>
+}
+
+/**
+ * 生命周期：归档 / 取消归档，归作者与空间管理员（{@code canManageLifecycle}）。
+ * 与平台治理分开成两张卡——归档是「内容下架」，下架 / 恢复上架是「平台裁决」。
+ */
+export function PluginLifecycleControl({ namespace, slug, name, status, canManage }: {
+  namespace: string; slug: string; name: string; status: string | undefined; canManage: boolean
+}) {
+  if (!canManage) return null
+  return <PluginActionButton namespace={namespace} slug={slug} name={name}
+    action={status === 'ARCHIVED' ? 'UNARCHIVE' : 'ARCHIVE'} />
+}
+
+/** 平台治理：下架 / 恢复上架，只归超管；已归档插件没有下架维度（服务端同样拒绝）。 */
+export function PluginGovernanceControl({ namespace, slug, name, status, hidden, canGovern }: {
+  namespace: string; slug: string; name: string; status: string | undefined; hidden?: boolean
+  canGovern: boolean
+}) {
+  if (!canGovern || status === 'ARCHIVED') return null
+  return <PluginActionButton namespace={namespace} slug={slug} name={name}
+    action={hidden ? 'RESTORE' : 'HIDE'} />
 }
 
 export function PluginVersionYankButton({ namespace, slug, version, onSuccess }: {

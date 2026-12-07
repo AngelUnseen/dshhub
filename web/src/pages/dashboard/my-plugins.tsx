@@ -5,7 +5,7 @@ import type { components, paths } from '@/api/generated/schema'
 import { fetchJson, WEB_API_PREFIX } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
-import { PluginGovernanceControl } from '@/features/plugin/plugin-governance-control'
+import { PluginGovernanceControl, PluginLifecycleControl } from '@/features/plugin/plugin-governance-control'
 import { pluginLifecycle } from '@/features/plugin/plugin-page-display'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import {
@@ -200,13 +200,19 @@ export function MyPluginsPage() {
                   </span>
                 </div>
                 <p className="mt-1 break-words text-sm text-muted-foreground">
-                  @{item.namespace} · {item.latestVersion ?? '—'} · {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}
+                  @{item.namespace} · {item.publishedVersion?.version ?? '—'} · {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {item.status && <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
-                  name={item.packageName ?? item.slug} status={item.status} hidden={hidden}
-                  canManage canGovern={superAdmin} />}
+                {item.status && (
+                  <>
+                    <PluginLifecycleControl namespace={item.namespace} slug={item.slug}
+                      name={item.packageName ?? item.slug} status={item.status} canManage />
+                    <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
+                      name={item.packageName ?? item.slug} status={item.status} hidden={hidden}
+                      canGovern={superAdmin} />
+                  </>
+                )}
               </div>
             </div>
             {lifecycle === 'PUBLISHED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}

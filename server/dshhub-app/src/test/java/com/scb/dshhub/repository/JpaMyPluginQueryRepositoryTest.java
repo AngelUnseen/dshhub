@@ -136,7 +136,6 @@ class JpaMyPluginQueryRepositoryTest {
 
         PluginSummaryResponse card = page.items().get(0);
         assertThat(card.promptCopyCount()).isEqualTo(128L);
-        assertThat(card.latestVersion()).isEqualTo("1.2.3");
         // 容器状态只剩 ACTIVE / ARCHIVED；「已上架」由 publishedVersion 是否为空派生。
         assertThat(card.status()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(card.publishedVersion()).isNotNull();
@@ -150,7 +149,7 @@ class JpaMyPluginQueryRepositoryTest {
 
         Set<String> keys = keysOf(card);
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "displayName",
-                "summary", "iconUrl", "author", "latestVersion", "status", "publishedVersion", "promptCopyCount",
+                "summary", "iconUrl", "author", "status", "publishedVersion", "promptCopyCount",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "hidden");
         assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict",
                 "capabilities", "redLineCodes", "installPrompt", "repositoryUrl", "title", "description");
@@ -272,7 +271,7 @@ class JpaMyPluginQueryRepositoryTest {
         // T13 新增的发布等待面：作者凭 awaitingPublishVersion/publishError 看到
         // 「已通过审核，等待发布」与脱敏原因（design §4.6 附表）；其余口径不变。
         assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "status",
-                "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "latestVersion",
+                "visibility", "namespaceIsPublic", "statusKey", "noticeKey",
                 "promptCopyCount", "displayName", "summary", "iconUrl", "author", "publishedVersion",
                 "awaitingPublishVersion", "publishError", "hidden");
         assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict", "capabilities",

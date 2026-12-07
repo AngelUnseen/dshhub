@@ -134,7 +134,7 @@ class PluginMarketLabelFilterTest {
                         .andExpect(jsonPath("$.data.items[0].id").doesNotHaveJsonPath())
                         .andExpect(jsonPath("$.data.items[0].publishedVersion.id").value(91))
                         .andExpect(jsonPath("$.data.items[0].publishedVersion.status").value("PUBLISHED"))
-                        .andExpect(jsonPath("$.data.items[0].latestVersion").value("1.2.3"))
+                        .andExpect(jsonPath("$.data.items[0].publishedVersion.version").value("1.2.3"))
                         .andExpect(jsonPath("$.data.items[0].labels").doesNotHaveJsonPath());
                 mvc.perform(get(path).param("label", "colorful", "classic").param("size", "1").param("sortBy", "name"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))

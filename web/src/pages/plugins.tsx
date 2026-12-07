@@ -133,7 +133,11 @@ export function PluginsPage() {
                   </div>
                   <p className="break-all text-sm text-muted-foreground">{item.packageName}</p>
                   <p className="break-words text-sm">{item.summary}</p>
-                  <p className="text-sm text-muted-foreground">{item.latestVersion} · {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}</p>
+                  {/* 版本只从 publishedVersion 读：与详情页、我的插件同一份投影，不再有扁平 latestVersion。 */}
+                  <p className="text-sm text-muted-foreground">
+                    {item.publishedVersion?.version && <span className="font-mono">v{item.publishedVersion.version} · </span>}
+                    {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}
+                  </p>
                 </Card>
               </li>
             )
