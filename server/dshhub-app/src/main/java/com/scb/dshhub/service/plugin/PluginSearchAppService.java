@@ -11,7 +11,6 @@ import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.search.SearchQuery;
@@ -136,8 +135,9 @@ public class PluginSearchAppService {
                 .thenComparing(PluginVersion::getId, Comparator.reverseOrder());
         versionsByPluginId.values().forEach(versions -> versions.sort(latestFirst));
 
-        var actor = new PluginVisibilityActor(scope.userId(), scope.memberNamespaceIds(),
-                scope.adminNamespaceIds(), scope.platformWideAccess());
+        // 搜索 Scope 只有 id 集合：还原成角色表后仍走三参数口径（与可见性策略同一入口）。
+        var roles = PluginVisibilityPolicy.rolesOf(scope.memberNamespaceIds(), scope.adminNamespaceIds());
+        var platformRoles = scope.platformWideAccess() ? Set.of("SUPER_ADMIN") : Set.<String>of();
         Namespace managedNamespace = namespaceId != null && scope.memberNamespaceIds().contains(namespaceId)
                 ? namespacesById.get(namespaceId) : null;
         PluginNamespaceContext managedContext = managedNamespace == null ? null
@@ -148,7 +148,8 @@ public class PluginSearchAppService {
                 .filter(plugin -> namespaceId == null || namespaceId.equals(plugin.getNamespaceId()))
                 .filter(plugin -> {
                     var decision = PluginVisibilityPolicy.evaluate(plugin,
-                            namespaceContexts.contextOf(namespacesById.get(plugin.getNamespaceId())), actor);
+                            namespaceContexts.contextOf(namespacesById.get(plugin.getNamespaceId())),
+                            scope.userId(), roles, platformRoles);
                     return managedContext == null
                             ? plugin.isPublished() && decision.inIndex()
                             : decision.canView();
@@ -158,14 +159,15 @@ public class PluginSearchAppService {
 
         return pagePlugins.stream().map(plugin -> toSummaryResponse(plugin,
                 namespacesById.get(plugin.getNamespaceId()), versionsByPluginId.getOrDefault(plugin.getId(), List.of()),
-                actor, ownerNames)).toList();
+                scope.userId(), roles, platformRoles, ownerNames)).toList();
     }
 
     private PluginSummaryResponse toSummaryResponse(Plugin plugin, Namespace namespace,
-            List<PluginVersion> versions, PluginVisibilityActor actor,
+            List<PluginVersion> versions, String userId,
+            Map<Long, NamespaceRole> namespaceRoles, Set<String> platformRoles,
             Map<String, String> ownerNames) {
         var context = namespaceContexts.contextOf(namespace);
-        var decision = PluginVisibilityPolicy.evaluate(plugin, context, actor);
+        var decision = PluginVisibilityPolicy.evaluate(plugin, context, userId, namespaceRoles, platformRoles);
         PluginVersion published = versions.isEmpty() ? null : versions.getFirst();
         var publishedVersion = published == null ? null : new PluginSummaryResponse.PublishedVersion(
                 published.getId(), published.getVersion(), published.getStatus(), published.getPublishTimestamp());

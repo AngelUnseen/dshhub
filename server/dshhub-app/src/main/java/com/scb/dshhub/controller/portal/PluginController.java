@@ -14,6 +14,7 @@ import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -79,10 +80,14 @@ public class PluginController extends BaseApiController {
     public ApiResponse<PluginDetailResponse> getPluginDetail(
             @PathVariable String namespace,
             @PathVariable String slug,
-            @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
-        PluginQueryService.PluginDetailDTO detail =
-                pluginQueryService.detail(namespace, slug, PluginActorProjections.actor(principal, roles));
+            @RequestAttribute(value = "userId", required = false) String userId,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        Map<Long, NamespaceRole> namespaceRoles = userNsRoles != null ? userNsRoles : Map.of();
+        Set<String> platformRoles = principal == null || principal.platformRoles() == null
+                ? Set.of() : principal.platformRoles();
+        PluginQueryService.PluginDetailDTO detail = pluginQueryService.detail(
+                namespace, slug, userId, namespaceRoles, platformRoles);
         PluginDetailResponse response = new PluginDetailResponse(
                 detail.id(),
                 detail.namespace(),
@@ -129,10 +134,14 @@ public class PluginController extends BaseApiController {
             @PathVariable String slug,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
-            @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+            @RequestAttribute(value = "userId", required = false) String userId,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        Map<Long, NamespaceRole> namespaceRoles = userNsRoles != null ? userNsRoles : Map.of();
+        Set<String> platformRoles = principal == null || principal.platformRoles() == null
+                ? Set.of() : principal.platformRoles();
         Page<PluginVersionSummaryResponse> versions = pluginQueryService.versionList(
-                namespace, slug, PluginActorProjections.actor(principal, userNsRoles), PageRequest.of(page, size));
+                namespace, slug, userId, namespaceRoles, platformRoles, PageRequest.of(page, size));
         return ok("response.success.read", PageResponse.from(versions));
     }
 }

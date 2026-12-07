@@ -6,7 +6,6 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
 import com.scb.dshhub.dto.PluginSummaryResponse;
@@ -20,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -138,7 +138,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
         Map<Long, Namespace> namespacesById = namespacesById(pageItems);
         Map<Long, List<PluginVersion>> versionsByPlugin = loadPublishedVersions(pageItems);
         Map<String, String> ownerNames = ownerNames(pageItems);
-        var actor = PluginVisibilityActor.of(userId, java.util.Set.of(), false);
+        // 「我的插件」不看空间成员身份：只认作者本人，所以角色表为空（与技能侧同口径）。
         List<PluginSummaryResponse> items = new ArrayList<>(pageItems.size());
         for (Plugin plugin : pageItems) {
             Namespace namespace = namespacesById.get(plugin.getNamespaceId());
@@ -146,7 +146,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 continue;
             }
             VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
-                    namespaceContexts.contextOf(namespace), actor);
+                    namespaceContexts.contextOf(namespace), userId, Map.of(), Set.of());
             items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision,
                     ownerNames));
         }
@@ -162,7 +162,6 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
         Map<Long, List<PluginVersion>> versionsByPlugin = loadPublishedVersions(pageItems);
         Map<String, String> ownerNames = ownerNames(pageItems);
         // 隐藏视图跨 owner 且只给 SUPER_ADMIN：不查发布等待态，也不生成管理入口。
-        var actor = PluginVisibilityActor.of("governance", java.util.Set.of(), true);
         List<PluginSummaryResponse> items = new ArrayList<>(pageItems.size());
         for (Plugin plugin : pageItems) {
             Namespace namespace = namespacesById.get(plugin.getNamespaceId());
@@ -170,7 +169,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 continue;
             }
             VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
-                    namespaceContexts.contextOf(namespace), actor);
+                    namespaceContexts.contextOf(namespace), "governance", Map.of(), Set.of("SUPER_ADMIN"));
             items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision,
                     ownerNames));
         }

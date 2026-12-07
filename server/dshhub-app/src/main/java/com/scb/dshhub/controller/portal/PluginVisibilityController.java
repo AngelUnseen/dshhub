@@ -15,6 +15,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,12 +45,16 @@ public class PluginVisibilityController extends BaseApiController {
     @Operation(operationId = "changePluginVisibility")
     public ApiResponse<PluginVisibilityAppService.VisibilityResponse> change(@PathVariable String namespace, @PathVariable String slug,
                        @Valid @RequestBody VisibilityRequest body,
-                       @AuthenticationPrincipal PlatformPrincipal principal,
+                       @RequestAttribute(value = "userId", required = false) String userId,
                        @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+                       @AuthenticationPrincipal PlatformPrincipal principal,
                        HttpServletRequest request) {
+        Map<Long, NamespaceRole> namespaceRoles = roles != null ? roles : Map.of();
+        Set<String> platformRoles = principal == null || principal.platformRoles() == null
+                ? Set.of() : principal.platformRoles();
         PluginVisibility requested = parse(body.visibility());
         var result = visibility.change(namespace, slug, requested, body.reasonCode(),
-                PluginActorProjections.actor(principal, roles), AuditRequestContext.from(request));
+                userId, namespaceRoles, platformRoles, AuditRequestContext.from(request));
         return responses.ok("response.success", result);
     }
 
@@ -68,15 +73,26 @@ public class PluginVisibilityController extends BaseApiController {
 
     @GetMapping("/{namespace}/{slug}/visibility")
     public ApiResponse<PluginVisibilityAppService.VisibilityResponse> state(@PathVariable String namespace, @PathVariable String slug,
-            @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
-        return responses.ok("response.success", visibility.state(namespace, slug, PluginActorProjections.actor(principal, roles)));
+            @RequestAttribute(value = "userId", required = false) String userId,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        Map<Long, NamespaceRole> namespaceRoles = roles != null ? roles : Map.of();
+        Set<String> platformRoles = principal == null || principal.platformRoles() == null
+                ? Set.of() : principal.platformRoles();
+        return responses.ok("response.success",
+                visibility.state(namespace, slug, userId, namespaceRoles, platformRoles));
     }
     @PostMapping("/{namespace}/{slug}/visibility/withdraw")
     public ApiResponse<PluginVisibilityAppService.VisibilityResponse> withdraw(@PathVariable String namespace, @PathVariable String slug,
-            @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles, HttpServletRequest request) {
-        return responses.ok("response.success", visibility.withdraw(namespace, slug, PluginActorProjections.actor(principal, roles), AuditRequestContext.from(request)));
+            @RequestAttribute(value = "userId", required = false) String userId,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest request) {
+        Map<Long, NamespaceRole> namespaceRoles = roles != null ? roles : Map.of();
+        Set<String> platformRoles = principal == null || principal.platformRoles() == null
+                ? Set.of() : principal.platformRoles();
+        return responses.ok("response.success",
+                visibility.withdraw(namespace, slug, userId, namespaceRoles, platformRoles,
+                        AuditRequestContext.from(request)));
     }
 
     public record VisibilityRequest(

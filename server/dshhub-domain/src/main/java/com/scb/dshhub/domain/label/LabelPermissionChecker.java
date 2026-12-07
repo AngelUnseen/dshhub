@@ -84,8 +84,8 @@ public class LabelPermissionChecker {
     /**
      * 插件资源管理权的原子判定：作者本人或空间治理者。
      *
-     * <p>刻意只收「已展开的命名空间治理身份」而不是角色表，让调用方各自决定从哪里取：
-     * 写路径拿 {@code namespaceId → role}，读路径拿 {@code PluginVisibilityActor#adminNamespaceIds}。
+     * <p>刻意只收「已展开的命名空间治理身份」这一个布尔值，让调用方各自决定从哪里取：
+     * 写路径与读路径都先拿到 {@code namespaceId → role} 表，再由本方法之外的代码翻成治理身份。
      */
     public static boolean canManagePlugin(Plugin plugin, String userId, boolean namespaceAdmin) {
         return userId != null && (userId.equals(plugin.getOwnerId()) || namespaceAdmin);

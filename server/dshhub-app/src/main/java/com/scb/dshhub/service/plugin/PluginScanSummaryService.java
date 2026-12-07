@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
+import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.PluginRepository;
@@ -16,11 +17,11 @@ import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.dto.PluginScanReportResponse;
 import com.scb.dshhub.dto.PluginScanSummaryResponse;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -83,14 +84,18 @@ public class PluginScanSummaryService {
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
      * @param version 精确版本号
-     * @param actor 调用方投影（匿名也可传 {@link PluginVisibilityActor#anonymous()}）
+     * @param userId 调用方用户 id；匿名传 {@code null}
+     * @param namespaceRoles 调用方的 {@code namespaceId → role} 表
+     * @param platformRoles 调用方的平台角色码
      * @return 命中即有 {@code SUCCEEDED}；未命中与不可见都是 {@code NOT_FOUND}
      */
     @Transactional(readOnly = true)
     public PluginQueryService.Lookup<PluginScanSummaryResponse> userSummary(String namespaceSlug,
                                                                           String pluginSlug,
                                                                           String version,
-                                                                          PluginVisibilityActor actor) {
+                                                                          String userId,
+                                                                          Map<Long, NamespaceRole> namespaceRoles,
+                                                                          Set<String> platformRoles) {
         Optional<Namespace> namespace = namespaces.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
             return PluginQueryService.Lookup.notFound();
@@ -101,7 +106,7 @@ public class PluginScanSummaryService {
         }
         PluginNamespaceContext context = namespaceContexts.contextOf(namespace.get());
         boolean canView = PluginVisibilityPolicy.evaluate(plugin.get(), context,
-                actor == null ? PluginVisibilityActor.anonymous() : actor).canView();
+                userId, namespaceRoles, platformRoles).canView();
         if (!canView) {
             return PluginQueryService.Lookup.notFound();
         }
@@ -124,14 +129,14 @@ public class PluginScanSummaryService {
      *
      * @param reportId 报告 id
      * @param userId 当前用户 id
-     * @param memberNamespaceIds 当前用户所在空间 id 集合
+     * @param namespaceRoles 当前用户的 {@code namespaceId → role} 表
      * @param platformRoles 当前用户平台角色集合
      * @return 完整证据；不存在 {@code NOT_FOUND}、无权 {@code FORBIDDEN}
      */
     @Transactional(readOnly = true)
     public PluginQueryService.Lookup<PluginScanReportResponse> governanceReport(Long reportId,
                                                                                String userId,
-                                                                               Set<Long> memberNamespaceIds,
+                                                                               Map<Long, NamespaceRole> namespaceRoles,
                                                                                Set<String> platformRoles) {
         if (reportId == null) {
             return PluginQueryService.Lookup.notFound();
@@ -147,8 +152,9 @@ public class PluginScanSummaryService {
         if (plugin == null) {
             return PluginQueryService.Lookup.notFound();
         }
+        // 报告可读性只关心「是不是某个空间的成员」，与角色名无关，所以这里摊平成 id 集合。
         if (!PluginScanReportAccessPolicy.canRead(plugin.getNamespaceId(), version.getCreatedBy(), userId,
-                memberNamespaceIds, platformRoles)) {
+                namespaceRoles == null ? Set.of() : namespaceRoles.keySet(), platformRoles)) {
             return PluginQueryService.Lookup.forbidden();
         }
         return PluginQueryService.Lookup.found(toResponse(row));
@@ -157,12 +163,14 @@ public class PluginScanSummaryService {
     /** Reads a version's latest successful report for its current owner or namespace administrators. */
     @Transactional(readOnly = true)
     public PluginQueryService.Lookup<PluginScanReportResponse> managementReport(
-            String namespaceSlug, String slug, String version, PluginVisibilityActor actor) {
+            String namespaceSlug, String slug, String version,
+            String userId, Map<Long, NamespaceRole> namespaceRoles, Set<String> platformRoles) {
         var namespace = namespaces.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) return PluginQueryService.Lookup.notFound();
         var plugin = plugins.findByNamespaceIdAndSlug(namespace.get().getId(), slug);
         if (plugin.isEmpty()) return PluginQueryService.Lookup.notFound();
-        if (!com.scb.dshhub.domain.plugin.service.PluginLabelService.canManage(plugin.get(), actor)) {
+        if (!com.scb.dshhub.domain.plugin.service.PluginLabelService.canManage(
+                plugin.get(), userId, namespaceRoles, platformRoles)) {
             return PluginQueryService.Lookup.forbidden();
         }
         return versions.findByPluginIdAndVersion(plugin.get().getId(), version)

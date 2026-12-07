@@ -1,5 +1,8 @@
 package com.scb.dshhub.dto;
 
+import com.scb.dshhub.domain.plugin.PluginStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.util.List;
 
 /**
@@ -66,8 +69,6 @@ public record PluginDetailResponse(Long id,
                                    String iconUrl,
                                    String ownerId,
                                    String ownerDisplayName,
-                                   @io.swagger.v3.oas.annotations.media.Schema(nullable = true, format = "uri",
-                                           description = "Absolute public plugin page URL, or null when no trusted public website is configured")
                                    String webUrl,
                                    String visibility,
                                    boolean namespaceIsPublic,
@@ -83,7 +84,7 @@ public record PluginDetailResponse(Long id,
                                    List<LabelDto> labels,
                                    String manualInstallCommand,
                                    boolean canManageLifecycle,
-                                   com.scb.dshhub.domain.plugin.PluginStatus status,
+                                   PluginStatus status,
                                    boolean hidden,
                                    PluginSummaryResponse.PublishedVersion publishedVersion,
                                    boolean hasPendingWork,

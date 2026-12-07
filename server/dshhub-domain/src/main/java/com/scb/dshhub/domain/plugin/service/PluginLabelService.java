@@ -113,19 +113,31 @@ public class PluginLabelService {
     }
 
     /**
-     * 资源管理权的调用方投影形态，供详情页 {@code canManageLifecycle}（前端据此决定是否
-     * 显示标签面板，与技能侧同口径）、可见性端点与扫描摘要复用。
+     * 资源管理权判定，供详情页 {@code canManageLifecycle}（前端据此决定是否显示标签面板，
+     * 与技能侧同口径）、可见性端点与扫描摘要复用。
      *
-     * <p>不在这里重写规则：与写入口共用 {@link LabelPermissionChecker#canManagePlugin}。
+     * <p>身份参数与技能侧 {@code LabelPermissionChecker#canManageSkillLabel} 同形：
+     * {@code userId + namespaceId → role + platformRoles}，不再另造调用方投影对象。
+     * 不在这里重写规则：与写入口共用 {@link LabelPermissionChecker#canManagePlugin}。
      *
      * @param plugin 插件聚合
-     * @param actor 调用方投影；{@code null} 或匿名为 {@code false}
+     * @param userId 调用方用户 id；{@code null} 表示匿名，一律 {@code false}
+     * @param namespaceRoles 调用方的 {@code namespaceId → role} 表；{@code null} 按空表处理
+     * @param platformRoles 调用方的平台角色码；{@code null} 按空集合处理
      * @return 可管理本插件标签时为 {@code true}
      */
-    public static boolean canManage(Plugin plugin, PluginVisibilityActor actor) {
-        return actor != null && actor.id() != null && (actor.superAdmin()
-                || LabelPermissionChecker.canManagePlugin(plugin, actor.id(),
-                        actor.adminNamespaceIds().contains(plugin.getNamespaceId())));
+    public static boolean canManage(Plugin plugin, String userId,
+                                    Map<Long, NamespaceRole> namespaceRoles,
+                                    Set<String> platformRoles) {
+        if (userId == null) {
+            return false;
+        }
+        if (platformRoles != null && platformRoles.contains("SUPER_ADMIN")) {
+            return true;
+        }
+        NamespaceRole role = namespaceRoles == null ? null : namespaceRoles.get(plugin.getNamespaceId());
+        return LabelPermissionChecker.canManagePlugin(plugin, userId,
+                role == NamespaceRole.ADMIN || role == NamespaceRole.OWNER);
     }
 
     private Plugin findPlugin(Long pluginId) {

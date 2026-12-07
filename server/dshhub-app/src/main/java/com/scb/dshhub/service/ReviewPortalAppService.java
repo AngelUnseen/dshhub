@@ -164,11 +164,7 @@ public class ReviewPortalAppService {
         }
         if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
             if (task.getPluginRequestedVisibility() == null) throw new DomainBadRequestException("review.unsupported_subject");
-            Map<Long, NamespaceRole> roles = normalizeRoles(userNsRoles);
-            var admins = roles.entrySet().stream().filter(entry -> entry.getValue() == NamespaceRole.ADMIN || entry.getValue() == NamespaceRole.OWNER)
-                    .map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet());
-            pluginVisibility.withdrawTask(task, new com.scb.dshhub.domain.plugin.service.PluginVisibilityActor(
-                    userId, roles.keySet(), admins, platformRoles(userId).contains("SUPER_ADMIN")), auditContext);
+            pluginVisibility.withdrawTask(task, userId, normalizeRoles(userNsRoles), platformRoles(userId), auditContext);
             return;
         }
         if (task.getSubjectType() == ReviewSubjectType.SKILL_METADATA) {

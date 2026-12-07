@@ -26,7 +26,6 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.scan.ScanReportStatus;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginIndexService;
@@ -103,10 +102,9 @@ class NamespacePluginQueryRepositoryTest {
             assertThat(filtered.items()).extracting(PluginSummaryResponse::slug).containsExactly("first-red");
             assertThat(search.search(null, "team", sort, 0, 20, List.of("missing"), "member", memberRoles)
                     .items()).isEmpty();
-            for (var actor : List.of(PluginVisibilityActor.anonymous(),
-                    PluginVisibilityActor.of("outsider", Set.of(2L), false))) {
-                var publicRows = search.search(null, "team", sort, 0, 20, null, actor.id(),
-                        actor.id() == null ? Map.of() : Map.of(2L, NamespaceRole.MEMBER)).items();
+            for (String caller : new String[] {null, "outsider"}) {
+                var publicRows = search.search(null, "team", sort, 0, 20, null, caller,
+                        caller == null ? Map.of() : Map.of(2L, NamespaceRole.MEMBER)).items();
                 assertThat(publicRows).extracting(PluginSummaryResponse::slug).containsExactly("public");
             }
         }

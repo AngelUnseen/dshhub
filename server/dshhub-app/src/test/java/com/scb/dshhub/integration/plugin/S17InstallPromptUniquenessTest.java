@@ -21,7 +21,6 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
@@ -32,7 +31,9 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -139,7 +140,7 @@ class S17InstallPromptUniquenessTest {
 
         PluginQueryService.PluginDetailDTO detail = detail();
         // 版本历史已从详情响应里拆出去（与技能侧一致），由 GET /versions 单独提供。
-        List<String> latests = service.versionList("team-a", "hello", PluginVisibilityActor.anonymous(),
+        List<String> latests = service.versionList("team-a", "hello", null, Map.of(), Set.of(),
                 PageRequest.of(0, 20)).getContent().stream()
                 .filter(PluginVersionSummaryResponse::latest)
                 .map(PluginVersionSummaryResponse::version)
@@ -150,7 +151,7 @@ class S17InstallPromptUniquenessTest {
     // ---------------------------------------------------------------- fixtures
 
     private PluginQueryService.PluginDetailDTO detail() {
-        return service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
+        return service.detail("team-a", "hello", null, Map.of(), Set.of());
     }
 
     private void givenHistory(PluginVersion... history) {

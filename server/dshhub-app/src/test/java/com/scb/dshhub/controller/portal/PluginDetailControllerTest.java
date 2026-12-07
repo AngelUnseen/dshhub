@@ -65,7 +65,7 @@ class PluginDetailControllerTest {
                 "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
                 null, null, null, null, false, com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE, false, null, false,
                 PluginDetailResponse.ResolutionMode.PUBLISHED, null);
-        when(query.detail(eq("team"), eq("demo"), any())).thenReturn(detail);
+        when(query.detail(eq("team"), eq("demo"), any(), any(), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";
         byte[] body = mvc.perform(get(path))
@@ -91,7 +91,7 @@ class PluginDetailControllerTest {
     void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
         when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any()))
                 .thenReturn(new PluginSearchAppService.SearchResponse(List.of(), 0, 0, 20));
-        when(query.versionList(eq("team"), eq("demo"), any(), any()))
+        when(query.versionList(eq("team"), eq("demo"), any(), any(), any(), any()))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
         for (String path : List.of("/api/v1/plugins", "/api/v1/plugins/team/demo/versions")) {
@@ -143,12 +143,12 @@ class PluginDetailControllerTest {
 
     @Test
     void scanSummaryAndReportUseTheGlobalNoStoreHeader() throws Exception {
-        when(scanSummaryService.userSummary(eq("team"), eq("demo"), eq("2.0.0"), any()))
+        when(scanSummaryService.userSummary(eq("team"), eq("demo"), eq("2.0.0"), any(), any(), any()))
                 .thenReturn(PluginQueryService.Lookup.found(PluginScanSummaryResponse.succeeded()));
         var evidence = new PluginScanReportResponse(9L, 77L, 1, "SUCCESS", "review",
                 mapper.createArrayNode(), mapper.createArrayNode(), mapper.createObjectNode(), mapper.createObjectNode(),
                 false, "dsh-trust-check", 2, "fingerprint", "sha512", 1200, null, Instant.EPOCH);
-        when(scanSummaryService.governanceReport(eq(9L), eq("reviewer"), anySet(), anySet()))
+        when(scanSummaryService.governanceReport(eq(9L), eq("reviewer"), any(), any()))
                 .thenReturn(PluginQueryService.Lookup.found(evidence));
         var principal = new PlatformPrincipal("reviewer", "Reviewer", "reviewer@example.com",
                 null, "session", Set.of("SUPER_ADMIN"));

@@ -19,7 +19,6 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.scan.PluginScanWaiver;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
@@ -31,6 +30,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.stereotype.Repository;
 
 /**
@@ -114,7 +114,7 @@ public class PluginIndexQueryRepository {
                 .anyMatch(plugin -> namespaces.findById(plugin.getNamespaceId())
                         .map(namespaceContexts::contextOf)
                         .map(namespace -> PluginVisibilityPolicy.evaluate(plugin, namespace,
-                                PluginVisibilityActor.anonymous()).inIndex())
+                                null, Map.of(), Set.of()).inIndex())
                         .orElse(false));
     }
 
@@ -145,7 +145,7 @@ public class PluginIndexQueryRepository {
             }
             // 唯一判定入口：只读 inIndex 一个布尔，不看 statusKey（§8.1）。
             if (PluginVisibilityPolicy.evaluate(plugin, namespaceContexts.contextOf(namespace),
-                            PluginVisibilityActor.anonymous())
+                            null, Map.of(), Set.of())
                     .inIndex()) {
                 indexable.add(plugin);
             }

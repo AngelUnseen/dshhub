@@ -21,7 +21,6 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginPage;
@@ -75,12 +74,11 @@ class JpaMyPluginQueryRepositoryTest {
 
     private PluginPage searchMarket(List<Plugin> candidates, Map<Long, Namespace> namespacesById,
                                     String keyword, String sort, int page, int size,
-                                    boolean includeLabels, PluginVisibilityActor actor) {
+                                    boolean includeLabels, SearchVisibilityScope scope) {
         var backend = new PostgresPluginFullTextQueryService(mock(EntityManager.class), namespaces, versions,
                 new PluginNamespaceContexts());
         var result = backend.match(candidates, namespacesById,
-                new SearchQuery(keyword, null, new SearchVisibilityScope(actor.id(), actor.memberNamespaceIds(),
-                        actor.adminNamespaceIds(), actor.superAdmin()), sort, page, size));
+                new SearchQuery(keyword, null, scope, sort, page, size));
         Map<Long, Plugin> pluginsById = new java.util.HashMap<>();
         candidates.forEach(plugin -> pluginsById.put(plugin.getId(), plugin));
         when(namespaces.findByIdIn(anyList())).thenReturn(new ArrayList<>(namespacesById.values()));
@@ -116,7 +114,7 @@ class JpaMyPluginQueryRepositoryTest {
         PluginPage page = searchMarket(
                 List.of(listed, namespaceOnly, inPrivateSpace), namespacesById,
                 null, "newest", 0, 24, false,
-                PluginVisibilityActor.of("member", Set.of(10L, 11L), false));
+                new SearchVisibilityScope("member", Set.of(10L, 11L), Set.of(), false));
 
         assertThat(page.total()).isEqualTo(1L);
         assertThat(page.items()).extracting(PluginSummaryResponse::packageName)
@@ -133,7 +131,7 @@ class JpaMyPluginQueryRepositoryTest {
 
         PluginPage page = searchMarket(List.of(listed),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
-                null, "newest", 0, 24, false, PluginVisibilityActor.anonymous());
+                null, "newest", 0, 24, false, SearchVisibilityScope.anonymous());
 
         PluginSummaryResponse card = page.items().get(0);
         assertThat(card.promptCopyCount()).isEqualTo(128L);
@@ -180,7 +178,7 @@ class JpaMyPluginQueryRepositoryTest {
         PluginPage page = searchMarket(
                 List.of(byPackage, bySummary, bySlug, unrelated),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
-                "  hello ", "copyCount", 0, 24, false, PluginVisibilityActor.anonymous());
+                "  hello ", "copyCount", 0, 24, false, SearchVisibilityScope.anonymous());
 
         assertThat(page.total()).isEqualTo(3L);
         assertThat(page.items()).extracting(PluginSummaryResponse::slug)
@@ -199,7 +197,7 @@ class JpaMyPluginQueryRepositoryTest {
 
         PluginPage page = searchMarket(List.of(low, high, mid),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
-                null, "copyCount", 0, 24, false, PluginVisibilityActor.anonymous());
+                null, "copyCount", 0, 24, false, SearchVisibilityScope.anonymous());
 
         assertThat(page.items()).extracting(PluginSummaryResponse::promptCopyCount)
                 .containsExactly(128L, 42L, 3L);
@@ -217,11 +215,11 @@ class JpaMyPluginQueryRepositoryTest {
         Map<Long, Namespace> namespacesById = Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE));
 
         PluginPage first = searchMarket(candidates, namespacesById, null,
-                "copyCount", 0, 24, false, PluginVisibilityActor.anonymous());
+                "copyCount", 0, 24, false, SearchVisibilityScope.anonymous());
         PluginPage second = searchMarket(candidates, namespacesById, null,
-                "copyCount", 1, 24, false, PluginVisibilityActor.anonymous());
+                "copyCount", 1, 24, false, SearchVisibilityScope.anonymous());
         PluginPage clamped = searchMarket(candidates, namespacesById, null,
-                "copyCount", 0, 1_000, false, PluginVisibilityActor.anonymous());
+                "copyCount", 0, 1_000, false, SearchVisibilityScope.anonymous());
 
         assertThat(first.total()).isEqualTo(60L);
         assertThat(first.items()).hasSize(24);
@@ -238,7 +236,7 @@ class JpaMyPluginQueryRepositoryTest {
         when(orphan.getNamespaceId()).thenReturn(99L);
 
         PluginPage page = searchMarket(List.of(orphan), Map.of(),
-                null, "newest", 0, 24, false, PluginVisibilityActor.anonymous());
+                null, "newest", 0, 24, false, SearchVisibilityScope.anonymous());
 
         assertThat(page.items()).isEmpty();
         assertThat(page.total()).isZero();

@@ -9,7 +9,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.search.SearchQuery;
 import com.scb.dshhub.search.SearchQueryService;
@@ -22,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 
 /** PostgreSQL adapter querying live plugin data and applying visibility before pagination. */
@@ -69,15 +69,17 @@ public class PostgresPluginFullTextQueryService implements SearchQueryService {
         int page = Math.max(query.page(), 0);
         var scope = query.visibilityScope();
         boolean managed = isManagedSearch(query);
-        var actor = new PluginVisibilityActor(scope.userId(), scope.memberNamespaceIds(),
-                scope.adminNamespaceIds(), scope.platformWideAccess());
+        // 搜索 Scope 只带 id 集合、不带角色名：还原成角色表后仍走三参数口径，判定逻辑不复制。
+        var roles = PluginVisibilityPolicy.rolesOf(scope.memberNamespaceIds(), scope.adminNamespaceIds());
+        var platformRoles = scope.platformWideAccess() ? Set.of("SUPER_ADMIN") : Set.<String>of();
         List<Plugin> visible = new ArrayList<>();
         for (Plugin plugin : candidates) {
             Namespace namespace = namespacesById.get(plugin.getNamespaceId());
             if (namespace == null || (query.namespaceId() != null && !query.namespaceId().equals(namespace.getId()))) {
                 continue;
             }
-            var visibility = PluginVisibilityPolicy.evaluate(plugin, namespaceContexts.contextOf(namespace), actor);
+            var visibility = PluginVisibilityPolicy.evaluate(plugin, namespaceContexts.contextOf(namespace),
+                    scope.userId(), roles, platformRoles);
             if (managed ? visibility.canView() : visibility.inIndex()) {
                 visible.add(plugin);
             }

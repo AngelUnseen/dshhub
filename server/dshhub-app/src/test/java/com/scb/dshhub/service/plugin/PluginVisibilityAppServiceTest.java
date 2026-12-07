@@ -15,12 +15,12 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -42,7 +42,6 @@ class PluginVisibilityAppServiceTest {
             mock(com.scb.dshhub.domain.plugin.service.PluginGovernanceService.class);
     private final PluginVisibilityAppService service =
             new PluginVisibilityAppService(namespaces, plugins, versions, reviews, pending, governance, index, audit, requestId, clock);
-    private final PluginVisibilityActor author = PluginVisibilityActor.of("author", Set.of(), false);
     private final AuditRequestContext context = new AuditRequestContext("127.0.0.1", "test");
 
     @ParameterizedTest
@@ -50,7 +49,7 @@ class PluginVisibilityAppServiceTest {
     void narrowingUpdatesTheLockedPluginAndRecordsAnAudit(PluginVisibility from, PluginVisibility to) {
         Plugin plugin = givenPlugin(from);
 
-        service.change("team", "hello", to, "policy", author, context);
+        service.change("team", "hello", to, "policy", "author", Map.of(), Set.of(), context);
 
         assertThat(plugin.getVisibility()).isEqualTo(to);
         assertThat(plugin.getUpdatedAt()).isEqualTo(clock.instant());
@@ -63,7 +62,7 @@ class PluginVisibilityAppServiceTest {
     @Test
     void sameScopeIsRejectedWithoutAudit() {
         givenPlugin(PluginVisibility.PRIVATE);
-        assertThatThrownBy(() -> service.change("team", "hello", PluginVisibility.PRIVATE, null, author, context))
+        assertThatThrownBy(() -> service.change("team", "hello", PluginVisibility.PRIVATE, null, "author", Map.of(), Set.of(), context))
                 .isInstanceOf(com.scb.dshhub.domain.shared.exception.DomainBadRequestException.class);
         verifyNoInteractions(index, audit);
     }
@@ -74,7 +73,7 @@ class PluginVisibilityAppServiceTest {
         when(report.getId()).thenReturn(8L);
         when(governance.requireAllowedReport(eq(plugin), any())).thenReturn(report);
         when(reviews.save(any())).thenAnswer(call -> call.getArgument(0));
-        service.change("team", "hello", PluginVisibility.PUBLIC, null, author, context);
+        service.change("team", "hello", PluginVisibility.PUBLIC, null, "author", Map.of(), Set.of(), context);
         assertThat(plugin.getVisibility()).isEqualTo(PluginVisibility.PRIVATE);
         verify(reviews).save(org.mockito.ArgumentMatchers.argThat(task -> task.getPluginRequestedVisibility() == PluginVisibility.PUBLIC
                 && task.getPluginVisibilityScanReportId().equals(8L) && task.getSubjectVersionId().equals(3L)));
@@ -85,7 +84,7 @@ class PluginVisibilityAppServiceTest {
     void pendingContentBlocksScopeChanges() {
         Plugin plugin = givenPlugin(PluginVisibility.PUBLIC);
         when(pending.hasPendingWork(plugin)).thenReturn(true);
-        assertThatThrownBy(() -> service.change("team", "hello", PluginVisibility.PRIVATE, null, author, context))
+        assertThatThrownBy(() -> service.change("team", "hello", PluginVisibility.PRIVATE, null, "author", Map.of(), Set.of(), context))
                 .isInstanceOf(com.scb.dshhub.domain.shared.exception.DomainConflictException.class);
         assertThat(plugin.getVisibility()).isEqualTo(PluginVisibility.PUBLIC);
         verifyNoInteractions(audit, index);
@@ -94,9 +93,9 @@ class PluginVisibilityAppServiceTest {
     void transferredOwnerGainsManagementAndCreatorLosesIt() {
         Plugin plugin = givenPlugin(PluginVisibility.PUBLIC);
         ReflectionTestUtils.setField(plugin, "ownerId", "new-owner");
-        assertThatThrownBy(() -> service.change("team", "hello", PluginVisibility.PRIVATE, null, author, context))
+        assertThatThrownBy(() -> service.change("team", "hello", PluginVisibility.PRIVATE, null, "author", Map.of(), Set.of(), context))
                 .isInstanceOf(com.scb.dshhub.domain.shared.exception.DomainForbiddenException.class);
-        service.change("team", "hello", PluginVisibility.PRIVATE, null, PluginVisibilityActor.of("new-owner", Set.of(), false), context);
+        service.change("team", "hello", PluginVisibility.PRIVATE, null, "new-owner", Map.of(), Set.of(), context);
         assertThat(plugin.getVisibility()).isEqualTo(PluginVisibility.PRIVATE);
     }
     @Test

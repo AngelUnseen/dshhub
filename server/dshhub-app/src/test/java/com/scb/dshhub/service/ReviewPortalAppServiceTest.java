@@ -80,7 +80,7 @@ class ReviewPortalAppServiceTest {
         when(reviewTaskRepository.findById(93L)).thenReturn(Optional.of(task));
         when(rbacService.getUserRoleCodes("author")).thenReturn(Set.of());
         service.withdrawReview(93L, "author", Map.of(7L, NamespaceRole.MEMBER), null);
-        verify(visibility).withdrawTask(eq(task), any(), eq(null));
+        verify(visibility).withdrawTask(eq(task), eq("author"), any(), any(), eq(null));
         org.mockito.Mockito.verifyNoInteractions(reviewService, suiteLifecycleService);
     }
 

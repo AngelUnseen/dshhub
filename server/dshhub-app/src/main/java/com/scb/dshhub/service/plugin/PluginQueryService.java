@@ -5,6 +5,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.index.DshIndexSource;
 import com.scb.dshhub.domain.plugin.index.PluginInstallDocTemplate;
+import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
@@ -17,7 +18,6 @@ import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
 import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
@@ -33,8 +33,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -251,18 +253,23 @@ public class PluginQueryService {
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
-     * @param actor 调用方投影（匿名即可，公开空间 + PUBLIC 才匿名可见）
+     * @param userId 调用方用户 id；匿名传 {@code null}（公开空间 + PUBLIC 才匿名可见）
+     * @param namespaceRoles 调用方的 {@code namespaceId → role} 表
+     * @param platformRoles 调用方的平台角色码
      * @return 详情投影
      * @throws DomainForbiddenException 插件存在但调用方无权查看（403）
      * @throws DomainNotFoundException 空间 / 插件不存在、未上架且调用方不是作者、或没有任何已上架版本
      */
     @Transactional(readOnly = true)
     public PluginDetailDTO detail(String namespaceSlug, String pluginSlug,
-                                  PluginVisibilityActor actor) {
-        Optional<ReadablePlugin> readable = readablePlugin(namespaceSlug, pluginSlug, actor);
+                                  String userId,
+                                  Map<Long, NamespaceRole> namespaceRoles,
+                                  Set<String> platformRoles) {
+        Optional<ReadablePlugin> readable = readablePlugin(namespaceSlug, pluginSlug,
+                userId, namespaceRoles, platformRoles);
         if (readable.isEmpty()) {
             // 404 在这里有两义："根本没有"，与"作者自己的未上架插件"——后者按 OWNER_PREVIEW 返回。
-            return ownerPreview(namespaceSlug, pluginSlug, actor);
+            return ownerPreview(namespaceSlug, pluginSlug, userId, namespaceRoles, platformRoles);
         }
         Namespace namespace = readable.get().namespace();
         Plugin plugin = readable.get().plugin();
@@ -315,7 +322,7 @@ public class PluginQueryService {
                 gitCommit,
                 gitBranch,
                 manualInstallCommand,
-                PluginLabelService.canManage(plugin, actor),
+                PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles),
                 plugin.getStatus(), plugin.isHidden(),
                 new PluginSummaryResponse.PublishedVersion(
                         latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus(),
@@ -341,19 +348,23 @@ public class PluginQueryService {
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
-     * @param actor 调用方投影
+     * @param userId 调用方用户 id
+     * @param namespaceRoles 调用方的 {@code namespaceId → role} 表
+     * @param platformRoles 调用方的平台角色码
      * @return 作者预览详情投影
      * @throws DomainNotFoundException 空间 / 插件不存在、调用方不是作者，或还没有可预览的版本行
      */
     private PluginDetailDTO ownerPreview(String namespaceSlug, String pluginSlug,
-                                         PluginVisibilityActor actor) {
+                                         String userId,
+                                         Map<Long, NamespaceRole> namespaceRoles,
+                                         Set<String> platformRoles) {
         Optional<Namespace> namespace = namespaceRepository.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
             // 空间缺失与"插件缺失"分开报：与技能侧 error.namespace.slug.notFound 同形。
             throw new DomainNotFoundException("error.namespace.slug.notFound", namespaceSlug);
         }
         Optional<Plugin> candidate = pluginRepository.findByNamespaceIdAndSlug(namespace.get().getId(), pluginSlug);
-        if (candidate.isEmpty() || actor == null || !actor.isAuthorOf(candidate.get())) {
+        if (candidate.isEmpty() || userId == null || !userId.equals(candidate.get().getOwnerId())) {
             throw notFound(pluginSlug);
         }
         Plugin plugin = candidate.get();
@@ -364,7 +375,7 @@ public class PluginQueryService {
         }
         PluginVersion version = preview.get();
         PluginNamespaceContext context = pluginNamespaceContexts.contextOf(namespace.get());
-        boolean manage = PluginLabelService.canManage(plugin, actor);
+        boolean manage = PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles);
         boolean gitSource = version.getSourceType() == PluginSourceType.GIT;
         return new PluginDetailDTO(
                 plugin.getId(),
@@ -426,13 +437,17 @@ public class PluginQueryService {
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
-     * @param actor 调用方投影；{@code null} 按匿名处理
+     * @param userId 调用方用户 id；{@code null} 按匿名处理
+     * @param namespaceRoles 调用方的 {@code namespaceId → role} 表
+     * @param platformRoles 调用方的平台角色码
      * @return 命中时同时带出空间、插件与可见性判定；404（空间 / 插件不存在或未上架）用空值表达
      * @throws DomainForbiddenException 插件存在但调用方无权查看（403）
      */
     @Transactional(readOnly = true)
     private Optional<ReadablePlugin> readablePlugin(String namespaceSlug, String pluginSlug,
-                                                    PluginVisibilityActor actor) {
+                                                    String userId,
+                                                    Map<Long, NamespaceRole> namespaceRoles,
+                                                    Set<String> platformRoles) {
         Optional<Namespace> namespace = namespaceRepository.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
             return Optional.empty();
@@ -443,7 +458,7 @@ public class PluginQueryService {
         }
         VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin.get(),
                 pluginNamespaceContexts.contextOf(namespace.get()),
-                actor == null ? PluginVisibilityActor.anonymous() : actor);
+                userId, namespaceRoles, platformRoles);
         if (!decision.canView()) {
             // 403：范围外用户"看不见"，不泄漏存在性（S24）。错误码与技能侧同形（error.<资源>.access.denied）。
             throw new DomainForbiddenException("error.plugin.access.denied", pluginSlug);
@@ -459,7 +474,9 @@ public class PluginQueryService {
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
-     * @param actor 调用方投影
+     * @param userId 调用方用户 id
+     * @param namespaceRoles 调用方的 {@code namespaceId → role} 表
+     * @param platformRoles 调用方的平台角色码
      * @param pageable 分页参数
      * @return 当页版本摘要；总数为该插件的全部版本行数
      * @throws DomainForbiddenException 插件存在但调用方无权查看（403）
@@ -467,8 +484,11 @@ public class PluginQueryService {
      */
     @Transactional(readOnly = true)
     public Page<PluginVersionSummaryResponse> versionList(String namespaceSlug, String pluginSlug,
-                                                          PluginVisibilityActor actor, Pageable pageable) {
-        ReadablePlugin readable = readablePlugin(namespaceSlug, pluginSlug, actor)
+                                                          String userId,
+                                                          Map<Long, NamespaceRole> namespaceRoles,
+                                                          Set<String> platformRoles,
+                                                          Pageable pageable) {
+        ReadablePlugin readable = readablePlugin(namespaceSlug, pluginSlug, userId, namespaceRoles, platformRoles)
                 .orElseThrow(() -> notFound(pluginSlug));
         Plugin plugin = readable.plugin();
         List<PluginVersion> history = history(plugin.getId());
@@ -499,7 +519,7 @@ public class PluginQueryService {
         }
         // /dsh/* 只有匿名调用方：范围外一律 404（与详情页 403 是两套语义，不合并）。
         VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin.get(),
-                pluginNamespaceContexts.contextOf(namespace.get()), PluginVisibilityActor.anonymous());
+                pluginNamespaceContexts.contextOf(namespace.get()), null, Map.of(), Set.of());
         if (!decision.canView()) {
             return Lookup.notFound();
         }

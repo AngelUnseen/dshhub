@@ -3,7 +3,6 @@ package com.scb.dshhub.controller.portal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -12,7 +11,6 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.ApiResponse;
@@ -30,7 +28,6 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.context.support.StaticMessageSource;
 
 /**
@@ -61,11 +58,11 @@ class PluginSecurityScanControllerTest {
     @Test
     @DisplayName("匿名摘要：200 + 只有一个 scanStatus")
     void securityScanReturnsOnlyScanStatus() {
-        when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any()))
+        when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any(), any(), any()))
                 .thenReturn(PluginQueryService.Lookup.found(PluginScanSummaryResponse.succeeded()));
 
         ApiResponse<PluginScanSummaryResponse> response =
-                controller.securityScan("team-a", "hello", "1.1.0", null, Map.of());
+                controller.securityScan("team-a", "hello", "1.1.0", null, Map.of(), null);
 
         assertThat(response.data().scanStatus())
                 .isEqualTo(PluginScanSummaryResponse.SUCCEEDED);
@@ -74,35 +71,31 @@ class PluginSecurityScanControllerTest {
     @Test
     @DisplayName("匿名摘要：无成功报告 / 范围外用户 → 404，不是 403")
     void securityScanMapsEveryMissToNotFound() {
-        when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any()))
+        when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any(), any(), any()))
                 .thenReturn(PluginQueryService.Lookup.notFound());
 
         DomainNotFoundException error = catchThrowableOfType(
-                () -> controller.securityScan("team-a", "hello", "1.1.0", null, Map.of()),
+                () -> controller.securityScan("team-a", "hello", "1.1.0", null, Map.of(), null),
                 DomainNotFoundException.class);
 
         assertThat(error).isNotNull();
     }
 
     @Test
-    @DisplayName("调用方投影同时带成员与治理身份（漏了 admin 集合会让空间 ADMIN 拿到 403）")
-    void actorProjectionCarriesMembershipAndGovernance() {
-        when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any()))
+    @DisplayName("调用方身份三个参数原样传下去（漏了角色表会让空间 ADMIN 拿到 403）")
+    void callerIdentityIsPassedThroughUnchanged() {
+        when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any(), any(), any()))
                 .thenReturn(PluginQueryService.Lookup.notFound());
 
-        // 未命中会抛 404：本用例只关心"传下去的投影长什么样"，因此显式接住这个异常。
+        // 未命中会抛 404：本用例只关心"传下去的身份长什么样"，因此显式接住这个异常。
         catchThrowableOfType(
-                () -> controller.securityScan("team-a", "hello", "1.1.0", principal,
-                        Map.of(42L, NamespaceRole.ADMIN, 43L, NamespaceRole.MEMBER)),
+                () -> controller.securityScan("team-a", "hello", "1.1.0", "user-1",
+                        Map.of(42L, NamespaceRole.ADMIN, 43L, NamespaceRole.MEMBER), principal),
                 DomainNotFoundException.class);
 
-        ArgumentCaptor<PluginVisibilityActor> captor = ArgumentCaptor.forClass(PluginVisibilityActor.class);
-        verify(scanSummaryService).userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), captor.capture());
-        PluginVisibilityActor actor = captor.getValue();
-        assertThat(actor.id()).isEqualTo("user-1");
-        assertThat(actor.memberNamespaceIds()).containsExactlyInAnyOrder(42L, 43L);
-        assertThat(actor.adminNamespaceIds()).containsExactly(42L);
-        assertThat(actor.superAdmin()).isTrue();
+        verify(scanSummaryService).userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), eq("user-1"),
+                eq(Map.of(42L, NamespaceRole.ADMIN, 43L, NamespaceRole.MEMBER)),
+                eq(Set.of("SUPER_ADMIN")));
     }
 
     @Test
@@ -114,11 +107,11 @@ class PluginSecurityScanControllerTest {
                 objectMapper.createObjectNode(), objectMapper.createObjectNode(), true,
                 "dsh-trust-check@0.2.1", 2, "fp-abc", "sha512-value", 1200, null,
                 Instant.parse("2026-12-02T09:00:00Z"));
-        when(scanSummaryService.governanceReport(eq(9L), eq("user-1"), anySet(), anySet()))
+        when(scanSummaryService.governanceReport(eq(9L), eq("user-1"), any(), any()))
                 .thenReturn(PluginQueryService.Lookup.found(evidence));
 
-        ApiResponse<PluginScanReportResponse> response =
-                controller.scanReport(9L, principal, Map.of(42L, NamespaceRole.MEMBER));
+        ApiResponse<PluginScanReportResponse> response = controller.scanReport(
+                9L, "user-1", Map.of(42L, NamespaceRole.MEMBER), principal);
 
         assertThat(response.data().verdict()).isEqualTo("red");
         assertThat(response.data().reportTruncated()).isTrue();
@@ -127,14 +120,14 @@ class PluginSecurityScanControllerTest {
     @Test
     @DisplayName("治理面：403 与 404 分开映射")
     void scanReportSeparatesForbiddenFromNotFound() {
-        when(scanSummaryService.governanceReport(eq(9L), any(), anySet(), anySet()))
+        when(scanSummaryService.governanceReport(eq(9L), any(), any(), any()))
                 .thenReturn(PluginQueryService.Lookup.forbidden());
-        when(scanSummaryService.governanceReport(eq(10L), any(), anySet(), anySet()))
+        when(scanSummaryService.governanceReport(eq(10L), any(), any(), any()))
                 .thenReturn(PluginQueryService.Lookup.notFound());
 
-        assertThat(catchThrowableOfType(() -> controller.scanReport(9L, principal, Map.of()),
+        assertThat(catchThrowableOfType(() -> controller.scanReport(9L, "user-1", Map.of(), principal),
                 DomainForbiddenException.class)).isNotNull();
-        assertThat(catchThrowableOfType(() -> controller.scanReport(10L, principal, Map.of()),
+        assertThat(catchThrowableOfType(() -> controller.scanReport(10L, "user-1", Map.of(), principal),
                 DomainNotFoundException.class)).isNotNull();
     }
 

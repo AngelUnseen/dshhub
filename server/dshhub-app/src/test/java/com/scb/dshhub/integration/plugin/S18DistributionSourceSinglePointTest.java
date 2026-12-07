@@ -29,7 +29,6 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.service.PluginVisibilityActor;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
@@ -47,6 +46,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -175,7 +175,7 @@ class S18DistributionSourceSinglePointTest {
 
     private String detailSourceType() {
         List<PluginVersionSummaryResponse> summaries = queryService.versionList("team-a", "hello",
-                PluginVisibilityActor.anonymous(), PageRequest.of(0, 20)).getContent();
+                null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
         return summaries.isEmpty() ? null : summaries.getFirst().sourceType();
     }
 
