@@ -76,7 +76,7 @@ class S17InstallPromptUniquenessTest {
         urls = new PluginPublicUrlBuilder(BASE_URL, "/");
         service = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
-                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class),
+                Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class), org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 

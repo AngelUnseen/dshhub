@@ -23,6 +23,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginScanReportResponse;
 import com.scb.dshhub.dto.PluginScanSummaryResponse;
+import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginScanSummaryService;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
@@ -47,6 +48,7 @@ class PluginDetailControllerTest {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper mapper;
     @MockBean private PluginQueryService query;
+    @MockBean private PluginLabelAppService labels;
     @MockBean private PluginSearchAppService pluginSearch;
     @MockBean private PluginScanSummaryService scanSummaryService;
     @MockBean private NamespaceMemberRepository namespaceMembers;
@@ -55,11 +57,12 @@ class PluginDetailControllerTest {
     void ignoresVersionQueryAndReturnsTheLatestPromptWithNoStore() throws Exception {
         String prompt = "Install demo@2.0.0 using the document for 2.0.0";
         var detail = new PluginDetailResponse(
-                "team", "demo", "demo", null, null, null, "author", null,
+                10L, "team", "demo", "demo", null, null, null, "author", null,
                 "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
-                null, null, null, List.of(), List.of(), false, null, false, com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE, false, null, false,
+                null, null, null, List.of(), List.of(), null, false, com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE, false, null, false,
                 PluginDetailResponse.ResolutionMode.PUBLISHED, null);
         when(query.detail(eq("team"), eq("demo"), any())).thenReturn(PluginQueryService.Lookup.found(detail));
+        when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";
         byte[] body = mvc.perform(get(path))
                 .andExpect(status().isOk())

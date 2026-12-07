@@ -12,6 +12,7 @@ import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginMarketInfoResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginIndexService;
+import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class PluginController extends BaseApiController {
 
     private final PluginQueryService pluginQueryService;
+    private final PluginLabelAppService pluginLabelAppService;
     private final PluginIndexService pluginIndexService;
     private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
 
@@ -37,11 +39,13 @@ public class PluginController extends BaseApiController {
      * 创建公开插件市场控制器。
      */
     public PluginController(PluginQueryService pluginQueryService,
+                            PluginLabelAppService pluginLabelAppService,
                             PluginIndexService pluginIndexService,
                             PluginPublicUrlBuilder pluginPublicUrlBuilder,
                             ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pluginQueryService = pluginQueryService;
+        this.pluginLabelAppService = pluginLabelAppService;
         this.pluginIndexService = pluginIndexService;
         this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
     }
@@ -64,6 +68,11 @@ public class PluginController extends BaseApiController {
 
     /**
      * 获取插件详情。
+     *
+     * <p>移植技能侧 {@code SkillController#getSkillDetail} 的分工：查询服务只解析资源与
+     * 详情投影，标签由控制器按已解析到的 {@code id} 调标签应用服务填入——与
+     * {@code GET /{namespace}/{slug}/labels} 共用同一个 {@link PluginLabelAppService}，
+     * 排序 / 展示名口径只维护一份；已经做过可见性裁决的请求不再重复解析资源。
      */
     @GetMapping("/{namespace}/{slug}")
     public ApiResponse<PluginDetailResponse> getPluginDetail(
@@ -79,7 +88,9 @@ public class PluginController extends BaseApiController {
         if (lookup.denial() == PluginQueryService.Denial.NOT_FOUND) {
             throw new DomainNotFoundException("error.notFound");
         }
-        return ok("response.success.read", lookup.value());
+        PluginDetailResponse detail = lookup.value();
+        return ok("response.success.read",
+                detail.withLabels(pluginLabelAppService.listPluginLabelsByPluginId(detail.id())));
     }
 
     /**

@@ -113,7 +113,8 @@ public class PluginLabelService {
     }
 
     /**
-     * 资源管理权的调用方投影形态，供详情页 {@code canManageLabels}、可见性端点与扫描摘要复用。
+     * 资源管理权的调用方投影形态，供详情页 {@code canManageLifecycle}（前端据此决定是否
+     * 显示标签面板，与技能侧同口径）、可见性端点与扫描摘要复用。
      *
      * <p>不在这里重写规则：与写入口共用 {@link LabelPermissionChecker#canManagePlugin}。
      *

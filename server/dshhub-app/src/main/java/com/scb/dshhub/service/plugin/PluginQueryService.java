@@ -22,7 +22,6 @@ import com.scb.dshhub.domain.plugin.source.ProbeContext;
 import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
 import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.dto.PluginDetailResponse;
-import com.scb.dshhub.repository.PluginLabelQueryRepository;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import java.time.Clock;
 import java.time.Duration;
@@ -131,7 +130,6 @@ public class PluginQueryService {
     private final PluginIconStorePort pluginIconStorePort;
     private final PluginNamespaceContexts pluginNamespaceContexts;
     private final Clock clock;
-    private final PluginLabelQueryRepository pluginLabelQueryRepository;
     private final PluginOwnerDisplayNames pluginOwnerDisplayNames;
     private final com.scb.dshhub.repository.PluginVisibilityQueryRepository pluginVisibilityQueryRepository;
 
@@ -149,7 +147,6 @@ public class PluginQueryService {
                               PluginIconStorePort pluginIconStorePort,
                               PluginNamespaceContexts pluginNamespaceContexts,
                               Clock clock,
-                              PluginLabelQueryRepository pluginLabelQueryRepository,
                               PluginOwnerDisplayNames pluginOwnerDisplayNames,
                               com.scb.dshhub.repository.PluginVisibilityQueryRepository pluginVisibilityQueryRepository) {
         this.pluginRepository = Objects.requireNonNull(pluginRepository, "plugins must not be null");
@@ -160,13 +157,16 @@ public class PluginQueryService {
         this.pluginIconStorePort = Objects.requireNonNull(pluginIconStorePort, "iconStore must not be null");
         this.pluginNamespaceContexts = Objects.requireNonNull(pluginNamespaceContexts, "namespaceContexts must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
-        this.pluginLabelQueryRepository = pluginLabelQueryRepository;
         this.pluginVisibilityQueryRepository = Objects.requireNonNull(pluginVisibilityQueryRepository, "visibilityQueries must not be null");
         this.pluginOwnerDisplayNames = Objects.requireNonNull(pluginOwnerDisplayNames, "ownerDisplayNames must not be null");
     }
 
     /**
      * 详情页 DTO。
+     *
+     * <p>只产出"与标签无关"的详情投影：{@code labels} 恒为空列表，由控制器调
+     * {@code PluginLabelAppService#listPluginLabelsByPluginId} 后经
+     * {@link PluginDetailResponse#withLabels} 填入（与技能侧同一分工）。
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
@@ -215,6 +215,7 @@ public class PluginQueryService {
         String author = firstNonBlank(pluginOwnerDisplayNames.resolveOne(plugin.getOwnerId()),
                 namespace.getDisplayName());
         PluginDetailResponse response = new PluginDetailResponse(
+                plugin.getId(),
                 namespaceSlug,
                 plugin.getSlug(),
                 plugin.getPackageName(),
@@ -235,8 +236,8 @@ public class PluginQueryService {
                 gitCommit,
                 gitBranch,
                 versionSummaries(plugin, history, version),
-                pluginLabelQueryRepository.findByPluginId(plugin.getId()),
-                PluginLabelService.canManage(plugin, actor),
+                // 标签由控制器装配（PluginLabelAppService），这里只留空占位，见 PluginDetailResponse#withLabels。
+                List.of(),
                 manualInstallCommand,
                 PluginLabelService.canManage(plugin, actor),
                 plugin.getStatus(), plugin.isHidden(),
@@ -283,6 +284,7 @@ public class PluginQueryService {
         boolean manage = PluginLabelService.canManage(plugin, actor);
         boolean gitSource = version.getSourceType() == PluginSourceType.GIT;
         PluginDetailResponse response = new PluginDetailResponse(
+                plugin.getId(),
                 namespaceSlug,
                 plugin.getSlug(),
                 plugin.getPackageName(),
@@ -304,8 +306,8 @@ public class PluginQueryService {
                 gitSource ? blankToNull(version.getGitCommit()) : null,
                 gitSource ? blankToNull(version.getGitBranch()) : null,
                 List.of(),
-                pluginLabelQueryRepository.findByPluginId(plugin.getId()),
-                manage,
+                // 标签由控制器装配（PluginLabelAppService），这里只留空占位，见 PluginDetailResponse#withLabels。
+                List.of(),
                 null,
                 manage,
                 plugin.getStatus(), plugin.isHidden(),

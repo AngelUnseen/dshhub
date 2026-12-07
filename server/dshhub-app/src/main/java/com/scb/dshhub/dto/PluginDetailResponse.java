@@ -17,6 +17,12 @@ import java.util.List;
  *
  * <p>不下发任何披露字段（裁决 / 能力 / 红线 / 证据 / 摘要 / 免责）：用户侧本期不展示披露。
  *
+ * <p>{@code labels} 不由查询服务产出：控制器解析完资源后按 {@code id} 调
+ * {@code PluginLabelAppService#listPluginLabelsByPluginId} 填入（{@link #withLabels}），
+ * 与技能侧 {@code SkillController#getSkillDetail} 同一分工——标签是资源的挂载关系，
+ * 不是详情投影的一部分，放在控制器装配处才能和标签接口共用同一个应用服务。
+ *
+ * @param id 插件 id；控制器用它取标签，前端可忽略
  * @param namespace 空间 slug
  * @param slug 插件 slug
  * @param packageName npm 包名
@@ -37,11 +43,13 @@ import java.util.List;
  * @param gitCommit Git 来源最新上架版本锁定的默认分支 HEAD commit；非 Git 来源为 {@code null}
  * @param gitBranch Git 来源最新上架版本锁定的默认分支名；非 Git 来源为 {@code null}
  * @param versions 只读版本历史
+ * @param labels 已挂载标签；查询服务返回空列表，由控制器经 {@link #withLabels} 填入
  * @param manualInstallCommand 当前受限版本的手工安装命令
  * @param resolutionMode 本次响应的解析口径：{@code PUBLISHED}（已上架）或 {@code OWNER_PREVIEW}（作者看自己的未上架插件）
  * @param ownerPreviewVersion 未上架的最新版本；{@code PUBLISHED} 口径下恒为 {@code null}
  */
-public record PluginDetailResponse(String namespace,
+public record PluginDetailResponse(Long id,
+                                   String namespace,
                                    String slug,
                                    String packageName,
                                    String displayName,
@@ -62,7 +70,6 @@ public record PluginDetailResponse(String namespace,
                                    String gitBranch,
                                    List<PluginVersionSummaryResponse> versions,
                                    List<LabelDto> labels,
-                                   boolean canManageLabels,
                                    String manualInstallCommand,
                                    boolean canManageLifecycle,
                                    com.scb.dshhub.domain.plugin.PluginStatus status,
@@ -71,6 +78,25 @@ public record PluginDetailResponse(String namespace,
                                    boolean hasPendingWork,
                                    ResolutionMode resolutionMode,
                                    OwnerPreviewVersion ownerPreviewVersion) {
+
+    /**
+     * 以本响应为底替换标签列表，供控制器装配响应时使用。
+     *
+     * <p>查询服务只产出"与标签无关"的详情投影，{@code labels} 在那里是空列表；标签由控制器
+     * 调标签应用服务取回后经此方法填入。这样详情与 {@code GET /labels} 能共用同一个应用服务，
+     * 排序与展示名口径不会两处维护。
+     *
+     * @param labels 已挂载的标签；{@code null} 按空列表处理
+     * @return 替换标签后的新响应
+     */
+    public PluginDetailResponse withLabels(List<LabelDto> labels) {
+        return new PluginDetailResponse(id, namespace, slug, packageName, displayName, summary, iconUrl,
+                author, homepage, visibility, namespaceIsPublic, statusKey, noticeKey, promptCopyCount,
+                latestVersion, installPrompt, npmRegistry, gitUrl, gitCommit, gitBranch, versions,
+                labels != null ? labels : List.of(),
+                manualInstallCommand, canManageLifecycle, status, hidden, publishedVersion, hasPendingWork,
+                resolutionMode, ownerPreviewVersion);
+    }
 
     /** 详情的两种解析口径；与技能侧 {@code ResolutionMode} 同名同义。 */
     public enum ResolutionMode {

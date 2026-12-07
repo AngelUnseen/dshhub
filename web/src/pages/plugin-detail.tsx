@@ -28,6 +28,9 @@ export function PluginDetailPage() {
   const [retryErrorKey, setRetryErrorKey] = useState<string | null>(null)
   const coordinate = `${namespace}/${slug}`
   const labels = toPluginLabels(detail.data?.labels)
+  // 与技能详情页（skill-detail.tsx）同口径：详情不再下发 canManageLabels，
+  // 标签面板的可见性由 canManageLifecycle 或超管身份决定。
+  const canManageLabels = Boolean(user && (detail.data?.canManageLifecycle || hasRole('SUPER_ADMIN')))
   // 未上架插件的作者预览：与已上架分支共用同一套版式，只是没有安装信息、改由草稿横幅交代状态。
   const draft = detail.data?.resolutionMode === 'OWNER_PREVIEW' ? detail.data.ownerPreviewVersion : null
   const draftVersion = draft?.version
@@ -176,8 +179,10 @@ export function PluginDetailPage() {
           {user && detail.data.canManageLifecycle && scanVersion && (
             <PluginScanReport namespace={namespace} slug={slug} version={scanVersion} />
           )}
-          {user && detail.data.canManageLabels && (
-            <PluginLabelPanel key={`${user.userId}/${namespace}/${slug}`} namespace={namespace} slug={slug}
+          {user && canManageLabels && (
+            // key 必须与上面可见性弹窗区分：两者都是 "userId/ns/slug"，同 key 的兄弟节点会让
+            // React 复用 fiber，弹窗该卸载时反而被留下（详情页 hidden 切换时可见）。
+            <PluginLabelPanel key={`label-panel/${user.userId}/${namespace}/${slug}`} namespace={namespace} slug={slug}
               labels={labels} canManage isSuperAdmin={hasRole('SUPER_ADMIN')} />
           )}
         </>

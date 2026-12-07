@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -75,6 +76,9 @@ class S18DistributionSourceSinglePointTest {
     private static final Instant NOW = Instant.parse("2026-11-25T08:00:00Z");
     private static final String GIT_COMMIT = "0123456789abcdef0123456789abcdef01234567";
 
+    /** {@code <任意字段名>Resolver.resolve(}：调用点字段名不固定，按后缀匹配才不会被重命名漏掉。 */
+    private static final Pattern RESOLVER_CALL = Pattern.compile("\\w*[Rr]esolver\\.resolve\\(");
+
     private PluginDistributionSourceResolver resolver;
     private PluginQueryService queryService;
     private PluginIndexAssembler assembler;
@@ -97,7 +101,7 @@ class S18DistributionSourceSinglePointTest {
         when(versions.findByPluginId(10L)).thenReturn(List.of(version()));
         queryService = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
                 mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
-                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class),
+                Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class), org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 
@@ -208,7 +212,10 @@ class S18DistributionSourceSinglePointTest {
                             String text = read(path);
                             // 只认"注入了 PluginDistributionSourceResolver 并调用它"的文件：
                             // 其它模块也有叫 resolver 的字段（技能 slug 解析），不能只按方法名匹配。
-                            if (text.contains("PluginDistributionSourceResolver") && text.contains("resolver.resolve(")) {
+                            // 字段名不固定（PluginQueryService 用全名、PluginIndexAssembler 用 resolver），
+                            // 所以匹配串按"*resolver.resolve(" 而非字面量 "resolver.resolve("。
+                            if (text.contains("PluginDistributionSourceResolver")
+                                    && RESOLVER_CALL.matcher(text).find()) {
                                 callSites.add(path.getFileName().toString());
                             }
                         });

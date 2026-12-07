@@ -93,6 +93,20 @@ public class PluginLabelAppService {
     }
 
     /**
+     * 按插件 id 列出已挂载的标签，不做可见性判定。
+     *
+     * <p>与 {@code SkillLabelAppService#listSkillLabelsBySkillId} 同形：调用方已经解析过资源
+     * 并做过可见性裁决（详情页就是这种情形），再解析一遍既多两次查询，也让"详情页可见、
+     * 标签接口 403"这类口径漂移有了发生的空间。
+     *
+     * @param pluginId 插件 id
+     * @return 标签列表；口径与 {@link #listPluginLabels} 完全一致
+     */
+    public List<LabelDto> listPluginLabelsByPluginId(Long pluginId) {
+        return toDtos(pluginLabelService.listPluginLabels(pluginId));
+    }
+
+    /**
      * 添加插件标签
      */
     @Transactional

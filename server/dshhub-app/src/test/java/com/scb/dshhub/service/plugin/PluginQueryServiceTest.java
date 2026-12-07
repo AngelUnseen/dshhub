@@ -78,7 +78,7 @@ class PluginQueryServiceTest {
         iconStore = mock(PluginIconStorePort.class);
         service = new PluginQueryService(plugins, versions, namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
-                iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.repository.PluginLabelQueryRepository.class),
+                iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class), org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
     }
 
@@ -484,7 +484,9 @@ class PluginQueryServiceTest {
         // 草稿态不套用"已上架 / 仅命名空间 / 私有"这套判定表，状态文案由页面自己渲染。
         assertThat(detail.statusKey()).isNull();
         assertThat(detail.noticeKey()).isNull();
-        assertThat(detail.canManageLabels()).isTrue();
+        // 标签不由查询服务产出（控制器按 id 调标签应用服务填入），这里恒为空；id 是控制器取标签的依据。
+        assertThat(detail.id()).isEqualTo(10L);
+        assertThat(detail.labels()).isEmpty();
         assertThat(detail.canManageLifecycle()).isTrue();
         assertThat(detail.versions()).isEmpty();
     }
