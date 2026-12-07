@@ -8,7 +8,6 @@ import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
-import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
@@ -23,6 +22,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -120,12 +120,15 @@ public class PluginPackageMaterializer {
                 throw new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
                         "plugin.error.stagedPackageMismatch");
             }
-            GitResolvedRef gitRef = version.getSubmissionSource() == PluginSubmitSource.GIT
-                    ? new GitResolvedRef(version.getGitBranch(), version.getGitCommit(),
-                            version.getGitResolvedAt()) : null;
+            // Git 指纹只留 commit：分支不入库，物化阶段也不再需要它（制品在受理时已冻结）。
+            String gitUrl = version.getSubmissionSource() == PluginSubmitSource.GIT
+                    ? version.getGitUrl() : null;
+            String gitCommit = version.getSubmissionSource() == PluginSubmitSource.GIT
+                    ? version.getGitCommit() : null;
+            Instant gitResolvedAt = version.getSubmissionSource() == PluginSubmitSource.GIT
+                    ? version.getGitResolvedAt() : null;
             return staged(version.getId(), version.getSubmissionSource(), metadata, archive, target,
-                    stagedKey, bytes.length, sha512, version.getGitUrl(), gitRef,
-                    version.getGitResolvedAt());
+                    stagedKey, bytes.length, sha512, gitUrl, gitCommit, gitResolvedAt);
         } catch (RuntimeException e) {
             deleteQuietly(workDir);
             throw e;
@@ -140,7 +143,7 @@ public class PluginPackageMaterializer {
     private StagedPackage staged(Long versionId, PluginSubmitSource source,
                                  PluginMetadata metadata, PackageArchive archive,
                                  Path target, String stagedKey, long sizeBytes, String sha512,
-                                 String gitUrl, GitResolvedRef gitRef, java.time.Instant gitResolvedAt) {
+                                 String gitUrl, String gitCommit, Instant gitResolvedAt) {
         byte[] iconBytes = readIcon(archive, metadata);
         PluginIconValidation icon = metadata.declaresIcon()
                 ? inspector.validateIcon(iconBytes)
@@ -164,9 +167,7 @@ public class PluginPackageMaterializer {
                 sourceType, source, target, stagedKey, sizeBytes, sha512,
                 complete.enginesDsh(), complete.body(), parsedMetadataJson, iconBytes,
                 icon.extension(), icon.contentType(),
-                gitUrl, gitRef == null ? null : gitRef.commit(),
-                gitRef == null ? null : gitRef.branch(),
-                gitRef == null ? null : gitResolvedAt);
+                gitUrl, gitCommit, gitResolvedAt);
     }
 
     private byte[] readIcon(PackageArchive archive, PluginMetadata metadata) {

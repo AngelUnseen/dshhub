@@ -109,7 +109,7 @@ public class SkillController extends BaseApiController {
     }
 
     /**
-     * 获取技能详情。
+     * 获取技能详情
      */
     @GetMapping("/{namespace}/{slug}")
     public ApiResponse<SkillDetailResponse> getSkillDetail(

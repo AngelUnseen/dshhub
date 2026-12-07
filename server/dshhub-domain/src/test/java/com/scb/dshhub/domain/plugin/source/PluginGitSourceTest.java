@@ -74,8 +74,7 @@ class PluginGitSourceTest {
                 PluginVisibility.PUBLIC);
         Instant resolvedAt = Instant.parse("2026-12-02T00:00:00Z");
         Map<String, Object> withRef = PluginSubmitPayload.withGitRef(
-                payload, "refs/heads/main", "a".repeat(40), resolvedAt);
-        assertEquals("refs/heads/main", PluginSubmitPayload.gitBranch(withRef).orElseThrow());
+                payload, "a".repeat(40), resolvedAt);
         assertEquals("a".repeat(40), PluginSubmitPayload.gitCommit(withRef).orElseThrow());
         assertEquals(resolvedAt, PluginSubmitPayload.gitResolvedAt(withRef).orElseThrow());
         assertEquals("ssh://git@git.corp:2222/team/dsh-plugin.git",

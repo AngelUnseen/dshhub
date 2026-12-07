@@ -119,7 +119,7 @@ class PluginVersionScanWorkerTest {
                 workRoot.resolve("version-41").resolve("package.tgz"),
                 "plugin/staging/41/package.tgz", 7L, "sha512", null, null, "{}",
                 null, null, null,
-                "https://git.example/demo.git", "a".repeat(40), "main", Instant.now());
+                "https://git.example/demo.git", "a".repeat(40), Instant.now());
         when(materializer.materializeForScan(version, "demo")).thenReturn(staged);
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),

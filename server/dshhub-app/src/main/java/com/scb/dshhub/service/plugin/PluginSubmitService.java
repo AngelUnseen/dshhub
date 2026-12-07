@@ -420,7 +420,6 @@ public class PluginSubmitService {
             if (sourceType == PluginSourceType.GIT) {
                 acceptedVersion.setGitUrl(PluginSubmitPayload.repositoryUrl(payload).orElseThrow());
                 acceptedVersion.setGitCommit(git.ref().commit());
-                acceptedVersion.setGitBranch(git.ref().branch());
                 acceptedVersion.setGitResolvedAt(git.ref().resolvedAt());
             } else {
                 acceptedVersion.setNpmRegistry("");
@@ -586,7 +585,8 @@ public class PluginSubmitService {
 
     /**
      * Git 来源在受理时解析默认分支、浅克隆并读取根目录 package.json；
-     * 真实坐标和版本指纹一起写入来源快照。
+     * 真实坐标与版本指纹（commit + resolvedAt）一起写入来源快照——分支不记，
+     * 默认分支的 HEAD 就是唯一入口，后续阶段不需要知道它是 main 还是 master。
      */
     private PluginSubmitAccepted acceptGit(PluginSubmitCommand command, Namespace namespace,
                                                PluginVisibility visibility, String actorId,
@@ -599,7 +599,7 @@ public class PluginSubmitService {
         }
         PluginGitPreflight.Result inspected = command.preparedGit() == null
                 ? gitPreflight.inspect(url) : command.preparedGit();
-        payload = PluginSubmitPayload.withGitRef(payload, inspected.ref().branch(),
+        payload = PluginSubmitPayload.withGitRef(payload,
                 inspected.ref().commit(), inspected.ref().resolvedAt());
         return acceptVersion(namespace, PluginSubmitSource.GIT, visibility, actorId,
                 inspected.packageName(), inspected.version(), payload, inspected,

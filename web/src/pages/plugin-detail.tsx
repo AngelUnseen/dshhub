@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Clock, RefreshCw, Terminal, User } from 'lucide-react'
+import { ArrowLeft, Clock, Globe, Lock, RefreshCw, Terminal, User, Users } from 'lucide-react'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import { useAuth } from '@/features/auth/use-auth'
 import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
@@ -18,7 +18,6 @@ import {
   getPluginOwnerPreviewVersion,
   getPluginPublishedVersion,
   isPluginOwnerPreview,
-  pluginLifecycle,
   PluginCopyButton,
 } from '@/features/plugin/plugin-page-display'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
@@ -73,8 +72,21 @@ export function PluginDetailPage() {
   const versionRows = versions.data ?? []
   // 扫描报告在草稿态指向待上架的那一份，上架后才是最新已上架版本（headline 在两种口径下都等于它）。
   const scanVersion = isDraft ? ownerPreviewVersion?.version : publishedVersion?.version
-  // 与技能侧同形：展示态（待审核 / 已上架 / 已隐藏 / 已归档）由后端两个正交字段派生。
-  const lifecycle = detail.data ? pluginLifecycle(detail.data) : null
+  // 与技能详情页同口径：状态徽标只认 status 一个字段，hidden 不参与展示、只用于动作门控。
+  const resolvePluginStatusLabel = (status?: string) => {
+    if (status === 'ARCHIVED') return t('plugin.detail.status.ARCHIVED')
+    if (status === 'ACTIVE') return t('plugin.detail.status.ACTIVE')
+    return status ?? ''
+  }
+  // 审核流程徽标与技能侧同一判定：只有作者预览口径、且版本在审核 / 扫描中才提示。
+  const isReviewFlowPending = isDraft
+    && ['PENDING_REVIEW', 'SCANNING', 'SCAN_FAILED'].includes(headlineVersion?.status ?? '')
+  const hasPendingOwnerPreview = ownerPreviewVersion?.status === 'PENDING_REVIEW'
+  const hasRejectedOwnerPreview = ownerPreviewVersion?.status === 'REJECTED'
+  // 审核意见：generated OpenAPI 快照尚未重新生成（make generate-api），此处先做局部窄化。
+  const reviewComment = (detail.data as { ownerPreviewReviewComment?: string } | undefined)
+    ?.ownerPreviewReviewComment
+  const isRejectedPreview = isDraft && headlineVersion?.status === 'REJECTED'
   const promptCopyCount = (detail.data?.promptCopyCount ?? 0) + (copies[coordinate] ?? 0)
   const displayName = detail.data?.displayName ?? detail.data?.packageName ?? slug
 
@@ -136,20 +148,41 @@ export function PluginDetailPage() {
             </Button>
             <div className="flex items-center gap-3 mb-1">
               <NamespaceBadge type="TEAM" name={namespace} />
-              {lifecycle && (
+              {/* 与技能详情页同口径：status 直接翻译成一个徽标，不再另外合出「待上架 / 已隐藏」。 */}
+              {detail.data.status && (
                 <span className={cn(
                   'badge-soft',
-                  lifecycle === 'PUBLISHED' && 'badge-soft-green',
-                  lifecycle === 'PENDING' && 'badge-soft-blue',
-                  lifecycle === 'HIDDEN' && 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
-                  lifecycle === 'ARCHIVED' && 'bg-secondary text-muted-foreground',
+                  detail.data.status === 'ACTIVE' && 'badge-soft-green',
+                  detail.data.status === 'ARCHIVED' && 'bg-secondary text-muted-foreground',
+                  !['ACTIVE', 'ARCHIVED'].includes(detail.data.status) && 'badge-soft-blue',
                 )}>
-                  {t(`plugin.visibility.namespaceList.status.${lifecycle}`)}
+                  {resolvePluginStatusLabel(detail.data.status)}
                 </span>
               )}
-              {!isDraft && ownerPreviewVersion?.status === 'PENDING_REVIEW' && (
+              {/* 可见范围与技能详情页同口径：只读 visibility 一个字段翻译，服务端不再下发状态文案。 */}
+              {detail.data.visibility && (
+                <span className={cn(
+                  'badge-soft inline-flex items-center gap-1',
+                  detail.data.visibility === 'PUBLIC' && 'badge-soft-green',
+                  detail.data.visibility === 'PRIVATE' && 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+                  detail.data.visibility === 'NAMESPACE_ONLY' && 'badge-soft-blue',
+                )}>
+                  {detail.data.visibility === 'PUBLIC' && <Globe className="h-3 w-3" />}
+                  {detail.data.visibility === 'PRIVATE' && <Lock className="h-3 w-3" />}
+                  {detail.data.visibility === 'NAMESPACE_ONLY' && <Users className="h-3 w-3" />}
+                  {detail.data.visibility === 'PUBLIC' && t('publish.visibilityOptions.public')}
+                  {detail.data.visibility === 'PRIVATE' && t('publish.visibilityOptions.private')}
+                  {detail.data.visibility === 'NAMESPACE_ONLY' && t('publish.visibilityOptions.namespaceOnly')}
+                </span>
+              )}
+              {isReviewFlowPending && (
                 <span className="badge-soft bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
                   {t('plugin.versionState.PENDING_REVIEW')}
+                </span>
+              )}
+              {!isReviewFlowPending && (isRejectedPreview || hasRejectedOwnerPreview) && detail.data.canManageLifecycle && (
+                <span className="badge-soft bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-300">
+                  {t('plugin.detail.rejectedBadge')}
                 </span>
               )}
             </div>
@@ -183,10 +216,8 @@ export function PluginDetailPage() {
             {detail.data.summary && (
               <p className="text-lg text-muted-foreground leading-relaxed">{detail.data.summary}</p>
             )}
-            <PluginHeaderLabels labels={labels} />
-            {/* 可见范围口径由服务端下发 i18n key，页面只做翻译，不按文案分支。 */}
-            {detail.data.statusKey && <p className="text-sm text-muted-foreground">{t(detail.data.statusKey)}</p>}
-            {detail.data.noticeKey && <p className="text-sm text-muted-foreground">{t(detail.data.noticeKey)}</p>}
+            <PluginHeaderLabels labels={labels}
+              labelSearch={slug => ({ label: slug, page: 0 })} />
             {isDraft && (
               <Card data-testid="plugin-draft-banner" className="border-amber-500/30 bg-amber-500/5 p-4 space-y-2 text-sm text-muted-foreground">
                 <div className="font-medium text-foreground">{t('plugin.draft.title')}</div>
@@ -203,6 +234,17 @@ export function PluginDetailPage() {
                   <p role="alert" className="text-destructive">
                     {t('plugin.draft.publishFailed')} · {t(resolvePluginError(draftError).i18nKey)}
                   </p>
+                )}
+                {/* 审核驳回原因是审核任务上的原文，与技能详情页同源同展示方式。 */}
+                {hasRejectedOwnerPreview && (
+                  <div className="rounded-xl border border-red-500/20 bg-background/80 p-3">
+                    <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                      {t('plugin.detail.rejectedFeedbackLabel')}
+                    </div>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">
+                      {reviewComment || t('plugin.detail.rejectedFeedbackFallback')}
+                    </p>
+                  </div>
                 )}
                 {draftVersion && RETRYABLE_VERSION_STATUSES.includes(draftStatus ?? '') && (
                   <div className="flex flex-wrap items-center gap-2">
@@ -279,11 +321,6 @@ export function PluginDetailPage() {
                     <p className="break-all font-mono text-sm text-foreground">
                       {t('plugin.detail.source.commit')}: {detail.data.gitCommit}
                     </p>
-                    {detail.data.gitBranch && (
-                      <p className="break-all font-mono text-sm text-foreground">
-                        {t('plugin.detail.source.branch')}: {detail.data.gitBranch}
-                      </p>
-                    )}
                     <p className="text-sm text-muted-foreground">{t('plugin.detail.source.resolvedHint')}</p>
                   </section>
                 )}
@@ -431,7 +468,7 @@ export function PluginDetailPage() {
 
           {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && !detail.data.hidden && publishedVersion && (
             <PluginVisibilityDialog key={user.userId + '/' + coordinate} namespace={namespace} slug={slug}
-              visibility={detail.data.visibility ?? 'PRIVATE'} disabled={detail.data.hasPendingWork} />
+              visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasPendingOwnerPreview} />
           )}
 
           {user && detail.data.canManageLifecycle && scanVersion && (

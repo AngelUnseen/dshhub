@@ -3966,6 +3966,13 @@
       "error": "작업에 실패했습니다. 다시 시도하세요."
     },
     "detail": {
+      "status": {
+        "ACTIVE": "활성",
+        "ARCHIVED": "보관됨"
+      },
+      "rejectedBadge": "검토 반려",
+      "rejectedFeedbackLabel": "검토자 의견",
+      "rejectedFeedbackFallback": "반려 의견이 제공되지 않았습니다.",
       "authorLabel": "작성자 {{name}}",
       "back": "뒤로 가기",
       "tabOverview": "개요",
@@ -3983,7 +3990,6 @@
         "git": "Git 출처",
         "repo": "저장소 주소",
         "commit": "커밋",
-        "branch": "브랜치",
         "resolvedHint": "제출 시 입력한 값이 아닌 서버에서 확인한 결과입니다"
       }
     },

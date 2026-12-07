@@ -23,7 +23,7 @@
 | npm 请求夹带 `version` / `ref` / `tag` / 凭据等本期不支持字段（前端绕过直连，任何途径传版本都不受理） | 400 | `plugin.error.versionFieldNotSupported` | 同步（提交前校验）；固定文案「npm 来源只填包名，版本由服务端自动取最新非预发布版本，不支持指定版本」。用户路径不读 version，只调 `resolveLatest(packageName)` |
 | npm 来源提交前校验失败：包名不存在 / 无权限 / registry 不可达 / 只有预发布版本 | 422（或对应网络态） | 四类分别提示（错误分类保持不变，不为本次裁决增删） | 同步/预检；按 `PRD §6.4` v2.13 四类分别提示，不笼统报"拉取失败"；只取 latest 元数据，不读版本参数 |
 | 克隆后：仓库根目录未找到含 `dsh.bundle` 的 `package.json`（未做到一插件一仓库、包在根目录） | 422→终态 | `plugin.error.gitPackageNotFound` | **克隆后校验失败**；固定文案「仓库根目录必须包含含 DSH 插件声明的 package.json（一个插件一个仓库），请按规范调整仓库结构后重新提交」。调试细节（缺文件还是缺声明）只写服务端日志，不进用户可见文案；刻意不拆成两种提示，避免诱导用户改路径绕过一插件一仓库规范。|
-| 内部私服/本站已有同名同版本（`package_name@version`），**Git 来源**——常见场景是同一仓库默认分支未推进、包内 `package.json` 版本号未改；**commit 变化但版本号未改也命中，commit 未变但版本号改了则放行** | 409 | `plugin.error.versionExists` | 同步；页面固定文案「该版本已存在，请先在仓库中升级版本号再提交」。`commit + branch + resolved_at` 只是版本指纹（溯源用），不是唯一性条件 |
+| 内部私服/本站已有同名同版本（`package_name@version`），**Git 来源**——常见场景是同一仓库默认分支未推进、包内 `package.json` 版本号未改；**commit 变化但版本号未改也命中，commit 未变但版本号改了则放行** | 409 | `plugin.error.versionExists` | 同步；页面固定文案「该版本已存在，请先在仓库中升级版本号再提交」。`commit + resolved_at` 只是版本指纹（溯源用），不是唯一性条件 |
 | 内部私服/本站已有同名同版本（`package_name@version`），**npm 来源**——latest 未变，服务端解析出的冻结版本撞库 | 409 | `plugin.error.versionExists` | 同步；固定文案「该版本已存在，请先在上游 npm 发布新版本后重新提交」，**不得沿用 Git 的"请先在仓库中升级版本号再提交"**——两句按来源分流，不合并；唯一性同样只看 `name@version`，与解析时刻无关 |
 | zip 超限 / 含非法路径 | 413 / 422 | `plugin.error.archiveTooLarge` / `plugin.error.archiveUnsafe` | 同步 |
 | 非空间成员 | 403 | `plugin.error.noPermission` | 同步 |

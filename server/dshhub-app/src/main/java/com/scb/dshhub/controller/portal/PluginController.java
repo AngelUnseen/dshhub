@@ -53,7 +53,7 @@ public class PluginController extends BaseApiController {
     }
 
     /**
-     * 查询插件市场信息。
+     * 查询插件市场信息
      */
     @GetMapping("/market")
     public ApiResponse<PluginMarketInfoResponse> market() {
@@ -69,12 +69,7 @@ public class PluginController extends BaseApiController {
     }
 
     /**
-     * 获取插件详情。
-     *
-     * <p>与技能侧 {@code SkillController#getSkillDetail} 同一分工：查询服务解析资源、裁决可见性
-     * 并返回详情投影（看不到就抛 403 / 404 领域异常），控制器把投影装配成响应——标签按
-     * {@code id} 调 {@link PluginLabelAppService} 填入（与 {@code GET /labels} 共用同一实现），
-     * 详情页 URL 由本控制器拼。
+     * 获取插件详情
      */
     @GetMapping("/{namespace}/{slug}")
     public ApiResponse<PluginDetailResponse> getPluginDetail(
@@ -102,16 +97,11 @@ public class PluginController extends BaseApiController {
                 detail.ownerDisplayName(),
                 pluginPublicUrlBuilder.detailUrl(detail.namespace(), detail.slug()),
                 detail.visibility(),
-                detail.namespaceIsPublic(),
-                detail.statusKey(),
-                detail.noticeKey(),
                 detail.promptCopyCount(),
-                detail.latestVersion(),
                 detail.installPrompt(),
                 detail.npmRegistry(),
                 detail.gitUrl(),
                 detail.gitCommit(),
-                detail.gitBranch(),
                 pluginLabelAppService.listPluginLabelsByPluginId(detail.id()),
                 detail.manualInstallCommand(),
                 detail.canManageLifecycle(),
@@ -120,10 +110,8 @@ public class PluginController extends BaseApiController {
                 toLifecycleVersion(detail.headlineVersion()),
                 toLifecycleVersion(detail.publishedVersion()),
                 toLifecycleVersion(detail.ownerPreviewVersion()),
-                detail.hasPendingWork(),
+                detail.ownerPreviewReviewComment(),
                 detail.resolutionMode(),
-                detail.ownerPreviewSourceType(),
-                detail.ownerPreviewPublishAttempt(),
                 detail.ownerPreviewPublishError());
         return ok("response.success.read", response);
     }

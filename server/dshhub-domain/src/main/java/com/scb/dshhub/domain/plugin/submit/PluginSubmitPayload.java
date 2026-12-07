@@ -24,8 +24,7 @@ public final class PluginSubmitPayload {
     public static final String FILE_NAME = "fileName";
     public static final String REPOSITORY_URL = "url";
     public static final String VISIBILITY = "visibility";
-    /** Git 版本指纹：同步受理时冻结，后续物化复用。 */
-    public static final String GIT_BRANCH = "gitBranch";
+    /** Git 版本指纹：同步受理时冻结，后续物化复用。分支不记——默认分支的 HEAD 就是唯一入口。 */
     public static final String GIT_COMMIT = "gitCommit";
     public static final String GIT_RESOLVED_AT = "gitResolvedAt";
 
@@ -72,11 +71,8 @@ public final class PluginSubmitPayload {
     }
 
     /** 写回 Git 版本指纹；返回的 map 不可变，避免后续阶段偷改。 */
-    public static Map<String, Object> withGitRef(Map<String, Object> payload, String branch,
+    public static Map<String, Object> withGitRef(Map<String, Object> payload,
                                                  String commit, Instant resolvedAt) {
-        if (branch == null || branch.isBlank()) {
-            throw new IllegalArgumentException("branch must not be blank");
-        }
         if (commit == null || commit.isBlank()) {
             throw new IllegalArgumentException("commit must not be blank");
         }
@@ -84,14 +80,9 @@ public final class PluginSubmitPayload {
             throw new IllegalArgumentException("resolvedAt must not be null");
         }
         Map<String, Object> updated = payload == null ? new LinkedHashMap<>() : new LinkedHashMap<>(payload);
-        updated.put(GIT_BRANCH, branch);
         updated.put(GIT_COMMIT, commit);
         updated.put(GIT_RESOLVED_AT, resolvedAt.toString());
         return updated;
-    }
-
-    public static Optional<String> gitBranch(Map<String, Object> payload) {
-        return readString(payload, GIT_BRANCH);
     }
 
     public static Optional<String> gitCommit(Map<String, Object> payload) {

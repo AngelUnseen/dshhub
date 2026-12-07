@@ -7,7 +7,7 @@ import { PluginDetailPage } from './plugin-detail'
 const gitUrl = 'ssh://git@git.corp.example/team/dsh-plugin.git'
 const commit = '0123456789abcdef0123456789abcdef01234567'
 
-let gitFields: { gitUrl?: string | null; gitCommit?: string | null; gitBranch?: string | null }
+let gitFields: { gitUrl?: string | null; gitCommit?: string | null }
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
@@ -61,7 +61,7 @@ afterEach(() => {
 })
 
 it('T14 验收 9：Git 来源详情展示最新上架版本锁定的 commit 与仓库地址', () => {
-  gitFields = { gitUrl, gitCommit: commit, gitBranch: 'main' }
+  gitFields = { gitUrl, gitCommit: commit }
 
   render(<PluginDetailPage />)
 

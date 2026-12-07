@@ -63,9 +63,9 @@ class PluginDetailControllerTest {
         var detail = new PluginQueryService.PluginDetailDTO(
                 10L, "team", "demo", "demo", null, null, null,
                 "owner-1", "Owner",
-                "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
-                null, null, null, null, false, PluginStatus.ACTIVE.name(), false,
-                published, published, null,false, "PUBLISHED", null, null, null);
+                "PUBLIC", 0, prompt, null,
+                null, null, null, false, PluginStatus.ACTIVE.name(), false,
+                published, published, null, null, "PUBLISHED", null);
         when(query.getPluginDetail(eq("team"), eq("demo"), any(), any(), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";
@@ -76,7 +76,6 @@ class PluginDetailControllerTest {
         byte[] bodyWithIgnoredVersion = mvc.perform(get(path).queryParam("version", "1.0.0"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))))
-                .andExpect(jsonPath("$.data.latestVersion").value("2.0.0"))
                 .andExpect(jsonPath("$.data.installPrompt").value(prompt))
                 // 版本三件套与技能侧同名同义：页面只读 headlineVersion 决定展示哪一版。
                 .andExpect(jsonPath("$.data.headlineVersion.version").value("2.0.0"))
@@ -96,7 +95,7 @@ class PluginDetailControllerTest {
     void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
         when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any()))
                 .thenReturn(new PluginSearchAppService.SearchResponse(List.of(), 0, 0, 20));
-        when(query.listVersions(eq("team"), eq("demo"), any(), any(), any(), any()))
+        when(query.listVersions(eq("team"), eq("demo"), any(), any(), any()))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
         for (String path : List.of("/api/v1/plugins", "/api/v1/plugins/team/demo/versions")) {

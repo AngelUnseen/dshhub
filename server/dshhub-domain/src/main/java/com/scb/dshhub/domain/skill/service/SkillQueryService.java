@@ -28,6 +28,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -109,7 +110,7 @@ public class SkillQueryService {
             Long downloadCount,
             Integer starCount,
             Integer subscriptionCount,
-            java.math.BigDecimal ratingAvg,
+            BigDecimal ratingAvg,
             Integer ratingCount,
             boolean hidden,
             Long namespaceId,
@@ -250,7 +251,7 @@ public class SkillQueryService {
         Namespace namespace = findNamespace(namespaceSlug);
         Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId);
 
-        if (namespace.getStatus() == com.scb.dshhub.domain.namespace.NamespaceStatus.ARCHIVED
+        if (namespace.getStatus() == NamespaceStatus.ARCHIVED
                 && !isNamespaceMember(namespace.getId(), currentUserId, userNsRoles)) {
             throw new DomainForbiddenException("error.namespace.archived", namespaceSlug);
         }

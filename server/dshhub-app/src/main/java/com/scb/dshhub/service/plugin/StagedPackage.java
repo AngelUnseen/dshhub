@@ -1,6 +1,5 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import java.nio.file.Path;
@@ -10,8 +9,8 @@ import java.time.Instant;
  * 物化结果：暂存 tarball 的本地路径、对象键、sha512 与包元数据。
  *
  * <p>{@code tarballPath} 同时用于扫描与（上传型来源的）代发，这是"被扫字节 = 被发字节"
- * 的物理保证：两处拿到的是同一个文件，不是两次下载。Git 来源额外携带版本指纹，
- * 供落版本行与 {@code git+{url}#{commit}} 扫描 spec 使用。
+ * 的物理保证：两处拿到的是同一个文件，不是两次下载。Git 来源额外携带版本指纹（commit +
+ * resolvedAt），供 {@code git+{url}#{commit}} 扫描 spec 使用——分支不记，默认分支的 HEAD 就是唯一入口。
  */
 public record StagedPackage(Long versionId,
                             String packageName,
@@ -30,12 +29,11 @@ public record StagedPackage(Long versionId,
                             String iconContentType,
                             String gitUrl,
                             String gitCommit,
-                            String gitBranch,
                             Instant gitResolvedAt) {
 
     public StagedPackage {
-        boolean anyGit = gitUrl != null || gitCommit != null || gitBranch != null || gitResolvedAt != null;
-        if (anyGit && (gitUrl == null || gitCommit == null || gitBranch == null || gitResolvedAt == null)) {
+        boolean anyGit = gitUrl != null || gitCommit != null || gitResolvedAt != null;
+        if (anyGit && (gitUrl == null || gitCommit == null || gitResolvedAt == null)) {
             throw new IllegalArgumentException("git fingerprint fields must be supplied together");
         }
     }
@@ -48,7 +46,7 @@ public record StagedPackage(Long versionId,
                          byte[] iconBytes, String iconExtension, String iconContentType) {
         this(versionId, packageName, version, sourceType, submissionSource, tarballPath,
                 stagedTarballKey, sizeBytes, sha512, enginesDsh, readmeSnapshot, parsedMetadataJson,
-                iconBytes, iconExtension, iconContentType, null, null, null, null);
+                iconBytes, iconExtension, iconContentType, null, null, null);
     }
 
     public boolean hasIcon() {
@@ -57,9 +55,5 @@ public record StagedPackage(Long versionId,
 
     public boolean hasGitRef() {
         return gitCommit != null;
-    }
-
-    public GitResolvedRef gitRef() {
-        return hasGitRef() ? new GitResolvedRef(gitBranch, gitCommit, gitResolvedAt) : null;
     }
 }

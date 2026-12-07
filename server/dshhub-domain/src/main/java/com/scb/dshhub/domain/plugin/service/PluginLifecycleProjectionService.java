@@ -33,7 +33,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>「从未上架 → 只有作者」不在这层：技能侧由 {@code SkillVisibilityChecker} 挡住
  * （{@code latestVersionId == null} 只放行作者），插件侧的对应闸门在
- * {@code PluginQueryService#ownerPreviewDetail}，两边分工一致——投影只回答"这份插件该给谁看哪一份版本"。
+ * {@code PluginQueryService#resolveVisiblePlugin}，两边分工一致——投影只回答"这份插件该给谁看哪一份版本"。
  */
 @Service
 public class PluginLifecycleProjectionService {

@@ -82,7 +82,6 @@ classDiagram
         +String npmRegistry
         +String gitUrl
         +String gitCommit
-        +String gitBranch
         +Instant gitResolvedAt
         +String gitPath
         +String enginesDsh

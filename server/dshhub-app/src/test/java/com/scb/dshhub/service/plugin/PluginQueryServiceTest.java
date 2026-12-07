@@ -28,8 +28,13 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.PluginVisibilityChecker;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
+import com.scb.dshhub.domain.review.ReviewSubjectType;
+import com.scb.dshhub.domain.review.ReviewTask;
+import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.domain.review.ReviewTaskStatus;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.PluginDetailResponse;
@@ -73,6 +78,7 @@ class PluginQueryServiceTest {
     private PluginDistributionSourceResolver resolver;
     private PluginIconStorePort iconStore;
     private PluginOwnerDisplayNames ownerDisplayNames;
+    private ReviewTaskRepository reviewTasks;
     private PluginQueryService service;
 
     @BeforeEach
@@ -83,11 +89,12 @@ class PluginQueryServiceTest {
         resolver = mock(PluginDistributionSourceResolver.class);
         iconStore = mock(PluginIconStorePort.class);
         ownerDisplayNames = mock(PluginOwnerDisplayNames.class);
+        reviewTasks = mock(ReviewTaskRepository.class);
         service = new PluginQueryService(plugins, versions, namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
-                iconStore, new PluginNamespaceContexts(), Clock.fixed(NOW, ZoneOffset.UTC),
+                iconStore, Clock.fixed(NOW, ZoneOffset.UTC),
                 ownerDisplayNames, new PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()),
-                org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
+                reviewTasks, new PluginVisibilityChecker());
     }
 
     @Test
@@ -112,16 +119,16 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("私有空间 + PUBLIC 插件 + 匿名 → 403（不是 404）")
-    void detailIsForbiddenOutsideAPrivateNamespace() {
-        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.FROZEN);
-        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
-        Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
-        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
+    @DisplayName("空间冻结不影响插件可见性：插件没有「空间是否公开」这一维")
+    void detailIgnoresNamespaceStatusForVisibility() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.FROZEN);
 
-        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of()))
-                .isInstanceOf(DomainForbiddenException.class);
-        verify(versions, never()).findByPluginId(any());
+        PluginDetailDTO detail = service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
+
+        assertThat(detail.visibility()).isEqualTo("PUBLIC");
+        assertThat(detail.installPrompt()).isNotNull();
+        // 安装文档与详情同一口径：匿名打得开详情，就打得开安装文档。
+        assertThat(service.findInstallTarget("team-a", "hello", null).isFound()).isTrue();
     }
 
     @Test
@@ -137,16 +144,17 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("公开空间 + PUBLIC：可见性字段与空间公开性成对下发")
-    void detailCarriesVisibilityAndNamespacePublicityTogether() {
+    @DisplayName("可见范围只由 visibility 一个字段表达（与技能侧同口径）")
+    void detailCarriesVisibilityOnly() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
         PluginDetailDTO response = service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
 
         assertThat(response.visibility()).isEqualTo("PUBLIC");
-        assertThat(response.namespaceIsPublic()).isTrue();
-        assertThat(response.statusKey()).isEqualTo("plugin.visibility.status.published");
-        assertThat(response.noticeKey()).isNull();
+        // 插件没有「空间是否公开」这一维：不另发空间公开性，也不发由它派生的状态 / 说明文案。
+        assertThat(java.util.Arrays.stream(PluginDetailDTO.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName))
+                .doesNotContain("namespaceIsPublic", "statusKey", "noticeKey");
     }
 
     @Test
@@ -169,7 +177,7 @@ class PluginQueryServiceTest {
         PluginDetailDTO response = service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
 
         String expectedUrl = BASE_URL + "/dsh/install/team-a/hello/1.1.0.md";
-        assertThat(response.latestVersion()).isEqualTo("1.1.0");
+        assertThat(response.publishedVersion().version()).isEqualTo("1.1.0");
         assertThat(response.installPrompt()).isEqualTo(
                 "请按照 " + expectedUrl + " 安装 DSH 插件 dsh-plugin-hello@1.1.0。");
     }
@@ -180,7 +188,7 @@ class PluginQueryServiceTest {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
         List<PluginVersion> versions = service.listVersions("team-a", "hello",
-                null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
+                null, Map.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(versions).extracting(PluginVersion::getVersion).containsExactly("1.1.0", "1.0.0");
         assertThat(versions).extracting(PluginVersion::getStatus)
@@ -200,7 +208,7 @@ class PluginQueryServiceTest {
                 pending, draft));
 
         List<PluginVersion> visible = service.listVersions("team-a", "hello",
-                "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
+                "author-1", Map.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(visible).extracting(PluginVersion::getVersion)
                 .containsExactly("1.1.0", "1.0.0", "1.2.0", "0.9.0", "1.3.0");
@@ -219,7 +227,7 @@ class PluginQueryServiceTest {
         when(versions.findByPluginId(10L)).thenReturn(List.of(annotated));
 
         List<PluginVersion> visible = service.listVersions("team-a", "hello",
-                "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
+                "author-1", Map.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(visible.getFirst().getChangelog()).isEqualTo("修复安装脚本\n- 兼容 dsh 1.2");
     }
@@ -230,7 +238,7 @@ class PluginQueryServiceTest {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
         List<PluginVersion> versions = service.listVersions("team-a", "hello",
-                "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
+                "author-1", Map.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(service.versionSourceTypes(versions).values())
                 .allMatch(value -> "npm".equals(value) || "git".equals(value));
@@ -270,11 +278,11 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("/dsh/* 侧私有空间一律 404（与详情页 403 是两套语义）")
-    void installTargetIsNotFoundInsteadOfForbiddenForPrivateNamespaces() {
-        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.FROZEN);
+    @DisplayName("/dsh/* 侧受限范围一律 404（与详情页 403 是两套语义）")
+    void installTargetIsNotFoundInsteadOfForbiddenForRestrictedPlugins() {
+        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
-        Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
+        Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.NAMESPACE_ONLY);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
 
         PluginQueryService.Lookup<PluginQueryService.InstallTarget> lookup =
@@ -342,16 +350,22 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("没有任何 PUBLISHED 版本 → 详情 404")
-    void detailIsNotFoundWhenEveryVersionIsYanked() {
+    @DisplayName("没有任何已上架版本时照常返回详情（与技能侧同口径）：没有 headline，也没有安装信息")
+    void detailStaysAvailableWhenEveryVersionIsYanked() {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
+        when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(List.of());
         when(versions.findByPluginId(10L)).thenReturn(List.of(yankedVersion()));
 
-        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of()))
-                .isInstanceOf(DomainNotFoundException.class);
+        PluginDetailDTO detail = service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
+
+        assertThat(detail.resolutionMode()).isEqualTo("NONE");
+        assertThat(detail.headlineVersion()).isNull();
+        assertThat(detail.publishedVersion()).isNull();
+        assertThat(detail.installPrompt()).isNull();
+        assertThat(detail.manualInstallCommand()).isNull();
     }
 
     @Test
@@ -374,14 +388,14 @@ class PluginQueryServiceTest {
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
 
         List<PluginVersion> visible = service.listVersions("team-a", "hello",
-                null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
+                null, Map.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(visible).extracting(PluginVersion::getVersion).containsExactly("1.0.0");
     }
 
     @ParameterizedTest
     @EnumSource(value = PluginVisibility.class, names = {"PUBLIC", "PRIVATE"})
-    @DisplayName("T14 验收 9：Git 详情下发最新 PUBLISHED 版本锁定的 commit/branch/仓库地址")
+    @DisplayName("T14 验收 9：Git 详情下发最新 PUBLISHED 版本锁定的 commit 与仓库地址")
     void gitDetailExposesResolvedCommitForLatestVersion(PluginVisibility visibility) {
         String gitUrl = "ssh://git@git.corp.example/team/dsh-plugin.git";
         String commit = "0123456789abcdef0123456789abcdef01234567";
@@ -390,7 +404,6 @@ class PluginQueryServiceTest {
         ReflectionTestUtils.setField(gitVersion, "id", 21L);
         gitVersion.setGitUrl(gitUrl);
         gitVersion.setGitCommit(commit);
-        gitVersion.setGitBranch("main");
         gitVersion.setGitResolvedAt(NOW);
         completeScan(gitVersion, 1L);
         gitVersion.markPublished(Instant.ofEpochSecond(1_700_000_200L));
@@ -410,8 +423,7 @@ class PluginQueryServiceTest {
 
         assertThat(detail.gitUrl()).isEqualTo(gitUrl);
         assertThat(detail.gitCommit()).isEqualTo(commit);
-        assertThat(detail.gitBranch()).isEqualTo("main");
-        assertThat(detail.latestVersion()).isEqualTo("2.0.0");
+        assertThat(detail.publishedVersion().version()).isEqualTo("2.0.0");
         assertThat(detail.npmRegistry()).isNull();
         assertThat(detail.manualInstallCommand()).isEqualTo(visibility == PluginVisibility.PUBLIC ? null
                 : "dsh plugin --profile <profile> add \"git+" + gitUrl + "#" + commit + "\" --ignore-scripts");
@@ -427,7 +439,6 @@ class PluginQueryServiceTest {
 
         assertThat(detail.gitUrl()).isNull();
         assertThat(detail.gitCommit()).isNull();
-        assertThat(detail.gitBranch()).isNull();
     }
 
     // ---------------------------------------------------------------- fixtures
@@ -438,26 +449,19 @@ class PluginQueryServiceTest {
 
     static Stream<Arguments> visibilityMatrix() {
         return Stream.of(
-                Arguments.of(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE,
-                        "published", List.of(true, true, true, true, true, true), true),
-                Arguments.of(PluginVisibility.NAMESPACE_ONLY, NamespaceStatus.ACTIVE,
-                        "namespaceOnly", List.of(false, false, true, true, true, true), false),
-                Arguments.of(PluginVisibility.PRIVATE, NamespaceStatus.ACTIVE,
-                        "private", List.of(false, false, false, true, true, true), false),
-                Arguments.of(PluginVisibility.PUBLIC, NamespaceStatus.FROZEN,
-                        "spacePrivate", List.of(false, false, true, true, true, true), false),
-                Arguments.of(PluginVisibility.NAMESPACE_ONLY, NamespaceStatus.FROZEN,
-                        "spacePrivate", List.of(false, false, true, true, true, true), false),
-                Arguments.of(PluginVisibility.PRIVATE, NamespaceStatus.FROZEN,
-                        "private", List.of(false, false, false, true, true, true), false));
+                Arguments.of(PluginVisibility.PUBLIC,
+                        List.of(true, true, true, true, true, true), true),
+                Arguments.of(PluginVisibility.NAMESPACE_ONLY,
+                        List.of(false, false, true, true, true, true), false),
+                Arguments.of(PluginVisibility.PRIVATE,
+                        List.of(false, false, false, true, true, true), false));
     }
 
     @ParameterizedTest
     @MethodSource("visibilityMatrix")
     void detailAndAnonymousInstallationFollowVisibilityTable(
-            PluginVisibility visibility, NamespaceStatus namespaceStatus, String status,
-            List<Boolean> canView, boolean inPublicIndex) {
-        givenVisiblePlugin(visibility, namespaceStatus);
+            PluginVisibility visibility, List<Boolean> canView, boolean inPublicIndex) {
+        givenVisiblePlugin(visibility, NamespaceStatus.ACTIVE);
         // 调用方身份与技能侧同形：userId + namespaceId → role + platformRoles。
         var callers = List.of(
                 new Caller(null, Map.of(), Set.of()),
@@ -471,7 +475,6 @@ class PluginQueryServiceTest {
             if (canView.get(i)) {
                 PluginDetailDTO detail =
                         service.getPluginDetail("team-a", "hello", caller.userId(), caller.roles(), caller.platformRoles());
-                assertThat(detail.statusKey()).isEqualTo("plugin.visibility.status." + status);
                 assertThat(detail.manualInstallCommand() == null).isEqualTo(inPublicIndex);
                 assertThat(detail.installPrompt() != null).isEqualTo(inPublicIndex);
                 assertThat(detail.npmRegistry()).isEqualTo(inPublicIndex ? null : "https://registry.npmjs.org");
@@ -510,20 +513,38 @@ class PluginQueryServiceTest {
         // 草稿口径下 headline 就是这份草稿（页面只读 headlineVersion 决定展示哪一版）。
         assertThat(detail.headlineVersion()).isEqualTo(detail.ownerPreviewVersion());
         assertThat(detail.publishedVersion()).isNull();
-        // 草稿明细：来源 / 失败次数 / 脱敏失败码与「我的插件」同一组字段。
-        assertThat(detail.ownerPreviewSourceType()).isEqualTo(PluginSourceType.NPM.dbValue());
-        assertThat(detail.ownerPreviewPublishAttempt()).isZero();
+        // 草稿明细只剩发布失败码（与技能侧同一分工：来源 / 次数不进详情契约）。
         assertThat(detail.ownerPreviewPublishError()).isNull();
-        // 未上架没有可安装制品：这三个字段必须为空，前端才不会拼出装不上的命令。
-        assertThat(detail.latestVersion()).isNull();
+        // 未驳回就没有审核意见，页面不渲染反馈块。
+        assertThat(detail.ownerPreviewReviewComment()).isNull();
+        // 未上架没有可安装制品：这几个字段必须为空，前端才不会拼出装不上的命令。
+        assertThat(detail.publishedVersion()).isNull();
         assertThat(detail.installPrompt()).isNull();
         assertThat(detail.manualInstallCommand()).isNull();
-        // 草稿态不套用"已上架 / 仅命名空间 / 私有"这套判定表，状态文案由页面自己渲染。
-        assertThat(detail.statusKey()).isNull();
-        assertThat(detail.noticeKey()).isNull();
+        // 草稿态不套用"已上架 / 仅命名空间 / 私有"这套判定表，状态由页面按 resolutionMode 自己渲染。
         // 投影里没有 labels / webUrl：两者由控制器装配（与技能侧同一分工），id 是控制器取标签的依据。
         assertThat(detail.id()).isEqualTo(10L);
         assertThat(detail.canManageLifecycle()).isTrue();
+    }
+
+    @Test
+    @DisplayName("作者预览被审核驳回：详情带上审核原文（与技能侧 ownerPreviewReviewComment 同源）")
+    void ownerPreviewCarriesTheReviewersRejectionComment() {
+        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
+        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
+        Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
+        PluginVersion rejected = pendingVersion(31L, 10L, "0.1.1", PluginVersionStatus.REJECTED);
+        when(versions.findByPluginId(10L)).thenReturn(List.of(rejected));
+        when(versions.findById(31L)).thenReturn(Optional.of(rejected));
+        when(reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
+                ReviewSubjectType.PLUGIN_VERSION, 31L, ReviewTaskStatus.REJECTED))
+                .thenReturn(Optional.of(rejectedReviewTask("README 缺少安装说明")));
+
+        PluginDetailDTO detail = service.getPluginDetail("team-a", "hello", "author-1", Map.of(), Set.of());
+
+        assertThat(detail.ownerPreviewVersion().status()).isEqualTo("REJECTED");
+        assertThat(detail.ownerPreviewReviewComment()).isEqualTo("README 缺少安装说明");
     }
 
     @Test
@@ -557,7 +578,6 @@ class PluginQueryServiceTest {
         assertThat(detail.resolutionMode()).isEqualTo("PUBLISHED");
         // 这组夹具里没有比 1.1.0 更新的版本行，所以管理者也拿不到预览。
         assertThat(detail.ownerPreviewVersion()).isNull();
-        assertThat(detail.ownerPreviewSourceType()).isNull();
         assertThat(detail.headlineVersion()).isEqualTo(detail.publishedVersion());
         assertThat(detail.publishedVersion().version()).isEqualTo("1.1.0");
     }
@@ -585,31 +605,31 @@ class PluginQueryServiceTest {
             // headline / 安装信息仍指向已上架版本，在途版本只作为附加上下文。
             assertThat(manager.resolutionMode()).isEqualTo("PUBLISHED");
             assertThat(manager.headlineVersion().version()).isEqualTo("1.1.0");
-            assertThat(manager.latestVersion()).isEqualTo("1.1.0");
+            assertThat(manager.publishedVersion().version()).isEqualTo("1.1.0");
             assertThat(manager.ownerPreviewVersion().version()).isEqualTo("1.2.0");
-            assertThat(manager.ownerPreviewSourceType()).isEqualTo(PluginSourceType.NPM.dbValue());
-            assertThat(manager.ownerPreviewPublishAttempt()).isZero();
         }
         // 非管理者看不到在途版本：公开口径的字节不因"你恰好是成员"而多一份草稿。
         for (PluginDetailDTO other : List.of(member, stranger)) {
             assertThat(other.ownerPreviewVersion()).isNull();
-            assertThat(other.ownerPreviewSourceType()).isNull();
-            assertThat(other.ownerPreviewPublishAttempt()).isNull();
         }
     }
 
     @Test
-    @DisplayName("未上架插件：没有任何版本行时仍是 404（扫描通过前不存在可预览内容）")
-    void ownerPreviewRequiresAVersionRow() {
+    @DisplayName("未上架插件：没有任何版本行时照常返回详情（与技能侧同口径），只是没有版本可展示")
+    void ownerPreviewWithoutAVersionRowStillReturnsDetail() {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
+        when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(List.of());
         when(versions.findByPluginId(10L)).thenReturn(List.of());
 
-        assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello",
-                "author-1", Map.of(), Set.of()))
-                .isInstanceOf(DomainNotFoundException.class);
+        PluginDetailDTO detail = service.getPluginDetail("team-a", "hello", "author-1", Map.of(), Set.of());
+
+        assertThat(detail.resolutionMode()).isEqualTo("NONE");
+        assertThat(detail.headlineVersion()).isNull();
+        assertThat(detail.publishedVersion()).isNull();
+        assertThat(detail.installPrompt()).isNull();
     }
 
     @Test
@@ -622,10 +642,10 @@ class PluginQueryServiceTest {
         when(versions.findByPluginId(10L))
                 .thenReturn(List.of(pendingVersion(30L, 10L, "0.1.0", PluginVersionStatus.SCANNING)));
 
-        assertThat(service.listVersions("team-a", "hello", "author-1", Map.of(), Set.of(),
+        assertThat(service.listVersions("team-a", "hello", "author-1", Map.of(),
                 PageRequest.of(0, 20)).getContent())
                 .extracting(PluginVersion::getVersion).containsExactly("0.1.0");
-        assertThatThrownBy(() -> service.listVersions("team-a", "hello", "stranger", Map.of(), Set.of(),
+        assertThatThrownBy(() -> service.listVersions("team-a", "hello", "stranger", Map.of(),
                 PageRequest.of(0, 20)))
                 .isInstanceOf(DomainNotFoundException.class);
     }
@@ -705,6 +725,13 @@ class PluginQueryServiceTest {
         row.markPublished(Instant.ofEpochSecond(1_700_000_000L));
         row.yank("author-1");
         return row;
+    }
+
+    private static ReviewTask rejectedReviewTask(String comment) {
+        ReviewTask task = new ReviewTask(31L, 1L, "author-1");
+        task.setStatus(ReviewTaskStatus.REJECTED);
+        task.setReviewComment(comment);
+        return task;
     }
 
     private static void completeScan(PluginVersion version, Long reportId) {

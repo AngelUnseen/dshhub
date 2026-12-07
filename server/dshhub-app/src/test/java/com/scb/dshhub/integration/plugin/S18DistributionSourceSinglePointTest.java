@@ -31,7 +31,6 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
-import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import java.io.IOException;
@@ -106,11 +105,12 @@ class S18DistributionSourceSinglePointTest {
         when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(List.of(version()));
         when(versions.findById(any())).thenReturn(Optional.of(version()));
         queryService = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
-                mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
+                mock(PluginIconStorePort.class),
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class),
                 new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()),
-                org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
+                org.mockito.Mockito.mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class),
+                new com.scb.dshhub.domain.plugin.PluginVisibilityChecker());
     }
 
     @Test
@@ -182,7 +182,7 @@ class S18DistributionSourceSinglePointTest {
 
     private String detailSourceType() {
         List<PluginVersion> versions = queryService.listVersions("team-a", "hello",
-                null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
+                null, Map.of(), PageRequest.of(0, 20)).getContent();
         return versions.isEmpty() ? null
                 : queryService.versionSourceTypes(versions).get(versions.getFirst().getId());
     }

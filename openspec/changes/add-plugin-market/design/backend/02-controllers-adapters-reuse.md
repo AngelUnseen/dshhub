@@ -93,7 +93,7 @@ public record ArchiveLimits(int maxEntries, long maxUncompressedBytes, long maxE
 | 身份 | **平台服务账号单一身份、只读**，不是每个用户。用户名/私钥都由配置提供，**用户不填任何 token / 私钥**（`PRD §6.4` 第 6 条把"表单里出现私钥/token"写成红线） |
 | 用户输入 | **只有一个仓库地址**。接受 `https://host/group/repo(.git)` 与 `git@host:group/repo.git` 两种写法，**不接受分支 / tag / commit** |
 | 取什么代码 | 一律取该仓库**默认分支的最新提交**：`ls-remote --symref` 读 `refs/remotes/origin/HEAD` 得默认分支 → `depth=1` 单分支浅克隆 → 读 `HEAD` 的 commit。**禁止**接受用户指定 ref/SHA（这同时消掉了 `allowReachableSHA1InWant` 那个坑） |
-| 版本指纹 | `commit` + `branch` + `resolved_at` 三者一起落库（`plugin_version.git_commit/git_branch/git_resolved_at`）：同一版本号若重提时解析出不同 commit，说明源码动了，按"同版本不同内容"处理（409 `versionExists`，要求改版本号） |
+| 版本指纹 | `commit` + `resolved_at` 两者一起落库（`plugin_version.git_commit/git_resolved_at`；分支不落库，git 来源一律取默认分支 HEAD）：同一版本号若重提时解析出不同 commit，说明源码动了，按"同版本不同内容"处理（409 `versionExists`，要求改版本号） |
 | 地址归一化 | 只能用配置：`DSHHUB_PLUGIN_GIT_URL_TEMPLATES`（对应产品口径 `dshhub.plugin.git.url-mapping`；host → SSH 模板 + 端口），**不在代码里猜协议**，也不做隐式转换。样例见 §11.1 |
 | 授权边界 | 只读；host 白名单 + 可选 path 前缀白名单（`host:port` + `/group/` 前缀）；**DNS 解析后按解析结果再校验一次**（防 DNS rebinding 把内网地址当 SSRF 跳板），拒绝环回/链路本地/云元数据地址段 |
 | host key 校验（**必选，不可省**） | 二选一，实现时定一种并写进部署文档：① `known_hosts` 文件（`DSHHUB_PLUGIN_GIT_KNOWN_HOSTS`），由 JGit sshd 的 `KnownHostsServerKeyVerifier` 校验；② 直接配该 host 的公钥指纹（`DSHHUB_PLUGIN_GIT_HOST_KEY_PINS=git.corp=ssh-ed25519 AAAA...`），用自定义 `ServerKeyVerifier` 做常量时间比对。**禁止任何等价于 `StrictHostKeyChecking=no` 的配置**——只有私钥没有 host key 校验，等于关掉 MITM 防护，劫持 DNS 就能冒充内网 Git。两者都未配 → **启动失败**（fail closed），不提供"跳过校验"的开关 |

@@ -102,7 +102,6 @@ class PluginVersionPublicationMaterializerTest {
         git.setStagedTarballKey("plugin/staging/42/package.tgz");
         git.setSha512(NpmTarballNormalizer.sha512Hex(bytes));
         git.setGitUrl("https://git.example.com/team/demo.git");
-        git.setGitBranch("refs/heads/main");
         git.setGitCommit("a".repeat(40));
         git.setGitResolvedAt(Instant.parse("2026-12-06T00:00:00Z"));
 

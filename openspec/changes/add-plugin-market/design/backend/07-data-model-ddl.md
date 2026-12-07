@@ -117,7 +117,6 @@ CREATE TABLE plugin_version (
     npm_registry        VARCHAR(500),
     git_url             VARCHAR(1000),
     git_commit          CHAR(40),
-    git_branch          VARCHAR(200),
     git_resolved_at     TIMESTAMPTZ,
     engines_dsh         VARCHAR(200),
     tarball_key         VARCHAR(512),
@@ -154,13 +153,12 @@ CREATE TABLE plugin_version (
         (source_type = 'npm' AND npm_registry IS NOT NULL AND git_url IS NULL AND git_commit IS NULL)
         OR (source_type = 'git' AND git_url IS NOT NULL AND git_commit IS NOT NULL AND npm_registry IS NULL)),
     CONSTRAINT ck_plugin_version_commit_hex CHECK (git_commit IS NULL OR git_commit ~ '^[0-9a-f]{40}$'),
-    -- git 来源版本指纹三件套：commit + branch + resolved_at（溯源用，不参与唯一性判定）。
+    -- git 来源版本指纹：commit + resolved_at（溯源用，不参与唯一性判定）。
+    -- 分支不落库：git 来源一律取默认分支 HEAD，用户不能指定 ref，事后也没有"按分支重取"的语义。
     -- 一插件一仓库、包在根目录，没有用户可控 path，故不设 path 列与 path 安全约束。
     CONSTRAINT ck_plugin_version_git_fingerprint CHECK (
-        (source_type = 'git' AND git_commit IS NOT NULL AND git_branch IS NOT NULL
-         AND git_resolved_at IS NOT NULL)
-        OR (source_type = 'npm' AND git_commit IS NULL AND git_branch IS NULL
-            AND git_resolved_at IS NULL))
+        (source_type = 'git' AND git_commit IS NOT NULL AND git_resolved_at IS NOT NULL)
+        OR (source_type = 'npm' AND git_commit IS NULL AND git_resolved_at IS NULL))
 );
 
 COMMENT ON COLUMN plugin_version.scan_verdict IS '最近一次「成功」扫描的裁决；扫描失败不覆盖该列（失败写入 plugin_scan_report.status=FAILED）';

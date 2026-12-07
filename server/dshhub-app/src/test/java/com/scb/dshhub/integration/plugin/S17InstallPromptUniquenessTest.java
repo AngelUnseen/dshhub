@@ -23,7 +23,6 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.PluginVersionResponse;
-import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import java.time.Clock;
@@ -77,11 +76,12 @@ class S17InstallPromptUniquenessTest {
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
         urls = new PluginPublicUrlBuilder(BASE_URL, "/");
         service = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
-                mock(PluginIconStorePort.class), new PluginNamespaceContexts(),
+                mock(PluginIconStorePort.class),
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class),
                 new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()),
-                org.mockito.Mockito.mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class));
+                org.mockito.Mockito.mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class),
+                new com.scb.dshhub.domain.plugin.PluginVisibilityChecker());
     }
 
     @Test
@@ -97,7 +97,7 @@ class S17InstallPromptUniquenessTest {
         String urlVersion = lastPathSegment(matcher.group(1));
         String commandVersion = matcher.group(3);
         assertThat(urlVersion).isEqualTo(commandVersion);
-        assertThat(urlVersion).isEqualTo(detail.latestVersion());
+        assertThat(urlVersion).isEqualTo(detail.publishedVersion().version());
         assertThat(commandVersion).isEqualTo("1.1.0");
     }
 
@@ -121,7 +121,7 @@ class S17InstallPromptUniquenessTest {
 
         PluginQueryService.PluginDetailDTO detail = detail();
 
-        assertThat(detail.latestVersion()).isEqualTo("1.1.0");
+        assertThat(detail.publishedVersion().version()).isEqualTo("1.1.0");
         assertThat(detail.installPrompt()).doesNotContain("2.0.0");
         assertThat(detail.installPrompt()).contains("@1.1.0");
     }
@@ -143,12 +143,12 @@ class S17InstallPromptUniquenessTest {
 
         PluginQueryService.PluginDetailDTO detail = detail();
         // 版本历史已从详情响应里拆出去（与技能侧一致），由 GET /versions 单独提供。
-        List<String> versions = service.listVersions("team-a", "hello", null, Map.of(), Set.of(),
+        List<String> versions = service.listVersions("team-a", "hello", null, Map.of(),
                 PageRequest.of(0, 20)).getContent().stream()
                 .map(PluginVersion::getVersion)
                 .toList();
         assertThat(versions).containsExactly("1.1.0", "1.0.0");
-        assertThat(versions.getFirst()).isEqualTo(detail.latestVersion());
+        assertThat(versions.getFirst()).isEqualTo(detail.publishedVersion().version());
     }
 
     // ---------------------------------------------------------------- fixtures

@@ -32,9 +32,9 @@ components:
       description: >-
         Git 来源只有一个输入：仓库地址（必填）；**一插件一仓库，插件包必须在仓库根目录**。
         **没有 ref / tag / commit / path / 凭据字段**（`PRD §6.3`，表单里出现 token/私钥是红线）。
-        commit / branch / resolved_at 由服务端解析后落库并展示。
+        commit / resolved_at 由服务端解析后落库并展示（分支不落库：git 来源一律取默认分支 HEAD）。
         版本唯一性判定是 **`package_name@version`**（来自包内 `package.json`），不是 commit；
-        `commit + branch + resolved_at` 只是溯源指纹，改了版本号但 commit 没变应放行，commit 变了但版本号没改仍命中 409。
+        `commit + resolved_at` 只是溯源指纹，改了版本号但 commit 没变应放行，commit 变了但版本号没改仍命中 409。
         请求若夹带 `path` 等本期不支持字段：显式 400 + 固定文案「本期不支持子目录，请将插件包置于仓库根目录」。
       properties:
         namespace: { type: string }

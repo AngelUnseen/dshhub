@@ -16,8 +16,8 @@ import java.util.List;
  * <ol>
  *   <li>{@code installPrompt} <b>只有一个</b>：句中两处版本由服务端同一个变量拼两次，
  *       逐字符相等且等于构造响应那一刻的最新 {@code PUBLISHED} 版本；前端不得拼、不得替换；</li>
- *   <li>{@code visibility} 与 {@code namespaceIsPublic} <b>成对下发</b>：只给一个必然渲染错
- *       （{@code PUBLIC} 落私有空间仍是"上架但不进索引"）。</li>
+ *   <li>可见范围只由 {@code visibility} 一个字段表达，与技能侧同口径——插件没有「空间是否公开」
+ *       这一维，不为它另发字段或状态文案。</li>
  * </ol>
  *
  * <p>不下发任何披露字段（裁决 / 能力 / 红线 / 证据 / 摘要 / 免责）：用户侧本期不展示披露。
@@ -39,16 +39,11 @@ import java.util.List;
  * @param ownerDisplayName 作者展示名（由 {@code ownerId} 回查用户账号）；账号缺失为 {@code null}
  * @param webUrl 插件详情页绝对 URL
  * @param visibility 可见范围（{@code PUBLIC} / {@code NAMESPACE_ONLY} / {@code PRIVATE}）
- * @param namespaceIsPublic 所属空间是否公开（v1 口径：空间 {@code ACTIVE}）
- * @param statusKey 状态文案 i18n key（由 {@code PluginVisibilityPolicy} 决定）
- * @param noticeKey 稳定说明句 i18n key；完全公开时为 {@code null}
  * @param promptCopyCount 提示词复制次数（与市场卡片、「我的插件」同源同字段）
- * @param latestVersion 当前最新已上架版本
  * @param installPrompt 服务端渲染好的整句安装提示词
  * @param npmRegistry npm registry resolved for the current restricted version
  * @param gitUrl Git 来源最新上架版本的规范化仓库地址；非 Git 来源为 {@code null}
  * @param gitCommit Git 来源最新上架版本锁定的默认分支 HEAD commit；非 Git 来源为 {@code null}
- * @param gitBranch Git 来源最新上架版本锁定的默认分支名；非 Git 来源为 {@code null}
  * @param labels 已挂载标签；由控制器装配响应时填入
  * @param manualInstallCommand 当前受限版本的手工安装命令
  * @param canManageLifecycle 调用方能否管理该插件的生命周期（改可见性、撤版本等）
@@ -59,14 +54,12 @@ import java.util.List;
  *        前端只读这一个字段决定"当前展示哪一版"，不必自己按口径拼
  * @param publishedVersion 最新已上架版本快照；未上架为 {@code null}。与技能侧同用
  *        {@link PluginLifecycleVersionResponse}
- * @param hasPendingWork 是否有待处理的版本工作（审核中 / 发布中 / 待上架）
  * @param resolutionMode 本次响应的解析口径：{@code PUBLISHED}（已上架）或 {@code OWNER_PREVIEW}（作者看自己的未上架插件）。
  *        与技能侧同为字符串，契约不绑定枚举——前端按字面量比较，新增口径不必改契约
  * @param ownerPreviewVersion 作者预览的版本快照（{@code version} / {@code status} 与
  *        {@code headlineVersion} 同一份）；{@code PUBLISHED} 口径下恒为 {@code null}
- * @param ownerPreviewSourceType 作者预览版本的来源（{@code npm} / {@code git} / {@code zip} / {@code folder}）；
- *        只在 {@code OWNER_PREVIEW} 口径下非空
- * @param ownerPreviewPublishAttempt 作者预览版本已失败的发布次数；只在 {@code OWNER_PREVIEW} 口径下非空
+ * @param ownerPreviewReviewComment 作者预览版本的审核驳回意见；未驳回为 {@code null}。
+ *        与技能侧同名字段同源（审核任务上的 {@code reviewComment}），前端按纯文本展示
  * @param ownerPreviewPublishError 作者预览版本最近一次发布的脱敏失败原因（稳定错误码，前端按码取文案）；
  *        只在 {@code OWNER_PREVIEW} 口径下可能非空
  */
@@ -84,16 +77,11 @@ public record PluginDetailResponse(Long id,
                                                    + " public website is configured")
                                    String webUrl,
                                    String visibility,
-                                   boolean namespaceIsPublic,
-                                   String statusKey,
-                                   String noticeKey,
                                    long promptCopyCount,
-                                   String latestVersion,
                                    String installPrompt,
                                    String npmRegistry,
                                    String gitUrl,
                                    String gitCommit,
-                                   String gitBranch,
                                    List<LabelDto> labels,
                                    String manualInstallCommand,
                                    boolean canManageLifecycle,
@@ -102,9 +90,7 @@ public record PluginDetailResponse(Long id,
                                    PluginLifecycleVersionResponse headlineVersion,
                                    PluginLifecycleVersionResponse publishedVersion,
                                    PluginLifecycleVersionResponse ownerPreviewVersion,
-                                   boolean hasPendingWork,
+                                   String ownerPreviewReviewComment,
                                    String resolutionMode,
-                                   String ownerPreviewSourceType,
-                                   Integer ownerPreviewPublishAttempt,
                                    String ownerPreviewPublishError) {
 }

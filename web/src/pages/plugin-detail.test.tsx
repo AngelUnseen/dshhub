@@ -17,6 +17,8 @@ let active = true
 let draft = false
 // 已上架插件仍带一个更新的在途版本（后端只对管理者下发）。
 let pending = false
+// 作者预览被审核驳回（详情带审核意见）。
+let rejected = false
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
@@ -60,22 +62,21 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
       packageName: 'demo',
       ownerId: 'author-1',
       ownerDisplayName: 'Alice',
-      latestVersion: draft ? null : '2.0.0',
       installPrompt: draft ? null : prompt,
       promptCopyCount: 4,
       canManageLifecycle: manager,
       status: active ? 'ACTIVE' : 'ARCHIVED',
       hidden,
+      visibility: 'PUBLIC',
       // 版本三件套与后端投影同形：草稿口径下 headline 就是 ownerPreviewVersion。
       headlineVersion: draft
         ? { id: 2, version: '0.1.0', status: 'APPROVED' }
         : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
       publishedVersion: draft ? null : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
       ownerPreviewVersion: draft
-        ? { id: 2, version: '0.1.0', status: 'APPROVED' }
+        ? { id: 2, version: '0.1.0', status: rejected ? 'REJECTED' : 'APPROVED' }
         : pending ? { id: 3, version: '2.1.0', status: 'PENDING_REVIEW' } : null,
-      ownerPreviewSourceType: draft ? 'npm' : pending ? 'git' : null,
-      ownerPreviewPublishAttempt: draft ? 1 : pending ? 0 : null,
+      ownerPreviewReviewComment: rejected ? 'README 缺少安装说明' : null,
       ownerPreviewPublishError: null,
       resolutionMode: draft ? 'OWNER_PREVIEW' : 'PUBLISHED',
     },
@@ -98,6 +99,7 @@ afterEach(() => {
   active = true
   draft = false
   pending = false
+  rejected = false
   refetch.mockReset()
   versionsRefetch.mockReset()
   cleanup()
@@ -130,6 +132,30 @@ it('renders the owner preview for an unpublished plugin without any install info
 
   fireEvent.click(screen.getByRole('button', { name: 'plugin.review.publishRetry' }))
   expect(retryPublish).toHaveBeenCalledWith('team', 'demo', '0.1.0')
+})
+
+it('renders the reviewer feedback when the owner preview was rejected', () => {
+  manager = true
+  draft = true
+  rejected = true
+  render(<PluginDetailPage />)
+
+  const banner = screen.getByTestId('plugin-draft-banner')
+  expect(banner.textContent).toContain('plugin.draft.stage.REJECTED')
+  expect(banner.textContent).toContain('plugin.detail.rejectedFeedbackLabel')
+  // 审核原文直接展示，不再只给一句通用提示。
+  expect(banner.textContent).toContain('README 缺少安装说明')
+  expect(screen.getByText('plugin.detail.rejectedBadge')).toBeTruthy()
+})
+
+it('derives the header badge from status and never folds hidden into it', () => {
+  active = false
+  hidden = true
+  render(<PluginDetailPage />)
+
+  // 与技能详情页同口径：状态徽标只翻译 status，hidden 只用于动作门控。
+  expect(screen.getByText('plugin.detail.status.ARCHIVED')).toBeTruthy()
+  expect(screen.queryByText('plugin.visibility.namespaceList.status.HIDDEN')).toBeNull()
 })
 
 it('shows the in-flight version beside a published plugin without replacing the published one', () => {

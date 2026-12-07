@@ -53,9 +53,6 @@ public class PluginVersion {
     @Column(name = "git_commit", length = 40)
     private String gitCommit;
 
-    @Column(name = "git_branch", length = 200)
-    private String gitBranch;
-
     @Column(name = "git_resolved_at")
     private Instant gitResolvedAt;
 
@@ -214,10 +211,6 @@ public class PluginVersion {
         return gitCommit;
     }
 
-    public String getGitBranch() {
-        return gitBranch;
-    }
-
     public Instant getGitResolvedAt() {
         return gitResolvedAt;
     }
@@ -341,10 +334,6 @@ public class PluginVersion {
 
     public void setGitCommit(String gitCommit) {
         this.gitCommit = gitCommit;
-    }
-
-    public void setGitBranch(String gitBranch) {
-        this.gitBranch = gitBranch;
     }
 
     public void setGitResolvedAt(Instant gitResolvedAt) {
