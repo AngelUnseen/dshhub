@@ -4028,6 +4028,18 @@
         "folderSummary": "파일 {{count}}개 · {{size}}"
       }
     },
+    "versionState": {
+      "DRAFT": "초안",
+      "SCANNING": "보안 검사 중",
+      "SCAN_FAILED": "검사 실패",
+      "UPLOADED": "업로드됨",
+      "PENDING_REVIEW": "검토 중",
+      "PUBLISHING": "게시 중",
+      "PUBLISH_FAILED": "게시 실패",
+      "PUBLISHED": "등록됨",
+      "REJECTED": "거부됨",
+      "YANKED": "철회됨"
+    },
     "versionStatus": {
       "SCAN_PASSED": "검사 통과",
       "PENDING_REVIEW": "검토 대기 중",
@@ -4072,6 +4084,7 @@
       "reference": "참고용",
       "history": "버전 기록",
       "yanked": "철회됨",
+      "currentVersionBadge": "현재",
       "spaceUnavailable": "이 공간에 접근할 수 없습니다."
     },
     "labels": {

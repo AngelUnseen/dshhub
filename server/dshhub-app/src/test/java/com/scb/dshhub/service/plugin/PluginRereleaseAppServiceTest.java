@@ -160,6 +160,17 @@ class PluginRereleaseAppServiceTest {
     }
 
     @Test
+    @DisplayName("a rerelease inherits the source changelog, like the skill-side promotion")
+    void rereleaseInheritsTheSourceChangelog() {
+        sourceVersion.setChangelog("修复安装脚本\n- 兼容 dsh 1.2");
+
+        PluginVersion rereleased = service.rerelease(plugin, sourceVersion, "1.0.1", "user-1",
+                Map.of(NAMESPACE_ID, NamespaceRole.OWNER), auditContext);
+
+        assertThat(rereleased.getChangelog()).isEqualTo("修复安装脚本\n- 兼容 dsh 1.2");
+    }
+
+    @Test
     @DisplayName("the rereleased version is claimed by the version scan worker and queues the publication")
     void theRereleasedVersionWalksTheVersionRuntime() {
         PluginVersion rereleased = service.rerelease(plugin, sourceVersion, "1.0.1", "user-1",

@@ -4028,6 +4028,18 @@
         "folderSummary": "{{count}} 个文件 · {{size}}"
       }
     },
+    "versionState": {
+      "DRAFT": "草稿",
+      "SCANNING": "安全扫描中",
+      "SCAN_FAILED": "扫描失败",
+      "UPLOADED": "已上传",
+      "PENDING_REVIEW": "审核中",
+      "PUBLISHING": "发布中",
+      "PUBLISH_FAILED": "发布失败",
+      "PUBLISHED": "已上架",
+      "REJECTED": "已拒绝",
+      "YANKED": "已撤版"
+    },
     "versionStatus": {
       "SCAN_PASSED": "已通过扫描",
       "PENDING_REVIEW": "等待审核",
@@ -4072,6 +4084,7 @@
       "reference": "仅供参考",
       "history": "历史版本",
       "yanked": "已撤版",
+      "currentVersionBadge": "当前版本",
       "spaceUnavailable": "你无权访问此空间。"
     },
     "labels": {

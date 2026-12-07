@@ -20,6 +20,7 @@ import {
 } from '@/features/plugin/plugin-page-display'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
+import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Button } from '@/shared/ui/button'
 
 /** 停在「待上架」的两种版本状态才有重试入口（服务端只接受这两个，其余恒 409）。 */
@@ -49,8 +50,8 @@ export function PluginDetailPage() {
   const draftStatus = isDraft ? ownerPreviewVersion?.status ?? headlineVersion?.status : undefined
   const draftError = detail.data?.ownerPreviewPublishError ?? null
   // 与技能侧同口径：版本历史由 GET /{namespace}/{slug}/versions 单独提供，不内联在详情响应里。
-  // 未上架插件没有可读版本（该接口 404），草稿态不发请求。
-  const versions = usePluginVersions(namespace, slug, detail.data?.resolutionMode === 'PUBLISHED')
+  // 可见范围交给服务端：作者在草稿态也要看到自己的版本历史，只有真正无权的人才会拿到 404。
+  const versions = usePluginVersions(namespace, slug, Boolean(detail.data))
   const versionRows = versions.data ?? []
   // 扫描报告在草稿态指向待上架的那一份，上架后才是最新已上架版本（headline 在两种口径下都等于它）。
   const scanVersion = isDraft ? ownerPreviewVersion?.version : publishedVersion?.version
@@ -186,20 +187,43 @@ export function PluginDetailPage() {
             <section className="space-y-3">
               <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.history')}</h2>
               <ul className="divide-y divide-border">
-                {versionRows.map(version => (
-                  <li key={version.version} className="flex flex-wrap gap-x-4 gap-y-1 py-2 text-sm">
-                    <span className="font-mono">{version.version}</span>
-                    {(version.sourceType === 'npm' || version.sourceType === 'git') && <span>{version.sourceType}</span>}
-                    {version.enginesDsh && <span>DSH {version.enginesDsh}</span>}
-                    {version.publishTimestamp != null && <span>{new Date(version.publishTimestamp).toLocaleDateString(locale)}</span>}
-                    {version.latest && <span>{t('plugin.pages.latest')}</span>}
-                    {version.yanked && <span>{t('plugin.pages.yanked')}</span>}
-                    {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && version.version && !version.yanked && (
-                      <PluginVersionYankButton namespace={namespace} slug={slug} version={version.version}
-                        onSuccess={() => void detail.refetch()} />
-                    )}
-                  </li>
-                ))}
+                {versionRows.map(version => {
+                  // 「当前版本」由详情认定的版本比对得出（技能侧同做法），不再由接口下发 latest 标志。
+                  const isCurrentVersion = (publishedVersion?.version ?? headlineVersion?.version) === version.version
+                  return (
+                    <li key={version.id ?? version.version} className="space-y-2 py-3 text-sm">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-primary">{`v${version.version}`}</span>
+                        {version.status && (
+                          <span className="rounded-full border border-border/60 bg-secondary/40 px-2.5 py-0.5 text-xs text-muted-foreground">
+                            {t(`plugin.versionState.${version.status}`, { defaultValue: version.status })}
+                          </span>
+                        )}
+                        {isCurrentVersion && (
+                          <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs text-primary-foreground">
+                            {t('plugin.pages.currentVersionBadge')}
+                          </span>
+                        )}
+                        {(version.sourceType === 'npm' || version.sourceType === 'git') && <span>{version.sourceType}</span>}
+                        {version.enginesDsh && <span>DSH {version.enginesDsh}</span>}
+                        {version.publishedAt && (
+                          <span className="text-muted-foreground">
+                            {formatLocalDateTime(version.publishedAt, locale, { dateStyle: 'medium' })}
+                          </span>
+                        )}
+                        {version.totalSize != null && (
+                          <span className="text-muted-foreground">{(version.totalSize / 1024).toFixed(1)} KB</span>
+                        )}
+                        {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE'
+                          && version.version && version.status === 'PUBLISHED' && (
+                          <PluginVersionYankButton namespace={namespace} slug={slug} version={version.version}
+                            onSuccess={() => void detail.refetch()} />
+                        )}
+                      </div>
+                      {version.changelog && <p className="text-muted-foreground leading-relaxed">{version.changelog}</p>}
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           )}

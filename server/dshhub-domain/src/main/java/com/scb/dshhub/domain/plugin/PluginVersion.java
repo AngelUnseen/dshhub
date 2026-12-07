@@ -104,6 +104,10 @@ public class PluginVersion {
     @Column(nullable = false, length = 16)
     private PluginVersionStatus status = PluginVersionStatus.DRAFT;
 
+    /** 版本说明：与 {@code skill_version.changelog} 同型。发布链路不写，只有重新发布继承源版本。 */
+    @Column(columnDefinition = "TEXT")
+    private String changelog;
+
     @Column(name = "submission_source", nullable = false, length = 8)
     private String submissionSource;
 
@@ -182,6 +186,11 @@ public class PluginVersion {
 
     public String getVersion() {
         return version;
+    }
+
+    /** 版本说明；未填写为 {@code null}（与技能侧 {@code SkillVersion#getChangelog()} 同义）。 */
+    public String getChangelog() {
+        return changelog;
     }
 
     /** 上架时间（Unix 秒）；只有 {@code PUBLISHED} 版本才有值。索引生成要求它必须存在。 */
@@ -311,6 +320,11 @@ public class PluginVersion {
 
     public void setSourceType(PluginSourceType sourceType) {
         this.sourceType = sourceType.dbValue();
+    }
+
+    /** 原样落库，不做去空白：说明文本的换行与缩进属于内容本身。 */
+    public void setChangelog(String changelog) {
+        this.changelog = changelog;
     }
 
     public void setSubmissionSource(PluginSubmitSource submissionSource) {

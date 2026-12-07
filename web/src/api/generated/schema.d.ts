@@ -10531,19 +10531,19 @@ export interface components {
         PluginScanSummaryResponse: {
             scanStatus?: string;
         };
-        ApiResponsePageResponsePluginVersionSummaryResponse: {
+        ApiResponsePageResponsePluginVersionResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["PageResponsePluginVersionSummaryResponse"];
+            data?: components["schemas"]["PageResponsePluginVersionResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
         };
-        PageResponsePluginVersionSummaryResponse: {
-            items?: components["schemas"]["PluginVersionSummaryResponse"][];
+        PageResponsePluginVersionResponse: {
+            items?: components["schemas"]["PluginVersionResponse"][];
             /** Format: int64 */
             total?: number;
             /** Format: int32 */
@@ -10551,14 +10551,18 @@ export interface components {
             /** Format: int32 */
             size?: number;
         };
-        PluginVersionSummaryResponse: {
-            version?: string;
+        PluginVersionResponse: {
             /** Format: int64 */
-            publishTimestamp?: number;
-            enginesDsh?: string;
-            sourceType?: string;
-            yanked?: boolean;
-            latest?: boolean;
+            id?: number;
+            version?: string;
+            status?: string;
+            changelog?: string | null;
+            /** Format: date-time */
+            publishedAt?: string | null;
+            /** Format: int64 */
+            totalSize?: number | null;
+            enginesDsh?: string | null;
+            sourceType?: string | null;
         };
         ApiResponsePluginDetailResponse: {
             /** Format: int32 */
@@ -10606,9 +10610,9 @@ export interface components {
             hidden?: boolean;
             headlineVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
             publishedVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
+            ownerPreviewVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
             hasPendingWork?: boolean;
             resolutionMode?: string;
-            ownerPreviewVersion?: components["schemas"]["PluginLifecycleVersionResponse"];
             ownerPreviewSourceType?: string;
             /** Format: int32 */
             ownerPreviewPublishAttempt?: number;
@@ -22573,7 +22577,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionSummaryResponse"];
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionResponse"];
                 };
             };
         };
@@ -22599,7 +22603,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionSummaryResponse"];
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionResponse"];
                 };
             };
         };

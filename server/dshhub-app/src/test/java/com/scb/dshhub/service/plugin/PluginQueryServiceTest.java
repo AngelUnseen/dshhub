@@ -33,7 +33,6 @@ import com.scb.dshhub.domain.plugin.source.ProbeContext;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.PluginDetailResponse;
-import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginQueryService.PluginDetailDTO;
 import java.time.Clock;
 import java.time.Instant;
@@ -176,50 +175,64 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("versions[] 只读历史：倒序、标注 YANKED，且不含来源以外的任何拼装字段")
-    void versionsAreReverseChronologicalWithYankedFlag() {
+    @DisplayName("非管理者只看到 PUBLISHED：撤版版本不可见（与技能侧同口径）")
+    void versionsHideNonPublishedRowsFromNonManagers() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        List<PluginVersionSummaryResponse> summaries = service.versionList("team-a", "hello",
+        List<PluginQueryService.VersionRow> versions = service.versionList("team-a", "hello",
                 null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
-        assertThat(summaries).extracting(PluginVersionSummaryResponse::version)
-                .containsExactly("1.1.0", "1.0.0", "0.9.0");
-        assertThat(summaries).filteredOn(PluginVersionSummaryResponse::yanked)
-                .extracting(PluginVersionSummaryResponse::version)
-                .containsExactly("0.9.0");
-        // YANKED 版本不给来源类型（它已经不可安装，给出来只会诱导用户去装）。
-        assertThat(summaries).filteredOn(PluginVersionSummaryResponse::yanked)
-                .extracting(PluginVersionSummaryResponse::sourceType)
-                .containsExactly((String) null);
-        assertThat(summaries.getFirst().sourceType()).isEqualTo("npm");
-        assertThat(summaries.getFirst().enginesDsh()).isEqualTo(">=1.0.0");
+        assertThat(versions).extracting(row -> row.version().getVersion()).containsExactly("1.1.0", "1.0.0");
+        assertThat(versions).extracting(row -> row.version().getStatus())
+                .containsOnly(PluginVersionStatus.PUBLISHED);
+        assertThat(versions.getFirst().version().getEnginesDsh()).isEqualTo(">=1.0.0");
+        assertThat(versions.getFirst().sourceType()).isEqualTo("npm");
     }
 
     @Test
-    @DisplayName("S26 ②：版本列表每行只暴露六个只读字段，来源只有 npm/git，无裁决徽标与主机名")
-    void versionSummariesExposeNoBadgeOrHostAddress() throws Exception {
+    @DisplayName("管理者看到全部状态：按 lifecycleListPriority 排序，草稿与撤版在最后")
+    void managersSeeEveryStatusOrderedByLifecyclePriority() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+        PluginVersion pending = pendingVersion(40L, 10L, "1.2.0", PluginVersionStatus.PENDING_REVIEW);
+        PluginVersion draft = pendingVersion(41L, 10L, "1.3.0", PluginVersionStatus.DRAFT);
+        when(versions.findByPluginId(10L)).thenReturn(List.of(
+                latestVersion(), listedVersion(20L, 10L, "1.0.0", 1_700_000_100L), yankedVersion(),
+                pending, draft));
+
+        List<PluginQueryService.VersionRow> visible = service.versionList("team-a", "hello",
+                "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
+
+        assertThat(visible).extracting(row -> row.version().getVersion())
+                .containsExactly("1.1.0", "1.0.0", "1.2.0", "0.9.0", "1.3.0");
+        // 只有已上架行判定来源：在途 / 草稿 / 撤版都没有可安装制品。
+        assertThat(visible).extracting(PluginQueryService.VersionRow::sourceType)
+                .containsExactly("npm", "npm", null, null, null);
+    }
+
+    @Test
+    @DisplayName("版本说明原样透出；未填写为 null（与技能侧 SkillVersion#getChangelog 同义）")
+    void changelogIsPassedThroughVerbatim() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+        PluginVersion annotated = latestVersion();
+        annotated.setChangelog("修复安装脚本\n- 兼容 dsh 1.2");
+        when(versions.findByPluginId(10L)).thenReturn(List.of(annotated));
+
+        List<PluginQueryService.VersionRow> visible = service.versionList("team-a", "hello",
+                "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
+
+        assertThat(visible.getFirst().version().getChangelog()).isEqualTo("修复安装脚本\n- 兼容 dsh 1.2");
+    }
+
+    @Test
+    @DisplayName("S26 ②：版本行来源只有 npm / git，不含 registry 域名或仓库主机")
+    void versionRowsExposeNoRegistryHost() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        List<PluginVersionSummaryResponse> summaries = service.versionList("team-a", "hello",
-                null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
+        List<PluginQueryService.VersionRow> versions = service.versionList("team-a", "hello",
+                "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
-        com.fasterxml.jackson.databind.ObjectMapper mapper =
-                new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
-        for (PluginVersionSummaryResponse summary : summaries) {
-            com.fasterxml.jackson.databind.JsonNode json =
-                    mapper.readTree(mapper.writeValueAsString(summary));
-            java.util.Set<String> keys = new java.util.HashSet<>();
-            json.fieldNames().forEachRemaining(keys::add);
-            assertThat(keys).containsExactlyInAnyOrder("version", "publishTimestamp", "enginesDsh",
-                    "sourceType", "yanked", "latest");
-            // 反例清单：裁决徽标、扫描器版本、registry/仓库主机地址都不能出现在这一行里。
-            assertThat(keys).doesNotContain("management", "verdict", "latestScanVerdict", "toolVersion",
-                    "scannedAt", "registry", "gitUrl", "repositoryUrl", "installPrompt");
-        }
-        // 来源列只有两种取值（或 YANKED 时的 null）：绝不写 registry 域名或仓库主机。
-        assertThat(summaries).extracting(PluginVersionSummaryResponse::sourceType)
-                .allMatch(sourceType -> sourceType == null || "npm".equals(sourceType) || "git".equals(sourceType));
+        assertThat(versions).extracting(PluginQueryService.VersionRow::sourceType)
+                .allMatch(value -> value == null || "npm".equals(value) || "git".equals(value));
     }
 
     @Test
@@ -356,10 +369,10 @@ class PluginQueryServiceTest {
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
 
-        List<PluginVersionSummaryResponse> summaries = service.versionList("team-a", "hello",
+        List<PluginQueryService.VersionRow> visible = service.versionList("team-a", "hello",
                 null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
-        assertThat(summaries).extracting(PluginVersionSummaryResponse::version).containsExactly("1.0.0");
+        assertThat(visible).extracting(row -> row.version().getVersion()).containsExactly("1.0.0");
     }
 
     @ParameterizedTest
@@ -592,6 +605,24 @@ class PluginQueryServiceTest {
 
         assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello",
                 "author-1", Map.of(), Set.of()))
+                .isInstanceOf(DomainNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("从未上架的插件：作者能列出自己的版本，其他人 404（与技能侧同口径）")
+    void authorCanListVersionsBeforeThePluginIsEverListed() {
+        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
+        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
+        Plugin draft = plugin(10L, 1L, "hello", PluginVisibility.PUBLIC);
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(draft));
+        when(versions.findByPluginId(10L))
+                .thenReturn(List.of(pendingVersion(30L, 10L, "0.1.0", PluginVersionStatus.SCANNING)));
+
+        assertThat(service.versionList("team-a", "hello", "author-1", Map.of(), Set.of(),
+                PageRequest.of(0, 20)).getContent())
+                .extracting(row -> row.version().getVersion()).containsExactly("0.1.0");
+        assertThatThrownBy(() -> service.versionList("team-a", "hello", "stranger", Map.of(), Set.of(),
+                PageRequest.of(0, 20)))
                 .isInstanceOf(DomainNotFoundException.class);
     }
 

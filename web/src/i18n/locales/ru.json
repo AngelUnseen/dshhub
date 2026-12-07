@@ -4034,6 +4034,18 @@
         "folderSummary": "Файлов: {{count}} · {{size}}"
       }
     },
+    "versionState": {
+      "DRAFT": "Черновик",
+      "SCANNING": "Сканирование",
+      "SCAN_FAILED": "Ошибка сканирования",
+      "UPLOADED": "Загружено",
+      "PENDING_REVIEW": "На проверке",
+      "PUBLISHING": "Публикация",
+      "PUBLISH_FAILED": "Ошибка публикации",
+      "PUBLISHED": "Опубликован",
+      "REJECTED": "Отклонён",
+      "YANKED": "Отозван"
+    },
     "versionStatus": {
       "SCAN_PASSED": "Проверка пройдена",
       "PENDING_REVIEW": "Ожидает проверки",
@@ -4078,6 +4090,7 @@
       "reference": "Справочное значение",
       "history": "История версий",
       "yanked": "Отозвана",
+      "currentVersionBadge": "Текущая",
       "spaceUnavailable": "У вас нет доступа к этому пространству."
     },
     "labels": {

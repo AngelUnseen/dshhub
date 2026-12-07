@@ -616,7 +616,7 @@ paths:
 |---|---|
 | `latestVersion` | 只读，当前最新 `PUBLISHED` 版本（按 `publish_timestamp` 取最大值）。页面上没有任何控件能改变它 |
 | `installPrompt` | 服务端渲染好的整句：`请按照 {publicBaseUrl}/dsh/install/{ns}/{slug}/{version}.md 安装 DSH 插件 {packageName}@{version}。` 两处 `{version}` **由同一个变量拼两次**；前端不得拼、不得替换、不得二次模板化 |
-| `versions[]` | **降为只读历史**：版本号 / 上架时间 / `engines.dsh` / 来源（只写 `npm` / `git`，**不展示内部主机名、registry 域名、仓库主机地址**，PRD §5.1 v2.19 ⑧）/ 是否已撤版 / 「最新」标记。**不显示「该版本裁决徽标」**（PRD §5.1 v2.19 ③）。**不含**逐版本提示词、**不含**逐版本复制或安装入口、**不含**安装文档路径字段。多给一个可复制版本，就等于让用户能装到一个"当前详情页没在卖"的版本，`PRD §5.2` 的"永远指向确定版本"当场失效 |
+| `versions[]` | **不内联在详情响应里**：版本历史由 `GET /plugins/{namespace}/{slug}/versions` 单独提供，与技能侧 `GET /skills/.../versions` 逐字段同形——`id` / `version` / `status` / `changelog` / `publishedAt` / `totalSize` / `enginesDsh` / `sourceType`（只写 `npm` / `git`，**不展示内部主机名、registry 域名、仓库主机地址**，PRD §5.1 v2.19 ⑧）。**不显示「该版本裁决徽标」**（PRD §5.1 v2.19 ③）。**不含**逐版本提示词、**不含**逐版本复制或安装入口、**不含**安装文档路径字段。多给一个可复制版本，就等于让用户能装到一个"当前详情页没在卖"的版本，`PRD §5.2` 的"永远指向确定版本"当场失效。可见范围按身份判定：作者 / 空间 `ADMIN`·`OWNER` / 平台超管看到全部状态（按 `lifecycleListPriority` 排序），其他人只见 `PUBLISHED`；「当前版本」由详情下发的 `publishedVersion`（或草稿口径的 `ownerPreviewVersion`）比对得出，接口不再下发 `latest` 标志 |
 | 不做 | 不做 `VersionSelect`（下拉 / 单选 / 输入框都不做）、不接受 `?version=` 查询参数、不提供按版本的 `installPrompt`（§16 S19 有 DOM 断言 + 接口断言） |
 | 不展示披露（PRD §1.1/§1.2/§5.1/§7 v2.20 ②） | 详情 DTO **不下发**裁决 / 能力清单 / 红线列表 / `文件:行号` 证据 / 字面量去向 / 扫描器版本与时间 / 风险摘要 / 免责说明等任何披露字段；卡片 / 列表 / 详情均无裁决徽标，安装文档不附摘要。**判定规则、四裁决、扫描契约、证据生成本身一概不变**——完整报告与证据仍在治理侧审核页（§4.6、§7.2 `GET /scan-reports/{id}`）与包内文件浏览（§4.7、§7.6）、以及提交者视图。扫描只作上架闸门 + 治理侧审核依据，用户侧本期不展示披露 |
 
@@ -665,7 +665,7 @@ paths:
 | `latestVersion` / `installPrompt` / `manualInstallCommand` | 未上架没有可安装制品。页面上只要有一个看起来能装的版本号，用户就会去复制它，而实际没有分发对象（与 §7.2.1「安装提示词全站只有一句」同源） |
 | `statusKey` / `noticeKey` | 「已上架 / 仅命名空间 / 私有」这张判定表对未上架插件没有意义；状态由页面按 `resolutionMode` 自己渲染草稿横幅，后端不下发一套"假可见性" |
 | `publishedVersion` | 同上；草稿的版本只走 `ownerPreviewVersion` / `headlineVersion` |
-| `versions[]` | 只保留已上架历史（`PUBLISHED` / `YANKED`）。草稿版本不进这一列——它是治理进度，不是公开版本历史 |
+| `versions[]` | 详情响应内联的版本历史字段整体不存在（版本历史另有 `GET /versions`）。该接口在草稿口径下**仍可读**，但只对作者本人开放：其他调用方 404，与技能侧"从未上架只放行作者"同义；作者拿到的行按 `lifecycleListPriority` 排序，便于在草稿态确认自己提交了哪一版 |
 
 版本解析统一走 `PluginLifecycleProjectionService#projectForViewer`（与技能侧 `SkillLifecycleProjectionService#projectForViewer` 同名同义、同一组入参）：响应里的 `headlineVersion` / `publishedVersion` / `ownerPreviewVersion` 三件套都由它产出，页面只读 `headlineVersion` 决定"当前展示哪一版"（`PUBLISHED` 口径下等于 `publishedVersion`，`OWNER_PREVIEW` 口径下等于 `ownerPreviewVersion`）。草稿预览的可见范围与技能侧**完全一致**：作者本人 + 该空间 `ADMIN` / `OWNER`。「从未上架 → 只有作者」两边都不在投影里，而是外层闸门（技能侧 `SkillVisibilityChecker`、插件侧 `PluginQueryService#ownerPreviewDetail`）。
 

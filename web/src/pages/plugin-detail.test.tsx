@@ -82,7 +82,10 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
 // 版本历史与技能侧同形：详情不再内联 versions，历史区块单独取 GET /versions。
 vi.mock('@/features/plugin/plugin-version-queries', () => ({
   usePluginVersions: () => ({
-    data: draft ? [] : [{ version: '2.0.0', latest: true }, { version: '1.0.0', yanked: true }],
+    data: draft ? [] : [
+      { id: 1, version: '2.0.0', status: 'PUBLISHED', publishedAt: '2026-01-02T08:00:00Z', totalSize: 2048 },
+      { id: 2, version: '1.0.0', status: 'YANKED', publishedAt: '2026-01-01T08:00:00Z', totalSize: 1024 },
+    ],
     refetch: versionsRefetch,
   }),
 }))
@@ -168,8 +171,10 @@ it('S19 renders one copy action for the latest version and read-only history', a
   // 作者身份与技能侧同口径：页面用 ownerDisplayName 渲染，不再读预先拼好的 author 串。
   expect(screen.getByText('plugin.detail.authorLabel Alice')).toBeTruthy()
   expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
-  expect(screen.getByText('1.0.0')).toBeTruthy()
-  expect(screen.getByText('plugin.pages.yanked')).toBeTruthy()
+  // 版本行按契约渲染：版本号前缀、状态徽标、当前版本徽标（由详情 headline 比对得出）。
+  expect(screen.getByText('v1.0.0')).toBeTruthy()
+  expect(screen.getByText('plugin.versionState.YANKED')).toBeTruthy()
+  expect(screen.getByText('plugin.pages.currentVersionBadge')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
   expect(copy).toHaveBeenCalledExactlyOnceWith(prompt)
   expect(await screen.findByText(/plugin\.pages\.copies 5/)).toBeTruthy()

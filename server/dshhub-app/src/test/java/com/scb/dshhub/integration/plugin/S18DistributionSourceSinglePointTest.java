@@ -30,7 +30,6 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
-import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
@@ -178,9 +177,9 @@ class S18DistributionSourceSinglePointTest {
     }
 
     private String detailSourceType() {
-        List<PluginVersionSummaryResponse> summaries = queryService.versionList("team-a", "hello",
+        List<PluginQueryService.VersionRow> versions = queryService.versionList("team-a", "hello",
                 null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
-        return summaries.isEmpty() ? null : summaries.getFirst().sourceType();
+        return versions.isEmpty() ? null : versions.getFirst().sourceType();
     }
 
     private static Plugin plugin() {

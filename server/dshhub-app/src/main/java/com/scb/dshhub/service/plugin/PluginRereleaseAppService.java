@@ -111,6 +111,9 @@ public class PluginRereleaseAppService {
         rereleased.setNpmRegistry("");
         rereleased.setSha512(repacked.sha512());
         rereleased.setTarballSizeBytes((long) repacked.size());
+        // 重新发布是同一份内容的再次上架，说明跟随源版本——与技能侧 PromotionService 复制
+        // changelog 同口径；这里不是新的发布输入，不另开后门让调用方改写。
+        rereleased.setChangelog(source.getChangelog());
         try {
             rereleased = pluginVersionRepository.save(rereleased);
             pluginVersionRepository.flush();

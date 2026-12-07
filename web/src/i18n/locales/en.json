@@ -4030,6 +4030,18 @@
         "folderSummary": "{{count}} files · {{size}}"
       }
     },
+    "versionState": {
+      "DRAFT": "Draft",
+      "SCANNING": "Scanning",
+      "SCAN_FAILED": "Scan failed",
+      "UPLOADED": "Uploaded",
+      "PENDING_REVIEW": "In review",
+      "PUBLISHING": "Publishing",
+      "PUBLISH_FAILED": "Publish failed",
+      "PUBLISHED": "Listed",
+      "REJECTED": "Rejected",
+      "YANKED": "Yanked"
+    },
     "versionStatus": {
       "SCAN_PASSED": "Ready for review",
       "PENDING_REVIEW": "Awaiting review",
@@ -4074,6 +4086,7 @@
       "reference": "For reference only",
       "history": "Version history",
       "yanked": "Withdrawn",
+      "currentVersionBadge": "Current",
       "spaceUnavailable": "You do not have access to this space."
     },
     "labels": {

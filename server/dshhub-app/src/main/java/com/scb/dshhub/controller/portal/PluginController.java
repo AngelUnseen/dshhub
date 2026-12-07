@@ -3,6 +3,7 @@ package com.scb.dshhub.controller.portal;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.dto.ApiResponse;
@@ -11,10 +12,11 @@ import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginMarketInfoResponse;
-import com.scb.dshhub.dto.PluginVersionSummaryResponse;
+import com.scb.dshhub.dto.PluginVersionResponse;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
+import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.data.domain.Page;
@@ -130,11 +132,14 @@ public class PluginController extends BaseApiController {
     /**
      * 列出可见版本。
      *
-     * <p>与技能侧 {@code GET /skills/{namespace}/{slug}/versions} 同形：分页返回、
-     * 版本历史不内联在详情响应里。
+     * <p>与技能侧 {@code GET /skills/{namespace}/{slug}/versions} 同形：分页返回、查询服务给出
+     * 领域版本行，控制器做响应投影（含 Unix 秒 → {@link Instant} 的换算）。
+     *
+     * <p>管理者看到全部状态，其他人只看到 {@code PUBLISHED}——可见范围由查询服务判定，
+     * 控制器不再二次过滤。
      */
     @GetMapping("/{namespace}/{slug}/versions")
-    public ApiResponse<PageResponse<PluginVersionSummaryResponse>> listVersions(
+    public ApiResponse<PageResponse<PluginVersionResponse>> listVersions(
             @PathVariable String namespace,
             @PathVariable String slug,
             @RequestParam(defaultValue = "0") int page,
@@ -145,9 +150,26 @@ public class PluginController extends BaseApiController {
         Map<Long, NamespaceRole> namespaceRoles = userNsRoles != null ? userNsRoles : Map.of();
         Set<String> platformRoles = principal == null || principal.platformRoles() == null
                 ? Set.of() : principal.platformRoles();
-        Page<PluginVersionSummaryResponse> versions = pluginQueryService.versionList(
-                namespace, slug, userId, namespaceRoles, platformRoles, PageRequest.of(page, size));
+        Page<PluginVersionResponse> versions = pluginQueryService
+                .versionList(namespace, slug, userId, namespaceRoles, platformRoles, PageRequest.of(page, size))
+                .map(PluginController::toVersionResponse);
         return ok("response.success.read", PageResponse.from(versions));
+    }
+
+    /** 版本行投影：领域对象 → API 契约只发生在控制器，与技能侧同一分工。 */
+    private static PluginVersionResponse toVersionResponse(PluginQueryService.VersionRow row) {
+        PluginVersion version = row.version();
+        Long publishTimestamp = version.getPublishTimestamp();
+        return new PluginVersionResponse(
+                version.getId(),
+                version.getVersion(),
+                version.getStatus().name(),
+                version.getChangelog(),
+                publishTimestamp == null ? null : Instant.ofEpochSecond(publishTimestamp),
+                version.getTarballSizeBytes(),
+                version.getEnginesDsh() == null || version.getEnginesDsh().isBlank()
+                        ? null : version.getEnginesDsh(),
+                row.sourceType());
     }
 
     /**

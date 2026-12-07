@@ -23,7 +23,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.PluginDetailResponse;
-import com.scb.dshhub.dto.PluginVersionSummaryResponse;
+import com.scb.dshhub.dto.PluginVersionResponse;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
@@ -128,27 +128,28 @@ class S17InstallPromptUniquenessTest {
     }
 
     @Test
-    @DisplayName("versions[] 只读历史：记录组件固定 6 个，不含 installPrompt / 安装路径")
+    @DisplayName("版本行契约：八个白名单字段，不含 installPrompt / 安装路径 / registry 主机")
     void versionsPayloadCarriesNoInstallPath() {
-        assertThat(Arrays.stream(PluginVersionSummaryResponse.class.getRecordComponents())
+        assertThat(Arrays.stream(PluginVersionResponse.class.getRecordComponents())
                 .map(component -> component.getName()).toList())
-                .containsExactly("version", "publishTimestamp", "enginesDsh", "sourceType", "yanked", "latest");
+                .containsExactly("id", "version", "status", "changelog", "publishedAt",
+                        "totalSize", "enginesDsh", "sourceType");
     }
 
     @Test
-    @DisplayName("versions[] 里恰好一个 latest，且与 prompt 使用的版本一致")
-    void exactlyOneVersionIsFlaggedLatest() {
+    @DisplayName("versions[] 里恰有一行等于详情认定的当前版本，且它排在最前")
+    void theHeadlineVersionAppearsExactlyOnceInTheHistory() {
         givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L),
                 listedVersion(21L, "1.1.0", 1_700_000_200L));
 
         PluginQueryService.PluginDetailDTO detail = detail();
         // 版本历史已从详情响应里拆出去（与技能侧一致），由 GET /versions 单独提供。
-        List<String> latests = service.versionList("team-a", "hello", null, Map.of(), Set.of(),
+        List<String> versions = service.versionList("team-a", "hello", null, Map.of(), Set.of(),
                 PageRequest.of(0, 20)).getContent().stream()
-                .filter(PluginVersionSummaryResponse::latest)
-                .map(PluginVersionSummaryResponse::version)
+                .map(row -> row.version().getVersion())
                 .toList();
-        assertThat(latests).containsExactly(detail.latestVersion());
+        assertThat(versions).containsExactly("1.1.0", "1.0.0");
+        assertThat(versions.getFirst()).isEqualTo(detail.latestVersion());
     }
 
     // ---------------------------------------------------------------- fixtures
