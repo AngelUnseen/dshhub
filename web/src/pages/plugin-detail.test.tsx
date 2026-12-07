@@ -20,6 +20,8 @@ let pending = false
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
+  // 详情页与技能侧同形后带返回按钮：只断言不点击，给一个可调用的桩即可。
+  useNavigate: () => vi.fn(),
 }))
 vi.mock('@tanstack/react-query', async () => ({
   // 只用到重试发布这一处 mutation：直接执行 mutationFn，成功/失败的回调交给调用方断言。
@@ -103,6 +105,11 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
+/** 版本历史与技能侧同形后收进 Tab：断言版本行前先切到「版本」页。 */
+function openVersionsTab() {
+  fireEvent.click(screen.getByRole('tab', { name: 'plugin.detail.tabVersions' }))
+}
+
 it('renders the owner preview for an unpublished plugin without any install information', () => {
   manager = true
   draft = true
@@ -115,8 +122,9 @@ it('renders the owner preview for an unpublished plugin without any install info
   expect(banner.textContent).toContain('0.1.0')
   expect(banner.textContent).toContain('plugin.draft.stage.APPROVED')
   expect(banner.textContent).toContain('plugin.draft.visibilityLocked')
-  // 未上架没有可安装制品：不渲染安装块，也不给可见性编辑入口。
+  // 未上架没有可安装制品：不渲染安装块，也不给复制给 DSH 安装的入口与可见性编辑入口。
   expect(screen.queryByText('plugin.pages.currentVersion 2.0.0')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'plugin.detail.copyForDsh.button' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
   expect(screen.getByText('Managed scan evidence')).toBeTruthy()
 
@@ -137,7 +145,7 @@ it('shows the in-flight version beside a published plugin without replacing the 
   // 已上架口径不变：草稿横幅不出现，安装块与版本历史仍指向已上架版本。
   expect(screen.queryByTestId('plugin-draft-banner')).toBeNull()
   expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
-  expect(screen.getByText('plugin.pages.history')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.tabVersions')).toBeTruthy()
 })
 
 it('shows visibility editing only for eligible managed details', () => {
@@ -157,6 +165,7 @@ it('shows visibility editing only for eligible managed details', () => {
 it('offers withdrawal beside the published version, never beside a yanked version', () => {
   manager = true
   render(<PluginDetailPage />)
+  openVersionsTab()
   expect(screen.getByRole('button', { name: 'Yank 2.0.0' })).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Yank 1.0.0' })).toBeNull()
 })
@@ -166,19 +175,33 @@ it('S19 renders one copy action for the latest version and read-only history', a
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
   const { container } = render(<PluginDetailPage />)
   expect(container.querySelector('select,[role=listbox],input[type=radio],input[name=version]')).toBeNull()
-  expect(screen.getAllByRole('button')).toHaveLength(1)
+  // 页面只有「返回、复制标识、复制安装提示词、侧栏复制给 DSH 安装」四个动作：没有任何版本切换器或额外入口。
+  expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
+    'plugin.detail.back',
+    'copyButton.copy',
+    'plugin.pages.copyPrompt',
+    'plugin.detail.copyForDsh.button',
+  ])
+  expect(screen.getAllByRole('button', { name: 'plugin.pages.copyPrompt' })).toHaveLength(1)
   expect(screen.queryByText('Managed scan evidence')).toBeNull()
   // 作者身份与技能侧同口径：页面用 ownerDisplayName 渲染，不再读预先拼好的 author 串。
   expect(screen.getByText('plugin.detail.authorLabel Alice')).toBeTruthy()
   expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
-  // 版本行按契约渲染：版本号前缀、状态徽标、当前版本徽标（由详情 headline 比对得出）。
-  expect(screen.getByText('v1.0.0')).toBeTruthy()
-  expect(screen.getByText('plugin.versionState.YANKED')).toBeTruthy()
-  expect(screen.getByText('plugin.pages.currentVersionBadge')).toBeTruthy()
+  // 安装提示词在「概述」正文：先验复制行为，再切到「历史版本」验版本行。
   fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
   expect(copy).toHaveBeenCalledExactlyOnceWith(prompt)
   expect(await screen.findByText(/plugin\.pages\.copies 5/)).toBeTruthy()
   expect(screen.getByText(/plugin\.pages\.reference/)).toBeTruthy()
+  // 侧栏「复制给 DSH 安装」与概述里的复制同源：复制同一句提示词，也累加复制次数。
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }))
+  expect(copy).toHaveBeenCalledTimes(2)
+  expect(copy).toHaveBeenLastCalledWith(prompt)
+  expect(await screen.findByText(/plugin\.pages\.copies 6/)).toBeTruthy()
+  // 版本行按契约渲染：版本号前缀、状态徽标、当前版本徽标（由详情 headline 比对得出）。
+  openVersionsTab()
+  expect(screen.getByText('v1.0.0')).toBeTruthy()
+  expect(screen.getByText('plugin.versionState.YANKED')).toBeTruthy()
+  expect(screen.getByText('plugin.pages.currentVersionBadge')).toBeTruthy()
 })
 
 it('S17 refreshes stale details and copies the replacement prompt verbatim', async () => {

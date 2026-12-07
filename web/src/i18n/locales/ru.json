@@ -3973,10 +3973,23 @@
     },
     "detail": {
       "authorLabel": "Автор: {{name}}",
+      "back": "Назад",
+      "tabOverview": "Обзор",
+      "tabVersions": "Версии",
+      "version": "Версия",
+      "namespaceLabel": "Пространство имён",
+      "copies": "Копирований запроса",
+      "copyForDsh": {
+        "button": "Копировать для DSH",
+        "copied": "Инструкция по установке скопирована"
+      },
+      "noSummaryTitle": "Описания пока нет",
+      "noSummaryDescription": "Автор не добавил описание. Используйте сводку выше и информацию об установке.",
       "source": {
         "git": "Источник Git",
         "repo": "Репозиторий",
         "commit": "Коммит",
+        "branch": "Ветка",
         "resolvedHint": "Значения определены сервером, а не указаны при отправке"
       }
     },
@@ -4089,6 +4102,8 @@
       "currentVersion": "Текущая версия {{version}}",
       "reference": "Справочное значение",
       "history": "История версий",
+      "manualInstall": "Ручная установка",
+      "noVersions": "Версий пока нет",
       "yanked": "Отозвана",
       "currentVersionBadge": "Текущая",
       "spaceUnavailable": "У вас нет доступа к этому пространству."

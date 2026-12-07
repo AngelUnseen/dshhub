@@ -3967,10 +3967,23 @@
     },
     "detail": {
       "authorLabel": "작성자 {{name}}",
+      "back": "뒤로 가기",
+      "tabOverview": "개요",
+      "tabVersions": "버전",
+      "version": "버전",
+      "namespaceLabel": "네임스페이스",
+      "copies": "프롬프트 복사 수",
+      "copyForDsh": {
+        "button": "DSH 설치용 복사",
+        "copied": "설치 안내가 복사되었습니다"
+      },
+      "noSummaryTitle": "아직 설명이 없습니다",
+      "noSummaryDescription": "작성자가 설명을 등록하지 않았습니다. 위의 요약과 설치 정보를 참고하세요.",
       "source": {
         "git": "Git 출처",
         "repo": "저장소 주소",
         "commit": "커밋",
+        "branch": "브랜치",
         "resolvedHint": "제출 시 입력한 값이 아닌 서버에서 확인한 결과입니다"
       }
     },
@@ -4083,6 +4096,8 @@
       "currentVersion": "현재 버전 {{version}}",
       "reference": "참고용",
       "history": "버전 기록",
+      "manualInstall": "수동 설치",
+      "noVersions": "버전이 없습니다",
       "yanked": "철회됨",
       "currentVersionBadge": "현재",
       "spaceUnavailable": "이 공간에 접근할 수 없습니다."

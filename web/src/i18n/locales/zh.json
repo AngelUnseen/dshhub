@@ -3967,10 +3967,23 @@
     },
     "detail": {
       "authorLabel": "作者 {{name}}",
+      "back": "返回上一页",
+      "tabOverview": "概述",
+      "tabVersions": "版本",
+      "version": "版本",
+      "namespaceLabel": "命名空间",
+      "copies": "提示词复制",
+      "copyForDsh": {
+        "button": "复制给 DSH 安装",
+        "copied": "安装指令已复制"
+      },
+      "noSummaryTitle": "暂无插件说明",
+      "noSummaryDescription": "作者还没有填写插件说明，可参考上方摘要与安装信息。",
       "source": {
         "git": "Git 来源",
         "repo": "仓库地址",
         "commit": "提交号",
+        "branch": "分支",
         "resolvedHint": "以上为服务端解析结果，不是提交时填写的原话"
       }
     },
@@ -4083,6 +4096,8 @@
       "currentVersion": "当前版本 {{version}}",
       "reference": "仅供参考",
       "history": "历史版本",
+      "manualInstall": "手动安装",
+      "noVersions": "暂无版本",
       "yanked": "已撤版",
       "currentVersionBadge": "当前版本",
       "spaceUnavailable": "你无权访问此空间。"

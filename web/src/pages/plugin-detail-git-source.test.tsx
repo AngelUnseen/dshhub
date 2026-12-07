@@ -11,6 +11,8 @@ let gitFields: { gitUrl?: string | null; gitCommit?: string | null; gitBranch?: 
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
+  // 详情页与技能侧同形后带返回按钮：只断言不点击，给一个可调用的桩即可。
+  useNavigate: () => vi.fn(),
 }))
 vi.mock('@tanstack/react-query', async importOriginal => ({
   ...await importOriginal<typeof import('@tanstack/react-query')>(),

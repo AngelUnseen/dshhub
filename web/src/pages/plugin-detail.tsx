@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { useParams } from '@tanstack/react-router'
+import { useNavigate, useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import { ArrowLeft, Clock, RefreshCw, Terminal, User } from 'lucide-react'
 import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
 import { useAuth } from '@/features/auth/use-auth'
 import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
 import { PluginGovernanceControl, PluginVersionYankButton } from '@/features/plugin/plugin-governance-control'
 import { PluginScanReport } from '@/features/plugin/plugin-scan-report'
 import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
+import { InstallForDshButton } from '@/features/plugin/install-for-dsh-button'
 import { PluginLabelPanel } from '@/features/plugin/plugin-label-panel'
 import { toPluginLabels, usePluginLabelDetail } from '@/features/plugin/plugin-label-queries'
 import { usePluginVersions } from '@/features/plugin/plugin-version-queries'
@@ -16,18 +18,34 @@ import {
   getPluginOwnerPreviewVersion,
   getPluginPublishedVersion,
   isPluginOwnerPreview,
+  pluginLifecycle,
   PluginCopyButton,
 } from '@/features/plugin/plugin-page-display'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
+import { formatCompactCount } from '@/shared/lib/number-format'
+import { cn } from '@/shared/lib/utils'
+import { CopyButton } from '@/shared/components/copy-button'
+import { NamespaceBadge } from '@/shared/components/namespace-badge'
 import { Button } from '@/shared/ui/button'
+import { Card } from '@/shared/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 
 /** 停在「待上架」的两种版本状态才有重试入口（服务端只接受这两个，其余恒 409）。 */
 const RETRYABLE_VERSION_STATUSES = ['APPROVED', 'SCAN_PASSED']
 
+/**
+ * Detail page for one plugin.
+ *
+ * 版式与技能详情页（pages/skill-detail.tsx）同形：主栏承载「概述 / 版本」两个 Tab，
+ * 右侧栏承载版本摘要、复制安装入口、在途版本、治理与标签。插件没有 README 与文件树，
+ * 所以技能侧的「技能指令 / 文件」两个 Tab 在这里没有对应物；安装提示词与手工命令
+ * 收进主栏的安装卡，侧栏只保留一条「复制给 DSH 安装」的快捷入口。
+ */
 export function PluginDetailPage() {
   const { namespace, slug } = useParams({ from: '/plugins/$namespace/$slug' })
+  const navigate = useNavigate()
   const { t, i18n } = useTranslation()
   const { user, hasRole } = useAuth()
   const detail = usePluginLabelDetail(namespace, slug, i18n.resolvedLanguage ?? i18n.language, user?.userId)
@@ -55,6 +73,10 @@ export function PluginDetailPage() {
   const versionRows = versions.data ?? []
   // 扫描报告在草稿态指向待上架的那一份，上架后才是最新已上架版本（headline 在两种口径下都等于它）。
   const scanVersion = isDraft ? ownerPreviewVersion?.version : publishedVersion?.version
+  // 与技能侧同形：展示态（待审核 / 已上架 / 已隐藏 / 已归档）由后端两个正交字段派生。
+  const lifecycle = detail.data ? pluginLifecycle(detail.data) : null
+  const promptCopyCount = (detail.data?.promptCopyCount ?? 0) + (copies[coordinate] ?? 0)
+  const displayName = detail.data?.displayName ?? detail.data?.packageName ?? slug
 
   const retry = useMutation({
     mutationFn: (version: string) => retryPluginPublish(namespace, slug, version),
@@ -71,186 +93,359 @@ export function PluginDetailPage() {
     })
   }
 
+  // 与技能侧同形：返回按钮回到插件市场，不依赖浏览器历史，避免从外链深链返回时离开站内。
+  const handleBack = () => {
+    navigate({ to: '/plugins', search: { page: 0 } })
+  }
+
+  if (detail.isPending) {
+    return (
+      <div role="status" className="space-y-6 animate-fade-up">
+        <div className="h-10 w-64 animate-shimmer rounded-lg" />
+        <div className="h-5 w-96 animate-shimmer rounded-md" />
+        <div className="h-64 animate-shimmer rounded-xl" />
+      </div>
+    )
+  }
+
+  if (detail.isError || !detail.data) {
+    return (
+      <Card className="p-8 text-center" role="alert">
+        <div className="text-base font-semibold text-foreground">{t('plugin.labels.detailFailed')}</div>
+        <Button className="mt-4" variant="outline" size="sm" data-analytics-id="plugin.detail.retry" onClick={() => void detail.refetch()}>
+          {t('plugin.labels.retry')}
+        </Button>
+      </Card>
+    )
+  }
+
   return (
     <div className={APP_SHELL_PAGE_CLASS_NAME}>
-      {detail.isPending ? (
-        <p role="status">{t('common.loading')}</p>
-      ) : detail.isError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-2">
-          {t('plugin.labels.detailFailed')}
-          <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t('plugin.labels.retry')}</Button>
-        </div>
-      ) : (
-        <>
-          <header className="space-y-3">
-            {detail.data.iconUrl && <img className="size-12 rounded object-contain" src={detail.data.iconUrl} alt="" />}
-            <h1 className="break-words font-heading text-3xl font-semibold">{detail.data.displayName ?? detail.data.packageName ?? slug}</h1>
-            <p className="break-all font-mono text-sm">
-              {detail.data.packageName}
-              {headlineVersion?.version && (
-                <span className="ml-2 rounded-full bg-secondary/60 px-2.5 py-0.5 text-[11px] font-semibold text-secondary-foreground"
-                  title={`v${headlineVersion.version}`}>v{headlineVersion.version}</span>
+      <div data-analytics-id="plugin.detail.render" className="flex min-w-0 flex-col lg:flex-row gap-8 animate-fade-up">
+        {/* Main Content */}
+        <div className="flex-1 min-w-0 space-y-8">
+          <div className="space-y-3">
+            <Button data-analytics-id="plugin.detail.back"
+              variant="ghost"
+              size="sm"
+              className="gap-2 px-0 text-muted-foreground hover:text-foreground"
+              onClick={handleBack}
+            >
+              <ArrowLeft className="h-4 w-4" />
+              {t('plugin.detail.back')}
+            </Button>
+            <div className="flex items-center gap-3 mb-1">
+              <NamespaceBadge type="TEAM" name={namespace} />
+              {lifecycle && (
+                <span className={cn(
+                  'badge-soft',
+                  lifecycle === 'PUBLISHED' && 'badge-soft-green',
+                  lifecycle === 'PENDING' && 'badge-soft-blue',
+                  lifecycle === 'HIDDEN' && 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400',
+                  lifecycle === 'ARCHIVED' && 'bg-secondary text-muted-foreground',
+                )}>
+                  {t(`plugin.visibility.namespaceList.status.${lifecycle}`)}
+                </span>
               )}
-            </p>
-            {detail.data.ownerDisplayName && (
-              <p className="text-sm text-muted-foreground">{t('plugin.detail.authorLabel', { name: detail.data.ownerDisplayName })}</p>
+              {!isDraft && ownerPreviewVersion?.status === 'PENDING_REVIEW' && (
+                <span className="badge-soft bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
+                  {t('plugin.versionState.PENDING_REVIEW')}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-4">
+              {detail.data.iconUrl ? (
+                <img className="size-16 shrink-0 rounded-xl object-contain" src={detail.data.iconUrl} alt="" />
+              ) : (
+                <span aria-hidden="true" className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-2xl font-semibold uppercase text-primary">
+                  {displayName.slice(0, 1)}
+                </span>
+              )}
+              <h1 className="text-balance break-words text-4xl font-bold font-heading text-foreground [overflow-wrap:anywhere]">{displayName}</h1>
+            </div>
+            {detail.data.packageName && (
+              <div className="flex min-w-0 items-center gap-2">
+                <code className="min-w-0 break-all text-sm text-muted-foreground">{detail.data.packageName}</code>
+                <CopyButton analyticsId="plugin.coordinate.copy" text={detail.data.packageName}
+                  ariaLabel={t('plugin.pages.copy')} className="shrink-0" />
+              </div>
             )}
-            {detail.data.statusKey && <p className="text-sm">{t(detail.data.statusKey)}</p>}
-            {detail.data.noticeKey && <p className="text-sm text-muted-foreground">{t(detail.data.noticeKey)}</p>}
-            <p className="whitespace-pre-wrap break-words">{detail.data.summary}</p>
-            <PluginHeaderLabels labels={labels} />
-          </header>
-          {isDraft && (
-            <section className="space-y-2 border-y border-border py-4" data-testid="plugin-draft-banner">
-              <h2 className="font-heading text-lg font-semibold">{t('plugin.draft.title')}</h2>
-              {/* 固定口径文案：与审核页同一句，四语言齐平（PRD §6.5）。 */}
-              <p className="text-sm text-muted-foreground">{t('plugin.review.notListed')}</p>
-              {draftVersion && (
-                <p className="text-sm">
-                  <span className="font-mono">{draftVersion}</span>
-                  {' · '}
-                  {t(`plugin.draft.stage.${draftStatus}`)}
-                </p>
-              )}
-              {draftError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {t('plugin.draft.publishFailed')} · {t(resolvePluginError(draftError).i18nKey)}
-                </p>
-              )}
-              {draftVersion && RETRYABLE_VERSION_STATUSES.includes(draftStatus ?? '') && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={retry.isPending}
-                    onClick={() => {
-                      setRetryErrorKey(null)
-                      retry.mutate(draftVersion, {
-                        onError: error => setRetryErrorKey(describePublishRetryError(error).i18nKey),
-                      })
-                    }}
-                  >
-                    {retry.isPending ? t('plugin.draft.retrying') : t('plugin.review.publishRetry')}
-                  </Button>
-                  {retryErrorKey && <span role="alert" className="text-sm text-destructive">{t(retryErrorKey)}</span>}
+            {detail.data.ownerDisplayName && (
+              <div className="flex min-w-0">
+                <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-border/60 bg-background/85 px-3 py-1.5 text-sm text-muted-foreground shadow-sm backdrop-blur-sm">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
+                    <User className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 truncate">{t('plugin.detail.authorLabel', { name: detail.data.ownerDisplayName })}</span>
                 </div>
-              )}
-              {/* 可见范围在未上架时不可改（服务端 assertActive 要求已上架），这里只交代一句口径。 */}
-              <p className="text-sm text-muted-foreground">{t('plugin.draft.visibilityLocked')}</p>
-            </section>
-          )}
-          {/* 已上架插件仍可能带一个更新的在途版本：后端只对管理者（作者 + 空间管理员）下发它，
-              与技能侧的「有版本待审核」同一情形——headline 不变，只多一行上下文。 */}
-          {!isDraft && ownerPreviewVersion?.version && (
-            <section className="space-y-1 border-y border-border py-3 text-sm" data-testid="plugin-pending-version">
-              <p>
-                {t('plugin.draft.pendingTitle')}
-                {' · '}
-                <span className="font-mono">v{ownerPreviewVersion.version}</span>
-                {ownerPreviewVersion.status && ` · ${t(`plugin.draft.stage.${ownerPreviewVersion.status}`)}`}
-              </p>
-              <p className="text-muted-foreground">{t('plugin.draft.pendingHint')}</p>
-            </section>
-          )}
-          {detail.data.gitCommit && (
-            <section className="space-y-1 border-b border-border pb-4 text-sm" data-testid="plugin-git-source">
-              <h2 className="font-heading text-lg font-semibold">{t('plugin.detail.source.git')}</h2>
-              {detail.data.gitUrl && (
-                <p className="break-all font-mono">{t('plugin.detail.source.git.repo')}: {detail.data.gitUrl}</p>
-              )}
-              <p className="break-all font-mono">{t('plugin.detail.source.git.commit')}: {detail.data.gitCommit}</p>
-              <p className="text-muted-foreground">{t('plugin.detail.source.resolvedHint')}</p>
-            </section>
-          )}
-          {publishedVersion?.version && detail.data.installPrompt && (
-            <section className="space-y-3 border-y border-border py-5">
-              <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.install')}</h2>
-              {/* 安装块只认已上架版本：草稿没有可安装制品，安装句在草稿口径下也是 null。 */}
-              <p>{t('plugin.pages.currentVersion', { version: publishedVersion.version })}</p>
-              <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{detail.data.installPrompt}</p>
-              <PluginCopyButton value={resolveInstallPrompt.bind(null, detail.data.installPrompt)} prompt
-                onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
-              <p className="text-sm text-muted-foreground">{t('plugin.pages.copies', { count: (detail.data.promptCopyCount ?? 0) + (copies[coordinate] ?? 0) })} · {t('plugin.pages.reference')}</p>
-            </section>
-          )}
-          {detail.data.manualInstallCommand && (
-            <section className="space-y-3 border-y border-border py-5">
-              <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.install')}</h2>
-              <code className="block break-words rounded-md bg-muted p-3 text-sm">{detail.data.manualInstallCommand}</code>
-              <PluginCopyButton value={detail.data.manualInstallCommand} />
-              {detail.data.npmRegistry && <p className="break-all text-sm text-muted-foreground">
-                {t('plugin.visibility.registry', { registry: detail.data.npmRegistry })}
-              </p>}
-            </section>
-          )}
-          {!!versionRows.length && (
-            <section className="space-y-3">
-              <h2 className="font-heading text-xl font-semibold">{t('plugin.pages.history')}</h2>
-              <ul className="divide-y divide-border">
-                {versionRows.map(version => {
-                  // 「当前版本」由详情认定的版本比对得出（技能侧同做法），不再由接口下发 latest 标志。
-                  const isCurrentVersion = (publishedVersion?.version ?? headlineVersion?.version) === version.version
-                  return (
-                    <li key={version.id ?? version.version} className="space-y-2 py-3 text-sm">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 font-mono text-primary">{`v${version.version}`}</span>
-                        {version.status && (
-                          <span className="rounded-full border border-border/60 bg-secondary/40 px-2.5 py-0.5 text-xs text-muted-foreground">
-                            {t(`plugin.versionState.${version.status}`, { defaultValue: version.status })}
-                          </span>
-                        )}
-                        {isCurrentVersion && (
-                          <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs text-primary-foreground">
-                            {t('plugin.pages.currentVersionBadge')}
-                          </span>
-                        )}
-                        {(version.sourceType === 'npm' || version.sourceType === 'git') && <span>{version.sourceType}</span>}
-                        {version.enginesDsh && <span>DSH {version.enginesDsh}</span>}
-                        {version.publishedAt && (
-                          <span className="text-muted-foreground">
-                            {formatLocalDateTime(version.publishedAt, locale, { dateStyle: 'medium' })}
-                          </span>
-                        )}
-                        {version.totalSize != null && (
-                          <span className="text-muted-foreground">{(version.totalSize / 1024).toFixed(1)} KB</span>
-                        )}
-                        {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE'
-                          && version.version && version.status === 'PUBLISHED' && (
-                          <PluginVersionYankButton namespace={namespace} slug={slug} version={version.version}
-                            onSuccess={() => void detail.refetch()} />
+              </div>
+            )}
+            {detail.data.summary && (
+              <p className="text-lg text-muted-foreground leading-relaxed">{detail.data.summary}</p>
+            )}
+            <PluginHeaderLabels labels={labels} />
+            {/* 可见范围口径由服务端下发 i18n key，页面只做翻译，不按文案分支。 */}
+            {detail.data.statusKey && <p className="text-sm text-muted-foreground">{t(detail.data.statusKey)}</p>}
+            {detail.data.noticeKey && <p className="text-sm text-muted-foreground">{t(detail.data.noticeKey)}</p>}
+            {isDraft && (
+              <Card data-testid="plugin-draft-banner" className="border-amber-500/30 bg-amber-500/5 p-4 space-y-2 text-sm text-muted-foreground">
+                <div className="font-medium text-foreground">{t('plugin.draft.title')}</div>
+                {/* 固定口径文案：与审核页同一句，四语言齐平（PRD §6.5）。 */}
+                <p>{t('plugin.review.notListed')}</p>
+                {draftVersion && (
+                  <p className="break-all font-mono text-foreground">
+                    {draftVersion}
+                    {' · '}
+                    {t(`plugin.draft.stage.${draftStatus}`)}
+                  </p>
+                )}
+                {draftError && (
+                  <p role="alert" className="text-destructive">
+                    {t('plugin.draft.publishFailed')} · {t(resolvePluginError(draftError).i18nKey)}
+                  </p>
+                )}
+                {draftVersion && RETRYABLE_VERSION_STATUSES.includes(draftStatus ?? '') && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-analytics-id="plugin.publish.retry"
+                      disabled={retry.isPending}
+                      onClick={() => {
+                        setRetryErrorKey(null)
+                        retry.mutate(draftVersion, {
+                          onError: error => setRetryErrorKey(describePublishRetryError(error).i18nKey),
+                        })
+                      }}
+                    >
+                      {retry.isPending ? t('plugin.draft.retrying') : t('plugin.review.publishRetry')}
+                    </Button>
+                    {retryErrorKey && <span role="alert" className="text-sm text-destructive">{t(retryErrorKey)}</span>}
+                  </div>
+                )}
+                {/* 可见范围在未上架时不可改（服务端 assertActive 要求已上架），这里只交代一句口径。 */}
+                <p>{t('plugin.draft.visibilityLocked')}</p>
+              </Card>
+            )}
+          </div>
+
+          <Tabs defaultValue="overview">
+            <TabsList className="max-w-full flex-wrap h-auto">
+              <TabsTrigger data-analytics-id="plugin.overview.tab" value="overview">{t('plugin.detail.tabOverview')}</TabsTrigger>
+              <TabsTrigger data-analytics-id="plugin.versions.tab" value="versions">{t('plugin.detail.tabVersions')}</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="overview" className="mt-6">
+              <Card className="p-8 space-y-6">
+                {/* 插件没有 README：概述承载「怎么装」与「从哪来」两块正文，摘要留在页头做一句话说明。 */}
+                {((publishedVersion?.version && detail.data.installPrompt) || detail.data.manualInstallCommand) ? (
+                  <section className="space-y-4">
+                    <div className="flex items-center gap-2">
+                      <Terminal className="w-4 h-4 text-muted-foreground" />
+                      <h2 className="text-sm font-semibold font-heading text-foreground">{t('plugin.pages.install')}</h2>
+                    </div>
+                    {/* 安装块只认已上架版本：草稿没有可安装制品，安装句在草稿口径下也是 null。 */}
+                    {publishedVersion?.version && detail.data.installPrompt && (
+                      <div className="space-y-2">
+                        <p className="text-sm text-foreground">{t('plugin.pages.currentVersion', { version: publishedVersion.version })}</p>
+                        <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{detail.data.installPrompt}</p>
+                        <PluginCopyButton value={resolveInstallPrompt.bind(null, detail.data.installPrompt)} prompt
+                          onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
+                        <p className="text-sm text-muted-foreground">{t('plugin.pages.copies', { count: promptCopyCount })} · {t('plugin.pages.reference')}</p>
+                      </div>
+                    )}
+                    {detail.data.manualInstallCommand && (
+                      <div className="space-y-2 border-t border-border/40 pt-4">
+                        <p className="text-sm font-medium text-foreground">{t('plugin.pages.manualInstall')}</p>
+                        <code className="block break-words rounded-md bg-muted p-3 text-sm">{detail.data.manualInstallCommand}</code>
+                        <PluginCopyButton value={detail.data.manualInstallCommand} />
+                        {detail.data.npmRegistry && (
+                          <p className="break-all text-sm text-muted-foreground">
+                            {t('plugin.visibility.registry', { registry: detail.data.npmRegistry })}
+                          </p>
                         )}
                       </div>
-                      {version.changelog && <p className="text-muted-foreground leading-relaxed">{version.changelog}</p>}
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
+                    )}
+                  </section>
+                ) : null}
+                {detail.data.gitCommit && (
+                  <section data-testid="plugin-git-source" className="space-y-2 border-t border-border/60 pt-6">
+                    <h2 className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.source.git')}</h2>
+                    {detail.data.gitUrl && (
+                      <p className="break-all font-mono text-sm text-foreground">
+                        {t('plugin.detail.source.repo')}: {detail.data.gitUrl}
+                      </p>
+                    )}
+                    <p className="break-all font-mono text-sm text-foreground">
+                      {t('plugin.detail.source.commit')}: {detail.data.gitCommit}
+                    </p>
+                    {detail.data.gitBranch && (
+                      <p className="break-all font-mono text-sm text-foreground">
+                        {t('plugin.detail.source.branch')}: {detail.data.gitBranch}
+                      </p>
+                    )}
+                    <p className="text-sm text-muted-foreground">{t('plugin.detail.source.resolvedHint')}</p>
+                  </section>
+                )}
+                {!(publishedVersion?.version && detail.data.installPrompt) && !detail.data.manualInstallCommand && !detail.data.gitCommit && (
+                  <div>
+                    <div className="text-base font-semibold text-foreground">{t('plugin.detail.noSummaryTitle')}</div>
+                    <p className="mt-2 text-sm text-muted-foreground">{t('plugin.detail.noSummaryDescription')}</p>
+                  </div>
+                )}
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="versions" className="mt-6">
+              <Card className="p-6">
+                {versionRows.length > 0 ? (
+                  <div className="space-y-0 divide-y divide-border/40">
+                    {versionRows.map(version => {
+                      // 「当前版本」由详情认定的版本比对得出（技能侧同做法），不再由接口下发 latest 标志。
+                      const isCurrentVersion = (publishedVersion?.version ?? headlineVersion?.version) === version.version
+                      return (
+                        <div key={version.id ?? version.version} className="py-5 first:pt-0 last:pb-0">
+                          <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-2">
+                            <span className="font-semibold font-heading text-foreground flex items-center gap-2 flex-wrap min-w-0">
+                              <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-sm font-mono">
+                                {`v${version.version}`}
+                              </span>
+                              {version.status && (
+                                <span className="rounded-full border border-border/60 bg-secondary/40 px-2.5 py-0.5 text-xs text-muted-foreground">
+                                  {t(`plugin.versionState.${version.status}`, { defaultValue: version.status })}
+                                </span>
+                              )}
+                              {isCurrentVersion && (
+                                <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs text-primary-foreground">
+                                  {t('plugin.pages.currentVersionBadge')}
+                                </span>
+                              )}
+                              {version.sourceType && (
+                                <span className="rounded-full border border-border/60 px-2.5 py-0.5 text-xs text-muted-foreground">
+                                  {version.sourceType}
+                                </span>
+                              )}
+                              {version.enginesDsh && (
+                                <span className="text-xs text-muted-foreground">DSH {version.enginesDsh}</span>
+                              )}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-3">
+                              {version.publishedAt && (
+                                <span className="text-sm text-muted-foreground">
+                                  {formatLocalDateTime(version.publishedAt, locale, { dateStyle: 'medium' })}
+                                </span>
+                              )}
+                              {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE'
+                                && version.version && version.status === 'PUBLISHED' && (
+                                <PluginVersionYankButton namespace={namespace} slug={slug} version={version.version}
+                                  onSuccess={() => void detail.refetch()} />
+                              )}
+                            </div>
+                          </div>
+                          {version.changelog && (
+                            <p className="text-sm text-muted-foreground leading-relaxed">{version.changelog}</p>
+                          )}
+                          {version.totalSize != null && (
+                            <div className="text-xs text-muted-foreground mt-2 flex items-center gap-3">
+                              <span>{(version.totalSize / 1024).toFixed(1)} KB</span>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <p className="py-4 text-center text-muted-foreground">{t('plugin.pages.noVersions')}</p>
+                )}
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {/* Sidebar */}
+        <aside className="w-full lg:w-80 flex-shrink-0 space-y-5">
+          <Card className="p-5 space-y-5">
+            <div className="flex items-center justify-between">
+              <div className="text-sm text-muted-foreground">{t('plugin.detail.version')}</div>
+              <div className="max-w-[11rem] break-all text-right font-mono font-semibold leading-snug text-foreground">
+                {headlineVersion?.version ? `v${headlineVersion.version}` : '—'}
+              </div>
+            </div>
+
+            <div className="h-px bg-border/40" />
+
+            <div className="flex items-center justify-between">
+              <div className="text-sm text-muted-foreground">{t('plugin.detail.copies')}</div>
+              <div className="font-semibold text-foreground">{formatCompactCount(promptCopyCount)}</div>
+            </div>
+
+            <div className="h-px bg-border/40" />
+
+            <div className="flex items-center justify-between">
+              <div className="text-sm text-muted-foreground">{t('plugin.detail.namespaceLabel')}</div>
+              <NamespaceBadge type="TEAM" name={namespace} />
+            </div>
+          </Card>
+
+          {/* 与技能侧同形：分发入口是侧栏里的独立整宽按钮，不塞进状态卡。
+              与「概述」里的安装块同源、同一条提示词；草稿态没有可安装制品，故不渲染。 */}
+          {publishedVersion?.version && detail.data.installPrompt && (
+            <InstallForDshButton analyticsId="plugin.install.copy"
+              value={resolveInstallPrompt.bind(null, detail.data.installPrompt)}
+              onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
           )}
+
+          {/* 安装与来源留在「概述」正文：提示词与命令需要横向空间，侧栏只放可扫读的状态与复制入口。 */}
+
+          {/* 已上架插件仍可能带一个更新的在途版本：后端只对管理者（作者 + 空间管理员）下发它，
+              与技能侧的「有版本待审核」同一情形——headline 不变，只多一张在途卡。 */}
+          {!isDraft && ownerPreviewVersion?.version && (
+            <Card data-testid="plugin-pending-version" className="border-amber-500/30 bg-amber-500/5 p-5 space-y-4">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-600" />
+                <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.draft.pendingTitle')}</span>
+              </div>
+              <p className="text-sm text-muted-foreground">{t('plugin.draft.pendingHint')}</p>
+              <div className="rounded-xl border border-amber-500/20 bg-background/70 p-3">
+                <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t('plugin.detail.version')}</div>
+                <div className="mt-2 break-all font-mono text-sm font-semibold leading-snug text-foreground">
+                  v{ownerPreviewVersion.version}
+                  {ownerPreviewVersion.status && ` · ${t(`plugin.draft.stage.${ownerPreviewVersion.status}`)}`}
+                </div>
+              </div>
+            </Card>
+          )}
+
           {user && (detail.data.canManageLifecycle || hasRole('SUPER_ADMIN')) && (
-            <section className="space-y-3">
-              <h2 className="font-heading text-xl font-semibold">{t('plugin.governance.manage')}</h2>
+            <Card className="p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <RefreshCw className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.governance.manage')}</span>
+              </div>
               <PluginGovernanceControl namespace={namespace} slug={slug}
-                name={detail.data.displayName ?? detail.data.packageName ?? slug}
+                name={displayName}
                 status={detail.data.status} hidden={detail.data.hidden}
                 canManage={detail.data.canManageLifecycle ?? false} canGovern={hasRole('SUPER_ADMIN')} />
-            </section>
+            </Card>
           )}
+
           {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && !detail.data.hidden && publishedVersion && (
             <PluginVisibilityDialog key={user.userId + '/' + coordinate} namespace={namespace} slug={slug}
               visibility={detail.data.visibility ?? 'PRIVATE'} disabled={detail.data.hasPendingWork} />
           )}
+
           {user && detail.data.canManageLifecycle && scanVersion && (
             <PluginScanReport namespace={namespace} slug={slug} version={scanVersion} />
           )}
+
           {user && canManageLabels && (
             // key 必须与上面可见性弹窗区分：两者都是 "userId/ns/slug"，同 key 的兄弟节点会让
             // React 复用 fiber，弹窗该卸载时反而被留下（详情页 hidden 切换时可见）。
             <PluginLabelPanel key={`label-panel/${user.userId}/${namespace}/${slug}`} namespace={namespace} slug={slug}
               labels={labels} canManage isSuperAdmin={hasRole('SUPER_ADMIN')} />
           )}
-        </>
-      )}
+        </aside>
+      </div>
     </div>
   )
 }

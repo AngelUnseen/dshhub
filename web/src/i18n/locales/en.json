@@ -3969,10 +3969,23 @@
     },
     "detail": {
       "authorLabel": "By {{name}}",
+      "back": "Back",
+      "tabOverview": "Overview",
+      "tabVersions": "Versions",
+      "version": "Version",
+      "namespaceLabel": "Namespace",
+      "copies": "Prompt copies",
+      "copyForDsh": {
+        "button": "Copy for DSH install",
+        "copied": "Install prompt copied"
+      },
+      "noSummaryTitle": "No description yet",
+      "noSummaryDescription": "The author has not added a description. Use the summary above and the install details instead.",
       "source": {
         "git": "Git source",
         "repo": "Repository",
         "commit": "Commit",
+        "branch": "Branch",
         "resolvedHint": "Resolved by the server, not the values entered at submission time"
       }
     },
@@ -4085,6 +4098,8 @@
       "currentVersion": "Current version {{version}}",
       "reference": "For reference only",
       "history": "Version history",
+      "manualInstall": "Manual install",
+      "noVersions": "No versions yet",
       "yanked": "Withdrawn",
       "currentVersionBadge": "Current",
       "spaceUnavailable": "You do not have access to this space."
