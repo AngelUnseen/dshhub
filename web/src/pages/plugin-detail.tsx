@@ -20,7 +20,6 @@ import {
   isPluginOwnerPreview,
   PluginCopyButton,
 } from '@/features/plugin/plugin-page-display'
-import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { formatCompactCount } from '@/shared/lib/number-format'
@@ -65,7 +64,6 @@ export function PluginDetailPage() {
   // 草稿口径下 headline 就是这份草稿（后端 projection 保证），横幅与重试都读它。
   const draftVersion = isDraft ? ownerPreviewVersion?.version ?? headlineVersion?.version ?? null : null
   const draftStatus = isDraft ? ownerPreviewVersion?.status ?? headlineVersion?.status : undefined
-  const draftError = detail.data?.ownerPreviewPublishError ?? null
   // 与技能侧同口径：版本历史由 GET /{namespace}/{slug}/versions 单独提供，不内联在详情响应里。
   // 可见范围交给服务端：作者在草稿态也要看到自己的版本历史，只有真正无权的人才会拿到 404。
   const versions = usePluginVersions(namespace, slug, Boolean(detail.data))
@@ -231,11 +229,6 @@ export function PluginDetailPage() {
                     {draftVersion}
                     {' · '}
                     {t(`plugin.draft.stage.${draftStatus}`)}
-                  </p>
-                )}
-                {draftError && (
-                  <p role="alert" className="text-destructive">
-                    {t('plugin.draft.publishFailed')} · {t(resolvePluginError(draftError).i18nKey)}
                   </p>
                 )}
                 {/* 审核驳回原因是审核任务上的原文，与技能详情页同源同展示方式。 */}

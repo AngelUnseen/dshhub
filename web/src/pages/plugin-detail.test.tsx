@@ -80,7 +80,6 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
         ? { id: 2, version: '0.1.0', status: rejected ? 'REJECTED' : 'APPROVED' }
         : pending ? { id: 3, version: '2.1.0', status: 'PENDING_REVIEW' } : null,
       ownerPreviewReviewComment: rejected ? 'README 缺少安装说明' : null,
-      ownerPreviewPublishError: null,
       resolutionMode: draft ? 'OWNER_PREVIEW' : 'PUBLISHED',
     },
   }),
@@ -127,6 +126,8 @@ it('renders the owner preview for an unpublished plugin without any install info
   expect(banner.textContent).toContain('0.1.0')
   expect(banner.textContent).toContain('plugin.draft.stage.APPROVED')
   expect(banner.textContent).toContain('plugin.draft.visibilityLocked')
+  // 与技能侧 SkillDetailDTO 同口径：详情不带发布失败码，横幅只交代阶段，不出现错误行。
+  expect(banner.querySelector('[role="alert"]')).toBeNull()
   // 未上架没有可安装制品：不渲染安装块，也不给复制给 DSH 安装的入口与可见性编辑入口。
   expect(screen.queryByText('plugin.pages.currentVersion 2.0.0')).toBeNull()
   expect(screen.queryByRole('button', { name: 'plugin.detail.copyForDsh.button' })).toBeNull()

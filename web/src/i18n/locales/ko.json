@@ -3997,16 +3997,19 @@
     },
     "draft": {
       "title": "아직 게시되지 않음",
-      "publishFailed": "최근 게시 시도 실패",
       "retrying": "다시 시도 중…",
       "visibilityLocked": "게시 전에는 공개 범위를 변경할 수 없으며, 게시 후 조정할 수 있습니다",
       "pendingTitle": "진행 중인 버전",
       "pendingHint": "이 버전은 아직 게시되지 않았으며, 승인 후에 현재 버전을 대체합니다",
       "stage": {
+        "DRAFT": "초안",
+        "SCANNING": "검사 중",
+        "SCAN_FAILED": "검사 미통과",
         "SCAN_PASSED": "검사 통과, 게시 대기",
         "PENDING_REVIEW": "검토 대기",
         "APPROVED": "승인됨, 게시 대기",
         "PUBLISHING": "게시 중",
+        "PUBLISH_FAILED": "게시 실패",
         "REJECTED": "반려됨"
       }
     },

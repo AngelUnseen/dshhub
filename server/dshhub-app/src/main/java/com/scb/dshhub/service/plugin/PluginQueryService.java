@@ -154,7 +154,6 @@ public class PluginQueryService {
      * @param ownerPreviewVersion 作者预览的版本快照
      * @param ownerPreviewReviewComment 作者预览版本的审核驳回意见；未驳回为 {@code null}
      *        （与技能侧同名字段同源：审核任务上的 {@code reviewComment}）
-     * @param ownerPreviewPublishError 作者预览版本最近一次发布的脱敏失败原因
      *
      * <p>版本三件套直接承载领域投影 {@link VersionProjection}，不在这里转成响应快照——
      * DTO 只回答"该给谁看哪一版"，摊平成 API 契约是控制器的事（与技能侧 {@code SkillDetailDTO}
@@ -170,6 +169,7 @@ public class PluginQueryService {
                                   String ownerId,
                                   String ownerDisplayName,
                                   String visibility,
+                                  String status,
                                   long promptCopyCount,
                                   String installPrompt,
                                   String npmRegistry,
@@ -177,14 +177,12 @@ public class PluginQueryService {
                                   String gitCommit,
                                   String manualInstallCommand,
                                   boolean canManageLifecycle,
-                                  String status,
                                   boolean hidden,
                                   VersionProjection headlineVersion,
                                   VersionProjection publishedVersion,
                                   VersionProjection ownerPreviewVersion,
                                   String ownerPreviewReviewComment,
-                                  String resolutionMode,
-                                  String ownerPreviewPublishError) {
+                                  String resolutionMode) {
     }
 
     private final PluginRepository pluginRepository;
@@ -265,7 +263,6 @@ public class PluginQueryService {
         VersionProjection publishedVersion = projection.publishedVersion();
         VersionProjection ownerPreviewVersion = projection.ownerPreviewVersion();
         String ownerPreviewReviewComment = ownerPreviewReviewComment(ownerPreviewVersion);
-        String ownerPreviewPublishError = ownerPreviewPublishError(ownerPreviewVersion);
         String ownerDisplayName = blankToNull(pluginOwnerDisplayNames.resolveOne(plugin.getOwnerId()));
 
         // 安装信息与 Git 溯源都挂在版本行上：一行版本都没有时照常返回详情（与技能侧同口径），
@@ -296,6 +293,7 @@ public class PluginQueryService {
                 plugin.getOwnerId(),
                 ownerDisplayName,
                 plugin.getVisibility().name(),
+                plugin.getStatus().name(),
                 plugin.getPromptCopyCount(),
                 installPrompt,
                 restrictedSource.map(DshIndexSource::registry).orElse(null),
@@ -307,14 +305,12 @@ public class PluginQueryService {
                                 : PluginInstallDocTemplate.command(plugin.getPackageName(), version))
                         .orElse(null),
                 PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles),
-                plugin.getStatus().name(),
                 plugin.isHidden(),
                 headlineVersion,
                 publishedVersion,
                 ownerPreviewVersion,
                 ownerPreviewReviewComment,
-                projection.resolutionMode().name(),
-                ownerPreviewPublishError);
+                projection.resolutionMode().name());
     }
 
     /**
@@ -338,16 +334,6 @@ public class PluginQueryService {
         return reviewTaskRepository.findBySubjectTypeAndSubjectVersionIdAndStatus(
                         ReviewSubjectType.PLUGIN_VERSION, ownerPreviewVersion.id(), ReviewTaskStatus.REJECTED)
                 .map(task -> blankToNull(task.getReviewComment()))
-                .orElse(null);
-    }
-
-    /** 最近一次发布失败的脱敏错误码；只在作者预览那一份上有意义。 */
-    private String ownerPreviewPublishError(VersionProjection ownerPreviewVersion) {
-        if (ownerPreviewVersion == null) {
-            return null;
-        }
-        return pluginVersionRepository.findById(ownerPreviewVersion.id())
-                .map(version -> blankToNull(version.getPublishError()))
                 .orElse(null);
     }
 

@@ -513,8 +513,6 @@ class PluginQueryServiceTest {
         // 草稿口径下 headline 就是这份草稿（页面只读 headlineVersion 决定展示哪一版）。
         assertThat(detail.headlineVersion()).isEqualTo(detail.ownerPreviewVersion());
         assertThat(detail.publishedVersion()).isNull();
-        // 草稿明细只剩发布失败码（与技能侧同一分工：来源 / 次数不进详情契约）。
-        assertThat(detail.ownerPreviewPublishError()).isNull();
         // 未驳回就没有审核意见，页面不渲染反馈块。
         assertThat(detail.ownerPreviewReviewComment()).isNull();
         // 未上架没有可安装制品：这几个字段必须为空，前端才不会拼出装不上的命令。

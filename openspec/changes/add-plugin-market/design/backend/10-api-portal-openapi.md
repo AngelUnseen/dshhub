@@ -654,8 +654,8 @@ paths:
 
 `GET /api/{v1,web}/plugins/{ns}/{slug}` 的解析顺序是**先"已上架 + 可见性"，再"作者预览"**：
 
-1. 有 `PUBLISHED` 版本 → 按 §7.2.1 的公开口径返回，`resolutionMode=PUBLISHED`、`headlineVersion` 与安装信息都指向已上架版本；`ownerPreviewVersion` 按调用方身份决定——调用方是**管理者**（`plugin.owner_id` 本人，或该空间的 `ADMIN` / `OWNER`，见 `PluginLifecycleProjectionService#canManage`）且存在比已上架版本更新的在途版本时随详情下发这一份（`ownerPreviewPublishError` 同步给出；来源与失败次数不进详情契约），非管理者恒为 `null`。**在途版本不顶替 headline**：页面临时提示"有更新的版本待上架"，当前展示与安装句仍是已上架版本；
-2. 没有任何 `PUBLISHED` 版本 → 若调用方是 `plugin.owner_id` 本人，返回同一 DTO 的草稿口径：`resolutionMode=OWNER_PREVIEW`，`ownerPreviewVersion` 与 `publishedVersion` / `headlineVersion` 同为生命周期版本快照 `{id, version, status, displayName, summary}`（与技能侧同形），草稿专属明细只有 `ownerPreviewPublishError`（「我的插件」那一套脱敏稳定码，前端按码取文案）；审核驳回时另给 `ownerPreviewReviewComment`（取自审核任务的 `reviewComment`，与技能侧 `SkillDetailDTO` 同名同源）；
+1. 有 `PUBLISHED` 版本 → 按 §7.2.1 的公开口径返回，`resolutionMode=PUBLISHED`、`headlineVersion` 与安装信息都指向已上架版本；`ownerPreviewVersion` 按调用方身份决定——调用方是**管理者**（`plugin.owner_id` 本人，或该空间的 `ADMIN` / `OWNER`，见 `PluginLifecycleProjectionService#canManage`）且存在比已上架版本更新的在途版本时随详情下发这一份，非管理者恒为 `null`。**在途版本不顶替 headline**：页面临时提示"有更新的版本待上架"，当前展示与安装句仍是已上架版本；
+2. 没有任何 `PUBLISHED` 版本 → 若调用方是 `plugin.owner_id` 本人，返回同一 DTO 的草稿口径：`resolutionMode=OWNER_PREVIEW`，`ownerPreviewVersion` 与 `publishedVersion` / `headlineVersion` 同为生命周期版本快照 `{id, version, status, displayName, summary}`（与技能侧同形）。草稿口径**没有**专属的发布明细字段：发布失败原因（含来源与失败次数）只在「我的插件」列表下发，详情页与技能侧 `SkillDetailDTO` 一样不承载 `publishError`；审核驳回时另给 `ownerPreviewReviewComment`（取自审核任务的 `reviewComment`，与技能侧同源）；
 3. 其余（非作者、空间管理员、匿名）→ **404**，不泄漏存在性。这条与技能侧 `SkillVisibilityChecker` 的 `latestVersionId == null → 仅作者` 同义：**从未上架**的草稿只有作者能打开，空间管理员也不行；管理员能看到的是第 1 条里那种"已上架 + 更新的在途版本"。
 
 草稿口径下这几组字段**必须为空**，不是"可以省略"：

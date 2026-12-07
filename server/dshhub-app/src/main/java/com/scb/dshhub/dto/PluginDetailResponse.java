@@ -60,8 +60,6 @@ import java.util.List;
  *        {@code headlineVersion} 同一份）；{@code PUBLISHED} 口径下恒为 {@code null}
  * @param ownerPreviewReviewComment 作者预览版本的审核驳回意见；未驳回为 {@code null}。
  *        与技能侧同名字段同源（审核任务上的 {@code reviewComment}），前端按纯文本展示
- * @param ownerPreviewPublishError 作者预览版本最近一次发布的脱敏失败原因（稳定错误码，前端按码取文案）；
- *        只在 {@code OWNER_PREVIEW} 口径下可能非空
  */
 public record PluginDetailResponse(Long id,
                                    String namespace,
@@ -91,6 +89,5 @@ public record PluginDetailResponse(Long id,
                                    PluginLifecycleVersionResponse publishedVersion,
                                    PluginLifecycleVersionResponse ownerPreviewVersion,
                                    String ownerPreviewReviewComment,
-                                   String resolutionMode,
-                                   String ownerPreviewPublishError) {
+                                   String resolutionMode) {
 }

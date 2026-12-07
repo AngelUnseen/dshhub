@@ -23,7 +23,7 @@ pages/plugin-detail.tsx
 │   └── VisibilityStatusBadge   (状态文案三档：`NAMESPACE_ONLY`→「仅命名空间」、`PRIVATE`→「私有」、私有空间→「已通过（仅空间内可见）」、否则「已上架」；**由 DTO 的 `visibility` + `namespaceIsPublic` 判定**（§8.4、§16 S24），前端不按空间猜)
 ├── (已删除) VerdictBadgeLine    (**v2.20 ② 起用户侧不展示任何裁决徽标**——产品目标 4 删除、用户侧本期不做披露；裁决只在提交者 / 治理侧可见，PRD §1.1/§1.2/§7)
 ├── VisibilityNoticeLine        (稳定说明句：仅命名空间 / 私有 / 所属空间为私有（§10.5 的 `plugin.visibility.notice.*`），非 `PUBLIC` 或私有空间才渲染)
-├── DraftBanner                 (**草稿口径**：`resolutionMode=OWNER_PREVIEW` 时渲染——阶段名（`SCAN_PASSED`/`PENDING_REVIEW`/`APPROVED`/`PUBLISHING`/`REJECTED`）、固定口径文案「该版本尚未上架，通过后才会进入插件市场与索引」（复用 `plugin.review.notListed`，与审核页同一句）、`publishError` 按码取文案、「重试发布」只在 `APPROVED`/`SCAN_PASSED` 出现。**不给可见性编辑入口**（未上架不可改可见范围），安装块整块不渲染——没有可安装制品)
+├── DraftBanner                 (**草稿口径**：`resolutionMode=OWNER_PREVIEW` 时渲染——阶段名（`SCAN_PASSED`/`PENDING_REVIEW`/`APPROVED`/`PUBLISHING`/`REJECTED`）、固定口径文案「该版本尚未上架，通过后才会进入插件市场与索引」（复用 `plugin.review.notListed`，与审核页同一句）、「重试发布」只在 `APPROVED`/`SCAN_PASSED` 出现（失败原因不进详情：与技能侧 `SkillDetailDTO` 同口径，发布失败码只在「我的插件」列表给）。**不给可见性编辑入口**（未上架不可改可见范围），安装块整块不渲染——没有可安装制品)
 ├── PluginLabelPanel            (**v2.21 新增**。作者本人 / 空间 ADMIN / SUPER_ADMIN 可见，其余角色整块不渲染；挂 / 摘标签，候选取 `GET /api/v1/labels` 的可见标签，`PRIVILEGED` 类型仅 SUPER_ADMIN 可操作（复用技能侧 `canManageLabelType`）；形态对齐 `skill-label-panel.tsx`，PRD §8.3)
 ├── PluginReadmePanel           (快照 Markdown，图片仅 https:)
 ├── PluginVersionList           (只读历史：版本/时间/来源/engines/「最新」标记/是否已撤版；**来源列只写 `npm` / `git`，不展示内部主机名、registry 域名或仓库主机地址** PRD §5.1 v2.19 ⑧；**不显示「该版本裁决徽标」** PRD §5.1 v2.19 ③；**不含**逐版本复制、安装或切换入口——多给一个可复制版本就等于让用户装到"详情页没在卖"的版本，`PRD §5.2` v2.15)

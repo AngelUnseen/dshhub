@@ -3999,16 +3999,19 @@
     },
     "draft": {
       "title": "Not published yet",
-      "publishFailed": "Last publish attempt failed",
       "retrying": "Retrying…",
       "visibilityLocked": "Visibility cannot be changed before publishing; you can adjust it after the plugin is published",
       "pendingTitle": "Pending version",
       "pendingHint": "This version is not published yet; it replaces the current version only after approval",
       "stage": {
+        "DRAFT": "Draft",
+        "SCANNING": "Scanning",
+        "SCAN_FAILED": "Scan failed",
         "SCAN_PASSED": "Scan passed, awaiting publish",
         "PENDING_REVIEW": "Awaiting review",
         "APPROVED": "Approved, awaiting publish",
         "PUBLISHING": "Publishing",
+        "PUBLISH_FAILED": "Publish failed",
         "REJECTED": "Rejected"
       }
     },

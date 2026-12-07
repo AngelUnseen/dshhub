@@ -111,8 +111,7 @@ public class PluginController extends BaseApiController {
                 toLifecycleVersion(detail.publishedVersion()),
                 toLifecycleVersion(detail.ownerPreviewVersion()),
                 detail.ownerPreviewReviewComment(),
-                detail.resolutionMode(),
-                detail.ownerPreviewPublishError());
+                detail.resolutionMode());
         return ok("response.success.read", response);
     }
 

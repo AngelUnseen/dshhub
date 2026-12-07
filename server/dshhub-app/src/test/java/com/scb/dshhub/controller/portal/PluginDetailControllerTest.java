@@ -63,9 +63,9 @@ class PluginDetailControllerTest {
         var detail = new PluginQueryService.PluginDetailDTO(
                 10L, "team", "demo", "demo", null, null, null,
                 "owner-1", "Owner",
-                "PUBLIC", 0, prompt, null,
-                null, null, null, false, PluginStatus.ACTIVE.name(), false,
-                published, published, null, null, "PUBLISHED", null);
+                "PUBLIC", PluginStatus.ACTIVE.name(), 0, prompt, null,
+                null, null, null, false, false,
+                published, published, null, null, "PUBLISHED");
         when(query.getPluginDetail(eq("team"), eq("demo"), any(), any(), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";
