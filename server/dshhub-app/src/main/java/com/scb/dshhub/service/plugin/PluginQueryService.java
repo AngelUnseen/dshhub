@@ -27,7 +27,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -159,30 +158,36 @@ public class PluginQueryService {
      * DTO 只回答"该给谁看哪一版"，摊平成 API 契约是控制器的事（与技能侧 {@code SkillDetailDTO}
      * 同一分工：领域投影出域，控制器做最后一步装配）。
      */
+    /**
+     * 详情装配的中间形态，字段顺序与技能侧 {@code SkillQueryService.SkillDetailDTO} 逐位对齐：
+     * 共同字段按技能侧次序排列，插件独有的安装与来源字段作为一整块收尾
+     * （技能侧安装信息由前端拼装，没有对应字段）。
+     */
     public record PluginDetailDTO(Long id,
-                                  String namespace,
                                   String slug,
-                                  String packageName,
                                   String displayName,
-                                  String summary,
-                                  String iconUrl,
                                   String ownerId,
                                   String ownerDisplayName,
+                                  String summary,
                                   String visibility,
                                   String status,
-                                  long promptCopyCount,
-                                  String installPrompt,
-                                  String npmRegistry,
-                                  String gitUrl,
-                                  String gitCommit,
-                                  String manualInstallCommand,
-                                  boolean canManageLifecycle,
+                                  Long promptCopyCount,
                                   boolean hidden,
+                                  Long namespaceId,
+                                  boolean canManageLifecycle,
                                   VersionProjection headlineVersion,
                                   VersionProjection publishedVersion,
                                   VersionProjection ownerPreviewVersion,
                                   String ownerPreviewReviewComment,
-                                  String resolutionMode) {
+                                  String resolutionMode,
+                                  String iconKey,
+                                  boolean ownerReadOnly,
+                                  String packageName,
+                                  String installPrompt,
+                                  String npmRegistry,
+                                  String gitUrl,
+                                  String gitCommit,
+                                  String manualInstallCommand) {
     }
 
     private final PluginRepository pluginRepository;
@@ -196,6 +201,7 @@ public class PluginQueryService {
     private final PluginLifecycleProjectionService pluginLifecycleProjectionService;
     private final ReviewTaskRepository reviewTaskRepository;
     private final PluginVisibilityChecker pluginVisibilityChecker;
+    private final PluginOwnerAccessPolicy ownerAccess;
 
     /** 只读来源缓存：key = {@code name@version}，TTL 60s。 */
     private final ConcurrentHashMap<String, CachedSource> sourceCache = new ConcurrentHashMap<>();
@@ -213,7 +219,8 @@ public class PluginQueryService {
                               PluginOwnerDisplayNames pluginOwnerDisplayNames,
                               PluginLifecycleProjectionService pluginLifecycleProjectionService,
                               ReviewTaskRepository reviewTaskRepository,
-                              PluginVisibilityChecker pluginVisibilityChecker) {
+                              PluginVisibilityChecker pluginVisibilityChecker,
+                              PluginOwnerAccessPolicy ownerAccess) {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
         this.namespaceRepository = namespaceRepository;
@@ -225,6 +232,7 @@ public class PluginQueryService {
         this.reviewTaskRepository = reviewTaskRepository;
         this.pluginOwnerDisplayNames = pluginOwnerDisplayNames;
         this.pluginVisibilityChecker = pluginVisibilityChecker;
+        this.ownerAccess = ownerAccess;
     }
 
     /**
@@ -281,36 +289,40 @@ public class PluginQueryService {
         Optional<DshIndexSource> restrictedSource = published && !publiclyVisible
                 ? resolveSource(plugin.getPackageName(), headline)
                 : Optional.empty();
+        String manualInstallCommand = restrictedSource
+                .map(source -> source.isGit()
+                        ? PluginInstallDocTemplate.gitCommand(source.url(), source.commit())
+                        : PluginInstallDocTemplate.command(plugin.getPackageName(), version))
+                .orElse(null);
+        boolean isReadOnly = ownerAccess.isReadOnly(plugin, userId, platformRoles);
 
         return new PluginDetailDTO(
                 plugin.getId(),
-                namespace.getSlug(),
                 plugin.getSlug(),
-                plugin.getPackageName(),
                 blankToNull(plugin.getDisplayName()),
-                blankToNull(plugin.getSummary()),
-                iconUrl(plugin.getIconKey()),
                 plugin.getOwnerId(),
                 ownerDisplayName,
+                blankToNull(plugin.getSummary()),
                 plugin.getVisibility().name(),
                 plugin.getStatus().name(),
                 plugin.getPromptCopyCount(),
-                installPrompt,
-                restrictedSource.map(DshIndexSource::registry).orElse(null),
-                gitSource ? blankToNull(headline.getGitUrl()) : null,
-                gitSource ? blankToNull(headline.getGitCommit()) : null,
-                restrictedSource
-                        .map(source -> source.isGit()
-                                ? PluginInstallDocTemplate.gitCommand(source.url(), source.commit())
-                                : PluginInstallDocTemplate.command(plugin.getPackageName(), version))
-                        .orElse(null),
-                PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles),
                 plugin.isHidden(),
+                namespace.getId(),
+                canManageRestrictedPlugin(plugin, userId, namespaceRoles)
+                        && !isReadOnly,
                 headlineVersion,
                 publishedVersion,
                 ownerPreviewVersion,
                 ownerPreviewReviewComment,
-                projection.resolutionMode().name());
+                projection.resolutionMode().name(),
+                blankToNull(plugin.getIconKey()),
+                isReadOnly,
+                plugin.getPackageName(),
+                installPrompt,
+                restrictedSource.map(DshIndexSource::registry).orElse(null),
+                gitSource ? blankToNull(headline.getGitUrl()) : null,
+                gitSource ? blankToNull(headline.getGitCommit()) : null,
+                manualInstallCommand);
     }
 
     /**

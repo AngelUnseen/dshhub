@@ -270,6 +270,7 @@ public class SkillQueryService {
                 .map(UserAccount::getDisplayName)
                 .filter(name -> name != null && !name.isBlank())
                 .orElse(null);
+        boolean isReadOnly = ownerAccess.isReadOnly(skill, currentUserId, platformRoles);
 
         return new SkillDetailDTO(
                 skill.getId(),
@@ -290,7 +291,7 @@ public class SkillQueryService {
                 skill.getCreatedAt(),
                 skill.getUpdatedAt(),
                 canManageRestrictedSkill(skill, currentUserId, userNsRoles)
-                        && !ownerAccess.isReadOnly(skill, currentUserId, platformRoles),
+                        && !isReadOnly,
                 canSubmitPromotion(namespace, skill, publishedVersion, currentUserId, userNsRoles, platformRoles),
                 skill.getStatus() == SkillStatus.ACTIVE
                         && (headlineVersion == null || "PUBLISHED".equals(headlineVersion.status())),
@@ -302,7 +303,7 @@ public class SkillQueryService {
                 projection.resolutionMode().name(),
                 skill.getActiveAvatarId(),
                 skill.getActiveAvatarAudience(),
-                ownerAccess.isReadOnly(skill, currentUserId, platformRoles)
+                isReadOnly
         );
     }
 

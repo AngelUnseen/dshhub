@@ -19,6 +19,8 @@ let draft = false
 let pending = false
 // 作者预览被审核驳回（详情带审核意见）。
 let rejected = false
+// 作者已不在该 TEAM 空间：服务端给出只读标记并扣掉 canManageLifecycle，页面只显示提示条。
+let readOnly = false
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
@@ -67,7 +69,7 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
       ownerDisplayName: 'Alice',
       installPrompt: draft ? null : prompt,
       promptCopyCount: 4,
-      canManageLifecycle: manager,
+      canManageLifecycle: manager && !readOnly,
       status: active ? 'ACTIVE' : 'ARCHIVED',
       hidden,
       visibility: 'PUBLIC',
@@ -80,6 +82,7 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
         ? { id: 2, version: '0.1.0', status: rejected ? 'REJECTED' : 'APPROVED' }
         : pending ? { id: 3, version: '2.1.0', status: 'PENDING_REVIEW' } : null,
       ownerPreviewReviewComment: rejected ? 'README 缺少安装说明' : null,
+      ownerReadOnly: readOnly,
       resolutionMode: draft ? 'OWNER_PREVIEW' : 'PUBLISHED',
     },
   }),
@@ -102,6 +105,7 @@ afterEach(() => {
   draft = false
   pending = false
   rejected = false
+  readOnly = false
   refetch.mockReset()
   versionsRefetch.mockReset()
   cleanup()
@@ -195,6 +199,15 @@ it('shows visibility editing only for eligible managed details', () => {
   pending = true
   view.rerender(<PluginDetailPage />)
   expect(screen.getByRole('button', { name: 'Change visibility' })).toHaveProperty('disabled', true)
+})
+
+it('shows the owner-read-only banner and drops every management entry', () => {
+  // 服务端在只读时把 canManageLifecycle 一并扣成 false，页面只负责提示条。
+  manager = true
+  readOnly = true
+  render(<PluginDetailPage />)
+  expect(screen.getByRole('status').textContent).toBe('plugin.detail.ownerReadOnly')
+  expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
 })
 
 it('offers withdrawal beside the published version, never beside a yanked version', () => {

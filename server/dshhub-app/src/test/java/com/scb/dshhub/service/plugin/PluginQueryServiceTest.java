@@ -79,6 +79,7 @@ class PluginQueryServiceTest {
     private PluginIconStorePort iconStore;
     private PluginOwnerDisplayNames ownerDisplayNames;
     private ReviewTaskRepository reviewTasks;
+    private com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy ownerAccess;
     private PluginQueryService service;
 
     @BeforeEach
@@ -90,11 +91,12 @@ class PluginQueryServiceTest {
         iconStore = mock(PluginIconStorePort.class);
         ownerDisplayNames = mock(PluginOwnerDisplayNames.class);
         reviewTasks = mock(ReviewTaskRepository.class);
+        ownerAccess = mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class);
         service = new PluginQueryService(plugins, versions, namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
                 iconStore, Clock.fixed(NOW, ZoneOffset.UTC),
                 ownerDisplayNames, new PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()),
-                reviewTasks, new PluginVisibilityChecker());
+                reviewTasks, new PluginVisibilityChecker(), ownerAccess);
     }
 
     @Test
@@ -251,6 +253,19 @@ class PluginQueryServiceTest {
                 .map(java.lang.reflect.RecordComponent::getName))
                 .doesNotContain("versions")
                 .contains("ownerId", "ownerDisplayName", "webUrl", "headlineVersion");
+    }
+
+    @Test
+    @DisplayName("详情字段顺序与技能侧逐位对齐：共同字段同名同序，插件独有字段不穿插")
+    void detailFieldsFollowTheSkillOrder() {
+        List<String> pluginFields = java.util.Arrays.stream(PluginDetailResponse.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName).toList();
+        List<String> skillFields = java.util.Arrays.stream(com.scb.dshhub.dto.SkillDetailResponse.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName).toList();
+
+        // 共同字段在插件侧的出现次序，必须与技能侧一致（独有字段被过滤掉后逐位相等）。
+        List<String> common = pluginFields.stream().filter(skillFields::contains).toList();
+        assertThat(common).isEqualTo(skillFields.stream().filter(common::contains).toList());
     }
 
     @Test
@@ -543,6 +558,20 @@ class PluginQueryServiceTest {
 
         assertThat(detail.ownerPreviewVersion().status()).isEqualTo("REJECTED");
         assertThat(detail.ownerPreviewReviewComment()).isEqualTo("README 缺少安装说明");
+    }
+
+    @Test
+    @DisplayName("作者已不在该 TEAM 空间：详情标只读，管理权一并扣掉（与技能侧 ownerReadOnly 同口径）")
+    void ownerReadOnlyDropsLifecycleManagement() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+        when(ownerAccess.isReadOnly(any(), eq("author-1"), any())).thenReturn(true);
+
+        PluginDetailDTO detail = service.getPluginDetail("team-a", "hello", "author-1", Map.of(), Set.of());
+
+        assertThat(detail.ownerReadOnly()).isTrue();
+        assertThat(detail.canManageLifecycle()).isFalse();
+        // 只读只收写权：查看与安装照常，页面据此只显示提示条、不显示管理入口。
+        assertThat(detail.installPrompt()).isNotNull();
     }
 
     @Test

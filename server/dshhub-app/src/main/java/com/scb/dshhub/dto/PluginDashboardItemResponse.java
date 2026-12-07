@@ -41,7 +41,7 @@ public record PluginDashboardItemResponse(String namespace,
                                           String statusKey,
                                           String noticeKey,
                                           String latestVersion,
-                                          long promptCopyCount,
+                                          Long promptCopyCount,
                                           String awaitingPublishVersion,
                                           String publishError) {
 }

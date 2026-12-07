@@ -87,6 +87,8 @@ export function PluginDetailPage() {
   // 审核意见：generated OpenAPI 快照尚未重新生成（make generate-api），此处先做局部窄化。
   const reviewComment = (detail.data as { ownerPreviewReviewComment?: string } | undefined)
     ?.ownerPreviewReviewComment
+  // 只读标记同上：服务端已据此扣掉 canManageLifecycle，这里只负责提示条。
+  const ownerReadOnly = (detail.data as { ownerReadOnly?: boolean } | undefined)?.ownerReadOnly === true
   const isRejectedPreview = isDraft && headlineVersion?.status === 'REJECTED'
   const promptCopyCount = (detail.data?.promptCopyCount ?? 0) + (copies[coordinate] ?? 0)
   const displayName = detail.data?.displayName ?? detail.data?.packageName ?? slug
@@ -137,6 +139,11 @@ export function PluginDetailPage() {
       <div data-analytics-id="plugin.detail.render" className="flex min-w-0 flex-col lg:flex-row gap-8 animate-fade-up">
         {/* Main Content */}
         <div className="flex-1 min-w-0 space-y-8">
+          {ownerReadOnly && (
+            <p role="status" className="rounded-lg border bg-muted/20 p-3 text-sm text-muted-foreground">
+              {t('plugin.detail.ownerReadOnly')}
+            </p>
+          )}
           <div className="space-y-3">
             <Button data-analytics-id="plugin.detail.back"
               variant="ghost"

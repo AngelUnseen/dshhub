@@ -3977,6 +3977,7 @@
       "rejectedFeedbackFallback": "No rejection feedback was provided.",
       "lifecycleTitle": "Lifecycle",
       "governanceTitle": "Platform governance",
+      "ownerReadOnly": "You are no longer a member of this space. You can view and install your plugins, but cannot modify them.",
       "authorLabel": "By {{name}}",
       "back": "Back",
       "tabOverview": "Overview",

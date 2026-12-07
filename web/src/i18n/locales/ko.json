@@ -3975,6 +3975,7 @@
       "rejectedFeedbackFallback": "반려 의견이 제공되지 않았습니다.",
       "lifecycleTitle": "수명 주기",
       "governanceTitle": "플랫폼 거버넌스",
+      "ownerReadOnly": "더 이상 이 공간의 멤버가 아닙니다. 내 플러그인을 조회하고 설치할 수 있지만 수정할 수는 없습니다.",
       "authorLabel": "작성자 {{name}}",
       "back": "뒤로 가기",
       "tabOverview": "개요",

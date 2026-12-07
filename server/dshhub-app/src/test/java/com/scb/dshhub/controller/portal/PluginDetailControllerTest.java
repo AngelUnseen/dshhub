@@ -61,11 +61,10 @@ class PluginDetailControllerTest {
         // 详情投影承载领域版本投影，控制器再转成 PluginLifecycleVersionResponse（与技能侧同一分工）。
         var published = new PluginLifecycleProjectionService.VersionProjection(21L, "2.0.0", "PUBLISHED");
         var detail = new PluginQueryService.PluginDetailDTO(
-                10L, "team", "demo", "demo", null, null, null,
-                "owner-1", "Owner",
-                "PUBLIC", PluginStatus.ACTIVE.name(), 0, prompt, null,
-                null, null, null, false, false,
-                published, published, null, null, "PUBLISHED");
+                10L, "demo", "demo", "owner-1", "Owner", null,
+                "PUBLIC", PluginStatus.ACTIVE.name(), 0L, false, 1L, false,
+                published, published, null, null, "PUBLISHED",
+                null, false, "demo", prompt, null, null, null, null);
         when(query.getPluginDetail(eq("team"), eq("demo"), any(), any(), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";
