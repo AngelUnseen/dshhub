@@ -33,6 +33,7 @@ import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
+import com.scb.dshhub.service.plugin.PluginQueryService.PluginDetailDTO;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -48,6 +49,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
@@ -138,7 +140,7 @@ class PluginQueryServiceTest {
     void detailCarriesVisibilityAndNamespacePublicityTogether() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        PluginDetailResponse response = service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
+        PluginDetailDTO response = service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
 
         assertThat(response.visibility()).isEqualTo("PUBLIC");
         assertThat(response.namespaceIsPublic()).isTrue();
@@ -152,7 +154,7 @@ class PluginQueryServiceTest {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
         when(ownerDisplayNames.resolveOne("author-1")).thenReturn("Alice");
 
-        PluginDetailResponse response = service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
+        PluginDetailDTO response = service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
 
         assertThat(response.ownerId()).isEqualTo("author-1");
         assertThat(response.ownerDisplayName()).isEqualTo("Alice");
@@ -163,7 +165,7 @@ class PluginQueryServiceTest {
     void installPromptUsesOneVersionVariableTwice() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        PluginDetailResponse response = service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
+        PluginDetailDTO response = service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
 
         String expectedUrl = BASE_URL + "/dsh/install/team-a/hello/1.1.0.md";
         assertThat(response.latestVersion()).isEqualTo("1.1.0");
@@ -177,7 +179,7 @@ class PluginQueryServiceTest {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
         List<PluginVersionSummaryResponse> summaries = service.versionList("team-a", "hello",
-                PluginVisibilityActor.anonymous());
+                PluginVisibilityActor.anonymous(), PageRequest.of(0, 20)).getContent();
 
         assertThat(summaries).extracting(PluginVersionSummaryResponse::version)
                 .containsExactly("1.1.0", "1.0.0", "0.9.0");
@@ -198,7 +200,7 @@ class PluginQueryServiceTest {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
         List<PluginVersionSummaryResponse> summaries = service.versionList("team-a", "hello",
-                PluginVisibilityActor.anonymous());
+                PluginVisibilityActor.anonymous(), PageRequest.of(0, 20)).getContent();
 
         com.fasterxml.jackson.databind.ObjectMapper mapper =
                 new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
@@ -353,7 +355,7 @@ class PluginQueryServiceTest {
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
 
         List<PluginVersionSummaryResponse> summaries = service.versionList("team-a", "hello",
-                PluginVisibilityActor.anonymous());
+                PluginVisibilityActor.anonymous(), PageRequest.of(0, 20)).getContent();
 
         assertThat(summaries).extracting(PluginVersionSummaryResponse::version).containsExactly("1.0.0");
     }
@@ -382,7 +384,7 @@ class PluginQueryServiceTest {
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Git(gitUrl, commit));
 
-        PluginDetailResponse detail = service.detail("team-a", "hello",
+        PluginDetailDTO detail = service.detail("team-a", "hello",
                 PluginVisibilityActor.of("author-1", Set.of(), false));
 
         assertThat(detail.gitUrl()).isEqualTo(gitUrl);
@@ -399,7 +401,7 @@ class PluginQueryServiceTest {
     void npmDetailDoesNotExposeGitFields() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        PluginDetailResponse detail = service.detail("team-a", "hello",
+        PluginDetailDTO detail = service.detail("team-a", "hello",
                 PluginVisibilityActor.anonymous());
 
         assertThat(detail.gitUrl()).isNull();
@@ -440,7 +442,7 @@ class PluginQueryServiceTest {
         for (int i = 0; i < actors.size(); i++) {
             var actor = actors.get(i);
             if (canView.get(i)) {
-                PluginDetailResponse detail = service.detail("team-a", "hello", actor);
+                PluginDetailDTO detail = service.detail("team-a", "hello", actor);
                 assertThat(detail.statusKey()).isEqualTo("plugin.visibility.status." + status);
                 assertThat(detail.manualInstallCommand() == null).isEqualTo(inPublicIndex);
                 assertThat(detail.installPrompt() != null).isEqualTo(inPublicIndex);
@@ -469,7 +471,7 @@ class PluginQueryServiceTest {
         when(versions.findByPluginId(10L)).thenReturn(List.of(
                 pendingVersion(30L, 10L, "0.1.0", PluginVersionStatus.PENDING_REVIEW)));
 
-        PluginDetailResponse detail =
+        PluginDetailDTO detail =
                 service.detail("team-a", "hello", PluginVisibilityActor.of("author-1", Map.of(), false));
 
         assertThat(detail.resolutionMode()).isEqualTo(PluginDetailResponse.ResolutionMode.OWNER_PREVIEW);
@@ -482,9 +484,8 @@ class PluginQueryServiceTest {
         // 草稿态不套用"已上架 / 仅命名空间 / 私有"这套判定表，状态文案由页面自己渲染。
         assertThat(detail.statusKey()).isNull();
         assertThat(detail.noticeKey()).isNull();
-        // 标签不由查询服务产出（控制器按 id 调标签应用服务填入），这里恒为空；id 是控制器取标签的依据。
+        // 投影里没有 labels / webUrl：两者由控制器装配（与技能侧同一分工），id 是控制器取标签的依据。
         assertThat(detail.id()).isEqualTo(10L);
-        assertThat(detail.labels()).isEmpty();
         assertThat(detail.canManageLifecycle()).isTrue();
     }
 
@@ -513,7 +514,7 @@ class PluginQueryServiceTest {
     void publishedDetailStaysOnThePublishedResolution() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        PluginDetailResponse detail = service.detail("team-a", "hello",
+        PluginDetailDTO detail = service.detail("team-a", "hello",
                 PluginVisibilityActor.of("author-1", Map.of(), false));
 
         assertThat(detail.resolutionMode()).isEqualTo(PluginDetailResponse.ResolutionMode.PUBLISHED);

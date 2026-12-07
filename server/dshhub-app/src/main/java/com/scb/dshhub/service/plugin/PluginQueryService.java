@@ -13,6 +13,7 @@ import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
+import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -24,6 +25,7 @@ import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.PluginDetailResponse;
+import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import java.time.Clock;
 import java.time.Duration;
@@ -36,6 +38,9 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -127,6 +132,73 @@ public class PluginQueryService {
                                 String namespaceSlug) {
     }
 
+    /**
+     * 详情投影：与技能侧 {@code SkillQueryService.SkillDetailDTO} 同一分工。
+     *
+     * <p>查询服务只产出"资源本身"的字段，<b>不含</b> {@code labels} 与 {@code webUrl}：
+     * 标签是挂载关系、由控制器调标签应用服务取回（与 {@code GET /labels} 共用同一实现），
+     * 详情页 URL 由控制器按已解析到的 namespace / slug 拼（技能侧同样在控制器里用
+     * {@code SkillWebUrls} 生成）。控制器拿本记录装配 {@link PluginDetailResponse}。
+     *
+     * @param id 插件 id；控制器用它取标签
+     * @param namespace 空间 slug
+     * @param slug 插件 slug
+     * @param packageName npm 包名
+     * @param displayName 展示名
+     * @param summary 一句话简介
+     * @param iconUrl 图标绝对 URL
+     * @param ownerId 作者用户 id
+     * @param ownerDisplayName 作者展示名；账号缺失为 {@code null}
+     * @param visibility 可见范围
+     * @param namespaceIsPublic 所属空间是否公开
+     * @param statusKey 状态文案 i18n key
+     * @param noticeKey 稳定说明句 i18n key
+     * @param promptCopyCount 提示词复制次数
+     * @param latestVersion 当前最新已上架版本
+     * @param installPrompt 服务端渲染好的整句安装提示词
+     * @param npmRegistry 受限版本解析出的 registry
+     * @param gitUrl Git 来源的仓库地址
+     * @param gitCommit Git 来源锁定的 commit
+     * @param gitBranch Git 来源锁定的分支
+     * @param manualInstallCommand 受限版本的手工安装命令
+     * @param canManageLifecycle 调用方能否管理该插件
+     * @param status 插件状态
+     * @param hidden 是否被平台隐藏
+     * @param publishedVersion 最新已上架版本快照
+     * @param hasPendingWork 是否有待处理的版本工作
+     * @param resolutionMode 本次响应的解析口径
+     * @param ownerPreviewVersion 未上架的最新版本
+     */
+    public record PluginDetailDTO(Long id,
+                                  String namespace,
+                                  String slug,
+                                  String packageName,
+                                  String displayName,
+                                  String summary,
+                                  String iconUrl,
+                                  String ownerId,
+                                  String ownerDisplayName,
+                                  String visibility,
+                                  boolean namespaceIsPublic,
+                                  String statusKey,
+                                  String noticeKey,
+                                  long promptCopyCount,
+                                  String latestVersion,
+                                  String installPrompt,
+                                  String npmRegistry,
+                                  String gitUrl,
+                                  String gitCommit,
+                                  String gitBranch,
+                                  String manualInstallCommand,
+                                  boolean canManageLifecycle,
+                                  PluginStatus status,
+                                  boolean hidden,
+                                  PluginSummaryResponse.PublishedVersion publishedVersion,
+                                  boolean hasPendingWork,
+                                  PluginDetailResponse.ResolutionMode resolutionMode,
+                                  PluginDetailResponse.OwnerPreviewVersion ownerPreviewVersion) {
+    }
+
     private final PluginRepository pluginRepository;
     private final PluginVersionRepository pluginVersionRepository;
     private final NamespaceRepository namespaceRepository;
@@ -167,27 +239,26 @@ public class PluginQueryService {
     }
 
     /**
-     * 插件详情（{@code GET /plugins/{namespace}/{slug}}）。
+     * 插件详情投影（{@code GET /plugins/{namespace}/{slug}} 的数据源）。
      *
-     * <p>形态与技能侧 {@code SkillQueryService#getSkillDetail} 一致：命中就返回响应，看不到就抛
+     * <p>形态与技能侧 {@code SkillQueryService#getSkillDetail} 一致：命中就返回投影，看不到就抛
      * 领域异常——{@link DomainForbiddenException}（403，"你看不了"）与
      * {@link DomainNotFoundException}（404，"没有这个东西"）由异常类型区分，不再包一层
      * {@link Lookup} 让每个调用方各写一遍判定分支。
      *
-     * <p>只产出"与标签无关"的详情投影：{@code labels} 恒为空列表，由控制器调
-     * {@code PluginLabelAppService#listPluginLabelsByPluginId} 后经
-     * {@link PluginDetailResponse#withLabels} 填入（与技能侧同一分工）。
+     * <p>返回 {@link PluginDetailDTO} 而不是响应 DTO：标签与 {@code webUrl} 由控制器装配
+     * （与技能侧同一分工），本方法不产出它们。
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
      * @param actor 调用方投影（匿名即可，公开空间 + PUBLIC 才匿名可见）
-     * @return 详情响应
+     * @return 详情投影
      * @throws DomainForbiddenException 插件存在但调用方无权查看（403）
      * @throws DomainNotFoundException 空间 / 插件不存在、未上架且调用方不是作者、或没有任何已上架版本
      */
     @Transactional(readOnly = true)
-    public PluginDetailResponse detail(String namespaceSlug, String pluginSlug,
-                                       PluginVisibilityActor actor) {
+    public PluginDetailDTO detail(String namespaceSlug, String pluginSlug,
+                                  PluginVisibilityActor actor) {
         Optional<ReadablePlugin> readable = readablePlugin(namespaceSlug, pluginSlug, actor);
         if (readable.isEmpty()) {
             // 404 在这里有两义："根本没有"，与"作者自己的未上架插件"——后者按 OWNER_PREVIEW 返回。
@@ -202,7 +273,7 @@ public class PluginQueryService {
         Optional<PluginVersion> latest = latestPublished(history);
         if (latest.isEmpty()) {
             // 没有任何 PUBLISHED 版本 → 详情页 404（与"未上架"同义）。
-            throw notFound();
+            throw notFound(pluginSlug);
         }
         // 同一个 version 变量拼两处：安装文档 URL 的 {version} 段 + name@{version}。
         String version = latest.get().getVersion();
@@ -221,7 +292,7 @@ public class PluginQueryService {
         String gitUrl = gitSource ? blankToNull(latestVersion.getGitUrl()) : null;
         String gitCommit = gitSource ? blankToNull(latestVersion.getGitCommit()) : null;
         String gitBranch = gitSource ? blankToNull(latestVersion.getGitBranch()) : null;
-        return new PluginDetailResponse(
+        return new PluginDetailDTO(
                 plugin.getId(),
                 namespaceSlug,
                 plugin.getSlug(),
@@ -232,7 +303,6 @@ public class PluginQueryService {
                 // 与技能侧同口径：作者身份下发 id + 展示名，展示名不落插件行（由 owner_id 回查账号）。
                 plugin.getOwnerId(),
                 blankToNull(pluginOwnerDisplayNames.resolveOne(plugin.getOwnerId())),
-                pluginPublicUrlBuilder.detailUrl(namespaceSlug, plugin.getSlug()),
                 plugin.getVisibility().name(),
                 context.isPublic(),
                 decision.statusKey(),
@@ -244,12 +314,10 @@ public class PluginQueryService {
                 gitUrl,
                 gitCommit,
                 gitBranch,
-                // 标签由控制器装配（PluginLabelAppService），这里只留空占位，见 PluginDetailResponse#withLabels。
-                List.of(),
                 manualInstallCommand,
                 PluginLabelService.canManage(plugin, actor),
                 plugin.getStatus(), plugin.isHidden(),
-                new com.scb.dshhub.dto.PluginSummaryResponse.PublishedVersion(
+                new PluginSummaryResponse.PublishedVersion(
                         latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus(),
                         latestVersion.getPublishTimestamp()),
                 pluginVisibilityQueryRepository.hasPendingContent(plugin),
@@ -274,30 +342,31 @@ public class PluginQueryService {
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
      * @param actor 调用方投影
-     * @return 作者预览详情
+     * @return 作者预览详情投影
      * @throws DomainNotFoundException 空间 / 插件不存在、调用方不是作者，或还没有可预览的版本行
      */
-    private PluginDetailResponse ownerPreview(String namespaceSlug, String pluginSlug,
-                                              PluginVisibilityActor actor) {
+    private PluginDetailDTO ownerPreview(String namespaceSlug, String pluginSlug,
+                                         PluginVisibilityActor actor) {
         Optional<Namespace> namespace = namespaceRepository.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
-            throw notFound();
+            // 空间缺失与"插件缺失"分开报：与技能侧 error.namespace.slug.notFound 同形。
+            throw new DomainNotFoundException("error.namespace.slug.notFound", namespaceSlug);
         }
         Optional<Plugin> candidate = pluginRepository.findByNamespaceIdAndSlug(namespace.get().getId(), pluginSlug);
         if (candidate.isEmpty() || actor == null || !actor.isAuthorOf(candidate.get())) {
-            throw notFound();
+            throw notFound(pluginSlug);
         }
         Plugin plugin = candidate.get();
         Optional<PluginVersion> preview = previewVersion(plugin.getId());
         if (preview.isEmpty()) {
             // 扫描通过之前没有版本行；那种状态连插件草稿都还没落成，没有可预览的内容。
-            throw notFound();
+            throw notFound(pluginSlug);
         }
         PluginVersion version = preview.get();
         PluginNamespaceContext context = pluginNamespaceContexts.contextOf(namespace.get());
         boolean manage = PluginLabelService.canManage(plugin, actor);
         boolean gitSource = version.getSourceType() == PluginSourceType.GIT;
-        return new PluginDetailResponse(
+        return new PluginDetailDTO(
                 plugin.getId(),
                 namespaceSlug,
                 plugin.getSlug(),
@@ -307,7 +376,6 @@ public class PluginQueryService {
                 iconUrl(plugin.getIconKey()),
                 plugin.getOwnerId(),
                 blankToNull(pluginOwnerDisplayNames.resolveOne(plugin.getOwnerId())),
-                pluginPublicUrlBuilder.detailUrl(namespaceSlug, plugin.getSlug()),
                 plugin.getVisibility().name(),
                 context.isPublic(),
                 null,
@@ -319,8 +387,6 @@ public class PluginQueryService {
                 gitSource ? blankToNull(version.getGitUrl()) : null,
                 gitSource ? blankToNull(version.getGitCommit()) : null,
                 gitSource ? blankToNull(version.getGitBranch()) : null,
-                // 标签由控制器装配（PluginLabelAppService），这里只留空占位，见 PluginDetailResponse#withLabels。
-                List.of(),
                 null,
                 manage,
                 plugin.getStatus(), plugin.isHidden(),
@@ -379,22 +445,39 @@ public class PluginQueryService {
                 pluginNamespaceContexts.contextOf(namespace.get()),
                 actor == null ? PluginVisibilityActor.anonymous() : actor);
         if (!decision.canView()) {
-            // 403：范围外用户"看不见"，不泄漏存在性（S24）。
-            throw new DomainForbiddenException("error.forbidden");
+            // 403：范围外用户"看不见"，不泄漏存在性（S24）。错误码与技能侧同形（error.<资源>.access.denied）。
+            throw new DomainForbiddenException("error.plugin.access.denied", pluginSlug);
         }
         return Optional.of(new ReadablePlugin(namespace.get(), plugin.get(), decision));
     }
 
-    /** 版本列表（只读历史；详情页的历史区块由本接口提供，两者同源同形状）。 */
+    /**
+     * 版本列表（只读历史；与技能侧 {@code GET /versions} 同形：分页 + 每行六个只读字段）。
+     *
+     * <p>一个插件的版本行天然有界，历史整表取出后在这里切页——对外形状与技能侧"仓储层分页"
+     * 一致，但不必为一个有界小集合新增仓储方法。
+     *
+     * @param namespaceSlug 空间 slug
+     * @param pluginSlug 插件 slug
+     * @param actor 调用方投影
+     * @param pageable 分页参数
+     * @return 当页版本摘要；总数为该插件的全部版本行数
+     * @throws DomainForbiddenException 插件存在但调用方无权查看（403）
+     * @throws DomainNotFoundException 空间 / 插件不存在或未上架（404）
+     */
     @Transactional(readOnly = true)
-    public List<PluginVersionSummaryResponse> versionList(String namespaceSlug, String pluginSlug,
-                                                          PluginVisibilityActor actor) {
+    public Page<PluginVersionSummaryResponse> versionList(String namespaceSlug, String pluginSlug,
+                                                          PluginVisibilityActor actor, Pageable pageable) {
         ReadablePlugin readable = readablePlugin(namespaceSlug, pluginSlug, actor)
-                .orElseThrow(PluginQueryService::notFound);
+                .orElseThrow(() -> notFound(pluginSlug));
         Plugin plugin = readable.plugin();
         List<PluginVersion> history = history(plugin.getId());
         Optional<PluginVersion> latest = latestPublished(history);
-        return versionSummaries(plugin, history, latest.map(PluginVersion::getVersion).orElse(null));
+        List<PluginVersionSummaryResponse> summaries =
+                versionSummaries(plugin, history, latest.map(PluginVersion::getVersion).orElse(null));
+        int from = (int) Math.min(pageable.getOffset(), summaries.size());
+        int to = Math.min(from + pageable.getPageSize(), summaries.size());
+        return new PageImpl<>(summaries.subList(from, to), pageable, summaries.size());
     }
 
     /**
@@ -540,8 +623,14 @@ public class PluginQueryService {
     }
 
     /** 详情与版本列表共用同一条 404 文案，避免两处各写一个错误码后漂移。 */
-    private static DomainNotFoundException notFound() {
-        return new DomainNotFoundException("error.notFound");
+    /**
+     * 详情 / 版本列表的 404。
+     *
+     * <p>错误码带插件 slug，与技能侧 {@code error.skill.notFound} 同形——页面把服务端消息直接展示时，
+     * "未找到插件: xxx" 比笼统的 "Resource not found" 可定位。
+     */
+    private static DomainNotFoundException notFound(String pluginSlug) {
+        return new DomainNotFoundException("error.plugin.notFound", pluginSlug);
     }
 
     /** 供市场页统计使用：索引单行状态里的 {@code gen}（不含内容）。 */

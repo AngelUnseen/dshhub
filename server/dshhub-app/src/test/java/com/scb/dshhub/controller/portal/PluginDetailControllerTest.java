@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
@@ -36,12 +37,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest
+@SpringBootTest(properties = "dshhub.public.base-url=https://dshhub.example.com")
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 class PluginDetailControllerTest {
@@ -56,11 +59,11 @@ class PluginDetailControllerTest {
     @Test
     void ignoresVersionQueryAndReturnsTheLatestPromptWithNoStore() throws Exception {
         String prompt = "Install demo@2.0.0 using the document for 2.0.0";
-        var detail = new PluginDetailResponse(
+        var detail = new PluginQueryService.PluginDetailDTO(
                 10L, "team", "demo", "demo", null, null, null,
-                "owner-1", "Owner", "https://dshhub.example.com/plugins/team/demo",
+                "owner-1", "Owner",
                 "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
-                null, null, null, List.of(), null, false, com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE, false, null, false,
+                null, null, null, null, false, com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE, false, null, false,
                 PluginDetailResponse.ResolutionMode.PUBLISHED, null);
         when(query.detail(eq("team"), eq("demo"), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
@@ -74,23 +77,35 @@ class PluginDetailControllerTest {
                 .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))))
                 .andExpect(jsonPath("$.data.latestVersion").value("2.0.0"))
                 .andExpect(jsonPath("$.data.installPrompt").value(prompt))
+                // 详情页 URL 由控制器拼（与技能侧同一分工），不是查询服务产出的字段。
+                .andExpect(jsonPath("$.data.webUrl").value("https://dshhub.example.com/plugins/team/demo"))
                 .andReturn().getResponse().getContentAsByteArray();
 
         assertThat(mapper.readTree(bodyWithIgnoredVersion).path("data"))
                 .isEqualTo(mapper.readTree(body).path("data"));
+        // 标签由控制器按投影里的 id 调标签应用服务填入。
+        verify(labels, atLeastOnce()).listPluginLabelsByPluginId(10L);
     }
 
     @Test
     void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
         when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any()))
                 .thenReturn(new PluginSearchAppService.SearchResponse(List.of(), 0, 0, 20));
-        when(query.versionList(eq("team"), eq("demo"), any())).thenReturn(List.of());
+        when(query.versionList(eq("team"), eq("demo"), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
         for (String path : List.of("/api/v1/plugins", "/api/v1/plugins/team/demo/versions")) {
             mvc.perform(get(path))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))));
         }
+        // 版本列表与技能侧同形：分页信封（items/total/page/size），不再是裸数组。
+        mvc.perform(get("/api/v1/plugins/team/demo/versions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items").isArray())
+                .andExpect(jsonPath("$.data.total").value(0))
+                .andExpect(jsonPath("$.data.page").value(0))
+                .andExpect(jsonPath("$.data.size").value(20));
     }
 
     @Test

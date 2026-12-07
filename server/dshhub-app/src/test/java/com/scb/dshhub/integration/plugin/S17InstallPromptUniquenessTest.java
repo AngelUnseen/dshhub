@@ -39,6 +39,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * <b>S17：{@code installPrompt} 的版本唯一性</b>（PRD §7.2.1、design §16 S17）。
@@ -86,7 +87,7 @@ class S17InstallPromptUniquenessTest {
         givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L),
                 listedVersion(21L, "1.1.0", 1_700_000_200L));
 
-        PluginDetailResponse detail = detail();
+        PluginQueryService.PluginDetailDTO detail = detail();
 
         Matcher matcher = PROMPT.matcher(detail.installPrompt());
         assertThat(matcher.matches()).as("提示句形状固定：%s", detail.installPrompt()).isTrue();
@@ -102,7 +103,7 @@ class S17InstallPromptUniquenessTest {
     void thePromptUrlComesFromTheUrlBuilder() {
         givenHistory(listedVersion(21L, "1.1.0", 1_700_000_200L));
 
-        PluginDetailResponse detail = detail();
+        PluginQueryService.PluginDetailDTO detail = detail();
 
         assertThat(detail.installPrompt()).contains(urls.installDocUrl("team-a", "hello", "1.1.0"));
     }
@@ -115,7 +116,7 @@ class S17InstallPromptUniquenessTest {
         givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L),
                 listedVersion(21L, "1.1.0", 1_700_000_200L), newest);
 
-        PluginDetailResponse detail = detail();
+        PluginQueryService.PluginDetailDTO detail = detail();
 
         assertThat(detail.latestVersion()).isEqualTo("1.1.0");
         assertThat(detail.installPrompt()).doesNotContain("2.0.0");
@@ -136,9 +137,10 @@ class S17InstallPromptUniquenessTest {
         givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L),
                 listedVersion(21L, "1.1.0", 1_700_000_200L));
 
-        PluginDetailResponse detail = detail();
+        PluginQueryService.PluginDetailDTO detail = detail();
         // 版本历史已从详情响应里拆出去（与技能侧一致），由 GET /versions 单独提供。
-        List<String> latests = service.versionList("team-a", "hello", PluginVisibilityActor.anonymous()).stream()
+        List<String> latests = service.versionList("team-a", "hello", PluginVisibilityActor.anonymous(),
+                PageRequest.of(0, 20)).getContent().stream()
                 .filter(PluginVersionSummaryResponse::latest)
                 .map(PluginVersionSummaryResponse::version)
                 .toList();
@@ -147,7 +149,7 @@ class S17InstallPromptUniquenessTest {
 
     // ---------------------------------------------------------------- fixtures
 
-    private PluginDetailResponse detail() {
+    private PluginQueryService.PluginDetailDTO detail() {
         return service.detail("team-a", "hello", PluginVisibilityActor.anonymous());
     }
 

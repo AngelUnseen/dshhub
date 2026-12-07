@@ -56,6 +56,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * <b>S18：分发来源只有一个判定入口</b>（design §8.1.1、§16 S18）。
@@ -174,7 +175,7 @@ class S18DistributionSourceSinglePointTest {
 
     private String detailSourceType() {
         List<PluginVersionSummaryResponse> summaries = queryService.versionList("team-a", "hello",
-                PluginVisibilityActor.anonymous());
+                PluginVisibilityActor.anonymous(), PageRequest.of(0, 20)).getContent();
         return summaries.isEmpty() ? null : summaries.getFirst().sourceType();
     }
 

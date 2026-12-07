@@ -10531,16 +10531,25 @@ export interface components {
         PluginScanSummaryResponse: {
             scanStatus?: string;
         };
-        ApiResponseListPluginVersionSummaryResponse: {
+        ApiResponsePageResponsePluginVersionSummaryResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["PluginVersionSummaryResponse"][];
+            data?: components["schemas"]["PageResponsePluginVersionSummaryResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+        };
+        PageResponsePluginVersionSummaryResponse: {
+            items?: components["schemas"]["PluginVersionSummaryResponse"][];
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
         };
         PluginVersionSummaryResponse: {
             version?: string;
@@ -22551,7 +22560,10 @@ export interface operations {
     };
     listVersions_2: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -22567,14 +22579,17 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListPluginVersionSummaryResponse"];
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionSummaryResponse"];
                 };
             };
         };
     };
     listVersions_3: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 namespace: string;
@@ -22590,7 +22605,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseListPluginVersionSummaryResponse"];
+                    "*/*": components["schemas"]["ApiResponsePageResponsePluginVersionSummaryResponse"];
                 };
             };
         };
