@@ -179,14 +179,14 @@ class PluginQueryServiceTest {
     void versionsHideNonPublishedRowsFromNonManagers() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        List<PluginQueryService.VersionRow> versions = service.versionList("team-a", "hello",
+        List<PluginVersion> versions = service.versionList("team-a", "hello",
                 null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
-        assertThat(versions).extracting(row -> row.version().getVersion()).containsExactly("1.1.0", "1.0.0");
-        assertThat(versions).extracting(row -> row.version().getStatus())
+        assertThat(versions).extracting(PluginVersion::getVersion).containsExactly("1.1.0", "1.0.0");
+        assertThat(versions).extracting(PluginVersion::getStatus)
                 .containsOnly(PluginVersionStatus.PUBLISHED);
-        assertThat(versions.getFirst().version().getEnginesDsh()).isEqualTo(">=1.0.0");
-        assertThat(versions.getFirst().sourceType()).isEqualTo("npm");
+        assertThat(versions.getFirst().getEnginesDsh()).isEqualTo(">=1.0.0");
+        assertThat(service.versionSourceTypes(versions).get(versions.getFirst().getId())).isEqualTo("npm");
     }
 
     @Test
@@ -199,13 +199,14 @@ class PluginQueryServiceTest {
                 latestVersion(), listedVersion(20L, 10L, "1.0.0", 1_700_000_100L), yankedVersion(),
                 pending, draft));
 
-        List<PluginQueryService.VersionRow> visible = service.versionList("team-a", "hello",
+        List<PluginVersion> visible = service.versionList("team-a", "hello",
                 "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
-        assertThat(visible).extracting(row -> row.version().getVersion())
+        assertThat(visible).extracting(PluginVersion::getVersion)
                 .containsExactly("1.1.0", "1.0.0", "1.2.0", "0.9.0", "1.3.0");
         // 只有已上架行判定来源：在途 / 草稿 / 撤版都没有可安装制品。
-        assertThat(visible).extracting(PluginQueryService.VersionRow::sourceType)
+        Map<Long, String> sourceTypes = service.versionSourceTypes(visible);
+        assertThat(visible).extracting(version -> sourceTypes.get(version.getId()))
                 .containsExactly("npm", "npm", null, null, null);
     }
 
@@ -217,10 +218,10 @@ class PluginQueryServiceTest {
         annotated.setChangelog("修复安装脚本\n- 兼容 dsh 1.2");
         when(versions.findByPluginId(10L)).thenReturn(List.of(annotated));
 
-        List<PluginQueryService.VersionRow> visible = service.versionList("team-a", "hello",
+        List<PluginVersion> visible = service.versionList("team-a", "hello",
                 "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
-        assertThat(visible.getFirst().version().getChangelog()).isEqualTo("修复安装脚本\n- 兼容 dsh 1.2");
+        assertThat(visible.getFirst().getChangelog()).isEqualTo("修复安装脚本\n- 兼容 dsh 1.2");
     }
 
     @Test
@@ -228,11 +229,11 @@ class PluginQueryServiceTest {
     void versionRowsExposeNoRegistryHost() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        List<PluginQueryService.VersionRow> versions = service.versionList("team-a", "hello",
+        List<PluginVersion> versions = service.versionList("team-a", "hello",
                 "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
-        assertThat(versions).extracting(PluginQueryService.VersionRow::sourceType)
-                .allMatch(value -> value == null || "npm".equals(value) || "git".equals(value));
+        assertThat(service.versionSourceTypes(versions).values())
+                .allMatch(value -> "npm".equals(value) || "git".equals(value));
     }
 
     @Test
@@ -366,13 +367,16 @@ class PluginQueryServiceTest {
         publishing.attachScanReport(3L, null);
         when(versions.findByPluginId(10L)).thenReturn(List.of(listedVersion(20L, 10L, "1.0.0", 1_700_000_000L),
                 publishing));
+        // 非管理者走仓储层的状态过滤（与技能侧 findBySkillIdAndStatus 同一写法）。
+        when(versions.findByPluginIdAndStatus(10L, PluginVersionStatus.PUBLISHED))
+                .thenReturn(List.of(listedVersion(20L, 10L, "1.0.0", 1_700_000_000L)));
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
 
-        List<PluginQueryService.VersionRow> visible = service.versionList("team-a", "hello",
+        List<PluginVersion> visible = service.versionList("team-a", "hello",
                 null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
-        assertThat(visible).extracting(row -> row.version().getVersion()).containsExactly("1.0.0");
+        assertThat(visible).extracting(PluginVersion::getVersion).containsExactly("1.0.0");
     }
 
     @ParameterizedTest
@@ -620,7 +624,7 @@ class PluginQueryServiceTest {
 
         assertThat(service.versionList("team-a", "hello", "author-1", Map.of(), Set.of(),
                 PageRequest.of(0, 20)).getContent())
-                .extracting(row -> row.version().getVersion()).containsExactly("0.1.0");
+                .extracting(PluginVersion::getVersion).containsExactly("0.1.0");
         assertThatThrownBy(() -> service.versionList("team-a", "hello", "stranger", Map.of(), Set.of(),
                 PageRequest.of(0, 20)))
                 .isInstanceOf(DomainNotFoundException.class);
@@ -640,9 +644,13 @@ class PluginQueryServiceTest {
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         Plugin plugin = listedPlugin(10L, 1L, "hello", visibility);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin));
+        when(plugins.findById(10L)).thenReturn(Optional.of(plugin));
         List<PluginVersion> rows = List.of(
                 latestVersion(), listedVersion(20L, 10L, "1.0.0", 1_700_000_100L), yankedVersion());
         when(versions.findByPluginId(10L)).thenReturn(rows);
+        when(versions.findByPluginIdAndStatus(10L, PluginVersionStatus.PUBLISHED)).thenReturn(rows.stream()
+                .filter(row -> row.getStatus() == PluginVersionStatus.PUBLISHED)
+                .toList());
         // 详情 / 版本三件套由 PluginLifecycleProjectionService 解析：仓储侧同一份版本行。
         when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(rows.stream()
                 .filter(row -> row.getStatus() == PluginVersionStatus.PUBLISHED)

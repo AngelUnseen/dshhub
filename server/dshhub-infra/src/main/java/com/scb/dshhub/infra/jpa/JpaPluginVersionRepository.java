@@ -2,6 +2,7 @@ package com.scb.dshhub.infra.jpa;
 
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -42,6 +43,12 @@ public interface JpaPluginVersionRepository
     @Override
     @Query("select v from PluginVersion v where v.pluginId = :pluginId order by v.id desc")
     List<PluginVersion> findByPluginId(@Param("pluginId") Long pluginId);
+
+    @Override
+    @Query("select v from PluginVersion v where v.pluginId = :pluginId and v.status = :status"
+            + " order by v.publishTimestamp desc, v.id desc")
+    List<PluginVersion> findByPluginIdAndStatus(@Param("pluginId") Long pluginId,
+                                                @Param("status") PluginVersionStatus status);
 
     /**
      * 批量取已上架版本，按上架时间倒序（索引 {@code versions[]} 与详情页历史都用它）。

@@ -146,7 +146,7 @@ class S17InstallPromptUniquenessTest {
         // 版本历史已从详情响应里拆出去（与技能侧一致），由 GET /versions 单独提供。
         List<String> versions = service.versionList("team-a", "hello", null, Map.of(), Set.of(),
                 PageRequest.of(0, 20)).getContent().stream()
-                .map(row -> row.version().getVersion())
+                .map(PluginVersion::getVersion)
                 .toList();
         assertThat(versions).containsExactly("1.1.0", "1.0.0");
         assertThat(versions.getFirst()).isEqualTo(detail.latestVersion());
@@ -169,6 +169,8 @@ class S17InstallPromptUniquenessTest {
         plugin.pointToLatestVersion(20L);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin));
         when(versions.findByPluginId(10L)).thenReturn(List.of(history));
+        when(versions.findByPluginIdAndStatus(10L, PluginVersionStatus.PUBLISHED)).thenReturn(
+                Arrays.stream(history).filter(row -> row.getStatus() == PluginVersionStatus.PUBLISHED).toList());
         // 版本三件套由 PluginLifecycleProjectionService 解析（与「我的插件」同一口径）。
         when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(
                 Arrays.stream(history).filter(row -> row.getStatus() == PluginVersionStatus.PUBLISHED).toList());

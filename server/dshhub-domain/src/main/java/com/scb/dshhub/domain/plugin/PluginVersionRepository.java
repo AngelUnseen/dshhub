@@ -19,6 +19,9 @@ public interface PluginVersionRepository {
 
     List<PluginVersion> findByPluginId(Long pluginId);
 
+    /** 一次取某个插件下指定状态的版本，按上架时间倒序（非管理者只见 {@code PUBLISHED}）。 */
+    List<PluginVersion> findByPluginIdAndStatus(Long pluginId, PluginVersionStatus status);
+
         /**
          * 一次取多个插件下 {@code status = 'PUBLISHED'} 的版本，按上架时间倒序。
          *

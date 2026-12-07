@@ -132,8 +132,8 @@ public class PluginController extends BaseApiController {
     /**
      * 列出可见版本。
      *
-     * <p>与技能侧 {@code GET /skills/{namespace}/{slug}/versions} 同形：分页返回、查询服务给出
-     * 领域版本行，控制器做响应投影（含 Unix 秒 → {@link Instant} 的换算）。
+     * <p>与技能侧 {@code GET /skills/{namespace}/{slug}/versions} 逐层同形：查询服务给出
+     * 领域版本页 {@code Page<PluginVersion>}，控制器做响应投影（含 Unix 秒 → {@link Instant} 的换算）。
      *
      * <p>管理者看到全部状态，其他人只看到 {@code PUBLISHED}——可见范围由查询服务判定，
      * 控制器不再二次过滤。
@@ -150,15 +150,16 @@ public class PluginController extends BaseApiController {
         Map<Long, NamespaceRole> namespaceRoles = userNsRoles != null ? userNsRoles : Map.of();
         Set<String> platformRoles = principal == null || principal.platformRoles() == null
                 ? Set.of() : principal.platformRoles();
-        Page<PluginVersionResponse> versions = pluginQueryService
-                .versionList(namespace, slug, userId, namespaceRoles, platformRoles, PageRequest.of(page, size))
-                .map(PluginController::toVersionResponse);
-        return ok("response.success.read", PageResponse.from(versions));
+        Page<PluginVersion> versions = pluginQueryService.versionList(
+                namespace, slug, userId, namespaceRoles, platformRoles, PageRequest.of(page, size));
+        Map<Long, String> sourceTypes = pluginQueryService.versionSourceTypes(versions.getContent());
+        PageResponse<PluginVersionResponse> response = PageResponse.from(versions.map(version ->
+                toVersionResponse(version, sourceTypes.get(version.getId()))));
+        return ok("response.success.read", response);
     }
 
     /** 版本行投影：领域对象 → API 契约只发生在控制器，与技能侧同一分工。 */
-    private static PluginVersionResponse toVersionResponse(PluginQueryService.VersionRow row) {
-        PluginVersion version = row.version();
+    private static PluginVersionResponse toVersionResponse(PluginVersion version, String sourceType) {
         Long publishTimestamp = version.getPublishTimestamp();
         return new PluginVersionResponse(
                 version.getId(),
@@ -169,7 +170,7 @@ public class PluginController extends BaseApiController {
                 version.getTarballSizeBytes(),
                 version.getEnginesDsh() == null || version.getEnginesDsh().isBlank()
                         ? null : version.getEnginesDsh(),
-                row.sourceType());
+                sourceType);
     }
 
     /**

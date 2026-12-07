@@ -28,6 +28,7 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
@@ -98,7 +99,10 @@ class S18DistributionSourceSinglePointTest {
         namespace.setStatus(NamespaceStatus.ACTIVE);
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(plugin()));
+        when(plugins.findById(10L)).thenReturn(Optional.of(plugin()));
         when(versions.findByPluginId(10L)).thenReturn(List.of(version()));
+        when(versions.findByPluginIdAndStatus(10L, PluginVersionStatus.PUBLISHED))
+                .thenReturn(List.of(version()));
         when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(List.of(version()));
         when(versions.findById(any())).thenReturn(Optional.of(version()));
         queryService = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
@@ -177,9 +181,10 @@ class S18DistributionSourceSinglePointTest {
     }
 
     private String detailSourceType() {
-        List<PluginQueryService.VersionRow> versions = queryService.versionList("team-a", "hello",
+        List<PluginVersion> versions = queryService.versionList("team-a", "hello",
                 null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
-        return versions.isEmpty() ? null : versions.getFirst().sourceType();
+        return versions.isEmpty() ? null
+                : queryService.versionSourceTypes(versions).get(versions.getFirst().getId());
     }
 
     private static Plugin plugin() {

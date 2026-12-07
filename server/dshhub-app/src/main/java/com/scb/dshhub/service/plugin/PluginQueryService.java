@@ -33,6 +33,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -548,24 +549,9 @@ public class PluginQueryService {
     }
 
     /**
-     * 版本列表的一行：领域版本行 + 分发来源判定结果。
-     *
-     * <p>为什么要在这里带上 {@code sourceType}：来源只认
-     * {@link PluginDistributionSourceResolver} 的同一个判定入口（S18），
-     * <b>不能</b>回落 {@code plugin_version.source_type} 列——那一列记录的是"怎么传上来的"，
-     * 与"能装什么"是两件事。判定器只注入在本层，所以投影在这里完成，控制器只做字段搬运。
-     *
-     * <p>只有 {@code PUBLISHED} 行才判定来源：其余状态没有可安装制品，判定结果也没有消费方，
-     * 而判定一次要探测外部来源，不该为草稿版本付出这个代价。
-     *
-     * @param version 领域版本行
-     * @param sourceType {@code npm} / {@code git}；未上架或判定不可用为 {@code null}
-     */
-    public record VersionRow(PluginVersion version, String sourceType) {
-    }
-
-    /**
-     * 版本列表：与技能侧 {@code SkillQueryService#listVersions} 同一口径。
+     * 版本列表：与技能侧 {@code SkillQueryService#listVersions} 同一口径、同一形状——入参是
+     * 调用方身份 + 分页，出参是<b>领域版本页</b> {@code Page<PluginVersion>}，响应投影与
+     * {@code publishedAt} 换算留在控制器（{@code SkillController#listVersions} 同一分工）。
      *
      * <p>可见范围按调用方身份分两条，而不是按插件状态分：
      * <ul>
@@ -574,14 +560,6 @@ public class PluginQueryService {
      *   <li><b>其他人</b>：只有 {@code PUBLISHED}，按上架时间倒序；撤版版本对他们是不可见的。</li>
      * </ul>
      * 过滤与排序都发生在切页之前，因此不会出现"第二页比第一页新"。
-     *
-     * <p>入口判定刻意不复用 {@link #readablePlugin}：那套要求"已上架"，而作者必须能列出
-     * 从未上架插件的版本（技能侧 {@code assertPublishedAccessible} 也只校验空间归档、插件状态与可见性，
-     * 不含"必须已发布"）。这里逐条对齐：归档空间 → 403；隐藏 → 403；可见性不通过 → 403；
-     * <b>从未上架 → 只有作者本人能列</b>，其余 404（不泄漏存在性）。
-     *
-     * <p>返回 {@link VersionRow}（领域版本行 + 来源判定），响应投影与 {@code publishedAt} 换算
-     * 留在控制器——与 {@code SkillController#listVersions} 同一分工。
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
@@ -594,64 +572,81 @@ public class PluginQueryService {
      * @throws DomainNotFoundException 空间 / 插件不存在，或从未上架且调用方不是作者（404）
      */
     @Transactional(readOnly = true)
-    public Page<VersionRow> versionList(String namespaceSlug, String pluginSlug,
-                                        String userId,
-                                        Map<Long, NamespaceRole> namespaceRoles,
-                                        Set<String> platformRoles,
-                                        Pageable pageable) {
-        Namespace namespace = namespaceRepository.findBySlug(namespaceSlug)
-                .orElseThrow(() -> new DomainNotFoundException("error.namespace.slug.notFound", namespaceSlug));
-        Plugin plugin = pluginRepository.findByNamespaceIdAndSlug(namespace.getId(), pluginSlug)
-                .orElseThrow(() -> notFound(pluginSlug));
-        boolean manage = PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles);
-        boolean author = userId != null && userId.equals(plugin.getOwnerId());
-        if (namespace.getStatus() == NamespaceStatus.ARCHIVED
-                && !namespaceRoles.containsKey(namespace.getId())) {
-            throw new DomainForbiddenException("error.namespace.archived", namespace.getSlug());
-        }
-        if (plugin.isHidden() && !manage) {
-            throw new DomainForbiddenException("error.plugin.access.denied", pluginSlug);
-        }
-        VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
-                pluginNamespaceContexts.contextOf(namespace), userId, namespaceRoles, platformRoles);
-        if (!decision.canView()) {
-            throw new DomainForbiddenException("error.plugin.access.denied", pluginSlug);
-        }
-        if (!plugin.isPublished() && !author) {
-            // 与技能侧"没有已上架版本时只放行作者"同义：空间管理员也不例外。
-            throw notFound(pluginSlug);
-        }
+    public Page<PluginVersion> versionList(String namespaceSlug, String pluginSlug,
+                                           String userId,
+                                           Map<Long, NamespaceRole> namespaceRoles,
+                                           Set<String> platformRoles,
+                                           Pageable pageable) {
+        Namespace namespace = findNamespace(namespaceSlug);
+        Plugin plugin = resolveVisiblePlugin(namespace.getId(), pluginSlug, userId);
+        assertPublishedAccessible(namespace, plugin, userId, namespaceRoles, platformRoles);
+
         Comparator<PluginVersion> newestFirst = Comparator
                 .comparing(PluginVersion::getPublishTimestamp,
                         Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(PluginVersion::getCreatedAt,
                         Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(PluginVersion::getId, Comparator.reverseOrder());
-        List<PluginVersion> all = pluginVersionRepository.findByPluginId(plugin.getId());
-        List<PluginVersion> visible = manage
-                ? all.stream()
-                        .sorted(Comparator
-                                .comparingInt((PluginVersion version) ->
-                                        lifecycleListPriority(version.getStatus()))
-                                .thenComparing(newestFirst))
-                        .toList()
-                : all.stream()
-                        .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED)
-                        .sorted(newestFirst)
-                        .toList();
-        int start = Math.min((int) pageable.getOffset(), visible.size());
-        int end = Math.min(start + pageable.getPageSize(), visible.size());
-        List<VersionRow> pageContent = visible.subList(start, end).stream()
-                .map(version -> versionRow(plugin, version))
-                .toList();
-        return new PageImpl<>(pageContent, pageable, visible.size());
+        List<PluginVersion> visibleVersions;
+        if (canManageRestrictedPlugin(plugin, userId, namespaceRoles, platformRoles)) {
+            visibleVersions = pluginVersionRepository.findByPluginId(plugin.getId()).stream()
+                    .sorted(Comparator
+                            .comparingInt((PluginVersion version) ->
+                                    lifecycleListPriority(version.getStatus()))
+                            .thenComparing(newestFirst))
+                    .toList();
+        } else {
+            visibleVersions = pluginVersionRepository
+                    .findByPluginIdAndStatus(plugin.getId(), PluginVersionStatus.PUBLISHED).stream()
+                    .sorted(newestFirst)
+                    .toList();
+        }
+
+        // Filter and order the complete visible result before pagination.
+        int start = Math.min((int) pageable.getOffset(), visibleVersions.size());
+        int end = Math.min(start + pageable.getPageSize(), visibleVersions.size());
+        List<PluginVersion> pageContent = visibleVersions.subList(start, end);
+
+        return new PageImpl<>(pageContent, pageable, visibleVersions.size());
     }
 
-    private VersionRow versionRow(Plugin plugin, PluginVersion version) {
-        String sourceType = version.getStatus() == PluginVersionStatus.PUBLISHED
-                ? resolveSource(plugin.getPackageName(), version).map(DshIndexSource::type).orElse(null)
-                : null;
-        return new VersionRow(version, sourceType);
+    /**
+     * 该页版本行的分发来源类型（版本 id → {@code npm} / {@code git}），供控制器投影时取用。
+     *
+     * <p>与技能侧"控制器逐行取派生字段"同一分工（{@code SkillController#listVersions} 逐行调
+     * {@code isDownloadAvailable}），区别只在来源判定要读插件包名、且一次判定要探测外部来源，
+     * 所以按页一次性解析，不给控制器留逐行回查插件的口子。
+     *
+     * <p>来源只认 {@link PluginDistributionSourceResolver} 的同一个判定入口（S18），
+     * <b>不能</b>回落 {@code plugin_version.source_type} 列——那一列记录的是"怎么传上来的"，
+     * 与"能装什么"是两件事。只有 {@code PUBLISHED} 行参与判定：其余状态没有可安装制品，
+     * 判定结果也没有消费方。
+     *
+     * @param versions 同一插件的版本行（{@link #versionList} 的当页结果）
+     * @return 版本 id → 来源类型；未上架或判定不可用的行不在表中（缺值即"来源未知"）
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, String> versionSourceTypes(List<PluginVersion> versions) {
+        if (versions.isEmpty()) {
+            return Map.of();
+        }
+        // 版本行取自 versionList，插件行必然存在；读不到就当"来源未知"，不让一个展示字段把只读接口打成 500。
+        return pluginRepository.findById(versions.getFirst().getPluginId())
+                .map(plugin -> sourceTypesOf(plugin, versions))
+                .orElseGet(Map::of);
+    }
+
+    private Map<Long, String> sourceTypesOf(Plugin plugin, List<PluginVersion> versions) {
+        Map<Long, String> sourceTypes = new HashMap<>();
+        for (PluginVersion version : versions) {
+            String sourceType = version.getStatus() == PluginVersionStatus.PUBLISHED
+                    ? resolveSource(plugin.getPackageName(), version).map(DshIndexSource::type).orElse(null)
+                    : null;
+            if (sourceType != null) {
+                sourceTypes.put(version.getId(), sourceType);
+            }
+        }
+        return sourceTypes;
     }
 
     /**
@@ -748,19 +743,42 @@ public class PluginQueryService {
     }
 
     /**
-     * 管理者视角的版本顺序：与技能侧 {@code SkillQueryService#lifecycleListPriority} 同一优先级，
-     * 插件多出的两个代发状态插在语义相邻的位置（{@code PUBLISHING} 等同"上架中"，
+     * 管理者视角的版本顺序：与技能侧 {@code SkillQueryService#lifecycleListPriority} 同一优先级、
+     * 同一写法，插件多出的两个代发状态插在语义相邻的位置（{@code PUBLISHING} 等同"上架中"，
      * {@code PUBLISH_FAILED} 等同"发布失败"，与 {@code REJECTED} 同级）。
      */
-    private static int lifecycleListPriority(PluginVersionStatus status) {
-        return switch (status) {
-            case PUBLISHED -> 0;
-            case SCANNING, SCAN_FAILED -> 1;
-            case UPLOADED, PUBLISHING -> 2;
-            case REJECTED, PUBLISH_FAILED -> 3;
-            case PENDING_REVIEW -> 4;
-            case DRAFT, YANKED -> 5;
-        };
+    private int lifecycleListPriority(PluginVersionStatus status) {
+        if (status == PluginVersionStatus.PUBLISHED) {
+            return 0;
+        }
+        if (status == PluginVersionStatus.SCANNING) {
+            return 1;
+        }
+        if (status == PluginVersionStatus.SCAN_FAILED) {
+            return 1;
+        }
+        if (status == PluginVersionStatus.UPLOADED) {
+            return 2;
+        }
+        if (status == PluginVersionStatus.PUBLISHING) {
+            return 2;
+        }
+        if (status == PluginVersionStatus.REJECTED) {
+            return 3;
+        }
+        if (status == PluginVersionStatus.PUBLISH_FAILED) {
+            return 3;
+        }
+        if (status == PluginVersionStatus.PENDING_REVIEW) {
+            return 4;
+        }
+        if (status == PluginVersionStatus.DRAFT) {
+            return 5;
+        }
+        if (status == PluginVersionStatus.YANKED) {
+            return 5;
+        }
+        return 3;
     }
 
     /** 版本历史：{@code PUBLISHED} 与 {@code YANKED} 两种已对外存在过的状态，按上架时间倒序。 */
@@ -788,11 +806,70 @@ public class PluginQueryService {
                 .filter(Plugin::isPublished);
     }
 
+    /** 空间解析：与技能侧 {@code SkillQueryService#findNamespace} 同位置、同作用。 */
+    private Namespace findNamespace(String slug) {
+        return namespaceRepository.findBySlug(slug)
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.slug.notFound", slug));
+    }
+
+    /**
+     * 插件解析：与技能侧 {@code resolveVisibleSkill} 同位置——只负责"存在性"，
+     * 以及"从未上架只有作者本人看得到"（其余按不存在处理，不泄漏存在性）；权限交给
+     * {@link #assertPublishedAccessible} 统一裁决。
+     */
+    private Plugin resolveVisiblePlugin(Long namespaceId, String pluginSlug, String userId) {
+        Plugin plugin = pluginRepository.findByNamespaceIdAndSlug(namespaceId, pluginSlug)
+                .orElseThrow(() -> notFound(pluginSlug));
+        if (!plugin.isPublished() && !isOwner(plugin, userId)) {
+            // 技能侧同义：没有已上架版本时只放行作者，空间管理员也不例外。
+            throw notFound(pluginSlug);
+        }
+        return plugin;
+    }
+
+    /**
+     * 可见性裁决：与技能侧 {@code assertPublishedAccessible} 逐条对齐，全部 403
+     * （"你看不了"），与 404（"没有这个东西"）严格分开。
+     *
+     * <p>刻意不复用 {@link #readablePlugin}：那套要求"已上架"，而作者必须能列出从未上架插件的版本。
+     */
+    private void assertPublishedAccessible(Namespace namespace, Plugin plugin, String userId,
+                                           Map<Long, NamespaceRole> namespaceRoles,
+                                           Set<String> platformRoles) {
+        boolean manage = canManageRestrictedPlugin(plugin, userId, namespaceRoles, platformRoles);
+        if (namespace.getStatus() == NamespaceStatus.ARCHIVED
+                && !isNamespaceMember(namespace.getId(), userId, namespaceRoles)) {
+            throw new DomainForbiddenException("error.namespace.archived", namespace.getSlug());
+        }
+        if (plugin.isHidden() && !manage) {
+            throw new DomainForbiddenException("error.plugin.access.denied", plugin.getSlug());
+        }
+        VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
+                pluginNamespaceContexts.contextOf(namespace), userId, namespaceRoles, platformRoles);
+        if (!decision.canView()) {
+            throw new DomainForbiddenException("error.plugin.access.denied", plugin.getSlug());
+        }
+    }
+
+    /** 与技能侧 {@code canManageRestrictedSkill} 同名同义：作者 / 空间 {@code ADMIN}·{@code OWNER} / 平台超管。 */
+    private boolean canManageRestrictedPlugin(Plugin plugin, String userId,
+                                              Map<Long, NamespaceRole> namespaceRoles,
+                                              Set<String> platformRoles) {
+        return PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles);
+    }
+
+    private boolean isOwner(Plugin plugin, String userId) {
+        return userId != null && userId.equals(plugin.getOwnerId());
+    }
+
+    private boolean isNamespaceMember(Long namespaceId, String userId, Map<Long, NamespaceRole> userNsRoles) {
+        return userId != null && userNsRoles.containsKey(namespaceId);
+    }
+
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    /** 详情与版本列表共用同一条 404 文案，避免两处各写一个错误码后漂移。 */
     /**
      * 详情 / 版本列表的 404。
      *
