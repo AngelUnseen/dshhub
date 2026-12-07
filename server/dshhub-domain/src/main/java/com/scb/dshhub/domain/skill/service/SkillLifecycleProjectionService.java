@@ -68,7 +68,7 @@ public class SkillLifecycleProjectionService {
 
     @Autowired
     public SkillLifecycleProjectionService(SkillVersionRepository skillVersionRepository,
-                                            ObjectMapper objectMapper) {
+                                           ObjectMapper objectMapper) {
         this.skillVersionRepository = skillVersionRepository;
         this.metadataReader = objectMapper.readerFor(SkillMetadata.class)
                 .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);

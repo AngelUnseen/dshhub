@@ -1,13 +1,17 @@
 package com.scb.dshhub.domain.plugin.validation;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
+import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -45,14 +49,23 @@ public class PluginPackageInspector {
 
     private static final Set<String> ICON_EXTENSIONS = Set.copyOf(PluginMarketContract.ICON_EXTENSIONS);
 
+    private static final TypeReference<Map<String, Object>> PACKAGE_JSON_TYPE = new TypeReference<>() {
+    };
+
     private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private final PluginMetadataParser metadataParser = new PluginMetadataParser();
 
     /**
      * 解析 {@code package.json} 并执行同步校验。
      *
+     * <p>校验与建模的分工：结构合法性（包名形态、精确 SemVer、{@code dsh.bundle} 必须声明）
+     * 留在这里，因为错误码是冻结的对外契约、且被同步受理与异步物化两条路径共用；
+     * 键值抽取交给 {@link PluginMetadataParser}，同一次提交只解析一次 JSON。
+     *
      * @throws DomainBadRequestException 缺失/非法/未声明 {@code dsh.bundle}，错误码取自 T01 冻结集合
      */
-    public PluginPackageInspection inspectPackageJson(byte[] raw) {
+    public PluginMetadata inspectPackageJson(byte[] raw) {
         if (raw == null || raw.length == 0) {
             throw new DomainBadRequestException(PACKAGE_JSON_MISSING);
         }
@@ -65,22 +78,20 @@ public class PluginPackageInspector {
         if (root == null || !root.isObject()) {
             throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
         }
-        String packageName = textOrNull(root, "name");
+        PluginMetadata metadata = metadataParser.parse(
+                objectMapper.convertValue(root, PACKAGE_JSON_TYPE));
+        String packageName = metadata.name();
         if (packageName == null || !NPM_NAME.matcher(packageName).matches()) {
             throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
         }
-        String version = textOrNull(root, "version");
+        String version = metadata.version();
         if (version == null || !isExactSemver(version)) {
             throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
         }
         if (!declaresBundle(root)) {
             throw new DomainBadRequestException(BUNDLE_DECL_MISSING);
         }
-        String enginesDsh = root.path("engines").isObject()
-                ? textOrNull(root.path("engines"), "dsh")
-                : null;
-        String iconPath = resolveIconPath(root);
-        return new PluginPackageInspection(packageName, version, enginesDsh, null, iconPath);
+        return metadata;
     }
 
     /** 精确 SemVer（不接受 range、dist-tag、`^1.2.3`、`latest`）。 */
@@ -96,57 +107,44 @@ public class PluginPackageInspector {
         return range.length() <= 200 && range.chars().noneMatch(Character::isISOControl);
     }
 
-    /** 从 {@code dsh.icon} 或 {@code icon} 取包内相对路径声明。 */
-    public String resolveIconPath(JsonNode root) {
-        JsonNode dsh = root.path("dsh");
-        if (dsh.isObject()) {
-            String declared = textOrNull(dsh, "icon");
-            if (declared != null && !declared.isBlank()) {
-                return declared.trim();
-            }
-        }
-        String fallback = textOrNull(root, "icon");
-        return fallback == null || fallback.isBlank() ? null : fallback.trim();
-    }
-
     /**
      * 校验图标字节：大小、魔数类型（不看扩展名）、SVG 附加限制。
      *
      * @param bytes 图标字节；{@code null} 表示未声明或文件缺失
      */
-    public PluginPackageInspection.IconValidation validateIcon(byte[] bytes) {
+    public PluginIconValidation validateIcon(byte[] bytes) {
         if (bytes == null) {
-            return PluginPackageInspection.IconValidation.invalid(ICON_INVALID, "icon file is missing");
+            return PluginIconValidation.invalid(ICON_INVALID, "icon file is missing");
         }
         if (bytes.length == 0) {
-            return PluginPackageInspection.IconValidation.invalid(ICON_INVALID, "icon file is empty");
+            return PluginIconValidation.invalid(ICON_INVALID, "icon file is empty");
         }
         if (bytes.length > MAX_ICON_BYTES) {
-            return PluginPackageInspection.IconValidation.invalid(ICON_INVALID,
+            return PluginIconValidation.invalid(ICON_INVALID,
                     "icon exceeds 32 KiB");
         }
         String type = detectIconType(bytes);
         if (type == null) {
-            return PluginPackageInspection.IconValidation.invalid(ICON_INVALID,
+            return PluginIconValidation.invalid(ICON_INVALID,
                     "icon type is not SVG/PNG/JPEG/WebP");
         }
         if ("svg".equals(type)) {
             String svg = new String(bytes, StandardCharsets.UTF_8);
             if (SVG_SCRIPT.matcher(svg).find()) {
-                return PluginPackageInspection.IconValidation.invalid(ICON_INVALID,
+                return PluginIconValidation.invalid(ICON_INVALID,
                         "svg must not contain script");
             }
             if (SVG_EVENT_HANDLER.matcher(svg).find()) {
-                return PluginPackageInspection.IconValidation.invalid(ICON_INVALID,
+                return PluginIconValidation.invalid(ICON_INVALID,
                         "svg must not contain event handlers");
             }
             if (SVG_EXTERNAL_REF.matcher(svg).find()) {
-                return PluginPackageInspection.IconValidation.invalid(ICON_INVALID,
+                return PluginIconValidation.invalid(ICON_INVALID,
                         "svg must not reference external resources");
             }
-            return PluginPackageInspection.IconValidation.ok("svg", "image/svg+xml");
+            return PluginIconValidation.ok("svg", "image/svg+xml");
         }
-        return PluginPackageInspection.IconValidation.ok(type, contentTypeFor(type));
+        return PluginIconValidation.ok(type, contentTypeFor(type));
     }
 
     /** 按魔数判定图标类型；扩展名不参与判定（防"改名骗过校验"）。 */
@@ -204,11 +202,6 @@ public class PluginPackageInspector {
             return bundle.asBoolean();
         }
         return bundle.isObject() || bundle.isArray();
-    }
-
-    private String textOrNull(JsonNode node, String field) {
-        JsonNode value = node.path(field);
-        return value.isTextual() ? value.asText() : null;
     }
 
     private boolean isPng(byte[] bytes) {

@@ -544,15 +544,15 @@ class SkillQueryServiceTest {
         SkillVersion version = new SkillVersion(1L, "1.0.0", "owner");
         setId(version, 2L);
         version.setStatus(SkillVersionStatus.PENDING_REVIEW);
-        SkillFile documentation = new SkillFile(2L, "README.md", 8L, "text/markdown", "hash", "readme-key");
+        SkillFile documentation = new SkillFile(2L, "README.md", 8L, "text/markdown", "hash", "body-key");
         SkillFile other = new SkillFile(2L, "references/example.md", 8L, "text/markdown", "hash", "other-key");
         when(skillVersionRepository.findById(2L)).thenReturn(Optional.of(version));
         when(skillRepository.findById(1L)).thenReturn(Optional.of(skill));
         when(userAccountRepository.findById("owner")).thenReturn(Optional.empty());
         when(skillVersionRepository.findBySkillId(1L)).thenReturn(List.of(version));
         when(skillFileRepository.findByVersionId(2L)).thenReturn(List.of(documentation, other));
-        when(objectStorageService.exists("readme-key")).thenReturn(true);
-        when(objectStorageService.getObject("readme-key")).thenReturn(new ByteArrayInputStream("# Sample".getBytes()));
+        when(objectStorageService.exists("body-key")).thenReturn(true);
+        when(objectStorageService.getObject("body-key")).thenReturn(new ByteArrayInputStream("# Sample".getBytes()));
 
         SkillQueryService.ReviewSkillSnapshotDTO snapshot = service.getReviewSkillSnapshot(2L);
 
@@ -567,14 +567,14 @@ class SkillQueryServiceTest {
         setId(skill, 1L);
         SkillVersion version = new SkillVersion(1L, "1.0.0", "owner");
         setId(version, 2L);
-        SkillFile documentation = new SkillFile(2L, "README.md", 1L, "text/markdown", "hash", "readme-key");
+        SkillFile documentation = new SkillFile(2L, "README.md", 1L, "text/markdown", "hash", "body-key");
         when(skillVersionRepository.findById(2L)).thenReturn(Optional.of(version));
         when(skillRepository.findById(1L)).thenReturn(Optional.of(skill));
         when(userAccountRepository.findById("owner")).thenReturn(Optional.empty());
         when(skillVersionRepository.findBySkillId(1L)).thenReturn(List.of(version));
         when(skillFileRepository.findByVersionId(2L)).thenReturn(List.of(documentation));
-        when(objectStorageService.exists("readme-key")).thenReturn(true);
-        when(objectStorageService.getObject("readme-key"))
+        when(objectStorageService.exists("body-key")).thenReturn(true);
+        when(objectStorageService.getObject("body-key"))
                 .thenReturn(new ByteArrayInputStream(new byte[256 * 1024 + 1]));
 
         var snapshot = service.getReviewSkillSnapshot(2L, true);

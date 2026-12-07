@@ -106,7 +106,7 @@ class SkillPackageArchiveExtractorTest {
     void canonicalizesCaseInsensitiveSkillMdAtRoot() throws Exception {
         byte[] zipBytes = createZip(Map.of(
                 "skill.md", "---\nname: test\n---\n".getBytes(),
-                "README.md", "# readme".getBytes()
+                "README.md", "# body".getBytes()
         ));
         MockMultipartFile file = new MockMultipartFile("file", "test.zip", "application/zip", zipBytes);
 
@@ -182,7 +182,7 @@ class SkillPackageArchiveExtractorTest {
     void promotesSkillMdFromSubdirectoryAndDiscardsRootFiles() throws Exception {
         byte[] zipBytes = createZip(Map.of(
                 "my-skill/SKILL.md", "---\nname: test\n---\n".getBytes(),
-                "my-skill/README.md", "# readme".getBytes(),
+                "my-skill/README.md", "# body".getBytes(),
                 "other.txt", "stray file".getBytes()
         ));
         MockMultipartFile file = new MockMultipartFile("file", "test.zip", "application/zip", zipBytes);
@@ -199,7 +199,7 @@ class SkillPackageArchiveExtractorTest {
     void promotesCaseInsensitiveSkillMdFromSubdirectory() throws Exception {
         byte[] zipBytes = createZip(Map.of(
                 "my-skill/skill.md", "---\nname: test\n---\n".getBytes(),
-                "my-skill/README.md", "# readme".getBytes(),
+                "my-skill/README.md", "# body".getBytes(),
                 "other.txt", "stray file".getBytes()
         ));
         MockMultipartFile file = new MockMultipartFile("file", "test.zip", "application/zip", zipBytes);
@@ -260,7 +260,7 @@ class SkillPackageArchiveExtractorTest {
     void filtersMacOsMetadataEntries() throws Exception {
         byte[] zipBytes = createZip(Map.of(
                 "my-skill/SKILL.md", "---\nname: test\n---\n".getBytes(),
-                "my-skill/README.md", "# readme".getBytes(),
+                "my-skill/README.md", "# body".getBytes(),
                 "__MACOSX/my-skill/._SKILL.md", "resource fork".getBytes(),
                 "my-skill/.DS_Store", "binary".getBytes()
         ));
@@ -305,7 +305,7 @@ class SkillPackageArchiveExtractorTest {
         // 所有文件位于单一目录且 SKILL.md 在该目录根部，是最简单的 macOS 压缩包场景
         byte[] zipBytes = createZip(Map.of(
                 "my-skill/SKILL.md", "---\nname: test\nversion: 1.0.0\n---\nBody".getBytes(),
-                "my-skill/README.md", "# readme".getBytes(),
+                "my-skill/README.md", "# body".getBytes(),
                 "__MACOSX/my-skill/._SKILL.md", "fork".getBytes(),
                 "__MACOSX/._my-skill", "fork".getBytes()
         ));

@@ -67,8 +67,8 @@ public record PackageArchive(List<File> files) {
 
     /** README 快照：取根目录 README（大小写不敏感），优先 `.md`。 */
     public Optional<File> findReadme() {
-        List<String> candidates = List.of("README.md", "readme.md", "README.MD", "README.markdown",
-                "README", "readme", "README.txt", "readme.txt");
+        List<String> candidates = List.of("README.md", "body.md", "README.MD", "README.markdown",
+                "README", "body", "README.txt", "readme.txt");
         for (String candidate : candidates) {
             Optional<File> found = findRootFile(candidate);
             if (found.isPresent()) {

@@ -52,7 +52,7 @@ sequenceDiagram
     end
     S->>S: npm 来源调 resolveLatest(packageName) 解析 latest（跳 prerelease），提交那一刻冻结 resolvedVersion/resolvedAt 进快照
     S->>P: inspect(sourcePayload, stagingDir)
-    P-->>S: PluginPackageInspection(name, version, enginesDsh, readme, icon)
+    P-->>S: PluginMetadata(name, description, version, readme, packageJson)
 
     alt package.json 缺失 / 非法 / version 非精确 SemVer
         S-->>C: BadRequestException(plugin.error.invalidPackage)

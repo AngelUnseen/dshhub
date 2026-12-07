@@ -171,11 +171,11 @@ classDiagram
 
     class PluginPackageInspector {
         <<service>>
-        +inspectPackageJson(byte[] raw) PluginPackageInspection
+        +inspectPackageJson(byte[] raw) PluginMetadata
         +validateSemver(String version) boolean
         +validateEnginesDsh(String range) boolean
         +extractIcon(PluginArchive archive) Optional~IconAsset~
-        +validateIcon(IconAsset icon) IconValidation
+        +validateIcon(IconAsset icon) PluginIconValidation
         +snapshotReadme(PluginArchive archive) String
     }
 

@@ -4,7 +4,9 @@ import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
+import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
@@ -20,7 +22,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -110,15 +111,15 @@ public class PluginPackageMaterializer {
                             "plugin.error.invalidPackage",
                             Map.of("sourceType", version.getSubmissionSource().dbValue(),
                                     PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code())));
-            PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
-            if (!packageName.equals(inspection.packageName()) || !version.getVersion().equals(inspection.version())) {
+            PluginMetadata metadata = inspector.inspectPackageJson(packageJson.bytes());
+            if (!packageName.equals(metadata.name()) || !version.getVersion().equals(metadata.version())) {
                 throw new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
                         "plugin.error.stagedPackageMismatch");
             }
             GitResolvedRef gitRef = version.getSubmissionSource() == PluginSubmitSource.GIT
                     ? new GitResolvedRef(version.getGitBranch(), version.getGitCommit(),
                             version.getGitResolvedAt()) : null;
-            return staged(version.getId(), version.getSubmissionSource(), inspection, archive, target,
+            return staged(version.getId(), version.getSubmissionSource(), metadata, archive, target,
                     stagedKey, bytes.length, sha512, version.getGitUrl(), gitRef,
                     version.getGitResolvedAt());
         } catch (RuntimeException e) {
@@ -133,13 +134,13 @@ public class PluginPackageMaterializer {
     }
 
     private StagedPackage staged(Long versionId, PluginSubmitSource source,
-                                 PluginPackageInspection inspection, PackageArchive archive,
+                                 PluginMetadata metadata, PackageArchive archive,
                                  Path target, String stagedKey, long sizeBytes, String sha512,
                                  String gitUrl, GitResolvedRef gitRef, java.time.Instant gitResolvedAt) {
-        byte[] iconBytes = readIcon(archive, inspection);
-        PluginPackageInspection.IconValidation icon = inspection.declaresIcon()
+        byte[] iconBytes = readIcon(archive, metadata);
+        PluginIconValidation icon = metadata.declaresIcon()
                 ? inspector.validateIcon(iconBytes)
-                : PluginPackageInspection.IconValidation.absent();
+                : PluginIconValidation.absent();
         if (!icon.valid()) {
             throw new PluginApiException("PLUGIN_VALIDATION_ICON_INVALID", "plugin.error.iconInvalid",
                     Map.of("reason", icon.reason(),
@@ -150,30 +151,25 @@ public class PluginPackageMaterializer {
         String readme = archive.findReadme()
                 .map(file -> inspector.snapshotReadme(new String(file.bytes(), StandardCharsets.UTF_8)))
                 .orElse(null);
-        Map<String, Object> metadata = new LinkedHashMap<>();
-        metadata.put("name", inspection.packageName());
-        metadata.put("version", inspection.version());
-        if (inspection.enginesDsh() != null) {
-            metadata.put("enginesDsh", inspection.enginesDsh());
-        }
-        metadata.put("submissionSource", source.dbValue());
+        PluginMetadata complete = metadata.withReadme(readme);
+        Map<String, Object> snapshot = PluginMetadataJson.toSnapshot(complete);
         PluginSourceType sourceType = source == PluginSubmitSource.GIT
                 ? PluginSourceType.GIT
                 : PluginSourceType.NPM;
-        return new StagedPackage(versionId, inspection.packageName(), inspection.version(),
+        return new StagedPackage(versionId, complete.name(), complete.version(),
                 sourceType, source, target, stagedKey, sizeBytes, sha512,
-                inspection.enginesDsh(), readme, metadata, iconBytes,
+                complete.enginesDsh(), complete.body(), snapshot, iconBytes,
                 icon.extension(), icon.contentType(),
                 gitUrl, gitRef == null ? null : gitRef.commit(),
                 gitRef == null ? null : gitRef.branch(),
                 gitRef == null ? null : gitResolvedAt);
     }
 
-    private byte[] readIcon(PackageArchive archive, PluginPackageInspection inspection) {
-        if (!inspection.declaresIcon()) {
+    private byte[] readIcon(PackageArchive archive, PluginMetadata metadata) {
+        if (!metadata.declaresIcon()) {
             return null;
         }
-        String declared = inspection.iconPath().replaceAll("^\\./+", "");
+        String declared = metadata.iconPath().replaceAll("^\\./+", "");
         Optional<PackageArchive.File> file = archive.find(declared);
         if (file.isEmpty()) {
             String baseName = declared.substring(declared.lastIndexOf('/') + 1);

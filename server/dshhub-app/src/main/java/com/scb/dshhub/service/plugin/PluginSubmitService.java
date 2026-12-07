@@ -15,7 +15,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
@@ -347,12 +347,12 @@ public class PluginSubmitService {
                                                   AuditRequestContext auditContext) {
         PluginSubmitCommand.PreparedUpload prepared = command.preparedUpload() == null
                 ? prepareUpload(command, source) : command.preparedUpload();
-        PluginPackageInspection inspection = prepared.inspection();
+        PluginMetadata metadata = prepared.metadata();
         NpmTarballNormalizer.NormalizedTarball normalized = prepared.tarball();
         Map<String, Object> payload = PluginSubmitPayload.archive(
                 safeFileName(command.uploadedFileName()), visibility);
         PluginSubmitAccepted accepted = acceptVersion(namespace, source, visibility, actorId,
-                inspection.packageName(), inspection.version(), payload, null,
+                metadata.name(), metadata.version(), payload, null,
                 normalized.bytes(), normalized.sha512(), auditContext);
         log.info("Staged upload accepted: versionId={}, entries={}, bytes={}",
                 accepted.versionId(), normalized.entryCount(), normalized.uncompressedBytes());
@@ -377,8 +377,8 @@ public class PluginSubmitService {
                 .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
                         "plugin.error.invalidPackage",
                         details(PluginErrorGuidance.FIX_PACKAGE_JSON, "sourceType", source.dbValue())));
-        PluginPackageInspection inspection = inspector.inspectPackageJson(packageJson.bytes());
-        return new PluginSubmitCommand.PreparedUpload(inspection, tarballNormalizer.normalize(archive));
+        PluginMetadata metadata = inspector.inspectPackageJson(packageJson.bytes());
+        return new PluginSubmitCommand.PreparedUpload(metadata, tarballNormalizer.normalize(archive));
     }
 
     /**

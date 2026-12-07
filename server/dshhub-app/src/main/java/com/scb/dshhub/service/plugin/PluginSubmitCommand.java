@@ -1,7 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
-import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
 import java.util.Map;
 
@@ -24,7 +24,7 @@ public record PluginSubmitCommand(String namespaceSlug,
                                       PluginNpmPreflight.Result preparedNpm,
                                       PreparedUpload preparedUpload) {
 
-    public record PreparedUpload(PluginPackageInspection inspection,
+    public record PreparedUpload(PluginMetadata metadata,
                                  NpmTarballNormalizer.NormalizedTarball tarball) {}
 
     public PluginSubmitCommand {

@@ -32,7 +32,7 @@ class SkillPackageValidatorTest {
 
         List<PackageEntry> entries = List.of(
             new PackageEntry("SKILL.md", skillMdContent.getBytes(), skillMdContent.length(), "text/markdown"),
-            new PackageEntry("README.md", "readme".getBytes(), 6, "text/markdown")
+            new PackageEntry("README.md", "body".getBytes(), 6, "text/markdown")
         );
 
         ValidationResult result = validator.validate(entries);
@@ -61,7 +61,7 @@ class SkillPackageValidatorTest {
 
         List<PackageEntry> entries = List.of(
             new PackageEntry("skill.md", skillMdContent.getBytes(), skillMdContent.length(), "text/markdown"),
-            new PackageEntry("README.md", "readme".getBytes(), 6, "text/markdown")
+            new PackageEntry("README.md", "body".getBytes(), 6, "text/markdown")
         );
 
         ValidationResult result = validator.validate(entries);
@@ -73,7 +73,7 @@ class SkillPackageValidatorTest {
     @Test
     void testMissingSkillMd() {
         List<PackageEntry> entries = List.of(
-            new PackageEntry("README.md", "readme".getBytes(), 6, "text/markdown")
+            new PackageEntry("README.md", "body".getBytes(), 6, "text/markdown")
         );
 
         ValidationResult result = validator.validate(entries);

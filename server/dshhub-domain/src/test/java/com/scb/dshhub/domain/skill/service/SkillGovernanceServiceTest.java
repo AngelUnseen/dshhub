@@ -395,7 +395,7 @@ class SkillGovernanceServiceTest {
         setField(otherVersion, "id", 3L);
         otherVersion.setStatus(SkillVersionStatus.PUBLISHED);
         given(skillVersionRepository.findBySkillId(1L)).willReturn(java.util.List.of(version, otherVersion));
-        SkillFile readme = new SkillFile(version.getId(), "README.md", 10L, "text/markdown", "sha1", "skills/demo/readme");
+        SkillFile readme = new SkillFile(version.getId(), "README.md", 10L, "text/markdown", "sha1", "skills/demo/body");
         SkillFile icon = new SkillFile(version.getId(), "icon.png", 20L, "image/png", "sha2", "skills/demo/icon");
         given(skillFileRepository.findByVersionId(version.getId())).willReturn(java.util.List.of(readme, icon));
 
@@ -403,7 +403,7 @@ class SkillGovernanceServiceTest {
 
         verify(objectStorageService).deleteObjects(argThat(keys ->
                 keys.size() == 3
-                        && keys.contains("skills/demo/readme")
+                        && keys.contains("skills/demo/body")
                         && keys.contains("skills/demo/icon")
                         && keys.contains("packages/1/2/bundle.zip")));
         verify(skillFileRepository).deleteByVersionId(2L);
@@ -452,7 +452,7 @@ class SkillGovernanceServiceTest {
         setField(otherVersion, "id", 3L);
         otherVersion.setStatus(SkillVersionStatus.PUBLISHED);
         given(skillVersionRepository.findBySkillId(1L)).willReturn(java.util.List.of(version, otherVersion));
-        SkillFile readme = new SkillFile(version.getId(), "README.md", 10L, "text/markdown", "sha1", "skills/demo/readme");
+        SkillFile readme = new SkillFile(version.getId(), "README.md", 10L, "text/markdown", "sha1", "skills/demo/body");
         SkillFile icon = new SkillFile(version.getId(), "icon.png", 20L, "image/png", "sha2", "skills/demo/icon");
         given(skillFileRepository.findByVersionId(version.getId())).willReturn(java.util.List.of(readme, icon));
 
@@ -468,7 +468,7 @@ class SkillGovernanceServiceTest {
 
         verify(objectStorageService).deleteObjects(argThat(keys ->
                 keys.size() == 3
-                        && keys.contains("skills/demo/readme")
+                        && keys.contains("skills/demo/body")
                         && keys.contains("skills/demo/icon")
                         && keys.contains("packages/1/2/bundle.zip")));
     }
@@ -484,7 +484,7 @@ class SkillGovernanceServiceTest {
         setField(otherVersion, "id", 3L);
         otherVersion.setStatus(SkillVersionStatus.PUBLISHED);
         given(skillVersionRepository.findBySkillId(1L)).willReturn(java.util.List.of(version, otherVersion));
-        SkillFile readme = new SkillFile(version.getId(), "README.md", 10L, "text/markdown", "sha1", "skills/demo/readme");
+        SkillFile readme = new SkillFile(version.getId(), "README.md", 10L, "text/markdown", "sha1", "skills/demo/body");
         SkillFile icon = new SkillFile(version.getId(), "icon.png", 20L, "image/png", "sha2", "skills/demo/icon");
         given(skillFileRepository.findByVersionId(version.getId())).willReturn(java.util.List.of(readme, icon));
         doThrow(new RuntimeException("s3 down")).when(objectStorageService).deleteObjects(anyList());
@@ -503,7 +503,7 @@ class SkillGovernanceServiceTest {
                 org.mockito.ArgumentMatchers.eq("demo"),
                 argThat(keys ->
                         keys.size() == 3
-                                && keys.contains("skills/demo/readme")
+                                && keys.contains("skills/demo/body")
                                 && keys.contains("skills/demo/icon")
                                 && keys.contains("packages/1/2/bundle.zip")),
                 org.mockito.ArgumentMatchers.contains("s3 down")

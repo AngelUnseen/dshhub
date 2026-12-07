@@ -87,7 +87,7 @@ class PluginUploadPreflightTest {
     @DisplayName("a root package.json is mandatory for both upload sources")
     void aMissingRootPackageJsonIsRejected(String source) {
         PluginApiException error = prepareAndCatch(source,
-                zip(Map.of("docs/readme.md", "no manifest here".getBytes(StandardCharsets.UTF_8))));
+                zip(Map.of("docs/body.md", "no manifest here".getBytes(StandardCharsets.UTF_8))));
 
         assertThat(error.errorCode()).isEqualTo("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING");
         assertThat(error.statusCode()).isEqualTo(422);
@@ -185,8 +185,8 @@ class PluginUploadPreflightTest {
                 Map.of(NAMESPACE_ID, NamespaceRole.OWNER));
 
         assertThat(prepared.preparedUpload()).isNotNull();
-        assertThat(prepared.preparedUpload().inspection().packageName()).isEqualTo(PACKAGE_NAME);
-        assertThat(prepared.preparedUpload().inspection().version()).isEqualTo("1.0.0");
+        assertThat(prepared.preparedUpload().metadata().name()).isEqualTo(PACKAGE_NAME);
+        assertThat(prepared.preparedUpload().metadata().version()).isEqualTo("1.0.0");
         assertThat(prepared.preparedUpload().tarball().sha512()).matches("[0-9a-f]{128}");
         // 预检阶段刻意不落库、不写对象：受理事务才是唯一的写入点。
         assertNoAcceptanceWrites();
@@ -197,7 +197,7 @@ class PluginUploadPreflightTest {
     void acceptRunsTheSamePreflight() {
         PluginApiException error = catchThrowableOfType(() -> service().accept(
                 PluginSubmitCommand.multipart(SLUG, "PUBLIC", "folder", "demo.zip",
-                        zip(Map.of("readme.md", "x".getBytes(StandardCharsets.UTF_8)))),
+                        zip(Map.of("body.md", "x".getBytes(StandardCharsets.UTF_8)))),
                 "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null), PluginApiException.class);
 
         assertThat(error).as("accept() must not accept an archive prepare() would reject").isNotNull();

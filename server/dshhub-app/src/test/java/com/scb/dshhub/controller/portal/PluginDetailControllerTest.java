@@ -67,7 +67,7 @@ class PluginDetailControllerTest {
                 "owner-1", "Owner",
                 "PUBLIC", true, "plugin.visibility.status.published", null, 0, "2.0.0", prompt, null,
                 null, null, null, null, false, PluginStatus.ACTIVE.name(), false,
-                published, published, false, "PUBLISHED", null, null, null, null);
+                published, published, null,false, "PUBLISHED", null, null, null);
         when(query.detail(eq("team"), eq("demo"), any(), any(), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";

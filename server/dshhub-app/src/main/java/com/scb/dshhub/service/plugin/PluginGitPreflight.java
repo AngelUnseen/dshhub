@@ -1,6 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
@@ -63,14 +63,14 @@ public class PluginGitPreflight {
             var archive = GitTreeReader.read(tree, limits);
             var packageJson = archive.find("package.json")
                     .orElseThrow(() -> GitErrors.packageNotFound(ref.commit()));
-            PluginPackageInspection inspection;
+            PluginMetadata metadata;
             try {
-                inspection = inspector.inspectPackageJson(packageJson.bytes());
+                metadata = inspector.inspectPackageJson(packageJson.bytes());
             } catch (DomainBadRequestException e) {
                 throw GitErrors.packageNotFound(ref.commit());
             }
-            if (inspection.declaresIcon()) {
-                String declared = inspection.iconPath().replaceAll("^\\./+", "");
+            if (metadata.declaresIcon()) {
+                String declared = metadata.iconPath().replaceAll("^\\./+", "");
                 var iconFile = archive.find(declared);
                 if (iconFile.isEmpty()) {
                     iconFile = archive.findRootFile(declared.substring(declared.lastIndexOf('/') + 1));
@@ -86,7 +86,7 @@ public class PluginGitPreflight {
                 }
             }
             var normalized = new NpmTarballNormalizer().normalize(archive);
-            return new Result(inspection.packageName(), inspection.version(), ref,
+            return new Result(metadata.name(), metadata.version(), ref,
                     normalized.bytes(), normalized.sha512());
         } finally {
             try (var paths = Files.walk(root)) {

@@ -4,7 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.metadata.PluginPackageInspection;
+import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -21,16 +22,16 @@ class PluginPackageInspectorTest {
 
     @Test
     void validPackageJsonIsAccepted() {
-        PluginPackageInspection inspection = inspector.inspectPackageJson(json("""
+        PluginMetadata metadata = inspector.inspectPackageJson(json("""
                 {"name":"@team/bar","version":"1.2.3","dsh":{"bundle":"index.js","icon":"icon.png"},
                  "engines":{"dsh":">=1.0.0"}}
                 """));
 
-        assertThat(inspection.packageName()).isEqualTo("@team/bar");
-        assertThat(inspection.version()).isEqualTo("1.2.3");
-        assertThat(inspection.enginesDsh()).isEqualTo(">=1.0.0");
-        assertThat(inspection.iconPath()).isEqualTo("icon.png");
-        assertThat(inspection.coordinate()).isEqualTo("@team/bar@1.2.3");
+        assertThat(metadata.name()).isEqualTo("@team/bar");
+        assertThat(metadata.version()).isEqualTo("1.2.3");
+        assertThat(metadata.enginesDsh()).isEqualTo(">=1.0.0");
+        assertThat(metadata.iconPath()).isEqualTo("icon.png");
+        assertThat(metadata.coordinate()).isEqualTo("@team/bar@1.2.3");
     }
 
     @Test
@@ -76,7 +77,7 @@ class PluginPackageInspectorTest {
         byte[] png = concat(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a},
                 new byte[16]);
 
-        PluginPackageInspection.IconValidation validation = inspector.validateIcon(png);
+        PluginIconValidation validation = inspector.validateIcon(png);
 
         assertThat(validation.valid()).isTrue();
         assertThat(validation.extension()).isEqualTo("png");
@@ -87,7 +88,7 @@ class PluginPackageInspectorTest {
     void renamedExtensionCannotSmuggleExecutableContent() {
         byte[] script = "#!/bin/sh\necho hi\n".getBytes(StandardCharsets.UTF_8);
 
-        PluginPackageInspection.IconValidation validation = inspector.validateIcon(script);
+        PluginIconValidation validation = inspector.validateIcon(script);
 
         assertThat(validation.valid()).isFalse();
         assertThat(validation.reasonCode()).isEqualTo("PLUGIN_VALIDATION_ICON_INVALID");
@@ -106,7 +107,7 @@ class PluginPackageInspectorTest {
         png[6] = 0x1a;
         png[7] = 0x0a;
 
-        PluginPackageInspection.IconValidation validation = inspector.validateIcon(png);
+        PluginIconValidation validation = inspector.validateIcon(png);
 
         assertThat(validation.valid()).isFalse();
         assertThat(validation.reason()).contains("32 KiB");
@@ -122,7 +123,7 @@ class PluginPackageInspectorTest {
 
     @Test
     void cleanSvgIsAccepted() {
-        PluginPackageInspection.IconValidation validation =
+        PluginIconValidation validation =
                 inspector.validateIcon(svg("<svg width=\"16\" height=\"16\"><rect/></svg>"));
 
         assertThat(validation.valid()).isTrue();
@@ -133,7 +134,7 @@ class PluginPackageInspectorTest {
     @Test
     void missingIconByteArrayIsInvalidButAbsentDeclarationIsFine() {
         assertThat(inspector.validateIcon(null).valid()).isFalse();
-        assertThat(PluginPackageInspection.IconValidation.absent().valid()).isTrue();
+        assertThat(PluginIconValidation.absent().valid()).isTrue();
     }
 
     @Test

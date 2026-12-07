@@ -21,7 +21,7 @@ class ZipPackageExtractorTest {
         ZipPackageExtractor extractor = new ZipPackageExtractor(new SkillPublishProperties());
         byte[] zipBytes = createZip(Map.of(
                 "skill.md", "---\nname: test\n---\n".getBytes(),
-                "README.md", "# readme".getBytes()
+                "README.md", "# body".getBytes()
         ));
         MockMultipartFile file = new MockMultipartFile("file", "test.zip", "application/zip", zipBytes);
 

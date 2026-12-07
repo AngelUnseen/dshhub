@@ -57,13 +57,13 @@ public class PluginNpmPreflight {
             var packageJson = archive.findRootFile("package.json")
                     .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
                             "plugin.error.invalidPackage"));
-            var inspection = inspector.inspectPackageJson(packageJson.bytes());
-            if (!packageName.equals(inspection.packageName()) || !version.equals(inspection.version())) {
+            var packageMetadata = inspector.inspectPackageJson(packageJson.bytes());
+            if (!packageName.equals(packageMetadata.name()) || !version.equals(packageMetadata.version())) {
                 throw new PluginApiException("PLUGIN_VALIDATION_NAME_MISMATCH",
                         "plugin.error.packageNameMismatch");
             }
-            if (inspection.declaresIcon()) {
-                String declared = inspection.iconPath().replaceAll("^\\./+", "");
+            if (packageMetadata.declaresIcon()) {
+                String declared = packageMetadata.iconPath().replaceAll("^\\./+", "");
                 var iconFile = archive.find(declared);
                 if (iconFile.isEmpty()) {
                     iconFile = archive.findRootFile(declared.substring(declared.lastIndexOf('/') + 1));

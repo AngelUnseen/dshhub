@@ -18,7 +18,6 @@ import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -29,7 +28,6 @@ import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.PluginDetailResponse;
-import com.scb.dshhub.dto.PluginSummaryResponse;
 import com.scb.dshhub.dto.PluginVersionSummaryResponse;
 import java.time.Clock;
 import java.time.Duration;
@@ -144,7 +142,7 @@ public class PluginQueryService {
      * <p>查询服务只产出"资源本身"的字段，<b>不含</b> {@code labels} 与 {@code webUrl}：
      * 标签是挂载关系、由控制器调标签应用服务取回（与 {@code GET /labels} 共用同一实现），
      * 详情页 URL 由控制器按已解析到的 namespace / slug 拼（技能侧同样在控制器里用
-     * {@code SkillWebUrls} 生成）。控制器拿本记录装配 {@link PluginDetailResponse}。
+     * {@code SkillWebUrls} 生成）。
      *
      * @param id 插件 id；控制器用它取标签
      * @param namespace 空间 slug
@@ -209,9 +207,9 @@ public class PluginQueryService {
                                   boolean hidden,
                                   VersionProjection headlineVersion,
                                   VersionProjection publishedVersion,
+                                  VersionProjection ownerPreviewVersion,
                                   boolean hasPendingWork,
                                   String resolutionMode,
-                                  VersionProjection ownerPreviewVersion,
                                   String ownerPreviewSourceType,
                                   Integer ownerPreviewPublishAttempt,
                                   String ownerPreviewPublishError) {
@@ -382,10 +380,10 @@ public class PluginQueryService {
                 plugin.isHidden(),
                 projection.headlineVersion(),
                 publishedVersion,
+                previewVersion,
                 pluginVisibilityQueryRepository.hasPendingContent(plugin),
                 ResolutionMode.PUBLISHED.name(),
                 // 在途版本按投影下发：管理者（作者 + 空间 ADMIN/OWNER）拿得到，其余为 null。
-                previewVersion,
                 preview.sourceType(),
                 preview.publishAttempt(),
                 preview.publishError());
@@ -506,9 +504,9 @@ public class PluginQueryService {
                 plugin.isHidden(),
                 ownerPreviewVersion,
                 null,
+                ownerPreviewVersion,
                 pluginVisibilityQueryRepository.hasPendingContent(plugin),
                 ResolutionMode.OWNER_PREVIEW.name(),
-                ownerPreviewVersion,
                 preview.sourceType(),
                 preview.publishAttempt(),
                 preview.publishError());

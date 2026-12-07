@@ -1,5 +1,8 @@
 package com.scb.dshhub.domain.plugin.service;
 
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -11,6 +14,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.skill.metadata.SkillMetadata;
 import org.springframework.stereotype.Service;
 
 /**
@@ -88,9 +94,13 @@ public class PluginLifecycleProjectionService {
             .thenComparing(PluginVersion::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final PluginVersionRepository pluginVersionRepository;
+    private final ObjectReader metadataReader;
 
-    public PluginLifecycleProjectionService(PluginVersionRepository pluginVersionRepository) {
-        this.pluginVersionRepository = Objects.requireNonNull(pluginVersionRepository, "versions must not be null");
+    public PluginLifecycleProjectionService(PluginVersionRepository pluginVersionRepository,
+                                            ObjectMapper objectMapper) {
+        this.pluginVersionRepository = pluginVersionRepository;
+        this.metadataReader = objectMapper.readerFor(PluginMetadata.class)
+                .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }
 
     /**
@@ -191,6 +201,8 @@ public class PluginLifecycleProjectionService {
         if (version == null) {
             return null;
         }
+        PluginMetadata metadata = null;
+
         return new VersionProjection(
                 version.getId(),
                 version.getVersion(),

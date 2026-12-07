@@ -116,9 +116,9 @@ public class PluginController extends BaseApiController {
                 detail.hidden(),
                 toLifecycleVersion(detail.headlineVersion()),
                 toLifecycleVersion(detail.publishedVersion()),
+                toLifecycleVersion(detail.ownerPreviewVersion()),
                 detail.hasPendingWork(),
                 detail.resolutionMode(),
-                toLifecycleVersion(detail.ownerPreviewVersion()),
                 detail.ownerPreviewSourceType(),
                 detail.ownerPreviewPublishAttempt(),
                 detail.ownerPreviewPublishError());
