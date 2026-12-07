@@ -642,7 +642,7 @@ public class PluginSubmitService {
         try {
             return objectMapper.writeValueAsString(detail);
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException("failed to serialize the audit detail", e);
+            throw new IllegalStateException("failed to serialize the audit getPluginDetail", e);
         }
     }
 

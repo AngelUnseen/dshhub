@@ -134,8 +134,7 @@ public class SkillLabelAppService {
     }
 
     private List<LabelDto> toDtos(List<SkillLabel> skillLabels) {
-        return labelDtoProjector.project(skillLabels, SkillLabel::getLabelId,
-                LabelDtoProjector.TYPE_SLUG_ORDER);
+        return labelDtoProjector.project(skillLabels, SkillLabel::getLabelId);
     }
 
     private Skill resolveSkill(String namespaceSlug, String skillSlug, String userId) {

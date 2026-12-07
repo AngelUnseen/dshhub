@@ -20,20 +20,18 @@ import org.springframework.stereotype.Service;
  * {@code PluginLabelQueryRepository} 里、套件侧又是另一份，三份实现只要有一份漏掉
  * "定义缺失就丢弃"或"空列表短路"，表现就是某个页面的标签比另一个页面少一条。
  *
- * <p>排序口径由调用方传入，因为三种资源的历史口径确实不同，且**不能**在一次改动里统一：
- * <ul>
- *   <li>{@link #CATALOG_ORDER}：标签目录自身的展示顺序，插件详情、插件标签接口与市场列表共用；</li>
- *   <li>{@link #TYPE_SLUG_ORDER}：技能 / 套件标签接口沿用的历史口径。</li>
- * </ul>
+ * <p>排序口径只有一条：{@link #TYPE_SLUG_ORDER}（type 名称 + slug），技能、套件、插件三种
+ * 资源共用。此前插件侧单独走"目录口径"（{@code sort_order, id}），同一份标签在插件详情、
+ * 插件标签接口与技能侧标签接口之间顺序不同；现已统一到技能侧口径，投影方法也不再接受
+ * 排序参数——口径不可由调用方选择，避免再次分叉。
+ *
+ * <p>{@code sort_order} 仍然保留，但只服务于标签目录自身的展示（{@code /api/v1/labels}
+ * 筛选清单、标签管理页排序）与插件索引的"主标签"选取，不再影响标签关联的投影顺序。
  */
 @Service
 public class LabelDtoProjector {
 
-    /** 目录口径：{@code sort_order, id}。同一插件的详情与本接口必须同序，故共用此常量。 */
-    public static final Comparator<LabelDefinition> CATALOG_ORDER =
-            Comparator.comparingInt(LabelDefinition::getSortOrder).thenComparing(LabelDefinition::getId);
-
-    /** 技能侧口径：type 名称 + slug（先 RECOMMENDED 后 PRIVILEGED，与字典序一致）。 */
+    /** 统一口径：type 名称 + slug（先 PRIVILEGED 后 RECOMMENDED，与字典序一致）。 */
     public static final Comparator<LabelDefinition> TYPE_SLUG_ORDER =
             Comparator.comparing((LabelDefinition definition) -> definition.getType().name())
                     .thenComparing(LabelDefinition::getSlug);
@@ -52,12 +50,10 @@ public class LabelDtoProjector {
      *
      * @param labels 关联记录（技能 / 套件 / 插件各自的聚合）
      * @param labelIdOf 从关联记录取 labelId 的方式
-     * @param order 输出顺序，取 {@link #CATALOG_ORDER} 或 {@link #TYPE_SLUG_ORDER}
      * @param <T> 关联记录类型
      * @return 定义缺失的关联被防御性丢弃；空输入短路，不发起任何查询
      */
-    public <T> List<LabelDto> project(List<T> labels, Function<T, Long> labelIdOf,
-                                      Comparator<LabelDefinition> order) {
+    public <T> List<LabelDto> project(List<T> labels, Function<T, Long> labelIdOf) {
         if (labels.isEmpty()) {
             return List.of();
         }
@@ -73,7 +69,7 @@ public class LabelDtoProjector {
                 .map(labelIdOf)
                 .map(definitionsById::get)
                 .filter(Objects::nonNull)
-                .sorted(order)
+                .sorted(TYPE_SLUG_ORDER)
                 .map(definition -> new LabelDto(
                         definition.getSlug(),
                         definition.getType().name(),

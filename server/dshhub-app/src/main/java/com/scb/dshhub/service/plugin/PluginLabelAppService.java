@@ -27,9 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
  * 解析资源 → 判定可见性（仅读路径）→ 交给领域服务读写 → 用 {@link LabelDtoProjector} 投影
  * → 派发异步副作用（{@link TransactionUtil#afterCommit}）→ 写审计。
  *
- * <p>与技能侧保留的差异只有一条，已确认是既定口径：排序用
- * {@link LabelDtoProjector#CATALOG_ORDER}（{@code sort_order, id}），技能侧用
- * {@link LabelDtoProjector#TYPE_SLUG_ORDER}。
+ * <p>与技能侧没有排序差异：两侧都交给 {@link LabelDtoProjector}，口径统一为
+ * {@link LabelDtoProjector#TYPE_SLUG_ORDER}（type 名称 + slug）。插件详情与市场列表走的
+ * {@code PluginLabelQueryRepository} 也是同一口径，因此"详情页顺序和标签接口顺序不一样"
+ * 不会出现。{@code sort_order} 只用于标签目录自身的展示与索引主标签，不参与这里的排序。
  *
  * <p>副作用机制与技能侧完全一致：都是提交后派发异步任务，异步线程不能早于提交读到新数据。
  * 只是被派发的东西不同——技能侧重建设单个技能的搜索文档，插件侧标记索引需要重建
@@ -138,8 +139,7 @@ public class PluginLabelAppService {
     }
 
     private List<LabelDto> toDtos(List<PluginLabel> pluginLabels) {
-        return labelDtoProjector.project(pluginLabels, PluginLabel::getLabelId,
-                LabelDtoProjector.CATALOG_ORDER);
+        return labelDtoProjector.project(pluginLabels, PluginLabel::getLabelId);
     }
 
     /**

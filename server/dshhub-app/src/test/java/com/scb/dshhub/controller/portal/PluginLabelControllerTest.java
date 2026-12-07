@@ -143,9 +143,9 @@ class PluginLabelControllerTest {
     }
 
     @Test
-    void listLabelsIsAnonymousReadableAndKeepsTheCatalogOrder() throws Exception {
+    void listLabelsIsAnonymousReadableAndMatchesTheSkillOrder() throws Exception {
         var fixture = new ListFixture(PluginVisibility.PUBLIC);
-        // 目录口径（sort_order）：PRIVILEGED 的 sort_order 更大，不能因为 type 字典序靠前就跑到最前。
+        // 与技能侧同口径（type 名称 + slug）：PRIVILEGED 字典序在前，sort_order 不参与排序。
         fixture.labelsOf(2L,
                 definition(3L, "second", LabelType.PRIVILEGED, 20),
                 definition(4L, "first", LabelType.RECOMMENDED, 10));
@@ -155,8 +155,9 @@ class PluginLabelControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.msg").value("response.success.read"))
-                .andExpect(jsonPath("$.data[0].slug").value("first"))
-                .andExpect(jsonPath("$.data[1].type").value("PRIVILEGED"));
+                .andExpect(jsonPath("$.data[0].slug").value("second"))
+                .andExpect(jsonPath("$.data[0].type").value("PRIVILEGED"))
+                .andExpect(jsonPath("$.data[1].slug").value("first"));
 
         // 匿名不查 RBAC：用户 id 为空时不应产生任何角色查询。
         verifyNoInteractions(fixture.rbac);

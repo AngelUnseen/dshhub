@@ -13,7 +13,6 @@ import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -124,17 +123,17 @@ public class PluginQueryService {
                                 String namespaceSlug) {
     }
 
-    private final PluginRepository plugins;
-    private final PluginVersionRepository versions;
-    private final NamespaceRepository namespaces;
-    private final PluginDistributionSourceResolver resolver;
-    private final PluginPublicUrlBuilder urls;
-    private final PluginIconStorePort iconStore;
-    private final PluginNamespaceContexts namespaceContexts;
+    private final PluginRepository pluginRepository;
+    private final PluginVersionRepository pluginVersionRepository;
+    private final NamespaceRepository namespaceRepository;
+    private final PluginDistributionSourceResolver pluginDistributionSourceResolver;
+    private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
+    private final PluginIconStorePort pluginIconStorePort;
+    private final PluginNamespaceContexts pluginNamespaceContexts;
     private final Clock clock;
-    private final PluginLabelQueryRepository labelQuery;
-    private final PluginOwnerDisplayNames ownerDisplayNames;
-    private final com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityQueries;
+    private final PluginLabelQueryRepository pluginLabelQueryRepository;
+    private final PluginOwnerDisplayNames pluginOwnerDisplayNames;
+    private final com.scb.dshhub.repository.PluginVisibilityQueryRepository pluginVisibilityQueryRepository;
 
     /** 只读来源缓存：key = {@code name@version}，TTL 60s。 */
     private final ConcurrentHashMap<String, CachedSource> sourceCache = new ConcurrentHashMap<>();
@@ -142,28 +141,28 @@ public class PluginQueryService {
     private record CachedSource(DshIndexSource source, Instant expiresAt) {
     }
 
-    public PluginQueryService(PluginRepository plugins,
-                              PluginVersionRepository versions,
-                              NamespaceRepository namespaces,
-                              PluginDistributionSourceResolver resolver,
-                              PluginPublicUrlBuilder urls,
-                              PluginIconStorePort iconStore,
-                              PluginNamespaceContexts namespaceContexts,
+    public PluginQueryService(PluginRepository pluginRepository,
+                              PluginVersionRepository pluginVersionRepository,
+                              NamespaceRepository namespaceRepository,
+                              PluginDistributionSourceResolver pluginDistributionSourceResolver,
+                              PluginPublicUrlBuilder pluginPublicUrlBuilder,
+                              PluginIconStorePort pluginIconStorePort,
+                              PluginNamespaceContexts pluginNamespaceContexts,
                               Clock clock,
-                              PluginLabelQueryRepository labelQuery,
-                              PluginOwnerDisplayNames ownerDisplayNames,
-                              com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityQueries) {
-        this.plugins = Objects.requireNonNull(plugins, "plugins must not be null");
-        this.versions = Objects.requireNonNull(versions, "versions must not be null");
-        this.namespaces = Objects.requireNonNull(namespaces, "namespaces must not be null");
-        this.resolver = Objects.requireNonNull(resolver, "resolver must not be null");
-        this.urls = Objects.requireNonNull(urls, "urls must not be null");
-        this.iconStore = Objects.requireNonNull(iconStore, "iconStore must not be null");
-        this.namespaceContexts = Objects.requireNonNull(namespaceContexts, "namespaceContexts must not be null");
+                              PluginLabelQueryRepository pluginLabelQueryRepository,
+                              PluginOwnerDisplayNames pluginOwnerDisplayNames,
+                              com.scb.dshhub.repository.PluginVisibilityQueryRepository pluginVisibilityQueryRepository) {
+        this.pluginRepository = Objects.requireNonNull(pluginRepository, "plugins must not be null");
+        this.pluginVersionRepository = Objects.requireNonNull(pluginVersionRepository, "versions must not be null");
+        this.namespaceRepository = Objects.requireNonNull(namespaceRepository, "namespaces must not be null");
+        this.pluginDistributionSourceResolver = Objects.requireNonNull(pluginDistributionSourceResolver, "resolver must not be null");
+        this.pluginPublicUrlBuilder = Objects.requireNonNull(pluginPublicUrlBuilder, "urls must not be null");
+        this.pluginIconStorePort = Objects.requireNonNull(pluginIconStorePort, "iconStore must not be null");
+        this.pluginNamespaceContexts = Objects.requireNonNull(pluginNamespaceContexts, "namespaceContexts must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
-        this.labelQuery = labelQuery;
-        this.visibilityQueries = Objects.requireNonNull(visibilityQueries, "visibilityQueries must not be null");
-        this.ownerDisplayNames = Objects.requireNonNull(ownerDisplayNames, "ownerDisplayNames must not be null");
+        this.pluginLabelQueryRepository = pluginLabelQueryRepository;
+        this.pluginVisibilityQueryRepository = Objects.requireNonNull(pluginVisibilityQueryRepository, "visibilityQueries must not be null");
+        this.pluginOwnerDisplayNames = Objects.requireNonNull(pluginOwnerDisplayNames, "ownerDisplayNames must not be null");
     }
 
     /**
@@ -188,7 +187,7 @@ public class PluginQueryService {
         Plugin plugin = readable.value().plugin();
         VisibilityDecision decision = readable.value().decision();
         // 再取一次空间投影：PluginNamespaceContexts.contextOf 是无 I/O 的纯投影（见其类注释）。
-        PluginNamespaceContext context = namespaceContexts.contextOf(namespace);
+        PluginNamespaceContext context = pluginNamespaceContexts.contextOf(namespace);
         List<PluginVersion> history = history(plugin.getId());
         Optional<PluginVersion> latest = latestPublished(history);
         if (latest.isEmpty()) {
@@ -213,7 +212,7 @@ public class PluginQueryService {
         String gitCommit = gitSource ? blankToNull(latestVersion.getGitCommit()) : null;
         String gitBranch = gitSource ? blankToNull(latestVersion.getGitBranch()) : null;
         // 作者展示名不落插件行：由 owner_id 回查用户账号，账号缺失时回落空间展示名。
-        String author = firstNonBlank(ownerDisplayNames.resolveOne(plugin.getOwnerId()),
+        String author = firstNonBlank(pluginOwnerDisplayNames.resolveOne(plugin.getOwnerId()),
                 namespace.getDisplayName());
         PluginDetailResponse response = new PluginDetailResponse(
                 namespaceSlug,
@@ -223,7 +222,7 @@ public class PluginQueryService {
                 blankToNull(plugin.getSummary()),
                 iconUrl(plugin.getIconKey()),
                 author,
-                urls.detailUrl(namespaceSlug, plugin.getSlug()),
+                pluginPublicUrlBuilder.detailUrl(namespaceSlug, plugin.getSlug()),
                 plugin.getVisibility().name(),
                 context.isPublic(),
                 decision.statusKey(),
@@ -236,14 +235,14 @@ public class PluginQueryService {
                 gitCommit,
                 gitBranch,
                 versionSummaries(plugin, history, version),
-                labelQuery.findByPluginId(plugin.getId()),
+                pluginLabelQueryRepository.findByPluginId(plugin.getId()),
                 PluginLabelService.canManage(plugin, actor),
                 manualInstallCommand,
                 PluginLabelService.canManage(plugin, actor),
                 plugin.getStatus(), plugin.isHidden(),
                 latestVersion == null ? null : new com.scb.dshhub.dto.PluginSummaryResponse.PublishedVersion(
                     latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus(), latestVersion.getPublishTimestamp()),
-                visibilityQueries.hasPendingContent(plugin),
+                pluginVisibilityQueryRepository.hasPendingContent(plugin),
                 PluginDetailResponse.ResolutionMode.PUBLISHED,
                 null);
         return Lookup.found(response);
@@ -265,11 +264,11 @@ public class PluginQueryService {
      */
     private Lookup<PluginDetailResponse> ownerPreview(String namespaceSlug, String pluginSlug,
                                                       PluginVisibilityActor actor) {
-        Optional<Namespace> namespace = namespaces.findBySlug(namespaceSlug);
+        Optional<Namespace> namespace = namespaceRepository.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
             return Lookup.notFound();
         }
-        Optional<Plugin> candidate = plugins.findByNamespaceIdAndSlug(namespace.get().getId(), pluginSlug);
+        Optional<Plugin> candidate = pluginRepository.findByNamespaceIdAndSlug(namespace.get().getId(), pluginSlug);
         if (candidate.isEmpty() || actor == null || !actor.isAuthorOf(candidate.get())) {
             return Lookup.notFound();
         }
@@ -280,7 +279,7 @@ public class PluginQueryService {
             return Lookup.notFound();
         }
         PluginVersion version = preview.get();
-        PluginNamespaceContext context = namespaceContexts.contextOf(namespace.get());
+        PluginNamespaceContext context = pluginNamespaceContexts.contextOf(namespace.get());
         boolean manage = PluginLabelService.canManage(plugin, actor);
         boolean gitSource = version.getSourceType() == PluginSourceType.GIT;
         PluginDetailResponse response = new PluginDetailResponse(
@@ -290,9 +289,9 @@ public class PluginQueryService {
                 blankToNull(plugin.getDisplayName()),
                 blankToNull(plugin.getSummary()),
                 iconUrl(plugin.getIconKey()),
-                firstNonBlank(ownerDisplayNames.resolveOne(plugin.getOwnerId()),
+                firstNonBlank(pluginOwnerDisplayNames.resolveOne(plugin.getOwnerId()),
                         namespace.get().getDisplayName()),
-                urls.detailUrl(namespaceSlug, plugin.getSlug()),
+                pluginPublicUrlBuilder.detailUrl(namespaceSlug, plugin.getSlug()),
                 plugin.getVisibility().name(),
                 context.isPublic(),
                 null,
@@ -305,13 +304,13 @@ public class PluginQueryService {
                 gitSource ? blankToNull(version.getGitCommit()) : null,
                 gitSource ? blankToNull(version.getGitBranch()) : null,
                 List.of(),
-                labelQuery.findByPluginId(plugin.getId()),
+                pluginLabelQueryRepository.findByPluginId(plugin.getId()),
                 manage,
                 null,
                 manage,
                 plugin.getStatus(), plugin.isHidden(),
                 null,
-                visibilityQueries.hasPendingContent(plugin),
+                pluginVisibilityQueryRepository.hasPendingContent(plugin),
                 PluginDetailResponse.ResolutionMode.OWNER_PREVIEW,
                 new PluginDetailResponse.OwnerPreviewVersion(
                         version.getVersion(),
@@ -329,7 +328,7 @@ public class PluginQueryService {
      * {@code YANKED} 不算：那是曾经上架、后被撤下的版本，不属于"待上架"。
      */
     private Optional<PluginVersion> previewVersion(Long pluginId) {
-        return versions.findByPluginId(pluginId).stream()
+        return pluginVersionRepository.findByPluginId(pluginId).stream()
                 .filter(version -> version.getStatus() != PluginVersionStatus.PUBLISHED
                         && version.getStatus() != PluginVersionStatus.YANKED)
                 .max(Comparator
@@ -353,7 +352,7 @@ public class PluginQueryService {
     @Transactional(readOnly = true)
     public Lookup<ReadablePlugin> readablePlugin(String namespaceSlug, String pluginSlug,
                                                  PluginVisibilityActor actor) {
-        Optional<Namespace> namespace = namespaces.findBySlug(namespaceSlug);
+        Optional<Namespace> namespace = namespaceRepository.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
             return Lookup.notFound();
         }
@@ -362,7 +361,7 @@ public class PluginQueryService {
             return Lookup.notFound();
         }
         VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin.get(),
-                namespaceContexts.contextOf(namespace.get()),
+                pluginNamespaceContexts.contextOf(namespace.get()),
                 actor == null ? PluginVisibilityActor.anonymous() : actor);
         if (!decision.canView()) {
             return Lookup.forbidden();
@@ -394,7 +393,7 @@ public class PluginQueryService {
      */
     @Transactional(readOnly = true)
     public Lookup<InstallTarget> findInstallTarget(String namespaceSlug, String pluginSlug, String version) {
-        Optional<Namespace> namespace = namespaces.findBySlug(namespaceSlug);
+        Optional<Namespace> namespace = namespaceRepository.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
             return Lookup.notFound();
         }
@@ -404,7 +403,7 @@ public class PluginQueryService {
         }
         // /dsh/* 只有匿名调用方：范围外一律 404（与详情页 403 是两套语义，不合并）。
         VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin.get(),
-                namespaceContexts.contextOf(namespace.get()), PluginVisibilityActor.anonymous());
+                pluginNamespaceContexts.contextOf(namespace.get()), PluginVisibilityActor.anonymous());
         if (!decision.canView()) {
             return Lookup.notFound();
         }
@@ -446,7 +445,7 @@ public class PluginQueryService {
             return Optional.ofNullable(cached.source());
         }
         ProbeContext ctx = new ProbeContext(Duration.ofSeconds(2), 1, clock);
-        DistributionSource resolved = resolver.resolve(packageName, version, ctx);
+        DistributionSource resolved = pluginDistributionSourceResolver.resolve(packageName, version, ctx);
         DshIndexSource source = switch (resolved) {
             case DistributionSource.Npm npm -> DshIndexSource.npm(npm.registryUrl());
             case DistributionSource.Git git -> DshIndexSource.git(git.repositoryUrl(), git.commit());
@@ -463,7 +462,7 @@ public class PluginQueryService {
 
     /** {@code installPrompt}：两处版本由同一个 {@code version} 变量拼两次（§7.2.1）。 */
     public String installPrompt(String namespaceSlug, String pluginSlug, String packageName, String version) {
-        return "请按照 " + urls.installDocUrl(namespaceSlug, pluginSlug, version)
+        return "请按照 " + pluginPublicUrlBuilder.installDocUrl(namespaceSlug, pluginSlug, version)
                 + " 安装 DSH 插件 " + packageName + "@" + version + "。";
     }
 
@@ -472,10 +471,10 @@ public class PluginQueryService {
         if (iconObjectKey == null || iconObjectKey.isBlank()) {
             return null;
         }
-        if (!iconStore.find(iconObjectKey).isPresent()) {
+        if (!pluginIconStorePort.find(iconObjectKey).isPresent()) {
             return null;
         }
-        return urls.resolve(iconObjectKey);
+        return pluginPublicUrlBuilder.resolve(iconObjectKey);
     }
 
     private List<PluginVersionSummaryResponse> versionSummaries(Plugin plugin,
@@ -500,7 +499,7 @@ public class PluginQueryService {
 
     /** 版本历史：{@code PUBLISHED} 与 {@code YANKED} 两种已对外存在过的状态，按上架时间倒序。 */
     private List<PluginVersion> history(Long pluginId) {
-        List<PluginVersion> all = versions.findByPluginId(pluginId);
+        List<PluginVersion> all = pluginVersionRepository.findByPluginId(pluginId);
         return all.stream()
                 .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED
                         || version.getStatus() == PluginVersionStatus.YANKED)
@@ -519,7 +518,7 @@ public class PluginQueryService {
     }
 
     private Optional<Plugin> findPublishedPlugin(Long namespaceId, String pluginSlug) {
-        return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug)
+        return pluginRepository.findByNamespaceIdAndSlug(namespaceId, pluginSlug)
                 .filter(Plugin::isPublished);
     }
 

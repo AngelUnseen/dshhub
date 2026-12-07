@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>{@link com.scb.dshhub.search.SearchQueryService} remains the match
  * engine, while this service enriches matched ids into API-facing summaries.
- * Authoritative detail, version, and file reads remain in
+ * Authoritative getPluginDetail, version, and file reads remain in
  * {@link com.scb.dshhub.domain.skill.service.SkillQueryService}.
  */
 @Service

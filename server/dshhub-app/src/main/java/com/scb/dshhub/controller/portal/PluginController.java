@@ -66,7 +66,7 @@ public class PluginController extends BaseApiController {
      * 获取插件详情。
      */
     @GetMapping("/{namespace}/{slug}")
-    public ApiResponse<PluginDetailResponse> detail(
+    public ApiResponse<PluginDetailResponse> getPluginDetail(
             @PathVariable String namespace,
             @PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal,
