@@ -2,12 +2,12 @@ package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
+import com.scb.dshhub.domain.plugin.*;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.index.DshIndexSource;
 import com.scb.dshhub.domain.plugin.index.PluginInstallDocTemplate;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
-import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
@@ -17,18 +17,13 @@ import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService.Res
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService.VersionProjection;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
-import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.plugin.PluginSourceType;
-import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
 import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
 import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
-import com.scb.dshhub.dto.PluginDetailResponse;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -40,6 +35,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+
+import com.scb.dshhub.repository.PluginVisibilityQueryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -61,7 +58,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>{@code installPrompt} 的两处版本由<b>同一个变量</b>拼两次，且等于构造响应那一刻的
  *       最新 {@code PUBLISHED} 版本；</li>
  *   <li>{@code versions[]} 只读历史，不含逐版本提示词 / 安装路径；且<b>不内联在详情里</b>，
- *       由 {@link #versionList} 单独提供（与技能侧 {@code GET /versions} 同形）。</li>
+ *       由 {@link #listVersions} 单独提供（与技能侧 {@code GET /versions} 同形）。</li>
  * </ol>
  */
 @Service
@@ -226,6 +223,7 @@ public class PluginQueryService {
     private final PluginOwnerDisplayNames pluginOwnerDisplayNames;
     private final PluginLifecycleProjectionService pluginLifecycleProjectionService;
     private final com.scb.dshhub.repository.PluginVisibilityQueryRepository pluginVisibilityQueryRepository;
+    private final PluginVisibilityChecker pluginVisibilityChecker;
 
     /** 只读来源缓存：key = {@code name@version}，TTL 60s。 */
     private final ConcurrentHashMap<String, CachedSource> sourceCache = new ConcurrentHashMap<>();
@@ -243,19 +241,20 @@ public class PluginQueryService {
                               Clock clock,
                               PluginOwnerDisplayNames pluginOwnerDisplayNames,
                               PluginLifecycleProjectionService pluginLifecycleProjectionService,
-                              com.scb.dshhub.repository.PluginVisibilityQueryRepository pluginVisibilityQueryRepository) {
-        this.pluginRepository = Objects.requireNonNull(pluginRepository, "plugins must not be null");
-        this.pluginVersionRepository = Objects.requireNonNull(pluginVersionRepository, "versions must not be null");
-        this.namespaceRepository = Objects.requireNonNull(namespaceRepository, "namespaces must not be null");
-        this.pluginDistributionSourceResolver = Objects.requireNonNull(pluginDistributionSourceResolver, "resolver must not be null");
-        this.pluginPublicUrlBuilder = Objects.requireNonNull(pluginPublicUrlBuilder, "urls must not be null");
-        this.pluginIconStorePort = Objects.requireNonNull(pluginIconStorePort, "iconStore must not be null");
-        this.pluginNamespaceContexts = Objects.requireNonNull(pluginNamespaceContexts, "namespaceContexts must not be null");
-        this.clock = Objects.requireNonNull(clock, "clock must not be null");
-        this.pluginLifecycleProjectionService = Objects.requireNonNull(pluginLifecycleProjectionService,
-                "lifecycleProjections must not be null");
-        this.pluginVisibilityQueryRepository = Objects.requireNonNull(pluginVisibilityQueryRepository, "visibilityQueries must not be null");
-        this.pluginOwnerDisplayNames = Objects.requireNonNull(pluginOwnerDisplayNames, "ownerDisplayNames must not be null");
+                              PluginVisibilityQueryRepository pluginVisibilityQueryRepository,
+                              PluginVisibilityChecker pluginVisibilityChecker) {
+        this.pluginRepository = pluginRepository;
+        this.pluginVersionRepository = pluginVersionRepository;
+        this.namespaceRepository = namespaceRepository;
+        this.pluginDistributionSourceResolver = pluginDistributionSourceResolver;
+        this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
+        this.pluginIconStorePort = pluginIconStorePort;
+        this.pluginNamespaceContexts = pluginNamespaceContexts;
+        this.clock = clock;
+        this.pluginLifecycleProjectionService = pluginLifecycleProjectionService;
+        this.pluginVisibilityQueryRepository = pluginVisibilityQueryRepository;
+        this.pluginOwnerDisplayNames = pluginOwnerDisplayNames;
+        this.pluginVisibilityChecker = pluginVisibilityChecker;
     }
 
     /**
@@ -549,37 +548,24 @@ public class PluginQueryService {
     }
 
     /**
-     * 版本列表：与技能侧 {@code SkillQueryService#listVersions} 同一口径、同一形状——入参是
-     * 调用方身份 + 分页，出参是<b>领域版本页</b> {@code Page<PluginVersion>}，响应投影与
-     * {@code publishedAt} 换算留在控制器（{@code SkillController#listVersions} 同一分工）。
-     *
-     * <p>可见范围按调用方身份分两条，而不是按插件状态分：
-     * <ul>
-     *   <li><b>管理者</b>（作者 / 空间 {@code ADMIN}·{@code OWNER} / 平台超管）：全部状态，
-     *       按 {@code lifecycleListPriority} 排序——已上架在前，在途与失败随后，草稿与撤版在最后；</li>
-     *   <li><b>其他人</b>：只有 {@code PUBLISHED}，按上架时间倒序；撤版版本对他们是不可见的。</li>
-     * </ul>
-     * 过滤与排序都发生在切页之前，因此不会出现"第二页比第一页新"。
+     * 列出可见版本
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
      * @param userId 调用方用户 id
-     * @param namespaceRoles 调用方的 {@code namespaceId → role} 表
-     * @param platformRoles 调用方的平台角色码
+     * @param userNsRoles 调用方的 {@code namespaceId → role} 表
      * @param pageable 分页参数
      * @return 当页版本行；总数为调用方可见的全部版本数
-     * @throws DomainForbiddenException 调用方无权查看（403）
-     * @throws DomainNotFoundException 空间 / 插件不存在，或从未上架且调用方不是作者（404）
      */
     @Transactional(readOnly = true)
-    public Page<PluginVersion> versionList(String namespaceSlug, String pluginSlug,
-                                           String userId,
-                                           Map<Long, NamespaceRole> namespaceRoles,
-                                           Set<String> platformRoles,
-                                           Pageable pageable) {
+    public Page<PluginVersion> listVersions(String namespaceSlug,
+                                            String pluginSlug,
+                                            String userId,
+                                            Map<Long, NamespaceRole> userNsRoles,
+                                            Pageable pageable) {
         Namespace namespace = findNamespace(namespaceSlug);
         Plugin plugin = resolveVisiblePlugin(namespace.getId(), pluginSlug, userId);
-        assertPublishedAccessible(namespace, plugin, userId, namespaceRoles, platformRoles);
+        assertPublishedAccessible(namespace, plugin, userId, userNsRoles);
 
         Comparator<PluginVersion> newestFirst = Comparator
                 .comparing(PluginVersion::getPublishTimestamp,
@@ -588,7 +574,7 @@ public class PluginQueryService {
                         Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(PluginVersion::getId, Comparator.reverseOrder());
         List<PluginVersion> visibleVersions;
-        if (canManageRestrictedPlugin(plugin, userId, namespaceRoles, platformRoles)) {
+        if (canManageRestrictedPlugin(plugin, userId, userNsRoles)) {
             visibleVersions = pluginVersionRepository.findByPluginId(plugin.getId()).stream()
                     .sorted(Comparator
                             .comparingInt((PluginVersion version) ->
@@ -622,7 +608,7 @@ public class PluginQueryService {
      * 与"能装什么"是两件事。只有 {@code PUBLISHED} 行参与判定：其余状态没有可安装制品，
      * 判定结果也没有消费方。
      *
-     * @param versions 同一插件的版本行（{@link #versionList} 的当页结果）
+     * @param versions 同一插件的版本行（{@link #listVersions} 的当页结果）
      * @return 版本 id → 来源类型；未上架或判定不可用的行不在表中（缺值即"来源未知"）
      */
     @Transactional(readOnly = true)
@@ -630,7 +616,7 @@ public class PluginQueryService {
         if (versions.isEmpty()) {
             return Map.of();
         }
-        // 版本行取自 versionList，插件行必然存在；读不到就当"来源未知"，不让一个展示字段把只读接口打成 500。
+        // 版本行取自 listVersions，插件行必然存在；读不到就当"来源未知"，不让一个展示字段把只读接口打成 500。
         return pluginRepository.findById(versions.getFirst().getPluginId())
                 .map(plugin -> sourceTypesOf(plugin, versions))
                 .orElseGet(Map::of);
@@ -828,34 +814,47 @@ public class PluginQueryService {
     }
 
     /**
-     * 可见性裁决：与技能侧 {@code assertPublishedAccessible} 逐条对齐，全部 403
-     * （"你看不了"），与 404（"没有这个东西"）严格分开。
-     *
-     * <p>刻意不复用 {@link #readablePlugin}：那套要求"已上架"，而作者必须能列出从未上架插件的版本。
+     * 可见性裁决
      */
-    private void assertPublishedAccessible(Namespace namespace, Plugin plugin, String userId,
-                                           Map<Long, NamespaceRole> namespaceRoles,
+    private void assertPublishedAccessible(
+            Namespace namespace,
+            Plugin plugin,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles) {
+        assertPublishedAccessible(namespace, plugin, currentUserId, userNsRoles, Set.of());
+    }
+
+    /**
+     * 可见性裁决
+     */
+    private void assertPublishedAccessible(Namespace namespace,
+                                           Plugin plugin,
+                                           String userId,
+                                           Map<Long, NamespaceRole> userNsRoles,
                                            Set<String> platformRoles) {
-        boolean manage = canManageRestrictedPlugin(plugin, userId, namespaceRoles, platformRoles);
         if (namespace.getStatus() == NamespaceStatus.ARCHIVED
-                && !isNamespaceMember(namespace.getId(), userId, namespaceRoles)) {
+                && !isNamespaceMember(namespace.getId(), userId, userNsRoles)) {
             throw new DomainForbiddenException("error.namespace.archived", namespace.getSlug());
         }
-        if (plugin.isHidden() && !manage) {
+        if (plugin.getStatus() != PluginStatus.ACTIVE && !canManageRestrictedPlugin(plugin, userId, userNsRoles)) {
             throw new DomainForbiddenException("error.plugin.access.denied", plugin.getSlug());
         }
-        VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
-                pluginNamespaceContexts.contextOf(namespace), userId, namespaceRoles, platformRoles);
-        if (!decision.canView()) {
+        if (plugin.isHidden() && !canManageRestrictedPlugin(plugin, userId, userNsRoles)) {
+            throw new DomainForbiddenException("error.plugin.access.denied", plugin.getSlug());
+        }
+        if (pluginVisibilityChecker.canAccess(plugin, userId, userNsRoles, platformRoles)) {
             throw new DomainForbiddenException("error.plugin.access.denied", plugin.getSlug());
         }
     }
 
-    /** 与技能侧 {@code canManageRestrictedSkill} 同名同义：作者 / 空间 {@code ADMIN}·{@code OWNER} / 平台超管。 */
-    private boolean canManageRestrictedPlugin(Plugin plugin, String userId,
-                                              Map<Long, NamespaceRole> namespaceRoles,
-                                              Set<String> platformRoles) {
-        return PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles);
+    private boolean canManageRestrictedPlugin(Plugin plugin, String userId, Map<Long, NamespaceRole> userNsRoles) {
+        if (userId == null) {
+            return false;
+        }
+        NamespaceRole role = userNsRoles.get(plugin.getNamespaceId());
+        return plugin.getOwnerId().equals(userId)
+                || role == NamespaceRole.ADMIN
+                || role == NamespaceRole.OWNER;
     }
 
     private boolean isOwner(Plugin plugin, String userId) {

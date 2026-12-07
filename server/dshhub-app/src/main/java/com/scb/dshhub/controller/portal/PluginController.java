@@ -130,13 +130,7 @@ public class PluginController extends BaseApiController {
     }
 
     /**
-     * 列出可见版本。
-     *
-     * <p>与技能侧 {@code GET /skills/{namespace}/{slug}/versions} 逐层同形：查询服务给出
-     * 领域版本页 {@code Page<PluginVersion>}，控制器做响应投影（含 Unix 秒 → {@link Instant} 的换算）。
-     *
-     * <p>管理者看到全部状态，其他人只看到 {@code PUBLISHED}——可见范围由查询服务判定，
-     * 控制器不再二次过滤。
+     * 列出可见版本
      */
     @GetMapping("/{namespace}/{slug}/versions")
     public ApiResponse<PageResponse<PluginVersionResponse>> listVersions(
@@ -145,13 +139,9 @@ public class PluginController extends BaseApiController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
-            @AuthenticationPrincipal PlatformPrincipal principal) {
-        Map<Long, NamespaceRole> namespaceRoles = userNsRoles != null ? userNsRoles : Map.of();
-        Set<String> platformRoles = principal == null || principal.platformRoles() == null
-                ? Set.of() : principal.platformRoles();
-        Page<PluginVersion> versions = pluginQueryService.versionList(
-                namespace, slug, userId, namespaceRoles, platformRoles, PageRequest.of(page, size));
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+        Page<PluginVersion> versions = pluginQueryService.listVersions(
+                namespace, slug, userId, userNsRoles, PageRequest.of(page, size));
         Map<Long, String> sourceTypes = pluginQueryService.versionSourceTypes(versions.getContent());
         PageResponse<PluginVersionResponse> response = PageResponse.from(versions.map(version ->
                 toVersionResponse(version, sourceTypes.get(version.getId()))));

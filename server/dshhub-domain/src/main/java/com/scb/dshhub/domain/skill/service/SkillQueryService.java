@@ -558,6 +558,7 @@ public class SkillQueryService {
         Namespace namespace = findNamespace(namespaceSlug);
         Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId);
         assertPublishedAccessible(namespace, skill, currentUserId, userNsRoles);
+
         Comparator<SkillVersion> newestFirst = Comparator
                 .comparing(SkillVersion::getPublishedAt, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(SkillVersion::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder()))
@@ -565,21 +566,9 @@ public class SkillQueryService {
         List<SkillVersion> visibleVersions;
         if (canManageRestrictedSkill(skill, currentUserId, userNsRoles) && !downloadableOnly) {
             visibleVersions = skillVersionRepository.findBySkillId(skill.getId()).stream()
-                    .filter(version -> version.getStatus() == SkillVersionStatus.PUBLISHED
-                            || version.getStatus() == SkillVersionStatus.PENDING_REVIEW
-                            || version.getStatus() == SkillVersionStatus.UPLOADED
-                            || version.getStatus() == SkillVersionStatus.DRAFT
-                            || version.getStatus() == SkillVersionStatus.REJECTED
-                            || version.getStatus() == SkillVersionStatus.YANKED
-                            || version.getStatus() == SkillVersionStatus.SCANNING
-                            || version.getStatus() == SkillVersionStatus.SCAN_FAILED)
                     .sorted(Comparator
                             .comparingInt((SkillVersion version) -> lifecycleListPriority(version.getStatus()))
-                            .thenComparing(SkillVersion::getPublishedAt,
-                                    Comparator.nullsLast(Comparator.reverseOrder()))
-                            .thenComparing(SkillVersion::getCreatedAt,
-                                    Comparator.nullsLast(Comparator.reverseOrder()))
-                            .thenComparing(SkillVersion::getId, Comparator.reverseOrder()))
+                            .thenComparing(newestFirst))
                     .toList();
         } else {
             visibleVersions = skillVersionRepository.findBySkillIdAndStatus(

@@ -179,7 +179,7 @@ class PluginQueryServiceTest {
     void versionsHideNonPublishedRowsFromNonManagers() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        List<PluginVersion> versions = service.versionList("team-a", "hello",
+        List<PluginVersion> versions = service.listVersions("team-a", "hello",
                 null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(versions).extracting(PluginVersion::getVersion).containsExactly("1.1.0", "1.0.0");
@@ -199,7 +199,7 @@ class PluginQueryServiceTest {
                 latestVersion(), listedVersion(20L, 10L, "1.0.0", 1_700_000_100L), yankedVersion(),
                 pending, draft));
 
-        List<PluginVersion> visible = service.versionList("team-a", "hello",
+        List<PluginVersion> visible = service.listVersions("team-a", "hello",
                 "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(visible).extracting(PluginVersion::getVersion)
@@ -218,7 +218,7 @@ class PluginQueryServiceTest {
         annotated.setChangelog("修复安装脚本\n- 兼容 dsh 1.2");
         when(versions.findByPluginId(10L)).thenReturn(List.of(annotated));
 
-        List<PluginVersion> visible = service.versionList("team-a", "hello",
+        List<PluginVersion> visible = service.listVersions("team-a", "hello",
                 "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(visible.getFirst().getChangelog()).isEqualTo("修复安装脚本\n- 兼容 dsh 1.2");
@@ -229,7 +229,7 @@ class PluginQueryServiceTest {
     void versionRowsExposeNoRegistryHost() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        List<PluginVersion> versions = service.versionList("team-a", "hello",
+        List<PluginVersion> versions = service.listVersions("team-a", "hello",
                 "author-1", Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(service.versionSourceTypes(versions).values())
@@ -373,7 +373,7 @@ class PluginQueryServiceTest {
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
 
-        List<PluginVersion> visible = service.versionList("team-a", "hello",
+        List<PluginVersion> visible = service.listVersions("team-a", "hello",
                 null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
 
         assertThat(visible).extracting(PluginVersion::getVersion).containsExactly("1.0.0");
@@ -622,10 +622,10 @@ class PluginQueryServiceTest {
         when(versions.findByPluginId(10L))
                 .thenReturn(List.of(pendingVersion(30L, 10L, "0.1.0", PluginVersionStatus.SCANNING)));
 
-        assertThat(service.versionList("team-a", "hello", "author-1", Map.of(), Set.of(),
+        assertThat(service.listVersions("team-a", "hello", "author-1", Map.of(), Set.of(),
                 PageRequest.of(0, 20)).getContent())
                 .extracting(PluginVersion::getVersion).containsExactly("0.1.0");
-        assertThatThrownBy(() -> service.versionList("team-a", "hello", "stranger", Map.of(), Set.of(),
+        assertThatThrownBy(() -> service.listVersions("team-a", "hello", "stranger", Map.of(), Set.of(),
                 PageRequest.of(0, 20)))
                 .isInstanceOf(DomainNotFoundException.class);
     }

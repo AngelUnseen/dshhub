@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
@@ -98,7 +96,7 @@ class PluginDetailControllerTest {
     void marketAndVersionListsUseTheGlobalNoStoreHeader() throws Exception {
         when(pluginSearch.search(any(), any(), any(), eq(0), eq(20), any(), any(), any()))
                 .thenReturn(new PluginSearchAppService.SearchResponse(List.of(), 0, 0, 20));
-        when(query.versionList(eq("team"), eq("demo"), any(), any(), any(), any()))
+        when(query.listVersions(eq("team"), eq("demo"), any(), any(), any(), any()))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
         for (String path : List.of("/api/v1/plugins", "/api/v1/plugins/team/demo/versions")) {

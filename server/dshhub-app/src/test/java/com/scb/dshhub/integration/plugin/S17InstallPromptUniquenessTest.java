@@ -22,7 +22,6 @@ import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginVersionResponse;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
@@ -144,7 +143,7 @@ class S17InstallPromptUniquenessTest {
 
         PluginQueryService.PluginDetailDTO detail = detail();
         // 版本历史已从详情响应里拆出去（与技能侧一致），由 GET /versions 单独提供。
-        List<String> versions = service.versionList("team-a", "hello", null, Map.of(), Set.of(),
+        List<String> versions = service.listVersions("team-a", "hello", null, Map.of(), Set.of(),
                 PageRequest.of(0, 20)).getContent().stream()
                 .map(PluginVersion::getVersion)
                 .toList();

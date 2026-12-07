@@ -181,7 +181,7 @@ class S18DistributionSourceSinglePointTest {
     }
 
     private String detailSourceType() {
-        List<PluginVersion> versions = queryService.versionList("team-a", "hello",
+        List<PluginVersion> versions = queryService.listVersions("team-a", "hello",
                 null, Map.of(), Set.of(), PageRequest.of(0, 20)).getContent();
         return versions.isEmpty() ? null
                 : queryService.versionSourceTypes(versions).get(versions.getFirst().getId());
