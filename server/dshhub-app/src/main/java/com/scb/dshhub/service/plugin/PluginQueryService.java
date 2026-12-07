@@ -193,7 +193,7 @@ public class PluginQueryService {
                                   String gitBranch,
                                   String manualInstallCommand,
                                   boolean canManageLifecycle,
-                                  PluginStatus status,
+                                  String status,
                                   boolean hidden,
                                   PluginSummaryResponse.PublishedVersion publishedVersion,
                                   boolean hasPendingWork,
@@ -323,7 +323,8 @@ public class PluginQueryService {
                 gitBranch,
                 manualInstallCommand,
                 PluginLabelService.canManage(plugin, userId, namespaceRoles, platformRoles),
-                plugin.getStatus(), plugin.isHidden(),
+                plugin.getStatus().name(),
+                plugin.isHidden(),
                 new PluginSummaryResponse.PublishedVersion(
                         latestVersion.getId(), latestVersion.getVersion(), latestVersion.getStatus(),
                         latestVersion.getPublishTimestamp()),
@@ -400,7 +401,8 @@ public class PluginQueryService {
                 gitSource ? blankToNull(version.getGitBranch()) : null,
                 null,
                 manage,
-                plugin.getStatus(), plugin.isHidden(),
+                plugin.getStatus().name(),
+                plugin.isHidden(),
                 null,
                 pluginVisibilityQueryRepository.hasPendingContent(plugin),
                 PluginDetailResponse.ResolutionMode.OWNER_PREVIEW,
@@ -443,7 +445,6 @@ public class PluginQueryService {
      * @return 命中时同时带出空间、插件与可见性判定；404（空间 / 插件不存在或未上架）用空值表达
      * @throws DomainForbiddenException 插件存在但调用方无权查看（403）
      */
-    @Transactional(readOnly = true)
     private Optional<ReadablePlugin> readablePlugin(String namespaceSlug, String pluginSlug,
                                                     String userId,
                                                     Map<Long, NamespaceRole> namespaceRoles,

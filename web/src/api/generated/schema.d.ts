@@ -10610,8 +10610,7 @@ export interface components {
             labels?: components["schemas"]["LabelDto"][];
             manualInstallCommand?: string;
             canManageLifecycle?: boolean;
-            /** @enum {string} */
-            status?: "ACTIVE" | "ARCHIVED";
+            status?: string;
             hidden?: boolean;
             publishedVersion?: components["schemas"]["PublishedVersion"];
             hasPendingWork?: boolean;

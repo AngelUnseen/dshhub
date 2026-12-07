@@ -1,6 +1,5 @@
 package com.scb.dshhub.dto;
 
-import com.scb.dshhub.domain.plugin.PluginStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
@@ -53,7 +52,7 @@ import java.util.List;
  * @param labels 已挂载标签；由控制器装配响应时填入
  * @param manualInstallCommand 当前受限版本的手工安装命令
  * @param canManageLifecycle 调用方能否管理该插件的生命周期（改可见性、撤版本等）
- * @param status 插件状态（{@code ACTIVE} / {@code ARCHIVED}）
+ * @param status 插件状态码（{@code ACTIVE} / {@code ARCHIVED}）；与技能侧同为字符串，契约不绑定领域枚举
  * @param hidden 是否被平台隐藏
  * @param publishedVersion 最新已上架版本快照；未上架为 {@code null}
  * @param hasPendingWork 是否有待处理的版本工作（审核中 / 发布中 / 待上架）
@@ -69,6 +68,9 @@ public record PluginDetailResponse(Long id,
                                    String iconUrl,
                                    String ownerId,
                                    String ownerDisplayName,
+                                   @Schema(format = "uri", nullable = true,
+                                           description = "Absolute public plugin page URL, or null when no trusted"
+                                                   + " public website is configured")
                                    String webUrl,
                                    String visibility,
                                    boolean namespaceIsPublic,
@@ -84,7 +86,7 @@ public record PluginDetailResponse(Long id,
                                    List<LabelDto> labels,
                                    String manualInstallCommand,
                                    boolean canManageLifecycle,
-                                   PluginStatus status,
+                                   String status,
                                    boolean hidden,
                                    PluginSummaryResponse.PublishedVersion publishedVersion,
                                    boolean hasPendingWork,
