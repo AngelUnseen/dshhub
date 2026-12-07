@@ -10,8 +10,11 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.service.AuditRequestContext;
+
 import java.util.Optional;
 import java.util.Set;
+
+import com.scb.dshhub.util.NameSpaceUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +36,8 @@ public class PluginDeleteAppService {
     private final PluginHardDeleteService pluginHardDeleteService;
     private final PluginOwnerAccessPolicy ownerAccess;
 
-    public PluginDeleteAppService(NamespaceRepository namespaceRepository, PluginRepository pluginRepository,
+    public PluginDeleteAppService(NamespaceRepository namespaceRepository,
+                                  PluginRepository pluginRepository,
                                   PluginIndexService pluginIndexService,
                                   PluginHardDeleteService pluginHardDeleteService,
                                   PluginOwnerAccessPolicy ownerAccess) {
@@ -49,52 +53,11 @@ public class PluginDeleteAppService {
                                      String slug,
                                      String userId,
                                      AuditRequestContext auditContext) {
-        String cleanNamespace = normalizeNamespace(namespace);
-        Optional<Plugin> target = findPlugin(cleanNamespace, slug);
+        String normalizedNamespace = NameSpaceUtil.normalizeNamespace(namespace);
+        Optional<Plugin> target = pluginRepository.findByNamespaceSlugAndSlug(namespace, slug);
         return target
-                .map(plugin -> deleteExistingPlugin(plugin, cleanNamespace, slug, userId,
-                        auditContext, false, null))
-                .orElseGet(() -> new DeleteResult(null, cleanNamespace, slug, false));
-    }
-
-    /** 门户入口：所有者本人或平台管理员可删除自己的插件。 */
-    @Transactional
-    public DeleteResult deletePluginFromPortal(String namespace, String slug,
-                                               PlatformPrincipal principal,
-                                               AuditRequestContext auditContext) {
-        String cleanNamespace = normalizeNamespace(namespace);
-        if (cleanNamespace == null || cleanNamespace.isBlank()) {
-            throw new DomainBadRequestException("error.badRequest");
-        }
-        return findPlugin(cleanNamespace, slug)
-                .map(plugin -> deleteExistingPlugin(plugin, cleanNamespace, slug,
-                        principal == null ? null : principal.userId(), auditContext, true, principal))
-                .orElseGet(() -> new DeleteResult(null, cleanNamespace, slug, false));
-    }
-
-    /** 门户入口：按标识删除，权限同 {@link #deletePluginFromPortal}。 */
-    @Transactional
-    public DeleteResult deletePluginByIdFromPortal(Long pluginId,
-                                                   PlatformPrincipal principal,
-                                                   AuditRequestContext auditContext) {
-        Plugin plugin = pluginRepository.findById(pluginId)
-                .orElseThrow(() -> new DomainNotFoundException("error.notFound", pluginId));
-        String namespace = namespaceRepository.findById(plugin.getNamespaceId())
-                .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", plugin.getNamespaceId()))
-                .getSlug();
-        return deleteExistingPlugin(plugin, namespace, plugin.getSlug(),
-                principal == null ? null : principal.userId(), auditContext, true, principal);
-    }
-
-    private Optional<Plugin> findPlugin(String namespaceSlug, String slug) {
-        return pluginRepository.findByNamespaceSlugAndSlug(namespaceSlug, slug);
-    }
-
-    private String normalizeNamespace(String namespace) {
-        if (namespace == null) {
-            return null;
-        }
-        return namespace.startsWith("@") ? namespace.substring(1) : namespace;
+                .map(plugin -> deleteExistingPlugin(plugin, normalizedNamespace, slug, userId, auditContext, false, null))
+                .orElseGet(() -> new DeleteResult(null, normalizedNamespace, slug, false));
     }
 
     @Transactional
@@ -106,6 +69,42 @@ public class PluginDeleteAppService {
         Namespace namespace = namespaceRepository.findById(plugin.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", plugin.getNamespaceId()));
         return deleteExistingPlugin(plugin, namespace.getSlug(), plugin.getSlug(), userId, auditRequestContext, false, null);
+    }
+
+    /**
+     * 门户入口：所有者本人或平台管理员可删除自己的插件。
+     */
+    @Transactional
+    public DeleteResult deletePluginFromPortal(String namespace,
+                                               String slug,
+                                               PlatformPrincipal principal,
+                                               AuditRequestContext auditContext) {
+        String normalizedNamespace = NameSpaceUtil.normalizeNamespace(namespace);
+        Optional<Plugin> target = pluginRepository.findByNamespaceSlugAndSlug(namespace, slug);
+        return target
+                .map(plugin -> deleteExistingPlugin(plugin, normalizedNamespace, slug, principal.userId(), auditContext, true, principal))
+                .orElseGet(() -> new DeleteResult(null, normalizedNamespace, slug, false));
+    }
+
+    /**
+     * 门户入口：按标识删除，权限同 {@link #deletePluginFromPortal}。
+     */
+    @Transactional
+    public DeleteResult deletePluginByIdFromPortal(Long pluginId,
+                                                   PlatformPrincipal principal,
+                                                   AuditRequestContext auditContext) {
+        Plugin plugin = pluginRepository.findById(pluginId)
+                .orElseThrow(() -> new DomainNotFoundException("error.notFound", pluginId));
+        Namespace namespace = namespaceRepository.findById(plugin.getNamespaceId())
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", plugin.getNamespaceId()));
+        return deleteExistingPlugin(
+                plugin,
+                namespace.getSlug(),
+                plugin.getSlug(),
+                principal.userId(),
+                auditContext,
+                true,
+                principal);
     }
 
     private DeleteResult deleteExistingPlugin(Plugin plugin,

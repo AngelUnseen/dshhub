@@ -132,7 +132,7 @@ public class PluginLabelAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId)
         );
-        TransactionUtil.afterCommit(() -> pluginIndexSyncService.rebuildPlugin());
+        TransactionUtil.afterCommit(pluginIndexSyncService::rebuildPlugin);
         recordAudit("PLUGIN_LABEL_DETACH", userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return new MessageResponse("Label detached");
     }

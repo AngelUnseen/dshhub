@@ -10,6 +10,7 @@ import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.service.SkillHardDeleteService;
 import com.scb.dshhub.search.SearchIndexService;
+import com.scb.dshhub.util.NameSpaceUtil;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,6 +65,20 @@ public class SkillDeleteAppService {
     }
 
     @Transactional
+    public DeleteResult deleteSkillFromPortal(String namespace,
+                                              String slug,
+                                              String targetOwnerId,
+                                              PlatformPrincipal principal,
+                                              AuditRequestContext auditRequestContext) {
+        String normalizedNamespace = NameSpaceUtil.normalizeNamespace(namespace);
+        List<Skill> candidates = skillRepository.findByNamespaceSlugAndSlug(normalizedNamespace, slug);
+        Optional<Skill> target = resolveSkill(candidates, targetOwnerId, principal != null ? principal.userId() : null);
+        return target
+                .map(skill -> deleteExistingSkill(skill, normalizedNamespace, slug, principal.userId(), auditRequestContext, true, principal))
+                .orElseGet(() -> new DeleteResult(null, normalizedNamespace, slug, false));
+    }
+
+    @Transactional
     public DeleteResult deleteSkillByIdFromPortal(Long skillId,
                                                   PlatformPrincipal principal,
                                                   AuditRequestContext auditRequestContext) {
@@ -82,26 +97,12 @@ public class SkillDeleteAppService {
         );
     }
 
-    @Transactional
-    public DeleteResult deleteSkillFromPortal(String namespace,
-                                              String slug,
-                                              String targetOwnerId,
-                                              PlatformPrincipal principal,
-                                              AuditRequestContext auditRequestContext) {
-        String normalizedNamespace = normalizeNamespace(namespace);
-        List<Skill> candidates = skillRepository.findByNamespaceSlugAndSlug(normalizedNamespace, slug);
-        Optional<Skill> target = resolveSkill(candidates, targetOwnerId, principal != null ? principal.userId() : null);
-        return target
-                .map(skill -> deleteExistingSkill(skill, normalizedNamespace, slug, principal.userId(), auditRequestContext, true, principal))
-                .orElseGet(() -> new DeleteResult(null, normalizedNamespace, slug, false));
-    }
-
     private DeleteResult deleteSkillForActor(String namespace,
                                              String slug,
                                              String targetOwnerId,
                                              String userId,
                                              AuditRequestContext auditRequestContext) {
-        String normalizedNamespace = normalizeNamespace(namespace);
+        String normalizedNamespace = NameSpaceUtil.normalizeNamespace(namespace);
         List<Skill> candidates = skillRepository.findByNamespaceSlugAndSlug(normalizedNamespace, slug);
         Optional<Skill> target = resolveSkill(candidates, targetOwnerId, null);
         return target
@@ -132,13 +133,6 @@ public class SkillDeleteAppService {
                 auditRequestContext != null ? auditRequestContext.userAgent() : null
         );
         return new DeleteResult(skill.getId(), namespace, slug, true);
-    }
-
-    private String normalizeNamespace(String namespace) {
-        if (namespace == null) {
-            return null;
-        }
-        return namespace.startsWith("@") ? namespace.substring(1) : namespace;
     }
 
     /**

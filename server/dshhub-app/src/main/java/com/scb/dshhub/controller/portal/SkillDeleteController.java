@@ -25,9 +25,6 @@ public class SkillDeleteController extends BaseApiController {
 
     private final SkillDeleteAppService skillDeleteAppService;
 
-    /**
-     * 创建技能彻底删除控制器。
-     */
     public SkillDeleteController(SkillDeleteAppService skillDeleteAppService,
                                  ApiResponseFactory responseFactory) {
         super(responseFactory);
