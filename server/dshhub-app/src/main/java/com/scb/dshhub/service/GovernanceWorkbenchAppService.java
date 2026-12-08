@@ -35,6 +35,10 @@ import org.springframework.stereotype.Service;
 public class GovernanceWorkbenchAppService {
 
     private static final int SUMMARY_PAGE_SIZE = 100;
+    /**
+     * 治理活动流采集的审计动作码。技能与插件两侧的生命周期动作必须成对出现，
+     * 否则某一侧的动作在活动流里"消失"而审计页仍能查到。
+     */
     private static final Set<String> ACTIVITY_ACTIONS = Set.of(
             "REVIEW_SUBMIT",
             "REVIEW_APPROVE",
@@ -49,7 +53,11 @@ public class GovernanceWorkbenchAppService {
             "HIDE_SKILL",
             "ARCHIVE_SKILL",
             "UNHIDE_SKILL",
-            "UNARCHIVE_SKILL"
+            "UNARCHIVE_SKILL",
+            "HIDE_PLUGIN",
+            "UNHIDE_PLUGIN",
+            "ARCHIVE_PLUGIN",
+            "UNARCHIVE_PLUGIN"
     );
 
     private final ReviewTaskRepository reviewTaskRepository;

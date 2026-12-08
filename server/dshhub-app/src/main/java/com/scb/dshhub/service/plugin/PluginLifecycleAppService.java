@@ -233,7 +233,7 @@ public class PluginLifecycleAppService {
     }
 
     /**
-     * 隐藏插件：只写 hidden 三列，不动容器状态与 latest 指针。
+     * 隐藏插件：写 hidden 三列与 updatedBy，不动容器状态与 latest 指针。
      *
      * <p>返回聚合本身、由控制器组装响应，与技能侧
      * {@code AdminSkillController} 的分工一致。

@@ -201,6 +201,8 @@ class PluginLifecycleAppServiceTest {
         assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(plugin.getHiddenBy()).isEqualTo("root");
         assertThat(plugin.getHiddenAt()).isNotNull();
+        // 与技能侧一致：隐藏记录最后操作人。
+        assertThat(plugin.getUpdatedBy()).isEqualTo("root");
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.isPublished()).isFalse();
         verify(index).rebuild();
@@ -213,7 +215,7 @@ class PluginLifecycleAppServiceTest {
 
     @Test
     void unhideOnlyClearsTheHiddenFlagWithoutRepointingOrRevalidatingScan() {
-        plugin.hide("root");
+        plugin.hide("previous-admin");
         plugin.pointToLatestVersion(3L);
 
         var result = service.unhidePlugin(2L, root, request);
@@ -223,6 +225,7 @@ class PluginLifecycleAppServiceTest {
         assertThat(plugin.isHidden()).isFalse();
         assertThat(plugin.getHiddenAt()).isNull();
         assertThat(plugin.getHiddenBy()).isNull();
+        assertThat(plugin.getUpdatedBy()).isEqualTo("root");
         // 恢复不是重新发布：不重算 latest 指针、不重校验扫描报告。
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         verifyNoInteractions(reports);

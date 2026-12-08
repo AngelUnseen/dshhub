@@ -83,4 +83,25 @@ describe('AuditLogPage', () => {
     expect(html).toContain('auditLog.title')
     expect(html).toContain('auditLog.subtitle')
   })
+
+  it('offers skill and plugin governance actions side by side in the filter', () => {
+    useAuditLogMock.mockReturnValue({
+      data: { items: [], total: 0, page: 0, size: 20 },
+      isLoading: false,
+    })
+
+    const html = renderToStaticMarkup(<AuditLogPage />)
+
+    for (const labelKey of [
+      'auditLog.filterHideSkill',
+      'auditLog.filterYankVersion',
+      'auditLog.filterHidePlugin',
+      'auditLog.filterUnhidePlugin',
+      'auditLog.filterArchivePlugin',
+      'auditLog.filterUnarchivePlugin',
+      'auditLog.filterYankPluginVersion',
+    ]) {
+      expect(html).toContain(labelKey)
+    }
+  })
 })

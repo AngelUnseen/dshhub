@@ -289,18 +289,27 @@ public class Plugin {
         this.updatedBy = actor;
     }
 
-    /** 隐藏（下架 / 治理隐藏同一档）：只写 hidden 三列，不迁移 status。幂等。 */
+    /**
+     * 隐藏（下架 / 治理隐藏同一档）：写 hidden 三列与 updatedBy，不迁移 status、不动 latest 指针。幂等。
+     *
+     * <p>与 {@link #archive(String)} 及技能侧 {@code SkillGovernanceService.hideSkill} 同口径：
+     * 记录最后操作人，便于治理追溯；{@code updatedAt} 由 {@code @PreUpdate} 统一维护。
+     */
     public void hide(String actor) {
         requireNonBlank(actor, "actor");
         this.hidden = true;
         this.hiddenAt = Instant.now(Clock.systemUTC());
         this.hiddenBy = actor;
+        this.updatedBy = actor;
     }
 
-    public void show() {
+    /** 恢复上架：清 hidden 三列并记录操作人；不重算 latest 指针（恢复不是重新发布）。 */
+    public void show(String actor) {
+        requireNonBlank(actor, "actor");
         this.hidden = false;
         this.hiddenAt = null;
         this.hiddenBy = null;
+        this.updatedBy = actor;
     }
 
     public void attachLabel(Long labelId, String actor) {

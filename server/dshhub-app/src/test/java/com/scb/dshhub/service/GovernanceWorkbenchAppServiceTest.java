@@ -173,7 +173,11 @@ class GovernanceWorkbenchAppServiceTest {
                         "HIDE_SKILL",
                         "ARCHIVE_SKILL",
                         "UNHIDE_SKILL",
-                        "UNARCHIVE_SKILL"
+                        "UNARCHIVE_SKILL",
+                        "HIDE_PLUGIN",
+                        "UNHIDE_PLUGIN",
+                        "ARCHIVE_PLUGIN",
+                        "UNARCHIVE_PLUGIN"
                 )),
                 isNull(),
                 isNull(),
@@ -264,7 +268,11 @@ class GovernanceWorkbenchAppServiceTest {
                         "HIDE_SKILL",
                         "ARCHIVE_SKILL",
                         "UNHIDE_SKILL",
-                        "UNARCHIVE_SKILL"
+                        "UNARCHIVE_SKILL",
+                        "HIDE_PLUGIN",
+                        "UNHIDE_PLUGIN",
+                        "ARCHIVE_PLUGIN",
+                        "UNARCHIVE_PLUGIN"
                 )),
                 isNull(),
                 isNull(),

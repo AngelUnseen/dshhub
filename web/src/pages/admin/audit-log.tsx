@@ -22,25 +22,36 @@ import {
 } from '@/shared/ui/table'
 import { useAuditLog } from '@/features/admin/use-audit-log'
 
+/**
+ * Audit action filter options. `analyticsId` lives on the option rather than inline
+ * ternaries so adding an action stays a one-line change; option order drives the
+ * dropdown order and the label always comes from translation resources.
+ */
 const ACTION_OPTIONS = [
-  { value: '', labelKey: 'auditLog.filterAll' },
-  { value: 'CLI_PUBLISH', labelKey: 'auditLog.filterCliPublish' },
-  { value: 'COMPAT_PUBLISH', labelKey: 'auditLog.filterCompatPublish' },
-  { value: 'REVIEW_SUBMIT', labelKey: 'auditLog.filterReviewSubmit' },
-  { value: 'REVIEW_APPROVE', labelKey: 'auditLog.filterReviewApprove' },
-  { value: 'REVIEW_REJECT', labelKey: 'auditLog.filterReviewReject' },
-  { value: 'PROMOTION_SUBMIT', labelKey: 'auditLog.filterPromotionSubmit' },
-  { value: 'PROMOTION_APPROVE', labelKey: 'auditLog.filterPromotionApprove' },
-  { value: 'PROMOTION_REJECT', labelKey: 'auditLog.filterPromotionReject' },
-  { value: 'REPORT_SKILL', labelKey: 'auditLog.filterReportSkill' },
-  { value: 'RESOLVE_SKILL_REPORT', labelKey: 'auditLog.filterResolveSkillReport' },
-  { value: 'DISMISS_SKILL_REPORT', labelKey: 'auditLog.filterDismissSkillReport' },
-  { value: 'HIDE_SKILL', labelKey: 'auditLog.filterHideSkill' },
-  { value: 'ARCHIVE_SKILL', labelKey: 'auditLog.filterArchiveSkill' },
-  { value: 'UNHIDE_SKILL', labelKey: 'auditLog.filterUnhideSkill' },
-  { value: 'UNARCHIVE_SKILL', labelKey: 'auditLog.filterUnarchiveSkill' },
-  { value: 'YANK_SKILL_VERSION', labelKey: 'auditLog.filterYankVersion' },
-  { value: 'REBUILD_SEARCH_INDEX', labelKey: 'auditLog.filterRebuildSearchIndex' },
+  { value: '', labelKey: 'auditLog.filterAll', analyticsId: 'admin.audit.action.all' },
+  { value: 'CLI_PUBLISH', labelKey: 'auditLog.filterCliPublish', analyticsId: 'admin.audit.action.cli.publish' },
+  { value: 'COMPAT_PUBLISH', labelKey: 'auditLog.filterCompatPublish', analyticsId: 'admin.audit.action.compat.publish' },
+  { value: 'REVIEW_SUBMIT', labelKey: 'auditLog.filterReviewSubmit', analyticsId: 'admin.audit.action.review.submit' },
+  { value: 'REVIEW_APPROVE', labelKey: 'auditLog.filterReviewApprove', analyticsId: 'admin.audit.action.review.approve' },
+  { value: 'REVIEW_REJECT', labelKey: 'auditLog.filterReviewReject', analyticsId: 'admin.audit.action.review.reject' },
+  { value: 'PROMOTION_SUBMIT', labelKey: 'auditLog.filterPromotionSubmit', analyticsId: 'admin.audit.action.promotion.submit' },
+  { value: 'PROMOTION_APPROVE', labelKey: 'auditLog.filterPromotionApprove', analyticsId: 'admin.audit.action.promotion.approve' },
+  { value: 'PROMOTION_REJECT', labelKey: 'auditLog.filterPromotionReject', analyticsId: 'admin.audit.action.promotion.reject' },
+  { value: 'REPORT_SKILL', labelKey: 'auditLog.filterReportSkill', analyticsId: 'admin.audit.action.report' },
+  { value: 'RESOLVE_SKILL_REPORT', labelKey: 'auditLog.filterResolveSkillReport', analyticsId: 'admin.audit.action.report.resolve' },
+  { value: 'DISMISS_SKILL_REPORT', labelKey: 'auditLog.filterDismissSkillReport', analyticsId: 'admin.audit.action.report.dismiss' },
+  { value: 'HIDE_SKILL', labelKey: 'auditLog.filterHideSkill', analyticsId: 'admin.audit.action.hide' },
+  { value: 'ARCHIVE_SKILL', labelKey: 'auditLog.filterArchiveSkill', analyticsId: 'admin.audit.action.archive' },
+  { value: 'UNHIDE_SKILL', labelKey: 'auditLog.filterUnhideSkill', analyticsId: 'admin.audit.action.unhide' },
+  { value: 'UNARCHIVE_SKILL', labelKey: 'auditLog.filterUnarchiveSkill', analyticsId: 'admin.audit.action.unarchive' },
+  { value: 'YANK_SKILL_VERSION', labelKey: 'auditLog.filterYankVersion', analyticsId: 'admin.audit.action.version.yank' },
+  // 插件侧治理动作与技能侧同名同序，避免审计表里存在"只能手输码"的动作。
+  { value: 'HIDE_PLUGIN', labelKey: 'auditLog.filterHidePlugin', analyticsId: 'admin.audit.action.plugin.hide' },
+  { value: 'UNHIDE_PLUGIN', labelKey: 'auditLog.filterUnhidePlugin', analyticsId: 'admin.audit.action.plugin.unhide' },
+  { value: 'ARCHIVE_PLUGIN', labelKey: 'auditLog.filterArchivePlugin', analyticsId: 'admin.audit.action.plugin.archive' },
+  { value: 'UNARCHIVE_PLUGIN', labelKey: 'auditLog.filterUnarchivePlugin', analyticsId: 'admin.audit.action.plugin.unarchive' },
+  { value: 'YANK_PLUGIN_VERSION', labelKey: 'auditLog.filterYankPluginVersion', analyticsId: 'admin.audit.action.plugin.version.yank' },
+  { value: 'REBUILD_SEARCH_INDEX', labelKey: 'auditLog.filterRebuildSearchIndex', analyticsId: 'admin.audit.action.search.rebuild' },
 ] as const
 
 /**
@@ -125,7 +136,7 @@ export function AuditLogPage() {
             </SelectTrigger>
             <SelectContent>
               {ACTION_OPTIONS.map((option) => (
-                <SelectItem data-analytics-id={option.value === '' ? 'admin.audit.action.all' : option.value === 'CLI_PUBLISH' ? 'admin.audit.action.cli.publish' : option.value === 'COMPAT_PUBLISH' ? 'admin.audit.action.compat.publish' : option.value === 'REVIEW_SUBMIT' ? 'admin.audit.action.review.submit' : option.value === 'REVIEW_APPROVE' ? 'admin.audit.action.review.approve' : option.value === 'REVIEW_REJECT' ? 'admin.audit.action.review.reject' : option.value === 'PROMOTION_SUBMIT' ? 'admin.audit.action.promotion.submit' : option.value === 'PROMOTION_APPROVE' ? 'admin.audit.action.promotion.approve' : option.value === 'PROMOTION_REJECT' ? 'admin.audit.action.promotion.reject' : option.value === 'REPORT_SKILL' ? 'admin.audit.action.report' : option.value === 'RESOLVE_SKILL_REPORT' ? 'admin.audit.action.report.resolve' : option.value === 'DISMISS_SKILL_REPORT' ? 'admin.audit.action.report.dismiss' : option.value === 'HIDE_SKILL' ? 'admin.audit.action.hide' : option.value === 'ARCHIVE_SKILL' ? 'admin.audit.action.archive' : option.value === 'UNHIDE_SKILL' ? 'admin.audit.action.unhide' : option.value === 'UNARCHIVE_SKILL' ? 'admin.audit.action.unarchive' : option.value === 'YANK_SKILL_VERSION' ? 'admin.audit.action.version.yank' : 'admin.audit.action.search.rebuild'}
+                <SelectItem data-analytics-id={option.analyticsId}
                   key={option.value || allActionFilterValue}
                   value={option.value || allActionFilterValue}
                 >

@@ -304,7 +304,7 @@ public class PluginGovernanceService {
     }
 
     /**
-     * 隐藏（下架）：只写 hidden 三列，不迁移 status、不改 latest 指针。平台治理动作。
+     * 隐藏（下架）：写 hidden 三列与 updatedBy，不迁移 status、不改 latest 指针。平台治理动作。
      *
      * <p>平台角色闸门与技能侧 {@code SkillGovernanceService.hideSkill} 同口径：只在
      * {@code AdminPluginController} 的 {@code @PreAuthorize} 上判定一次，本层不再二次断言。
@@ -332,7 +332,7 @@ public class PluginGovernanceService {
                                String clientIp,
                                String userAgent,
                                String requestId) {
-        plugin.show();
+        plugin.show(actorUserId);
         auditLogService.record(actorUserId, "UNHIDE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, null);
         return plugin;
