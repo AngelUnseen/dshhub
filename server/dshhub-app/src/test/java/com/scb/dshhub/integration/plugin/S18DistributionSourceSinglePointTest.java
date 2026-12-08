@@ -74,8 +74,6 @@ import org.springframework.data.domain.PageRequest;
 class S18DistributionSourceSinglePointTest {
 
     private static final Instant NOW = Instant.parse("2026-11-25T08:00:00Z");
-    private static final String GIT_COMMIT = "0123456789abcdef0123456789abcdef01234567";
-
     /** {@code <任意字段名>Resolver.resolve(}：调用点字段名不固定，按后缀匹配才不会被重命名漏掉。 */
     private static final Pattern RESOLVER_CALL = Pattern.compile("\\w*[Rr]esolver\\.resolve\\(");
 
@@ -115,16 +113,16 @@ class S18DistributionSourceSinglePointTest {
     }
 
     @Test
-    @DisplayName("同一次判定结果同时决定索引 source 与详情 sourceType（同一个入口）")
+    @DisplayName("同一次判定结果同时决定索引 source 与详情 sourceType（同一个入口，收敛后只有 npm）")
     void theSameResolutionDrivesBothTheIndexAndTheDetailPage() {
         when(resolver.resolve(anyString(), any(), any()))
-                .thenReturn(new DistributionSource.Git("https://github.com/acme/hello", GIT_COMMIT));
+                .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
 
         String indexSourceType = assembleDocument().plugins().getFirst().versions().getFirst().source().type();
         String detailSourceType = detailSourceType();
 
-        assertThat(indexSourceType).isEqualTo("git");
-        assertThat(detailSourceType).isEqualTo("git");
+        assertThat(indexSourceType).isEqualTo("npm");
+        assertThat(detailSourceType).isEqualTo("npm");
     }
 
     @Test

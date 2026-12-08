@@ -14,7 +14,8 @@ import java.util.Objects;
  * @param format 固定 {@code 1}
  * @param title 站点标题
  * @param description 站点一句话介绍；可为 {@code null}
- * @param categories 可见标签清单；可为空数组（不省略该键）
+ * @param categories 可见标签词表；序列化为 {@code metadata.categories} 对象映射，
+ *                   可为空映射（不省略该键，输出 {@code {}}）
  * @param plugins 收录的插件
  */
 public record DshIndexDocument(int format,

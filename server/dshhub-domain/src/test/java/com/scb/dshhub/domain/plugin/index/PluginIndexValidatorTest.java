@@ -22,9 +22,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * design §8.4 的 17 条强校验逐条落地：每条都要有一条能"故意做错就红"的断言。
+ * design §8.4 的 18 条强校验逐条落地：每条都要有一条能"故意做错就红"的断言。
  *
- * <p>为什么逐条写：17 条里没有一条是装饰。第 4/14 条防重复、第 7/16 条防来源漂移、
+ * <p>为什么逐条写：18 条里没有一条是装饰。第 4/14 条防重复、第 7/16 条防来源漂移、
  * 第 11/17 条防 {@code null} 与上传方式泄漏、第 12 条防体积爆掉 DSH 的 128 MiB 上限。
  * 只测"正常索引能过"等于一条都没测。
  */
@@ -36,8 +36,7 @@ class PluginIndexValidatorTest {
 
     private final PluginPublicUrlBuilder urls = new PluginPublicUrlBuilder("https://hub.example.com", "/");
     private final PluginIndexAssembler assembler = new PluginIndexAssembler(
-            (packageName, version, ctx) -> new DistributionSource.Git(
-                    "https://git.example.com/team/bar.git", COMMIT), urls, CLOCK);
+            (packageName, version, ctx) -> new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"), urls, CLOCK);
 
     private static ProbeContext ctx() {
         return new ProbeContext(Duration.ofSeconds(20), 8, CLOCK);
@@ -58,14 +57,14 @@ class PluginIndexValidatorTest {
         return new DshIndexVersion(value, timestamp, null, source);
     }
 
-    private static DshIndexSource git() {
-        return DshIndexSource.git("https://git.example.com/team/bar.git", COMMIT);
+    private static DshIndexSource npm() {
+        return DshIndexSource.npm("https://npm.example.com");
     }
 
     private static DshIndexPlugin plugin(String pluginKey, String name, String homepage) {
         return new DshIndexPlugin(pluginKey, name, LocalizedText.enOnly(name), null,
                 "icons/" + pluginKey + ".svg", null, homepage, null, null,
-                List.of(version("1.0.0", PUBLISHED_AT, git())));
+                List.of(version("1.0.0", PUBLISHED_AT, npm())));
     }
 
     private static DshIndexDocument document(DshIndexPlugin... plugins) {
@@ -134,12 +133,12 @@ class PluginIndexValidatorTest {
         DshIndexPlugin range = new DshIndexPlugin("0123456789abcdef", "bar",
                 LocalizedText.enOnly("Bar"), null, null, null,
                 "https://hub.example.com/plugins/team/bar", null, null,
-                List.of(version("^1.0.0", PUBLISHED_AT, git())));
+                List.of(version("^1.0.0", PUBLISHED_AT, npm())));
         assertThat(rules(assembler.validate(document(range)))).contains(6);
     }
 
     @Test
-    @DisplayName("7. source 字段自洽：npm 必须有 registry，git 必须有 40 位小写 commit")
+    @DisplayName("7. source 字段自洽：npm 必须有 registry；git 已不是合法 type")
     void rule7_sourceCoherence() {
         DshIndexPlugin npmWithoutRegistry = new DshIndexPlugin("0123456789abcdef", "bar",
                 LocalizedText.enOnly("Bar"), null, null, null,
@@ -147,12 +146,13 @@ class PluginIndexValidatorTest {
                 List.of(version("1.0.0", PUBLISHED_AT, DshIndexSource.npm(null))));
         assertThat(rules(assembler.validate(document(npmWithoutRegistry)))).contains(7);
 
-        DshIndexPlugin gitWithShortCommit = new DshIndexPlugin("0123456789abcdef", "bar",
+        // 来源收敛：四种提交来源统一写 npm，索引里出现 "git" 就是构建错误，而不是合法分支。
+        DshIndexPlugin gitTyped = new DshIndexPlugin("0123456789abcdef", "bar",
                 LocalizedText.enOnly("Bar"), null, null, null,
                 "https://hub.example.com/plugins/team/bar", null, null,
                 List.of(version("1.0.0", PUBLISHED_AT,
-                        DshIndexSource.git("https://git.example.com/bar.git", "ABC123"))));
-        assertThat(rules(assembler.validate(document(gitWithShortCommit)))).contains(7);
+                        new DshIndexSource("git", "https://git.example.com/bar.git"))));
+        assertThat(rules(assembler.validate(document(gitTyped)))).contains(7);
     }
 
     @Test
@@ -161,13 +161,13 @@ class PluginIndexValidatorTest {
         DshIndexPlugin zero = new DshIndexPlugin("0123456789abcdef", "bar",
                 LocalizedText.enOnly("Bar"), null, null, null,
                 "https://hub.example.com/plugins/team/bar", null, null,
-                List.of(version("1.0.0", 0L, git())));
+                List.of(version("1.0.0", 0L, npm())));
         assertThat(rules(assembler.validate(document(zero)))).contains(8);
 
         DshIndexPlugin future = new DshIndexPlugin("0123456789abcdef", "bar",
                 LocalizedText.enOnly("Bar"), null, null, null,
                 "https://hub.example.com/plugins/team/bar", null, null,
-                List.of(version("1.0.0", Instant.now(CLOCK).getEpochSecond() + 3600, git())));
+                List.of(version("1.0.0", Instant.now(CLOCK).getEpochSecond() + 3600, npm())));
         assertThat(rules(assembler.validate(document(future)))).contains(8);
     }
 
@@ -177,7 +177,7 @@ class PluginIndexValidatorTest {
         DshIndexPlugin descriptionWithoutEnglish = new DshIndexPlugin("0123456789abcdef", "bar",
                 LocalizedText.enOnly("Bar"), new LocalizedText("只有中文", null, null, null),
                 null, null, "https://hub.example.com/plugins/team/bar", null, null,
-                List.of(version("1.0.0", PUBLISHED_AT, git())));
+                List.of(version("1.0.0", PUBLISHED_AT, npm())));
         assertThat(rules(assembler.validate(document(descriptionWithoutEnglish)))).contains(9);
     }
 
@@ -187,7 +187,7 @@ class PluginIndexValidatorTest {
         DshIndexPlugin badIcon = new DshIndexPlugin("0123456789abcdef", "bar",
                 LocalizedText.enOnly("Bar"), null, "https://cdn.example.com/icon.png",
                 null, "https://hub.example.com/plugins/team/bar", null, null,
-                List.of(version("1.0.0", PUBLISHED_AT, git())));
+                List.of(version("1.0.0", PUBLISHED_AT, npm())));
         assertThat(rules(assembler.validate(document(badIcon)))).contains(10);
     }
 
@@ -221,8 +221,7 @@ class PluginIndexValidatorTest {
         // 于是 /plugins/... 这种根本没带子路径的 URL 会被 contains 判成合法。
         PluginPublicUrlBuilder hubUrls = new PluginPublicUrlBuilder("https://hub.example.com", "/hub");
         PluginIndexAssembler hubAssembler = new PluginIndexAssembler(
-                (packageName, version, ctx) -> new DistributionSource.Git(
-                        "https://git.example.com/team/bar.git", COMMIT), hubUrls, CLOCK);
+                (packageName, version, ctx) -> new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"), hubUrls, CLOCK);
 
         String key = "0123456789abcdef";
         // ① host 与配置一致，但路径里根本没有 /hub 段 → 必须失败
@@ -250,8 +249,7 @@ class PluginIndexValidatorTest {
     @DisplayName("13c. 缺 dshhub.public.base-url → PluginIndexBuildException(V13)，不是裸 NullPointerException")
     void rule13_missingPublicBaseUrlFailsWithValidationCode() {
         PluginIndexAssembler unconfigured = new PluginIndexAssembler(
-                (packageName, version, ctx) -> new DistributionSource.Git(
-                        "https://git.example.com/team/bar.git", COMMIT),
+                (packageName, version, ctx) -> new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"),
                 new PluginPublicUrlBuilder(null, ""), CLOCK);
         Plugin plugin = new Plugin(1L, "bar", "bar", "author-1", PluginVisibility.PUBLIC);
         plugin.pointToLatestVersion(1L);
@@ -305,7 +303,7 @@ class PluginIndexValidatorTest {
     @DisplayName("16. 来源不可解析（Unavailable）→ 构建失败，不写占位、不降级")
     void rule16_sourceResolved() {
         PluginIndexAssembler failing = new PluginIndexAssembler(
-                (packageName, version, ctx) -> new DistributionSource.Unavailable("NO_ARTIFACT"), urls, CLOCK);
+                (packageName, version, ctx) -> new DistributionSource.Unavailable("NOT_PUBLISHED"), urls, CLOCK);
         Plugin plugin = new Plugin(1L, "bar", "bar", "author-1", PluginVisibility.PUBLIC);
         plugin.pointToLatestVersion(1L);
         PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
@@ -333,6 +331,51 @@ class PluginIndexValidatorTest {
                 .getBytes(StandardCharsets.UTF_8);
         assertThat(rules(assembler.validateSerialized(folderJson, PluginMarketContract.INDEX_MAX_BYTES)))
                 .contains(17);
+    }
+
+    @Test
+    @DisplayName("18a. categories 的 id 重复 → V18（字节层只会表现成 JSON 重复键，定位不到根因）")
+    void rule18_duplicateCategoryId() {
+        DshIndexDocument wrong = new DshIndexDocument(1, title(), null,
+                List.of(new DshIndexCategory("dev-tools", LocalizedText.enOnly("Dev tools")),
+                        new DshIndexCategory("dev-tools", LocalizedText.enOnly("Dev tools again"))),
+                List.of(plugin("0123456789abcdef", "bar", "https://hub.example.com/plugins/team/bar")));
+        assertThat(rules(assembler.validate(wrong))).contains(18);
+    }
+
+    @Test
+    @DisplayName("18b. categories 的 id 不是合法 slug → V18")
+    void rule18_invalidCategoryId() {
+        DshIndexDocument wrong = new DshIndexDocument(1, title(), null,
+                List.of(new DshIndexCategory("Dev Tools", LocalizedText.enOnly("Dev tools"))),
+                List.of(plugin("0123456789abcdef", "bar", "https://hub.example.com/plugins/team/bar")));
+        assertThat(rules(assembler.validate(wrong))).contains(18);
+    }
+
+    @Test
+    @DisplayName("18c. metadata.category 引用词表里没有的 id → V18（官方 parser 会整份拒绝，不是跳过该插件）")
+    void rule18_undeclaredCategoryReference() {
+        DshIndexPlugin referenced = new DshIndexPlugin("0123456789abcdef", "bar",
+                LocalizedText.enOnly("Bar"), null, null, null,
+                "https://hub.example.com/plugins/team/bar", null, "hidden-label",
+                List.of(version("1.0.0", PUBLISHED_AT, npm())));
+        DshIndexDocument wrong = new DshIndexDocument(1, title(), null,
+                List.of(new DshIndexCategory("dev-tools", LocalizedText.enOnly("Dev tools"))),
+                List.of(referenced));
+        assertThat(assembler.validate(wrong))
+                .anySatisfy(error -> {
+                    assertThat(error.rule()).isEqualTo(18);
+                    assertThat(error.code()).isEqualTo("CATEGORY_UNDECLARED");
+                });
+
+        // 引用命中词表 → 不应命中第 18 条。
+        DshIndexPlugin declared = new DshIndexPlugin("0123456789abcdef", "bar",
+                LocalizedText.enOnly("Bar"), null, null, null,
+                "https://hub.example.com/plugins/team/bar", null, "dev-tools",
+                List.of(version("1.0.0", PUBLISHED_AT, npm())));
+        assertThat(rules(assembler.validate(new DshIndexDocument(1, title(), null,
+                List.of(new DshIndexCategory("dev-tools", LocalizedText.enOnly("Dev tools"))),
+                List.of(declared))))).doesNotContain(18);
     }
 
     @Test

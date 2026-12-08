@@ -203,7 +203,7 @@ public class PluginIndexRebuildWorker {
     /**
      * 失败收尾：指针不动、{@code dirty} 保持、{@code last_error} 记首条，并落一条审计。
      *
-     * <p>{@code V1–V17} 是 17 条强校验的<b>稳定契约</b>，只用于"能指出是哪一条"的失败。
+     * <p>{@code V1–V18} 是 18 条强校验的<b>稳定契约</b>，只用于"能指出是哪一条"的失败。
      * 未预期异常（对象存储抖动、NPE 之类）不占 V 码位，改用 {@code BUILD_FAILED: <Exception>}，
      * 否则运维看到 V0 会以为是某个校验条号，去设计文档里查一个不存在的条目。
      *

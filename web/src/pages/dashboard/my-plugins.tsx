@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { components, paths } from '@/api/generated/schema'
 import { fetchJson, WEB_API_PREFIX } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
-import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
+import { pluginPublishHintKey, resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { PluginGovernanceControl, PluginLifecycleControl } from '@/features/plugin/plugin-governance-control'
 import { pluginLifecycle } from '@/features/plugin/plugin-page-display'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
@@ -239,11 +239,20 @@ export function MyPluginsPage() {
                 </div>
                 {/* 脱敏原因：publishError 是稳定错误码，文案一律经 plugin-error-codes 的映射表。 */}
                 {item.publishError && (
-                  <p className="mt-1 text-muted-foreground">
-                    {t('plugin.review.awaitingPublishReason', {
-                      reason: t(resolvePluginError(item.publishError).i18nKey),
-                    })}
-                  </p>
+                  <div className="mt-1 text-muted-foreground">
+                    <p>
+                      {t('plugin.review.awaitingPublishReason', {
+                        reason: t(resolvePluginError(item.publishError).i18nKey),
+                      })}
+                    </p>
+                    {/* 有下一步动作的失败（版本冲突）补一句指引，与技能侧发布页的
+                        「标题 + 说明」两行结构一致；无指引的失败只留上面一行。 */}
+                    {pluginPublishHintKey(item.publishError) && (
+                      <p className="mt-0.5">
+                        {t(pluginPublishHintKey(item.publishError) as string)}
+                      </p>
+                    )}
+                  </div>
                 )}
                 {retryError?.key === `${item.namespace}/${item.slug}` && (
                   <p role="alert" className="mt-1 text-destructive">{retryError.message}</p>

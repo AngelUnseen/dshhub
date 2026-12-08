@@ -413,8 +413,8 @@ class PluginQueryServiceTest {
 
     @ParameterizedTest
     @EnumSource(value = PluginVisibility.class, names = {"PUBLIC", "PRIVATE"})
-    @DisplayName("T14 验收 9：Git 详情下发最新 PUBLISHED 版本锁定的 commit 与仓库地址")
-    void gitDetailExposesResolvedCommitForLatestVersion(PluginVisibility visibility) {
+    @DisplayName("T14 验收 9：Git 提交来源仍展示溯源 commit，但安装命令按 npm 分发渲染")
+    void gitDetailKeepsProvenanceWhileTheInstallCommandIsNpm(PluginVisibility visibility) {
         String gitUrl = "ssh://git@git.corp.example/team/dsh-plugin.git";
         String commit = "0123456789abcdef0123456789abcdef01234567";
         PluginVersion gitVersion = new PluginVersion(10L, "2.0.0", PluginSourceType.GIT,
@@ -434,17 +434,19 @@ class PluginQueryServiceTest {
         when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(List.of(gitVersion));
         when(versions.findById(21L)).thenReturn(Optional.of(gitVersion));
         when(resolver.resolve(anyString(), any(), any()))
-                .thenReturn(new DistributionSource.Git(gitUrl, commit));
+                .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "hello", "2.0.0"));
 
         PluginDetailDTO detail = service.getPluginDetail("team-a", "hello",
                 "author-1", Map.of(), Set.of());
 
+        // 溯源信息保留："怎么传上来的"仍要展示（设计：详情页继续显示仓库与提交号）。
         assertThat(detail.gitUrl()).isEqualTo(gitUrl);
         assertThat(detail.gitCommit()).isEqualTo(commit);
         assertThat(detail.publishedVersion().version()).isEqualTo("2.0.0");
-        assertThat(detail.npmRegistry()).isNull();
+        // 但"能装什么"只剩 npm：手工命令不再出现 git+ 说明符，也就没有用户侧凭据问题。
+        assertThat(detail.npmRegistry()).isEqualTo("https://registry.npmjs.org");
         assertThat(detail.manualInstallCommand()).isEqualTo(visibility == PluginVisibility.PUBLIC ? null
-                : "dsh plugin --profile <profile> add \"git+" + gitUrl + "#" + commit + "\"");
+                : "dsh plugin --profile <profile> add dsh-plugin-hello@2.0.0");
     }
 
     @Test

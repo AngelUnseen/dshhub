@@ -39,8 +39,7 @@ class IndexDocumentWriterTest {
                         "https://git.example.com/team/bar.git",
                         "devtools",
                         List.of(new DshIndexVersion("1.2.3", 1_800_000_000L, ">=1.0.0",
-                                DshIndexSource.git("https://git.example.com/team/bar.git",
-                                        "0123456789abcdef0123456789abcdef01234567"))))));
+                                DshIndexSource.npm("https://npm.example.com"))))));
 
         String json = new String(writer.write(document), StandardCharsets.UTF_8);
 
@@ -48,8 +47,8 @@ class IndexDocumentWriterTest {
                 .contains("\"format\":1")
                 .contains("\"title\":{")
                 .contains("\"en\":\"Example Plugin Market\"")
-                .contains("\"metadata\":{\"categories\":[")
-                .contains("\"id\":\"devtools\"")
+                .contains("\"metadata\":{\"categories\":{")
+                .contains("\"devtools\":{\"title\":{")
                 .contains("\"name\":\"@team/bar\"")
                 .contains("\"icon\":\"icons/0123456789abcdef.svg\"")
                 .contains("\"homepage\":\"https://hub.example.com/plugins/team/bar\"")
@@ -57,7 +56,10 @@ class IndexDocumentWriterTest {
                 .contains("\"metadata\":{\"category\":\"devtools\"}")
                 .contains("\"publishTimestamp\":1800000000")
                 .contains("\"engines\":{\"dsh\":\">=1.0.0\"}")
-                .contains("\"commit\":\"0123456789abcdef0123456789abcdef01234567\"");
+                // 来源收敛：索引里不得出现任何 git 安装方式（§8.1.1）。
+                .contains("\"source\":{\"type\":\"npm\",\"registry\":\"https://npm.example.com\"}")
+                .doesNotContain("\"type\":\"git\"")
+                .doesNotContain("\"commit\"");
         assertThat(json).doesNotContain("null");
         assertThat(json).doesNotContain("\"zip\"");
         assertThat(json).doesNotContain("\"folder\"");
@@ -84,8 +86,8 @@ class IndexDocumentWriterTest {
         assertThat(json).doesNotContain("\"repository\"");
         assertThat(json).doesNotContain("\"category\"");
         assertThat(json).doesNotContain("\"engines\"");
-        // 词表为空时 categories 输出空数组，不省略该键。
-        assertThat(json).contains("\"categories\":[]");
+        // 词表为空时 categories 输出空对象，不省略该键（数组会被官方 parser 整份拒绝）。
+        assertThat(json).contains("\"categories\":{}");
         // npm 来源只写 registry，不写 git 字段。
         assertThat(json).contains("\"source\":{\"type\":\"npm\",\"registry\":\"https://npm.example.com\"}");
         assertThat(json).doesNotContain("\"commit\"");

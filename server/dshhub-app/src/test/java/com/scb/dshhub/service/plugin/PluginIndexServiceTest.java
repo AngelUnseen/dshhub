@@ -192,9 +192,33 @@ class PluginIndexServiceTest {
     void maxBytesFallsBackToTheContractConstant() {
         PluginIndexService fallback = new PluginIndexService(queryRepository, assembler(), publisher,
                 stateRepository, readCache, sitePresentation(), new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
-                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), true, 0L);
+                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), true, 0L,
+                PluginMarketContract.INDEX_CACHE_MAX_AGE_SECONDS);
 
         assertThat(fallback.maxBytes()).isEqualTo(PluginMarketContract.INDEX_MAX_BYTES);
+    }
+
+    @Test
+    @DisplayName("index-max-age 可配置：默认 60，配置 300 时头部同步变化（有效期与生效时间同源）")
+    void indexCacheControlFollowsTheConfiguredMaxAge() {
+        assertThat(service.indexCacheControl()).isEqualTo("public, max-age=60");
+
+        PluginIndexService longer = new PluginIndexService(queryRepository, assembler(), publisher,
+                stateRepository, readCache, sitePresentation(),
+                new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), true,
+                PluginMarketContract.INDEX_MAX_BYTES, 300);
+
+        assertThat(longer.indexCacheControl()).isEqualTo("public, max-age=300");
+        // 非正值回落到契约默认值，不允许出现 max-age=0 或负数。
+        PluginIndexService invalid = new PluginIndexService(queryRepository, assembler(), publisher,
+                stateRepository, readCache, sitePresentation(),
+                new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), true,
+                PluginMarketContract.INDEX_MAX_BYTES, -1);
+        assertThat(invalid.indexCacheControl()).isEqualTo("public, max-age=60");
     }
 
     @Test
@@ -218,7 +242,8 @@ class PluginIndexServiceTest {
     private PluginIndexService service(boolean marketEnabled) {
         return new PluginIndexService(queryRepository, assembler(), publisher, stateRepository, readCache,
                 sitePresentation(), new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
-                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), marketEnabled, PluginMarketContract.INDEX_MAX_BYTES);
+                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), marketEnabled, PluginMarketContract.INDEX_MAX_BYTES,
+                PluginMarketContract.INDEX_CACHE_MAX_AGE_SECONDS);
     }
 
     private PluginIndexAssembler assembler() {

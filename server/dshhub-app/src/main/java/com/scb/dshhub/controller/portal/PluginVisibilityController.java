@@ -82,6 +82,7 @@ public class PluginVisibilityController extends BaseApiController {
         return responses.ok("response.success",
                 visibility.state(namespace, slug, userId, namespaceRoles, platformRoles));
     }
+
     @PostMapping("/{namespace}/{slug}/visibility/withdraw")
     public ApiResponse<PluginVisibilityAppService.VisibilityResponse> withdraw(@PathVariable String namespace, @PathVariable String slug,
             @RequestAttribute(value = "userId", required = false) String userId,

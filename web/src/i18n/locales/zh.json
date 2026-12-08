@@ -4320,7 +4320,8 @@
       "versionExists": {
         "title": "该版本已存在",
         "hint": "该版本已存在，请先在仓库中升级版本号再提交",
-        "npmHint": "该版本已存在，请先在上游 npm 发布新版本后重新提交"
+        "npmHint": "该版本已存在，请先在上游 npm 发布新版本后重新提交",
+        "publishHint": "当前插件版本已经发布过，请修改 package.json 中的 version 后重新提交。"
       },
       "packageNameTaken": "已被 {{namespace}} 空间收录",
       "packageNameArchived": "该包名属于一个已归档的插件，请先解除归档",

@@ -158,6 +158,9 @@ dshhub:
       host-key-pins: ${DSHHUB_PLUGIN_GIT_HOST_KEY_PINS:}
     market:
       enabled: ${DSHHUB_PLUGIN_MARKET_ENABLED:true}
+      # /dsh/index.json 的 Cache-Control max-age（秒）。默认 60，与「发布后 ≤60s 生效」
+      # 的时延预算一致；调大会同步拉长可见延迟，属于部署侧的显式取舍。
+      index-max-age: ${DSHHUB_PLUGIN_MARKET_INDEX_MAX_AGE:60}
     publish:
       enabled: ${DSHHUB_PLUGIN_PUBLISH_ENABLED:true}
       team-space-enabled: ${DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED:false}

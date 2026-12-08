@@ -15,6 +15,7 @@ import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
+import com.scb.dshhub.domain.plugin.index.DshIndexCategory;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
 import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
 import com.scb.dshhub.domain.plugin.index.PluginIndexInput;
@@ -58,7 +59,7 @@ import org.springframework.transaction.TransactionStatus;
  * </ul>
  *
  * <p>刻意用<b>真实</b>的 {@link PluginIndexAssembler}（它是 final 的纯函数，本就不该被 mock）：
- * 这样失败路径走的是真实的 17 条校验，而不是"让 mock 抛一个异常"。
+ * 这样失败路径走的是真实的 18 条校验，而不是"让 mock 抛一个异常"。
  */
 class PluginIndexRebuildWorkerTest {
 
@@ -185,7 +186,7 @@ class PluginIndexRebuildWorkerTest {
 
         verify(publisher, never()).switchPointer(any());
         assertThat(state.isDirty()).isTrue();
-        // V1–V17 是 17 条强校验的稳定契约，未预期异常不能占用 V 码位。
+        // V1–V18 是 18 条强校验的稳定契约，未预期异常不能占用 V 码位。
         assertThat(state.getLastError()).isEqualTo("BUILD_FAILED: IllegalStateException");
         assertThat(state.getLastError()).doesNotStartWith("V");
         assertThat(failureCount()).isEqualTo(1.0);
@@ -300,9 +301,12 @@ class PluginIndexRebuildWorkerTest {
         version.markPublished(Instant.ofEpochSecond(1_700_000_000L));
         PluginIndexEntry entry = new PluginIndexEntry(plugin, "team-a", "Team A", "Alice", "dev-tools", null,
                 List.of(PluginIndexVersionRow.of(version)));
+        // 主标签必须在词表里声明：官方 parser 对未声明的 category 是整份索引拒绝（V18）。
         PluginIndexInput input = new PluginIndexInput(
                 LocalizedText.of("Acme 插件市场", "Acme Plugin Market", null, null),
-                null, List.of(), List.of(entry));
+                null,
+                List.of(new DshIndexCategory("dev-tools", LocalizedText.enOnly("Dev tools"))),
+                List.of(entry));
         return new PluginIndexService.PreparedInput(input, pluginCount, overflow);
     }
 

@@ -5,6 +5,7 @@ import {
   PLUGIN_ERROR_UNKNOWN_I18N_KEY,
   PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS,
   isKnownPluginErrorCode,
+  pluginPublishHintKey,
   pluginVersionExistsHintKey,
   resolvePluginError,
   type PluginErrorCode,
@@ -76,6 +77,26 @@ describe('T01 frozen errorCode set (§7.4.1)', () => {
       }
       // 两句必须不同，否则"按来源分流"名存实亡。
       expect(node?.hint).not.toBe(node?.npmHint)
+    }
+  })
+
+  it('gives the publication-failure surface one executable next step, aligned with the skill side', () => {
+    // 代发失败只有"版本冲突"有下一步动作：改 package.json 的 version 再重提。
+    expect(pluginPublishHintKey('PLUGIN_CONFLICT_VERSION_EXISTS')).toBe('plugin.error.versionExists.publishHint')
+    // 其余失败靠重试或联系管理员，不给指引（返回 null → 卡片不渲染第二行）。
+    expect(pluginPublishHintKey('PLUGIN_NPM_UNAUTHORIZED')).toBeNull()
+    expect(pluginPublishHintKey('PLUGIN_NPM_REGISTRY_PUBLISH_FAILED')).toBeNull()
+    // 未知码不猜、不抛错。
+    for (const unknown of [undefined, null, '', 'PLUGIN_SOMETHING_NEW', 1, {}]) {
+      expect(pluginPublishHintKey(unknown)).toBeNull()
+    }
+    // 四语言都必须有这句，否则会出现"标题换了语言、指引没换"的半截文案。
+    for (const locale of ['zh', 'en', 'ko', 'ru']) {
+      const bundle = JSON.parse(readFileSync(`src/i18n/locales/${locale}.json`, 'utf8')) as {
+        plugin: { error: { versionExists: Record<string, unknown> } }
+      }
+      expect(typeof bundle.plugin.error.versionExists.publishHint, `${locale} missing publishHint`)
+        .toBe('string')
     }
   })
 

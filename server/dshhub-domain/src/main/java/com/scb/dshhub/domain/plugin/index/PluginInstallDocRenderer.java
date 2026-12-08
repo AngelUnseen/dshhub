@@ -74,7 +74,7 @@ public final class PluginInstallDocRenderer {
         if (hasText(doc.enginesDsh())) {
             out.append("- 适用 DSH 版本：`").append(doc.enginesDsh().trim()).append("`\n");
         }
-        out.append("- 来源：").append(sourceLine(doc.source())).append('\n');
+        out.append("- 来源：").append(sourceLine()).append('\n');
         out.append('\n');
 
         // ③ 安装步骤
@@ -153,17 +153,14 @@ public final class PluginInstallDocRenderer {
         return out.toString();
     }
 
-    /** 来源一行：npm 只写"npm 软件包"，git 写仓库地址 + 提交号（不写内部主机名之外的信息）。 */
-    private String sourceLine(DshIndexSource source) {
-        if (source.isNpm()) {
-            return "npm 软件包";
-        }
-        StringBuilder line = new StringBuilder("Git 仓库 ");
-        line.append(hasText(source.url()) ? source.url() : "（地址缺失）");
-        if (hasText(source.commit())) {
-            line.append("（提交 ").append(source.commit()).append("）");
-        }
-        return line.toString();
+    /**
+     * 来源一行：只写"npm 软件包"。
+     *
+     * <p>四种提交来源收敛为 npm 分发后，安装文档不再出现仓库地址与提交号——那两项曾是
+     * "用户本机 git 能否访问内网仓库"这类问题的来源，且会把内部主机名写进对外文档。
+     */
+    private String sourceLine() {
+        return "npm 软件包";
     }
 
     private static boolean hasText(String value) {

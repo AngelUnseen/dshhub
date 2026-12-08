@@ -122,7 +122,7 @@ public class PluginPublishRetryService {
             throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
         }
         if (!version.getSubmissionSource().requiresPublication()) {
-            // npm/git 来源恒不可重试（PRD §11 第 17 项：不经发布这一步）；固定文案，不解释来源差异。
+            // npm 来源本来就在源上，没有可重试的发布步骤；固定文案，不解释来源差异。
             throw new PluginApiException(NOT_RETRYABLE, "plugin.error.publishNotRetryable");
         }
         PluginVersionStatus status = version.getStatus();

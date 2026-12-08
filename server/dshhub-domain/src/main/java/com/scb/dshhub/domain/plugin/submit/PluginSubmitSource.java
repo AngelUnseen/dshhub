@@ -30,8 +30,15 @@ public enum PluginSubmitSource {
         throw new IllegalArgumentException("unknown plugin submission source: " + value);
     }
 
-        /** 只有 zip/folder 上传型来源需要平台发布规范化后的包；npm/git 直接上架。 */
+    /**
+     * 只有 npm 来源不需要平台代发：包本来就在源上。
+     *
+     * <p>zip / folder 上传物需要规范化后发布；<b>git 也需要</b>——索引只出现
+     * {@code source.type = "npm"}，客户端不接触任何 git 凭据（SSH / https / insteadOf /
+     * fetch 任意 sha 这些问题因此结构性消失），同时消除"同一个 {@code name@version}
+     * 对应不同 commit"的不一致。
+     */
     public boolean requiresPublication() {
-        return this == ZIP || this == FOLDER;
+        return this == ZIP || this == FOLDER || this == GIT;
     }
 }

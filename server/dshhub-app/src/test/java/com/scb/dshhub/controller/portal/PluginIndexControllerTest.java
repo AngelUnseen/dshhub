@@ -51,6 +51,9 @@ class PluginIndexControllerTest {
         iconStore = mock(PluginIconStorePort.class);
         controller = new PluginIndexController(indexService, installDocService, iconStore, null);
         when(indexService.marketEnabled()).thenReturn(true);
+        when(indexService.indexCacheControl())
+                .thenReturn(PluginMarketContract.indexCacheControl(
+                        PluginMarketContract.INDEX_CACHE_MAX_AGE_SECONDS));
     }
 
     @Test
@@ -87,7 +90,8 @@ class PluginIndexControllerTest {
         assertThat(response.getBody()).isEqualTo(BODY);
         assertThat(response.getHeaders().getETag()).isEqualTo("\"dsh-gen-3\"");
         assertThat(response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL))
-                .isEqualTo(PluginMarketContract.INDEX_CACHE_CONTROL);
+                .isEqualTo(PluginMarketContract.indexCacheControl(
+                        PluginMarketContract.INDEX_CACHE_MAX_AGE_SECONDS));
         assertThat(response.getHeaders().getFirst("X-Content-Type-Options")).isEqualTo("nosniff");
         assertThat(response.getHeaders().getContentType().toString())
                 .isEqualTo("application/json;charset=UTF-8");
@@ -104,7 +108,8 @@ class PluginIndexControllerTest {
         assertThat(response.getBody()).isNull();
         assertThat(response.getHeaders().getETag()).isEqualTo("\"dsh-gen-3\"");
         assertThat(response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL))
-                .isEqualTo(PluginMarketContract.INDEX_CACHE_CONTROL);
+                .isEqualTo(PluginMarketContract.indexCacheControl(
+                        PluginMarketContract.INDEX_CACHE_MAX_AGE_SECONDS));
     }
 
     @Test

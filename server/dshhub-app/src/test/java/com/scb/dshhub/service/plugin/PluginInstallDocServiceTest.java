@@ -110,15 +110,17 @@ class PluginInstallDocServiceTest {
     }
 
     @Test
-    @DisplayName("来源行：git 写仓库地址与 40 位提交号")
-    void renderInstallDocPrintsTheGitCoordinate() {
+    @DisplayName("来源收敛：文档只写「npm 软件包」，不写仓库地址、提交号或 git+ 说明符")
+    void renderInstallDocNeverPrintsAGitCoordinate() {
         String commit = "0123456789abcdef0123456789abcdef01234567";
-        givenTarget(DshIndexSource.git("https://github.com/acme/hello", commit));
+        // 即使版本的提交来源是 git（存量数据的形态），安装文档也只按 npm 分发来描述。
+        givenTarget(DshIndexSource.npm("https://registry.npmjs.org"));
 
         String markdown = service.renderInstallDoc("team-a", "hello", "1.1.0").orElseThrow();
 
-        assertThat(markdown).contains("Git 仓库 https://github.com/acme/hello");
-        assertThat(markdown).contains("提交 " + commit);
+        assertThat(markdown).contains("npm 软件包");
+        assertThat(markdown).doesNotContain("git+");
+        assertThat(markdown).doesNotContain(commit);
     }
 
     @Test

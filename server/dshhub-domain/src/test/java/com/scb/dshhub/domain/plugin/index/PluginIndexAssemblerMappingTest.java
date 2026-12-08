@@ -76,7 +76,7 @@ class PluginIndexAssemblerMappingTest {
                 List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
 
         DshIndexDocument document = assemblerReturning(
-                new DistributionSource.Git("https://git.example.com/team/bar.git", COMMIT))
+                new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"))
                 .assemble(new PluginIndexInput(LocalizedText.enOnly("Market"), null, List.of(), List.of(entry)),
                         ctx());
 
@@ -97,7 +97,7 @@ class PluginIndexAssemblerMappingTest {
                 List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
 
         DshIndexPlugin mapped = assemblerReturning(
-                new DistributionSource.Git("https://git.example.com/team/bar.git", COMMIT))
+                new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"))
                 .assemble(new PluginIndexInput(LocalizedText.enOnly("Market"), null, List.of(),
                         List.of(entry)), ctx()).plugins().get(0);
 
@@ -134,7 +134,7 @@ class PluginIndexAssemblerMappingTest {
                 List.of(PluginIndexVersionRow.of(listedVersion("1.0.0", 1_800_000_000L))));
 
         DshIndexPlugin mapped = assemblerReturning(
-                new DistributionSource.Git("https://git.example.com/team/bar.git", COMMIT))
+                new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"))
                 .assemble(new PluginIndexInput(LocalizedText.enOnly("Market"), null, List.of(),
                         List.of(entry)), ctx()).plugins().get(0);
 
@@ -154,7 +154,7 @@ class PluginIndexAssemblerMappingTest {
                 List.of(PluginIndexVersionRow.of(older), PluginIndexVersionRow.of(newer)));
 
         DshIndexPlugin mapped = assemblerReturning(
-                new DistributionSource.Git("https://git.example.com/team/bar.git", COMMIT))
+                new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"))
                 .assemble(new PluginIndexInput(LocalizedText.enOnly("Market"), null, List.of(),
                         List.of(entry)), ctx()).plugins().get(0);
 

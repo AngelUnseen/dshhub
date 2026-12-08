@@ -143,16 +143,17 @@ components:
           type: object
           properties:
             categories:
-              type: array
+              type: object
               description: >-
-                索引协议字段名沿用 `categories`，**内容改为可见标签清单**（`PRD §8.3` v2.21）：
-                只含 `label_definition.visible_in_filter = TRUE` 且未被删除的标签，按词表 `sort_order` 升序。
-                这样 DSH 客户端零改动即可把原有的分类筛选读成标签筛选。词表增删后随下一轮重建生效。
-              items:
+                **可见标签词表，序列化为对象映射（不是数组）**：键是标签 slug，值是 `{ title }`。
+                内容只含 `label_definition.visible_in_filter = TRUE` 的标签，按词表 `sort_order` 升序写出；
+                词表为空时输出 `{}`，不省略该键。官方 parser 用 `objectAt()` 读取该键，
+                写成数组会导致**整份索引被拒绝**。协议字段名沿用 `categories`，
+                DSH 客户端零改动即可把原有的分类筛选读成标签筛选。
+              additionalProperties:
                 type: object
-                required: [id, title]
+                required: [title]
                 properties:
-                  id: { $ref: '#/components/schemas/PluginLabelSlug' }
                   title: { $ref: '#/components/schemas/LocalizedText' }
             labels: { type: array, items: { type: string }, description: 本期仍不输出（协议字段留空，标签统一由 categories 承载） }
         plugins:
@@ -188,7 +189,12 @@ components:
             **插件无标签时整个字段省略**，因此不放进 required（`PRD §8.3` v2.21）。
             多标签只在站内生效，索引受协议单值限制只体现主标签。
           properties:
-            versions:
+            category:
+              type: string
+              description: >-
+                主标签 slug（`^[a-z0-9][a-z0-9-]{0,63}$`）。**必须命中本文件的 `metadata.categories` 键集合**：
+                引用未声明的 id 会让官方 parser 整份拒绝索引（`references undeclared id`）。
+        versions:
           type: array
           minItems: 1
           items: { $ref: '#/components/schemas/DshIndexVersion' }
@@ -205,20 +211,15 @@ components:
         source:
           description: >-
             **唯一由 `resolveDistributionSource(pluginVersion)` 判定并填充**（§8.1.1），与用户当初选了哪种上传方式**无关**。
-            镜像里已有该包的该版本 → 写 `npm`；镜像是明确 404 → 退 `git`；超时/5xx/网络错误 → **构建失败**（不降级）。
+            **只有 `npm` 一种**（v2.23 来源收敛）：npm / git / zip / folder 四种提交来源在提交后统一收敛为内部
+            npm 分发包，客户端因此不接触任何 git 地址、提交号或凭据。镜像里没有该包该版本（明确 404 = 代发未完成）
+            与超时 / 5xx / 网络错误一样，都是**构建失败**（不降级、不改写成 git）。
             `plugin_version.submission_source`（用户上传方式）**永不进索引**，也不出现在详情页。
-          oneOf:
-            - type: object
-              required: [type, registry]
-              properties:
-                type: { const: npm }
-                registry: { type: string, format: uri }
-            - type: object
-              required: [type, url, commit]
-              properties:
-                type: { const: git }
-                url: { type: string, format: uri }
-                commit: { type: string, pattern: '^[0-9a-f]{40}$' }
+          type: object
+          required: [type, registry]
+          properties:
+            type: { const: npm }
+            registry: { type: string, format: uri }
   responses:
     PluginError:
       description: >-

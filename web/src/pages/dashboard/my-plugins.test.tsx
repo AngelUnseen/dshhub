@@ -138,6 +138,20 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     expect(reason.textContent).toContain('plugin.error.npmUnauthorized')
   })
 
+  it('adds the executable next step for a version conflict, and nothing for a retryable failure', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([
+      makeItem({ awaitingPublishVersion: '1.0.0', publishError: 'PLUGIN_CONFLICT_VERSION_EXISTS' }),
+      makeItem({ namespace: 'team', slug: 'other', awaitingPublishVersion: '2.0.0', publishError: 'PLUGIN_NPM_UNAUTHORIZED' }),
+    ]))
+    renderPage()
+    // 两条失败各有原因行；只有版本冲突那条多一行可执行指引（与技能侧发布页结构一致）。
+    const reasons = await screen.findAllByText(/plugin\.review\.awaitingPublishReason/, { selector: 'p' })
+    expect(reasons).toHaveLength(2)
+    expect(screen.getByText('plugin.error.versionExists.publishHint')).toBeTruthy()
+    // 401 那条不该被塞进"改 version"的建议。
+    expect(screen.getAllByText('plugin.error.versionExists.publishHint')).toHaveLength(1)
+  })
+
   it('keeps listed plugins free of any publish-state block', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({
       status: 'ACTIVE',

@@ -255,3 +255,23 @@ export function pluginVersionExistsHintKey(sourceType: unknown): string {
   }
   return CODE_TO_I18N_KEY.PLUGIN_CONFLICT_VERSION_EXISTS
 }
+
+/**
+ * 代发失败面的**统一指引**（与技能侧 `publish.versionExistsDescription` 同构）。
+ *
+ * 为什么不复用上面的 `hint` / `npmHint`：那两句按**提交来源**分流（"在仓库里升版本"
+ * vs "去上游 npm 发"，对应提交时的冲突）。而代发失败发生在四源收敛之后——zip / folder 作者
+ * 手上没有"仓库"，git 作者也不该被指去配凭据，唯一共通的下一步动作就是**改 `package.json`
+ * 里的 version 再重新提交**，措辞与技能侧「改 SKILL.md 里的 version 再重传」逐句对齐。
+ *
+ * 只有"版本冲突"这一类有下一步动作；registry 5xx / 401 之类靠重试，不给指引。
+ */
+const PLUGIN_PUBLISH_HINT_BY_CODE: Partial<Record<PluginErrorCode, string>> = {
+  PLUGIN_CONFLICT_VERSION_EXISTS: 'plugin.error.versionExists.publishHint',
+}
+
+/** `errorCode → 代发失败指引键`；没有可执行指引时返回 `null`（调用方不渲染第二行）。 */
+export function pluginPublishHintKey(errorCode: unknown): string | null {
+  if (typeof errorCode !== 'string' || !isKnownPluginErrorCode(errorCode)) return null
+  return PLUGIN_PUBLISH_HINT_BY_CODE[errorCode] ?? null
+}

@@ -63,14 +63,14 @@ public class PluginIndexController extends BaseApiController {
         if (matchesEtag(ifNoneMatch, current.etag())) {
             return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
                     .header(HttpHeaders.ETAG, current.etag())
-                    .header(HttpHeaders.CACHE_CONTROL, PluginMarketContract.INDEX_CACHE_CONTROL)
+                    .header(HttpHeaders.CACHE_CONTROL, pluginIndexService.indexCacheControl())
                     .header("X-Content-Type-Options", "nosniff")
                     .build();
         }
         return ResponseEntity.ok()
                 .contentType(APPLICATION_JSON_UTF8)
                 .header(HttpHeaders.ETAG, current.etag())
-                .header(HttpHeaders.CACHE_CONTROL, PluginMarketContract.INDEX_CACHE_CONTROL)
+                .header(HttpHeaders.CACHE_CONTROL, pluginIndexService.indexCacheControl())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(current.bytes());
     }

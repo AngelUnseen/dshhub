@@ -58,12 +58,14 @@ public final class IndexDocumentWriter {
 
         generator.writeFieldName("metadata");
         generator.writeStartObject();
+        // categories 是**对象映射**（key = 标签 slug，value = { title }），不是数组：
+        // 官方 parser 用 objectAt() 读取该键，数组会被整份拒绝（design §8.1）。
         generator.writeFieldName("categories");
-        generator.writeStartArray();
+        generator.writeStartObject();
         for (DshIndexCategory category : document.categories()) {
             writeCategory(generator, category);
         }
-        generator.writeEndArray();
+        generator.writeEndObject();
         generator.writeEndObject();
 
         generator.writeFieldName("plugins");
@@ -76,9 +78,10 @@ public final class IndexDocumentWriter {
         generator.writeEndObject();
     }
 
+    /** {@code categories[<slug>] = { "title": {...} }}：slug 作键，不再重复写 {@code id}。 */
     private void writeCategory(JsonGenerator generator, DshIndexCategory category) throws IOException {
+        generator.writeFieldName(category.id());
         generator.writeStartObject();
-        generator.writeStringField("id", category.id());
         generator.writeFieldName("title");
         writeLocalized(generator, category.title());
         generator.writeEndObject();
@@ -145,14 +148,6 @@ public final class IndexDocumentWriter {
         generator.writeStringField("type", version.source().type());
         if (version.source().isNpm() && hasText(version.source().registry())) {
             generator.writeStringField("registry", version.source().registry());
-        }
-        if (version.source().isGit()) {
-            if (hasText(version.source().url())) {
-                generator.writeStringField("url", version.source().url());
-            }
-            if (hasText(version.source().commit())) {
-                generator.writeStringField("commit", version.source().commit());
-            }
         }
         generator.writeEndObject();
         generator.writeEndObject();

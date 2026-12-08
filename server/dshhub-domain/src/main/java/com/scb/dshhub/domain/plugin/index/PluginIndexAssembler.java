@@ -27,7 +27,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * 索引装配 + 序列化 + 17 条强校验（design §8.1 字段映射表、§8.4 强校验清单）。
+ * 索引装配 + 序列化 + 18 条强校验（design §8.1 字段映射表、§8.4 强校验清单）。
  *
  * <p>三条不变量：
  * <ol>
@@ -39,7 +39,7 @@ import java.util.regex.Pattern;
  * </ol>
  *
  * <p>注意：收录前置条件（可见范围、空间公开性、状态、下架）不是本类的职责——那是
- * {@code PluginIndexQueryRepository} 的过滤，17 条校验里刻意<b>不含</b>可见范围
+ * {@code PluginIndexQueryRepository} 的过滤，18 条校验里刻意<b>不含</b>可见范围
  * （§16 S23：过滤 ≠ 构建失败）。
  */
 public final class PluginIndexAssembler {
@@ -59,7 +59,8 @@ public final class PluginIndexAssembler {
     static final Pattern ICON_PATH = Pattern.compile(
             "^icons/[a-f0-9]{16}(\\.(svg|png|jpg|webp))?$");
 
-    private static final Pattern GIT_COMMIT = Pattern.compile("^[0-9a-f]{40}$");
+    /** 标签 slug（§8.4 第 18 条）：与 {@link DshIndexCategory} 的 javadoc 保持一致。 */
+    static final Pattern CATEGORY_ID = Pattern.compile("^[a-z0-9][a-z0-9-]{0,63}$");
 
     private static final JsonFactory STRICT_FACTORY = JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
@@ -162,7 +163,7 @@ public final class PluginIndexAssembler {
                 versions);
     }
 
-    /** {@code Npm} / {@code Git} 转协议值；{@code Unavailable} 与不自洽的字段都记一条失败。 */
+    /** {@code Npm} 转协议值；{@code Unavailable} 与不自洽的字段都记一条失败。 */
     private DshIndexSource toIndexSource(DistributionSource resolved,
                                          String packageName,
                                          PluginVersion version,
@@ -175,17 +176,9 @@ public final class PluginIndexAssembler {
             }
             return DshIndexSource.npm(npm.registryUrl());
         }
-        if (resolved instanceof DistributionSource.Git git) {
-            if (git.repositoryUrl() == null || git.repositoryUrl().isBlank()
-                    || git.commit() == null || !GIT_COMMIT.matcher(git.commit()).matches()) {
-                errors.add(IndexValidationError.of(IndexValidationError.RULE_SOURCE_COHERENT,
-                        "GIT_SOURCE_INCOMPLETE", packageName + "@" + version.getVersion()));
-                return null;
-            }
-            return DshIndexSource.git(git.repositoryUrl(), git.commit());
-        }
         if (resolved instanceof DistributionSource.Unavailable unavailable) {
-            // 探测不确定 / 两者都无 → 构建失败，绝不降级（§8.4 第 16 条）。
+            // 探测不确定 / 镜像里没有（代发未完成） → 构建失败，绝不降级（§8.4 第 16 条）。
+            // 四种提交来源都收敛为 npm，所以这里没有"退到 git 地址"这一支。
             errors.add(IndexValidationError.of(IndexValidationError.RULE_SOURCE_RESOLVED,
                     "SOURCE_UNAVAILABLE_" + unavailable.reasonCode(),
                     packageName + "@" + version.getVersion()));
@@ -255,7 +248,7 @@ public final class PluginIndexAssembler {
     }
 
     /**
-     * 17 条强校验中的语义部分（第 1/11/12/17 条在 {@link #validateSerialized} 里对字节断言）。
+     * 18 条强校验中的语义部分（第 1/11/12/17 条在 {@link #validateSerialized} 里对字节断言）。
      *
      * @param document 待发布的文档
      * @return 失败清单；空表示通过
@@ -276,8 +269,18 @@ public final class PluginIndexAssembler {
         }
         // 第 9 条：描述与标签标题同样要求结构合法（有值就必须有 en）
         validateLocalized(document.description(), "description", errors);
+        // 第 18 条：词表 id 格式与唯一性（重复键在字节层只会表现为 JSON_PARSE_FAILED，定位不到根因）
+        Set<String> categoryIds = new HashSet<>();
         for (DshIndexCategory category : document.categories()) {
             validateLocalized(category.title(), "category:" + category.id(), errors);
+            if (!CATEGORY_ID.matcher(category.id()).matches()) {
+                errors.add(IndexValidationError.of(IndexValidationError.RULE_CATEGORY_COHERENT,
+                        "CATEGORY_ID_INVALID", category.id()));
+            }
+            if (!categoryIds.add(category.id())) {
+                errors.add(IndexValidationError.of(IndexValidationError.RULE_CATEGORY_COHERENT,
+                        "DUPLICATE_CATEGORY_ID", category.id()));
+            }
         }
 
         Set<String> names = new HashSet<>();
@@ -306,6 +309,12 @@ public final class PluginIndexAssembler {
             }
             validateLocalized(plugin.title(), "title:" + plugin.name(), errors);
             validateLocalized(plugin.description(), "description:" + plugin.name(), errors);
+            // 第 18 条：主标签必须命中词表（官方 parser 对未声明的 id 是整份索引拒绝）
+            if (plugin.category() != null && !plugin.category().isBlank()
+                    && !categoryIds.contains(plugin.category())) {
+                errors.add(IndexValidationError.of(IndexValidationError.RULE_CATEGORY_COHERENT,
+                        "CATEGORY_UNDECLARED", plugin.name() + ":" + plugin.category()));
+            }
             // 第 10 条
             if (plugin.icon() != null && !ICON_PATH.matcher(plugin.icon()).matches()) {
                 errors.add(IndexValidationError.of(IndexValidationError.RULE_ICON_PATH,
@@ -388,7 +397,7 @@ public final class PluginIndexAssembler {
         return writer.write(document);
     }
 
-    /** 装配 → 序列化 → 17 条校验，全部通过才返回字节；任一失败抛 {@link PluginIndexBuildException}。 */
+    /** 装配 → 序列化 → 18 条校验，全部通过才返回字节；任一失败抛 {@link PluginIndexBuildException}。 */
     public byte[] build(PluginIndexInput input, ProbeContext ctx, long maxBytes) {
         DshIndexDocument document = assemble(input, ctx);
         byte[] json = serialize(document);
@@ -420,17 +429,6 @@ public final class PluginIndexAssembler {
             if (source.registry() == null || source.registry().isBlank()) {
                 errors.add(IndexValidationError.of(IndexValidationError.RULE_SOURCE_COHERENT,
                         "NPM_REGISTRY_MISSING", ref));
-            }
-            return;
-        }
-        if (source.isGit()) {
-            if (source.url() == null || source.url().isBlank()) {
-                errors.add(IndexValidationError.of(IndexValidationError.RULE_SOURCE_COHERENT,
-                        "GIT_URL_MISSING", ref));
-            }
-            if (source.commit() == null || !GIT_COMMIT.matcher(source.commit()).matches()) {
-                errors.add(IndexValidationError.of(IndexValidationError.RULE_SOURCE_COHERENT,
-                        "GIT_COMMIT_INVALID", ref));
             }
             return;
         }

@@ -25,7 +25,7 @@
 | `format` | 常量 `1` | 不可配置 |
 | `title` | `{ zh: "{siteName} 插件市场", en: "{siteName} Plugin Market", ko: "{siteName} 플러그인 마켓", ru: "{siteName} Маркетплейс плагинов" }`；`siteName` 取 `SitePresentationService` 的 `siteName` | `siteName` 为空 → 用 `DSHHub`；**`en` 必须有值**，缺失即构建失败 |
 | `description` | 站点一句话介绍（LocalizedText），来自站点展示设置 | 缺失即整体省略该键（不写 `null`） |
-| `metadata.categories` | **可见标签清单**：与技能侧同一张 `label_definition`，取 `visible_in_filter = TRUE` 且未删除者，按 `sort_order` 升序；`id` = 标签 slug，`title` 取 `label_translation`（`PRD §8.3` v2.21） | 词表为空 → 输出空数组（**不省略该键**）；`ko` / `ru` 缺翻译回落 `en`，`en` 必需 |
+| `metadata.categories` | **可见标签词表，序列化为对象映射**：`{ "<slug>": { "title": { ... } } }`。来源与技能侧同一张 `label_definition`，取 `visible_in_filter = TRUE` 者，按 `sort_order` 升序；键是标签 slug，`title` 取 `label_translation`（`PRD §8.3` v2.21） | 词表为空 → 输出 `{}`（**不省略该键**）；`ko` / `ru` 缺翻译回落 `en`，`en` 必需。**该键必须是对象**：官方 parser 用 `objectAt()` 读取，写成数组会整份索引被拒 |
 | `metadata.labels` | 不输出 | — |
 | `metadata.sortKeys` | 不输出（`PRD §4.2` 明确不声明外部指标） | — |
 | `plugins[].name` | `plugin.package_name`（**不是** `namespace/slug`） | — |
@@ -39,7 +39,7 @@
 | `plugins[].versions[]` | 该插件全部 `status='PUBLISHED'` 版本，按 `published_at` **倒序** | 0 个 → 整个插件不进索引（`versions` 不能为空） |
 | `versions[].version` | 精确 SemVer | 生成期校验，非法即构建失败 |
 | `versions[].publishTimestamp` | `plugin_version.published_at`（TIMESTAMPTZ 绝对时刻，输出时折算为 Unix 秒；上架时间，不是提交时间） | 为 NULL 的 PUBLISHED 版本视为缺陷 → 构建失败 |
-| `versions[].source` | **只由 `resolveDistributionSource(version)` 的判定结果填充**（§8.1.1）：镜像里有该包该版本 → `{type:"npm", registry}`；明确 404 才 → `{type:"git", url, commit}`（包固定在仓库根目录，**无 `path`**）。**不按 `submission_source` 回填、不双写** | registry 为空 / commit 非 40 hex → 构建失败；探测超时或 5xx → **构建失败并保留上一版**（不降级）；两者都无 → 构建失败（§8.4 第 16 条） |
+| `versions[].source` | **只由 `resolveDistributionSource(version)` 的判定结果填充**（§8.1.1），且**只有 `npm` 一种**：`{type:"npm", registry}`。四种提交来源收敛为 npm 分发（v2.23），索引不出现 `type:"git"`、`url` 或 `commit`。**不按 `submission_source` 回填、不双写** | registry 为空 → 构建失败；镜像明确 404（代发未完成）或探测超时 / 5xx → **构建失败并保留上一版**（不降级）；§8.4 第 16 条 |
 | `versions[].engines.dsh` | `plugin_version.engines_dsh` | 为空 → `engines` 整体省略；**不得**填入"未声明"等文案 |
 
 不写入索引的内容（硬约束）：任何扫描字段（裁决、能力、红线、指纹、工具版本）、任何凭据（token、URL userinfo）、任何 `null`、任何 `undefined`、站内统计数字。
@@ -53,9 +53,8 @@
 ```java
 // domain/plugin/PluginDistributionSourceResolver.java
 public sealed interface DistributionSource {
-    record Npm(String registry) implements DistributionSource {}
-    record Git(String url, String commit) implements DistributionSource {}
-    enum Unresolved implements DistributionSource { NONE }   // 两者都无 → 调用方必须让构建失败
+    record Npm(String registryUrl, String packageName, String version) implements DistributionSource {}
+    record Unavailable(String reasonCode) implements DistributionSource {}   // 调用方必须让构建失败
 }
 
 public interface PluginDistributionSourceResolver {
@@ -64,16 +63,18 @@ public interface PluginDistributionSourceResolver {
 }
 ```
 
+**只有两种结果，没有 `Git` 这一支（v2.23 来源收敛）**：npm / git / zip / folder 四种提交来源在提交后统一收敛为内部 npm 分发包，因此索引里**只可能出现 `type:"npm"`**。客户端由此不接触任何 git 地址、提交号或凭据——SSH 密钥、https 端点、`url.insteadOf`、fetch 任意 sha 这些本地 git 配置问题全部结构性消失。
+
 判定顺序（**固定，不许调换**）：
 
 | 步骤 | 条件 | 结果 |
 |---|---|---|
 | 1 | 该 `name@version` 在内部 npm 镜像里**存在**（`GET {registry}/{name}/{version}` 200 且 tarball 可取） | `Npm(registry)` |
-| 2 | 镜像返回**明确 404**（HTTP 404 / `E404`） | 退 `Git(git_url, git_commit)`；`source_type='git'` 时 `git_commit` 必非空（DB 约束已保证） |
-| 3 | 镜像返回**超时 / 5xx / 连接失败 / 429 / 401**——任何"我不确定"的答案 | **构建失败**：不切换指针、保留上一版索引、`last_error` 记首条、P1 告警（`PRD §8.6`："生成失败时保留上一版索引继续服务"） |
-| 4 | 镜像 404 **且**该版本没有可用的 `git_url + git_commit` | `Unresolved` → **构建失败**（§8.4 第 16 条）；该版本已不满足收录条件（§8.2），须补制品或下架 |
+| 2 | 镜像返回**明确 404**（HTTP 404 / `E404`） | `Unavailable("NOT_PUBLISHED")` → **构建失败**：包不在镜像里，说明收敛式代发尚未完成，该版本本就不该是 `PUBLISHED`（§8.2）。**不得**退回 `git_url + git_commit` |
+| 3 | 镜像返回**超时 / 5xx / 连接失败 / 429 / 401**——任何"我不确定"的答案 | `Unavailable(errorCode)` → **构建失败**：不切换指针、保留上一版索引、`last_error` 记首条、P1 告警（`PRD §8.6`："生成失败时保留上一版索引继续服务"） |
+| 4 | registry 未配置 | `Unavailable("REGISTRY_NOT_CONFIGURED")` → **构建失败**（fail closed，不猜公网 npm） |
 
-**为什么"抖动必须失败、绝不能降级到 git"（红线）**：降级看起来更"可用"，但它会让同一个 `name@version` 在两次构建里给出**两个不同的安装路径**——第 41 代索引写 npm，第 42 代因为镜像一次 502 改写成 git。后果有两层：① **用户装到的那份可能不是详情页承诺的那份**（git 路径依赖仓库地址 + 提交号仍可用，而 sha512 断言管不到"索引到底写了什么"这一层）；② 索引变成**抖动放大器**：镜像抖一下，全站上传型来源的条目集体改写成 git，DSH 端缓存与安装行为随之翻动。`PRD §13` R13 的立论正是"索引写什么就装什么"——**不确定的答案不允许写进索引**。宁可陈旧一分钟（甚至等到运维修好镜像），也不给 DSH 一份会抖的索引。
+**为什么"不确定或未发布都必须失败"（红线）**：降级看起来更"可用"，但它会让同一个 `name@version` 在两次构建里给出**两个不同的安装路径**——第 41 代索引写 npm，第 42 代因为镜像一次 502 改写别的形式。后果有两层：① **用户装到的那份可能不是详情页承诺的那份**（替代路径依赖仓库地址 + 提交号仍可用，而 sha512 断言管不到"索引到底写了什么"这一层）；② 索引变成**抖动放大器**：镜像抖一下，全站条目集体改写，DSH 端缓存与安装行为随之翻动。`PRD §13` R13 的立论正是"索引写什么就装什么"——**不确定的答案不允许写进索引**。宁可陈旧一分钟（甚至等到运维修好镜像），也不给 DSH 一份会抖的索引。
 
 探测的工程约束：
 
@@ -132,8 +133,8 @@ pluginKey = lower(hex(sha1(utf8(package_name))))[0:16]
 |---|---|---|
 | 动作落库 → `markDirty` | 同步（同事务） | 不排队、不发事件，写一行 `plugin_index_state.is_dirty = true` |
 | `markDirty` → 下一轮 worker 认领 | ≤ 10s | `DSHHUB_PLUGIN_INDEX_INTERVAL_MS=10000`（最坏等待一个间隔） |
-| 认领 → 生成 + 17 条校验 + 指针覆盖 | P95 < 1s @ 500 插件 / P99 < 3s | 单表扫描 + 一次 PUT；500 插件约 2–3 MB，本地/内网 RTT 可忽略。**分发来源探测（§8.1.1）不在这 1s 内**：它有独立预算 `PT20S`，与生成耗时分开计量（§12.1） |
-| 指针切换 → DSH 下次拉取 | ≤ 60s + ε | `Cache-Control: public, max-age=60`；ETag 命中时 304 不加大体传输 |
+| 认领 → 生成 + 18 条校验 + 指针覆盖 | P95 < 1s @ 500 插件 / P99 < 3s | 单表扫描 + 一次 PUT；500 插件约 2–3 MB，本地/内网 RTT 可忽略。**分发来源探测（§8.1.1）不在这 1s 内**：它有独立预算 `PT20S`，与生成耗时分开计量（§12.1） |
+| 指针切换 → DSH 下次拉取 | ≤ 60s + ε | `Cache-Control: public, max-age=60`（部署可经 `dshhub.plugin.market.index-max-age` 调大，**调大即同步放宽本行预算**）；ETag 命中时 304 不加大体传输 |
 | 合计（最坏可感延迟） | **≤ 72s，取整承诺 ≤ 2 分钟** | 给 worker 抖动、S3 慢请求留 48s 余量 |
 
 超过 5 分钟未生效（`plugin_index_state.dirty = true` 且 `updated_at` 距今 > 5min）触发告警，见 §12.3。文案上"通常 1 分钟内生效"由产品侧决定，本设计只保证 2 分钟这个上界。
@@ -146,7 +147,7 @@ pluginKey = lower(hex(sha1(utf8(package_name))))[0:16]
 4. `plugins[].name` 全索引唯一（冲突：**断言失败**并告警，不用"取最早者"降级——已裁决为提交时 409，见 §1.3 D6）。
 5. `plugins[].name` 符合 npm 包名正则（含 scoped）。
 6. `versions` 非空，每个 `version` 是精确 SemVer（不接受 range、不接受 `v` 前缀）。
-7. `versions[].source.type ∈ {npm, git}`，且字段自洽（`npm` 必须有 `registry`；`git` 必须有 40 位小写 hex `commit`）；**该字段必须等于 `resolveDistributionSource` 的返回**（不是从 `submission_source` 抄的）。
+7. `versions[].source.type == "npm"`（v2.23 来源收敛后没有第二支），且 `registry` 非空；出现任何其他 `type`（含 `git`）即构建失败。**该字段必须等于 `resolveDistributionSource` 的返回**（不是从 `submission_source` 抄的）。
 8. `publishTimestamp` 为正整数（秒级，且不晚于 `now + 300`）。
 9. 所有 LocalizedText 结构合法（对象、值非空、无 `null`）。
 10. `icon` 若存在：相对路径、以 `icons/` 开头、键符合 `^[a-f0-9]{16}(\.(svg|png|jpg|webp))?$`。
@@ -155,20 +156,29 @@ pluginKey = lower(hex(sha1(utf8(package_name))))[0:16]
 13. 每个条目的 `homepage` 是绝对 `https:`/`http:` URL 且包含 base path。
 14. 同一索引内 `pluginKey` 唯一。
 15. "扫的就是发的"：`plugin_version.sha512` 与对应最新成功报告的 `tarball_sha512` 相等（不等即构建失败，属供应链告警）。**这条断言一律保留，是本设计的审核与溯源根基，不得以任何"删字段"改动为由移除。** 对 npm 来源，被比对的版本是提交那一刻冻结的 `source_payload.resolvedVersion`（不是构建时的 registry latest）——扫描、代发、索引都读同一个冻结版本，才保证 `sha512` 三方一致（§4.2 第 0/2 条）；若某处改成重解析 latest，这条断言就会失败并暴露供应链绕过。
-16. **分发来源可解析**（本次新增）：每个 `PUBLISHED` 版本经 `resolveDistributionSource` 判定后必须得到 `Npm` 或 `Git` 的**确定结果**；`Unresolved`（镜像 404 且无 git 落点）即构建失败并告警——不许"跳过这一条把插件放进去"，也不许写一个 `type:"none"` 之类的占位（DSH 会整份索引拒绝）。**探测过程中任何超时 / 5xx / 网络错误同样视为本条失败，且不得降级到 git**（§8.1.1 红线）。
+16. **分发来源可解析**：每个 `PUBLISHED` 版本经 `resolveDistributionSource` 判定后必须得到 `Npm` 的**确定结果**；`Unavailable`（镜像明确 404 = 代发未完成、registry 未配置、或探测超时 / 5xx / 401）一律构建失败并告警——不许"跳过这一条把插件放进去"，也不许写一个 `type:"none"` 之类的占位（DSH 会整份索引拒绝）。**任何"我不确定"或"镜像里还没有"都视为本条失败，且不得改写为 git 地址**（§8.1.1 红线）。
 17. **上传方式不得泄漏到索引**：索引字节里**不得出现** `submission_source` 的任何取值（`zip` / `folder` 字面量）与"上传方式"相关字段。做法：生成期对序列化后的字节做一次 `contains("\"zip\"") || contains("\"folder\"")` 检查太脆弱，改为**结构断言**——`DshIndexVersion` 是白名单字段集，序列化用显式 writer（只写声明过的键），未知键根本进不去；再加一条单测：用 `submission_source='zip'` 且镜像有制品的夹具生成索引，断言 `versions[0].source.type == 'npm'` 且整个文档不含 `"zip"`。
 
-17 条全部通过才 `switchPointer`。失败时：指针不动、`dirty` 保持、`last_error` 记录首条错误、告警到管理员（`PRD §13` R2）。
+18. **标签词表自洽**（本次新增）：`metadata.categories` 的每个 id 必须匹配 `^[a-z0-9][a-z0-9-]{0,63}$` 且全索引唯一；`plugins[].metadata.category` 若存在，**必须命中词表的 id 集合**。官方 parser 对"引用未声明的 id"是**整份索引拒绝**（`references undeclared id`），不是跳过该插件——一旦发生，全市场停止更新且错误信息无法指向标签挂载动作。断言失败码：`CATEGORY_ID_INVALID` / `DUPLICATE_CATEGORY_ID` / `CATEGORY_UNDECLARED`。
+
+18 条全部通过才 `switchPointer`。失败时：指针不动、`dirty` 保持、`last_error` 记录首条错误、告警到管理员（`PRD §13` R2）。
 
 ### 8.5 外部校验器现状
 
-现有 `make plugin-index-verify` 调用锁定的 `@deepseek-ai/dsh-plugin-market-index@0.2.3-alpha.3`。该版本没有 CLI 入口，执行会失败。本期不新增 PR 或夜间外部校验任务。索引构建仍执行 §8.4 的校验，`metadata.categories` 仍为数组。
+锁定的 `@deepseek-ai/dsh-plugin-market-index@0.2.3-alpha.3` **只发布库入口**（`parseMarketIndex`），没有 `bin`，所以 `npx <pkg> validate <file>` 必然报 `could not determine executable to run`。门禁改为**直接调用库入口**，分两个目标：
+
+| 目标 | 作用 |
+|---|---|
+| `make plugin-index-contract-check` | 用 `PluginIndexContractExportTest` 把 `IndexDocumentWriter` 的**真实字节**导出到 `target/plugin-index-contract/index.json`，再交给官方 parser 校验。断言的是"Java writer 的产出现在合规"，而不是手写 JSON 文本是否像样 |
+| `make plugin-index-verify` | 校验对象存储里 `current.json` 指向的那一代索引（`PLUGIN_INDEX_FILE` 可直接指定文件），用于发布后核对 |
+
+两者都走 `scripts/plugin-index-verify.mjs`（`import { parseMarketIndex }`，失败打印 `$.path: reason`）。索引构建本身仍执行 §8.4 的 18 条校验；外部 parser 是**第二道独立裁判**，两者同时通过才算合规。
 
 ### 8.6 `metadata.categories` 与 i18n 的关系（v2.21：该键改承载标签）
 
-- 索引里的 `categories[].title` 是**协议字段**，`en` 必需；来源是 `label_translation`（与技能市场同一张表），构建期查库读取，**不写死在 Java 常量、不在插件侧维护第二份词表**。
+- 索引里的 `categories[id].title` 是**协议字段**，`en` 必需；来源是 `label_translation`（与技能市场同一张表），构建期查库读取，**不写死在 Java 常量、不在插件侧维护第二份词表**。
 - 站内筛选 chip 的文案同样取 `label_translation`（按请求 locale 解析，缺失回落 `en`）；索引里的 title 取四语言，`ko` / `ru` 缺翻译时回落 `en`——标签是运营数据，缺翻译不该让索引构建失败（与插件数据校验的严格度刻意不同）。
-- 标签清单**随词表变化**：运营新增或删除标签后，下一轮重建即生效；`visible_in_filter = FALSE` 的标签不进索引、不进筛选栏，但仍可挂在插件上（用于推荐类展示）。
+- 标签清单**随词表变化**：运营新增或删除标签后，下一轮重建即生效；`visible_in_filter = FALSE` 的标签不进索引、不进筛选栏。**插件的主标签必须是可见标签**——主标签会写进 `plugins[].metadata.category`，而该字段必须命中词表（§8.4 第 18 条），不可见标签一旦成为主标签会让**整份索引**被官方 parser 拒绝。若确实需要在插件上挂内部标记，应新建独立的标记机制，而不是复用标签词表。
 - 插件无标签时 `plugins[].metadata.category` 整体省略，索引仍合法（该字段不在 `required` 内，见 §7.3）。**不要**用空串或"其他"兜底——那是给协议塞假数据。
 - 索引协议字段名沿用 `categories` / `category` 不动，是为了让 DSH 客户端零改动；多标签只在站内生效（`PRD §8.3` v2.21）。
 

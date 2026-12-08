@@ -47,8 +47,9 @@
 | `DSHHUB_PLUGIN_INDEX_INTERVAL_MS` | `10000` | 索引重建轮询间隔 |
 | `DSHHUB_PLUGIN_INDEX_LEASE` | `PT2M` | — |
 | `DSHHUB_PLUGIN_INDEX_CACHE_TTL` | `PT60S` | 与 `Cache-Control: max-age=60` 对齐 |
+| `DSHHUB_PLUGIN_MARKET_INDEX_MAX_AGE` | `60` | `/dsh/index.json` 的 `Cache-Control: max-age`（秒）。默认 60，与「发布后 ≤60s + ε 生效」一致；调大会同步拉长可见延迟（§8.3），属于部署侧取舍，不改代码 |
 | `DSHHUB_PLUGIN_INDEX_MAX_BYTES` | `33554432` | 32 MiB 生成期上限 |
-| `DSHHUB_PLUGIN_SOURCE_PROBE_TIMEOUT` | `PT2S` | 单次分发来源探测超时（连接 `PT1S`）。**超时按构建失败处理，绝不降级到 git**（§8.1.1 红线） |
+| `DSHHUB_PLUGIN_SOURCE_PROBE_TIMEOUT` | `PT2S` | 单次分发来源探测超时（连接 `PT1S`）。**超时按构建失败处理，绝不降级成其他分发形式**（§8.1.1 红线） |
 | `DSHHUB_PLUGIN_SOURCE_PROBE_BUDGET` | `PT20S` | 单次构建内全部探测的总预算；超预算同样构建失败并保留上一版索引 |
 | `DSHHUB_PLUGIN_SOURCE_PROBE_CONCURRENCY` | `8` | 探测有界并发；单构建内每个 `name@version` 只探一次（记忆化，不跨构建缓存） |
 | `DSHHUB_PLUGIN_SCAN_TIMEOUT` | `PT120S` | 单次扫描预算（scanner 侧同值） |

@@ -13,7 +13,6 @@ import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.review.ReviewDecisionMethod;
@@ -115,8 +114,8 @@ public class PluginReviewDecisionService {
 
         if (!approve) {
             version.reject("PLUGIN_REVIEW_REJECTED");
-        } else if (version.getSubmissionSource() == PluginSubmitSource.NPM
-                || version.getSubmissionSource() == PluginSubmitSource.GIT) {
+        } else if (!version.getSubmissionSource().requiresPublication()) {
+            // 只有 npm 来源本来就在源上，审核通过即可上架；其余来源都要先由平台代发。
             version.markPublished(now);
             plugin.pointToLatestVersion(version.getId());
             plugins.save(plugin);

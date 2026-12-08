@@ -60,8 +60,8 @@ class PluginDistributionSourceResolverTest {
     }
 
     @Test
-    @DisplayName("步骤 2：明确 404 且版本有 git 落点 → Git")
-    void fallsBackToGitOnExplicit404() {
+    @DisplayName("明确 404 → Unavailable(NOT_PUBLISHED)：代发未完成，不再退到 git")
+    void explicit404MeansThePublicationIsNotDone() {
         NpmRegistryPort registry = mock(NpmRegistryPort.class);
         when(registry.resolveMetadata(anyString(), anyString()))
                 .thenThrow(npmError("PLUGIN_NPM_PACKAGE_NOT_FOUND"));
@@ -70,12 +70,14 @@ class PluginDistributionSourceResolverTest {
 
         DistributionSource resolved = resolver.resolve("bar", version("1.0.0"), ctx());
 
-        assertThat(resolved).isInstanceOf(DistributionSource.Git.class);
-        assertThat(((DistributionSource.Git) resolved).commit()).isEqualTo(COMMIT);
+        // 四种提交来源收敛为 npm 分发：镜像里查不到就是"代发没成功"，索引侧不得写 git 地址。
+        assertThat(resolved).isInstanceOf(DistributionSource.Unavailable.class);
+        assertThat(((DistributionSource.Unavailable) resolved).reasonCode())
+                .isEqualTo(DefaultPluginDistributionSourceResolver.NOT_PUBLISHED);
     }
 
     @Test
-    @DisplayName("步骤 3：5xx / 超时 / 401 / 429 → Unavailable，绝不降级到 git")
+    @DisplayName("步骤 3：5xx / 超时 / 401 / 429 → Unavailable，绝不降级")
     void neverFallsBackOnUncertainAnswers() {
         for (String errorCode : java.util.List.of("PLUGIN_NPM_REGISTRY_UNREACHABLE",
                 "PLUGIN_NPM_UNAUTHORIZED", "PLUGIN_NPM_REGISTRY_PUBLISH_FAILED")) {
@@ -92,20 +94,24 @@ class PluginDistributionSourceResolverTest {
     }
 
     @Test
-    @DisplayName("步骤 4：404 且无 git 落点 → Unavailable(NO_ARTIFACT)")
-    void reportsNoArtifactWhenNeitherSourceExists() {
+    @DisplayName("git 提交来源的版本同样不退到 git：镜像里没有就等于不可分发")
+    void gitSourcedVersionNeverFallsBackToGit() {
         NpmRegistryPort registry = mock(NpmRegistryPort.class);
         when(registry.resolveMetadata(anyString(), anyString()))
                 .thenThrow(npmError("PLUGIN_NPM_PACKAGE_NOT_FOUND"));
-        PluginVersion withoutGit = new PluginVersion(1L, "1.0.0", PluginSourceType.NPM,
-                PluginSubmitSource.NPM, "author-1");
+        // 版本本身带着 git_url + git_commit（收敛前会渲染成 git 安装命令），收敛后一律忽略。
+        PluginVersion gitVersion = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
+                PluginSubmitSource.GIT, "author-1");
+        gitVersion.setGitUrl("git@git.corp:team/bar.git");
+        gitVersion.setGitCommit(COMMIT);
         DefaultPluginDistributionSourceResolver resolver =
                 new DefaultPluginDistributionSourceResolver(registry, "https://npm.example.com");
 
-        DistributionSource resolved = resolver.resolve("bar", withoutGit, ctx());
+        DistributionSource resolved = resolver.resolve("bar", gitVersion, ctx());
 
         assertThat(resolved).isInstanceOf(DistributionSource.Unavailable.class);
-        assertThat(((DistributionSource.Unavailable) resolved).reasonCode()).isEqualTo("NO_ARTIFACT");
+        assertThat(((DistributionSource.Unavailable) resolved).reasonCode())
+                .isEqualTo(DefaultPluginDistributionSourceResolver.NOT_PUBLISHED);
     }
 
     @Test

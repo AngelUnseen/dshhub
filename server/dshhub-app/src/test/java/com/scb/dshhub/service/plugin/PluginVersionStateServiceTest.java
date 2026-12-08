@@ -257,8 +257,8 @@ class PluginVersionStateServiceTest {
     }
 
     @Test
-    @DisplayName("CLEAR + git takes the same direct listing branch as npm")
-    void clearGitListsDirectly() {
+    @DisplayName("CLEAR + git also schedules a publication task：索引只出现 npm 来源，git 由平台代发")
+    void clearGitQueuesPublication() {
         PluginVersion version = scanningVersion(PluginSubmitSource.GIT);
         TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
                 "fingerprint", "tool", 2, 5L);
@@ -266,8 +266,9 @@ class PluginVersionStateServiceTest {
         service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.GIT), report,
                 new PluginScanDecision().judge(report));
 
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
-        verify(publicationTasks, never()).save(any());
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
+        verify(publicationTasks).save(Mockito.argThat(task -> task.getPluginVersionId().equals(VERSION_ID)));
+        verify(indexStates, never()).save(any());
     }
 
     @Test

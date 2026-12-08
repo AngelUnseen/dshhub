@@ -39,7 +39,7 @@ class ProbeContextMemoizationTest {
         });
         ctx.computeIfAbsent("@team/baz@2.0.0", key -> {
             probes[0]++;
-            return new DistributionSource.Git("https://git.example.com/baz.git", "0".repeat(40));
+            return new DistributionSource.Npm("https://npm.example.com", "@team/baz", "2.0.0");
         });
 
         assertThat(probes[0]).isEqualTo(2);

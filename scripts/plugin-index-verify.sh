@@ -1,40 +1,58 @@
 #!/usr/bin/env bash
-# Verify the currently published plugin index with the pinned DSH validator.
-# Contract: design/backend/15 §8.5 (T01 scaffold; T06 supplies the fixture/storage path).
+# Verify a plugin index with the pinned DSH validator (design §8.5).
 #
-# CI may fetch the validator with npx; runtime code must never do so.
+# Two entry points:
+#   1. PLUGIN_INDEX_FILE=<path>            validate that file directly (no storage needed)
+#   2. PLUGIN_INDEX_STORAGE_DIR=<root>     resolve dsh/index/current.json → versioned object
+#
 # T01 finding: the pinned 0.2.3-alpha.3 tarball publishes a library entry point
-# (parseMarketIndex) but no `bin`, so the design's `... validate <file>` form
-# fails closed with "could not determine executable to run". The command is kept
-# verbatim here; resolving the CLI/protocol mismatch needs a design decision,
-# not a local workaround.
+# (parseMarketIndex) but no `bin`, so the design's `... validate <file>` form fails
+# closed with "could not determine executable to run". We therefore call the library
+# entry point ourselves via scripts/plugin-index-verify.mjs — same validator, same
+# semantics, and the error carries a JSON path.
+#
+# ESM caveat: NODE_PATH does not affect `import` resolution, so the helper script must
+# be copied next to the installed node_modules before running it.
+#
 # Usage:
-#   PLUGIN_INDEX_STORAGE_DIR=/path/to/storage make plugin-index-verify
+#   PLUGIN_INDEX_FILE=path/to/index.json bash scripts/plugin-index-verify.sh
+#   PLUGIN_INDEX_STORAGE_DIR=/path/to/storage bash scripts/plugin-index-verify.sh
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STORAGE_DIR="${PLUGIN_INDEX_STORAGE_DIR:-}"
+INDEX_FILE="${PLUGIN_INDEX_FILE:-}"
 VALIDATE_VERSION="${PLUGIN_INDEX_VALIDATE_VERSION:-0.2.3-alpha.3}"
-
-if [[ -z "$STORAGE_DIR" ]]; then
-  echo "plugin-index-verify: PLUGIN_INDEX_STORAGE_DIR is required (local object-storage root)" >&2
-  exit 2
-fi
-if [[ ! -d "$STORAGE_DIR" ]]; then
-  echo "plugin-index-verify: storage directory does not exist: $STORAGE_DIR" >&2
-  exit 2
-fi
-
-POINTER="$STORAGE_DIR/dsh/index/current.json"
-if [[ ! -f "$POINTER" ]]; then
-  echo "plugin-index-verify: missing pointer object $POINTER" >&2
-  echo "plugin-index-verify: generate an index first (fixture is owned by T06)" >&2
-  exit 3
-fi
+SOURCE_URL="${PLUGIN_INDEX_SOURCE_URL:-https://hub.example.com/dsh/index.json}"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-KEY="$(python3 - "$POINTER" <<'PY'
+if [[ -n "$INDEX_FILE" ]]; then
+  if [[ ! -f "$INDEX_FILE" ]]; then
+    echo "plugin-index-verify: PLUGIN_INDEX_FILE does not exist: $INDEX_FILE" >&2
+    exit 2
+  fi
+  OBJECT="$INDEX_FILE"
+  TARGET_LABEL="$INDEX_FILE"
+else
+  if [[ -z "$STORAGE_DIR" ]]; then
+    echo "plugin-index-verify: set PLUGIN_INDEX_FILE or PLUGIN_INDEX_STORAGE_DIR" >&2
+    exit 2
+  fi
+  if [[ ! -d "$STORAGE_DIR" ]]; then
+    echo "plugin-index-verify: storage directory does not exist: $STORAGE_DIR" >&2
+    exit 2
+  fi
+
+  POINTER="$STORAGE_DIR/dsh/index/current.json"
+  if [[ ! -f "$POINTER" ]]; then
+    echo "plugin-index-verify: missing pointer object $POINTER" >&2
+    echo "plugin-index-verify: generate an index first (make plugin-index-fixture)" >&2
+    exit 3
+  fi
+
+  KEY="$(python3 - "$POINTER" <<'PY'
 import json
 import sys
 
@@ -53,11 +71,18 @@ print(pointer["key"])
 PY
 )"
 
-OBJECT="$STORAGE_DIR/$KEY"
-if [[ ! -f "$OBJECT" ]]; then
-  echo "plugin-index-verify: current.json points to missing object: $OBJECT" >&2
-  exit 4
+  OBJECT="$STORAGE_DIR/$KEY"
+  if [[ ! -f "$OBJECT" ]]; then
+    echo "plugin-index-verify: current.json points to missing object: $OBJECT" >&2
+    exit 4
+  fi
+  TARGET_LABEL="$KEY"
 fi
 
-echo "plugin-index-verify: validating $KEY with @deepseek-ai/dsh-plugin-market-index@$VALIDATE_VERSION"
-npx --yes "@deepseek-ai/dsh-plugin-market-index@${VALIDATE_VERSION}" validate "$OBJECT"
+echo "plugin-index-verify: validating $TARGET_LABEL with @deepseek-ai/dsh-plugin-market-index@$VALIDATE_VERSION"
+
+# 依赖装到临时目录，再把手写入口拷到同一目录：ESM 按脚本所在目录向上找 node_modules。
+npm install --prefix "$TMP_DIR" --no-save --no-audit --no-fund \
+  "@deepseek-ai/dsh-plugin-market-index@${VALIDATE_VERSION}" >/dev/null
+cp "$SCRIPT_DIR/plugin-index-verify.mjs" "$TMP_DIR/verify.mjs"
+node "$TMP_DIR/verify.mjs" "$OBJECT" "$SOURCE_URL"

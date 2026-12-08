@@ -1,4 +1,4 @@
-.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci plugin-index-verify plugin-index-fixture web-lint-gate
+.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci plugin-index-verify plugin-index-fixture plugin-index-contract-check web-lint-gate
 
 .DEFAULT_GOAL := help
 DEV_DIR := .dev
@@ -295,6 +295,14 @@ lint-web: ## 前端代码检查
 
 plugin-index-verify: ## 用锁定版本校验 current.json 指向的插件索引（CI 可联网）
 	PLUGIN_INDEX_VALIDATE_VERSION=$(PLUGIN_INDEX_VERIFY_VERSION) bash scripts/plugin-index-verify.sh
+
+plugin-index-contract-check: ## 用官方 parser 校验 Java writer 产出的真实字节（design §8.5）
+	cd server && ./mvnw -q -pl dshhub-domain -am test \
+		-Dtest=PluginIndexContractExportTest -DfailIfNoTests=false \
+		-Dsurefire.failIfNoSpecifiedTests=false
+	PLUGIN_INDEX_FILE=server/dshhub-domain/target/plugin-index-contract/index.json \
+		PLUGIN_INDEX_VALIDATE_VERSION=$(PLUGIN_INDEX_VERIFY_VERSION) \
+		bash scripts/plugin-index-verify.sh
 
 plugin-index-fixture: ## 在本地对象存储里生成一份契约形状的插件索引（无需数据库 / private registry）
 	PLUGIN_INDEX_STORAGE_DIR="$${PLUGIN_INDEX_STORAGE_DIR:-$${DSHHUB_STORAGE_LOCAL_BASE_PATH:-./.data/storage}}" \

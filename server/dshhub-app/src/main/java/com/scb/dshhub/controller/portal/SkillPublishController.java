@@ -38,6 +38,21 @@ public class SkillPublishController extends BaseApiController {
     private final SkillPackagePreviewService packagePreview;
 
     /**
+     * 创建技能包预览与发布控制器。
+     */
+    public SkillPublishController(SkillPublishAppService skillPublishService,
+                                  SkillPackageArchiveExtractor skillPackageArchiveExtractor,
+                                  ApiResponseFactory responseFactory,
+                                  DSHHubMetrics dshHubMetrics,
+                                  SkillPackagePreviewService packagePreview) {
+        super(responseFactory);
+        this.skillPublishService = skillPublishService;
+        this.skillPackageArchiveExtractor = skillPackageArchiveExtractor;
+        this.dshHubMetrics = dshHubMetrics;
+        this.packagePreview = packagePreview;
+    }
+
+    /**
      * 预览技能包。
      */
     @PostMapping(value = "/package-preview", consumes = "multipart/form-data")
@@ -54,21 +69,6 @@ public class SkillPublishController extends BaseApiController {
         } catch (IllegalArgumentException exception) {
             throw new DomainBadRequestException("error.skill.publish.package.invalid", exception.getMessage());
         }
-    }
-
-    /**
-     * 创建技能包预览与发布控制器。
-     */
-    public SkillPublishController(SkillPublishAppService skillPublishService,
-                                  SkillPackageArchiveExtractor skillPackageArchiveExtractor,
-                                  ApiResponseFactory responseFactory,
-                                  DSHHubMetrics dshHubMetrics,
-                                  SkillPackagePreviewService packagePreview) {
-        super(responseFactory);
-        this.skillPublishService = skillPublishService;
-        this.skillPackageArchiveExtractor = skillPackageArchiveExtractor;
-        this.dshHubMetrics = dshHubMetrics;
-        this.packagePreview = packagePreview;
     }
 
     /**

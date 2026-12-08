@@ -131,10 +131,9 @@ class PluginReviewDecisionServiceTest {
         assertThat(json.path("reason").asText()).isEqualTo("reason");
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"NPM", "GIT"})
-    @DisplayName("npm/git 审核通过：同一事务直接 PUBLISHED（markDirty + 两条审计），APPROVED 不落库")
-    void npmAndGitApprovalListsDirectly(String source) throws Exception {
+    @Test
+    @DisplayName("npm 审核通过：同一事务直接 PUBLISHED（markDirty + 两条审计），APPROVED 不落库")
+    void npmApprovalListsDirectly() throws Exception {
         ReviewTask task = task();
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
@@ -149,7 +148,7 @@ class PluginReviewDecisionServiceTest {
         when(version.getScanReportId()).thenReturn(REPORT_ID);
         when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
         when(report.getPluginVersionId()).thenReturn(VERSION_ID);
-        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.valueOf(source));
+        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.NPM);
         when(requestIds.current()).thenReturn("request-test");
 
         ReviewTask result = service.decide(task, true, null, "admin",
@@ -165,6 +164,37 @@ class PluginReviewDecisionServiceTest {
                 eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), anyString());
         assertThat(actions.getAllValues()).containsExactly(
                 "PLUGIN_REVIEW_APPROVED", "PLUGIN_VERSION_LISTED");
+    }
+
+    @Test
+    @DisplayName("git 审核通过：与 zip/folder 同路，进代发队列而不是直接上架（索引只出现 npm）")
+    void gitApprovalOnlyQueuesThePublication() throws Exception {
+        ReviewTask task = task();
+        Plugin plugin = mock(Plugin.class);
+        PluginVersion version = mock(PluginVersion.class);
+        PluginScanReport report = mock(PluginScanReport.class);
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugin.getId()).thenReturn(PLUGIN_ID);
+        when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(version.getId()).thenReturn(VERSION_ID);
+        when(version.getPluginId()).thenReturn(PLUGIN_ID);
+        when(version.getScanReportId()).thenReturn(REPORT_ID);
+        when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
+        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
+        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.GIT);
+        when(requestIds.current()).thenReturn("request-test");
+
+        service.decide(task, true, null, "admin",
+                Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);
+
+        verify(version).queueInternalPublication();
+        var publicationTask = org.mockito.ArgumentCaptor.forClass(
+                com.scb.dshhub.domain.plugin.PluginPublicationTask.class);
+        verify(publicationTasks).save(publicationTask.capture());
+        assertThat(publicationTask.getValue().getPluginVersionId()).isEqualTo(VERSION_ID);
+        verify(version, never()).markPublished(any(Instant.class));
+        verify(index, never()).rebuild();
     }
 
     @Test

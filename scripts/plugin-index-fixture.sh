@@ -48,7 +48,9 @@ body() {
     "ru": "${SITE_NAME} Маркетплейс плагинов"
   },
   "metadata": {
-    "categories": []
+    "categories": {
+      "demo": { "title": { "zh": "示例", "en": "Demo" } }
+    }
   },
   "plugins": [
     {
@@ -61,9 +63,8 @@ body() {
           "version": "${VERSION}",
           "publishTimestamp": ${PUBLISHED_AT},
           "source": {
-            "type": "git",
-            "url": "https://git.example.com/team/demo-plugin.git",
-            "commit": "0123456789abcdef0123456789abcdef01234567"
+            "type": "npm",
+            "registry": "https://npm.example.com/repository/npm/"
           }
         }
       ]

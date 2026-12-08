@@ -4322,7 +4322,8 @@
       "versionExists": {
         "title": "This version already exists",
         "hint": "This version already exists. Bump the version in the repository and submit again.",
-        "npmHint": "This version already exists. Publish a new version upstream on npm and submit again."
+        "npmHint": "This version already exists. Publish a new version upstream on npm and submit again.",
+        "publishHint": "This plugin version has already been published. Update the version in package.json and submit again."
       },
       "packageNameTaken": "Already listed in the {{namespace}} namespace",
       "packageNameArchived": "This package name belongs to an archived plugin; unarchive it first",

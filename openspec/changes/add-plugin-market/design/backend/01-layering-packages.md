@@ -28,7 +28,7 @@
 | 类名 | `PluginVisibilityPolicy`（domain 层**纯函数**，无状态、不注入仓储、不发事件；同包与 `PluginDistributionSourceResolver` 并列） |
 | 职责一句话 | 由 `plugin.visibility` + `namespace.is_public` + `actor` 判出 `{ inIndex, canView, statusKey, noticeKey }`，回答"进不进公共索引 / 谁能看 / 显示哪档状态文案 / 配哪条说明句" |
 | 唯一入口约束 | **详情页、安装文档、图标、包内文件、站内列表、索引生成六处全部调它**，禁止在别处再写一个判定（不得在任何调用方出现 `if (isPublic && visibility == PUBLIC)` 这类组合判断，也不得有第二个按可见范围分支的实现）——判定散一处就是一个入口漏判，`§16 S23/S24` 会红 |
-| 与索引的关系 | 索引生成只读 `inIndex`（`§8.1` 收录前置条件）；非 `PUBLIC` 是**过滤**、不是构建失败（`§8.4` 的 17 条强校验不含此项） |
+| 与索引的关系 | 索引生成只读 `inIndex`（`§8.1` 收录前置条件）；非 `PUBLIC` 是**过滤**、不是构建失败（`§8.4` 的 18 条强校验不含此项） |
 | 与状态文案的关系 | 站内渲染只读 `statusKey` / `noticeKey`（键见 `§10.5` 的 `plugin.visibility.status.*` / `plugin.visibility.notice.*`），不重新判范围；未收录原因用 `PRD §3.4` 既有字面量（`§5.4`） |
 
 ### 3.2 类图

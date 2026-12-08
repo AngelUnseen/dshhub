@@ -287,12 +287,9 @@ public class PluginQueryService {
                 ? resolveSource(plugin.getPackageName(), headline)
                 : Optional.empty();
         // 受限范围打不开公开安装文档（{@code /dsh/install/**} 匿名一律 404），才额外给手工命令。
-        String manualInstallCommand = published && !publiclyVisible
-                ? installSource
-                        .map(source -> source.isGit()
-                                ? PluginInstallDocTemplate.gitCommand(source.url(), source.commit())
-                                : PluginInstallDocTemplate.command(plugin.getPackageName(), version))
-                        .orElse(null)
+        // 来源收敛为 npm 后只有一种命令形态，不再按 git/npm 分支。
+        String manualInstallCommand = published && !publiclyVisible && installSource.isPresent()
+                ? PluginInstallDocTemplate.command(plugin.getPackageName(), version)
                 : null;
         boolean isReadOnly = ownerAccess.isReadOnly(plugin, userId, platformRoles);
 
@@ -489,7 +486,6 @@ public class PluginQueryService {
         DistributionSource resolved = pluginDistributionSourceResolver.resolve(packageName, version, ctx);
         DshIndexSource source = switch (resolved) {
             case DistributionSource.Npm npm -> DshIndexSource.npm(npm.registryUrl());
-            case DistributionSource.Git git -> DshIndexSource.git(git.repositoryUrl(), git.commit());
             case DistributionSource.Unavailable unavailable -> {
                 log.debug("Distribution source unavailable for {}: {}", key, unavailable.reasonCode());
                 yield null;

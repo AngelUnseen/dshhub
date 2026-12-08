@@ -26,11 +26,10 @@ class PluginInstallDocRendererTest {
 
     private final PluginInstallDocRenderer renderer = new PluginInstallDocRenderer();
 
-    private static PluginInstallDocRenderer.InstallDoc gitDoc() {
+    private static PluginInstallDocRenderer.InstallDoc doc() {
         return new PluginInstallDocRenderer.InstallDoc(
                 "示例站", "team", "bar", "@team/bar", "1.2.3", ">=1.0.0",
-                DshIndexSource.git("https://git.example.com/team/bar.git",
-                        "0123456789abcdef0123456789abcdef01234567"),
+                DshIndexSource.npm("https://npm.example.com"),
                 "https://hub.example.com/dsh/install/team/bar/1.2.3.md",
                 "https://hub.example.com/plugins/team/bar");
     }
@@ -38,7 +37,7 @@ class PluginInstallDocRendererTest {
     @Test
     @DisplayName("7 段按固定顺序出现")
     void rendersSevenSectionsInOrder() {
-        String markdown = renderer.render(gitDoc());
+        String markdown = renderer.render(doc());
 
         int previous = -1;
         for (String section : PluginInstallDocTemplate.SECTION_ORDER) {
@@ -52,7 +51,7 @@ class PluginInstallDocRendererTest {
     @Test
     @DisplayName("安装命令逐字符固定，版本段与页面版本一致")
     void rendersTheFixedInstallCommand() {
-        String markdown = renderer.render(gitDoc());
+        String markdown = renderer.render(doc());
 
         assertThat(markdown).contains(
                 "dsh plugin --profile <profile> add @team/bar@1.2.3");
@@ -63,25 +62,21 @@ class PluginInstallDocRendererTest {
     }
 
     @Test
-    @DisplayName("来源只写 npm / git，不泄漏内部主机名之外的凭据")
+    @DisplayName("来源行固定为「npm 软件包」：不写仓库地址、提交号、registry 或 git 说明符")
     void describesSourceWithoutCredentials() {
-        String npmMarkdown = renderer.render(new PluginInstallDocRenderer.InstallDoc(
-                "示例站", "team", "bar", "@team/bar", "1.2.3", null,
-                DshIndexSource.npm("https://npm.example.com"),
-                "https://hub.example.com/dsh/install/team/bar/1.2.3.md",
-                "https://hub.example.com/plugins/team/bar"));
-        assertThat(npmMarkdown).contains("来源：npm 软件包");
-        assertThat(npmMarkdown).doesNotContain("https://npm.example.com");
+        String markdown = renderer.render(doc());
 
-        String gitMarkdown = renderer.render(gitDoc());
-        assertThat(gitMarkdown).contains("Git 仓库 https://git.example.com/team/bar.git");
-        assertThat(gitMarkdown).contains("0123456789abcdef0123456789abcdef01234567");
+        assertThat(markdown).contains("来源：npm 软件包");
+        // 来源收敛后安装文档与 git 无关：不出现 registry 地址、仓库地址、提交号或 git+ 说明符。
+        assertThat(markdown).doesNotContain("https://npm.example.com");
+        assertThat(markdown).doesNotContain("git+");
+        assertThat(markdown).doesNotContain("0123456789abcdef0123456789abcdef01234567");
     }
 
     @Test
     @DisplayName("全文不含凭据、能力/风险摘要、裁决字样")
     void containsNoSecretsAndNoDisclosure() {
-        String markdown = renderer.render(gitDoc());
+        String markdown = renderer.render(doc());
 
         assertThat(CREDENTIALS.matcher(markdown).find()).isFalse();
         assertThat(markdown)
@@ -98,7 +93,7 @@ class PluginInstallDocRendererTest {
     @Test
     @DisplayName("⑦ 段逐字包含 PRD §5.3 的固定句（匿名只读 / 无需凭据 / 联系管理员）")
     void section7CarriesTheFixedNoticeVerbatim() {
-        String markdown = renderer.render(gitDoc());
+        String markdown = renderer.render(doc());
 
         // 逐字，不改写、不翻译、不拆句：这句是用户遇到权限错误时的唯一指引。
         assertThat(markdown).contains(
