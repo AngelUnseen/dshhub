@@ -124,7 +124,7 @@ class PromotionDeletionPostgresTest {
                 Long.class, graph.initialId())).isEqualTo(graph.target().getId());
         assertThat(jdbc.queryForObject("SELECT count(*) FROM skill_version WHERE skill_id = ?",
                 Integer.class, graph.source().getId())).isEqualTo(2);
-        deletion.hardDeleteSkill(graph.source(), graph.teamSlug(), graph.owner(), null, null);
+        deletion.hardDeleteSkill(graph.source(), graph.teamSlug(), graph.owner(), null, null, null);
         assertThat(skills.existsById(graph.source().getId())).isFalse();
         assertThat(jdbc.queryForObject("SELECT status FROM promotion_revocation_request WHERE id = ?",
                 String.class, request.getId())).isEqualTo("APPROVED");
@@ -135,7 +135,7 @@ class PromotionDeletionPostgresTest {
     }
 
     private void assertDeletionBlocked(Skill skill, String namespace, String actor) {
-        assertThatThrownBy(() -> deletion.hardDeleteSkill(skill, namespace, actor, null, null))
+        assertThatThrownBy(() -> deletion.hardDeleteSkill(skill, namespace, actor, null, null, null))
                 .isInstanceOf(DomainBadRequestException.class).hasMessageContaining("promotion.revocation.required");
     }
 

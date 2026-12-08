@@ -6,7 +6,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy;
 import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.service.AuditRequestContext;
@@ -67,7 +66,7 @@ public class PluginDeleteAppService {
         Plugin plugin = pluginRepository.findById(pluginId)
                 .orElseThrow(() -> new DomainNotFoundException("error.plugin.notFound", pluginId));
         Namespace namespace = namespaceRepository.findById(plugin.getNamespaceId())
-                .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", plugin.getNamespaceId()));
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.id.notFound", plugin.getNamespaceId()));
         return deleteExistingPlugin(plugin, namespace.getSlug(), plugin.getSlug(), userId, auditRequestContext, false, null);
     }
 
@@ -94,9 +93,9 @@ public class PluginDeleteAppService {
                                                    PlatformPrincipal principal,
                                                    AuditRequestContext auditContext) {
         Plugin plugin = pluginRepository.findById(pluginId)
-                .orElseThrow(() -> new DomainNotFoundException("error.notFound", pluginId));
+                .orElseThrow(() -> new DomainNotFoundException("error.plugin.notFound", pluginId));
         Namespace namespace = namespaceRepository.findById(plugin.getNamespaceId())
-                .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", plugin.getNamespaceId()));
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.id.notFound", plugin.getNamespaceId()));
         return deleteExistingPlugin(
                 plugin,
                 namespace.getSlug(),

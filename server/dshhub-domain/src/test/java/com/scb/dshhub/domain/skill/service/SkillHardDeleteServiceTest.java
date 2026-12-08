@@ -123,7 +123,7 @@ class SkillHardDeleteServiceTest {
                 new SkillFile(22L, "README.md", 20L, "text/markdown", "sha2", "skills/7/22/README.md")
         ));
 
-        service.hardDeleteSkill(skill, "global", "super-1", "127.0.0.1", "JUnit");
+        service.hardDeleteSkill(skill, "global", "super-1", "req-abc", "127.0.0.1", "JUnit");
 
         InOrder inOrder = inOrder(skillRepository, skillVersionRepository);
         inOrder.verify(skillRepository).save(skill);
@@ -153,7 +153,7 @@ class SkillHardDeleteServiceTest {
                 "DELETE_SKILL_HARD",
                 "SKILL",
                 7L,
-                null,
+                "req-abc",
                 "127.0.0.1",
                 "JUnit",
                 "{\"namespaceId\":9,\"slug\":\"demo-skill\"}"
@@ -174,7 +174,7 @@ class SkillHardDeleteServiceTest {
 
         TransactionSynchronizationManager.initSynchronization();
 
-        service.hardDeleteSkill(skill, "global", "super-1", "127.0.0.1", "JUnit");
+        service.hardDeleteSkill(skill, "global", "super-1", null, "127.0.0.1", "JUnit");
 
         verify(objectStorageService, never()).deleteObjects(argThat(keys -> !keys.isEmpty()));
 
@@ -203,7 +203,7 @@ class SkillHardDeleteServiceTest {
 
         TransactionSynchronizationManager.initSynchronization();
 
-        service.hardDeleteSkill(skill, "global", "super-1", "127.0.0.1", "JUnit");
+        service.hardDeleteSkill(skill, "global", "super-1", null, "127.0.0.1", "JUnit");
 
         for (TransactionSynchronization synchronization : TransactionSynchronizationManager.getSynchronizations()) {
             synchronization.afterCommit();
@@ -250,7 +250,7 @@ class SkillHardDeleteServiceTest {
         setField(target, "id", 7L);
         target.setSourceSkillId(3L);
 
-        assertThatThrownBy(() -> service.hardDeleteSkill(target, "global", "owner-1", null, null))
+        assertThatThrownBy(() -> service.hardDeleteSkill(target, "global", "owner-1", null, null, null))
                 .isInstanceOf(DomainBadRequestException.class);
         verify(skillRepository, never()).delete(target);
     }

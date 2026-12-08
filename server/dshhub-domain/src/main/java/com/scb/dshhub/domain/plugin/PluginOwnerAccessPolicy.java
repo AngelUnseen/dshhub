@@ -32,7 +32,7 @@ public class PluginOwnerAccessPolicy {
             return false;
         }
         var namespace = namespaces.findById(plugin.getNamespaceId())
-                .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", plugin.getNamespaceId()));
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.id.notFound", plugin.getNamespaceId()));
         return namespace.getType() == NamespaceType.TEAM
                 && members.findByNamespaceIdAndUserId(plugin.getNamespaceId(), actor).isEmpty();
     }

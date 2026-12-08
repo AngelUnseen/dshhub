@@ -9,6 +9,7 @@ import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.skill.service.SkillHardDeleteService;
+import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.search.SearchIndexService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,12 +38,14 @@ class SkillDeleteAppServiceTest {
     private SearchIndexService searchIndexService;
     @Mock
     private NamespaceRepository namespaceRepository;
+    @Mock
+    private RequestIdAccessor requestIdAccessor;
 
     private SkillDeleteAppService service;
 
     @BeforeEach
     void setUp() {
-        service = new SkillDeleteAppService(org.mockito.Mockito.mock(com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy.class), skillRepository, namespaceRepository, skillHardDeleteService, searchIndexService);
+        service = new SkillDeleteAppService(org.mockito.Mockito.mock(com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy.class), skillRepository, namespaceRepository, skillHardDeleteService, searchIndexService, requestIdAccessor);
     }
 
     @Test
@@ -50,6 +53,7 @@ class SkillDeleteAppServiceTest {
         Skill skill = new Skill(1L, "demo-skill", "owner-1", SkillVisibility.PUBLIC);
         setField(skill, "id", 11L);
         given(skillRepository.findByNamespaceSlugAndSlug("global", "demo-skill")).willReturn(List.of(skill));
+        given(requestIdAccessor.current()).willReturn("req-1");
 
         SkillDeleteAppService.DeleteResult result =
                 service.deleteSkill("global", "demo-skill", null, "super-1", new AuditRequestContext("127.0.0.1", "JUnit"));
@@ -58,8 +62,8 @@ class SkillDeleteAppServiceTest {
         assertThat(result.skillId()).isEqualTo(11L);
         InOrder inOrder = inOrder(searchIndexService, skillHardDeleteService);
         inOrder.verify(searchIndexService).remove(11L);
-        inOrder.verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", "127.0.0.1", "JUnit");
-        verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", "127.0.0.1", "JUnit");
+        inOrder.verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", "req-1", "127.0.0.1", "JUnit");
+        verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", "req-1", "127.0.0.1", "JUnit");
     }
 
     @Test
@@ -71,7 +75,7 @@ class SkillDeleteAppServiceTest {
 
         assertThat(result.deleted()).isFalse();
         assertThat(result.skillId()).isNull();
-        verify(skillHardDeleteService, never()).hardDeleteSkill(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(skillHardDeleteService, never()).hardDeleteSkill(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
         verify(searchIndexService, never()).remove(org.mockito.ArgumentMatchers.anyLong());
     }
 
@@ -92,8 +96,8 @@ class SkillDeleteAppServiceTest {
         assertThat(result.deleted()).isTrue();
         InOrder inOrder = inOrder(searchIndexService, skillHardDeleteService);
         inOrder.verify(searchIndexService).remove(11L);
-        inOrder.verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "owner-1", "127.0.0.1", "JUnit");
-        verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "owner-1", "127.0.0.1", "JUnit");
+        inOrder.verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "owner-1", null, "127.0.0.1", "JUnit");
+        verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "owner-1", null, "127.0.0.1", "JUnit");
     }
 
     @Test
@@ -113,8 +117,8 @@ class SkillDeleteAppServiceTest {
         assertThat(result.deleted()).isTrue();
         InOrder inOrder = inOrder(searchIndexService, skillHardDeleteService);
         inOrder.verify(searchIndexService).remove(11L);
-        inOrder.verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", "127.0.0.1", "JUnit");
-        verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", "127.0.0.1", "JUnit");
+        inOrder.verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", null, "127.0.0.1", "JUnit");
+        verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", null, "127.0.0.1", "JUnit");
     }
 
     @Test
@@ -138,7 +142,7 @@ class SkillDeleteAppServiceTest {
         assertThat(result.skillId()).isEqualTo(11L);
         InOrder inOrder = inOrder(searchIndexService, skillHardDeleteService);
         inOrder.verify(searchIndexService).remove(11L);
-        inOrder.verify(skillHardDeleteService).hardDeleteSkill(currentOwnersSkill, "global", "owner-1", "127.0.0.1", "JUnit");
+        inOrder.verify(skillHardDeleteService).hardDeleteSkill(currentOwnersSkill, "global", "owner-1", null, "127.0.0.1", "JUnit");
     }
 
     @Test
@@ -170,7 +174,7 @@ class SkillDeleteAppServiceTest {
 
         assertThat(result.deleted()).isFalse();
         assertThat(result.skillId()).isNull();
-        verify(skillHardDeleteService, never()).hardDeleteSkill(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(skillHardDeleteService, never()).hardDeleteSkill(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -191,7 +195,7 @@ class SkillDeleteAppServiceTest {
         assertThat(result.slug()).isEqualTo("demo-skill");
         InOrder inOrder = inOrder(searchIndexService, skillHardDeleteService);
         inOrder.verify(searchIndexService).remove(11L);
-        inOrder.verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", "127.0.0.1", "JUnit");
+        inOrder.verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "super-1", null, "127.0.0.1", "JUnit");
     }
 
     @Test
@@ -219,7 +223,7 @@ class SkillDeleteAppServiceTest {
 
         assertThat(result.deleted()).isTrue();
         assertThat(result.skillId()).isEqualTo(11L);
-        verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "owner-1", "127.0.0.1", "JUnit");
+        verify(skillHardDeleteService).hardDeleteSkill(skill, "global", "owner-1", null, "127.0.0.1", "JUnit");
     }
 
     @Test

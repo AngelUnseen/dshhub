@@ -25,7 +25,7 @@ public class SkillOwnerAccessPolicy {
             return false;
         }
         var namespace = namespaces.findById(skill.getNamespaceId())
-                .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", skill.getNamespaceId()));
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.id.notFound", skill.getNamespaceId()));
         return namespace.getType() == NamespaceType.TEAM
                 && members.findByNamespaceIdAndUserId(skill.getNamespaceId(), actor).isEmpty();
     }

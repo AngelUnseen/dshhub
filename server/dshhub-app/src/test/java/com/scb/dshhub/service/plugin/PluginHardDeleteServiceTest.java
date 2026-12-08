@@ -15,6 +15,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.metrics.DSHHubMetrics;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.util.List;
@@ -33,6 +34,7 @@ class PluginHardDeleteServiceTest {
     @Mock AuditLogService audit;
     @Mock RequestIdAccessor requestId;
     @Mock ObjectStorageService storage;
+    @Mock DSHHubMetrics metrics;
 
     @Test
     void breaksTheReportReferenceBeforeDeletingReportsAndThePlugin() {
@@ -45,7 +47,7 @@ class PluginHardDeleteServiceTest {
         when(version.getTarballKey()).thenReturn("plugin/dist/11/package.tgz");
         when(versions.findByPluginId(7L)).thenReturn(List.of(version));
 
-        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage)
+        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, metrics)
                 .hardDeletePlugin(plugin, "global", "admin", null, null);
 
         verify(reviews).deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, 11L);
@@ -63,5 +65,22 @@ class PluginHardDeleteServiceTest {
                         && keys.contains("plugin/icon/demo.png")));
         verify(audit).record(eq("admin"), eq("DELETE_PLUGIN"), eq("PLUGIN"), eq(7L),
                 isNull(), isNull(), isNull(), any());
+    }
+
+    @Test
+    void storageCleanupFailureIsReportedAsErrorAndMetricInsteadOfFailingTheDelete() {
+        Plugin plugin = org.mockito.Mockito.mock(Plugin.class);
+        when(plugin.getId()).thenReturn(7L);
+        when(plugin.getActiveAvatarId()).thenReturn("plugin/icon/demo.png");
+        when(versions.findByPluginId(7L)).thenReturn(List.of());
+        org.mockito.Mockito.doThrow(new RuntimeException("s3 down"))
+                .when(storage).deleteObjects(org.mockito.ArgumentMatchers.anyList());
+
+        // 事务已提交：清理失败不得回抛，但必须留下 error 日志与失败指标（技能侧对应补偿落库）。
+        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, metrics)
+                .hardDeletePlugin(plugin, "global", "admin", null, null);
+
+        verify(storage).deleteObjects(org.mockito.ArgumentMatchers.anyList());
+        verify(metrics).incrementStorageAccessFailure("plugin.hardDelete.cleanup");
     }
 }

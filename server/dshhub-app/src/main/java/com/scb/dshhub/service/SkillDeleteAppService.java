@@ -9,6 +9,7 @@ import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.service.SkillHardDeleteService;
+import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.search.SearchIndexService;
 import com.scb.dshhub.util.NameSpaceUtil;
 import org.springframework.stereotype.Service;
@@ -32,16 +33,19 @@ public class SkillDeleteAppService {
     private final NamespaceRepository namespaceRepository;
     private final SkillHardDeleteService skillHardDeleteService;
     private final SearchIndexService searchIndexService;
+    private final RequestIdAccessor requestIdAccessor;
 
     public SkillDeleteAppService(SkillOwnerAccessPolicy ownerAccess, SkillRepository skillRepository,
                                  NamespaceRepository namespaceRepository,
                                  SkillHardDeleteService skillHardDeleteService,
-                                 SearchIndexService searchIndexService) {
+                                 SearchIndexService searchIndexService,
+                                 RequestIdAccessor requestIdAccessor) {
         this.ownerAccess = ownerAccess;
         this.skillRepository = skillRepository;
         this.namespaceRepository = namespaceRepository;
         this.skillHardDeleteService = skillHardDeleteService;
         this.searchIndexService = searchIndexService;
+        this.requestIdAccessor = requestIdAccessor;
     }
 
     @Transactional
@@ -60,7 +64,7 @@ public class SkillDeleteAppService {
         Skill skill = skillRepository.findById(skillId)
                 .orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
         Namespace namespace = namespaceRepository.findById(skill.getNamespaceId())
-                .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", skill.getNamespaceId()));
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.id.notFound", skill.getNamespaceId()));
         return deleteExistingSkill(skill, namespace.getSlug(), skill.getSlug(), userId, auditRequestContext, false, null);
     }
 
@@ -71,7 +75,7 @@ public class SkillDeleteAppService {
         Skill skill = skillRepository.findById(skillId)
                 .orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
         Namespace namespace = namespaceRepository.findById(skill.getNamespaceId())
-                .orElseThrow(() -> new DomainNotFoundException("error.namespace.notFound", skill.getNamespaceId()));
+                .orElseThrow(() -> new DomainNotFoundException("error.namespace.id.notFound", skill.getNamespaceId()));
         return deleteExistingSkill(
                 skill,
                 namespace.getSlug(),
@@ -129,6 +133,7 @@ public class SkillDeleteAppService {
                 skill,
                 namespace,
                 userId,
+                requestIdAccessor.current(),
                 auditRequestContext != null ? auditRequestContext.clientIp() : null,
                 auditRequestContext != null ? auditRequestContext.userAgent() : null
         );

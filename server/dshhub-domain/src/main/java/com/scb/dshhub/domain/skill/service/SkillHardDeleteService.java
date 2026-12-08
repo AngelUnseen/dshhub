@@ -90,23 +90,32 @@ public class SkillHardDeleteService {
         this.auditLogService = auditLogService;
     }
 
+    /**
+     * 永久删除技能及其全部持久化制品。
+     *
+     * @param requestId 当前请求标识，落审计用；无请求上下文时传 {@code null}
+     *                  （与 {@code SkillGovernanceService#hideSkill} 同口径）
+     */
     @Transactional
-    public void hardDeleteSkill(Skill skill, String namespaceSlug, String actorUserId, String clientIp, String userAgent) {
+    public void hardDeleteSkill(Skill skill, String namespaceSlug, String actorUserId,
+                                String requestId, String clientIp, String userAgent) {
         if (skill.getSourceSkillId() != null
                 || promotionRequestRepository.findActiveInitialBySourceSkillId(skill.getId()).isPresent()) {
             throw new DomainBadRequestException("promotion.revocation.required");
         }
-        deleteSkill(skill, namespaceSlug, actorUserId, clientIp, userAgent, false);
+        deleteSkill(skill, namespaceSlug, actorUserId, requestId, clientIp, userAgent, false);
     }
 
     /** Deletes a revoked global derivative while retaining its promotion and revocation history. */
     @Transactional
     public void hardDeleteRevokedPromotionTarget(Skill skill, String namespaceSlug,
                                                  String actorUserId, String clientIp, String userAgent) {
-        deleteSkill(skill, namespaceSlug, actorUserId, clientIp, userAgent, true);
+        // 撤销审核链路只持有撤销申请的主键（也叫 requestId），为避免同名歧义此处不再透传请求标识；
+        // 该路径的审计继续由 PromotionRevocationPortalAppService 记录。
+        deleteSkill(skill, namespaceSlug, actorUserId, null, clientIp, userAgent, true);
     }
 
-    private void deleteSkill(Skill skill, String namespaceSlug, String actorUserId,
+    private void deleteSkill(Skill skill, String namespaceSlug, String actorUserId, String requestId,
                              String clientIp, String userAgent, boolean preservePromotionHistory) {
         List<SkillVersion> versions = skillVersionRepository.findBySkillId(skill.getId());
         List<Long> versionIds = versions.stream().map(SkillVersion::getId).toList();
@@ -154,7 +163,7 @@ public class SkillHardDeleteService {
                 preservePromotionHistory ? "REVOKE_PROMOTION_TARGET" : "DELETE_SKILL_HARD",
                 "SKILL",
                 skill.getId(),
-                null,
+                requestId,
                 clientIp,
                 userAgent,
                 toAuditPayload(skill)

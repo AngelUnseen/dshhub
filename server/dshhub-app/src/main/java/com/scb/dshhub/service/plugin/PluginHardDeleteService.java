@@ -9,6 +9,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.metrics.DSHHubMetrics;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.util.ArrayList;
@@ -32,12 +33,14 @@ public class PluginHardDeleteService {
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final ObjectStorageService objectStorageService;
+    private final DSHHubMetrics metrics;
 
     public PluginHardDeleteService(PluginRepository pluginRepository, PluginVersionRepository pluginVersionRepository,
                                    PluginScanReportRepository scanReportRepository,
                                    ReviewTaskRepository reviewTaskRepository,
                                    AuditLogService auditLogService, RequestIdAccessor requestIdAccessor,
-                                   ObjectStorageService objectStorageService) {
+                                   ObjectStorageService objectStorageService,
+                                   DSHHubMetrics metrics) {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
         this.scanReportRepository = scanReportRepository;
@@ -45,6 +48,7 @@ public class PluginHardDeleteService {
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
         this.objectStorageService = objectStorageService;
+        this.metrics = metrics;
     }
 
     @Transactional
@@ -108,7 +112,11 @@ public class PluginHardDeleteService {
         try {
             objectStorageService.deleteObjects(keys);
         } catch (RuntimeException e) {
-            log.warn("Failed to delete plugin storage after commit: keyCount={}", keys.size(), e);
+            // 与技能侧同一口径：业务事务已提交，清理失败不回抛，但必须留下可告警的痕迹。
+            // 插件侧暂无补偿表（技能侧为 skill_storage_delete_compensation），先以 error 日志 + 指标兜底，
+            // 等待补偿通道落地后再改为落库重试。
+            log.error("Failed to delete plugin storage after commit: keyCount={}", keys.size(), e);
+            metrics.incrementStorageAccessFailure("plugin.hardDelete.cleanup");
         }
     }
 
