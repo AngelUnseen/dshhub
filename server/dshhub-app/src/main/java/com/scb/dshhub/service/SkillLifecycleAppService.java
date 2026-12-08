@@ -16,7 +16,7 @@ import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillReviewSubmitService;
 import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
 import com.scb.dshhub.dto.AdminSkillActionRequest;
-import com.scb.dshhub.dto.SkillLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.dto.SkillVersionRereleaseRequest;
 import java.util.Map;
 import java.util.Set;
@@ -60,7 +60,7 @@ public class SkillLifecycleAppService {
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse archiveSkill(String namespace,
+    public LifecycleMutationResponse archiveSkill(String namespace,
                                                        String slug,
                                                        AdminSkillActionRequest request,
                                                        String userId,
@@ -76,11 +76,11 @@ public class SkillLifecycleAppService {
                 request != null ? request.reason() : null,
                 ownerPlatformRoles(skill, userId)
         );
-        return new SkillLifecycleMutationResponse(archived.getId(), null, "ARCHIVE", archived.getStatus().name());
+        return new LifecycleMutationResponse(archived.getId(), null, "ARCHIVE", archived.getStatus().name());
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse unarchiveSkill(String namespace,
+    public LifecycleMutationResponse unarchiveSkill(String namespace,
                                                          String slug,
                                                          String userId,
                                                          Map<Long, NamespaceRole> userNamespaceRoles,
@@ -94,11 +94,11 @@ public class SkillLifecycleAppService {
                 auditContext.userAgent(),
                 ownerPlatformRoles(skill, userId)
         );
-        return new SkillLifecycleMutationResponse(restored.getId(), null, "UNARCHIVE", restored.getStatus().name());
+        return new LifecycleMutationResponse(restored.getId(), null, "UNARCHIVE", restored.getStatus().name());
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse deleteVersion(String namespace,
+    public LifecycleMutationResponse deleteVersion(String namespace,
                                                         String slug,
                                                         String version,
                                                         String userId,
@@ -116,11 +116,11 @@ public class SkillLifecycleAppService {
                 namespace,
                 ownerPlatformRoles(skill, userId)
         );
-        return new SkillLifecycleMutationResponse(skill.getId(), skillVersion.getId(), "DELETE_VERSION", version);
+        return new LifecycleMutationResponse(skill.getId(), skillVersion.getId(), "DELETE_VERSION", version);
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse yankVersion(String namespace,
+    public LifecycleMutationResponse yankVersion(String namespace,
                                                       String slug,
                                                       String version,
                                                       AdminSkillActionRequest request,
@@ -139,11 +139,11 @@ public class SkillLifecycleAppService {
                 request != null ? request.reason() : null,
                 ownerPlatformRoles(skill, userId)
         );
-        return new SkillLifecycleMutationResponse(skill.getId(), skillVersion.getId(), "YANK", yanked.getStatus().name());
+        return new LifecycleMutationResponse(skill.getId(), skillVersion.getId(), "YANK", yanked.getStatus().name());
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse withdrawReview(String namespace,
+    public LifecycleMutationResponse withdrawReview(String namespace,
                                                          String slug,
                                                          String version,
                                                          String userId,
@@ -161,7 +161,7 @@ public class SkillLifecycleAppService {
                 auditContext.userAgent(),
                 AuditDetail.of("version", version)
         );
-        return new SkillLifecycleMutationResponse(
+        return new LifecycleMutationResponse(
                 skill.getId(),
                 skillVersion.getId(),
                 "WITHDRAW_REVIEW",
@@ -170,7 +170,7 @@ public class SkillLifecycleAppService {
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse rereleaseVersion(String namespace,
+    public LifecycleMutationResponse rereleaseVersion(String namespace,
                                                            String slug,
                                                            String version,
                                                            SkillVersionRereleaseRequest request,
@@ -200,7 +200,7 @@ public class SkillLifecycleAppService {
                 auditContext.userAgent(),
                 AuditDetail.of("sourceVersion", version, "targetVersion", targetVersion)
         );
-        return new SkillLifecycleMutationResponse(
+        return new LifecycleMutationResponse(
                 result.skillId(),
                 result.version().getId(),
                 "RERELEASE_VERSION",
@@ -209,7 +209,7 @@ public class SkillLifecycleAppService {
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse submitForReview(String namespace,
+    public LifecycleMutationResponse submitForReview(String namespace,
                                                            String slug,
                                                            String version,
                                                            String targetVisibility,
@@ -236,7 +236,7 @@ public class SkillLifecycleAppService {
                 auditContext.userAgent(),
                 AuditDetail.of("version", version, "targetVisibility", targetVisibility)
         );
-        return new SkillLifecycleMutationResponse(
+        return new LifecycleMutationResponse(
                 skill.getId(),
                 skillVersion.getId(),
                 "SUBMIT_REVIEW",
@@ -245,7 +245,7 @@ public class SkillLifecycleAppService {
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse confirmPublish(String namespace,
+    public LifecycleMutationResponse confirmPublish(String namespace,
                                                           String slug,
                                                           String version,
                                                           String userId,
@@ -255,7 +255,7 @@ public class SkillLifecycleAppService {
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse confirmPublish(String namespace, String slug, String version,
+    public LifecycleMutationResponse confirmPublish(String namespace, String slug, String version,
                                                           String userId, Map<Long, NamespaceRole> userNamespaceRoles,
                                                           AuditRequestContext auditContext,
                                                           java.util.Set<String> tokenCapabilities) {
@@ -278,7 +278,7 @@ public class SkillLifecycleAppService {
                 auditContext.userAgent(),
                 AuditDetail.of("version", version)
         );
-        return new SkillLifecycleMutationResponse(
+        return new LifecycleMutationResponse(
                 skill.getId(),
                 skillVersion.getId(),
                 "CONFIRM_PUBLISH",

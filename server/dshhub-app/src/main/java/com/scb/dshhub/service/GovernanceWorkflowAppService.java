@@ -11,7 +11,7 @@ import com.scb.dshhub.dto.ReviewSkillDetailResponse;
 import com.scb.dshhub.dto.ReviewProgressPageResponse;
 import com.scb.dshhub.dto.ReviewTaskResponse;
 import com.scb.dshhub.dto.PluginVersionReview;
-import com.scb.dshhub.dto.SkillLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.dto.SkillVersionRereleaseRequest;
 import java.io.InputStream;
 import java.util.List;
@@ -259,7 +259,7 @@ public class GovernanceWorkflowAppService {
         return promotionPortalAppService.getSourceState(sourceSkillId, userId, userNsRoles);
     }
 
-    public SkillLifecycleMutationResponse archiveSkill(String namespace,
+    public LifecycleMutationResponse archiveSkill(String namespace,
                                                        String slug,
                                                        AdminSkillActionRequest request,
                                                        String userId,
@@ -268,7 +268,7 @@ public class GovernanceWorkflowAppService {
         return skillLifecycleAppService.archiveSkill(namespace, slug, request, userId, userNsRoles, auditContext);
     }
 
-    public SkillLifecycleMutationResponse unarchiveSkill(String namespace,
+    public LifecycleMutationResponse unarchiveSkill(String namespace,
                                                          String slug,
                                                          String userId,
                                                          Map<Long, NamespaceRole> userNsRoles,
@@ -276,7 +276,7 @@ public class GovernanceWorkflowAppService {
         return skillLifecycleAppService.unarchiveSkill(namespace, slug, userId, userNsRoles, auditContext);
     }
 
-    public SkillLifecycleMutationResponse deleteVersion(String namespace,
+    public LifecycleMutationResponse deleteVersion(String namespace,
                                                         String slug,
                                                         String version,
                                                         String userId,
@@ -285,7 +285,7 @@ public class GovernanceWorkflowAppService {
         return skillLifecycleAppService.deleteVersion(namespace, slug, version, userId, userNsRoles, auditContext);
     }
 
-    public SkillLifecycleMutationResponse yankVersion(String namespace,
+    public LifecycleMutationResponse yankVersion(String namespace,
                                                       String slug,
                                                       String version,
                                                       AdminSkillActionRequest request,
@@ -303,7 +303,7 @@ public class GovernanceWorkflowAppService {
         );
     }
 
-    public SkillLifecycleMutationResponse withdrawReviewVersion(String namespace,
+    public LifecycleMutationResponse withdrawReviewVersion(String namespace,
                                                                 String slug,
                                                                 String version,
                                                                 String userId,
@@ -311,7 +311,7 @@ public class GovernanceWorkflowAppService {
         return skillLifecycleAppService.withdrawReview(namespace, slug, version, userId, auditContext);
     }
 
-    public SkillLifecycleMutationResponse rereleaseVersion(String namespace,
+    public LifecycleMutationResponse rereleaseVersion(String namespace,
                                                            String slug,
                                                            String version,
                                                            SkillVersionRereleaseRequest request,
@@ -349,7 +349,7 @@ public class GovernanceWorkflowAppService {
         return namespacePortalCommandAppService.restoreNamespace(slug, userId, auditContext);
     }
 
-    public SkillLifecycleMutationResponse submitForReview(String namespace,
+    public LifecycleMutationResponse submitForReview(String namespace,
                                                            String slug,
                                                            String version,
                                                            String targetVisibility,
@@ -366,7 +366,7 @@ public class GovernanceWorkflowAppService {
                 auditContext);
     }
 
-    public SkillLifecycleMutationResponse confirmPublish(String namespace,
+    public LifecycleMutationResponse confirmPublish(String namespace,
                                                           String slug,
                                                           String version,
                                                           String userId,
@@ -375,7 +375,7 @@ public class GovernanceWorkflowAppService {
         return confirmPublish(namespace, slug, version, userId, userNsRoles, auditContext, null);
     }
 
-    public SkillLifecycleMutationResponse confirmPublish(String namespace, String slug, String version,
+    public LifecycleMutationResponse confirmPublish(String namespace, String slug, String version,
                                                          String userId, Map<Long, NamespaceRole> userNsRoles,
                                                          AuditRequestContext auditContext,
                                                          java.util.Set<String> tokenCapabilities) {

@@ -73,7 +73,7 @@ class SkillLifecycleAppServiceTest {
                 new AuditRequestContext("127.0.0.1", "JUnit")
         );
 
-        assertThat(response.skillId()).isEqualTo(11L);
+        assertThat(response.resourceId()).isEqualTo(11L);
         assertThat(response.action()).isEqualTo("ARCHIVE");
         assertThat(response.status()).isEqualTo("ARCHIVED");
         verify(skillGovernanceService).archiveSkill(11L, "owner-1", Map.of(7L, NamespaceRole.OWNER), "127.0.0.1", "JUnit", "cleanup", java.util.Set.of());

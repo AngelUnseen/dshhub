@@ -2,7 +2,7 @@ package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
-import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
 import com.scb.dshhub.service.AuditRequestContext;
 import java.util.Map;
@@ -27,7 +27,7 @@ public class PluginGovernanceWorkFlowAppService {
     /**
      * 插件归档
      */
-    public PluginLifecycleMutationResponse archivePlugin(String namespace,
+    public LifecycleMutationResponse archivePlugin(String namespace,
                                                         String slug,
                                                         AdminPluginActionRequest request,
                                                         String userId,
@@ -39,7 +39,7 @@ public class PluginGovernanceWorkFlowAppService {
     /**
      * 取消插件归档
      */
-    public PluginLifecycleMutationResponse unarchivePlugin(String namespace,
+    public LifecycleMutationResponse unarchivePlugin(String namespace,
                                                           String slug,
                                                           String userId,
                                                           Map<Long, NamespaceRole> userNsRoles,
@@ -50,7 +50,7 @@ public class PluginGovernanceWorkFlowAppService {
     /**
      * 删除插件版本
      */
-    public PluginLifecycleMutationResponse deleteVersion(String namespace,
+    public LifecycleMutationResponse deleteVersion(String namespace,
                                                          String slug,
                                                          String version,
                                                          String userId,
@@ -62,7 +62,7 @@ public class PluginGovernanceWorkFlowAppService {
     /**
      * 撤回插件版本
      */
-    public PluginLifecycleMutationResponse yankVersion(String namespace,
+    public LifecycleMutationResponse yankVersion(String namespace,
                                                        String slug,
                                                        String version,
                                                        AdminPluginActionRequest request,
@@ -75,7 +75,7 @@ public class PluginGovernanceWorkFlowAppService {
     /**
      * 撤回审核申请
      */
-    public PluginLifecycleMutationResponse withdrawReview(String namespace,
+    public LifecycleMutationResponse withdrawReview(String namespace,
                                                           String slug,
                                                           String version,
                                                           String userId,
@@ -86,7 +86,7 @@ public class PluginGovernanceWorkFlowAppService {
     /**
      * 重新发布版本
      */
-    public PluginLifecycleMutationResponse rereleaseVersion(String namespace,
+    public LifecycleMutationResponse rereleaseVersion(String namespace,
                                                             String slug,
                                                             String version,
                                                             PluginVersionRereleaseRequest request,
@@ -100,7 +100,7 @@ public class PluginGovernanceWorkFlowAppService {
     /**
      * 提交版本审核
      */
-    public PluginLifecycleMutationResponse submitForReview(String namespace,
+    public LifecycleMutationResponse submitForReview(String namespace,
                                                            String slug,
                                                            String version,
                                                            String userId,
@@ -112,7 +112,7 @@ public class PluginGovernanceWorkFlowAppService {
     /**
      * 确认版本发布
      */
-    public PluginLifecycleMutationResponse confirmPublish(String namespace,
+    public LifecycleMutationResponse confirmPublish(String namespace,
                                                           String slug,
                                                           String version,
                                                           String userId,

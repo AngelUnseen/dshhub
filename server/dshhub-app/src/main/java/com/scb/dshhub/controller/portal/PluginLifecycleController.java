@@ -6,7 +6,7 @@ import com.scb.dshhub.dto.AdminPluginActionRequest;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginConfirmPublishRequest;
-import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginSubmitReviewRequest;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
 import com.scb.dshhub.service.AuditRequestContext;
@@ -41,7 +41,7 @@ public class PluginLifecycleController extends BaseApiController {
      * 归档插件。
      */
     @PostMapping("/{namespace}/{slug}/archive")
-    public ApiResponse<PluginLifecycleMutationResponse> archivePlugin(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> archivePlugin(@PathVariable String namespace,
                                                                       @PathVariable String slug,
                                                                       @RequestBody(required = false) AdminPluginActionRequest request,
                                                                       @RequestAttribute("userId") String userId,
@@ -61,7 +61,7 @@ public class PluginLifecycleController extends BaseApiController {
      * 取消插件归档。
      */
     @PostMapping("/{namespace}/{slug}/unarchive")
-    public ApiResponse<PluginLifecycleMutationResponse> unarchivePlugin(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> unarchivePlugin(@PathVariable String namespace,
                                                                         @PathVariable String slug,
                                                                         @RequestAttribute("userId") String userId,
                                                                         @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
@@ -79,7 +79,7 @@ public class PluginLifecycleController extends BaseApiController {
      * 删除插件版本。
      */
     @DeleteMapping("/{namespace}/{slug}/versions/{version}")
-    public ApiResponse<PluginLifecycleMutationResponse> deleteVersion(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> deleteVersion(@PathVariable String namespace,
                                                                       @PathVariable String slug,
                                                                       @PathVariable String version,
                                                                       @RequestAttribute("userId") String userId,
@@ -99,7 +99,7 @@ public class PluginLifecycleController extends BaseApiController {
      * 撤下插件版本。
      */
     @PostMapping("/{namespace}/{slug}/versions/{version}/yank")
-    public ApiResponse<PluginLifecycleMutationResponse> yankVersion(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> yankVersion(@PathVariable String namespace,
                                                                    @PathVariable String slug,
                                                                    @PathVariable String version,
                                                                    @RequestBody(required = false) AdminPluginActionRequest request,
@@ -121,7 +121,7 @@ public class PluginLifecycleController extends BaseApiController {
      * 撤回审核申请。
      */
     @PostMapping("/{namespace}/{slug}/versions/{version}/withdraw-review")
-    public ApiResponse<PluginLifecycleMutationResponse> withdrawReview(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> withdrawReview(@PathVariable String namespace,
                                                                       @PathVariable String slug,
                                                                       @PathVariable String version,
                                                                       @RequestAttribute("userId") String userId,
@@ -139,7 +139,7 @@ public class PluginLifecycleController extends BaseApiController {
      * 重新发布版本。
      */
     @PostMapping("/{namespace}/{slug}/versions/{version}/rerelease")
-    public ApiResponse<PluginLifecycleMutationResponse> rereleaseVersion(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> rereleaseVersion(@PathVariable String namespace,
                                                                         @PathVariable String slug,
                                                                         @PathVariable String version,
                                                                         @Valid @RequestBody PluginVersionRereleaseRequest request,
@@ -161,7 +161,7 @@ public class PluginLifecycleController extends BaseApiController {
      * 提交版本审核。
      */
     @PostMapping("/{namespace}/{slug}/submit-review")
-    public ApiResponse<PluginLifecycleMutationResponse> submitForReview(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> submitForReview(@PathVariable String namespace,
                                                                        @PathVariable String slug,
                                                                        @Valid @RequestBody PluginSubmitReviewRequest request,
                                                                        @RequestAttribute("userId") String userId,
@@ -181,7 +181,7 @@ public class PluginLifecycleController extends BaseApiController {
      * 确认版本发布。
      */
     @PostMapping("/{namespace}/{slug}/confirm-publish")
-    public ApiResponse<PluginLifecycleMutationResponse> confirmPublish(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> confirmPublish(@PathVariable String namespace,
                                                                       @PathVariable String slug,
                                                                       @Valid @RequestBody PluginConfirmPublishRequest request,
                                                                       @RequestAttribute("userId") String userId,

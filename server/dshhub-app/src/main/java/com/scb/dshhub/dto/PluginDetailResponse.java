@@ -65,7 +65,7 @@ import java.util.List;
  * @param manualInstallCommand 当前受限版本的手工安装命令
  * @param webUrl 插件详情页绝对 URL
  */
-public record PluginDetailResponse(Long id,
+public record PluginDetailResponse(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long id,
                                    String slug,
                                    String displayName,
                                    String ownerId,

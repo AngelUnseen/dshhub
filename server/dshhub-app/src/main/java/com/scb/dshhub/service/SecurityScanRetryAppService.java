@@ -15,7 +15,7 @@ import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
-import com.scb.dshhub.dto.SkillLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.util.Map;
 import java.util.Set;
@@ -49,7 +49,7 @@ public class SecurityScanRetryAppService {
     }
 
     @Transactional
-    public SkillLifecycleMutationResponse retry(Long skillId,
+    public LifecycleMutationResponse retry(Long skillId,
                                                 Long versionId,
                                                 String userId,
                                                 Set<String> platformRoles,
@@ -131,7 +131,7 @@ public class SecurityScanRetryAppService {
         return String.format("packages/%d/%d/bundle.zip", skillId, versionId);
     }
 
-    private SkillLifecycleMutationResponse response(Long skillId, Long versionId) {
-        return new SkillLifecycleMutationResponse(skillId, versionId, "RETRY_SECURITY_SCAN", "SCANNING");
+    private LifecycleMutationResponse response(Long skillId, Long versionId) {
+        return new LifecycleMutationResponse(skillId, versionId, "RETRY_SECURITY_SCAN", "SCANNING");
     }
 }

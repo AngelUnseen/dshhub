@@ -210,7 +210,7 @@ export function MyPluginsPage() {
                   <>
                     <PluginLifecycleControl namespace={item.namespace} slug={item.slug}
                       name={item.packageName ?? item.slug} status={item.status} canManage />
-                    <PluginGovernanceControl namespace={item.namespace} slug={item.slug}
+                    <PluginGovernanceControl pluginId={item.id} namespace={item.namespace} slug={item.slug}
                       name={item.packageName ?? item.slug} status={item.status} hidden={hidden}
                       canGovern={superAdmin} />
                   </>

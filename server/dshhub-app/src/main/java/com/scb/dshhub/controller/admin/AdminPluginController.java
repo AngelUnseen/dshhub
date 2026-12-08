@@ -3,15 +3,12 @@ package com.scb.dshhub.controller.admin;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
-import com.scb.dshhub.dto.AdminPluginOwnerTransferRequest;
-import com.scb.dshhub.dto.AdminPluginOwnerTransferResponse;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginLifecycleAppService;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,54 +38,36 @@ public class AdminPluginController extends BaseApiController {
     /**
      * 隐藏插件。
      */
-    @PostMapping("/{namespace}/{slug}/hide")
+    @PostMapping("/{pluginId}/hide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ApiResponse<PluginLifecycleMutationResponse> hidePlugin(@PathVariable String namespace,
-                                                          @PathVariable String slug,
-                                                          @RequestBody(required = false) AdminPluginActionRequest request,
-                                                          @AuthenticationPrincipal PlatformPrincipal principal,
-                                                          HttpServletRequest httpRequest) {
+    public ApiResponse<LifecycleMutationResponse> hidePlugin(@PathVariable Long pluginId,
+                                                             @RequestBody(required = false) AdminPluginActionRequest request,
+                                                             @AuthenticationPrincipal PlatformPrincipal principal,
+                                                             HttpServletRequest httpRequest) {
+        var plugin = pluginLifecycleAppService.hidePlugin(
+                pluginId,
+                request != null ? request.reason() : null,
+                principal.userId(),
+                AuditRequestContext.from(httpRequest)
+        );
         return ok("response.success.updated",
-                pluginLifecycleAppService.hidePlugin(
-                        namespace,
-                        slug,
-                        request == null ? null : request.reason(),
-                        principal.userId(),
-                        principal.platformRoles(),
-                        AuditRequestContext.from(httpRequest)));
+                new LifecycleMutationResponse(plugin.getId(), null, "HIDE", plugin.getStatus().name()));
     }
 
     /**
      * 恢复隐藏的插件。
      */
-    @PostMapping("/{namespace}/{slug}/unhide")
+    @PostMapping("/{pluginId}/unhide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ApiResponse<PluginLifecycleMutationResponse> unhidePlugin(@PathVariable String namespace,
-                                                            @PathVariable String slug,
-                                                            @AuthenticationPrincipal PlatformPrincipal principal,
-                                                            HttpServletRequest httpRequest) {
+    public ApiResponse<LifecycleMutationResponse> unhidePlugin(@PathVariable Long pluginId,
+                                                               @AuthenticationPrincipal PlatformPrincipal principal,
+                                                               HttpServletRequest httpRequest) {
+        var plugin = pluginLifecycleAppService.unhidePlugin(
+                pluginId,
+                principal.userId(),
+                AuditRequestContext.from(httpRequest)
+        );
         return ok("response.success.updated",
-                pluginLifecycleAppService.unhidePlugin(
-                        namespace,
-                        slug,
-                        principal.userId(),
-                        principal.platformRoles(),
-                        AuditRequestContext.from(httpRequest)));
-    }
-
-    /**
-     * 转移插件归属人。
-     */
-    @PostMapping("/{namespace}/{slug}/owner")
-    @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ApiResponse<AdminPluginOwnerTransferResponse> transferOwner(@PathVariable String namespace,
-                                                                       @PathVariable String slug,
-                                                                       @Valid @RequestBody AdminPluginOwnerTransferRequest request,
-                                                                       @AuthenticationPrincipal PlatformPrincipal principal,
-                                                                       HttpServletRequest httpRequest) {
-        pluginLifecycleAppService.transferOwner(namespace, slug, request.ownerId(), principal.userId(),
-                principal.platformRoles(), AuditRequestContext.from(httpRequest));
-        return ok("response.success.updated",
-                new AdminPluginOwnerTransferResponse(namespace, slug, request.ownerId().trim()));
+                new LifecycleMutationResponse(plugin.getId(), null, "UNHIDE", plugin.getStatus().name()));
     }
 }

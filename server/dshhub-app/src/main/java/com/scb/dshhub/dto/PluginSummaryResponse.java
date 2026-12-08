@@ -1,7 +1,6 @@
 package com.scb.dshhub.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import java.util.List;
@@ -9,6 +8,8 @@ import java.util.List;
 /**
  * 插件摘要响应对象
  *
+ * @param id 插件 ID；平台治理端点（{@code /api/v1/admin/plugins/{pluginId}/hide|unhide}）
+ *        按 ID 寻址，与技能侧 {@code SkillSummaryResponse#id} 同口径下发
  * @param namespace 空间 slug
  * @param slug 插件 slug
  * @param packageName npm 包名（卡片标题缺省展示它）
@@ -32,7 +33,7 @@ import java.util.List;
  * @param managementState 作者工作区投影；只在「我的插件」下发，市场与空间列表恒为 {@code null}。
  *        与技能侧 {@code SkillSummaryResponse#managementState} 同位置同用途——公开发现链路不带管理字段
  */
-public record PluginSummaryResponse(@JsonIgnore @Schema(hidden = true) Long id,
+public record PluginSummaryResponse(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long id,
                                     String namespace,
                                     String slug,
                                     String packageName,

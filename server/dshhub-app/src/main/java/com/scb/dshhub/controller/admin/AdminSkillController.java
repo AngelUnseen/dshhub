@@ -2,11 +2,11 @@ package com.scb.dshhub.controller.admin;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
+import com.scb.dshhub.domain.skill.service.SkillGovernanceService;
 import com.scb.dshhub.dto.AdminSkillActionRequest;
-import com.scb.dshhub.dto.AdminSkillMutationResponse;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.domain.skill.service.SkillGovernanceService;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,7 +39,7 @@ public class AdminSkillController extends BaseApiController {
      */
     @PostMapping("/{skillId}/hide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ApiResponse<AdminSkillMutationResponse> hideSkill(@PathVariable Long skillId,
+    public ApiResponse<LifecycleMutationResponse> hideSkill(@PathVariable Long skillId,
                                                              @RequestBody(required = false) AdminSkillActionRequest request,
                                                              @AuthenticationPrincipal PlatformPrincipal principal,
                                                              HttpServletRequest httpRequest) {
@@ -50,7 +50,8 @@ public class AdminSkillController extends BaseApiController {
             httpRequest.getHeader("User-Agent"),
             request != null ? request.reason() : null
         );
-        return ok("response.success.updated", new AdminSkillMutationResponse(skillId, null, "HIDE", skill.getStatus().name()));
+        return ok("response.success.updated",
+                new LifecycleMutationResponse(skillId, null, "HIDE", skill.getStatus().name()));
     }
 
     /**
@@ -58,7 +59,7 @@ public class AdminSkillController extends BaseApiController {
      */
     @PostMapping("/{skillId}/unhide")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
-    public ApiResponse<AdminSkillMutationResponse> unhideSkill(@PathVariable Long skillId,
+    public ApiResponse<LifecycleMutationResponse> unhideSkill(@PathVariable Long skillId,
                                                                @AuthenticationPrincipal PlatformPrincipal principal,
                                                                HttpServletRequest httpRequest) {
         var skill = skillGovernanceService.unhideSkill(
@@ -67,7 +68,8 @@ public class AdminSkillController extends BaseApiController {
             httpRequest.getRemoteAddr(),
             httpRequest.getHeader("User-Agent")
         );
-        return ok("response.success.updated", new AdminSkillMutationResponse(skillId, null, "UNHIDE", skill.getStatus().name()));
+        return ok("response.success.updated",
+                new LifecycleMutationResponse(skillId, null, "UNHIDE", skill.getStatus().name()));
     }
 
     /**
@@ -75,7 +77,7 @@ public class AdminSkillController extends BaseApiController {
      */
     @PostMapping("/versions/{versionId}/yank")
     @PreAuthorize("hasAnyRole('SKILL_ADMIN', 'SUPER_ADMIN')")
-    public ApiResponse<AdminSkillMutationResponse> yankVersion(@PathVariable Long versionId,
+    public ApiResponse<LifecycleMutationResponse> yankVersion(@PathVariable Long versionId,
                                                                @RequestBody(required = false) AdminSkillActionRequest request,
                                                                @AuthenticationPrincipal PlatformPrincipal principal,
                                                                HttpServletRequest httpRequest) {
@@ -86,6 +88,8 @@ public class AdminSkillController extends BaseApiController {
             httpRequest.getHeader("User-Agent"),
             request != null ? request.reason() : null
         );
-        return ok("response.success.updated", new AdminSkillMutationResponse(version.getSkillId(), versionId, "YANK", version.getStatus().name()));
+        return ok("response.success.updated",
+                new LifecycleMutationResponse(version.getSkillId(), versionId, "YANK",
+                        version.getStatus().name()));
     }
 }

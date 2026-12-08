@@ -28,7 +28,6 @@ import com.scb.dshhub.storage.ObjectStorageService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,9 +41,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * hiding, archiving, restoring, version withdrawal and destructive cleanup.
  *
  * <p>与技能侧 {@code SkillGovernanceService} 同构：状态迁移、权限判定与审计都在本层，
- * 应用层 {@code PluginLifecycleAppService} 只负责「按 namespace/slug 取聚合 → 委派 → 组装响应」。
- * 平台治理动作（隐藏 / 恢复 / 转移归属人）的 {@code SUPER_ADMIN} 角色闸门仍在
- * {@code AdminPluginController} 的 {@code @PreAuthorize} 上，这里保留服务内二次校验。
+ * 应用层 {@code PluginLifecycleAppService} 只负责「按 namespace/slug（或 pluginId）取聚合 → 委派」。
+ * 平台治理动作（隐藏 / 恢复）的 {@code SUPER_ADMIN} 角色闸门与技能侧一致，
+ * 只在 {@code AdminPluginController} 的 {@code @PreAuthorize} 上判定。
  */
 @Service
 public class PluginGovernanceService {
@@ -278,16 +277,17 @@ public class PluginGovernanceService {
 
     /**
      * 隐藏（下架）：只写 hidden 三列，不迁移 status、不改 latest 指针。平台治理动作。
+     *
+     * <p>平台角色闸门与技能侧 {@code SkillGovernanceService.hideSkill} 同口径：只在
+     * {@code AdminPluginController} 的 {@code @PreAuthorize} 上判定一次，本层不再二次断言。
      */
     @Transactional
     public Plugin hidePlugin(Plugin plugin,
                              String actorUserId,
-                             Set<String> platformRoles,
                              String clientIp,
                              String userAgent,
                              String requestId,
                              String reason) {
-        assertPlatformAdmin(platformRoles);
         plugin.hide(actorUserId);
         auditLogService.record(actorUserId, "PLUGIN_HIDDEN", "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, AuditDetail.builder().put("reason", reason).build());
@@ -301,37 +301,12 @@ public class PluginGovernanceService {
     @Transactional
     public Plugin unhidePlugin(Plugin plugin,
                                String actorUserId,
-                               Set<String> platformRoles,
                                String clientIp,
                                String userAgent,
                                String requestId) {
-        assertPlatformAdmin(platformRoles);
         plugin.show();
         auditLogService.record(actorUserId, "PLUGIN_RESTORED", "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, null);
-        return plugin;
-    }
-
-    /**
-     * 转移归属人：只改 owner_id，created_by 保留创建人。平台治理动作。
-     */
-    @Transactional
-    public Plugin transferOwner(Plugin plugin,
-                                String newOwnerId,
-                                String actorUserId,
-                                Set<String> platformRoles,
-                                String clientIp,
-                                String userAgent,
-                                String requestId) {
-        assertPlatformAdmin(platformRoles);
-        if (newOwnerId == null || newOwnerId.isBlank()) {
-            throw new DomainBadRequestException("plugin.error.invalidOwner");
-        }
-        String previousOwnerId = plugin.getOwnerId();
-        plugin.transferOwner(newOwnerId.trim());
-        auditLogService.record(actorUserId, "PLUGIN_OWNER_TRANSFERRED", "PLUGIN", plugin.getId(), requestId,
-                clientIp, userAgent, AuditDetail.builder().put("previousOwnerId", previousOwnerId)
-                        .put("ownerId", newOwnerId.trim()).build());
         return plugin;
     }
 
@@ -364,12 +339,6 @@ public class PluginGovernanceService {
                 || namespaceRole == NamespaceRole.ADMIN
                 || namespaceRole == NamespaceRole.OWNER;
         if (!canManage) {
-            throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
-        }
-    }
-
-    private void assertPlatformAdmin(Set<String> platformRoles) {
-        if (platformRoles == null || !platformRoles.contains("SUPER_ADMIN")) {
             throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
         }
     }

@@ -249,12 +249,6 @@ public class Plugin {
         this.labelIds = labelIds == null ? new LinkedHashSet<>() : new LinkedHashSet<>(labelIds);
     }
 
-    /** 转移归属人：只改 ownerId，createdBy 保留创建人。 */
-    public void transferOwner(String newOwnerId) {
-        requireNonBlank(newOwnerId, "newOwnerId");
-        this.ownerId = newOwnerId;
-    }
-
     /**
      * 是否已发布：容器在用、未被隐藏，且存在已发布版本。
      *

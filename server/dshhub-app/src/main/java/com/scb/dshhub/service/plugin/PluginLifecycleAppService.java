@@ -12,12 +12,11 @@ import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
-import com.scb.dshhub.dto.PluginLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
 import java.util.Map;
-import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,7 +51,7 @@ public class PluginLifecycleAppService {
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse archivePlugin(String namespaceSlug,
+    public LifecycleMutationResponse archivePlugin(String namespaceSlug,
                                                          String pluginSlug,
                                                          AdminPluginActionRequest request,
                                                          String userId,
@@ -72,11 +71,11 @@ public class PluginLifecycleAppService {
         if (changed) {
             pluginIndexService.rebuild();
         }
-        return new PluginLifecycleMutationResponse(archived.getId(), null, "ARCHIVE", archived.getStatus().name());
+        return new LifecycleMutationResponse(archived.getId(), null, "ARCHIVE", archived.getStatus().name());
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse unarchivePlugin(String namespaceSlug,
+    public LifecycleMutationResponse unarchivePlugin(String namespaceSlug,
                                                            String pluginSlug,
                                                            String userId,
                                                            Map<Long, NamespaceRole> userNamespaceRoles,
@@ -94,11 +93,11 @@ public class PluginLifecycleAppService {
         if (changed) {
             pluginIndexService.rebuild();
         }
-        return new PluginLifecycleMutationResponse(restored.getId(), null, "UNARCHIVE", restored.getStatus().name());
+        return new LifecycleMutationResponse(restored.getId(), null, "UNARCHIVE", restored.getStatus().name());
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse deleteVersion(String namespaceSlug,
+    public LifecycleMutationResponse deleteVersion(String namespaceSlug,
                                                          String pluginSlug,
                                                          String version,
                                                          String userId,
@@ -116,11 +115,11 @@ public class PluginLifecycleAppService {
                 requestIdAccessor.current()
         );
         pluginIndexService.rebuild();
-        return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "DELETE_VERSION", version);
+        return new LifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "DELETE_VERSION", version);
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse yankVersion(String namespaceSlug,
+    public LifecycleMutationResponse yankVersion(String namespaceSlug,
                                                        String pluginSlug,
                                                        String version,
                                                        AdminPluginActionRequest request,
@@ -140,12 +139,12 @@ public class PluginLifecycleAppService {
                 request != null ? request.reason() : null
         );
         pluginIndexService.rebuild();
-        return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "YANK",
+        return new LifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "YANK",
                 yanked.getStatus().name());
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse withdrawReview(String namespaceSlug,
+    public LifecycleMutationResponse withdrawReview(String namespaceSlug,
                                                           String pluginSlug,
                                                           String version,
                                                           String userId,
@@ -161,12 +160,12 @@ public class PluginLifecycleAppService {
                 requestIdAccessor.current()
         );
         pluginIndexService.rebuild();
-        return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "WITHDRAW_REVIEW",
+        return new LifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "WITHDRAW_REVIEW",
                 withdrawn.getStatus().name());
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse rereleaseVersion(String namespaceSlug,
+    public LifecycleMutationResponse rereleaseVersion(String namespaceSlug,
                                                             String pluginSlug,
                                                             String version,
                                                             PluginVersionRereleaseRequest request,
@@ -183,12 +182,12 @@ public class PluginLifecycleAppService {
                 normalizeRoles(userNamespaceRoles),
                 auditContext
         );
-        return new PluginLifecycleMutationResponse(plugin.getId(), rereleased.getId(), "RERELEASE_VERSION",
+        return new LifecycleMutationResponse(plugin.getId(), rereleased.getId(), "RERELEASE_VERSION",
                 rereleased.getStatus().name());
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse submitForReview(String namespaceSlug,
+    public LifecycleMutationResponse submitForReview(String namespaceSlug,
                                                            String pluginSlug,
                                                            String version,
                                                            String userId,
@@ -206,12 +205,12 @@ public class PluginLifecycleAppService {
                 requestIdAccessor.current()
         );
         pluginIndexService.rebuild();
-        return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "SUBMIT_REVIEW",
+        return new LifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "SUBMIT_REVIEW",
                 submitted.getStatus().name());
     }
 
     @Transactional
-    public PluginLifecycleMutationResponse confirmPublish(String namespaceSlug,
+    public LifecycleMutationResponse confirmPublish(String namespaceSlug,
                                                           String pluginSlug,
                                                           String version,
                                                           String userId,
@@ -229,49 +228,40 @@ public class PluginLifecycleAppService {
                 requestIdAccessor.current()
         );
         pluginIndexService.rebuild();
-        return new PluginLifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "CONFIRM_PUBLISH",
+        return new LifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "CONFIRM_PUBLISH",
                 confirmed.getStatus().name());
     }
 
+    /**
+     * 隐藏插件：只写 hidden 三列，不动容器状态与 latest 指针。
+     *
+     * <p>返回聚合本身、由控制器组装响应，与技能侧
+     * {@code AdminSkillController} 的分工一致。
+     */
     @Transactional
-    public PluginLifecycleMutationResponse hidePlugin(String namespaceSlug,
-                                                      String pluginSlug,
-                                                      String reason,
-                                                      String userId,
-                                                      Set<String> platformRoles,
-                                                      AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
-        pluginGovernanceService.hidePlugin(plugin, userId, platformRoles,
+    public Plugin hidePlugin(Long pluginId, String reason, String userId, AuditRequestContext auditContext) {
+        Plugin plugin = findById(pluginId);
+        pluginGovernanceService.hidePlugin(plugin, userId,
                 auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current(), reason);
         pluginIndexService.rebuild();
-        return new PluginLifecycleMutationResponse(plugin.getId(), null, "HIDE", plugin.getStatus().name());
+        return plugin;
     }
 
+    /**
+     * 恢复上架：只清隐藏标记，不重算 latest 指针、不重校验扫描裁决。
+     */
     @Transactional
-    public PluginLifecycleMutationResponse unhidePlugin(String namespaceSlug,
-                                                        String pluginSlug,
-                                                        String userId,
-                                                        Set<String> platformRoles,
-                                                        AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
-        pluginGovernanceService.unhidePlugin(plugin, userId, platformRoles,
+    public Plugin unhidePlugin(Long pluginId, String userId, AuditRequestContext auditContext) {
+        Plugin plugin = findById(pluginId);
+        pluginGovernanceService.unhidePlugin(plugin, userId,
                 auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current());
         pluginIndexService.rebuild();
-        return new PluginLifecycleMutationResponse(plugin.getId(), null, "UNHIDE", plugin.getStatus().name());
+        return plugin;
     }
 
-    @Transactional
-    public PluginLifecycleMutationResponse transferOwner(String namespaceSlug,
-                                                         String pluginSlug,
-                                                         String newOwnerId,
-                                                         String userId,
-                                                         Set<String> platformRoles,
-                                                         AuditRequestContext auditContext) {
-        Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
-        pluginGovernanceService.transferOwner(plugin, newOwnerId, userId, platformRoles,
-                auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current());
-        pluginIndexService.rebuild();
-        return new PluginLifecycleMutationResponse(plugin.getId(), null, "TRANSFER_OWNER", plugin.getStatus().name());
+    private Plugin findById(Long pluginId) {
+        return pluginRepository.findById(pluginId)
+                .orElseThrow(() -> new DomainNotFoundException("error.plugin.notFound", pluginId));
     }
 
     private Plugin findPlugin(String namespaceSlug, String pluginSlug) {

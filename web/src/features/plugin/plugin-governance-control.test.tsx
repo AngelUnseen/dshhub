@@ -40,18 +40,18 @@ describe('plugin governance split', () => {
   })
 
   it('keeps hide and restore on the governance side, driven by the hidden flag', async () => {
-    await mount(<PluginGovernanceControl namespace="team" slug="demo" name="demo" status="ACTIVE" canGovern />)
+    await mount(<PluginGovernanceControl pluginId={7} namespace="team" slug="demo" name="demo" status="ACTIVE" canGovern />)
     expect(buttons()).toEqual([copy.HIDE])
     cleanup()
-    await mount(<PluginGovernanceControl namespace="team" slug="demo" name="demo" status="ACTIVE" hidden canGovern />)
+    await mount(<PluginGovernanceControl pluginId={7} namespace="team" slug="demo" name="demo" status="ACTIVE" hidden canGovern />)
     expect(buttons()).toEqual([copy.RESTORE])
   })
 
   it('drops governance actions for archived plugins and for non-governors', async () => {
-    await mount(<PluginGovernanceControl namespace="team" slug="demo" name="demo" status="ARCHIVED" canGovern />)
+    await mount(<PluginGovernanceControl pluginId={7} namespace="team" slug="demo" name="demo" status="ARCHIVED" canGovern />)
     expect(buttons()).toEqual([])
     cleanup()
-    await mount(<PluginGovernanceControl namespace="team" slug="demo" name="demo" status="ACTIVE" canGovern={false} />)
+    await mount(<PluginGovernanceControl pluginId={7} namespace="team" slug="demo" name="demo" status="ACTIVE" canGovern={false} />)
     expect(buttons()).toEqual([])
   })
 })

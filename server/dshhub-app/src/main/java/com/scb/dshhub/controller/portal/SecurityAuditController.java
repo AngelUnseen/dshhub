@@ -19,7 +19,7 @@ import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.SecurityAuditResponse;
-import com.scb.dshhub.dto.SkillLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.SecurityScanRetryAppService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -74,13 +74,13 @@ public class SecurityAuditController extends BaseApiController {
      * 重试技能安全扫描。
      */
     @PostMapping("/retry")
-    public ApiResponse<SkillLifecycleMutationResponse> retrySecurityScan(
+    public ApiResponse<LifecycleMutationResponse> retrySecurityScan(
             @PathVariable Long skillId,
             @PathVariable Long versionId,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             HttpServletRequest request) {
-        SkillLifecycleMutationResponse result = securityScanRetryAppService.retry(
+        LifecycleMutationResponse result = securityScanRetryAppService.retry(
                 skillId,
                 versionId,
                 principal.userId(),

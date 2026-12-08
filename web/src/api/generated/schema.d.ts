@@ -3714,7 +3714,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/plugins/{namespace}/{slug}/unhide": {
+    "/api/v1/admin/plugins/{pluginId}/unhide": {
         parameters: {
             query?: never;
             header?: never;
@@ -3730,23 +3730,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/admin/plugins/{namespace}/{slug}/owner": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["transferOwner"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/plugins/{namespace}/{slug}/hide": {
+    "/api/v1/admin/plugins/{pluginId}/hide": {
         parameters: {
             query?: never;
             header?: never;
@@ -8592,20 +8576,20 @@ export interface components {
         AdminSkillActionRequest: {
             reason?: string;
         };
-        ApiResponseSkillLifecycleMutationResponse: {
+        ApiResponseLifecycleMutationResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["SkillLifecycleMutationResponse"];
+            data?: components["schemas"]["LifecycleMutationResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
         };
-        SkillLifecycleMutationResponse: {
+        LifecycleMutationResponse: {
             /** Format: int64 */
-            skillId?: number;
+            resourceId?: number;
             /** Format: int64 */
             versionId?: number;
             action?: string;
@@ -8955,25 +8939,6 @@ export interface components {
         };
         AdminPluginActionRequest: {
             reason?: string;
-        };
-        ApiResponsePluginLifecycleMutationResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PluginLifecycleMutationResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PluginLifecycleMutationResponse: {
-            /** Format: int64 */
-            pluginId?: number;
-            /** Format: int64 */
-            versionId?: number;
-            action?: string;
-            status?: string;
         };
         PluginVersionRereleaseRequest: {
             targetVersion: string;
@@ -9390,25 +9355,6 @@ export interface components {
         SitePresentationAssetResponse: {
             url: string;
         };
-        AdminSkillMutationResponse: {
-            /** Format: int64 */
-            skillId?: number;
-            /** Format: int64 */
-            versionId?: number;
-            action?: string;
-            status?: string;
-        };
-        ApiResponseAdminSkillMutationResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["AdminSkillMutationResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
         ApiResponseSkillReviewResponse: {
             /** Format: int32 */
             code?: number;
@@ -9462,25 +9408,6 @@ export interface components {
             /** Format: int64 */
             id?: number;
             status?: string;
-        };
-        AdminPluginOwnerTransferRequest: {
-            ownerId: string;
-        };
-        AdminPluginOwnerTransferResponse: {
-            namespace?: string;
-            slug?: string;
-            ownerId?: string;
-        };
-        ApiResponseAdminPluginOwnerTransferResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["AdminPluginOwnerTransferResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
         };
         OrganizationCreateRequest: {
             slug: string;
@@ -10577,7 +10504,7 @@ export interface components {
         };
         PluginDetailResponse: {
             /** Format: int64 */
-            id?: number;
+            id: number;
             slug?: string;
             displayName?: string;
             ownerId?: string;
@@ -10747,6 +10674,8 @@ export interface components {
             size?: number;
         };
         PluginSummaryResponse: {
+            /** Format: int64 */
+            id: number;
             namespace?: string;
             slug?: string;
             packageName?: string;
@@ -15211,7 +15140,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15239,7 +15168,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15263,7 +15192,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15287,7 +15216,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15315,7 +15244,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15343,7 +15272,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15366,7 +15295,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15389,7 +15318,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15416,7 +15345,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15443,7 +15372,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15524,7 +15453,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15551,7 +15480,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15882,7 +15811,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -15909,7 +15838,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -16927,7 +16856,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -16955,7 +16884,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -16979,7 +16908,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17003,7 +16932,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17031,7 +16960,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17059,7 +16988,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17138,7 +17067,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17161,7 +17090,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17188,7 +17117,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17215,7 +17144,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17242,7 +17171,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17269,7 +17198,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17296,7 +17225,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -17323,7 +17252,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -18688,7 +18617,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -19207,7 +19136,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAdminSkillMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -19233,7 +19162,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAdminSkillMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -19259,7 +19188,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseAdminSkillMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -19437,8 +19366,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                namespace: string;
-                slug: string;
+                pluginId: number;
             };
             cookie?: never;
         };
@@ -19450,34 +19378,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
-                };
-            };
-        };
-    };
-    transferOwner: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdminPluginOwnerTransferRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseAdminPluginOwnerTransferResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -19487,8 +19388,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                namespace: string;
-                slug: string;
+                pluginId: number;
             };
             cookie?: never;
         };
@@ -19504,7 +19404,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -20801,7 +20701,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -20849,7 +20749,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponseSkillLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -25312,7 +25212,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };
@@ -25336,7 +25236,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginLifecycleMutationResponse"];
+                    "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
                 };
             };
         };

@@ -125,7 +125,8 @@ export function PluginDetailPage() {
 
     return detail.refetch({ throwOnError: true, cancelRefetch: false }).then(result => {
       // 陈旧详情重取后按最新版本重新组装：提示词内容全部来自响应，页面不缓存旧句子。
-      const freshDetail = result.data ?? {}
+      const freshDetail = result.data
+      if (!freshDetail) throw new Error('Install prompt is unavailable')
       const freshPublished = getPluginPublishedVersion(freshDetail)
       const fresh = freshPublished?.status === 'PUBLISHED'
         ? pluginInstallCoordinate(
@@ -505,7 +506,7 @@ export function PluginDetailPage() {
                 <ShieldAlert className="w-4 h-4 text-muted-foreground" />
                 <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.governanceTitle')}</span>
               </div>
-              <PluginGovernanceControl namespace={namespace} slug={slug} name={displayName}
+              <PluginGovernanceControl pluginId={detail.data.id} namespace={namespace} slug={slug} name={displayName}
                 status={detail.data.status} hidden={detail.data.hidden} canGovern />
             </Card>
           )}

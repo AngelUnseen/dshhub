@@ -132,7 +132,7 @@ function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespac
                       <div className="flex flex-wrap gap-2">
                         <PluginLifecycleControl namespace={namespace} slug={slug} name={title}
                           status={rowStatus} canManage={canManage} />
-                        <PluginGovernanceControl namespace={namespace} slug={slug} name={title}
+                        <PluginGovernanceControl pluginId={row.id} namespace={namespace} slug={slug} name={title}
                           status={rowStatus} hidden={row.hidden} canGovern={superAdmin} />
                       </div>
                     </td>

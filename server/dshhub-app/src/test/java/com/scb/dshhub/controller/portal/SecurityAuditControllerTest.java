@@ -15,7 +15,7 @@ import com.scb.dshhub.domain.skill.SkillStatus;
 import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
-import com.scb.dshhub.dto.SkillLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.service.SecurityScanRetryAppService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -80,7 +80,7 @@ class SecurityAuditControllerTest {
                 org.mockito.ArgumentMatchers.eq(Set.of()),
                 org.mockito.ArgumentMatchers.anyMap(),
                 org.mockito.ArgumentMatchers.any()))
-                .willReturn(new SkillLifecycleMutationResponse(8L, 42L, "RETRY_SECURITY_SCAN", "SCANNING"));
+                .willReturn(new LifecycleMutationResponse(8L, 42L, "RETRY_SECURITY_SCAN", "SCANNING"));
 
         mockMvc.perform(post("/api/v1/skills/8/versions/42/security-audit/retry")
                         .with(auth("owner-1"))

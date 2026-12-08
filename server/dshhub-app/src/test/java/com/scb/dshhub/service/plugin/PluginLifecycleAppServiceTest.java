@@ -38,7 +38,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,7 +80,6 @@ class PluginLifecycleAppServiceTest {
     private final Map<Long, NamespaceRole> adminRoles = Map.of(1L, NamespaceRole.ADMIN);
     /** 平台管理员。 */
     private final String root = "root";
-    private final Set<String> platformAdmin = Set.of("SUPER_ADMIN");
     /** 与插件无关的第三方。 */
     private final String outsider = "outsider";
     private final Map<Long, NamespaceRole> outsiderRoles = Map.of(9L, NamespaceRole.MEMBER);
@@ -95,6 +93,7 @@ class PluginLifecycleAppServiceTest {
         ReflectionTestUtils.setField(plugin, "id", 2L);
         when(namespaces.findBySlug("team")).thenReturn(Optional.of(namespace));
         when(plugins.findByNamespaceIdAndSlug(1L, "demo")).thenReturn(Optional.of(plugin));
+        when(plugins.findById(2L)).thenReturn(Optional.of(plugin));
     }
 
     @Test
@@ -173,22 +172,21 @@ class PluginLifecycleAppServiceTest {
     void hideIsPlatformGovernanceAndDoesNotTouchContainerStatusOrPointer() {
         plugin.pointToLatestVersion(3L);
 
-        assertThatThrownBy(() -> service.hidePlugin("team", "demo", "policy", author, Set.of(), request))
-                .isInstanceOf(PluginApiException.class);
-        assertThatThrownBy(() -> service.hidePlugin("team", "demo", "policy", admin, Set.of(), request))
-                .isInstanceOf(PluginApiException.class);
-        assertThat(plugin.isHidden()).isFalse();
-
-        var result = service.hidePlugin("team", "demo", "policy", root, platformAdmin, request);
-        assertThat(result.action()).isEqualTo("HIDE");
+        // 角色闸门只在 AdminPluginController 的 @PreAuthorize 上（与技能侧同口径），本层不再断言。
+        var result = service.hidePlugin(2L, "policy", root, request);
+        assertThat(result.getId()).isEqualTo(2L);
         assertThat(plugin.isHidden()).isTrue();
         assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(plugin.getHiddenBy()).isEqualTo("root");
         assertThat(plugin.getHiddenAt()).isNotNull();
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.isPublished()).isFalse();
+        verify(index).rebuild();
         verify(audit).record(eq("root"), eq("PLUGIN_HIDDEN"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), eq("{\"reason\":\"policy\"}"));
+
+        assertThatThrownBy(() -> service.hidePlugin(99L, "policy", root, request))
+                .isInstanceOf(com.scb.dshhub.domain.shared.exception.DomainNotFoundException.class);
     }
 
     @Test
@@ -196,10 +194,10 @@ class PluginLifecycleAppServiceTest {
         plugin.hide("root");
         plugin.pointToLatestVersion(3L);
 
-        var result = service.unhidePlugin("team", "demo", root, platformAdmin, request);
+        var result = service.unhidePlugin(2L, root, request);
 
-        assertThat(result.action()).isEqualTo("UNHIDE");
-        assertThat(result.status()).isEqualTo(PluginStatus.ACTIVE.name());
+        assertThat(result.getId()).isEqualTo(2L);
+        assertThat(result.getStatus()).isEqualTo(PluginStatus.ACTIVE);
         assertThat(plugin.isHidden()).isFalse();
         assertThat(plugin.getHiddenAt()).isNull();
         assertThat(plugin.getHiddenBy()).isNull();
@@ -208,24 +206,6 @@ class PluginLifecycleAppServiceTest {
         verifyNoInteractions(reports);
         verify(audit).record(eq("root"), eq("PLUGIN_RESTORED"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), nullable(String.class));
-    }
-
-    @Test
-    void onlySuperAdminCanTransferOwnerAndCreatedByStaysIntact() {
-        assertThatThrownBy(() ->
-                service.transferOwner("team", "demo", "new-owner", admin, Set.of(), request))
-                .isInstanceOf(PluginApiException.class);
-        assertThatThrownBy(() ->
-                service.transferOwner("team", "demo", "   ", root, platformAdmin, request))
-                .isInstanceOf(DomainBadRequestException.class);
-
-        var result = service.transferOwner("team", "demo", "  new-owner  ", root, platformAdmin, request);
-        assertThat(result.action()).isEqualTo("TRANSFER_OWNER");
-        assertThat(plugin.getOwnerId()).isEqualTo("new-owner");
-        assertThat(plugin.getCreatedBy()).isEqualTo("author");
-        verify(audit).record(eq("root"), eq("PLUGIN_OWNER_TRANSFERRED"), eq("PLUGIN"), eq(2L),
-                nullable(String.class), eq("127.0.0.1"), eq("test"),
-                eq("{\"previousOwnerId\":\"author\",\"ownerId\":\"new-owner\"}"));
     }
 
     @Test

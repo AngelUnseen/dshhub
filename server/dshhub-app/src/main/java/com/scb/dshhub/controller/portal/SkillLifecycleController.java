@@ -7,7 +7,7 @@ import com.scb.dshhub.dto.AdminSkillActionRequest;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.ConfirmPublishRequest;
-import com.scb.dshhub.dto.SkillLifecycleMutationResponse;
+import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.dto.SkillVersionRereleaseRequest;
 import com.scb.dshhub.dto.SubmitReviewRequest;
 import com.scb.dshhub.service.AuditRequestContext;
@@ -43,7 +43,7 @@ public class SkillLifecycleController extends BaseApiController {
      * 归档技能。
      */
     @PostMapping("/{namespace}/{slug}/archive")
-    public ApiResponse<SkillLifecycleMutationResponse> archiveSkill(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> archiveSkill(@PathVariable String namespace,
                                                                     @PathVariable String slug,
                                                                     @RequestBody(required = false) AdminSkillActionRequest request,
                                                                     @RequestAttribute("userId") String userId,
@@ -63,7 +63,7 @@ public class SkillLifecycleController extends BaseApiController {
      * 取消技能归档。
      */
     @PostMapping("/{namespace}/{slug}/unarchive")
-    public ApiResponse<SkillLifecycleMutationResponse> unarchiveSkill(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> unarchiveSkill(@PathVariable String namespace,
                                                                       @PathVariable String slug,
                                                                       @RequestAttribute("userId") String userId,
                                                                       @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
@@ -81,7 +81,7 @@ public class SkillLifecycleController extends BaseApiController {
      * 删除技能版本。
      */
     @DeleteMapping("/{namespace}/{slug}/versions/{version}")
-    public ApiResponse<SkillLifecycleMutationResponse> deleteVersion(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> deleteVersion(@PathVariable String namespace,
                                                                      @PathVariable String slug,
                                                                      @PathVariable String version,
                                                                      @RequestAttribute("userId") String userId,
@@ -101,7 +101,7 @@ public class SkillLifecycleController extends BaseApiController {
      * 撤回技能版本。
      */
     @PostMapping("/{namespace}/{slug}/versions/{version}/yank")
-    public ApiResponse<SkillLifecycleMutationResponse> yankVersion(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> yankVersion(@PathVariable String namespace,
                                                                   @PathVariable String slug,
                                                                   @PathVariable String version,
                                                                   @RequestBody(required = false) AdminSkillActionRequest request,
@@ -123,7 +123,7 @@ public class SkillLifecycleController extends BaseApiController {
      * 撤回审核申请。
      */
     @PostMapping("/{namespace}/{slug}/versions/{version}/withdraw-review")
-    public ApiResponse<SkillLifecycleMutationResponse> withdrawReview(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> withdrawReview(@PathVariable String namespace,
                                                                      @PathVariable String slug,
                                                                      @PathVariable String version,
                                                                      @RequestAttribute("userId") String userId,
@@ -141,7 +141,7 @@ public class SkillLifecycleController extends BaseApiController {
      * 重新发布版本。
      */
     @PostMapping("/{namespace}/{slug}/versions/{version}/rerelease")
-    public ApiResponse<SkillLifecycleMutationResponse> rereleaseVersion(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> rereleaseVersion(@PathVariable String namespace,
                                                                         @PathVariable String slug,
                                                                         @PathVariable String version,
                                                                         @Valid @RequestBody SkillVersionRereleaseRequest request,
@@ -164,7 +164,7 @@ public class SkillLifecycleController extends BaseApiController {
      * 提交版本审核。
      */
     @PostMapping("/{namespace}/{slug}/submit-review")
-    public ApiResponse<SkillLifecycleMutationResponse> submitForReview(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> submitForReview(@PathVariable String namespace,
                                                                         @PathVariable String slug,
                                                                         @Valid @RequestBody SubmitReviewRequest request,
                                                                         @RequestAttribute("userId") String userId,
@@ -185,7 +185,7 @@ public class SkillLifecycleController extends BaseApiController {
      * 确认版本发布。
      */
     @PostMapping("/{namespace}/{slug}/confirm-publish")
-    public ApiResponse<SkillLifecycleMutationResponse> confirmPublish(@PathVariable String namespace,
+    public ApiResponse<LifecycleMutationResponse> confirmPublish(@PathVariable String namespace,
                                                                        @PathVariable String slug,
                                                                        @Valid @RequestBody ConfirmPublishRequest request,
                                                                        @RequestAttribute("userId") String userId,

@@ -23,9 +23,6 @@ public class PluginLifecycleDeleteController extends BaseApiController {
 
     private final PluginDeleteAppService pluginDeleteAppService;
 
-    /**
-     * 创建门户插件删除控制器。
-     */
     public PluginLifecycleDeleteController(PluginDeleteAppService pluginDeleteAppService,
                                            ApiResponseFactory responseFactory) {
         super(responseFactory);

@@ -12,15 +12,16 @@ import { pluginLabelQueryKeys } from './plugin-label-queries'
 type Action = 'HIDE' | 'RESTORE' | 'YANK' | 'ARCHIVE' | 'UNARCHIVE'
 const prefix = 'plugin.governance.'
 
-function useAction(namespace: string, slug: string, onSuccess?: () => void) {
+function useAction(namespace: string, slug: string, pluginId: number | undefined, onSuccess?: () => void) {
   const client = useQueryClient()
   const path = [namespace, slug].map(encodeURIComponent).join('/')
   return useMutation({
     mutationFn: ({ action, version }: { action: Action; version?: string }) => {
+      // 平台治理端点按插件 ID 寻址（与技能侧 /admin/skills/{skillId}/hide 同构）；其余动作仍按空间 + slug。
       const url = action === 'YANK' ? `${WEB_API_PREFIX}/plugins/${path}/versions/${encodeURIComponent(version ?? '')}/yank`
         : action === 'ARCHIVE' || action === 'UNARCHIVE' ? `${WEB_API_PREFIX}/plugins/${path}/${action.toLowerCase()}`
-          : `/api/v1/admin/plugins/${path}/${action === 'HIDE' ? 'hide' : 'unhide'}`
-      return fetchJson<components['schemas']['PluginLifecycleMutationResponse']>(url, {
+          : `/api/v1/admin/plugins/${pluginId}/${action === 'HIDE' ? 'hide' : 'unhide'}`
+      return fetchJson<components['schemas']['LifecycleMutationResponse']>(url, {
         method: 'POST',
         headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
         ...(action === 'UNARCHIVE' ? {} : { body: JSON.stringify({ reason: '' } satisfies components['schemas']['AdminPluginActionRequest']) }),
@@ -48,12 +49,12 @@ function errorKey(error: unknown) {
 }
 
 /** 单个生命周期动作按钮：确认弹窗、失败原因与成功回调都在这一处，调用方只管给出动作。 */
-function PluginActionButton({ namespace, slug, name, action }: {
-  namespace: string; slug: string; name: string; action: Action
+function PluginActionButton({ namespace, slug, pluginId, name, action }: {
+  namespace: string; slug: string; pluginId?: number; name: string; action: Action
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const mutation = useAction(namespace, slug)
+  const mutation = useAction(namespace, slug, pluginId)
   return <>
     <Button size="sm" variant="outline" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + action)}</Button>
     <ConfirmDialog open={open} onOpenChange={setOpen}
@@ -79,12 +80,12 @@ export function PluginLifecycleControl({ namespace, slug, name, status, canManag
 }
 
 /** 平台治理：下架 / 恢复上架，只归超管；已归档插件没有下架维度（服务端同样拒绝）。 */
-export function PluginGovernanceControl({ namespace, slug, name, status, hidden, canGovern }: {
-  namespace: string; slug: string; name: string; status: string | undefined; hidden?: boolean
+export function PluginGovernanceControl({ pluginId, namespace, slug, name, status, hidden, canGovern }: {
+  pluginId: number; namespace: string; slug: string; name: string; status: string | undefined; hidden?: boolean
   canGovern: boolean
 }) {
   if (!canGovern || status === 'ARCHIVED') return null
-  return <PluginActionButton namespace={namespace} slug={slug} name={name}
+  return <PluginActionButton pluginId={pluginId} namespace={namespace} slug={slug} name={name}
     action={hidden ? 'RESTORE' : 'HIDE'} />
 }
 
@@ -93,7 +94,7 @@ export function PluginVersionYankButton({ namespace, slug, version, onSuccess }:
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const mutation = useAction(namespace, slug, onSuccess)
+  const mutation = useAction(namespace, slug, undefined, onSuccess)
   return <>
     <Button size="sm" variant="destructive" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + 'YANK')}</Button>
     <ConfirmDialog open={open} onOpenChange={setOpen} title={t(prefix + 'YANK')}
