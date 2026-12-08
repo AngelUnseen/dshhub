@@ -99,9 +99,9 @@ public class PluginController extends BaseApiController {
                 namespace,
                 pluginLabelAppService.listPluginLabelsByPluginId(detail.id()),
                 detail.canManageLifecycle(),
-                toLifecycleVersion(detail.headlineVersion()),
-                toLifecycleVersion(detail.publishedVersion()),
-                toLifecycleVersion(detail.ownerPreviewVersion()),
+                toLifecycleVersion(detail.headlineVersion(), false),
+                toLifecycleVersion(detail.publishedVersion(), false),
+                toLifecycleVersion(detail.ownerPreviewVersion(), true),
                 detail.ownerPreviewReviewComment(),
                 detail.resolutionMode(),
                 pluginQueryService.avatarUrl(detail.activeAvatarId()),
@@ -151,16 +151,24 @@ public class PluginController extends BaseApiController {
     /**
      * 转换版本生命周期响应。
      *
+     * <p>{@code ownerView} 决定是否下发发布失败信息：这些字段此前只由 owner-only 的
+     * progress 端点提供，删掉那个端点后并入详情，口径不能跟着变成公开。
+     *
      * <p>领域投影 {@code VersionProjection} → API 契约的这一步只发生在控制器：查询服务返回的
      * 详情投影承载领域类型，不预先摊平成响应快照。与技能侧
      * {@code SkillController#toLifecycleVersion} 同一分工。
      */
     private PluginLifecycleVersionResponse toLifecycleVersion(
-            PluginLifecycleProjectionService.VersionProjection projection) {
+            PluginLifecycleProjectionService.VersionProjection projection, boolean ownerView) {
         if (projection == null) {
             return null;
         }
+        if (!ownerView) {
+            return PluginLifecycleVersionResponse.publicView(projection.id(), projection.version(),
+                    projection.status(), projection.displayName(), projection.summary());
+        }
         return new PluginLifecycleVersionResponse(projection.id(), projection.version(),
-                projection.status(), projection.displayName(), projection.summary());
+                projection.status(), projection.displayName(), projection.summary(),
+                projection.publishAttempt(), projection.publishError());
     }
 }

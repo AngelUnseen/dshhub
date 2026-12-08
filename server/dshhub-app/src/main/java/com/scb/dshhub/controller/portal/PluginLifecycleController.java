@@ -1,5 +1,6 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.dto.AdminPluginActionRequest;
@@ -9,11 +10,14 @@ import com.scb.dshhub.dto.PluginConfirmPublishRequest;
 import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.dto.PluginSubmitReviewRequest;
 import com.scb.dshhub.dto.PluginVersionRereleaseRequest;
+import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginGovernanceWorkFlowAppService;
+import com.scb.dshhub.service.plugin.PluginPublishRetryService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Map;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,11 +34,14 @@ import org.springframework.web.bind.annotation.RestController;
 public class PluginLifecycleController extends BaseApiController {
 
     private final PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService;
+    private final PluginPublishRetryService publishRetryService;
 
     public PluginLifecycleController(PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService,
+                                     PluginPublishRetryService publishRetryService,
                                      ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pluginGovernanceWorkFlowAppService = pluginGovernanceWorkFlowAppService;
+        this.publishRetryService = publishRetryService;
     }
 
     /**
@@ -195,6 +202,30 @@ public class PluginLifecycleController extends BaseApiController {
                         userId,
                         userNsRoles,
                         AuditRequestContext.from(httpRequest)));
+    }
+
+    /**
+     * 重试一次失败的上架代发。
+     *
+     * <p>从 {@code PluginPublishController} 迁来并改名：旧形态是
+     * {@code POST .../versions/{v}/publish} + {@code {"action":"RETRY"}}，
+     * 路径读起来像「发布一个新版本」，实际只是把失败的那个版本再代发一次。
+     * 语义归位到生命周期侧，与归档/撤下/重发并列，动词也改成 {@code retry}。
+     *
+     * <p>不带请求体：重试没有参数，动作本身就是参数。
+     */
+    @PostMapping("/{namespace}/{slug}/versions/{version}/retry")
+    @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
+    public ApiResponse<Void> retryPublish(@PathVariable String namespace,
+                                          @PathVariable String slug,
+                                          @PathVariable String version,
+                                          @AuthenticationPrincipal PlatformPrincipal principal,
+                                          @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                          HttpServletRequest httpRequest) {
+        String userId = requireActor(principal);
+        publishRetryService.retryPublish(namespace, slug, version, userId, userNsRoles,
+                principal.platformRoles(), AuditRequestContext.from(httpRequest));
+        return ok("response.success.updated", null);
     }
 
 }

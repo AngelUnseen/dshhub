@@ -178,6 +178,12 @@ dshhub:
       scheduler-pool-size: ${DSHHUB_PLUGIN_SUBMISSION_SCHEDULER_POOL_SIZE:1}
     file:
       browse-enabled: ${DSHHUB_PLUGIN_FILE_BROWSE_ENABLED:true}
+    preview:
+      # 预检行的存活时长：zip 1h / git 2h。git 侧用户要回仓库改版本号再回来，给更长窗口。
+      # 只影响「多久之后可以回收」，不影响已被版本引用的对象（引用即保留）。
+      zip-ttl: ${DSHHUB_PLUGIN_PREVIEW_ZIP_TTL:PT1H}
+      git-ttl: ${DSHHUB_PLUGIN_PREVIEW_GIT_TTL:PT2H}
+      cleanup-interval: ${DSHHUB_PLUGIN_PREVIEW_CLEANUP_INTERVAL:PT10M}
       max-entries: ${DSHHUB_PLUGIN_FILE_MAX_ENTRIES:2000}
       max-uncompressed-bytes: ${DSHHUB_PLUGIN_FILE_MAX_UNCOMPRESSED_BYTES:209715200}
       max-entry-bytes: ${DSHHUB_PLUGIN_FILE_MAX_ENTRY_BYTES:8388608}

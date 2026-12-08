@@ -42,12 +42,14 @@ public class RouteSecurityPolicyRegistry {
             // 插件市场（T06）：/dsh 下的索引、图标与安装文档必须匿名可读，且**永不重定向**。
             // 该前缀不进认证链，也就不读会话、不读 Cookie（design §4.4「匿名可读」）。
             RouteAuthorizationPolicy.permitAll(null, "/dsh/**"),
-            // 提交相关必须排在 /api/v1/plugins/*/* 之前：否则 GET /api/v1/plugins/submissions/123
-            // 会被详情页的 permitAll 规则放成匿名可读（两个通配段把 "submissions/123" 也匹配掉了）。
-            RouteAuthorizationPolicy.authenticated(null, "/api/v1/plugins/submissions/**"),
-            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/submit-capabilities"),
-            // Git 预检只做 ls-remote，仍会打内网 Git，必须登录且限流（design §7.2）。
-            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/git/preflight"),
+            // 两段式发布（决策定稿 §二）：preview 会解包、会浅克隆内网 Git，必须登录且限流；
+            // publish 的归属与幂等判定在服务层，这里只声明"必须登录"。
+            // 两条都必须排在 /api/v1/plugins/*/* 之前——publish 恰好是两段 + 一个动词，
+            // 而 GET 通配不吃 POST，但 preview 是单段、会被单段规则遗漏，所以显式前置。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/preview"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/v1/plugins/preview"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/*/*/publish"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/publish-capabilities"),
             // 保留段的前置声明（与 skills 侧显式前置 star/rating/reviews 的做法一致）：
             // 这两个是治理侧完整报告，形状恰好是两段（scan-reports/42），不前置就会被下面的
             // /api/v1/plugins/*/* 兜成匿名。注册表首个命中生效，所以"声明在通配之前"就是全部防线。
@@ -73,15 +75,19 @@ public class RouteSecurityPolicyRegistry {
             // `scan-reports/{id}` 这种"恰好两段"的治理路由；下面新增的
             // `permitAll(GET, "/api/web/plugins/*/*")` 会把任何两段路径兜成匿名，
             // 注册表首个命中生效，"声明在通配之前"就是全部防线。
-            RouteAuthorizationPolicy.authenticated(null, "/api/web/plugins/submissions/**"),
-            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/submit-capabilities"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/preview"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/web/plugins/preview"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/*/*/publish"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/publish-capabilities"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/scan-reports/**"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/reports/**"),
             // 手动重试发布（tasks.md T13）：作者/空间管理员/平台管理员发起，权限判定在服务层；
             // 这里只声明"必须登录"。六段路径不吃下面的 GET 通配（那些也全是 GET），但显式声明
             // 让"这条端点需要登录"成为可读契约，与 labels 两条的做法一致。
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST,
-                    "/api/v1/plugins/*/*/versions/*/publish"),
+                    "/api/v1/plugins/*/*/versions/*/retry"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST,
+                    "/api/web/plugins/*/*/versions/*/retry"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/market"),
@@ -259,14 +265,15 @@ public class RouteSecurityPolicyRegistry {
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/web/skills"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/web/skills/**"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/labels"),
-            // 插件市场（T06）在 v1 对 API token **一律不开放**，因此本表刻意没有任何
-            // /api/v1/plugins/** 条目：authorizeApiToken 的拒绝语义就是
-            // "没有匹配的 policy ⇒ unsupported"，这就是唯一的拦截手段。
+            // 插件市场（T06）在 v1 对 API token **一律不开放**：本表刻意没有任何
+            // /api/v1/plugins/** 条目，拒绝语义就是"没有匹配的 policy ⇒ unsupported"。
+            // preview / publish 同样是 session-only（本期不提供 CLI 发布插件），
+            // 因此它们也没有 token 策略——不是漏配。
             //
             // 为什么不能给"公开读"配 require(GET, "/api/v1/plugins/*/*", "skill:read")：
-            // Ant 的两段通配必然同时吃掉 scan-reports/42 与 submissions/123——那两条是
-            // 治理侧与提交侧，配上 scope 等于给任何持 skill:read 的 token 开出读治理
-            // 证据的后门。而 allow/require 表达不了"排除保留段"，所以只能整体不开。
+            // Ant 的两段通配必然同时吃掉 scan-reports/42 与 reports/42——那两条是
+            // 治理侧证据，配上 scope 等于给任何持 skill:read 的 token 开出后门。
+            // 而 allow/require 表达不了"排除保留段"，所以只能整体不开。
             // 功能上也没有损失：插件读取本身匿名可读，客户端不带 token 即可。
             // 运行期由 SESSION_ONLY_ROUTES 登记 + 本表无策略共同保证（见类尾注释）。
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/web/labels"),
@@ -421,13 +428,24 @@ public class RouteSecurityPolicyRegistry {
             // 下面这些登记是**契约声明**：任何往插件路径加 token 策略的改动都会让
             // sessionOnlyRoutes_areRejectedForApiTokens 立刻变红。
             "ANY /api/v1/plugins/**",
-            "ANY /api/v1/plugins/submissions/**",
+            // 插件写路径本期**不提供 CLI 发布**，因此 preview / publish 与其余插件端点一样
+            // 只认浏览器会话。下面这两条是对 ANY 通配的冗余钉住：哪天有人删掉通配，
+            // 它们仍然会挡住 API token。
+            "POST /api/v1/plugins/preview",
+            "POST /api/v1/plugins/*/*/publish",
+            "DELETE /api/v1/plugins/preview",
+            "GET /api/v1/plugins/publish-capabilities",
+            "POST /api/web/plugins/preview",
+            "DELETE /api/web/plugins/preview",
+            "POST /api/web/plugins/*/*/publish",
+            "GET /api/web/plugins/publish-capabilities",
+            "POST /api/v1/plugins/*/*/versions/*/retry",
+            "POST /api/web/plugins/*/*/versions/*/retry",
             // 逐条列出（与授权表里的插件条目一一对应）：门禁测试用 routeKey 精确匹配，
             // 只有 "GET <pattern>" 这种精确键才能被它识别为"已登记"。
             "PATCH /api/v1/plugins/*/*/visibility",
             "PUT /api/v1/plugins/*/*/labels/*",
             "DELETE /api/v1/plugins/*/*/labels/*",
-            "POST /api/v1/plugins/*/*/versions/*/publish",
             "GET /api/v1/plugins/market",
             "GET /api/v1/plugins",
             "GET /api/web/plugins",
@@ -436,8 +454,6 @@ public class RouteSecurityPolicyRegistry {
             "GET /api/v1/plugins/*/*/versions/*/security-scan",
             "GET /api/v1/me/plugins",
             "GET /api/web/me/plugins",
-            "GET /api/v1/plugins/submit-capabilities",
-            "POST /api/v1/plugins/git/preflight",
             "GET /api/v1/plugins/scan-reports/**",
             "GET /api/v1/plugins/reports/**",
             // 插件标签读取（管理面板权威源）与 web 侧详情/保留段：同样"读匿名、token 不开放"。
@@ -448,8 +464,6 @@ public class RouteSecurityPolicyRegistry {
             "GET /api/web/plugins/*/*/labels",
             "PUT /api/web/plugins/*/*/labels/*",
             "DELETE /api/web/plugins/*/*/labels/*",
-            "ANY /api/web/plugins/submissions/**",
-            "GET /api/web/plugins/submit-capabilities",
             "GET /api/web/plugins/scan-reports/**",
             "GET /api/web/plugins/reports/**",
             "PUT /api/web/namespaces/*/members/*/team-auto-publication"

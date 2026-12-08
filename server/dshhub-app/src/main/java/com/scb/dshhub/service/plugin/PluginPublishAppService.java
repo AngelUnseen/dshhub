@@ -1,0 +1,394 @@
+package com.scb.dshhub.service.plugin;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.domain.namespace.Namespace;
+import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginMarketContract;
+import com.scb.dshhub.domain.plugin.PluginRepository;
+import com.scb.dshhub.domain.plugin.PluginSourceType;
+import com.scb.dshhub.domain.plugin.PluginStatus;
+import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
+import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.preview.PluginPreview;
+import com.scb.dshhub.domain.plugin.preview.PluginPreviewMetadata;
+import com.scb.dshhub.domain.plugin.preview.PluginPreviewRepository;
+import com.scb.dshhub.domain.plugin.preview.PluginPreviewSourceType;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.observability.RequestIdAccessor;
+import com.scb.dshhub.repository.PluginVisibilityQueryRepository;
+import com.scb.dshhub.service.AuditRequestContext;
+import com.scb.dshhub.storage.ObjectMetadata;
+import com.scb.dshhub.storage.ObjectStorageService;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 受理：把一个已经冻结的预检行变成一个 {@code DRAFT} 版本。
+ *
+ * <p>与旧的 {@code PluginSubmitService#accept} 的区别只有一句话：<b>不再解析任何东西</b>。
+ * 包名、版本、sha512、来源、git commit 全部读预检行；请求体里只有 fileId、可见范围和确认项。
+ * 这消除了旧路径上「请求里的版本与仓库里的版本不是同一个」这一类不一致。
+ *
+ * <p>幂等矩阵见决策定稿 §六。实现上只有两条判据：
+ * <ol>
+ *   <li>按 {@code staged_tarball_key} 反查——命中说明这个 fileId 已经被受理过，走重放；</li>
+ *   <li>按 {@code name@version} 查占位——命中且不是同一 fileId，就是「版本号没升」。</li>
+ * </ol>
+ * 顺序不能反：先查 {@code name@version} 会把「同一个 fileId 重放」误判成版本冲突。
+ *
+ * <p>受理<b>不显式入队</b>：新建版本是 {@code DRAFT}，扫描派发按
+ * {@code findDispatchableScans} 扫 {@code DRAFT}，入队是派发器的事。
+ */
+public class PluginPublishAppService {
+
+    public static final String AUDIT_ACTION_ACCEPTED = "PLUGIN_VERSION_ACCEPTED";
+
+    /** 重放时原样返回的「进行中」状态：这些状态下的重放不该产生任何副作用。 */
+    private static final Set<PluginVersionStatus> IN_FLIGHT = Set.of(
+            PluginVersionStatus.DRAFT, PluginVersionStatus.SCANNING,
+            PluginVersionStatus.UPLOADED, PluginVersionStatus.PENDING_REVIEW,
+            PluginVersionStatus.PUBLISHING);
+
+    private final PluginRepository plugins;
+    private final PluginVersionRepository versions;
+    private final PluginPreviewRepository previews;
+    private final PluginPublishAccessGuard accessGuard;
+    private final PluginVisibilityQueryRepository visibilityRequests;
+    private final ObjectStorageService objectStorage;
+    private final AuditLogService auditLogService;
+    private final RequestIdAccessor requestIdAccessor;
+    private final ObjectMapper objectMapper;
+    private final Clock clock;
+
+    public PluginPublishAppService(PluginRepository plugins,
+                                   PluginVersionRepository versions,
+                                   PluginPreviewRepository previews,
+                                   PluginPublishAccessGuard accessGuard,
+                                   PluginVisibilityQueryRepository visibilityRequests,
+                                   ObjectStorageService objectStorage,
+                                   AuditLogService auditLogService,
+                                   RequestIdAccessor requestIdAccessor,
+                                   ObjectMapper objectMapper,
+                                   Clock clock) {
+        this.plugins = Objects.requireNonNull(plugins);
+        this.versions = Objects.requireNonNull(versions);
+        this.previews = Objects.requireNonNull(previews);
+        this.accessGuard = Objects.requireNonNull(accessGuard);
+        this.visibilityRequests = visibilityRequests;
+        this.objectStorage = Objects.requireNonNull(objectStorage);
+        this.auditLogService = Objects.requireNonNull(auditLogService);
+        this.requestIdAccessor = Objects.requireNonNull(requestIdAccessor);
+        this.objectMapper = Objects.requireNonNull(objectMapper);
+        this.clock = Objects.requireNonNull(clock);
+    }
+
+    /**
+     * 受理一次发布。
+     *
+     * <p>整个方法一个事务：预检行 {@code FOR UPDATE} 与建版本必须原子。分开的话，
+     * 两个并发 publish 会同时读到「未受理」，然后一个成功、一个撞唯一索引报 500，
+     * 而正确语义是后者拿到 202 + 同一个 versionId。
+     */
+    @Transactional
+    public PluginSubmitAccepted publish(PluginPublishCommand command, String actorId,
+                                        Map<Long, NamespaceRole> namespaceRoles,
+                                        AuditRequestContext auditContext) {
+        Namespace namespace = accessGuard.requireWritableNamespace(command.namespaceSlug(), actorId,
+                namespaceRoles);
+        PluginVisibility visibility = requireVisibility(command.visibility());
+        String fileId = requirePreviewKey(command.fileId());
+
+        PluginPreview preview = previews.findByTarballKeyForUpdate(fileId)
+                .orElseThrow(() -> previewError("plugin.error.previewNotFound",
+                        "PLUGIN_PREVIEW_NOT_FOUND", "fileId"));
+        // 归属：跨 actor（别人的 key）与跨 namespace（A 空间用过的 key 拿去 B 空间）是同一类拒绝。
+        if (!preview.isOwnedBy(actorId, namespace.getId())) {
+            throw previewError("plugin.error.previewOwnershipMismatch",
+                    "PLUGIN_PREVIEW_OWNERSHIP_MISMATCH", "fileId");
+        }
+        if (preview.isExpiredAt(Instant.now(clock))) {
+            throw previewError("plugin.error.previewExpired", "PLUGIN_PREVIEW_EXPIRED", "fileId");
+        }
+        assertArtifactIntact(preview);
+        PluginPreviewMetadata metadata = readMetadata(preview);
+        assertWarningsConfirmed(metadata, command.confirmedWarnings());
+
+        // 幂等：同一 fileId 已经受理过，就重放，绝不建第二个版本。
+        Optional<PluginVersion> bound = versions.findByStagedTarballKey(fileId);
+        if (bound.isPresent()) {
+            return replay(bound.get());
+        }
+
+        Long pluginId = checkPackageNameAvailability(preview.getPackageName(), namespace.getId());
+        if (pluginId != null) {
+            versions.findByPluginIdAndVersion(pluginId, preview.getVersion())
+                    .ifPresent(existing -> {
+                        throw bumpVersion(preview, existing.getStatus().name());
+                    });
+        }
+        return createVersion(preview, metadata, namespace, pluginId, visibility, actorId,
+                auditContext);
+    }
+
+    /** 幂等重放：进行中原样返回，上架失败附 {@code RETRY}，终态报冲突。 */
+    private PluginSubmitAccepted replay(PluginVersion existing) {
+        if (IN_FLIGHT.contains(existing.getStatus())
+                || existing.getStatus() == PluginVersionStatus.PUBLISH_FAILED) {
+            return PluginSubmitAccepted.replay(existing.getId(), existing.getStatus());
+        }
+        throw new DomainConflictException("plugin.error.versionExists",
+                "PLUGIN_CONFLICT_VERSION_EXISTS", details(
+                        "packageName", packageNameOf(existing),
+                        "version", existing.getVersion(),
+                        "existingStatus", existing.getStatus().name()));
+    }
+
+    private PluginSubmitAccepted createVersion(PluginPreview preview, PluginPreviewMetadata metadata,
+                                               Namespace namespace, Long pluginId,
+                                               PluginVisibility visibility, String actorId,
+                                               AuditRequestContext auditContext) {
+        String slug = PluginSlugRules.fromPackageName(preview.getPackageName());
+        PluginSourceType sourceType = preview.getSourceType() == PluginPreviewSourceType.GIT
+                ? PluginSourceType.GIT : PluginSourceType.NPM;
+        PluginSubmitSource submissionSource = preview.getSourceType() == PluginPreviewSourceType.GIT
+                ? PluginSubmitSource.GIT : PluginSubmitSource.ZIP;
+        PluginVersion created;
+        try {
+            Plugin plugin = pluginId == null
+                    ? plugins.save(new Plugin(namespace.getId(), slug, preview.getPackageName(),
+                            actorId, visibility))
+                    : plugins.findById(pluginId).orElseThrow();
+            created = PluginVersion.newSubmission(plugin.getId(), preview.getVersion(), sourceType,
+                    submissionSource, actorId);
+            created.setSourcePayload(payloadFor(preview, metadata, visibility));
+            if (sourceType == PluginSourceType.GIT) {
+                created.setGitUrl(PluginSubmitPayload.repositoryUrl(created.getSourcePayload())
+                        .orElse(null));
+                created.setGitCommit(preview.getGitCommit());
+                created.setGitResolvedAt(preview.getCreatedAt());
+            } else {
+                created.setNpmRegistry("");
+            }
+            created.setSha512(preview.getSha512());
+            // 关键一步：版本直接指向预检对象，不做任何拷贝。回收靠「引用即保留」保护它。
+            created.setStagedTarballKey(preview.getTarballKey());
+            created.setTarballSizeBytes(preview.getSizeBytes());
+            created = versions.save(created);
+            versions.flush();
+        } catch (DataIntegrityViolationException e) {
+            // 唯一约束是并发受理的最后一道闸，读侧检查不是原子操作。
+            if (hasConstraint(e, "uq_plugin_namespace_slug")
+                    || hasConstraint(e, "uq_plugin_package_name")) {
+                throw new DomainConflictException("plugin.error.packageNameTaken",
+                        "PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", details(
+                                "packageName", preview.getPackageName(), "slug", slug,
+                                "ownerNamespace", namespace.getSlug()));
+            }
+            throw bumpVersion(preview, PluginVersionStatus.DRAFT.name());
+        }
+        recordAccepted(created, preview, namespace.getId(), auditContext);
+        return PluginSubmitAccepted.of(created.getId());
+    }
+
+    private Map<String, Object> payloadFor(PluginPreview preview, PluginPreviewMetadata metadata,
+                                           PluginVisibility visibility) {
+        if (preview.getSourceType() != PluginPreviewSourceType.GIT) {
+            return PluginSubmitPayload.archive("", visibility);
+        }
+        Map<String, Object> payload = PluginSubmitPayload.git(
+                metadata.repositoryUrl() == null ? "" : metadata.repositoryUrl(), visibility);
+        return PluginSubmitPayload.withGitRef(payload, preview.getGitCommit(),
+                preview.getCreatedAt());
+    }
+
+    /**
+     * 篡改检测：受理时只做 {@code exists} + 体积快检，sha512 比对留给代发前的
+     * {@code PluginPackageMaterializer}——那里本来就要把字节读出来，再算一次摘要零额外成本。
+     */
+    private void assertArtifactIntact(PluginPreview preview) {
+        String key = preview.getTarballKey();
+        if (!objectStorage.exists(key)) {
+            throw mismatch(preview);
+        }
+        ObjectMetadata meta = objectStorage.getMetadata(key);
+        if (meta == null || meta.size() != preview.getSizeBytes()) {
+            throw mismatch(preview);
+        }
+    }
+
+    private LocalizedDomainException mismatch(PluginPreview preview) {
+        return new DomainConflictException("plugin.error.stagedPackageMismatch",
+                "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", details(
+                        "packageName", preview.getPackageName(), "version", preview.getVersion()));
+    }
+
+    private PluginPreviewMetadata readMetadata(PluginPreview preview) {
+        String raw = preview.getMetadataJson();
+        if (raw == null || raw.isBlank()) {
+            return new PluginPreviewMetadata(0, 0L, List.of(), null);
+        }
+        try {
+            return objectMapper.readValue(raw, PluginPreviewMetadata.class);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("failed to read plugin preview metadata", e);
+        }
+    }
+
+    /**
+     * 确认项必须覆盖预检产生的全部提示。
+     *
+     * <p>只校验「有没有漏」，不校验「有没有多」：前端可能因为版本回退多带一个旧的提示码，
+     * 那不是风险，拒绝它只会制造无意义的失败。
+     */
+    private void assertWarningsConfirmed(PluginPreviewMetadata metadata, List<String> confirmed) {
+        for (String warning : metadata.warnings()) {
+            if (!confirmed.contains(warning)) {
+                throw new DomainBadRequestException("plugin.error.warningsUnconfirmed",
+                        "PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED",
+                        details("unconfirmed", List.of(warning)));
+            }
+        }
+    }
+
+    private String requirePreviewKey(String fileId) {
+        if (fileId == null || fileId.isBlank()) {
+            throw previewError("plugin.error.previewKeyInvalid", "PLUGIN_PREVIEW_KEY_INVALID",
+                    "fileId");
+        }
+        if (!PluginMarketContract.isPreviewObjectKey(fileId)) {
+            // 前缀白名单：只认 plugin/preview/，否则一个 plugin/staging/{别人 versionId}/… 
+            // 就能被当成自己的预检包发布出去。
+            throw previewError("plugin.error.previewKeyInvalid", "PLUGIN_PREVIEW_KEY_INVALID",
+                    "fileId");
+        }
+        return fileId;
+    }
+
+    private PluginVisibility requireVisibility(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw visibilityInvalid();
+        }
+        for (PluginVisibility candidate : PluginVisibility.values()) {
+            if (candidate.name().equalsIgnoreCase(raw.trim())) {
+                return candidate;
+            }
+        }
+        throw visibilityInvalid();
+    }
+
+    private LocalizedDomainException visibilityInvalid() {
+        return new DomainBadRequestException("plugin.error.visibilityInvalid",
+                "PLUGIN_VALIDATION_VISIBILITY_INVALID", details("field", "visibility",
+                "allowedValues", List.of(PluginVisibility.PUBLIC.name(),
+                        PluginVisibility.NAMESPACE_ONLY.name(), PluginVisibility.PRIVATE.name())));
+    }
+
+    /**
+     * 包名占用两分支：已被归档的插件占用 / 已被其他空间收录。
+     *
+     * @return 同空间已存在时返回其 id（新版本），未占用返回 {@code null}
+     */
+    private Long checkPackageNameAvailability(String packageName, Long namespaceId) {
+        Optional<Plugin> existing = plugins.findLockedActiveByPackageName(packageName);
+        if (existing.isEmpty()) {
+            return null;
+        }
+        Plugin plugin = existing.get();
+        if (visibilityRequests != null && visibilityRequests.pending(plugin.getId()).isPresent()) {
+            throw new DomainConflictException("error.skill.visibility.pending");
+        }
+        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
+            throw new DomainConflictException("plugin.error.packageNameArchived",
+                    "PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED", details("packageName", packageName));
+        }
+        if (!plugin.getNamespaceId().equals(namespaceId)) {
+            throw new DomainConflictException("plugin.error.packageNameTaken",
+                    "PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", details("packageName", packageName,
+                    "ownerNamespace", plugin.getNamespaceId()));
+        }
+        return plugin.getId();
+    }
+
+    /** 不同 fileId、同 {@code name@version}：版本号没升，不是冲突也不是幂等，是用户要改版本号。 */
+    private LocalizedDomainException bumpVersion(PluginPreview preview, String existingStatus) {
+        return new DomainConflictException("plugin.error.bumpVersion", "PLUGIN_CONFLICT_BUMP_VERSION",
+                details("packageName", preview.getPackageName(),
+                        "version", preview.getVersion(),
+                        "sourceType", preview.getSourceType().dbValue(),
+                        "existingStatus", existingStatus));
+    }
+
+    private String packageNameOf(PluginVersion version) {
+        return plugins.findById(version.getPluginId()).map(Plugin::getPackageName).orElse("");
+    }
+
+    private void recordAccepted(PluginVersion version, PluginPreview preview, Long namespaceId,
+                                AuditRequestContext auditContext) {
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("packageName", preview.getPackageName());
+        detail.put("version", version.getVersion());
+        detail.put("sourceType", preview.getSourceType().dbValue());
+        detail.put("namespaceId", namespaceId);
+        detail.put("versionId", version.getId());
+        detail.put("sha512", preview.getSha512());
+        // 刻意不写 fileId：裸对象 key 不进审计 detail（决策定稿 §四「不外溢」）。
+        auditLogService.record(version.getCreatedBy(), AUDIT_ACTION_ACCEPTED, "PLUGIN_VERSION",
+                version.getId(), requestIdAccessor.current(),
+                auditContext == null ? null : auditContext.clientIp(),
+                auditContext == null ? null : auditContext.userAgent(),
+                toJson(detail));
+    }
+
+    private String toJson(Map<String, Object> detail) {
+        try {
+            return objectMapper.writeValueAsString(detail);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException("failed to serialize the plugin acceptance audit detail",
+                    e);
+        }
+    }
+
+    private static boolean hasConstraint(Throwable error, String name) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && name.equalsIgnoreCase(violation.getConstraintName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 预检相关的 400：{@code details} 只带字段名，不带 key 本身。 */
+    private static LocalizedDomainException previewError(String i18nKey, String errorCode,
+                                                         String field) {
+        return new DomainBadRequestException(i18nKey, errorCode, details("field", field));
+    }
+
+    private static Map<String, Object> details(Object... pairs) {
+        if (pairs.length % 2 != 0) {
+            throw new IllegalArgumentException("details pairs must be key/value tuples");
+        }
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int index = 0; index < pairs.length; index += 2) {
+            map.put(String.valueOf(pairs[index]), pairs[index + 1]);
+        }
+        return map;
+    }
+}

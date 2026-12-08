@@ -82,7 +82,8 @@ class ApiTokenCapabilityCatalogTest {
     void allLegacyScopeCombinationsPreserveTheAllowSetExceptExplicitReadAdditions() throws Exception {
         List<Policy> baseline = baseline();
         List<String> oldScopes = List.of("skill:read", "skill:publish", "skill:delete", "token:manage");
-        Set<String> requests = new HashSet<>(additions());
+        Set<String> additions = additions();
+        Set<String> requests = new HashSet<>(additions);
         for (Policy policy : baseline) {
             for (String method : List.of("GET", "POST", "PUT", "DELETE", "PATCH")) {
                 requests.add(method + " " + sample(policy.path()));
@@ -102,7 +103,7 @@ class ApiTokenCapabilityCatalogTest {
                 String path = sample(parts[1]);
                 boolean before = oldAllowed(baseline, parts[0], path, stored);
                 boolean after = scopes.authorize(parts[0], path, stored).allowed();
-                if (additions().stream().anyMatch(key -> matchesRequest(key, parts[0], path))) {
+                if (additions.stream().anyMatch(key -> matchesRequest(key, parts[0], path))) {
                     assertEquals(stored.contains("skill:read"), after, request + " " + stored);
                 } else {
                     assertEquals(before, after, request + " " + stored);

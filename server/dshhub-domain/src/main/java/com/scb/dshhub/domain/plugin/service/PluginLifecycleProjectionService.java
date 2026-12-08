@@ -59,14 +59,21 @@ public class PluginLifecycleProjectionService {
             String status,
             String parsedMetadataJson,
             String displayName,
-            String summary
+            String summary,
+            Integer publishAttempt,
+            String publishError
     ) {
+        public VersionProjection(Long id, String version, String status, String parsedMetadataJson,
+                                 String displayName, String summary) {
+            this(id, version, status, parsedMetadataJson, displayName, summary, null, null);
+        }
+
         public VersionProjection(Long id, String version, String status, String parsedMetadataJson) {
-            this(id, version, status, parsedMetadataJson, null, null);
+            this(id, version, status, parsedMetadataJson, null, null, null, null);
         }
 
         public VersionProjection(Long id, String version, String status) {
-            this(id, version, status, null, null, null);
+            this(id, version, status, null, null, null, null, null);
         }
     }
 
@@ -215,6 +222,8 @@ public class PluginLifecycleProjectionService {
                 version.getStatus().name(),
                 version.getParsedMetadataJson(),
                 metadata == null ? null : metadata.displayName(),
-                metadata == null ? null : metadata.shortDescription());
+                metadata == null ? null : metadata.shortDescription(),
+                version.getPublishAttempt(),
+                version.getPublishError());
     }
 }

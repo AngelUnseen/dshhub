@@ -32,6 +32,34 @@ class PluginMarketContractTest {
         assertThrows(IllegalArgumentException.class, () -> PluginMarketContract.stagingObjectKey("../escape"));
     }
 
+    /**
+     * 预检键与暂存键必须是两个命名空间：publish 的前缀白名单只认 {@code plugin/preview/}，
+     * 认错就等于允许把别的版本的暂存物发布成自己的插件。
+     */
+    @Test
+    void previewObjectKeyIsDistinctFromStagingKeyAndStrictlyShaped() {
+        String uuid = "0b9f8d3a-1c2e-4f5a-9b6c-7d8e9f0a1b2c";
+        assertEquals("plugin/preview/" + uuid + "/package.tgz",
+                PluginMarketContract.previewObjectKey(uuid));
+
+        assertTrue(PluginMarketContract.isPreviewObjectKey(PluginMarketContract.previewObjectKey(uuid)));
+        // 暂存键不是预检键，反之亦然。
+        assertTrue(!PluginMarketContract.isPreviewObjectKey(PluginMarketContract.stagingObjectKey("123")));
+        assertEquals("plugin/staging/123/package.tgz", PluginMarketContract.stagingObjectKey("123"));
+
+        // 路径穿越 / 大写 / 少一段 / 前后缀不符，一律拒绝。
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.previewObjectKey("../staging/1"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.previewObjectKey("0B9F8D3A-1C2E-4F5A-9B6C-7D8E9F0A1B2C"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.previewObjectKey("0b9f8d3a-1c2e-4f5a"));
+        assertThrows(IllegalArgumentException.class, () -> PluginMarketContract.previewObjectKey(null));
+        assertTrue(!PluginMarketContract.isPreviewObjectKey(null));
+        assertTrue(!PluginMarketContract.isPreviewObjectKey("plugin/preview/../package.tgz"));
+        assertTrue(!PluginMarketContract.isPreviewObjectKey("plugin/preview/x/package.tgz"));
+    }
+
     @Test
     void pointerObjectUsesExactlyTheFrozenFieldSet() {
         assertEquals(List.of("format", "gen", "key", "sha256", "size", "builtAt", "previous"),
@@ -40,10 +68,10 @@ class PluginMarketContractTest {
     }
 
     @Test
-    void errorCodeSetHas49SynchronousAnd3AsynchronousCodes() {
-        assertEquals(49, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
+    void errorCodeSetHas56SynchronousAnd3AsynchronousCodes() {
+        assertEquals(56, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
         assertEquals(3, PluginMarketContract.ASYNC_SCAN_ERROR_CODES.size());
-        assertEquals(52, PluginMarketContract.ALL_ERROR_CODES.size());
+        assertEquals(59, PluginMarketContract.ALL_ERROR_CODES.size());
         for (String code : PluginMarketContract.ALL_ERROR_CODES) {
             assertTrue(code.matches("PLUGIN_[A-Z]+_[A-Z0-9_]+"), code);
         }

@@ -29,6 +29,18 @@ public final class PluginMarketContract {
     public static final String STAGING_KEY_PREFIX = "plugin/staging/";
     public static final String STAGING_KEY_SUFFIX = "/package.tgz";
 
+    /**
+     * 预检对象键前缀（决策定稿 §一）。
+     *
+     * <p>与 {@link #STAGING_KEY_PREFIX} 是两个不同的命名空间，<b>不可互换</b>：
+     * {@code plugin/staging/{versionId}/package.tgz} 是已受理版本的暂存物，
+     * {@code plugin/preview/{uuid}/package.tgz} 是尚未受理的预检物。
+     * publish 的 fileId 前缀白名单只接受后者——否则一个已存在的版本暂存物
+     * 可以被当成自己的预检包发布出去。
+     */
+    public static final String PREVIEW_KEY_PREFIX = "plugin/preview/";
+    public static final String PREVIEW_KEY_SUFFIX = "/package.tgz";
+
         /** 指针对象的协议字段顺序（design §8.3），顺序不可调整。 */
     public static final List<String> INDEX_POINTER_FIELDS = List.of(
             "format", "gen", "key", "sha256", "size", "builtAt", "previous");
@@ -106,7 +118,15 @@ public final class PluginMarketContract {
             "PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE",
             "PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING",
             "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
+            "PLUGIN_CONFLICT_BUMP_VERSION",
             "PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING",
+            // 两段式发布（决策定稿 §四）：fileId 五条校验的 400 族，加撤销与确认两条。
+            "PLUGIN_PREVIEW_KEY_INVALID",
+            "PLUGIN_PREVIEW_NOT_FOUND",
+            "PLUGIN_PREVIEW_OWNERSHIP_MISMATCH",
+            "PLUGIN_PREVIEW_EXPIRED",
+            "PLUGIN_PREVIEW_REFERENCED",
+            "PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED",
             "PLUGIN_GIT_FIELD_NOT_SUPPORTED",
             "PLUGIN_GIT_HOST_NOT_ALLOWED",
             "PLUGIN_GIT_UNREACHABLE",
@@ -196,5 +216,32 @@ public final class PluginMarketContract {
             throw new IllegalArgumentException("unsupported versionId");
         }
         return STAGING_KEY_PREFIX + versionId + STAGING_KEY_SUFFIX;
+    }
+
+    /** 预检键里的 uuid 段必须是小写 UUID：只有这个形状才可能被路径穿越或前缀混淆。 */
+    private static final java.util.regex.Pattern PREVIEW_UUID =
+            java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+
+    /** 生成预检对象键 `plugin/preview/{uuid}/package.tgz`。 */
+    public static String previewObjectKey(String uuid) {
+        if (uuid == null || !PREVIEW_UUID.matcher(uuid).matches()) {
+            throw new IllegalArgumentException("unsupported preview uuid");
+        }
+        return PREVIEW_KEY_PREFIX + uuid + PREVIEW_KEY_SUFFIX;
+    }
+
+    /**
+     * 判断一个客户端回传的 fileId 是否是形态合法的预检键。
+     *
+     * <p>这里是<b>形态</b>校验，不是授权校验：命中只说明它长得像预检键，
+     * 是否属于当前用户与路径空间必须再查 {@code plugin_preview}（决策定稿 §四）。
+     */
+    public static boolean isPreviewObjectKey(String key) {
+        if (key == null || !key.startsWith(PREVIEW_KEY_PREFIX) || !key.endsWith(PREVIEW_KEY_SUFFIX)) {
+            return false;
+        }
+        String uuid = key.substring(PREVIEW_KEY_PREFIX.length(),
+                key.length() - PREVIEW_KEY_SUFFIX.length());
+        return PREVIEW_UUID.matcher(uuid).matches();
     }
 }

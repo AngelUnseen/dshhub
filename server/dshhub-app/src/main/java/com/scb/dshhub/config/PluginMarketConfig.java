@@ -324,38 +324,89 @@ public class PluginMarketConfig {
     }
 
     /**
-     * 提交受理服务。Bean 显式声明是为了让依赖（归档、注册表、审计、存储）一眼可见，
-     * 而不是散落在字段注入里。
+     * 预检行的存活时长（决策定稿 §五）：zip 1h / git 2h。
+     *
+     * <p>放在配置里而不是写死常量：这是纯运维参数，调长只是多占一点对象存储，
+     * 不改变任何语义；写死就得改代码发版。
      */
     @Bean
-    public com.scb.dshhub.service.plugin.PluginSubmitService pluginSubmissionService(
-            com.scb.dshhub.domain.plugin.PluginRepository plugins,
-            com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
+    public com.scb.dshhub.domain.plugin.preview.PluginPreviewConfig pluginPreviewConfig(
+            @Value("${dshhub.plugin.preview.zip-ttl:PT1H}") Duration zipTtl,
+            @Value("${dshhub.plugin.preview.git-ttl:PT2H}") Duration gitTtl) {
+        return new com.scb.dshhub.domain.plugin.preview.PluginPreviewConfig(zipTtl, gitTtl);
+    }
+
+    /**
+     * 「这个用户能不能往这个空间发布」的唯一判定入口；preview 与 publish 共用同一份。
+     */
+    @Bean
+    public com.scb.dshhub.service.plugin.PluginPublishAccessGuard pluginPublishAccessGuard(
             com.scb.dshhub.domain.namespace.NamespaceRepository namespaces,
             com.scb.dshhub.domain.namespace.NamespaceMemberService namespaceMembers,
+            com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig capabilityConfig) {
+        return new com.scb.dshhub.service.plugin.PluginPublishAccessGuard(namespaces, namespaceMembers,
+                capabilityConfig);
+    }
+
+    /**
+     * Git 来源预检：一次 ls-remote 检查 + 一次浅克隆导出，检查过的 commit 就是打进去的 commit。
+     */
+    @Bean
+    public com.scb.dshhub.service.plugin.PluginGitPreviewSource pluginGitPreviewSource(
+            com.scb.dshhub.domain.plugin.source.GitSourceResolver gitSourceResolver,
+            ArchiveLimits pluginArchiveLimits,
+            PluginPackageInspector pluginPackageInspector,
+            PluginMetadataParser pluginMetadataParser) {
+        return new com.scb.dshhub.service.plugin.PluginGitPreviewSource(gitSourceResolver,
+                pluginArchiveLimits, pluginPackageInspector, pluginMetadataParser);
+    }
+
+    /**
+     * 预检服务：解包/克隆 → 规范化 → sha512 → 落对象 → 插 {@code plugin_preview}。
+     */
+    @Bean
+    public com.scb.dshhub.service.plugin.PluginPreviewService pluginPreviewService(
+            com.scb.dshhub.domain.plugin.preview.PluginPreviewRepository previews,
+            com.scb.dshhub.service.plugin.PluginPreviewCleanupService cleanupService,
+            com.scb.dshhub.service.plugin.PluginPublishAccessGuard accessGuard,
             NpmRegistryHttpAdapter npmRegistryPort,
             SafeZipExtractor safeZipExtractor,
             NpmTarballNormalizer npmTarballNormalizer,
-            PluginPackageInspector pluginPackageInspector,
             PluginMetadataParser pluginMetadataParser,
+            ArchiveLimits pluginArchiveLimits,
+            com.scb.dshhub.service.plugin.PluginGitPreviewSource gitPreviewSource,
+            com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig,
+            com.scb.dshhub.domain.plugin.preview.PluginPreviewConfig pluginPreviewConfig,
+            ObjectStorageService objectStorage,
+            com.fasterxml.jackson.databind.ObjectMapper objectMapper,
+            java.time.Clock clock) {
+        return new com.scb.dshhub.service.plugin.PluginPreviewService(previews, cleanupService,
+                accessGuard, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
+                pluginMetadataParser, pluginArchiveLimits, gitPreviewSource, gitSourceConfig,
+                pluginPreviewConfig, objectStorage, objectMapper, clock);
+    }
+
+    /**
+     * 受理服务：校验 fileId 五条 → 幂等矩阵 → 建 {@code DRAFT} 版本 → 写审计。
+     *
+     * <p>Bean 显式声明是为了让依赖（预检仓库、版本仓库、对象存储、审计、可见性申请）一眼可见，
+     * 而不是散落在字段注入里。
+     */
+    @Bean
+    public com.scb.dshhub.service.plugin.PluginPublishAppService pluginPublishAppService(
+            com.scb.dshhub.domain.plugin.PluginRepository plugins,
+            com.scb.dshhub.domain.plugin.PluginVersionRepository versions,
+            com.scb.dshhub.domain.plugin.preview.PluginPreviewRepository previews,
+            com.scb.dshhub.service.plugin.PluginPublishAccessGuard accessGuard,
+            com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityRequests,
             ObjectStorageService objectStorage,
             com.scb.dshhub.domain.audit.AuditLogService auditLogService,
             com.scb.dshhub.observability.RequestIdAccessor requestIdAccessor,
-            ArchiveLimits pluginArchiveLimits,
-            com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig,
-            com.scb.dshhub.domain.plugin.source.GitSourceConfig gitSourceConfig,
-            com.scb.dshhub.domain.plugin.source.GitSourceResolver gitSourceResolver,
+            com.fasterxml.jackson.databind.ObjectMapper objectMapper,
             java.time.Clock clock) {
-        var gitPreflight = new com.scb.dshhub.service.plugin.PluginGitPreflight(
-                gitSourceResolver, pluginArchiveLimits, pluginPackageInspector, pluginMetadataParser);
-        var npmPreflight = new com.scb.dshhub.service.plugin.PluginNpmPreflight(
-                npmRegistryPort, new TarGzPackageReader(), pluginPackageInspector, pluginMetadataParser,
-                pluginArchiveLimits);
-        return new com.scb.dshhub.service.plugin.PluginSubmitService(plugins,
-                versions, namespaces, namespaceMembers, npmRegistryPort, safeZipExtractor, npmTarballNormalizer,
-                pluginMetadataParser, objectStorage, auditLogService, requestIdAccessor,
-                pluginArchiveLimits, pluginSubmitCapabilityConfig, gitSourceConfig,
-                gitPreflight, npmPreflight, clock);
+        return new com.scb.dshhub.service.plugin.PluginPublishAppService(plugins, versions, previews,
+                accessGuard, visibilityRequests, objectStorage, auditLogService, requestIdAccessor,
+                objectMapper, clock);
     }
 
     @Bean

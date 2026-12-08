@@ -35,6 +35,14 @@ public interface JpaPluginVersionRepository
             """, nativeQuery = true)
     List<PluginVersion> findDispatchableScans(@Param("now") Instant now, @Param("limit") int limit);
 
+    /** 「引用即保留」判定；走 {@code idx_plugin_version_staged_tarball_key}。 */
+    @Override
+    boolean existsByStagedTarballKey(String stagedTarballKey);
+
+    /** 幂等矩阵的反查入口；走 {@code idx_plugin_version_staged_tarball_key}。 */
+    @Override
+    Optional<PluginVersion> findByStagedTarballKey(String stagedTarballKey);
+
     @Override
     @Query("select v from PluginVersion v where v.pluginId = :pluginId and v.version = :version")
     Optional<PluginVersion> findByPluginIdAndVersion(@Param("pluginId") Long pluginId,

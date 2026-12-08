@@ -35,6 +35,22 @@ public interface PluginVersionRepository {
 
     PluginVersion save(PluginVersion version);
 
+    /**
+     * 「引用即保留」的唯一判定（决策定稿 §五）：某个暂存键是否已被任何版本引用。
+     *
+     * <p>刻意做成 {@code exists} 而不是「查出来给我」：调用方只需要一个是/否，
+     * 返回实体就等于多一条把 tarballKey 带出持久层的路径。
+     */
+    boolean existsByStagedTarballKey(String stagedTarballKey);
+
+    /**
+     * 按暂存键反查版本行（publish 幂等矩阵的唯一入口）。
+     *
+     * <p>同一个 fileId 只可能对应一个版本：预检把 {@code name@version} 冻结在行里，
+     * publish 无法用同一个 fileId 造出第二个坐标。这条反查就是幂等判定的全部依据。
+     */
+    Optional<PluginVersion> findByStagedTarballKey(String stagedTarballKey);
+
     /** 删除版本行；调用方必须先解除提交与扫描报告对它的引用。 */
     void delete(PluginVersion version);
 
