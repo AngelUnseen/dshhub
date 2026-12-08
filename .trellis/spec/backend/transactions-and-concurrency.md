@@ -24,6 +24,12 @@
 [补偿服务](../../../server/dshhub-domain/src/main/java/com/scb/dshhub/domain/skill/service/SkillStorageDeletionCompensationService.java)
 区分普通清理失败与发布回滚后的独立事务记录。修改时检查实际代理调用与提交时序，不把“记录补偿”视为已可靠持久化的证明。
 
+[插件硬删除](../../../server/dshhub-app/src/main/java/com/scb/dshhub/service/plugin/PluginHardDeleteService.java)
+与技能同口径：对象在提交后清理，失败落 `plugin_storage_delete_compensation` 由定时任务重试。
+[插件补偿服务](../../../server/dshhub-app/src/main/java/com/scb/dshhub/service/plugin/PluginStorageDeletionCompensationService.java)
+记录入口固定 `REQUIRES_NEW`：该调用发生在 `afterCommit`，默认传播会并入已提交事务而不被再次提交。
+补偿记录自身写入失败时只保留 error 日志与失败指标，不回抛给调用方。
+
 ## 验证要求
 
 - 竞争测试控制交错顺序并断言最终持久状态；单线程 mock 不证明真实锁语义。

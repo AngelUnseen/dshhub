@@ -1,9 +1,11 @@
 package com.scb.dshhub.service.plugin;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,6 +36,7 @@ class PluginHardDeleteServiceTest {
     @Mock AuditLogService audit;
     @Mock RequestIdAccessor requestId;
     @Mock ObjectStorageService storage;
+    @Mock PluginStorageDeletionCompensationService compensation;
     @Mock DSHHubMetrics metrics;
 
     @Test
@@ -47,7 +50,7 @@ class PluginHardDeleteServiceTest {
         when(version.getTarballKey()).thenReturn("plugin/dist/11/package.tgz");
         when(versions.findByPluginId(7L)).thenReturn(List.of(version));
 
-        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, metrics)
+        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, compensation, metrics)
                 .hardDeletePlugin(plugin, "global", "admin", null, null);
 
         verify(reviews).deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, 11L);
@@ -65,22 +68,45 @@ class PluginHardDeleteServiceTest {
                         && keys.contains("plugin/icon/demo.png")));
         verify(audit).record(eq("admin"), eq("DELETE_PLUGIN"), eq("PLUGIN"), eq(7L),
                 isNull(), isNull(), isNull(), any());
+        verify(compensation, never()).recordFailure(any(), any(), any(), anyList(), any());
     }
 
     @Test
     void storageCleanupFailureIsReportedAsErrorAndMetricInsteadOfFailingTheDelete() {
         Plugin plugin = org.mockito.Mockito.mock(Plugin.class);
         when(plugin.getId()).thenReturn(7L);
+        when(plugin.getSlug()).thenReturn("demo-plugin");
         when(plugin.getActiveAvatarId()).thenReturn("plugin/icon/demo.png");
         when(versions.findByPluginId(7L)).thenReturn(List.of());
         org.mockito.Mockito.doThrow(new RuntimeException("s3 down"))
                 .when(storage).deleteObjects(org.mockito.ArgumentMatchers.anyList());
 
-        // 事务已提交：清理失败不得回抛，但必须留下 error 日志与失败指标（技能侧对应补偿落库）。
-        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, metrics)
+        // 事务已提交：清理失败不得回抛，但必须留下 error 日志、失败指标与补偿记录（对齐技能侧）。
+        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, compensation, metrics)
                 .hardDeletePlugin(plugin, "global", "admin", null, null);
 
         verify(storage).deleteObjects(org.mockito.ArgumentMatchers.anyList());
         verify(metrics).incrementStorageAccessFailure("plugin.hardDelete.cleanup");
+        verify(compensation).recordFailure(
+                7L, "global", "demo-plugin", List.of("plugin/icon/demo.png"), "s3 down");
+    }
+
+    @Test
+    void compensationWriteFailureDoesNotEscapeTheAfterCommitCallback() {
+        Plugin plugin = org.mockito.Mockito.mock(Plugin.class);
+        when(plugin.getId()).thenReturn(7L);
+        when(plugin.getSlug()).thenReturn("demo-plugin");
+        when(plugin.getActiveAvatarId()).thenReturn("plugin/icon/demo.png");
+        when(versions.findByPluginId(7L)).thenReturn(List.of());
+        org.mockito.Mockito.doThrow(new RuntimeException("s3 down"))
+                .when(storage).deleteObjects(org.mockito.ArgumentMatchers.anyList());
+        org.mockito.Mockito.doThrow(new IllegalStateException("db down"))
+                .when(compensation).recordFailure(any(), any(), any(), anyList(), any());
+
+        // 补偿记录自身失败仍不能回抛：此时业务事务已提交，回抛只会污染调用方。
+        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, compensation, metrics)
+                .hardDeletePlugin(plugin, "global", "admin", null, null);
+
+        verify(compensation).recordFailure(any(), any(), any(), anyList(), any());
     }
 }

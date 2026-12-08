@@ -52,7 +52,7 @@ stateDiagram-v2
 | 提交版本审核 | 所有者、空间 ADMIN/OWNER 或 `SUPER_ADMIN`；版本 `SCAN_PASSED` 且提交单为 `CANCELED` | 提交单重开为 `PENDING_REVIEW`，版本 `PENDING_REVIEW`，重建审核任务并发布 `PluginReviewSubmittedEvent` | `SUBMIT_REVIEW` |
 | 确认发布 | 同上；插件 `PRIVATE`；版本 ∈ {`APPROVED`, `SCAN_PASSED`} 且为上传型来源 | 手动重试入队：计数清零、清停机原因、`next_attempt_at=now`；不重走扫描与审核 | `CONFIRM_PUBLISH` |
 | 重新发布版本 | 同上；源版本 `PUBLISHED` 且为上传型来源；目标版本号未被占用 | 复制已上架制品并改写包内版本号，生成一条新的 `RECEIVED` 提交单（走完整扫描 / 审核 / 代发），包名与版本唯一索引兜底 | `RERELEASE_PLUGIN_VERSION` |
-| 彻底删除插件 | 门户：所有者本人或 `SKILL_ADMIN`/`SUPER_ADMIN`；管理端：`SUPER_ADMIN` | 删审核任务 → 删提交（级联删报告）→ 删插件行（级联删版本 / 标签 / 统计）→ `markDirty`；对象存储制品在提交后删除；包名与 slug 释放 | `DELETE_PLUGIN` |
+| 彻底删除插件 | 门户：所有者本人或 `SKILL_ADMIN`/`SUPER_ADMIN`；管理端：`SUPER_ADMIN` | 删审核任务 → 删提交（级联删报告）→ 删插件行（级联删版本 / 标签 / 统计）→ `markDirty`；对象存储制品在提交后删除，失败落 `plugin_storage_delete_compensation` 由定时任务重试；包名与 slug 释放 | `DELETE_PLUGIN` |
 
 > **归档为什么不释放包名**：归档保留全部历史（版本、报告、tarball 仍可回溯），代价是这个名字归原主；需要腾出包名时走彻底删除，由 `SUPER_ADMIN` 或所有者显式发起并留审计，责任明确。
 >

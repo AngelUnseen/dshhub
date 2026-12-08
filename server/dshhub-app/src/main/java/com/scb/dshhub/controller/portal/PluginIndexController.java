@@ -32,9 +32,6 @@ public class PluginIndexController extends BaseApiController {
     private final PluginInstallDocService pluginInstallDocService;
     private final PluginIconStorePort pluginIconStorePort;
 
-    /**
-     * 创建公开插件索引与安装文档控制器。
-     */
     public PluginIndexController(PluginIndexService pluginIndexService,
                                  PluginInstallDocService pluginInstallDocService,
                                  PluginIconStorePort pluginIconStorePort,

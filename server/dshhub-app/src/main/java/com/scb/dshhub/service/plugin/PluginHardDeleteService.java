@@ -33,6 +33,7 @@ public class PluginHardDeleteService {
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final ObjectStorageService objectStorageService;
+    private final PluginStorageDeletionCompensationService compensationService;
     private final DSHHubMetrics metrics;
 
     public PluginHardDeleteService(PluginRepository pluginRepository, PluginVersionRepository pluginVersionRepository,
@@ -40,6 +41,7 @@ public class PluginHardDeleteService {
                                    ReviewTaskRepository reviewTaskRepository,
                                    AuditLogService auditLogService, RequestIdAccessor requestIdAccessor,
                                    ObjectStorageService objectStorageService,
+                                   PluginStorageDeletionCompensationService compensationService,
                                    DSHHubMetrics metrics) {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
@@ -48,6 +50,7 @@ public class PluginHardDeleteService {
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
         this.objectStorageService = objectStorageService;
+        this.compensationService = compensationService;
         this.metrics = metrics;
     }
 
@@ -78,7 +81,8 @@ public class PluginHardDeleteService {
         reviewTaskRepository.deleteBySubjectTypeAndSubjectId(ReviewSubjectType.PLUGIN_VERSION, plugin.getId());
         pluginRepository.delete(plugin);
         pluginRepository.flush();
-        deleteStorageAfterCommit(storageKeys);
+        // 提交后清理：在事务内先取出标识，回调执行时插件行已物理删除，实体为游离态。
+        deleteStorageAfterCommit(plugin.getId(), namespace, plugin.getSlug(), storageKeys);
 
         auditLogService.record(
                 actorId,
@@ -90,33 +94,43 @@ public class PluginHardDeleteService {
                 toAuditPayload(plugin));
     }
 
-    private void deleteStorageAfterCommit(List<String> storageKeys) {
+    private void deleteStorageAfterCommit(Long pluginId, String namespace, String slug, List<String> storageKeys) {
         List<String> keys = storageKeys.stream()
                 .filter(key -> key != null && !key.isBlank()).distinct().toList();
         if (keys.isEmpty()) {
             return;
         }
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            deleteStorage(keys);
+            deleteStorage(pluginId, namespace, slug, keys);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                deleteStorage(keys);
+                deleteStorage(pluginId, namespace, slug, keys);
             }
         });
     }
 
-    private void deleteStorage(List<String> keys) {
+    private void deleteStorage(Long pluginId, String namespace, String slug, List<String> keys) {
         try {
             objectStorageService.deleteObjects(keys);
         } catch (RuntimeException e) {
-            // 与技能侧同一口径：业务事务已提交，清理失败不回抛，但必须留下可告警的痕迹。
-            // 插件侧暂无补偿表（技能侧为 skill_storage_delete_compensation），先以 error 日志 + 指标兜底，
-            // 等待补偿通道落地后再改为落库重试。
+            // 与技能侧同一口径：业务事务已提交，清理失败不回抛，但必须落补偿供定时任务重试。
+            // 补偿记录本身写失败时仍有 error 日志与指标兜底，不因此回抛给调用方。
             log.error("Failed to delete plugin storage after commit: keyCount={}", keys.size(), e);
             metrics.incrementStorageAccessFailure("plugin.hardDelete.cleanup");
+            recordCompensation(pluginId, namespace, slug, keys, e);
+        }
+    }
+
+    private void recordCompensation(Long pluginId, String namespace, String slug,
+                                    List<String> keys, RuntimeException failure) {
+        try {
+            compensationService.recordFailure(pluginId, namespace, slug, keys, failure.getMessage());
+        } catch (RuntimeException recordFailure) {
+            log.error("Failed to persist plugin storage deletion compensation: pluginId={}, keyCount={}",
+                    pluginId, keys.size(), recordFailure);
         }
     }
 
