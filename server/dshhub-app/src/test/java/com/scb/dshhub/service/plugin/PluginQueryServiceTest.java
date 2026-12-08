@@ -132,7 +132,7 @@ class PluginQueryServiceTest {
         assertThat(detail.packageName()).isEqualTo("dsh-plugin-hello");
         assertThat(detail.publishedVersion().version()).isEqualTo("1.1.0");
         // 安装文档与详情同一口径：匿名打得开详情，就打得开安装文档。
-        assertThat(service.findInstallTarget("team-a", "hello", null).isFound()).isTrue();
+        assertThat(service.findInstallTarget("team-a", "hello", null).isPresent()).isTrue();
     }
 
     @Test
@@ -278,7 +278,7 @@ class PluginQueryServiceTest {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
         PluginQueryService.InstallTarget target =
-                service.findInstallTarget("team-a", "hello", null).value();
+                service.findInstallTarget("team-a", "hello", null).orElseThrow();
 
         assertThat(target.version().getVersion()).isEqualTo("1.1.0");
         assertThat(target.namespaceSlug()).isEqualTo("team-a");
@@ -290,10 +290,7 @@ class PluginQueryServiceTest {
     void installTargetIsNotFoundForAYankedVersion() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
-        PluginQueryService.Lookup<PluginQueryService.InstallTarget> lookup =
-                service.findInstallTarget("team-a", "hello", "0.9.0");
-
-        assertThat(lookup.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThat(service.findInstallTarget("team-a", "hello", "0.9.0")).isEmpty();
     }
 
     @Test
@@ -304,11 +301,8 @@ class PluginQueryServiceTest {
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.NAMESPACE_ONLY);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
 
-        PluginQueryService.Lookup<PluginQueryService.InstallTarget> lookup =
-                service.findInstallTarget("team-a", "hello", "1.0.0");
-
-        assertThat(lookup.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
-        assertThat(lookup.isFound()).isFalse();
+        // 受限范围在 /dsh/* 侧只有「不存在」一态，没有对应的 403 分支。
+        assertThat(service.findInstallTarget("team-a", "hello", "1.0.0")).isEmpty();
     }
 
     @Test
@@ -318,8 +312,7 @@ class PluginQueryServiceTest {
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Unavailable("NPM_UNREACHABLE"));
 
-        assertThat(service.findInstallTarget("team-a", "hello", "1.0.0").denial())
-                .isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThat(service.findInstallTarget("team-a", "hello", "1.0.0")).isEmpty();
     }
 
     @Test
@@ -507,9 +500,9 @@ class PluginQueryServiceTest {
         }
         var install = service.findInstallTarget("team-a", "hello", null);
         if (inPublicIndex) {
-            assertThat(install.value()).isNotNull();
+            assertThat(install).isPresent();
         } else {
-            assertThat(install.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+            assertThat(install).isEmpty();
         }
     }
 

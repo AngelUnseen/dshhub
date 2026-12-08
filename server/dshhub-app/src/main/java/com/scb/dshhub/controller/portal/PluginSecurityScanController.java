@@ -3,13 +3,10 @@ package com.scb.dshhub.controller.portal;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
-import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginScanReportResponse;
 import com.scb.dshhub.dto.PluginScanSummaryResponse;
-import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginScanSummaryService;
 import java.util.Map;
 import java.util.Set;
@@ -49,12 +46,8 @@ public class PluginSecurityScanController extends BaseApiController {
             @RequestAttribute(value = "userId", required = false) String userId,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = scanSummaryService.userSummary(
-                namespace, slug, version, userId, userNsRoles, principal.platformRoles());
-        if (!lookup.isFound()) {
-            throw new DomainNotFoundException("error.notFound");
-        }
-        return ok("response.success.read", lookup.value());
+        return ok("response.success.read", scanSummaryService.userSummary(
+                namespace, slug, version, userId, userNsRoles, platformRoles(principal)));
     }
 
     /**
@@ -66,15 +59,8 @@ public class PluginSecurityScanController extends BaseApiController {
             @RequestAttribute(value = "userId", required = false) String userId,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        PluginQueryService.Lookup<PluginScanReportResponse> lookup = scanSummaryService.governanceReport(
-                id, userId, userNsRoles, principal.platformRoles());
-        if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
-            throw new DomainForbiddenException("error.forbidden");
-        }
-        if (lookup.denial() == PluginQueryService.Denial.NOT_FOUND) {
-            throw new DomainNotFoundException("error.notFound");
-        }
-        return ok("response.success.read", lookup.value());
+        return ok("response.success.read",
+                scanSummaryService.governanceReport(id, userId, userNsRoles, platformRoles(principal)));
     }
 
     /**
@@ -88,12 +74,15 @@ public class PluginSecurityScanController extends BaseApiController {
             @RequestAttribute(value = "userId", required = false) String userId,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        var lookup = scanSummaryService.managementReport(namespace, slug, version,
-                userId, userNsRoles, principal.platformRoles());
-        if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
-            throw new DomainForbiddenException("error.forbidden");
-        }
-        if (!lookup.isFound()) throw new DomainNotFoundException("error.notFound");
-        return ok("response.success.read", lookup.value());
+        return ok("response.success.read", scanSummaryService.managementReport(namespace, slug, version,
+                userId, userNsRoles, platformRoles(principal)));
+    }
+
+    /**
+     * 匿名调用方（{@code design §7.1} 的公开摘要端点必须匿名可用）解析不到 principal，
+     * 其平台角色集合按空集处理，不能让它变成 500。
+     */
+    private static Set<String> platformRoles(PlatformPrincipal principal) {
+        return principal == null ? Set.of() : principal.platformRoles();
     }
 }

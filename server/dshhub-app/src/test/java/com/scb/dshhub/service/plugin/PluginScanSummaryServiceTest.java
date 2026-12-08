@@ -1,6 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -21,6 +22,8 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.scan.ScanReportStatus;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.PluginScanReportResponse;
 import com.scb.dshhub.dto.PluginScanSummaryResponse;
 import java.time.Instant;
@@ -60,12 +63,11 @@ class PluginScanSummaryServiceTest {
                 .thenReturn(Optional.of(published));
         when(scanReports.findLatestSucceededByVersionId(VERSION_ID)).thenReturn(Optional.of(succeededReport(9L)));
         assertThat(service.managementReport("team-a", "hello", "1.1.0",
-                "new-owner", Map.of(), Set.of()).value().reportId()).isEqualTo(9L);
-        assertThat(service.managementReport("team-a", "hello", "1.1.0",
-                SUBMITTER, Map.of(), Set.of()).denial())
-                .isEqualTo(PluginQueryService.Denial.FORBIDDEN);
-        assertThat(service.managementReport("team-a", "hello", "1.1.0",
-                null, Map.of(), Set.of()).denial()).isEqualTo(PluginQueryService.Denial.FORBIDDEN);
+                "new-owner", Map.of(), Set.of()).reportId()).isEqualTo(9L);
+        assertThatThrownBy(() -> service.managementReport("team-a", "hello", "1.1.0",
+                SUBMITTER, Map.of(), Set.of())).isInstanceOf(DomainForbiddenException.class);
+        assertThatThrownBy(() -> service.managementReport("team-a", "hello", "1.1.0",
+                null, Map.of(), Set.of())).isInstanceOf(DomainForbiddenException.class);
     }
 
     private static final Instant NOW = Instant.parse("2026-12-02T09:00:00Z");
@@ -98,13 +100,12 @@ class PluginScanSummaryServiceTest {
         when(scanReports.findLatestSucceededByVersionId(VERSION_ID))
                 .thenReturn(Optional.of(succeededReport(9L)));
 
-        PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
+        PluginScanSummaryResponse summary = service.userSummary(
                 "team-a", "hello", "1.1.0", null, Map.of(), Set.of());
 
-        assertThat(lookup.isFound()).isTrue();
-        assertThat(lookup.value().scanStatus()).isEqualTo(PluginScanSummaryResponse.SUCCEEDED);
+        assertThat(summary.scanStatus()).isEqualTo(PluginScanSummaryResponse.SUCCEEDED);
 
-        JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(lookup.value()));
+        JsonNode json = objectMapper.readTree(objectMapper.writeValueAsString(summary));
         assertThat(fieldNames(json)).containsExactly("scanStatus");
         // 反例清单：任何一个出现都等于把披露搬回用户侧。
         assertThat(json.has("verdict")).isFalse();
@@ -122,10 +123,8 @@ class PluginScanSummaryServiceTest {
         givenVisiblePublicPlugin();
         when(scanReports.findLatestSucceededByVersionId(VERSION_ID)).thenReturn(Optional.empty());
 
-        PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
-                "team-a", "hello", "1.1.0", null, Map.of(), Set.of());
-
-        assertThat(lookup.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThatThrownBy(() -> service.userSummary("team-a", "hello", "1.1.0", null, Map.of(), Set.of()))
+                .isInstanceOf(DomainNotFoundException.class);
     }
 
     @Test
@@ -135,10 +134,8 @@ class PluginScanSummaryServiceTest {
         when(scanReports.findLatestSucceededByVersionId(VERSION_ID))
                 .thenReturn(Optional.of(succeededReport(9L)));
 
-        PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
-                "team-a", "hello", "1.1.0", null, Map.of(), Set.of());
-
-        assertThat(lookup.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThatThrownBy(() -> service.userSummary("team-a", "hello", "1.1.0", null, Map.of(), Set.of()))
+                .isInstanceOf(DomainNotFoundException.class);
     }
 
     @Test
@@ -148,10 +145,8 @@ class PluginScanSummaryServiceTest {
         PluginVersion pending = version(PluginVersionStatus.PENDING_REVIEW);
         when(versions.findByPluginId(1L)).thenReturn(List.of(pending));
 
-        PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
-                "team-a", "hello", "1.1.0", null, Map.of(), Set.of());
-
-        assertThat(lookup.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThatThrownBy(() -> service.userSummary("team-a", "hello", "1.1.0", null, Map.of(), Set.of()))
+                .isInstanceOf(DomainNotFoundException.class);
     }
 
     @Test
@@ -167,10 +162,8 @@ class PluginScanSummaryServiceTest {
         when(versions.findByPluginId(1L)).thenReturn(List.of(listed));
         when(scanReports.findLatestSucceededByVersionId(VERSION_ID)).thenReturn(Optional.of(report));
 
-        PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
-                "team-a", "hello", "1.1.0", null, Map.of(), Set.of());
-
-        assertThat(lookup.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThatThrownBy(() -> service.userSummary("team-a", "hello", "1.1.0", null, Map.of(), Set.of()))
+                .isInstanceOf(DomainNotFoundException.class);
     }
 
     @Test
@@ -181,10 +174,8 @@ class PluginScanSummaryServiceTest {
         when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
         when(plugins.findByNamespaceIdAndSlug(NAMESPACE_ID, "hello")).thenReturn(Optional.of(pending));
 
-        PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = service.userSummary(
-                "team-a", "hello", "1.1.0", null, Map.of(), Set.of());
-
-        assertThat(lookup.denial()).isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThatThrownBy(() -> service.userSummary("team-a", "hello", "1.1.0", null, Map.of(), Set.of()))
+                .isInstanceOf(DomainNotFoundException.class);
     }
 
     @Test
@@ -194,11 +185,9 @@ class PluginScanSummaryServiceTest {
         givenGovernanceTarget();
         when(scanReports.findById(9L)).thenReturn(Optional.of(report));
 
-        PluginQueryService.Lookup<PluginScanReportResponse> lookup = service.governanceReport(
+        PluginScanReportResponse value = service.governanceReport(
                 9L, SUBMITTER, Map.of(), Set.of("USER"));
 
-        assertThat(lookup.isFound()).isTrue();
-        PluginScanReportResponse value = lookup.value();
         assertThat(value.verdict()).isEqualTo("clear");
         assertThat(value.status()).isEqualTo("SUCCESS");
         assertThat(value.capabilities().get(0).asText()).isEqualTo("shell");
@@ -236,14 +225,15 @@ class PluginScanSummaryServiceTest {
         givenGovernanceTarget();
         when(scanReports.findById(9L)).thenReturn(Optional.of(report));
 
-        assertThat(service.governanceReport(9L, "user-member", Map.of(NAMESPACE_ID, NamespaceRole.MEMBER), Set.of("USER"))
-                .isFound()).isTrue();
-        assertThat(service.governanceReport(9L, "user-reviewer", Map.of(), Set.of("SKILL_ADMIN"))
-                .isFound()).isTrue();
-        assertThat(service.governanceReport(9L, "user-other", Map.of(7L, NamespaceRole.MEMBER), Set.of("USER")).denial())
-                .isEqualTo(PluginQueryService.Denial.FORBIDDEN);
-        assertThat(service.governanceReport(9L, null, Map.of(), Set.of()).denial())
-                .isEqualTo(PluginQueryService.Denial.FORBIDDEN);
+        assertThat(service.governanceReport(9L, "user-member", Map.of(NAMESPACE_ID, NamespaceRole.MEMBER), Set.of("USER")))
+                .isNotNull();
+        assertThat(service.governanceReport(9L, "user-reviewer", Map.of(), Set.of("SKILL_ADMIN")))
+                .isNotNull();
+        assertThatThrownBy(() -> service.governanceReport(
+                9L, "user-other", Map.of(7L, NamespaceRole.MEMBER), Set.of("USER")))
+                .isInstanceOf(DomainForbiddenException.class);
+        assertThatThrownBy(() -> service.governanceReport(9L, null, Map.of(), Set.of()))
+                .isInstanceOf(DomainForbiddenException.class);
     }
 
     @Test
@@ -251,10 +241,10 @@ class PluginScanSummaryServiceTest {
     void governanceReportIsNotFoundForAMissingReport() {
         when(scanReports.findById(404L)).thenReturn(Optional.empty());
 
-        assertThat(service.governanceReport(404L, SUBMITTER, Map.of(), Set.of()).denial())
-                .isEqualTo(PluginQueryService.Denial.NOT_FOUND);
-        assertThat(service.governanceReport(null, SUBMITTER, Map.of(), Set.of()).denial())
-                .isEqualTo(PluginQueryService.Denial.NOT_FOUND);
+        assertThatThrownBy(() -> service.governanceReport(404L, SUBMITTER, Map.of(), Set.of()))
+                .isInstanceOf(DomainNotFoundException.class);
+        assertThatThrownBy(() -> service.governanceReport(null, SUBMITTER, Map.of(), Set.of()))
+                .isInstanceOf(DomainNotFoundException.class);
     }
 
     @Test
@@ -265,12 +255,10 @@ class PluginScanSummaryServiceTest {
         givenGovernanceTarget();
         when(scanReports.findById(9L)).thenReturn(Optional.of(report));
 
-        PluginQueryService.Lookup<PluginScanReportResponse> lookup = service.governanceReport(
-                9L, SUBMITTER, Map.of(), Set.of());
+        PluginScanReportResponse value = service.governanceReport(9L, SUBMITTER, Map.of(), Set.of());
 
-        assertThat(lookup.isFound()).isTrue();
-        assertThat(lookup.value().capabilities().isNull()).isTrue();
-        assertThat(lookup.value().verdict()).isEqualTo("clear");
+        assertThat(value.capabilities().isNull()).isTrue();
+        assertThat(value.verdict()).isEqualTo("clear");
     }
 
     private void givenVisiblePublicPlugin() {

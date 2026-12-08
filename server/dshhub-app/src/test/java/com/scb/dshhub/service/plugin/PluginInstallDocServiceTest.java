@@ -24,6 +24,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,7 +62,7 @@ class PluginInstallDocServiceTest {
     @DisplayName("目标未命中（不存在 / 未上架 / 私有空间 / 来源不可判定）→ 空，调用方 404")
     void renderInstallDocIsEmptyWhenTheTargetIsMissing() {
         when(queryService.findInstallTarget("team-a", "hello", "1.0.0"))
-                .thenReturn(PluginQueryService.Lookup.notFound());
+                .thenReturn(Optional.empty());
 
         assertThat(service.renderInstallDoc("team-a", "hello", "1.0.0")).isEmpty();
     }
@@ -227,8 +228,7 @@ class PluginInstallDocServiceTest {
         completeScan(version);
         version.markPublished(Instant.ofEpochSecond(1_700_000_200L));
         when(queryService.findInstallTarget("team-a", "hello", "1.1.0")).thenReturn(
-                PluginQueryService.Lookup.found(
-                        new PluginQueryService.InstallTarget(plugin, version, source, "team-a")));
+                Optional.of(new PluginQueryService.InstallTarget(plugin, version, source, "team-a")));
     }
 
     private static PluginIndexEntry entry(String slug, String version) {

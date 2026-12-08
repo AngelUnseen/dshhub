@@ -18,6 +18,8 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.dto.PluginScanReportResponse;
 import com.scb.dshhub.dto.PluginScanSummaryResponse;
 import java.util.List;
@@ -77,7 +79,7 @@ public class PluginScanSummaryService {
     /**
      * 匿名面：某版本是否已有一次成功的扫描（{@code design §7.1}）。
      *
-     * <p>四种失败全部收敛为 {@code NOT_FOUND}，一个字节都不区分：
+     * <p>四种失败全部收敛为 404，一个字节都不区分：
      * 空间不存在 / 插件未上架 / 范围外用户 / 该版本不在可见历史里 / 没有成功报告。
      * 分开报错会让匿名调用方把 404 当成"存在但无报告"的探测信号。
      *
@@ -87,96 +89,97 @@ public class PluginScanSummaryService {
      * @param userId 调用方用户 id；匿名传 {@code null}
      * @param namespaceRoles 调用方的 {@code namespaceId → role} 表
      * @param platformRoles 调用方的平台角色码
-     * @return 命中即有 {@code SUCCEEDED}；未命中与不可见都是 {@code NOT_FOUND}
+     * @return 命中即有 {@code SUCCEEDED}；未命中与不可见都抛 {@link DomainNotFoundException}
      */
     @Transactional(readOnly = true)
-    public PluginQueryService.Lookup<PluginScanSummaryResponse> userSummary(String namespaceSlug,
-                                                                          String pluginSlug,
-                                                                          String version,
-                                                                          String userId,
-                                                                          Map<Long, NamespaceRole> namespaceRoles,
-                                                                          Set<String> platformRoles) {
+    public PluginScanSummaryResponse userSummary(String namespaceSlug,
+                                                 String pluginSlug,
+                                                 String version,
+                                                 String userId,
+                                                 Map<Long, NamespaceRole> namespaceRoles,
+                                                 Set<String> platformRoles) {
         Optional<Namespace> namespace = namespaces.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
-            return PluginQueryService.Lookup.notFound();
+            throw notFound();
         }
         Optional<Plugin> plugin = findPublishedPlugin(namespace.get().getId(), pluginSlug);
         if (plugin.isEmpty()) {
-            return PluginQueryService.Lookup.notFound();
+            throw notFound();
         }
         PluginNamespaceContext context = namespaceContexts.contextOf(namespace.get());
         boolean canView = PluginVisibilityPolicy.evaluate(plugin.get(), context,
                 userId, namespaceRoles, platformRoles).canView();
         if (!canView) {
-            return PluginQueryService.Lookup.notFound();
+            throw notFound();
         }
         Optional<PluginVersion> target = findVisibleVersion(plugin.get().getId(), version);
         if (target.isEmpty()) {
             // 待审 / 上架中 / 已删除的版本对用户不存在：不能借这个端点探测"这个版本在流程里的位置"。
-            return PluginQueryService.Lookup.notFound();
+            throw notFound();
         }
         if (scanReports.findLatestSucceededByVersionId(target.get().getId()).isEmpty()) {
-            return PluginQueryService.Lookup.notFound();
+            throw notFound();
         }
-        return PluginQueryService.Lookup.found(PluginScanSummaryResponse.succeeded());
+        return PluginScanSummaryResponse.succeeded();
     }
 
     /**
      * 治理面：完整报告与证据（{@code design §7.2}）。
      *
-     * <p>三态显式返回而不是抛异常：404（不存在）与 403（存在但无权）在治理页是两个不同的引导，
-     * 合并成一个"错误"会让审核人以为是报告丢了。
+     * <p>404（不存在）与 403（存在但无权）分别用 {@link DomainNotFoundException} /
+     * {@link DomainForbiddenException} 表达——在治理页是两个不同的引导，合并成一个"错误"
+     * 会让审核人以为是报告丢了。与插件详情同口径：控制器不再逐分支翻译判定。
      *
      * @param reportId 报告 id
      * @param userId 当前用户 id
      * @param namespaceRoles 当前用户的 {@code namespaceId → role} 表
      * @param platformRoles 当前用户平台角色集合
-     * @return 完整证据；不存在 {@code NOT_FOUND}、无权 {@code FORBIDDEN}
+     * @return 完整证据；不存在 / 无权分别 404 / 403
      */
     @Transactional(readOnly = true)
-    public PluginQueryService.Lookup<PluginScanReportResponse> governanceReport(Long reportId,
-                                                                               String userId,
-                                                                               Map<Long, NamespaceRole> namespaceRoles,
-                                                                               Set<String> platformRoles) {
+    public PluginScanReportResponse governanceReport(Long reportId,
+                                                     String userId,
+                                                     Map<Long, NamespaceRole> namespaceRoles,
+                                                     Set<String> platformRoles) {
         if (reportId == null) {
-            return PluginQueryService.Lookup.notFound();
+            throw notFound();
         }
         Optional<PluginScanReport> report = scanReports.findById(reportId);
         if (report.isEmpty()) {
-            return PluginQueryService.Lookup.notFound();
+            throw notFound();
         }
         PluginScanReport row = report.get();
         PluginVersion version = row.getPluginVersionId() == null ? null
                 : versions.findById(row.getPluginVersionId()).orElse(null);
         Plugin plugin = version == null ? null : plugins.findById(version.getPluginId()).orElse(null);
         if (plugin == null) {
-            return PluginQueryService.Lookup.notFound();
+            throw notFound();
         }
         // 报告可读性只关心「是不是某个空间的成员」，与角色名无关，所以这里摊平成 id 集合。
         if (!PluginScanReportAccessPolicy.canRead(plugin.getNamespaceId(), version.getCreatedBy(), userId,
                 namespaceRoles == null ? Set.of() : namespaceRoles.keySet(), platformRoles)) {
-            return PluginQueryService.Lookup.forbidden();
+            throw forbidden();
         }
-        return PluginQueryService.Lookup.found(toResponse(row));
+        return toResponse(row);
     }
 
     /** Reads a version's latest successful report for its current owner or namespace administrators. */
     @Transactional(readOnly = true)
-    public PluginQueryService.Lookup<PluginScanReportResponse> managementReport(
+    public PluginScanReportResponse managementReport(
             String namespaceSlug, String slug, String version,
             String userId, Map<Long, NamespaceRole> namespaceRoles, Set<String> platformRoles) {
         var namespace = namespaces.findBySlug(namespaceSlug);
-        if (namespace.isEmpty()) return PluginQueryService.Lookup.notFound();
+        if (namespace.isEmpty()) throw notFound();
         var plugin = plugins.findByNamespaceIdAndSlug(namespace.get().getId(), slug);
-        if (plugin.isEmpty()) return PluginQueryService.Lookup.notFound();
+        if (plugin.isEmpty()) throw notFound();
         if (!com.scb.dshhub.domain.plugin.service.PluginLabelService.canManage(
                 plugin.get(), userId, namespaceRoles, platformRoles)) {
-            return PluginQueryService.Lookup.forbidden();
+            throw forbidden();
         }
         return versions.findByPluginIdAndVersion(plugin.get().getId(), version)
                 .flatMap(row -> scanReports.findLatestSucceededByVersionId(row.getId()))
-                .map(report -> PluginQueryService.Lookup.found(toResponse(report)))
-                .orElseGet(PluginQueryService.Lookup::notFound);
+                .map(this::toResponse)
+                .orElseThrow(PluginScanSummaryService::notFound);
     }
 
     /**
@@ -200,6 +203,16 @@ public class PluginScanSummaryService {
     private Optional<Plugin> findPublishedPlugin(Long namespaceId, String pluginSlug) {
         return plugins.findByNamespaceIdAndSlug(namespaceId, pluginSlug)
                 .filter(Plugin::isPublished);
+    }
+
+    /** 404：不带任何区分原因的细节，避免把 404 变成探测信号。 */
+    private static DomainNotFoundException notFound() {
+        return new DomainNotFoundException("error.notFound");
+    }
+
+    /** 403：存在但调用方无权读取。 */
+    private static DomainForbiddenException forbidden() {
+        return new DomainForbiddenException("error.forbidden");
     }
 
     private PluginScanReportResponse toResponse(PluginScanReport report) {

@@ -148,12 +148,12 @@ class PluginDetailControllerTest {
     @Test
     void scanSummaryAndReportUseTheGlobalNoStoreHeader() throws Exception {
         when(scanSummaryService.userSummary(eq("team"), eq("demo"), eq("2.0.0"), any(), any(), any()))
-                .thenReturn(PluginQueryService.Lookup.found(PluginScanSummaryResponse.succeeded()));
+                .thenReturn(PluginScanSummaryResponse.succeeded());
         var evidence = new PluginScanReportResponse(9L, 77L, 1, "SUCCESS", "review",
                 mapper.createArrayNode(), mapper.createArrayNode(), mapper.createObjectNode(), mapper.createObjectNode(),
                 false, "dsh-trust-check", 2, "fingerprint", "sha512", 1200, null, Instant.EPOCH);
         when(scanSummaryService.governanceReport(eq(9L), eq("reviewer"), any(), any()))
-                .thenReturn(PluginQueryService.Lookup.found(evidence));
+                .thenReturn(evidence);
         var principal = new PlatformPrincipal("reviewer", "Reviewer", "reviewer@example.com",
                 null, "session", Set.of("SUPER_ADMIN"));
         var auth = new UsernamePasswordAuthenticationToken(principal, null,

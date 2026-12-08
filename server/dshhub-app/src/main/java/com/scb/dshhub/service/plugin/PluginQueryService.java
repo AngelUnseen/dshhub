@@ -67,48 +67,6 @@ public class PluginQueryService {
     private static final Duration SOURCE_CACHE_TTL = Duration.ofSeconds(60);
 
     /**
-     * 查询结果：要么有值，要么是 404 / 403 之一。
-     *
-     * <p>只用于**非 JSON 对外接口**那几处：{@code /dsh/install/**} 的安装文档渲染（找不到要出 404 页面）
-     * 与治理侧的扫描摘要。详情 / 版本列表这类 web API 已改为直接返回投影、用
-     * {@link DomainForbiddenException} / {@link DomainNotFoundException} 表达 403 与 404——与技能侧
-     * {@code SkillQueryService} 同形，控制器不再逐分支翻译判定。
-     *
-     * @param value 命中时的值
-     * @param denial 未命中的原因
-     * @param <T> 值类型
-     */
-    public record Lookup<T>(T value, Denial denial) {
-
-        public static <T> Lookup<T> found(T value) {
-            return new Lookup<>(value, null);
-        }
-
-        public static <T> Lookup<T> notFound() {
-            return new Lookup<>(null, Denial.NOT_FOUND);
-        }
-
-        public static <T> Lookup<T> forbidden() {
-            return new Lookup<>(null, Denial.FORBIDDEN);
-        }
-
-        public boolean isFound() {
-            return denial == null;
-        }
-
-        /** 命中时变换值，未命中保持原判定（便于"解析目标 → 渲染文档"这类流水线）。 */
-        public <R> Lookup<R> map(java.util.function.Function<? super T, ? extends R> mapper) {
-            return isFound() ? Lookup.found(mapper.apply(value)) : new Lookup<>(null, denial);
-        }
-    }
-
-    /** 未命中的两种原因。 */
-    public enum Denial {
-        NOT_FOUND,
-        FORBIDDEN
-    }
-
-    /**
      * 安装目标：{@code /dsh/install/**} 渲染所需的全部输入。
      *
      * @param plugin 插件聚合
@@ -430,20 +388,25 @@ public class PluginQueryService {
      * <p>{@code version} 为空表示旧路径别名（最新 {@code PUBLISHED}）——直接 200 返回最新内容，
      * 不做 302；精确版本必须是该插件的 {@code PUBLISHED} 版本，{@code YANKED} 一律 404 且不重定向
      * （重定向会让用户装到"这份提示词没承诺过的版本"）。
+     *
+     * <p>只有两态（命中 / 未命中），所以用 {@link Optional}：{@code /dsh/*} 只有匿名调用方，
+     * 不可见一律按不存在处理，不存在"403"这一分支。
+     *
+     * @return 安装目标；不存在 / 未上架 / 受限范围 / 来源不可判定一律为空（调用方 404）
      */
     @Transactional(readOnly = true)
-    public Lookup<InstallTarget> findInstallTarget(String namespaceSlug, String pluginSlug, String version) {
+    public Optional<InstallTarget> findInstallTarget(String namespaceSlug, String pluginSlug, String version) {
         Optional<Namespace> namespace = namespaceRepository.findBySlug(namespaceSlug);
         if (namespace.isEmpty()) {
-            return Lookup.notFound();
+            return Optional.empty();
         }
         Optional<Plugin> plugin = findPublishedPlugin(namespace.get().getId(), pluginSlug);
         if (plugin.isEmpty()) {
-            return Lookup.notFound();
+            return Optional.empty();
         }
         // /dsh/* 只有匿名调用方：公开可见以外一律 404（与详情页 403 是两套语义，不合并）。
         if (!pluginVisibilityChecker.canAccess(plugin.get(), null, Map.of(), Set.of())) {
-            return Lookup.notFound();
+            return Optional.empty();
         }
         List<PluginVersion> history = history(plugin.get().getId());
         Optional<PluginVersion> target = version == null || version.isBlank()
@@ -453,16 +416,16 @@ public class PluginQueryService {
                         .filter(candidate -> candidate.getVersion().equals(version))
                         .findFirst();
         if (target.isEmpty()) {
-            return Lookup.notFound();
+            return Optional.empty();
         }
         Optional<DshIndexSource> source = resolveSource(plugin.get().getPackageName(), target.get());
         if (source.isEmpty()) {
             // 来源判定暂不可用：安装文档无法给出确定的安装路径，按 404 处理（绝不猜）。
             log.warn("Install doc source is unavailable for {}@{}", plugin.get().getPackageName(),
                     target.get().getVersion());
-            return Lookup.notFound();
+            return Optional.empty();
         }
-        return Lookup.found(new InstallTarget(plugin.get(), target.get(), source.get(), namespaceSlug));
+        return Optional.of(new InstallTarget(plugin.get(), target.get(), source.get(), namespaceSlug));
     }
 
     /**

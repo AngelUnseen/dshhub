@@ -18,7 +18,6 @@ import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginScanReportResponse;
 import com.scb.dshhub.dto.PluginScanSummaryResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginScanSummaryService;
 import java.time.Clock;
 import java.time.Instant;
@@ -59,7 +58,7 @@ class PluginSecurityScanControllerTest {
     @DisplayName("匿名摘要：200 + 只有一个 scanStatus")
     void securityScanReturnsOnlyScanStatus() {
         when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any(), any(), any()))
-                .thenReturn(PluginQueryService.Lookup.found(PluginScanSummaryResponse.succeeded()));
+                .thenReturn(PluginScanSummaryResponse.succeeded());
 
         ApiResponse<PluginScanSummaryResponse> response =
                 controller.securityScan("team-a", "hello", "1.1.0", null, Map.of(), null);
@@ -69,10 +68,10 @@ class PluginSecurityScanControllerTest {
     }
 
     @Test
-    @DisplayName("匿名摘要：无成功报告 / 范围外用户 → 404，不是 403")
-    void securityScanMapsEveryMissToNotFound() {
+    @DisplayName("匿名摘要：服务判定的未命中原样上抛 404，控制器不吞、不改写")
+    void securityScanPropagatesNotFoundWithoutTranslation() {
         when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any(), any(), any()))
-                .thenReturn(PluginQueryService.Lookup.notFound());
+                .thenThrow(new DomainNotFoundException("error.notFound"));
 
         DomainNotFoundException error = catchThrowableOfType(
                 () -> controller.securityScan("team-a", "hello", "1.1.0", null, Map.of(), null),
@@ -85,7 +84,7 @@ class PluginSecurityScanControllerTest {
     @DisplayName("调用方身份三个参数原样传下去（漏了角色表会让空间 ADMIN 拿到 403）")
     void callerIdentityIsPassedThroughUnchanged() {
         when(scanSummaryService.userSummary(eq("team-a"), eq("hello"), eq("1.1.0"), any(), any(), any()))
-                .thenReturn(PluginQueryService.Lookup.notFound());
+                .thenThrow(new DomainNotFoundException("error.notFound"));
 
         // 未命中会抛 404：本用例只关心"传下去的身份长什么样"，因此显式接住这个异常。
         catchThrowableOfType(
@@ -108,7 +107,7 @@ class PluginSecurityScanControllerTest {
                 "dsh-trust-check@0.2.1", 2, "fp-abc", "sha512-value", 1200, null,
                 Instant.parse("2026-12-02T09:00:00Z"));
         when(scanSummaryService.governanceReport(eq(9L), eq("user-1"), any(), any()))
-                .thenReturn(PluginQueryService.Lookup.found(evidence));
+                .thenReturn(evidence);
 
         ApiResponse<PluginScanReportResponse> response = controller.scanReport(
                 9L, "user-1", Map.of(42L, NamespaceRole.MEMBER), principal);
@@ -118,12 +117,12 @@ class PluginSecurityScanControllerTest {
     }
 
     @Test
-    @DisplayName("治理面：403 与 404 分开映射")
+    @DisplayName("治理面：403 与 404 由服务抛出，控制器原样上抛不合并")
     void scanReportSeparatesForbiddenFromNotFound() {
         when(scanSummaryService.governanceReport(eq(9L), any(), any(), any()))
-                .thenReturn(PluginQueryService.Lookup.forbidden());
+                .thenThrow(new DomainForbiddenException("error.forbidden"));
         when(scanSummaryService.governanceReport(eq(10L), any(), any(), any()))
-                .thenReturn(PluginQueryService.Lookup.notFound());
+                .thenThrow(new DomainNotFoundException("error.notFound"));
 
         assertThat(catchThrowableOfType(() -> controller.scanReport(9L, "user-1", Map.of(), principal),
                 DomainForbiddenException.class)).isNotNull();

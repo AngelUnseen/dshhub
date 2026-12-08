@@ -60,25 +60,19 @@ public class PluginInstallDocService {
      */
     @Transactional(readOnly = true)
     public Optional<String> renderInstallDoc(String namespaceSlug, String pluginSlug, String version) {
-        PluginQueryService.Lookup<PluginQueryService.InstallTarget> lookup =
-                queryService.findInstallTarget(namespaceSlug, pluginSlug, version);
-        if (!lookup.isFound()) {
-            // 不存在 / 未上架 / 私有空间 / 来源不可判定：统一 404，且绝不重定向。
-            return Optional.empty();
-        }
-        PluginQueryService.InstallTarget target = lookup.value();
-        PluginInstallDocRenderer.InstallDoc doc = new PluginInstallDocRenderer.InstallDoc(
-                siteName(),
-                target.namespaceSlug(),
-                target.plugin().getSlug(),
-                target.plugin().getPackageName(),
-                target.version().getVersion(),
-                target.version().getEnginesDsh(),
-                target.source(),
-                urls.installDocUrl(target.namespaceSlug(), target.plugin().getSlug(),
-                        target.version().getVersion()),
-                urls.detailUrl(target.namespaceSlug(), target.plugin().getSlug()));
-        return Optional.of(renderer.render(doc));
+        // 不存在 / 未上架 / 私有空间 / 来源不可判定：统一 404，且绝不重定向。
+        return queryService.findInstallTarget(namespaceSlug, pluginSlug, version)
+                .map(target -> renderer.render(new PluginInstallDocRenderer.InstallDoc(
+                        siteName(),
+                        target.namespaceSlug(),
+                        target.plugin().getSlug(),
+                        target.plugin().getPackageName(),
+                        target.version().getVersion(),
+                        target.version().getEnginesDsh(),
+                        target.source(),
+                        urls.installDocUrl(target.namespaceSlug(), target.plugin().getSlug(),
+                                target.version().getVersion()),
+                        urls.detailUrl(target.namespaceSlug(), target.plugin().getSlug()))));
     }
 
     @Transactional(readOnly = true)
