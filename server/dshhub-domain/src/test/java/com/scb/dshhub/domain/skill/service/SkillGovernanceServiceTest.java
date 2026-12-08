@@ -139,6 +139,19 @@ class SkillGovernanceServiceTest {
     }
 
     @Test
+    void hideSkill_recordsRequestIdForPlatformGovernance() {
+        Skill skill = new Skill(1L, "demo", "owner", com.scb.dshhub.domain.skill.SkillVisibility.PUBLIC);
+        setField(skill, "id", 10L);
+        given(skillRepository.findById(10L)).willReturn(Optional.of(skill));
+        given(skillRepository.save(skill)).willReturn(skill);
+
+        service.hideSkill(10L, "admin", "127.0.0.1", "JUnit", "req-1", "policy");
+
+        verify(auditLogService).record("admin", "HIDE_SKILL", "SKILL", 10L, "req-1", "127.0.0.1", "JUnit",
+                "{\"reason\":\"policy\"}");
+    }
+
+    @Test
     void archiveSkill_marksSkillArchived() {
         Skill skill = new Skill(1L, "demo", "owner", com.scb.dshhub.domain.skill.SkillVisibility.PUBLIC);
         setField(skill, "id", 10L);
@@ -192,13 +205,13 @@ class SkillGovernanceServiceTest {
         given(skillVersionRepository.save(version)).willReturn(version);
         given(skillRepository.findById(2L)).willReturn(Optional.empty());
 
-        SkillVersion result = service.yankVersion(22L, "admin", "127.0.0.1", "JUnit", "broken");
+        SkillVersion result = service.yankVersion(22L, "admin", "127.0.0.1", "JUnit", "req-1", "broken");
 
         assertThat(result.getStatus()).isEqualTo(SkillVersionStatus.YANKED);
         assertThat(result.getYankedBy()).isEqualTo("admin");
         assertThat(result.getYankedAt()).isEqualTo(Instant.now(CLOCK));
         verify(skillVersionRepository).findByIdForUpdate(22L);
-        verify(auditLogService).record("admin", "YANK_SKILL_VERSION", "SKILL_VERSION", 22L, null, "127.0.0.1", "JUnit", "{\"reason\":\"broken\"}");
+        verify(auditLogService).record("admin", "YANK_SKILL_VERSION", "SKILL_VERSION", 22L, "req-1", "127.0.0.1", "JUnit", "{\"reason\":\"broken\"}");
     }
 
     @Test
@@ -328,7 +341,7 @@ class SkillGovernanceServiceTest {
         given(skillVersionRepository.findBySkillIdAndStatus(2L, SkillVersionStatus.PUBLISHED)).willReturn(java.util.List.of(fallback));
         given(skillRepository.save(skill)).willReturn(skill);
 
-        service.yankVersion(22L, "admin", "127.0.0.1", "JUnit", "broken");
+        service.yankVersion(22L, "admin", "127.0.0.1", "JUnit", "req-1", "broken");
 
         assertThat(skill.getLatestVersionId()).isEqualTo(11L);
         assertThat(skill.getDisplayName()).isEqualTo(displayNameCase.equals("override") ? "网页旧版标题" : displayNameCase.equals("custom") ? "示例技能一" : "example-skill");
@@ -352,7 +365,7 @@ class SkillGovernanceServiceTest {
         given(skillVersionRepository.save(older)).willReturn(older);
         given(skillRepository.findById(2L)).willReturn(Optional.of(skill));
 
-        service.yankVersion(11L, "admin", "127.0.0.1", "JUnit", "broken");
+        service.yankVersion(11L, "admin", "127.0.0.1", "JUnit", "req-1", "broken");
 
         assertThat(skill.getLatestVersionId()).isEqualTo(22L);
         assertThat(skill.getDisplayName()).isEqualTo("示例技能二");
@@ -377,7 +390,7 @@ class SkillGovernanceServiceTest {
                 .willReturn(java.util.List.of());
         given(skillRepository.save(skill)).willReturn(skill);
 
-        service.yankVersion(11L, "admin", "127.0.0.1", "JUnit", "broken");
+        service.yankVersion(11L, "admin", "127.0.0.1", "JUnit", "req-1", "broken");
 
         assertThat(skill.getLatestVersionId()).isNull();
         assertThat(skill.getDisplayName()).isEqualTo("示例技能");

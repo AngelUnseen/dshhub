@@ -259,6 +259,24 @@ public class PluginLifecycleAppService {
         return plugin;
     }
 
+    /**
+     * 撤版（平台治理）：按版本 ID 寻址，与技能侧
+     * {@code AdminSkillController.yankVersion} 同构；快照随之失效，需重建索引。
+     */
+    @Transactional
+    public PluginVersion yankVersionById(Long versionId, String reason, String userId, AuditRequestContext auditContext) {
+        PluginVersion yanked = pluginGovernanceService.yankVersionAsAdmin(
+                versionId,
+                userId,
+                auditContext.clientIp(),
+                auditContext.userAgent(),
+                requestIdAccessor.current(),
+                reason
+        );
+        pluginIndexService.rebuild();
+        return yanked;
+    }
+
     private Plugin findById(Long pluginId) {
         return pluginRepository.findById(pluginId)
                 .orElseThrow(() -> new DomainNotFoundException("error.plugin.notFound", pluginId));
@@ -274,7 +292,7 @@ public class PluginLifecycleAppService {
 
     private PluginVersion findVersion(Long pluginId, String version) {
         return pluginVersionRepository.findByPluginIdAndVersion(pluginId, version)
-                .orElseThrow(() ->  new DomainNotFoundException("error.plugin.version.notFount", version));
+                .orElseThrow(() ->  new DomainNotFoundException("error.plugin.version.notFound", version));
     }
 
     private Map<Long, NamespaceRole> normalizeRoles(Map<Long, NamespaceRole> userNamespaceRoles) {

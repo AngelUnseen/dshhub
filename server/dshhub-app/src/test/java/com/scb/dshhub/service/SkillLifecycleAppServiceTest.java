@@ -23,6 +23,7 @@ import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillReviewSubmitService;
 import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
 import com.scb.dshhub.dto.AdminSkillActionRequest;
+import com.scb.dshhub.observability.RequestIdAccessor;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -39,6 +40,7 @@ class SkillLifecycleAppServiceTest {
     private final SkillReviewSubmitService skillReviewSubmitService = mock(SkillReviewSubmitService.class);
     private final AuditLogService auditLogService = mock(AuditLogService.class);
     private final SkillSlugResolutionService skillSlugResolutionService = mock(SkillSlugResolutionService.class);
+    private final RequestIdAccessor requestIdAccessor = mock(RequestIdAccessor.class);
     private final SkillLifecycleAppService service = new SkillLifecycleAppService(
             mock(com.scb.dshhub.auth.rbac.RbacService.class), namespaceRepository,
             skillVersionRepository,
@@ -47,7 +49,8 @@ class SkillLifecycleAppServiceTest {
             skillPublishService,
             skillReviewSubmitService,
             auditLogService,
-            skillSlugResolutionService
+            skillSlugResolutionService,
+            requestIdAccessor
     );
 
     @Test
@@ -176,5 +179,47 @@ class SkillLifecycleAppServiceTest {
                 "JUnit",
                 "broken", java.util.Set.of()
         );
+    }
+
+    @Test
+    void hideSkill_byIdDelegatesToGovernanceWithRequestId() {
+        Skill skill = new Skill(7L, "demo-skill", "owner-1", SkillVisibility.PUBLIC);
+        ReflectionTestUtils.setField(skill, "id", 11L);
+        when(requestIdAccessor.current()).thenReturn("req-1");
+        when(skillGovernanceService.hideSkill(11L, "root", "127.0.0.1", "JUnit", "req-1", "policy")).thenReturn(skill);
+
+        Skill result = service.hideSkill(11L, "policy", "root", new AuditRequestContext("127.0.0.1", "JUnit"));
+
+        assertThat(result).isSameAs(skill);
+        verify(skillGovernanceService).hideSkill(11L, "root", "127.0.0.1", "JUnit", "req-1", "policy");
+    }
+
+    @Test
+    void unhideSkill_byIdDelegatesToGovernanceWithRequestId() {
+        Skill skill = new Skill(7L, "demo-skill", "owner-1", SkillVisibility.PUBLIC);
+        ReflectionTestUtils.setField(skill, "id", 11L);
+        when(requestIdAccessor.current()).thenReturn("req-1");
+        when(skillGovernanceService.unhideSkill(11L, "root", "127.0.0.1", "JUnit", "req-1")).thenReturn(skill);
+
+        Skill result = service.unhideSkill(11L, "root", new AuditRequestContext("127.0.0.1", "JUnit"));
+
+        assertThat(result).isSameAs(skill);
+        verify(skillGovernanceService).unhideSkill(11L, "root", "127.0.0.1", "JUnit", "req-1");
+    }
+
+    @Test
+    void yankVersionByIdDelegatesToGovernanceWithRequestId() {
+        SkillVersion version = new SkillVersion(11L, "1.0.0", "owner-1");
+        ReflectionTestUtils.setField(version, "id", 13L);
+        version.setStatus(SkillVersionStatus.YANKED);
+        when(requestIdAccessor.current()).thenReturn("req-1");
+        when(skillGovernanceService.yankVersion(13L, "root", "127.0.0.1", "JUnit", "req-1", "broken"))
+                .thenReturn(version);
+
+        SkillVersion result = service.yankVersionById(13L, "broken", "root",
+                new AuditRequestContext("127.0.0.1", "JUnit"));
+
+        assertThat(result.getId()).isEqualTo(13L);
+        verify(skillGovernanceService).yankVersion(13L, "root", "127.0.0.1", "JUnit", "req-1", "broken");
     }
 }

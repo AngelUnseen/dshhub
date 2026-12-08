@@ -83,8 +83,20 @@ public class SkillGovernanceService {
         this.clock = clock;
     }
 
+    /**
+     * 隐藏技能。内部链路（例如举报处置）复用此重载：没有请求上下文，审计行的 request_id 留空。
+     */
     @Transactional
     public Skill hideSkill(Long skillId, String actorUserId, String clientIp, String userAgent, String reason) {
+        return hideSkill(skillId, actorUserId, clientIp, userAgent, null, reason);
+    }
+
+    /**
+     * 隐藏技能（平台治理）。{@code requestId} 与插件侧同口径，用于把审计行关联到具体请求。
+     */
+    @Transactional
+    public Skill hideSkill(Long skillId, String actorUserId, String clientIp, String userAgent,
+                           String requestId, String reason) {
         Skill skill = skillRepository.findById(skillId)
             .orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
         skill.setHidden(true);
@@ -92,7 +104,7 @@ public class SkillGovernanceService {
         skill.setHiddenBy(actorUserId);
         skill.setUpdatedBy(actorUserId);
         Skill saved = skillRepository.save(skill);
-        auditLogService.record(actorUserId, "HIDE_SKILL", "SKILL", skillId, null, clientIp, userAgent, jsonReason(reason));
+        auditLogService.record(actorUserId, "HIDE_SKILL", "SKILL", skillId, requestId, clientIp, userAgent, jsonReason(reason));
         return saved;
     }
 
@@ -146,7 +158,7 @@ public class SkillGovernanceService {
     }
 
     @Transactional
-    public Skill unhideSkill(Long skillId, String actorUserId, String clientIp, String userAgent) {
+    public Skill unhideSkill(Long skillId, String actorUserId, String clientIp, String userAgent, String requestId) {
         Skill skill = skillRepository.findById(skillId)
             .orElseThrow(() -> new DomainNotFoundException("error.skill.notFound", skillId));
         skill.setHidden(false);
@@ -154,7 +166,7 @@ public class SkillGovernanceService {
         skill.setHiddenBy(null);
         skill.setUpdatedBy(actorUserId);
         Skill saved = skillRepository.save(skill);
-        auditLogService.record(actorUserId, "UNHIDE_SKILL", "SKILL", skillId, null, clientIp, userAgent, null);
+        auditLogService.record(actorUserId, "UNHIDE_SKILL", "SKILL", skillId, requestId, clientIp, userAgent, null);
         return saved;
     }
 
@@ -307,10 +319,11 @@ public class SkillGovernanceService {
      * expected to have enforced the admin role before invoking this method.
      */
     @Transactional
-    public SkillVersion yankVersion(Long versionId, String actorUserId, String clientIp, String userAgent, String reason) {
+    public SkillVersion yankVersion(Long versionId, String actorUserId, String clientIp, String userAgent,
+                                    String requestId, String reason) {
         SkillVersion version = skillVersionRepository.findByIdForUpdate(versionId)
             .orElseThrow(() -> new DomainNotFoundException("error.skill.version.notFound", versionId));
-        return yankVersionInternal(version, actorUserId, clientIp, userAgent, reason);
+        return yankVersionInternal(version, actorUserId, clientIp, userAgent, requestId, reason);
     }
 
     /**
@@ -338,13 +351,14 @@ public class SkillGovernanceService {
                                     String userAgent,
                                     String reason, java.util.Set<String> platformRoles) {
         assertCanManageLifecycle(skill, actorUserId, userNamespaceRoles, platformRoles);
-        return yankVersionInternal(version, actorUserId, clientIp, userAgent, reason);
+        return yankVersionInternal(version, actorUserId, clientIp, userAgent, null, reason);
     }
 
     private SkillVersion yankVersionInternal(SkillVersion version,
                                              String actorUserId,
                                              String clientIp,
                                              String userAgent,
+                                             String requestId,
                                              String reason) {
         Long versionId = version.getId();
         if (version.getStatus() != SkillVersionStatus.PUBLISHED) {
@@ -366,7 +380,7 @@ public class SkillGovernanceService {
                 skillRepository.save(skill);
             }
         });
-        auditLogService.record(actorUserId, "YANK_SKILL_VERSION", "SKILL_VERSION", versionId, null, clientIp, userAgent, jsonReason(reason));
+        auditLogService.record(actorUserId, "YANK_SKILL_VERSION", "SKILL_VERSION", versionId, requestId, clientIp, userAgent, jsonReason(reason));
         eventPublisher.publishEvent(new com.scb.dshhub.domain.event.SkillVersionYankedEvent(
                 version.getSkillId(), versionId, actorUserId, true,
                 eventSkill.map(skill -> BusinessEventSnapshot.capture(skill, actorUserId, "governance")).orElse(null)));

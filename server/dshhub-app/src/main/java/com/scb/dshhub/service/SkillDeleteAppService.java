@@ -65,20 +65,6 @@ public class SkillDeleteAppService {
     }
 
     @Transactional
-    public DeleteResult deleteSkillFromPortal(String namespace,
-                                              String slug,
-                                              String targetOwnerId,
-                                              PlatformPrincipal principal,
-                                              AuditRequestContext auditRequestContext) {
-        String normalizedNamespace = NameSpaceUtil.normalizeNamespace(namespace);
-        List<Skill> candidates = skillRepository.findByNamespaceSlugAndSlug(normalizedNamespace, slug);
-        Optional<Skill> target = resolveSkill(candidates, targetOwnerId, principal != null ? principal.userId() : null);
-        return target
-                .map(skill -> deleteExistingSkill(skill, normalizedNamespace, slug, principal.userId(), auditRequestContext, true, principal))
-                .orElseGet(() -> new DeleteResult(null, normalizedNamespace, slug, false));
-    }
-
-    @Transactional
     public DeleteResult deleteSkillByIdFromPortal(Long skillId,
                                                   PlatformPrincipal principal,
                                                   AuditRequestContext auditRequestContext) {
@@ -95,6 +81,20 @@ public class SkillDeleteAppService {
                 true,
                 principal
         );
+    }
+
+    @Transactional
+    public DeleteResult deleteSkillFromPortal(String namespace,
+                                              String slug,
+                                              String targetOwnerId,
+                                              PlatformPrincipal principal,
+                                              AuditRequestContext auditRequestContext) {
+        String normalizedNamespace = NameSpaceUtil.normalizeNamespace(namespace);
+        List<Skill> candidates = skillRepository.findByNamespaceSlugAndSlug(normalizedNamespace, slug);
+        Optional<Skill> target = resolveSkill(candidates, targetOwnerId, principal != null ? principal.userId() : null);
+        return target
+                .map(skill -> deleteExistingSkill(skill, normalizedNamespace, slug, principal.userId(), auditRequestContext, true, principal))
+                .orElseGet(() -> new DeleteResult(null, normalizedNamespace, slug, false));
     }
 
     private DeleteResult deleteSkillForActor(String namespace,

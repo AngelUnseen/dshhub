@@ -145,12 +145,12 @@ class SkillYankLockingTest {
 
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             var first = executor.submit(() -> transactions.executeWithoutResult(status ->
-                    service.yankVersion(fixture.versionId(), "admin-one", "127.0.0.1", "JUnit", "broken")));
+                    service.yankVersion(fixture.versionId(), "admin-one", "127.0.0.1", "JUnit", "req-lock", "broken")));
             assertThat(firstAudited.await(10, TimeUnit.SECONDS)).isTrue();
             var second = executor.submit(() -> {
                 secondReady.countDown();
                 return transactions.execute(status ->
-                        service.yankVersion(fixture.versionId(), "admin-two", "127.0.0.1", "JUnit", "broken"));
+                        service.yankVersion(fixture.versionId(), "admin-two", "127.0.0.1", "JUnit", "req-lock", "broken"));
             });
             assertThat(secondReady.await(10, TimeUnit.SECONDS)).isTrue();
             releaseFirst.countDown();

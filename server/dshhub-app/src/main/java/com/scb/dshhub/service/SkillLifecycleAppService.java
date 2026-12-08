@@ -18,6 +18,7 @@ import com.scb.dshhub.domain.skill.service.SkillSlugResolutionService;
 import com.scb.dshhub.dto.AdminSkillActionRequest;
 import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.dto.SkillVersionRereleaseRequest;
+import com.scb.dshhub.observability.RequestIdAccessor;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,7 @@ public class SkillLifecycleAppService {
     private final SkillReviewSubmitService skillReviewSubmitService;
     private final AuditLogService auditLogService;
     private final SkillSlugResolutionService skillSlugResolutionService;
+    private final RequestIdAccessor requestIdAccessor;
 
     public SkillLifecycleAppService(RbacService rbacService, NamespaceRepository namespaceRepository,
                                     SkillVersionRepository skillVersionRepository,
@@ -47,7 +49,8 @@ public class SkillLifecycleAppService {
                                     SkillPublishService skillPublishService,
                                     SkillReviewSubmitService skillReviewSubmitService,
                                     AuditLogService auditLogService,
-                                    SkillSlugResolutionService skillSlugResolutionService) {
+                                    SkillSlugResolutionService skillSlugResolutionService,
+                                    RequestIdAccessor requestIdAccessor) {
         this.rbacService = rbacService;
         this.namespaceRepository = namespaceRepository;
         this.skillVersionRepository = skillVersionRepository;
@@ -57,6 +60,35 @@ public class SkillLifecycleAppService {
         this.skillReviewSubmitService = skillReviewSubmitService;
         this.auditLogService = auditLogService;
         this.skillSlugResolutionService = skillSlugResolutionService;
+        this.requestIdAccessor = requestIdAccessor;
+    }
+
+    /**
+     * 隐藏技能（平台治理）：按技能 ID 寻址，返回聚合本身、由控制器组装响应，
+     * 与插件侧 {@code PluginLifecycleAppService.hidePlugin} 分工一致。
+     */
+    @Transactional
+    public Skill hideSkill(Long skillId, String reason, String userId, AuditRequestContext auditContext) {
+        return skillGovernanceService.hideSkill(skillId, userId,
+                auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current(), reason);
+    }
+
+    /**
+     * 恢复隐藏的技能（平台治理）：只清隐藏标记，不迁移状态、不重算 latest 指针。
+     */
+    @Transactional
+    public Skill unhideSkill(Long skillId, String userId, AuditRequestContext auditContext) {
+        return skillGovernanceService.unhideSkill(skillId, userId,
+                auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current());
+    }
+
+    /**
+     * 撤回技能版本（平台治理）：按版本 ID 寻址，domain 内用悲观锁串行化同一版本。
+     */
+    @Transactional
+    public SkillVersion yankVersionById(Long versionId, String reason, String userId, AuditRequestContext auditContext) {
+        return skillGovernanceService.yankVersion(versionId, userId,
+                auditContext.clientIp(), auditContext.userAgent(), requestIdAccessor.current(), reason);
     }
 
     @Transactional

@@ -15,6 +15,7 @@ import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.service.SkillGovernanceService;
+import com.scb.dshhub.service.SkillLifecycleAppService;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
@@ -36,6 +38,10 @@ class AdminSkillControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @MockBean
+    private SkillLifecycleAppService skillLifecycleAppService;
+
+    /** 领域服务仍被其他 bean 依赖，保持替身以免触碰真实持久化。 */
     @MockBean
     private SkillGovernanceService skillGovernanceService;
 
@@ -48,7 +54,12 @@ class AdminSkillControllerTest {
     @Test
     void hideSkill_returnsUpdatedResponse() throws Exception {
         Skill skill = new Skill(1L, "demo", "owner", SkillVisibility.PUBLIC);
-        given(skillGovernanceService.hideSkill(org.mockito.ArgumentMatchers.eq(10L), org.mockito.ArgumentMatchers.eq("admin"), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("policy")))
+        ReflectionTestUtils.setField(skill, "id", 10L);
+        given(skillLifecycleAppService.hideSkill(
+                org.mockito.ArgumentMatchers.eq(10L),
+                org.mockito.ArgumentMatchers.eq("policy"),
+                org.mockito.ArgumentMatchers.eq("admin"),
+                org.mockito.ArgumentMatchers.any()))
             .willReturn(skill);
 
         PlatformPrincipal principal = new PlatformPrincipal("admin", "admin", "a@example.com", "", "github", Set.of("SUPER_ADMIN"));
@@ -61,15 +72,42 @@ class AdminSkillControllerTest {
                 .content("{\"reason\":\"policy\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.code").value(0))
-            .andExpect(jsonPath("$.data.skillId").value(10))
+            .andExpect(jsonPath("$.data.resourceId").value(10))
             .andExpect(jsonPath("$.data.action").value("HIDE"));
+    }
+
+    @Test
+    void unhideSkill_returnsUpdatedResponse() throws Exception {
+        Skill skill = new Skill(1L, "demo", "owner", SkillVisibility.PUBLIC);
+        ReflectionTestUtils.setField(skill, "id", 10L);
+        given(skillLifecycleAppService.unhideSkill(
+                org.mockito.ArgumentMatchers.eq(10L),
+                org.mockito.ArgumentMatchers.eq("admin"),
+                org.mockito.ArgumentMatchers.any()))
+            .willReturn(skill);
+
+        PlatformPrincipal principal = new PlatformPrincipal("admin", "admin", "a@example.com", "", "github", Set.of("SUPER_ADMIN"));
+        var auth = new UsernamePasswordAuthenticationToken(principal, null, List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN")));
+
+        mockMvc.perform(post("/api/v1/admin/skills/10/unhide")
+                .with(authentication(auth))
+                .with(csrf()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value(0))
+            .andExpect(jsonPath("$.data.resourceId").value(10))
+            .andExpect(jsonPath("$.data.action").value("UNHIDE"));
     }
 
     @Test
     void yankVersion_returnsUpdatedResponse() throws Exception {
         SkillVersion version = new SkillVersion(10L, "1.0.0", "owner");
+        ReflectionTestUtils.setField(version, "id", 33L);
         version.setStatus(SkillVersionStatus.YANKED);
-        given(skillGovernanceService.yankVersion(org.mockito.ArgumentMatchers.eq(33L), org.mockito.ArgumentMatchers.eq("admin"), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("broken")))
+        given(skillLifecycleAppService.yankVersionById(
+                org.mockito.ArgumentMatchers.eq(33L),
+                org.mockito.ArgumentMatchers.eq("broken"),
+                org.mockito.ArgumentMatchers.eq("admin"),
+                org.mockito.ArgumentMatchers.any()))
             .willReturn(version);
 
         PlatformPrincipal principal = new PlatformPrincipal("admin", "admin", "a@example.com", "", "github", Set.of("SKILL_ADMIN"));

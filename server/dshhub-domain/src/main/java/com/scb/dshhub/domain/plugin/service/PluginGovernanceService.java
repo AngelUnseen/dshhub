@@ -92,7 +92,7 @@ public class PluginGovernanceService {
             return plugin;
         }
         plugin.archive(actorUserId);
-        auditLogService.record(actorUserId, "PLUGIN_ARCHIVED", "PLUGIN", plugin.getId(), requestId,
+        auditLogService.record(actorUserId, "ARCHIVE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, affectedVersions(plugin).put("reason", reason).build());
         return plugin;
     }
@@ -112,7 +112,7 @@ public class PluginGovernanceService {
             return plugin;
         }
         plugin.unarchive(actorUserId);
-        auditLogService.record(actorUserId, "PLUGIN_UNARCHIVED", "PLUGIN", plugin.getId(), requestId,
+        auditLogService.record(actorUserId, "UNARCHIVE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, AuditDetail.builder().put("hidden", plugin.isHidden()).build());
         return plugin;
     }
@@ -173,6 +173,34 @@ public class PluginGovernanceService {
                                      String requestId,
                                      String reason) {
         assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles);
+        return yankVersionInternal(plugin, version, actorUserId, clientIp, userAgent, requestId, reason);
+    }
+
+    /**
+     * 撤版（平台治理）：按版本 ID 寻址，用悲观锁串行化同一版本；角色闸门只在
+     * {@code AdminPluginController} 的 {@code @PreAuthorize} 上判定，与技能侧同口径。
+     */
+    @Transactional
+    public PluginVersion yankVersionAsAdmin(Long versionId,
+                                            String actorUserId,
+                                            String clientIp,
+                                            String userAgent,
+                                            String requestId,
+                                            String reason) {
+        PluginVersion version = pluginVersionRepository.findByIdForUpdate(versionId)
+                .orElseThrow(() -> new DomainNotFoundException("error.plugin.version.notFound", versionId));
+        Plugin plugin = pluginRepository.findById(version.getPluginId())
+                .orElseThrow(() -> new DomainNotFoundException("error.plugin.notFound", version.getPluginId()));
+        return yankVersionInternal(plugin, version, actorUserId, clientIp, userAgent, requestId, reason);
+    }
+
+    private PluginVersion yankVersionInternal(Plugin plugin,
+                                             PluginVersion version,
+                                             String actorUserId,
+                                             String clientIp,
+                                             String userAgent,
+                                             String requestId,
+                                             String reason) {
         if (plugin.getStatus() == PluginStatus.ARCHIVED) {
             throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", plugin.getStatus());
         }
@@ -188,7 +216,7 @@ public class PluginGovernanceService {
         } else {
             plugin.pointToLatestVersion(remaining.getFirst().getId());
         }
-        auditLogService.record(actorUserId, "PLUGIN_VERSION_YANKED", "PLUGIN_VERSION", version.getId(), requestId,
+        auditLogService.record(actorUserId, "YANK_PLUGIN_VERSION", "PLUGIN_VERSION", version.getId(), requestId,
                 clientIp, userAgent,
                 AuditDetail.builder().put("reason", reason).put("noInstallableVersions", remaining.isEmpty()).build());
         return version;
@@ -289,7 +317,7 @@ public class PluginGovernanceService {
                              String requestId,
                              String reason) {
         plugin.hide(actorUserId);
-        auditLogService.record(actorUserId, "PLUGIN_HIDDEN", "PLUGIN", plugin.getId(), requestId,
+        auditLogService.record(actorUserId, "HIDE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, AuditDetail.builder().put("reason", reason).build());
         return plugin;
     }
@@ -305,7 +333,7 @@ public class PluginGovernanceService {
                                String userAgent,
                                String requestId) {
         plugin.show();
-        auditLogService.record(actorUserId, "PLUGIN_RESTORED", "PLUGIN", plugin.getId(), requestId,
+        auditLogService.record(actorUserId, "UNHIDE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, null);
         return plugin;
     }

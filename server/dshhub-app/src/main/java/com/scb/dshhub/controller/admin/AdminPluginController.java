@@ -70,4 +70,24 @@ public class AdminPluginController extends BaseApiController {
         return ok("response.success.updated",
                 new LifecycleMutationResponse(plugin.getId(), null, "UNHIDE", plugin.getStatus().name()));
     }
+
+    /**
+     * 撤回插件版本。
+     */
+    @PostMapping("/versions/{versionId}/yank")
+    @PreAuthorize("hasAnyRole('SKILL_ADMIN', 'SUPER_ADMIN')")
+    public ApiResponse<LifecycleMutationResponse> yankVersion(@PathVariable Long versionId,
+                                                              @RequestBody(required = false) AdminPluginActionRequest request,
+                                                              @AuthenticationPrincipal PlatformPrincipal principal,
+                                                              HttpServletRequest httpRequest) {
+        var version = pluginLifecycleAppService.yankVersionById(
+                versionId,
+                request != null ? request.reason() : null,
+                principal.userId(),
+                AuditRequestContext.from(httpRequest)
+        );
+        return ok("response.success.updated",
+                new LifecycleMutationResponse(version.getPluginId(), version.getId(), "YANK",
+                        version.getStatus().name()));
+    }
 }

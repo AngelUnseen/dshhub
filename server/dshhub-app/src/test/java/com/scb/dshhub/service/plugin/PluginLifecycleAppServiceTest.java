@@ -122,9 +122,31 @@ class PluginLifecycleAppServiceTest {
                 service.yankVersion("team", "demo", "1.0.0", reason("again"), author, authorRoles, request))
                 .isInstanceOf(PluginApiException.class);
         verify(index, times(2)).rebuild();
-        verify(audit).record(eq("author"), eq("PLUGIN_VERSION_YANKED"), eq("PLUGIN_VERSION"), eq(3L),
+        verify(audit).record(eq("author"), eq("YANK_PLUGIN_VERSION"), eq("PLUGIN_VERSION"), eq(3L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"),
                 eq("{\"reason\":\"quality\",\"noInstallableVersions\":true}"));
+    }
+
+    @Test
+    void adminYankByIdLocksTheVersionRebuildsTheIndexAndBypassesOwnerPolicy() {
+        PluginVersion previous = listed("1.0.0", 3L);
+        PluginVersion latest = listed("2.0.0", 4L);
+        plugin.pointToLatestVersion(latest.getId());
+        when(versions.findByIdForUpdate(4L)).thenReturn(Optional.of(latest));
+        when(versions.findPublishedByPluginIdIn(List.of(2L))).thenReturn(List.of(previous));
+        when(requestId.current()).thenReturn("req-1");
+
+        // 平台治理入口不看空间角色：outsider 在 domain 也不会被拦（闸门只在 @PreAuthorize）。
+        PluginVersion result = service.yankVersionById(4L, "quality", outsider, request);
+
+        assertThat(result.getStatus()).isEqualTo(PluginVersionStatus.YANKED);
+        assertThat(plugin.getLatestVersionId()).isEqualTo(previous.getId());
+        assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
+        verify(versions).findByIdForUpdate(4L);
+        verify(index).rebuild();
+        verify(audit).record(eq("outsider"), eq("YANK_PLUGIN_VERSION"), eq("PLUGIN_VERSION"), eq(4L),
+                eq("req-1"), eq("127.0.0.1"), eq("test"),
+                eq("{\"reason\":\"quality\",\"noInstallableVersions\":false}"));
     }
 
     @Test
@@ -147,7 +169,7 @@ class PluginLifecycleAppServiceTest {
 
         service.archivePlugin("team", "demo", reason("retired package"), admin, adminRoles, request);
         verify(index, times(1)).rebuild();
-        verify(audit).record(eq("author"), eq("PLUGIN_ARCHIVED"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("author"), eq("ARCHIVE_PLUGIN"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), anyString());
     }
 
@@ -164,7 +186,7 @@ class PluginLifecycleAppServiceTest {
         // 刻意不自动解除隐藏：误点取消归档不能直接把内容推回市场。
         assertThat(plugin.isHidden()).isTrue();
         assertThat(plugin.isPublished()).isFalse();
-        verify(audit).record(eq("admin"), eq("PLUGIN_UNARCHIVED"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("admin"), eq("UNARCHIVE_PLUGIN"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), eq("{\"hidden\":true}"));
     }
 
@@ -182,7 +204,7 @@ class PluginLifecycleAppServiceTest {
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.isPublished()).isFalse();
         verify(index).rebuild();
-        verify(audit).record(eq("root"), eq("PLUGIN_HIDDEN"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("root"), eq("HIDE_PLUGIN"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), eq("{\"reason\":\"policy\"}"));
 
         assertThatThrownBy(() -> service.hidePlugin(99L, "policy", root, request))
@@ -204,7 +226,7 @@ class PluginLifecycleAppServiceTest {
         // 恢复不是重新发布：不重算 latest 指针、不重校验扫描报告。
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         verifyNoInteractions(reports);
-        verify(audit).record(eq("root"), eq("PLUGIN_RESTORED"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("root"), eq("UNHIDE_PLUGIN"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), nullable(String.class));
     }
 
