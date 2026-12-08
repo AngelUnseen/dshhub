@@ -1,152 +1,176 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { usePluginMarketInfo } from '@/features/plugin/use-plugin-market-info'
-import { APP_SHELL_PAGE_CLASS_NAME } from '@/app/page-shell-style'
+import { Check, Loader2 } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
+import { pluginIndexUrl } from '@/features/plugin/plugin-index-url'
 import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
-import { PluginLabelChips } from '@/features/plugin/plugin-label-chips'
-import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
+import { PluginMarketCard } from '@/features/plugin/plugin-market-card'
+import { PluginMarketControls } from '@/features/plugin/plugin-market-controls'
 import { PluginCopyButton } from '@/features/plugin/plugin-page-display'
+import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
+import { EmptyState } from '@/shared/components/empty-state'
+import { SkeletonList } from '@/shared/components/skeleton-loader'
 import { useDebounce } from '@/shared/hooks/use-debounce'
 import { Button, buttonVariants } from '@/shared/ui/button'
-import { Input } from '@/shared/ui/input'
-import { Card } from '@/shared/ui/card'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
 const PAGE_SIZE = 24
-const FAVORITES_KEY = 'dshhub.plugin-favorites'
 
-function readFavorites(): string[] {
-  try {
-    const stored: unknown = JSON.parse(localStorage.getItem(FAVORITES_KEY) ?? '[]')
-    return Array.isArray(stored) ? stored.filter((value): value is string => typeof value === 'string') : []
-  } catch {
-    return []
-  }
-}
-
+/**
+ * 插件市场（`/plugins`）：按 PRD §4 与原型 S03 上下平铺两段——① 索引源 ② 插件列表。
+ *
+ * <p>页面不渲染可见的页标题与"插件列表"小节标题（与技能市场 `SearchPage` 一致）：
+ * 身份由导航选中态承担，列表区的可访问标题放在筛选面板内。索引源区块与列表区直接相邻，
+ * 不套模块卡片框，也不出现"模块一 / 模块二"字样。
+ */
 export function PluginsPage() {
   const { t, i18n } = useTranslation()
   const { user } = useAuth()
   const navigate = useNavigate({ from: '/plugins' })
   const { label } = useSearch({ from: '/plugins' })
   const [keywords, setKeywords] = useState('')
-  const q = useDebounce(keywords.trim())
   const [sort, setSort] = useState('newest')
-  const [favorites, setFavorites] = useState(readFavorites)
-  const [favoritesOnly, setFavoritesOnly] = useState(false)
+  const q = useDebounce(keywords.trim())
   const locale = i18n.resolvedLanguage ?? i18n.language
+  const sentinel = useRef<HTMLDivElement>(null)
+  // 索引地址是拼出来的固定文本，不再问后端要。
+  const indexUrl = pluginIndexUrl(window.location.origin)
 
-  const index = usePluginMarketInfo()
   const market = usePluginLabelMarket({ label, q, sort, size: PAGE_SIZE, locale })
-  const items = (market.data?.pages.flatMap(page => page.items ?? []) ?? []).filter(
-    item => !favoritesOnly || favorites.includes(`${item.namespace}/${item.slug}`),
-  )
+  const items = market.data?.pages.flatMap(page => page.items ?? []) ?? []
+  const resultCount = market.data?.pages[0]?.total ?? 0
+  const hasFilters = Boolean(q || label)
+  const isUpdating = market.isFetching && !market.isPending && !market.isFetchingNextPage
+  const hasMore = Boolean(market.hasNextPage)
 
-  function toggleFavorite(key: string) {
-    const next = favorites.includes(key) ? favorites.filter(item => item !== key) : [...favorites, key]
-    setFavorites(next)
-    try {
-      localStorage.setItem(FAVORITES_KEY, JSON.stringify(next))
-    } catch (error) {
-      console.warn('Plugin favorites could not be saved', error)
-    }
-  }
+  const fetchNextPage = market.fetchNextPage
+  const loadMore = useCallback(() => {
+    if (!hasMore || market.isFetchingNextPage) return
+    void fetchNextPage()
+  }, [hasMore, fetchNextPage, market.isFetchingNextPage])
+
+  useEffect(() => {
+    if (!hasMore || market.isFetchingNextPage || !sentinel.current || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) loadMore()
+    }, { rootMargin: '320px' })
+    observer.observe(sentinel.current)
+    return () => observer.disconnect()
+  }, [hasMore, loadMore, market.isFetchingNextPage, items.length])
 
   function clearFilters() {
     setKeywords('')
     setSort('newest')
-    setFavoritesOnly(false)
     void navigate({ search: { label: undefined, page: 0 } })
   }
 
   return (
-    <div className={APP_SHELL_PAGE_CLASS_NAME}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="font-heading text-3xl font-semibold">{t('plugin.pages.market')}</h1>
-        {user && (
-          <div className="flex flex-wrap items-start gap-2">
-            <Link className={buttonVariants({ variant: 'outline' })} to="/dashboard/plugins">{t('plugin.pages.mine')}</Link>
-            <PluginSubmitButton />
-          </div>
-        )}
-      </header>
-      <section className="space-y-3" aria-labelledby="plugin-index-title">
-        <h2 id="plugin-index-title" className="font-heading text-xl font-semibold">{t('plugin.pages.index')}</h2>
-        {index.data?.indexUrl && (
-          <div className="flex flex-wrap items-center gap-2">
-            <code className="break-all font-mono text-sm">{index.data.indexUrl}</code>
-            <PluginCopyButton value={index.data.indexUrl} />
-          </div>
-        )}
-        <ol className="list-decimal space-y-1 pl-6 text-sm text-muted-foreground">
-          <li>{t('plugin.pages.indexStep1')}</li>
-          <li>{t('plugin.pages.indexStep2')}</li>
-          <li>{t('plugin.pages.indexStep3')}</li>
+    <div className="space-y-4 sm:space-y-6">
+      {user && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link className={buttonVariants({ variant: 'outline' })} to="/dashboard/plugins">{t('plugin.pages.mine')}</Link>
+          <PluginSubmitButton />
+        </div>
+      )}
+
+      {/* ① 索引源：固定地址可复制 + 三步说明；不出现小节标题与模块卡片框 */}
+      <section aria-label={t('plugin.pages.index')} className="rounded-lg border border-border bg-card p-4 sm:p-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-background px-3 py-2 font-mono text-sm">{indexUrl}</code>
+          <PluginCopyButton value={indexUrl} />
+        </div>
+        <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
+          {[1, 2, 3].map(step => (
+            <li key={step} className="rounded-md border border-border/60 bg-background/60 px-3 py-2.5">
+              <p className="font-mono text-[11px] tracking-wide text-muted-foreground">STEP {step}</p>
+              <p className="mt-0.5 text-[13px] leading-5">{t(`plugin.pages.indexStep${step}`)}</p>
+            </li>
+          ))}
         </ol>
-        {index.isPending && <p role="status">{t('common.loading')}</p>}
-        {index.isError && <div role="alert">
-          {t('plugin.pages.indexFailed')}{' '}
-          <Button variant="outline" size="sm" onClick={() => void index.refetch()}>{t('plugin.labels.retry')}</Button>
-        </div>}
-        {index.isSuccess && index.data.indexState?.pluginCount === 0 && <p>{t('plugin.pages.indexEmpty')}</p>}
       </section>
 
-      <section className="space-y-4 border-t border-border pt-6" aria-labelledby="plugin-list-title">
-        <h2 id="plugin-list-title" className="font-heading text-xl font-semibold">{t('plugin.pages.list')}</h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <Input className="w-full sm:max-w-64" type="search" aria-label={t('plugin.pages.keyword')} value={keywords} onChange={event => setKeywords(event.target.value)} />
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={favoritesOnly} onChange={event => setFavoritesOnly(event.target.checked)} />
-            {t('plugin.pages.favoritesOnly')}
-          </label>
-          <select aria-label={t('plugin.pages.sort')} className="rounded-md border border-border bg-background p-1 text-sm" value={sort} onChange={event => setSort(event.target.value)}>
-            <option value="newest">{t('plugin.pages.latest')}</option>
-            <option value="name">{t('plugin.pages.name')}</option>
-            <option value="copyCount">{t('plugin.pages.popular')}</option>
-          </select>
-          <Button type="button" variant="ghost" onClick={clearFilters}>{t('plugin.pages.clear')}</Button>
+      {/* ② 插件列表：筛选面板 → 结果行 → 卡片网格 → 加载更多 */}
+      <PluginMarketControls
+        query={keywords}
+        onQueryChange={setKeywords}
+        onSearch={value => setKeywords(value)}
+        selectedLabel={label}
+        onLabelChange={next => void navigate({ search: { label: next, page: 0 } })}
+        isUpdating={isUpdating}
+      />
+
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <span className="text-base font-semibold" aria-live="polite">{t('plugin.pages.results', { count: resultCount })}</span>
+          <span className="hidden text-xs text-muted-foreground sm:inline">{t('search.market.currentSource', { source: 'DSHHub' })}</span>
         </div>
-        <PluginLabelChips selected={label} onSelect={next => void navigate({ search: { label: next, page: 0 } })} />
-        {market.data && <p role="status">{t('plugin.pages.results', { count: favoritesOnly ? items.length : market.data.pages[0].total ?? 0 })}</p>}
-        {market.isPending && <p role="status">{t('common.loading')}</p>}
-        {market.isError && <div role="alert">
-          {t('plugin.labels.marketFailed')}{' '}
-          <Button variant="outline" size="sm" onClick={() => void (market.isFetchNextPageError ? market.fetchNextPage() : market.refetch())}>{t('plugin.labels.retry')}</Button>
-        </div>}
-        {market.isSuccess && !items.length && <p>{q || label || favoritesOnly ? t('search.noResults') : t('plugin.pages.empty')}</p>}
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map(item => {
-            if (!item.namespace || !item.slug) return null
-            const key = `${item.namespace}/${item.slug}`
-            return (
-              <li key={key}>
-                <Card className="h-full space-y-2 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    {item.avatarUrl && <img className="size-8 rounded object-contain" src={item.avatarUrl} alt="" loading="lazy" />}
-                    <Link className="min-w-0 flex-1 break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
-                      {item.displayName ?? item.packageName ?? item.slug}
-                    </Link>
-                    <Button size="sm" variant="ghost" aria-label={t('plugin.pages.favorite')} aria-pressed={favorites.includes(key)} onClick={() => toggleFavorite(key)}>
-                      <span aria-hidden="true">{favorites.includes(key) ? '★' : '☆'}</span>
-                    </Button>
-                  </div>
-                  <p className="break-all text-sm text-muted-foreground">{item.packageName}</p>
-                  <p className="break-words text-sm">{item.summary}</p>
-                  {/* 版本只从 publishedVersion 读：与详情页、我的插件同一份投影，不再有扁平 latestVersion。 */}
-                  <p className="text-sm text-muted-foreground">
-                    {item.publishedVersion?.version && <span className="font-mono">v{item.publishedVersion.version} · </span>}
-                    {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}
-                  </p>
-                </Card>
-              </li>
-            )
-          })}
-        </ul>
-        {market.hasNextPage && !market.isFetchNextPageError && (
-          <Button variant="outline" disabled={market.isFetchingNextPage} onClick={() => void market.fetchNextPage()}>{t('plugin.pages.more')}</Button>
-        )}
-      </section>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted-foreground">{t('plugin.pages.sort')}</span>
+          <Select value={sort} onValueChange={setSort}>
+            <SelectTrigger className="h-8 w-32 text-sm" aria-label={t('plugin.pages.sort')}><SelectValue /></SelectTrigger>
+            <SelectContent density="compact" align="end" sideOffset={6} className="w-[var(--radix-select-trigger-width)] min-w-0">
+              <SelectItem value="newest" data-analytics-id="plugin.sort.newest">{t('plugin.pages.latest')}</SelectItem>
+              <SelectItem value="name" data-analytics-id="plugin.sort.name">{t('plugin.pages.name')}</SelectItem>
+              <SelectItem value="copyCount" data-analytics-id="plugin.sort.popular">{t('plugin.pages.popular')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {market.isPending ? (
+        <div role="status" aria-label={t('common.loading')}><SkeletonList count={6} /></div>
+      ) : market.isError && !items.length ? (
+        <div className="text-center" role="alert">
+          <EmptyState title={t('plugin.labels.marketFailed')} />
+          <Button variant="outline" onClick={() => void market.refetch()}>{t('plugin.labels.retry')}</Button>
+        </div>
+      ) : items.length ? (
+        <>
+          <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {items.map(item => {
+              if (!item.namespace || !item.slug) return null
+              const key = `${item.namespace}/${item.slug}`
+              return (
+                <li key={key} className="min-w-0">
+                  <PluginMarketCard
+                    item={item}
+                    onOpen={() => void navigate({ to: '/plugins/$namespace/$slug', params: { namespace: item.namespace!, slug: item.slug! } })}
+                  />
+                </li>
+              )
+            })}
+          </ul>
+          <div ref={sentinel} className="flex min-h-16 flex-wrap items-center justify-center gap-3 py-4 text-sm text-muted-foreground">
+            {market.isFetchingNextPage ? (
+              <span role="status" className="inline-flex items-center gap-2">
+                <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+                {t('plugin.pages.loadingMore')}
+              </span>
+            ) : market.isFetchNextPageError ? (
+              <div role="alert" className="flex flex-wrap items-center justify-center gap-3">
+                <span>{t('plugin.pages.appendFailed')}</span>
+                <Button variant="outline" size="sm" onClick={() => void market.fetchNextPage()}>{t('plugin.labels.retry')}</Button>
+              </div>
+            ) : hasMore ? (
+              <Button variant="ghost" size="sm" data-analytics-id="plugin.results.more" onClick={loadMore}>{t('plugin.pages.more')}</Button>
+            ) : (
+              <span role="status" className="inline-flex items-center gap-2">
+                <Check aria-hidden="true" className="h-4 w-4" />
+                {t('plugin.pages.allLoaded', { count: items.length })}
+              </span>
+            )}
+          </div>
+        </>
+      ) : (
+        <EmptyState
+          title={hasFilters ? t('search.noResults') : t('plugin.pages.emptyTitle')}
+          description={hasFilters ? undefined : t('plugin.pages.emptyDescription')}
+          action={hasFilters
+            ? <Button onClick={clearFilters}>{t('plugin.pages.clear')}</Button>
+            : <Link className={buttonVariants()} to="/dashboard/plugins/submit">{t('plugin.pages.empty')}</Link>}
+        />
+      )}
     </div>
   )
 }

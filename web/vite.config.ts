@@ -91,6 +91,12 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
+      // 市场页把索引源地址按当前域名拼成 `<origin>/dsh/index.json`，dev 下若不代理
+      // 这条前缀，页面上展示/复制的地址会指到 vite 自己的 404。
+      '/dsh': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
       '/oauth2': {
         target: 'http://localhost:8080',
         changeOrigin: true,

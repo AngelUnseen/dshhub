@@ -17,7 +17,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -41,17 +40,6 @@ public class PluginIndexService {
 
     private static final short STATE_ID = 1;
 
-    /**
-     * 索引运行时状态的只读投影。
-     *
-     * @param dirty 是否仍有未生效的标脏
-     * @param gen 当前认领到的世代号
-     * @param lastBuiltAt 最近一次构建成功时间
-     * @param pluginCount 最近一次成功构建收录的插件数
-     */
-    public record IndexStateView(boolean dirty, long gen, Instant lastBuiltAt, int pluginCount) {
-    }
-
     private final PluginIndexQueryRepository queryRepository;
     private final PluginIndexAssembler assembler;
     private final PluginIndexPublisherPort publisher;
@@ -61,12 +49,11 @@ public class PluginIndexService {
     private final PluginPublicUrlBuilder urls;
     private final Clock clock;
     private final boolean marketEnabled;
-    private final NpmRegistryPort npmRegistry;
     private final int maxPlugins;
     private final long maxBytes;
     private final int indexMaxAgeSeconds;
 
-    /** 最近一次成功构建的插件数（库里没有该列，也不需要——它只是市场页的一个统计位）。 */
+    /** 最近一次成功构建的插件数：只作为 {@code plugin.index.plugin.count} gauge 的数据源，不落库。 */
     private final AtomicReference<Integer> lastPluginCount = new AtomicReference<>(0);
 
     public PluginIndexService(PluginIndexQueryRepository queryRepository,
@@ -77,7 +64,6 @@ public class PluginIndexService {
                               SitePresentationService sitePresentation,
                               PluginPublicUrlBuilder urls,
                               Clock clock,
-                              NpmRegistryPort npmRegistry,
                               @Value("${dshhub.plugin.market.enabled:true}") boolean marketEnabled,
                               @Value("${dshhub.plugin.index.max-bytes:33554432}") long maxBytes,
                               @Value("${dshhub.plugin.market.index-max-age:60}") int indexMaxAgeSeconds) {
@@ -90,7 +76,6 @@ public class PluginIndexService {
         this.urls = urls;
         this.clock = clock;
         this.marketEnabled = marketEnabled;
-        this.npmRegistry = npmRegistry;
         // 裁决 D5：候选项上限是常量，不新增配置键——调大它只会把 2 分钟的发布时延承诺一起调没。
         this.maxPlugins = PluginMarketContract.INDEX_MAX_PLUGINS;
         this.maxBytes = maxBytes <= 0 ? PluginMarketContract.INDEX_MAX_BYTES : maxBytes;
@@ -109,10 +94,6 @@ public class PluginIndexService {
      */
     public String indexCacheControl() {
         return PluginMarketContract.indexCacheControl(indexMaxAgeSeconds);
-    }
-
-    public boolean uploadSourcesEnabled() {
-        return npmRegistry.supportsPublication();
     }
 
     /** 市场开关：关闭时 {@code /dsh/index.json} 返回 503（market 关闭），绝不重定向。 */
@@ -202,16 +183,7 @@ public class PluginIndexService {
     public record PreparedInput(PluginIndexInput input, int pluginCount, boolean overflow) {
     }
 
-    /** 索引运行时状态（市场页「索引状态」段）。 */
-    @Transactional(readOnly = true)
-    public IndexStateView state() {
-        return stateRepository.findById(STATE_ID)
-                .map(state -> new IndexStateView(state.isDirty(), state.getGen(), state.getLastBuiltAt(),
-                        lastPluginCount.get()))
-                .orElseGet(() -> new IndexStateView(false, 0L, null, lastPluginCount.get()));
-    }
-
-    /** 构建成功后记录插件数（供市场页展示；不落库，避免为统计新增列）。 */
+    /** 构建成功后记录插件数（供 {@code plugin.index.plugin.count} 指标；不落库，避免为统计新增列）。 */
     public void recordBuiltCount(int pluginCount) {
         lastPluginCount.set(Math.max(pluginCount, 0));
     }

@@ -65,7 +65,6 @@ function jsonResponse(body: unknown, status: number) {
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
-  if (url.endsWith('/api/v1/plugins/market')) return jsonResponse({ uploadSourcesEnabled: false }, 200)
   if (url.includes('/api/web/plugins/submissions') && init?.method === 'POST') {
     return jsonResponse(ACCEPTED, 202)
   }
@@ -111,11 +110,16 @@ afterEach(() => {
 })
 
 describe('T05 / S25 two-step submission', () => {
-  it('disables upload sources when the registry writer is unavailable', async () => {
+  it('keeps all four source tabs selectable without any capability gate', async () => {
     mount()
-    await screen.findByText('plugin.error.uploadSourceDisabled')
-    expect((screen.getByRole('tab', { name: 'plugin.submit.source.tab.zip' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((screen.getByRole('tab', { name: 'plugin.submit.source.tab.folder' }) as HTMLButtonElement).disabled).toBe(true)
+    await waitForReady(() => expect(screen.getByRole('option', { name: 'team-a' })).toBeTruthy())
+    for (const tab of ['npm', 'git', 'zip', 'folder']) {
+      expect((screen.getByRole('tab', { name: `plugin.submit.source.tab.${tab}` }) as HTMLButtonElement).disabled).toBe(false)
+    }
+    // 提交页只读能力表与进度两个接口：fetchMock 对未声明的 URL 直接抛错，多余请求会打红。
+    expect(fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.includes('/plugins/market')))
+      .toHaveLength(0)
+    expect(screen.queryByText('plugin.error.uploadSourceDisabled')).toBeNull()
   })
 
   it('shows a forbidden alert for a namespace outside the member capability list', async () => {

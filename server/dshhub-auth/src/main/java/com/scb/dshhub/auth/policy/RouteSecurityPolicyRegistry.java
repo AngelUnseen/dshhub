@@ -36,6 +36,10 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/device/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/check"),
             RouteAuthorizationPolicy.permitAll(null, "/actuator/health"),
+            // 错误转发：容器把未处理的异常转发到 /error 再渲染响应。若 /error 也要求登录，
+            // 任何匿名端点上的 5xx 都会被换脸成 401「需要先登录」——把配置缺失、代码异常
+            // 伪装成鉴权问题（插件市场索引源就这么被误判过）。/error 本身只渲染错误属性，不含业务数据。
+            RouteAuthorizationPolicy.permitAll(null, "/error"),
             RouteAuthorizationPolicy.permitAll(null, "/v3/api-docs/**"),
             RouteAuthorizationPolicy.permitAll(null, "/swagger-ui/**"),
             RouteAuthorizationPolicy.permitAll(null, "/.well-known/**"),
@@ -90,7 +94,6 @@ public class RouteSecurityPolicyRegistry {
                     "/api/web/plugins/*/*/versions/*/retry"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/plugins"),
-            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/market"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*/versions"),
             // 插件标签读取（管理面板的权威读取源）：与技能 / 套件完全同形——
@@ -446,7 +449,6 @@ public class RouteSecurityPolicyRegistry {
             "PATCH /api/v1/plugins/*/*/visibility",
             "PUT /api/v1/plugins/*/*/labels/*",
             "DELETE /api/v1/plugins/*/*/labels/*",
-            "GET /api/v1/plugins/market",
             "GET /api/v1/plugins",
             "GET /api/web/plugins",
             "GET /api/v1/plugins/*/*",

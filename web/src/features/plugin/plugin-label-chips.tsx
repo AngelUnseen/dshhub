@@ -13,16 +13,16 @@ export function PluginLabelChips({ selected, onSelect }: {
   const labels = useVisibleLabels()
 
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('plugin.labels.filter')}>
-      <Button type="button" size="sm" className="rounded-full" aria-pressed={!selected}
-        variant={selected ? 'outline' : 'default'} onClick={() => onSelect(undefined)}>
+    <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={t('plugin.labels.filter')}>
+      <Button type="button" size="sm" aria-pressed={!selected}
+        variant={selected ? 'outline' : 'soft'} onClick={() => onSelect(undefined)}>
         {t('plugin.labels.all')}
       </Button>
       {labels.data?.map(label => (
-        <Button key={label.slug} type="button" size="sm" className="h-auto min-h-[var(--control-sm-height)] max-w-full whitespace-normal break-all rounded-full text-start"
-          aria-pressed={selected === label.slug} variant={selected === label.slug ? 'default' : 'outline'}
-          onClick={() => onSelect(label.slug)}>
-          {label.displayName}
+        <Button key={label.slug} type="button" size="sm" className="max-w-40"
+          aria-pressed={selected === label.slug} variant={selected === label.slug ? 'soft' : 'outline'}
+          title={label.displayName} onClick={() => onSelect(label.slug)}>
+          <span className="truncate">{label.displayName}</span>
         </Button>
       ))}
       {labels.isLoading && <span role="status" className="text-sm text-muted-foreground">{t('plugin.labels.loadingAvailableLabels')}</span>}

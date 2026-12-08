@@ -80,6 +80,12 @@ class RouteSecurityPolicyRegistryTest {
                 registry.accessLevel("POST", "/api/v1/skills"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("GET", "/api/v1/unlisted"));
+        // 错误转发必须匿名：否则匿名端点上的 5xx 会被 /error 的认证入口换成 401「需要先登录」，
+        // 真实原因（如 dshhub.public.base-url 未配置）被伪装成登录问题。
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/error"));
+        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("POST", "/error"));
     }
 
     @Test
@@ -533,9 +539,6 @@ class RouteSecurityPolicyRegistryTest {
                 registry.accessLevel("GET", "/dsh/install/team/foo/1.0.0.md"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/dsh/icons/0123456789abcdef.svg"));
-        // 市场运行时信息与详情/版本列表匿名可读。
-        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
-                registry.accessLevel("GET", "/api/v1/plugins/market"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
@@ -582,7 +585,6 @@ class RouteSecurityPolicyRegistryTest {
         for (String anonymous : List.of(
                 "/dsh/index.json",
                 "/dsh/install/index.md",
-                "/api/v1/plugins/market",
                 "/api/v1/plugins/team/foo",
                 "/api/v1/plugins/team/foo/versions",
                 "/api/v1/plugins/team/foo/labels",
@@ -623,7 +625,6 @@ class RouteSecurityPolicyRegistryTest {
         for (String route : List.of(
                 "/api/v1/plugins/scan-reports/42",
                 "/api/v1/plugins/reports/42",
-                "/api/v1/plugins/market",
                 "/api/v1/plugins/team/foo",
                 "/api/v1/plugins/team/foo/versions",
                 "/api/v1/plugins/team/foo/labels",
@@ -639,8 +640,6 @@ class RouteSecurityPolicyRegistryTest {
         assertFalse(registry.authorizeApiToken("POST", "/api/v1/plugins/team/foo/publish",
                 ALL_SCOPES).allowed());
         // web 层匿名可读不受影响：token 侧拒绝 ≠ 浏览器/DSH 客户端被要求登录。
-        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
-                registry.accessLevel("GET", "/api/v1/plugins/market"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,

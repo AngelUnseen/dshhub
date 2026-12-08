@@ -39,7 +39,6 @@ function envelope(body: unknown) {
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
-  if (url.endsWith('/api/v1/plugins/market')) return envelope({ uploadSourcesEnabled: true })
   if (url.includes('/api/v1/plugins/git/preflight')) {
     return envelope({
       ok: false,

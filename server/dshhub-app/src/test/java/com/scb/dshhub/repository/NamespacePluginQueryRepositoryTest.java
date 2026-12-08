@@ -33,7 +33,6 @@ import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -78,7 +77,6 @@ class NamespacePluginQueryRepositoryTest {
             when(namespaceService.getNamespaceBySlugForRead(eq("team"), any(), any())).thenReturn(namespace);
             when(namespaces.findByIdIn(anyList())).thenReturn(List.of(namespace));
             var index = mock(PluginIndexService.class);
-            when(index.state()).thenReturn(new PluginIndexService.IndexStateView(false, 1, Instant.EPOCH, 0));
             var plugins = mock(PluginRepository.class);
             when(plugins.findByIdIn(anyList())).thenAnswer(invocation ->
                     session.createQuery("select p from Plugin p where p.id in :ids", Plugin.class)

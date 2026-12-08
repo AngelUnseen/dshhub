@@ -193,7 +193,7 @@ public class PluginIndexState {
         this.updatedAt = Instant.now(Clock.systemUTC());
     }
 
-    /** 可用性诊断：是否仍有未生效的标脏（{@code /api/v1/plugins/market} 的 {@code indexState.dirty}）。 */
+    /** 读路径派生 {@code ETag} 用的世代号（{@code dsh-gen-{gen}}）。 */
     public long getBuiltGenForRead() {
         return builtGen;
     }

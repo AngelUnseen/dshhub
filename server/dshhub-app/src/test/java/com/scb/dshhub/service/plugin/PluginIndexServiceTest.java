@@ -132,28 +132,6 @@ class PluginIndexServiceTest {
     }
 
     @Test
-    @DisplayName("state() 投影出 dirty / gen / lastBuiltAt；无状态行时回落 0")
-    void stateProjectsTheRuntimeRow() {
-        PluginIndexState state = PluginIndexState.seeded();
-        state.claim(5L, NOW.plusSeconds(120), "owner");
-        state.markBuilt(5L, NOW, "dsh/index/v0000000005.json", "\"dsh-gen-5\"", 42L, NOW, null);
-        when(stateRepository.findById((short) 1)).thenReturn(Optional.of(state));
-        service.recordBuiltCount(7);
-
-        PluginIndexService.IndexStateView view = service.state();
-
-        assertThat(view.dirty()).isFalse();
-        assertThat(view.gen()).isEqualTo(5L);
-        assertThat(view.lastBuiltAt()).isEqualTo(NOW);
-        assertThat(view.pluginCount()).isEqualTo(7);
-
-        when(stateRepository.findById((short) 1)).thenReturn(Optional.empty());
-        PluginIndexService.IndexStateView empty = service.state();
-        assertThat(empty.gen()).isZero();
-        assertThat(empty.lastBuiltAt()).isNull();
-    }
-
-    @Test
     @DisplayName("loadInput：站点名进四语言标题，标签取词表，插件数与超限标记透出")
     void loadInputAssemblesTitleCategoriesAndRows() {
         when(queryRepository.loadVisibleCategories()).thenReturn(List.of(
@@ -175,12 +153,6 @@ class PluginIndexServiceTest {
     }
 
     @Test
-    @DisplayName("裁决 D6：上传型来源开关在没有自检 bean 时返回 true（已登记偏离）")
-    void uploadSourcesAreDisabledWithoutARegistryWriter() {
-        assertThat(service.uploadSourcesEnabled()).isFalse();
-    }
-
-    @Test
     @DisplayName("裁决 D5：候选项上限是常量 500，不接受配置调大")
     void maxPluginsIsTheFrozenConstant() {
         assertThat(service.maxPlugins()).isEqualTo(PluginMarketContract.INDEX_MAX_PLUGINS);
@@ -192,7 +164,7 @@ class PluginIndexServiceTest {
     void maxBytesFallsBackToTheContractConstant() {
         PluginIndexService fallback = new PluginIndexService(queryRepository, assembler(), publisher,
                 stateRepository, readCache, sitePresentation(), new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
-                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), true, 0L,
+                Clock.fixed(NOW, ZoneOffset.UTC), true, 0L,
                 PluginMarketContract.INDEX_CACHE_MAX_AGE_SECONDS);
 
         assertThat(fallback.maxBytes()).isEqualTo(PluginMarketContract.INDEX_MAX_BYTES);
@@ -206,8 +178,7 @@ class PluginIndexServiceTest {
         PluginIndexService longer = new PluginIndexService(queryRepository, assembler(), publisher,
                 stateRepository, readCache, sitePresentation(),
                 new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
-                Clock.fixed(NOW, ZoneOffset.UTC),
-                mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), true,
+                Clock.fixed(NOW, ZoneOffset.UTC), true,
                 PluginMarketContract.INDEX_MAX_BYTES, 300);
 
         assertThat(longer.indexCacheControl()).isEqualTo("public, max-age=300");
@@ -215,14 +186,13 @@ class PluginIndexServiceTest {
         PluginIndexService invalid = new PluginIndexService(queryRepository, assembler(), publisher,
                 stateRepository, readCache, sitePresentation(),
                 new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
-                Clock.fixed(NOW, ZoneOffset.UTC),
-                mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), true,
+                Clock.fixed(NOW, ZoneOffset.UTC), true,
                 PluginMarketContract.INDEX_MAX_BYTES, -1);
         assertThat(invalid.indexCacheControl()).isEqualTo("public, max-age=60");
     }
 
     @Test
-    @DisplayName("recordBuiltCount 不吃负数（统计位不能变成 -1）")
+    @DisplayName("recordBuiltCount 不吃负数（指标位不能变成 -1）")
     void recordBuiltCountClampsNegativeValues() {
         service.recordBuiltCount(-5);
 
@@ -242,7 +212,7 @@ class PluginIndexServiceTest {
     private PluginIndexService service(boolean marketEnabled) {
         return new PluginIndexService(queryRepository, assembler(), publisher, stateRepository, readCache,
                 sitePresentation(), new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
-                Clock.fixed(NOW, ZoneOffset.UTC), mock(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class), marketEnabled, PluginMarketContract.INDEX_MAX_BYTES,
+                Clock.fixed(NOW, ZoneOffset.UTC), marketEnabled, PluginMarketContract.INDEX_MAX_BYTES,
                 PluginMarketContract.INDEX_CACHE_MAX_AGE_SECONDS);
     }
 

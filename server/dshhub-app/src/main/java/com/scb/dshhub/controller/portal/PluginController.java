@@ -11,9 +11,7 @@ import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
-import com.scb.dshhub.dto.PluginMarketInfoResponse;
 import com.scb.dshhub.dto.PluginVersionResponse;
-import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import java.util.Map;
@@ -29,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 插件市场信息、详情、版本控制器。
+ * 插件详情与版本控制器。
  */
 @RestController
 @RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
@@ -37,35 +35,16 @@ public class PluginController extends BaseApiController {
 
     private final PluginQueryService pluginQueryService;
     private final PluginLabelAppService pluginLabelAppService;
-    private final PluginIndexService pluginIndexService;
     private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
 
     public PluginController(PluginQueryService pluginQueryService,
                             PluginLabelAppService pluginLabelAppService,
-                            PluginIndexService pluginIndexService,
                             PluginPublicUrlBuilder pluginPublicUrlBuilder,
                             ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pluginQueryService = pluginQueryService;
         this.pluginLabelAppService = pluginLabelAppService;
-        this.pluginIndexService = pluginIndexService;
         this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
-    }
-
-    /**
-     * 查询插件市场信息
-     */
-    @GetMapping("/market")
-    public ApiResponse<PluginMarketInfoResponse> market() {
-        PluginIndexService.IndexStateView state = pluginIndexService.state();
-        PluginMarketInfoResponse response = new PluginMarketInfoResponse(
-                pluginPublicUrlBuilder.indexUrl(),
-                pluginPublicUrlBuilder.installIndexDocUrl(),
-                pluginIndexService.marketEnabled(),
-                pluginIndexService.uploadSourcesEnabled(),
-                new PluginMarketInfoResponse.IndexState(state.dirty(), state.gen(),
-                        state.lastBuiltAt(), state.pluginCount()));
-        return ok("response.success.read", response);
     }
 
     /**

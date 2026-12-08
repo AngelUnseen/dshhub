@@ -43,6 +43,9 @@ export function usePluginLabelMarket({
       return fetchJson<PluginSearchResponse>(`${WEB_API_PREFIX}/plugins?${params}`, { signal })
     },
     getNextPageParam: (last, pages) => pages.length * size < (last.total ?? 0) ? pages.length : undefined,
+    // 市场列表是匿名页：与技能侧 `useMarketSkills` 一致，读失败只落在本区块，
+    // 不触发全局 401 硬跳登录（否则未登录访客会被整页踢走）。
+    meta: { skipGlobalErrorHandler: true },
   })
 }
 
