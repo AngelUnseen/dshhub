@@ -1,9 +1,10 @@
 package com.scb.dshhub.domain.plugin.archive;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -66,7 +67,7 @@ class PluginPackageRebuildServiceTest {
         var service = new PluginPackageRebuildService(assembler);
 
         assertThatThrownBy(() -> service.rebuildWithVersion(assembler.unpackedFiles(), "2.0.0", PluginSourceType.NPM))
-                .isInstanceOfSatisfying(PluginApiException.class, error -> {
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING");
                     assertThat(error.details()).containsEntry("sourceType", "npm");
                 });
@@ -80,7 +81,7 @@ class PluginPackageRebuildServiceTest {
         var service = new PluginPackageRebuildService(assembler);
 
         assertThatThrownBy(() -> service.rebuildWithVersion(assembler.unpackedFiles(), "2.0.0", PluginSourceType.GIT))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(error.errorCode()).isEqualTo("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING"));
     }
 

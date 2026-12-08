@@ -1,5 +1,10 @@
 package com.scb.dshhub.task.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
@@ -15,10 +20,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.scan.PluginScanAdapterException;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
 import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
@@ -137,8 +140,7 @@ class PluginVersionScanWorkerTest {
     void unreadableStagedPackageIsTerminal() {
         PluginVersion version = claimedVersion(PluginSubmitSource.NPM);
         when(materializer.materializeForScan(version, "demo"))
-                .thenThrow(new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
-                        "plugin.error.stagedPackageMismatch", Map.of()));
+                .thenThrow(new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of()));
 
         worker.process(version);
 
@@ -168,7 +170,8 @@ class PluginVersionScanWorkerTest {
         StagedPackage staged = staged(version, PluginSubmitSource.NPM);
         when(materializer.materializeForScan(version, "demo")).thenReturn(staged);
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
-                .thenThrow(PluginScanAdapterException.retryable("PLUGIN_SCAN_TIMEOUT", "scanner timeout"));
+                .thenThrow(new DomainUnavailableException("plugin.error.scanFailed", "PLUGIN_SCAN_TIMEOUT",
+                        Map.of("retryable", true, "reason", "scanner timeout")));
 
         worker.process(version);
 
@@ -184,8 +187,9 @@ class PluginVersionScanWorkerTest {
         StagedPackage staged = staged(version, PluginSubmitSource.NPM);
         when(materializer.materializeForScan(version, "demo")).thenReturn(staged);
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
-                .thenThrow(PluginScanAdapterException.nonRetryable(
-                        "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID", "package.json does not match"));
+                .thenThrow(new DomainBadRequestException("plugin.error.scanPackageInvalid",
+                        "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
+                        Map.of("retryable", false, "reason", "package.json does not match")));
 
         worker.process(version);
 

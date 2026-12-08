@@ -1,7 +1,8 @@
 package com.scb.dshhub.domain.plugin.source;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+
 import java.util.Map;
 import java.util.Objects;
 
@@ -25,19 +26,26 @@ import java.util.Objects;
  */
 public class DefaultPluginDistributionSourceResolver implements PluginDistributionSourceResolver {
 
-    /** 明确"包/版本不存在"的稳定码：它只说明代发未完成，不再退到 git。 */
+    /**
+     * 明确"包/版本不存在"的稳定码：它只说明代发未完成，不再退到 git。
+     */
     public static final String NPM_PACKAGE_NOT_FOUND = "PLUGIN_NPM_PACKAGE_NOT_FOUND";
 
-    /** 镜像里没有该 {@code name@version}：代发未完成，不可分发。 */
+    /**
+     * 镜像里没有该 {@code name@version}：代发未完成，不可分发。
+     */
     public static final String NOT_PUBLISHED = "NOT_PUBLISHED";
 
-    /** registry 未配置时的原因码（fail closed，不猜公网 npm）。 */
+    /**
+     * registry 未配置时的原因码（fail closed，不猜公网 npm）。
+     */
     public static final String REGISTRY_NOT_CONFIGURED = "REGISTRY_NOT_CONFIGURED";
 
     private final NpmRegistryPort npmRegistry;
     private final String registryUrl;
 
-    public DefaultPluginDistributionSourceResolver(NpmRegistryPort npmRegistry, String registryUrl) {
+    public DefaultPluginDistributionSourceResolver(NpmRegistryPort npmRegistry,
+                                                   String registryUrl) {
         this.npmRegistry = Objects.requireNonNull(npmRegistry, "npmRegistry must not be null");
         String trimmed = registryUrl == null ? "" : registryUrl.trim();
         this.registryUrl = trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
@@ -63,7 +71,7 @@ public class DefaultPluginDistributionSourceResolver implements PluginDistributi
         try {
             npmRegistry.resolveMetadata(packageName, version.getVersion());
             return new DistributionSource.Npm(registryUrl, packageName, version.getVersion());
-        } catch (PluginApiException e) {
+        } catch (LocalizedDomainException e) {
             if (NPM_PACKAGE_NOT_FOUND.equals(e.errorCode())) {
                 // 明确 404：镜像里没有这个版本。四种来源都走代发，所以这不是"退到 git"的信号，
                 // 而是"代发还没成功"——此时该版本本就不该出现在索引里。
@@ -77,7 +85,9 @@ public class DefaultPluginDistributionSourceResolver implements PluginDistributi
         }
     }
 
-    /** 供告警 {@code detailJson} 使用的判定上下文（{@code name}/{@code version} 即可，不含凭据）。 */
+    /**
+     * 供告警 {@code detailJson} 使用的判定上下文（{@code name}/{@code version} 即可，不含凭据）。
+     */
     public Map<String, Object> probeDetail(String packageName, PluginVersion version) {
         return Map.of(
                 "name", packageName == null ? "" : packageName,

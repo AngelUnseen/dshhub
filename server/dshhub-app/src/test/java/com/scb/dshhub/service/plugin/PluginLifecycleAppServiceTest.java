@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -17,7 +19,6 @@ import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginStatus;
@@ -120,7 +121,7 @@ class PluginLifecycleAppServiceTest {
         // 单向：已撤下的版本再撤一次是冲突，没有恢复分发的反向动作。
         assertThatThrownBy(() ->
                 service.yankVersion("team", "demo", "1.0.0", reason("again"), author, authorRoles, request))
-                .isInstanceOf(PluginApiException.class);
+                .isInstanceOf(LocalizedDomainException.class);
         verify(index, times(2)).rebuild();
         verify(audit).record(eq("author"), eq("YANK_PLUGIN_VERSION"), eq("PLUGIN_VERSION"), eq(3L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"),
@@ -155,7 +156,7 @@ class PluginLifecycleAppServiceTest {
 
         assertThatThrownBy(() ->
                 service.archivePlugin("team", "demo", reason("retired package"), outsider, outsiderRoles, request))
-                .isInstanceOf(PluginApiException.class);
+                .isInstanceOf(LocalizedDomainException.class);
         assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
 
         // 所有者可归档：与技能侧 §6「归档 / 取消归档：owner 或 namespace ADMIN/OWNER」一致。

@@ -1,8 +1,9 @@
 package com.scb.dshhub.task.plugin;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.scan.PluginScanAdapterException;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginScanSpec;
 import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
@@ -77,7 +78,7 @@ public class PluginVersionScanWorker {
         StagedPackage staged;
         try {
             staged = materializer.materializeForScan(version, packageName);
-        } catch (PluginApiException error) {
+        } catch (LocalizedDomainException error) {
             fail(version, error.errorCode(), false);
             return;
         } catch (RuntimeException error) {
@@ -92,8 +93,11 @@ public class PluginVersionScanWorker {
             TrustCheckReport report;
             try {
                 report = scanner.scan(staged.tarballPath(), staged.packageName(), staged.version(), scanSpec);
-            } catch (PluginScanAdapterException error) {
-                fail(version, error.errorCode(), error.isRetryable());
+            } catch (LocalizedDomainException error) {
+                // 分类由扫描适配器给出（details.retryable）；缺省按异常类型兜底，
+                // 不再依赖插件专属的适配器异常类。
+                fail(version, error.errorCode() == null ? PluginScanDecision.SCAN_FAILED_CODE : error.errorCode(),
+                        isRetryable(error));
                 return;
             } catch (RuntimeException error) {
                 fail(version, "PLUGIN_SCAN_FAILED", true);
@@ -110,6 +114,15 @@ public class PluginVersionScanWorker {
                 materializer.cleanup(workDir);
             }
         }
+    }
+
+    /** 可重试标记以 {@code details.retryable} 为准；缺省时只有"依赖不可用"算可重试。 */
+    private static boolean isRetryable(LocalizedDomainException error) {
+        Object flag = error.details().get("retryable");
+        if (flag instanceof Boolean value) {
+            return value;
+        }
+        return error instanceof DomainUnavailableException;
     }
 
     private void fail(PluginVersion version, String errorCode, boolean retryable) {

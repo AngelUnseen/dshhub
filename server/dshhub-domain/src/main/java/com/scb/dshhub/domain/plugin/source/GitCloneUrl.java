@@ -1,6 +1,7 @@
 package com.scb.dshhub.domain.plugin.source;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
@@ -21,8 +22,8 @@ public record GitCloneUrl(String scheme,
     /**
      * 解析并归一用户输入，同时执行 host / 可选 path 前缀白名单校验。
      *
-     * @throws PluginApiException 地址不可解析（{@code gitUnreachable}）、host 未列或模板缺失
-     *                            （{@code gitHostNotAllowed}）
+     * @throws LocalizedDomainException 地址不可解析（{@code gitUnreachable}）、host 未列或模板缺失
+     *                                  （{@code gitHostNotAllowed}）
      */
     public static GitCloneUrl parse(String userInput, GitSourceConfig config) {
         if (userInput == null || userInput.isBlank()) {

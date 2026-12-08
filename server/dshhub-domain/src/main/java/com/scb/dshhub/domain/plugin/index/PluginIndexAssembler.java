@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  * <ol>
  *   <li>字段取值只有本类一处决定；调用方不得"先装配再补字段"；</li>
  *   <li>{@code versions[].source} <b>只由</b> {@link PluginDistributionSourceResolver} 的结果填充，
- *       任何 {@code Unavailable} 都抛 {@link PluginIndexBuildException}（不降级、不写占位）；</li>
+ *       任何 {@code Unavailable} 都抛 {@link IndexValidationError#buildFailure}（不降级、不写占位）；</li>
  *   <li>序列化只走 {@link IndexDocumentWriter}，校验对"序列化后的字节"再跑一遍
  *       （{@code null} 与上传方式只能在字节层面被证明不存在）。</li>
  * </ol>
@@ -86,7 +86,7 @@ public final class PluginIndexAssembler {
      * @param input 站点文案 + 标签词表 + 已过滤的插件
      * @param ctx 本次构建的探测上下文
      * @return 待序列化的文档
-     * @throws PluginIndexBuildException 版本级致命问题（来源不可判定 / 上架时间缺失 / 指纹不符）
+     * @throws IndexValidationError#buildFailure 版本级致命问题（来源不可判定 / 上架时间缺失 / 指纹不符）
      */
     public DshIndexDocument assemble(PluginIndexInput input, ProbeContext ctx) {
         Objects.requireNonNull(input, "input must not be null");
@@ -98,7 +98,7 @@ public final class PluginIndexAssembler {
             plugins.add(toPlugin(entry, ctx, errors));
         }
         if (!errors.isEmpty()) {
-            throw new PluginIndexBuildException(errors);
+            throw IndexValidationError.buildFailure(errors);
         }
         return new DshIndexDocument(PluginMarketContract.PLUGIN_INDEX_FORMAT,
                 input.title(), input.description(), input.categories(), plugins);
@@ -144,10 +144,10 @@ public final class PluginIndexAssembler {
             // 不能产出相对 homepage：DSH 不接受，索引校验第 13 条也会失败。
             // 而且这里**不能**把 homepage 置 null 继续装配：DshIndexPlugin 是非空记录，
             // 走到那儿只会抛裸 NPE，把可定位的条号（V13）丢成 worker 的兜底文案。
-            throw new PluginIndexBuildException(IndexValidationError.of(
+            throw IndexValidationError.buildFailure(List.of(IndexValidationError.of(
                     IndexValidationError.RULE_HOMEPAGE,
                     "PUBLIC_BASE_URL_MISSING",
-                    "未配置 dshhub.public.base-url，无法生成绝对 homepage（" + packageName + "）"));
+                    "未配置 dshhub.public.base-url，无法生成绝对 homepage（" + packageName + "）")));
         }
 
         return new DshIndexPlugin(
@@ -397,14 +397,14 @@ public final class PluginIndexAssembler {
         return writer.write(document);
     }
 
-    /** 装配 → 序列化 → 18 条校验，全部通过才返回字节；任一失败抛 {@link PluginIndexBuildException}。 */
+    /** 装配 → 序列化 → 18 条校验，全部通过才返回字节；任一失败抛 {@link IndexValidationError#buildFailure}。 */
     public byte[] build(PluginIndexInput input, ProbeContext ctx, long maxBytes) {
         DshIndexDocument document = assemble(input, ctx);
         byte[] json = serialize(document);
         List<IndexValidationError> errors = new ArrayList<>(validate(document));
         errors.addAll(validateSerialized(json, maxBytes));
         if (!errors.isEmpty()) {
-            throw new PluginIndexBuildException(errors);
+            throw IndexValidationError.buildFailure(errors);
         }
         return json;
     }

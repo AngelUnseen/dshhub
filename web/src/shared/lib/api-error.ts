@@ -19,11 +19,11 @@ export class ApiError extends Error {
     public serverMessage?: string,
     public serverMessageKey?: string,
     /**
-     * 稳定错误码（插件市场 `PluginError.errorCode`，或本地化领域异常回填的消息码）。
-     * 分支判断只许用它，不许用文案（design §16 S22）。
+     * 稳定错误码：统一取自 `ApiResponse.errorCode`（本地化领域异常携带的稳定码，
+     * 插件市场与技能侧同一来源）。分支判断只许用它，不许用文案（design §16 S22）。
      */
     public errorCode?: string,
-    /** 机器可读上下文（插件市场的 `details`，含 `guidance`）。 */
+    /** 机器可读上下文：`ApiResponse.details`（`reasonCode`、限额、包名等）。 */
     public details?: Record<string, unknown>,
   ) {
     super(resolveLocalizedMessage(message) || message)

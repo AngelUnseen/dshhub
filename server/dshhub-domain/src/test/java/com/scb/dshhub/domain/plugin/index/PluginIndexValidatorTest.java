@@ -1,5 +1,7 @@
 package com.scb.dshhub.domain.plugin.index;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.scb.dshhub.domain.plugin.Plugin;
@@ -246,7 +248,7 @@ class PluginIndexValidatorTest {
     }
 
     @Test
-    @DisplayName("13c. 缺 dshhub.public.base-url → PluginIndexBuildException(V13)，不是裸 NullPointerException")
+    @DisplayName("13c. 缺 dshhub.public.base-url → 构建失败(V13)，不是裸 NullPointerException")
     void rule13_missingPublicBaseUrlFailsWithValidationCode() {
         PluginIndexAssembler unconfigured = new PluginIndexAssembler(
                 (packageName, version, ctx) -> new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"),
@@ -262,11 +264,12 @@ class PluginIndexValidatorTest {
         try {
             unconfigured.build(new PluginIndexInput(title(), null, List.of(), List.of(entry)), ctx(),
                     PluginMarketContract.INDEX_MAX_BYTES);
-            org.junit.jupiter.api.Assertions.fail("expected PluginIndexBuildException");
-        } catch (PluginIndexBuildException e) {
+            org.junit.jupiter.api.Assertions.fail("expected a build failure carrying V13");
+        } catch (LocalizedDomainException e) {
             // 条号必须可定位（V13），而不是被 worker 兜成一条无条号的失败文案。
-            assertThat(rules(e.errors())).contains(13);
-            assertThat(e.firstErrorPhrase()).isEqualTo("详情页 URL 非法");
+            List<IndexValidationError> violations = IndexValidationError.violationsOf(e);
+            assertThat(rules(violations)).contains(13);
+            assertThat(violations.get(0).toChinesePhrase()).isEqualTo("详情页 URL 非法");
         }
     }
 
@@ -293,9 +296,9 @@ class PluginIndexValidatorTest {
 
         try {
             assembler.assemble(new PluginIndexInput(title(), null, List.of(), List.of(entry)), ctx());
-            org.junit.jupiter.api.Assertions.fail("expected PluginIndexBuildException");
-        } catch (PluginIndexBuildException e) {
-            assertThat(rules(e.errors())).contains(15);
+            org.junit.jupiter.api.Assertions.fail("expected a build failure carrying V15");
+        } catch (LocalizedDomainException e) {
+            assertThat(rules(IndexValidationError.violationsOf(e))).contains(15);
         }
     }
 
@@ -314,9 +317,9 @@ class PluginIndexValidatorTest {
 
         try {
             failing.assemble(new PluginIndexInput(title(), null, List.of(), List.of(entry)), ctx());
-            org.junit.jupiter.api.Assertions.fail("expected PluginIndexBuildException");
-        } catch (PluginIndexBuildException e) {
-            assertThat(rules(e.errors())).contains(16);
+            org.junit.jupiter.api.Assertions.fail("expected a build failure carrying V16");
+        } catch (LocalizedDomainException e) {
+            assertThat(rules(IndexValidationError.violationsOf(e))).contains(16);
         }
     }
 

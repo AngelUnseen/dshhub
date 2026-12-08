@@ -72,12 +72,16 @@ describe('S22 ③ 分支只依赖 errorCode：文案换成另一种语言后结�
     }
   })
 
-  it('prefers the server guidance over the local table (details.guidance decides the action)', () => {
+  it('ignores any server-supplied details.guidance: the local table is the single source of action', () => {
+    // 服务端已停发 guidance；这里刻意塞一个与本地表冲突的值，验证它不会被采纳。
+    // 若哪天有人又在服务端加回该字段，本测试会立刻红——这正是"单一权威"的守卫。
     const error = new ApiError('x', 409, undefined, 'PLUGIN_CONFLICT_VERSION_EXISTS',
       'PLUGIN_CONFLICT_VERSION_EXISTS', { guidance: 'CONTACT_ADMIN', sourceType: 'git' })
 
     const descriptor = describeSubmissionError(error)
-    expect(descriptor.guidance).toBe('CONTACT_ADMIN')
+    expect(descriptor.guidance).toBe(resolvePluginError('PLUGIN_CONFLICT_VERSION_EXISTS').guidance)
+    expect(descriptor.guidance).not.toBe('CONTACT_ADMIN')
+    // details 仍然透传：业务明细（如 sourceType）与动作语义是两件事
     expect(descriptor.details).toMatchObject({ sourceType: 'git' })
   })
 

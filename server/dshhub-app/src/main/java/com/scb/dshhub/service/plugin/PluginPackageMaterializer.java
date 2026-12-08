@@ -1,7 +1,12 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+import com.scb.dshhub.domain.shared.exception.DomainGoneException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
@@ -84,9 +89,7 @@ public class PluginPackageMaterializer {
         try {
             String stagedKey = version.getStagedTarballKey();
             if (stagedKey == null || stagedKey.isBlank()) {
-                throw new PluginApiException("PLUGIN_FILE_PACKAGE_PURGED", "plugin.error.stagedPackagePurged",
-                        Map.of("purgedAt", "", "retentionDays", 0,
-                                PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+                throw new DomainGoneException("plugin.error.stagedPackagePurged", "PLUGIN_FILE_PACKAGE_PURGED", Map.of("purgedAt", "", "retentionDays", 0));
             }
             Path target = workDir.resolve("package.tgz");
             try (InputStream stream = objectStorage.getObject(stagedKey)) {
@@ -102,23 +105,16 @@ public class PluginPackageMaterializer {
             }
             String sha512 = sha512Hex(bytes);
             if (!sha512.equals(version.getSha512())) {
-                throw new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
-                        "plugin.error.stagedPackageMismatch",
-                        Map.of("versionId", version.getId(),
+                throw new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of("versionId", version.getId(),
                                 "expectedSha512Prefix", prefix(version.getSha512()),
-                                "actualSha512Prefix", prefix(sha512),
-                                PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.CONTACT_ADMIN.code()));
+                                "actualSha512Prefix", prefix(sha512)));
             }
             PackageArchive archive = tarGzPackageReader.read(target, archiveLimits);
             PackageArchive.File packageJson = archive.findRootFile("package.json")
-                    .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                            "plugin.error.invalidPackage",
-                            Map.of("sourceType", version.getSubmissionSource().dbValue(),
-                                    PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code())));
+                    .orElseThrow(() -> new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING", Map.of("sourceType", version.getSubmissionSource().dbValue())));
             PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
             if (!packageName.equals(metadata.name()) || !version.getVersion().equals(metadata.version())) {
-                throw new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
-                        "plugin.error.stagedPackageMismatch");
+                throw new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of());
             }
             // Git 指纹只留 commit：分支不入库，物化阶段也不再需要它（制品在受理时已冻结）。
             String gitUrl = version.getSubmissionSource() == PluginSubmitSource.GIT
@@ -149,11 +145,9 @@ public class PluginPackageMaterializer {
                 ? inspector.validateIcon(iconBytes)
                 : PluginIconValidation.absent();
         if (!icon.valid()) {
-            throw new PluginApiException("PLUGIN_VALIDATION_ICON_INVALID", "plugin.error.iconInvalid",
-                    Map.of("reason", icon.reason(),
+            throw new DomainBadRequestException("plugin.error.iconInvalid", "PLUGIN_VALIDATION_ICON_INVALID", Map.of("reason", icon.reason(),
                             "actualType", icon.extension() == null ? "" : icon.extension(),
-                            "limitBytes", PluginPackageInspector.MAX_ICON_BYTES,
-                            PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_PACKAGE_JSON.code()));
+                            "limitBytes", PluginPackageInspector.MAX_ICON_BYTES));
         }
         String readme = archive.findReadme()
                 .map(file -> inspector.snapshotReadme(new String(file.bytes(), StandardCharsets.UTF_8)))

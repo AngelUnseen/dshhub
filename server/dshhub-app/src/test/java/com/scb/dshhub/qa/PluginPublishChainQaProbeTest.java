@@ -1,5 +1,8 @@
 package com.scb.dshhub.qa;
 
+import com.scb.dshhub.domain.shared.exception.DomainBadGatewayException;
+
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,7 +15,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.policy.RouteSecurityPolicyRegistry;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
@@ -230,7 +232,7 @@ class PluginPublishChainQaProbeTest {
                 PluginSubmitSource.ZIP, null, "staged-package", 7L, "sha512-value",
                 null, null, "{}", null, null, null);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
-        Mockito.doThrow(new PluginApiException("PLUGIN_NPM_UNAUTHORIZED", "plugin.error.npmUnauthorized"))
+        Mockito.doThrow(new DomainBadGatewayException("plugin.error.npmUnauthorized", "PLUGIN_NPM_UNAUTHORIZED", Map.of()))
                 .when(registry).publish(any(), eq("demo"), eq("1.0.0"));
 
         worker.dispatchPublicationTasks();

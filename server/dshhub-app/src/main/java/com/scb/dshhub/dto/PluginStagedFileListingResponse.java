@@ -15,7 +15,7 @@ import java.util.List;
  * @param entryCount 文件条目数（目录不产生条目）
  * @param totalBytes 整包解压总量
  * @param limits    服务端实际生效的资源上限
- * @param entries   完整扁平清单；超任一上限时整次 422，绝不返回半份清单
+ * @param entries   完整扁平清单；超任一上限时整次 400（原 422 桶已拆），绝不返回半份清单
  */
 public record PluginStagedFileListingResponse(String sha512,
                                               Instant indexedAt,

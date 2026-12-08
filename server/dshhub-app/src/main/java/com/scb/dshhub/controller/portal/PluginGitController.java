@@ -1,12 +1,15 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+import com.scb.dshhub.domain.shared.exception.DomainUnauthenticatedException;
+
+
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitFieldContract;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -53,10 +56,9 @@ public class PluginGitController extends BaseApiController {
         Map<String, Object> payload = body == null ? Map.of() : body;
         List<String> forbidden = PluginSubmitFieldContract.findUnsupportedFields("git", payload);
         if (!forbidden.isEmpty()) {
-            throw new PluginApiException(PluginSubmitFieldContract.GIT_FIELD_ERROR_CODE,
-                    "plugin.error.gitFieldNotSupported",
-                    Map.of("forbiddenFields", forbidden,
-                            PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+            throw new DomainBadRequestException("plugin.error.gitFieldNotSupported",
+                    PluginSubmitFieldContract.GIT_FIELD_ERROR_CODE,
+                    Map.of("forbiddenFields", forbidden));
         }
         Object rawUrl = payload.get("url");
         GitCloneUrl url = GitCloneUrl.parse(rawUrl == null ? null : String.valueOf(rawUrl), gitSourceConfig);
@@ -68,8 +70,7 @@ public class PluginGitController extends BaseApiController {
      */
     private String requireActor(PlatformPrincipal principal) {
         if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
-            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated",
-                    Map.of(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+            throw new DomainUnauthenticatedException("plugin.error.unauthenticated", "PLUGIN_AUTH_UNAUTHENTICATED", Map.of());
         }
         return principal.userId();
     }

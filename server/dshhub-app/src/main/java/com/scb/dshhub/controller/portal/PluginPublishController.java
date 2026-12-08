@@ -1,10 +1,11 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.domain.shared.exception.DomainUnauthenticatedException;
+
+
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -54,8 +55,7 @@ public class PluginPublishController extends BaseApiController {
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             HttpServletRequest httpRequest) {
         if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
-            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated",
-                    Map.of(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+            throw new DomainUnauthenticatedException("plugin.error.unauthenticated", "PLUGIN_AUTH_UNAUTHENTICATED", Map.of());
         }
         if (request == null || !"RETRY".equals(request.action())) {
             throw new DomainBadRequestException("error.badRequest");

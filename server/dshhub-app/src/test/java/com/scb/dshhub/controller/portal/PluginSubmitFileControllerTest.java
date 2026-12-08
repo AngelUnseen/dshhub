@@ -1,5 +1,12 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -13,8 +20,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -159,8 +164,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S8: plain namespace members are rejected 403 by the service")
     void plainMembersAreRejectedWith403() throws Exception {
         loginAs(new PlatformPrincipal("member", "Member", null, null, null, Set.of()), "member");
-        when(pluginReviewDetails.listVersion(eq(SUBMISSION_ID), any())).thenThrow(new PluginApiException(
-                "PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission"));
+        when(pluginReviewDetails.listVersion(eq(SUBMISSION_ID), any())).thenThrow(new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of()));
 
         mockMvc.perform(get("/api/v1/plugins/versions/11/files"))
                 .andExpect(status().isForbidden())
@@ -172,12 +176,9 @@ class PluginSubmitFileControllerTest {
     void tamperedPackageAnswersEmptyBody409() throws Exception {
         loginAsAdmin();
         when(pluginReviewDetails.readVersionText(eq(SUBMISSION_ID), eq(PATH), any())).thenThrow(
-                new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
-                        "plugin.error.stagedPackageMismatch",
-                        Map.of("versionId", SUBMISSION_ID,
+                new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of("versionId", SUBMISSION_ID,
                                 "expectedSha512Prefix", "aaaaaaaaaaaaaaaa",
-                                "actualSha512Prefix", "bbbbbbbbbbbbbbbb",
-                                PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.CONTACT_ADMIN.code())));
+                                "actualSha512Prefix", "bbbbbbbbbbbbbbbb")));
 
         String body = mockMvc.perform(get("/api/v1/plugins/versions/11/files/content")
                         .queryParam("path", PATH))
@@ -192,7 +193,7 @@ class PluginSubmitFileControllerTest {
     void traversalParamsAreRejectedWith400() throws Exception {
         loginAsAdmin();
         when(pluginReviewDetails.readVersionText(any(), eq("../../etc/passwd"), any())).thenThrow(
-                new PluginApiException("PLUGIN_FILE_PATH_INVALID", "plugin.error.stagedFilePathInvalid"));
+                new DomainBadRequestException("plugin.error.stagedFilePathInvalid", "PLUGIN_FILE_PATH_INVALID", Map.of()));
 
         mockMvc.perform(get("/api/v1/plugins/versions/11/files/content")
                         .queryParam("path", "../../etc/passwd"))

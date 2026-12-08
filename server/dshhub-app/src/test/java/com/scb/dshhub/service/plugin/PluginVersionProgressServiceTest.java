@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -7,7 +9,6 @@ import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -39,6 +40,6 @@ class PluginVersionProgressServiceTest {
         assertThat(service.get(7L, "author", Map.of()).status()).isEqualTo("DRAFT");
         assertThat(service.get(7L, "admin", Map.of(9L, NamespaceRole.ADMIN)).versionId()).isEqualTo(7L);
         assertThatThrownBy(() -> service.get(7L, "stranger", Map.of()))
-                .isInstanceOf(PluginApiException.class);
+                .isInstanceOf(LocalizedDomainException.class);
     }
 }

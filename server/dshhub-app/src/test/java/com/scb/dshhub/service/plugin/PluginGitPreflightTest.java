@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -8,7 +10,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
 import com.scb.dshhub.domain.plugin.source.GitErrors;
 import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
@@ -78,8 +79,8 @@ class PluginGitPreflightTest {
                 new PluginPackageInspector(),
                 new PluginMetadataParser());
         assertThatThrownBy(() -> preflight.inspect(url()))
-                .isInstanceOf(PluginApiException.class)
-                .extracting(error -> ((PluginApiException) error).errorCode())
+                .isInstanceOf(LocalizedDomainException.class)
+                .extracting(error -> ((LocalizedDomainException) error).errorCode())
                 .isEqualTo(GitErrors.PACKAGE_NOT_FOUND);
     }
 
@@ -102,8 +103,8 @@ class PluginGitPreflightTest {
                 new PluginMetadataParser());
 
         assertThatThrownBy(() -> preflight.inspect(url()))
-                .isInstanceOf(PluginApiException.class)
-                .extracting(error -> ((PluginApiException) error).errorCode())
+                .isInstanceOf(LocalizedDomainException.class)
+                .extracting(error -> ((LocalizedDomainException) error).errorCode())
                 .isEqualTo(GitErrors.PACKAGE_NOT_FOUND);
         assertThat(GitErrors.PACKAGE_NOT_FOUND_MESSAGE).contains("根");
     }

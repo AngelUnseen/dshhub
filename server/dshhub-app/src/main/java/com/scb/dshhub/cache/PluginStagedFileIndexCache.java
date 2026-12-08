@@ -1,7 +1,11 @@
 package com.scb.dshhub.cache;
 
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.config.PluginStagedFileProperties;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
 import java.time.Clock;
 import java.time.Instant;
@@ -58,7 +62,7 @@ public final class PluginStagedFileIndexCache {
      * @param sha512       该版本记录在案的 tarball sha512（缓存键的另一部分）
      * @param loader       未命中时的装载闭包，只会遍历一次暂存 tarball
      * @return 可用的清单快照
-     * @throws PluginApiException 装载失败（超限 422 / 不安全 422）或超出清单请求预算时抛出
+     * @throws LocalizedDomainException 装载失败（超限 400 / 不安全 400）或超出清单请求预算时抛出
      */
     public synchronized StagedFileListing get(Long versionId, String sha512,
                                               Supplier<StagedFileListing> loader) {
@@ -113,12 +117,12 @@ public final class PluginStagedFileIndexCache {
         } catch (TimeoutException failure) {
             flight.cancel(true);
             flights.remove(key, flight);
-            // 清单请求预算超限与"超限拒绝整次浏览"同一语义（§7.6.2：预算超限 422，不截断）。
+            // 清单请求预算超限与"超限拒绝整次浏览"同一语义（§7.6.2：预算超限整次拒绝，不截断）。
             throw limitExceeded("indexTimeout", properties.indexTimeout().toMillis());
         } catch (ExecutionException failure) {
             flights.remove(key, flight);
             Throwable cause = failure.getCause() == null ? failure : failure.getCause();
-            if (cause instanceof PluginApiException pluginFailure) {
+            if (cause instanceof LocalizedDomainException pluginFailure) {
                 throw pluginFailure;
             }
             if (cause instanceof RuntimeException runtimeFailure) {
@@ -149,8 +153,7 @@ public final class PluginStagedFileIndexCache {
         }
     }
 
-    private static PluginApiException limitExceeded(String limit, long limitValue) {
-        return new PluginApiException("PLUGIN_ARCHIVE_LIMIT_EXCEEDED", "plugin.error.stagedArchiveLimitExceeded",
-                Map.of("limit", limit, "limitValue", limitValue));
+    private static LocalizedDomainException limitExceeded(String limit, long limitValue) {
+        return new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded", "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", Map.of("limit", limit, "limitValue", limitValue));
     }
 }

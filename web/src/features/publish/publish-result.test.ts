@@ -27,7 +27,7 @@ describe('publish submission outcomes', () => {
   it.each([401, 403])('identifies access rejection %s without retry', status => {
     expect(classifyPublishFailure(new ApiError('denied', status))).toEqual({ kind: 'error', reason: 'forbidden' })
   })
-  it.each([400, 413, 422])('identifies an invalid request %s without discarding its draft', status => {
+  it.each([400, 413])('identifies an invalid request %s without discarding its draft', status => {
     expect(classifyPublishFailure(new ApiError('invalid', status))).toEqual({ kind: 'error', reason: 'invalid' })
   })
 })

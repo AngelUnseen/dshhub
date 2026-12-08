@@ -1,8 +1,16 @@
 package com.scb.dshhub.infra.plugin.archive;
 
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+
+import com.scb.dshhub.domain.shared.exception.DomainGoneException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
@@ -48,7 +56,7 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
     public StagedEntryBytes readEntry(Path tarball, StagedFileEntry expected, ArchiveLimits limits) {
         StagedEntryBytes content = traverse(tarball, limits, expected).content();
         if (content == null) {
-            throw new PluginApiException("PLUGIN_FILE_NOT_FOUND", "plugin.error.stagedFileNotFound");
+            throw new DomainNotFoundException("plugin.error.stagedFileNotFound", "PLUGIN_FILE_NOT_FOUND", Map.of());
         }
         return content;
     }
@@ -117,7 +125,7 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
                 throw limit("maxRatio", limits.maxRatio(), total / Math.max(1, gzip.getCompressedCount()));
             }
         } catch (NoSuchFileException exception) {
-            throw new PluginApiException("PLUGIN_FILE_PACKAGE_PURGED", "plugin.error.stagedPackagePurged");
+            throw new DomainGoneException("plugin.error.stagedPackagePurged", "PLUGIN_FILE_PACKAGE_PURGED", Map.of());
         } catch (IOException | IllegalArgumentException exception) {
             throw unsafe("UNPACK_FAILED");
         }
@@ -175,14 +183,12 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
                 binary ? "application/octet-stream" : "text/plain; charset=utf-8");
     }
 
-    private static PluginApiException unsafe(String reason) {
-        return new PluginApiException("PLUGIN_ARCHIVE_UNSAFE", "plugin.error.archiveUnsafe",
-                Map.of("reason", reason));
+    private static LocalizedDomainException unsafe(String reason) {
+        return new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", reason));
     }
 
-    private static PluginApiException limit(String limit, long expected, long actual) {
-        return new PluginApiException("PLUGIN_ARCHIVE_LIMIT_EXCEEDED", "plugin.error.stagedArchiveLimitExceeded",
-                Map.of("limit", limit, "limitValue", expected, "actualValue", actual));
+    private static LocalizedDomainException limit(String limit, long expected, long actual) {
+        return new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded", "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", Map.of("limit", limit, "limitValue", expected, "actualValue", actual));
     }
 
     private record Traversal(StagedFileListing listing, StagedEntryBytes content) {

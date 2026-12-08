@@ -1,10 +1,11 @@
 package com.scb.dshhub.infra.plugin.archive;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,7 +50,7 @@ class PluginTarballArchiveReaderTest {
 
         var limited = new ArchiveLimits(1, 1024, 512, 128, 10, 1024);
         assertThatThrownBy(() -> reader.readIndex(archive, limited))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED"));
     }
 
@@ -59,10 +60,10 @@ class PluginTarballArchiveReaderTest {
                 "b.txt", "second".getBytes(StandardCharsets.UTF_8));
         Path archive = archive(files);
         assertThatThrownBy(() -> reader.readIndex(archive, new ArchiveLimits(12, 1024, 5, 4, 10, 1024)))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(error.details()).containsEntry("limit", "maxEntryBytes"));
         assertThatThrownBy(() -> reader.readIndex(archive, new ArchiveLimits(12, 10, 10, 4, 10, 1024)))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(error.details()).containsEntry("limit", "maxUncompressedBytes"));
     }
 

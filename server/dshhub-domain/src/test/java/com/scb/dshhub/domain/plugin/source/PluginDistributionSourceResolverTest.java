@@ -1,5 +1,10 @@
 package com.scb.dshhub.domain.plugin.source;
 
+import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -7,7 +12,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
@@ -39,8 +43,9 @@ class PluginDistributionSourceResolverTest {
         return new ProbeContext(Duration.ofSeconds(20), 8);
     }
 
-    private static PluginApiException npmError(String errorCode) {
-        return new PluginApiException(errorCode, "plugin.error.npm", Map.of());
+    private static LocalizedDomainException npmError(String errorCode) {
+        // 解析器只按 errorCode 分支，测试不关心具体状态；用 503 家族承载动态码即可。
+        return new DomainUnavailableException("plugin.error.npm", errorCode, Map.of());
     }
 
     @Test

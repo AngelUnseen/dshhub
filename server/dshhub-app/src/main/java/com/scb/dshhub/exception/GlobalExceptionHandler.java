@@ -1,11 +1,8 @@
 package com.scb.dshhub.exception;
 
 import com.scb.dshhub.auth.exception.AuthFlowException;
-import com.scb.dshhub.auth.policy.RouteSecurityPolicyRegistry;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.PluginErrorResponse;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.shared.exception.LocalizedMessage;
 import com.scb.dshhub.metrics.DSHHubMetrics;
@@ -13,7 +10,9 @@ import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.security.SensitiveLogSanitizer;
 import com.scb.dshhub.storage.StorageAccessException;
 import jakarta.servlet.http.HttpServletRequest;
+
 import java.util.Set;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpMethod;
@@ -63,38 +62,33 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(LocalizedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleLocalizedError(LocalizedException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleLocalizedError(LocalizedException ex,
+                                                                  HttpServletRequest request) {
         return renderLocalizedError(ex, ex.status(), request);
     }
 
     @ExceptionHandler(AuthFlowException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAuthFlowException(AuthFlowException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleAuthFlowException(AuthFlowException ex,
+                                                                     HttpServletRequest request) {
         return renderLocalizedError(ex, ex.getStatus(), request);
     }
 
-    @ExceptionHandler(LocalizedDomainException.class)
-    public ResponseEntity<ApiResponse<Void>> handleLocalizedDomainException(LocalizedDomainException ex, HttpServletRequest request) {
-        return renderLocalizedError(ex, HttpStatus.valueOf(ex.statusCode()), request);
-    }
-
     /**
-     * 插件错误的<b>唯一渲染点</b>（design §7.4.1 落地硬规则 1，tasks.md T04）。
+     * 领域错误的<b>唯一渲染点</b>：技能侧与插件侧共用同一个 {@code ApiResponse} 信封
+     * （design §7.3 / §7.4.1 收敛后的口径）。
      *
-     * <p>控制器与 service 只抛 {@link PluginApiException}，这里把它渲染成 §7.3 的
-     * {@code PluginError} 裸对象：状态取 {@link PluginApiException#statusCode()}（由冻结的
-     * {@code httpStatusOf} 决定，本处理器不改映射），{@code error} 取 i18n key，
-     * {@code errorCode} 取稳定码，{@code details} 原样下发（含 {@code guidance}）。
+     * <p>插件错误不再有专属异常类，也不再返回裸 {@code PluginError} 响应体：稳定的
+     * {@code errorCode} 与机器可读的 {@code details} 由 {@link LocalizedDomainException}
+     * 携带，在这里落到信封的 {@code errorCode} / {@code details} 字段。技能侧异常不带码时，
+     * 这两个字段按 {@code NON_NULL} 省略，信封其余字段集合与既有契约保持一致。
      *
-     * <p>{@code message} 只是服务端兜底文案：解析不到就是 {@code null}，
+     * <p>{@code msg} 只是本地化文案：解析不到时回落为消息码，
      * <b>绝不回显堆栈、内部路径、registry 地址或凭据</b>。
-     *
-     * <p>选择本处理器而不是 {@code LocalizedDomainException} 那个：Spring 按异常类型的最近祖先匹配，
-     * {@code PluginApiException} 更具体，因此插件错误不会退化成 {@code ApiResponse} 信封，
-     * 也不会落到通用 500。
      */
-    @ExceptionHandler(PluginApiException.class)
-    public ResponseEntity<PluginErrorResponse> handlePluginApiException(PluginApiException ex,
-                                                                       HttpServletRequest request) {
+    @ExceptionHandler(LocalizedDomainException.class)
+    public ResponseEntity<ApiResponse<Void>> handleLocalizedDomainException(
+            LocalizedDomainException ex,
+            HttpServletRequest request) {
         HttpStatus status = HttpStatus.valueOf(ex.statusCode());
         logHandledException(status, ex.messageCode(), request);
         // 暂存包被篡改（§7.6.4）：409 + 不返回任何字节 + P1 告警（附 versionId / 期望与实际
@@ -112,12 +106,8 @@ public class GlobalExceptionHandler {
                     ex.details().get("actualSha512Prefix"));
             return ResponseEntity.status(status).build();
         }
-        PluginErrorResponse body = new PluginErrorResponse(
-                ex.messageCode(),
-                ex.errorCode(),
-                apiResponseFactory.localizedOrNull(ex.messageCode()),
-                ex.details());
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status).body(apiResponseFactory.error(
+                status.value(), ex.messageCode(), ex.errorCode(), ex.details(), ex.messageArgs()));
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
@@ -130,7 +120,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException ex,
+                                                              HttpServletRequest request) {
         String msg = ex.getBindingResult().getFieldErrors().stream()
                 .findFirst()
                 .map(FieldError::getDefaultMessage)
@@ -146,7 +137,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<ApiResponse<Void>> handleBadRequest(IllegalArgumentException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleBadRequest(IllegalArgumentException ex,
+                                                              HttpServletRequest request) {
         logHandledException(HttpStatus.BAD_REQUEST, "error.badRequest", request);
         return ResponseEntity.badRequest().body(
                 apiResponseFactory.error(400, "error.badRequest"));
@@ -159,7 +151,8 @@ public class GlobalExceptionHandler {
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class
     })
-    public ResponseEntity<ApiResponse<Void>> handleMvcBadRequest(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleMvcBadRequest(Exception ex,
+                                                                 HttpServletRequest request) {
         logHandledException(HttpStatus.BAD_REQUEST, "error.badRequest", request);
         return ResponseEntity.badRequest().body(
                 apiResponseFactory.error(400, "error.badRequest"));
@@ -186,7 +179,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
-    public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex,
+                                                            HttpServletRequest request) {
         logHandledException(HttpStatus.NOT_FOUND, "error.notFound", request);
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
                 apiResponseFactory.error(404, "error.notFound"));
@@ -211,14 +205,16 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(SecurityException.class)
-    public ResponseEntity<ApiResponse<Void>> handleForbidden(SecurityException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleForbidden(SecurityException ex,
+                                                             HttpServletRequest request) {
         logHandledException(HttpStatus.FORBIDDEN, "error.forbidden", request);
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
                 apiResponseFactory.error(403, "error.forbidden"));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex,
+                                                                HttpServletRequest request) {
         logHandledException(HttpStatus.FORBIDDEN, "error.forbidden", request);
         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
                 apiResponseFactory.error(403, "error.forbidden"));
@@ -236,7 +232,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(StorageAccessException.class)
-    public ResponseEntity<ApiResponse<Void>> handleStorageAccess(StorageAccessException ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleStorageAccess(StorageAccessException ex,
+                                                                 HttpServletRequest request) {
         metrics.incrementStorageAccessFailure(ex.getOperation());
 
         logger.warn(
@@ -253,14 +250,16 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(AsyncRequestTimeoutException.class)
-    public ResponseEntity<?> handleAsyncRequestTimeout(AsyncRequestTimeoutException ex, HttpServletRequest request) {
+    public ResponseEntity<?> handleAsyncRequestTimeout(AsyncRequestTimeoutException ex,
+                                                       HttpServletRequest request) {
         logHandledException(HttpStatus.REQUEST_TIMEOUT, "error.request.timeout", request);
         return ResponseEntity.status(HttpStatus.REQUEST_TIMEOUT).body(
                 apiResponseFactory.error(408, "error.request.timeout"));
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleGlobalException(Exception ex, HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> handleGlobalException(Exception ex,
+                                                                   HttpServletRequest request) {
 
         logger.error(
                 "Unhandled API exception [requestId={}, method={}, path={}, authentication={}, type={}]",
@@ -274,7 +273,8 @@ public class GlobalExceptionHandler {
                 apiResponseFactory.error(500, "error.internal"));
     }
 
-    private void logHandledException(HttpStatus status, String messageCode, HttpServletRequest request) {
+    private void logHandledException(HttpStatus status, String messageCode,
+                                     HttpServletRequest request) {
 
         logger.info(
                 "API request failed [requestId={}, status={}, method={}, path={}, authentication={}, code={}]",

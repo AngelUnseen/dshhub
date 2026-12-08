@@ -1,5 +1,14 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
+
+import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -12,8 +21,6 @@ import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
@@ -270,14 +277,10 @@ public class PluginSubmitService {
         }
         String reasonCode = capability.reasonCode();
         if (PluginSubmitCapabilityRules.REASON_PUBLISH_DISABLED.equals(reasonCode)) {
-            throw new PluginApiException("PLUGIN_AUTH_PUBLISH_DISABLED",
-                    "plugin.error.uploadSourceDisabled",
-                    details(PluginErrorGuidance.CONTACT_ADMIN, "reasonCode", reasonCode));
+            throw new DomainForbiddenException("plugin.error.uploadSourceDisabled", "PLUGIN_AUTH_PUBLISH_DISABLED", details("reasonCode", reasonCode));
         }
         if (PluginSubmitCapabilityRules.REASON_REVIEW_NOT_READY.equals(reasonCode)) {
-            throw new PluginApiException("PLUGIN_AUTH_REVIEW_NOT_READY",
-                    "plugin.error.uploadSourceDisabled",
-                    details(PluginErrorGuidance.NONE, "reasonCode", reasonCode));
+            throw new DomainForbiddenException("plugin.error.uploadSourceDisabled", "PLUGIN_AUTH_REVIEW_NOT_READY", details("reasonCode", reasonCode));
         }
         assertNamespaceWritable(namespace, reasonCode);
     }
@@ -298,9 +301,7 @@ public class PluginSubmitService {
         if (status == NamespaceStatus.ARCHIVED) {
             throw new DomainBadRequestException("error.namespace.archived", namespace.getSlug());
         }
-        throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION",
-                "plugin.error.noPermission",
-                details(PluginErrorGuidance.NONE, "reasonCode", reasonCode));
+        throw new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", details("reasonCode", reasonCode));
     }
 
     private PluginSubmitAccepted acceptNpm(PluginSubmitCommand command, Namespace namespace,
@@ -314,8 +315,7 @@ public class PluginSubmitService {
         NpmPackageMetadata metadata = prepared == null ? npmRegistry.resolveLatest(packageName) : null;
         String resolvedVersion = prepared == null ? metadata.version() : prepared.version();
         if (resolvedVersion == null || resolvedVersion.isBlank()) {
-            throw new PluginApiException("PLUGIN_NPM_PRERELEASE_ONLY", "plugin.error.npmPrereleaseOnly",
-                    details(PluginErrorGuidance.NONE, "packageName", packageName, "latestPrerelease", ""));
+            throw new DomainBadRequestException("plugin.error.npmPrereleaseOnly", "PLUGIN_NPM_PRERELEASE_ONLY", details("packageName", packageName, "latestPrerelease", ""));
         }
         Map<String, Object> payload = PluginSubmitPayload.npm(
                 packageName, resolvedVersion, frozenAt, visibility);
@@ -362,21 +362,17 @@ public class PluginSubmitService {
     private PluginSubmitCommand.PreparedUpload prepareUpload(PluginSubmitCommand command,
                                                               PluginSubmitSource source) {
         if (!npmRegistry.supportsPublication()) {
-            throw new PluginApiException("PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED", "plugin.error.uploadSourceDisabled");
+            throw new DomainUnavailableException("plugin.error.uploadSourceDisabled", "PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED", Map.of());
         }
         requireUploadPayload(command);
         if (command.uploadedSize() > MAX_UPLOAD_BYTES) {
-            throw new PluginApiException("PLUGIN_ARCHIVE_TOO_LARGE", "plugin.error.archiveTooLarge",
-                    details(PluginErrorGuidance.FIX_ARCHIVE,
-                            "actualBytes", command.uploadedSize(), "limitBytes", MAX_UPLOAD_BYTES));
+            throw new DomainPayloadTooLargeException("plugin.error.archiveTooLarge", "PLUGIN_ARCHIVE_TOO_LARGE", details("actualBytes", command.uploadedSize(), "limitBytes", MAX_UPLOAD_BYTES));
         }
         PackageArchive archive = zipExtractor.extract(
                 new ByteArrayInputStream(command.uploadedBytes()),
                 archiveLimits, command.uploadedSize());
         PackageArchive.File packageJson = archive.findRootFile("package.json")
-                .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                        "plugin.error.invalidPackage",
-                        details(PluginErrorGuidance.FIX_PACKAGE_JSON, "sourceType", source.dbValue())));
+                .orElseThrow(() -> new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING", details("sourceType", source.dbValue())));
         PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
         return new PluginSubmitCommand.PreparedUpload(metadata, tarballNormalizer.normalize(archive));
     }
@@ -401,10 +397,7 @@ public class PluginSubmitService {
         }
         String slug = PluginSlugRules.fromPackageName(packageName);
         if (pluginId == null && plugins.findByNamespaceIdAndSlug(namespace.getId(), slug).isPresent()) {
-            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN",
-                    "plugin.error.packageNameTaken",
-                    details(PluginErrorGuidance.CONTACT_OWNER,
-                            "packageName", packageName, "slug", slug,
+            throw new DomainConflictException("plugin.error.packageNameTaken", "PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", details("packageName", packageName, "slug", slug,
                             "ownerNamespace", namespace.getSlug()));
         }
         PluginVersion acceptedVersion;
@@ -433,10 +426,7 @@ public class PluginSubmitService {
             // Unique constraints serialize concurrent acceptance after the read-side checks.
             if (hasConstraint(e, "uq_plugin_namespace_slug")
                     || hasConstraint(e, "uq_plugin_package_name")) {
-                throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN",
-                        "plugin.error.packageNameTaken",
-                        details(PluginErrorGuidance.CONTACT_OWNER,
-                                "packageName", packageName, "slug", slug,
+                throw new DomainConflictException("plugin.error.packageNameTaken", "PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", details("packageName", packageName, "slug", slug,
                                 "ownerNamespace", namespace.getSlug()));
             }
             throw versionExists(packageName, version, source, "DRAFT");
@@ -476,14 +466,10 @@ public class PluginSubmitService {
         if (visibilityRequests != null && visibilityRequests.pending(plugin.getId()).isPresent())
             throw new com.scb.dshhub.domain.shared.exception.DomainConflictException("error.skill.visibility.pending");
         if (plugin.getStatus() == PluginStatus.ARCHIVED) {
-            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED",
-                    "plugin.error.packageNameArchived",
-                    details(PluginErrorGuidance.CONTACT_ADMIN, "packageName", packageName));
+            throw new DomainConflictException("plugin.error.packageNameArchived", "PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED", details("packageName", packageName));
         }
         if (!plugin.getNamespaceId().equals(namespaceId)) {
-            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN",
-                    "plugin.error.packageNameTaken",
-                    details(PluginErrorGuidance.CONTACT_OWNER, "packageName", packageName,
+            throw new DomainConflictException("plugin.error.packageNameTaken", "PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", details("packageName", packageName,
                             "ownerNamespace", plugin.getNamespaceId()));
         }
         return plugin.getId();
@@ -496,15 +482,14 @@ public class PluginSubmitService {
      * （git「请先在仓库中升级版本号再提交」/ npm「请先在上游 npm 发布新版本后重新提交」）
      * 由 {@code details.sourceType} 决定，<b>绝不由文案反推来源</b>（design §7.4.1 B 族）。
      */
-    private PluginApiException versionExists(String packageName, String version,
+    private LocalizedDomainException versionExists(String packageName, String version,
                                              PluginSubmitSource source, String existingStatus) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("packageName", packageName);
         details.put("version", version);
         details.put("sourceType", source.dbValue());
         details.put("existingStatus", existingStatus);
-        details.put(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.BUMP_VERSION.code());
-        return new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", details);
+        return new DomainConflictException("plugin.error.versionExists", "PLUGIN_CONFLICT_VERSION_EXISTS", details);
     }
 
     private Namespace requireNamespace(String namespaceSlug) {
@@ -533,14 +518,12 @@ public class PluginSubmitService {
         throw visibilityInvalid();
     }
 
-    private PluginApiException visibilityInvalid() {
+    private LocalizedDomainException visibilityInvalid() {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("field", "visibility");
         details.put("allowedValues", List.of(PluginVisibility.PUBLIC.name(),
                 PluginVisibility.NAMESPACE_ONLY.name(), PluginVisibility.PRIVATE.name()));
-        details.put(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code());
-        return new PluginApiException("PLUGIN_VALIDATION_VISIBILITY_INVALID",
-                "plugin.error.visibilityInvalid", details);
+        return new DomainBadRequestException("plugin.error.visibilityInvalid", "PLUGIN_VALIDATION_VISIBILITY_INVALID", details);
     }
 
     private PluginSubmitSource requireSource(String raw) {
@@ -560,10 +543,7 @@ public class PluginSubmitService {
         }
         String trimmed = packageName.trim();
         if (!trimmed.matches("^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$")) {
-            throw new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
-                    "plugin.error.invalidPackage",
-                    details(PluginErrorGuidance.FIX_PACKAGE_JSON,
-                            "field", "name", "reason", "not an npm name"));
+            throw new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID", details("field", "name", "reason", "not an npm name"));
         }
         return trimmed;
     }
@@ -579,8 +559,8 @@ public class PluginSubmitService {
         String i18nKey = "git".equals(source)
                 ? "plugin.error.gitFieldNotSupported"
                 : "plugin.error.versionFieldNotSupported";
-        throw new PluginApiException(errorCode, i18nKey,
-                details(PluginErrorGuidance.NONE, "forbiddenFields", forbidden));
+        throw new DomainBadRequestException(i18nKey, errorCode,
+                details("forbiddenFields", forbidden));
     }
 
     /**
@@ -652,18 +632,16 @@ public class PluginSubmitService {
     }
 
     /**
-     * 组 {@code details}：先放关键字段，最后统一放 {@code guidance}。
+     * 组 {@code details}：只放客户端确实需要的机器可读上下文。
      *
-     * <p>design §7.4.1 的每条错误都必带 {@code guidance}（可自修动作枚举 / {@code NONE}），
-     * 前端据它决定渲染哪个按钮，而不是读文案。缺了它前端只能猜，因此这里用统一入口把它补齐。
+     * <p><b>不放下发 {@code guidance}</b>：可自修动作由前端
+     * {@code plugin-error-codes.ts} 的码→动作表单一持有。服务端再下发一份，就等于维护第二份
+     * 逐码表——两份表漂移时前端会按服务端值渲染出自己不认识的按钮，而这类漂移没有任何守卫能拦住。
+     * 服务端只负责稳定码（{@code errorCode}），动作语义归消费方解释。
      *
-     * <p>参数是 {@link PluginErrorGuidance} 而不是 {@code String}：8 个取值只有一处定义，
-     * 抛点写错编译不过，不会出现「服务端下发前端不认识的动作值」。
-     *
-     * @param guidance §7.4.1 的可自修动作枚举
-     * @param pairs    交替的 key/value，长度必须为偶数
+     * @param pairs 交替的 key/value，长度必须为偶数
      */
-    private static Map<String, Object> details(PluginErrorGuidance guidance, Object... pairs) {
+    private static Map<String, Object> details(Object... pairs) {
         if (pairs.length % 2 != 0) {
             throw new IllegalArgumentException("details pairs must be key/value tuples");
         }
@@ -671,7 +649,6 @@ public class PluginSubmitService {
         for (int index = 0; index < pairs.length; index += 2) {
             map.put(String.valueOf(pairs[index]), pairs[index + 1]);
         }
-        map.put(PluginErrorGuidance.DETAILS_KEY, guidance.code());
         return map;
     }
 }

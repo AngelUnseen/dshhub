@@ -1,5 +1,7 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.mock;
@@ -9,7 +11,6 @@ import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -46,8 +47,8 @@ class PluginSubmitControllerCapabilityTest {
     @Test
     @DisplayName("anonymous caller gets a structured 401, never a capability payload")
     void anonymousIsRejected() {
-        PluginApiException error = catchThrowableOfType(
-                () -> controller.submitCapabilities(null, Map.of()), PluginApiException.class);
+        LocalizedDomainException error = catchThrowableOfType(
+                () -> controller.submitCapabilities(null, Map.of()), LocalizedDomainException.class);
 
         assertThat(error).isNotNull();
         assertThat(error.errorCode()).isEqualTo("PLUGIN_AUTH_UNAUTHENTICATED");

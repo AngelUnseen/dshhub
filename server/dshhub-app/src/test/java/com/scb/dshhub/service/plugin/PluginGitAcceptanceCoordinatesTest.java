@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -22,7 +24,6 @@ import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -171,8 +172,8 @@ class PluginGitAcceptanceCoordinatesTest {
 
         assertThatThrownBy(() -> service.accept(service.prepare(command(), "author",
                 Map.of(1L, NamespaceRole.OWNER)), "author", Map.of(1L, NamespaceRole.OWNER), null))
-                .isInstanceOf(PluginApiException.class)
-                .extracting(error -> ((PluginApiException) error).errorCode())
+                .isInstanceOf(LocalizedDomainException.class)
+                .extracting(error -> ((LocalizedDomainException) error).errorCode())
                 .isEqualTo("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN");
         verify(versions, never()).save(any());
             }
@@ -187,8 +188,8 @@ class PluginGitAcceptanceCoordinatesTest {
 
         assertThatThrownBy(() -> service.accept(service.prepare(command(), "author",
                 Map.of(1L, NamespaceRole.OWNER)), "author", Map.of(1L, NamespaceRole.OWNER), null))
-                .isInstanceOf(PluginApiException.class)
-                .extracting(error -> ((PluginApiException) error).errorCode())
+                .isInstanceOf(LocalizedDomainException.class)
+                .extracting(error -> ((LocalizedDomainException) error).errorCode())
                 .isEqualTo("PLUGIN_CONFLICT_VERSION_EXISTS");
             }
 
@@ -216,8 +217,8 @@ class PluginGitAcceptanceCoordinatesTest {
                 .thenReturn(Optional.of(existingVersion));
         assertThatThrownBy(() -> service().accept(command(), "author",
                 Map.of(1L, NamespaceRole.OWNER), null))
-                .isInstanceOf(PluginApiException.class)
-                .extracting(error -> ((PluginApiException) error).errorCode())
+                .isInstanceOf(LocalizedDomainException.class)
+                .extracting(error -> ((LocalizedDomainException) error).errorCode())
                 .isEqualTo("PLUGIN_CONFLICT_VERSION_EXISTS");
             }
 }

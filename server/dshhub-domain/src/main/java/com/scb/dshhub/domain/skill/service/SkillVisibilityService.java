@@ -1,5 +1,13 @@
 package com.scb.dshhub.domain.skill.service;
 
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
 import com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy;
 import com.scb.dshhub.domain.event.SkillVisibilityChangedEvent;
 import com.scb.dshhub.domain.event.BusinessEventSnapshot;

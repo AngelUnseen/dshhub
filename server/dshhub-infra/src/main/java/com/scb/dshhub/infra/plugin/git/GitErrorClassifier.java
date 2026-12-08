@@ -1,7 +1,8 @@
 package com.scb.dshhub.infra.plugin.git;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.domain.plugin.source.GitErrors;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import java.util.Locale;
 
 /**
@@ -15,8 +16,8 @@ public final class GitErrorClassifier {
     private GitErrorClassifier() {
     }
 
-    /** 把任意 JGit / SSH 异常翻译为结构化 PluginApiException。 */
-    public static PluginApiException classify(Throwable error, String host, String repoPath) {
+    /** 把任意 JGit / SSH 异常翻译为结构化 LocalizedDomainException。 */
+    public static LocalizedDomainException classify(Throwable error, String host, String repoPath) {
         String message = collectMessages(error).toLowerCase(Locale.ROOT);
         if (message.contains("hostkey") || message.contains("host key")
                 || message.contains("server key verification") || message.contains("knownhosts")) {
@@ -41,7 +42,7 @@ public final class GitErrorClassifier {
     }
 
     /** 默认分支缺失是显式检查结果，不走异常分类。 */
-    public static PluginApiException defaultBranchMissing(String repoPath) {
+    public static LocalizedDomainException defaultBranchMissing(String repoPath) {
         return GitErrors.defaultBranchMissing(repoPath);
     }
 

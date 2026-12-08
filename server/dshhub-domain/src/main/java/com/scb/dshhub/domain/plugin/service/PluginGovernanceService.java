@@ -1,11 +1,11 @@
 package com.scb.dshhub.domain.plugin.service;
 
+
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -205,8 +205,7 @@ public class PluginGovernanceService {
             throw new DomainConflictException("PLUGIN_STATUS_CONFLICT", plugin.getStatus());
         }
         if (version.getStatus() != PluginVersionStatus.PUBLISHED) {
-            throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_YANKABLE", "plugin.error.versionNotYankable",
-                    Map.of("version", version.getVersion(), "status", version.getStatus(),
+            throw new DomainConflictException("plugin.error.versionNotYankable", "PLUGIN_CONFLICT_VERSION_NOT_YANKABLE", Map.of("version", version.getVersion(), "status", version.getStatus(),
                             "allowedFrom", List.of(PluginVersionStatus.PUBLISHED)));
         }
         version.yank(actorUserId);
@@ -294,7 +293,7 @@ public class PluginGovernanceService {
             throw new DomainBadRequestException("plugin.error.versionConfirmNotUploaded", version.getVersion());
         }
         if (!version.getSubmissionSource().requiresPublication()) {
-            throw new PluginApiException("PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE", "plugin.error.publishNotRetryable");
+            throw new DomainConflictException("plugin.error.publishNotRetryable", "PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE", Map.of());
         }
         version.queuePublishRetry(actorUserId);
         pluginVersionRepository.save(version);
@@ -367,7 +366,7 @@ public class PluginGovernanceService {
                 || namespaceRole == NamespaceRole.ADMIN
                 || namespaceRole == NamespaceRole.OWNER;
         if (!canManage) {
-            throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
+            throw new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of());
         }
     }
 

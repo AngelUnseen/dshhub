@@ -1,5 +1,7 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -17,7 +19,6 @@ import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
 import com.scb.dshhub.domain.plugin.source.GitTransport;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitFieldContract;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginGitPreflightResponse;
@@ -92,7 +93,7 @@ class PluginGitControllerTest {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("url", "git@git.corp:team/dsh-plugin.git");
             body.put(field, "x");
-            PluginApiException error = assertThrows(PluginApiException.class,
+            LocalizedDomainException error = assertThrows(LocalizedDomainException.class,
                     () -> controller.preflight(body, principal));
             assertEquals(PluginSubmitFieldContract.GIT_FIELD_ERROR_CODE, error.errorCode());
         }
@@ -100,7 +101,7 @@ class PluginGitControllerTest {
 
     @Test
     void anonymousPreflightIsRejected() {
-        PluginApiException error = assertThrows(PluginApiException.class,
+        LocalizedDomainException error = assertThrows(LocalizedDomainException.class,
                 () -> controller.preflight(Map.of("url", "git@git.corp:team/dsh-plugin.git"), null));
         assertEquals("PLUGIN_AUTH_UNAUTHENTICATED", error.errorCode());
     }

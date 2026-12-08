@@ -1,5 +1,10 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -18,7 +23,6 @@ import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -63,7 +67,7 @@ import org.mockito.ArgumentCaptor;
  * <ul>
  *   <li><b>S5</b>：8 条路径穿越参数化——穿越参数全部 400/404，绝不 200；</li>
  *   <li><b>S7 服务层缺口</b>：文本预览超上限 413 且不读条目字节（不截断）、
- *       清单超限 422 整次拒绝（不返回半份清单）；</li>
+ *       清单超限 400 整次拒绝（不返回半份清单）；</li>
  *   <li><b>S11</b>：410 路径对 {@code NpmRegistryPort} 调用为 0——由构造约束 +
  *       反射双重保证（服务类不持有任何 registry 依赖）。</li>
  * </ul>
@@ -139,9 +143,9 @@ class ReviewPluginDetailAppServiceSecurityTest {
     @MethodSource("traversalCases")
     @DisplayName("S5: path traversal payloads are rejected with 400/404 on content and download")
     void traversalPayloadsNeverSucceed(String path, int expectedStatus) {
-        var contentFailure = assertThrows(PluginApiException.class,
+        var contentFailure = assertThrows(LocalizedDomainException.class,
                 () -> service.readVersionText(VERSION_ID, path, ADMIN));
-        var downloadFailure = assertThrows(PluginApiException.class,
+        var downloadFailure = assertThrows(LocalizedDomainException.class,
                 () -> service.openVersionDownload(VERSION_ID, path, ADMIN));
 
         assertThat(contentFailure.statusCode()).isEqualTo(expectedStatus);
@@ -165,7 +169,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
     }
 
     // ------------------------------------------------------------------
-    // S7 服务层缺口：文本预览 413 上限 + 清单超限 422 整次拒绝
+    // S7 服务层缺口：文本预览 413 上限 + 清单超限 400 整次拒绝
     // ------------------------------------------------------------------
 
     @Test
@@ -177,7 +181,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
         when(archive.readEntry(any(), eq(oversized), eq(LIMITS)))
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
 
-        var failure = assertThrows(PluginApiException.class,
+        var failure = assertThrows(LocalizedDomainException.class,
                 () -> service.readVersionText(VERSION_ID, PATH, ADMIN));
 
         assertThat(failure.statusCode()).isEqualTo(413);
@@ -190,14 +194,14 @@ class ReviewPluginDetailAppServiceSecurityTest {
     }
 
     @Test
-    @DisplayName("S7: archive limit violations reject the whole browse with 422 and no partial listing")
+    @DisplayName("S7: archive limit violations reject the whole browse with 400 and no partial listing")
     void archiveLimitViolationsRejectTheWholeBrowse() {
-        when(archive.readIndex(any(), eq(LIMITS))).thenThrow(new PluginApiException(
-                "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", "plugin.error.stagedArchiveLimitExceeded"));
+        when(archive.readIndex(any(), eq(LIMITS))).thenThrow(new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded", "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", Map.of()));
 
-        var failure = assertThrows(PluginApiException.class, () -> service.listVersion(VERSION_ID, ADMIN));
+        var failure = assertThrows(LocalizedDomainException.class, () -> service.listVersion(VERSION_ID, ADMIN));
 
-        assertThat(failure.statusCode()).isEqualTo(422);
+        // 归档清单超限属于输入非法（不是“无法处理”），随 422 桶拆分归到 400
+        assertThat(failure.statusCode()).isEqualTo(400);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED");
         verify(archive).readIndex(any(), eq(LIMITS));
     }
@@ -215,7 +219,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
             when(storage.exists(VERSION_KEY)).thenReturn(false);
         }
 
-        var failure = assertThrows(PluginApiException.class, () -> service.listVersion(VERSION_ID, ADMIN));
+        var failure = assertThrows(LocalizedDomainException.class, () -> service.listVersion(VERSION_ID, ADMIN));
 
         assertThat(failure.statusCode()).isEqualTo(410);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_FILE_PACKAGE_PURGED");
@@ -250,7 +254,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
         when(storage.getObject(VERSION_KEY)).thenAnswer(
                 invocation -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
 
-        var failure = assertThrows(PluginApiException.class,
+        var failure = assertThrows(LocalizedDomainException.class,
                 () -> service.readVersionText(VERSION_ID, PATH, ADMIN));
 
         assertThat(failure.statusCode()).isEqualTo(409);

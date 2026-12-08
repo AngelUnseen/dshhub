@@ -1,5 +1,8 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.audit.AuditLogService;
@@ -8,7 +11,6 @@ import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
@@ -415,11 +417,10 @@ public class PluginVersionStateService {
     private static void requireAvailablePackage(Plugin plugin, Long namespaceId) {
         Map<String, Object> detail = Map.of("packageName", plugin.getPackageName());
         if (plugin.getStatus() == PluginStatus.ARCHIVED) {
-            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED", "plugin.error.packageNameArchived",
-                    detail);
+            throw new DomainConflictException("plugin.error.packageNameArchived", "PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED", detail);
         }
         if (!plugin.getNamespaceId().equals(namespaceId)) {
-            throw new PluginApiException("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", "plugin.error.packageNameTaken", detail);
+            throw new DomainConflictException("plugin.error.packageNameTaken", "PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", detail);
         }
     }
 

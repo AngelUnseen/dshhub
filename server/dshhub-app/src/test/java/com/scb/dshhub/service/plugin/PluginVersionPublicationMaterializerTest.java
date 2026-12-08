@@ -1,12 +1,13 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
@@ -81,13 +82,13 @@ class PluginVersionPublicationMaterializerTest {
         when(storage.getObject("plugin/staging/42/package.tgz"))
                 .thenAnswer(call -> new ByteArrayInputStream(changed));
         assertThatThrownBy(() -> materializer().materializeForPublication(version(accepted), "demo"))
-                .isInstanceOf(PluginApiException.class)
+                .isInstanceOf(LocalizedDomainException.class)
                 .extracting("errorCode").isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
 
         when(storage.getObject("plugin/staging/42/package.tgz"))
                 .thenAnswer(call -> new ByteArrayInputStream(changed));
         assertThatThrownBy(() -> materializer().materializeForPublication(version(changed), "demo"))
-                .isInstanceOf(PluginApiException.class)
+                .isInstanceOf(LocalizedDomainException.class)
                 .extracting("errorCode").isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
     }
 

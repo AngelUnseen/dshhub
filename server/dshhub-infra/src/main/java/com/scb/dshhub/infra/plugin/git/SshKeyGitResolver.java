@@ -1,5 +1,7 @@
 package com.scb.dshhub.infra.plugin.git;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
 import com.scb.dshhub.domain.plugin.source.GitErrors;
 import com.scb.dshhub.domain.plugin.source.GitPreflightResult;
@@ -90,7 +92,7 @@ public class SshKeyGitResolver implements GitSourceResolver {
                     throw GitErrors.commitUnresolved(ref.commit(), actual);
                 }
             }
-        } catch (com.scb.dshhub.domain.plugin.PluginApiException e) {
+        } catch (LocalizedDomainException e) {
             throw e;
         } catch (Exception e) {
             throw GitErrorClassifier.classify(e, url.host(), url.path());
@@ -112,7 +114,7 @@ public class SshKeyGitResolver implements GitSourceResolver {
         }
         try {
             assertDnsSafe(url);
-        } catch (com.scb.dshhub.domain.plugin.PluginApiException e) {
+        } catch (LocalizedDomainException e) {
             return GitPreflightResult.failure(
                     with(checks, dnsSafe(false)),
                     GitErrors.HOST_NOT_ALLOWED.equals(e.errorCode())
@@ -123,10 +125,10 @@ public class SshKeyGitResolver implements GitSourceResolver {
         try {
             // 唯一的握手点：ls-remote 会完成 SSH 握手、host key 校验与认证，但绝不克隆或读文件。
             refs = listRefs(url);
-        } catch (com.scb.dshhub.domain.plugin.PluginApiException e) {
+        } catch (LocalizedDomainException e) {
             return GitPreflightResult.failure(with(checks, handshakeOk(false)), e.errorCode());
         } catch (Exception e) {
-            com.scb.dshhub.domain.plugin.PluginApiException classified =
+            LocalizedDomainException classified =
                     GitErrorClassifier.classify(e, url.host(), url.path());
             return GitPreflightResult.failure(with(checks, handshakeOk(false)), classified.errorCode());
         }
@@ -135,7 +137,7 @@ public class SshKeyGitResolver implements GitSourceResolver {
             GitResolvedRef resolved = resolvedRef(url, refs);
             checks = with(checks, defaultBranchFound(true));
             return GitPreflightResult.success(checks, resolved);
-        } catch (com.scb.dshhub.domain.plugin.PluginApiException e) {
+        } catch (LocalizedDomainException e) {
             return GitPreflightResult.failure(with(checks, defaultBranchFound(false)), e.errorCode());
         }
     }

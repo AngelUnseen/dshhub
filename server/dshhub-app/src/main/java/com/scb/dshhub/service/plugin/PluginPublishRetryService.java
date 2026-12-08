@@ -1,5 +1,12 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.audit.AuditLogService;
@@ -7,7 +14,6 @@ import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
@@ -81,7 +87,7 @@ public class PluginPublishRetryService {
     /**
      * 发起一次手动重试。
      *
-     * @throws PluginApiException 403（无权限）或 409（npm/git / 状态或父插件前置不满足，固定文案）
+     * @throws LocalizedDomainException 403（无权限）或 409（npm/git / 状态或父插件前置不满足，固定文案）
      * @throws DomainNotFoundException 空间、插件或版本不存在（404）
      */
     @Transactional
@@ -119,21 +125,21 @@ public class PluginPublishRetryService {
         boolean platformAdmin = platformRoles != null
                 && platformRoles.stream().anyMatch(PLATFORM_ADMIN_ROLES::contains);
         if (!author && !namespaceAdmin && !platformAdmin) {
-            throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
+            throw new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of());
         }
         if (!version.getSubmissionSource().requiresPublication()) {
             // npm 来源本来就在源上，没有可重试的发布步骤；固定文案，不解释来源差异。
-            throw new PluginApiException(NOT_RETRYABLE, "plugin.error.publishNotRetryable");
+            throw new DomainConflictException("plugin.error.publishNotRetryable", NOT_RETRYABLE, Map.of());
         }
         PluginVersionStatus status = version.getStatus();
         if (status != PluginVersionStatus.PUBLISH_FAILED
                 && !(status == PluginVersionStatus.PUBLISHING
                     && isAlreadyQueued(version, Instant.now(clock)))) {
-            throw new PluginApiException(NOT_RETRYABLE, "plugin.error.publishNotRetryable");
+            throw new DomainConflictException("plugin.error.publishNotRetryable", NOT_RETRYABLE, Map.of());
         }
         if (plugin.isPublished() || plugin.getStatus() == PluginStatus.ARCHIVED) {
             // 父插件已上架说明已有可安装版本，这个版本的重试入口没有意义；归档后不允许再往市场推。
-            throw new PluginApiException(NOT_RETRYABLE, "plugin.error.publishNotRetryable");
+            throw new DomainConflictException("plugin.error.publishNotRetryable", NOT_RETRYABLE, Map.of());
         }
     }
 

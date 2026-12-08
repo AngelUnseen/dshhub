@@ -1,8 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
 import com.scb.dshhub.domain.plugin.source.GitErrors;
 import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
@@ -81,12 +80,9 @@ public class PluginGitPreflight {
                 }
                 var icon = inspector.validateIcon(iconFile.map(file -> file.bytes()).orElse(null));
                 if (!icon.valid()) {
-                    throw new PluginApiException("PLUGIN_VALIDATION_ICON_INVALID", "plugin.error.iconInvalid",
-                            Map.of("reason", icon.reason(), "actualType",
+                    throw new DomainBadRequestException("plugin.error.iconInvalid", "PLUGIN_VALIDATION_ICON_INVALID", Map.of("reason", icon.reason(), "actualType",
                                     icon.extension() == null ? "" : icon.extension(),
-                                    "limitBytes", PluginPackageInspector.MAX_ICON_BYTES,
-                                    PluginErrorGuidance.DETAILS_KEY,
-                                    PluginErrorGuidance.FIX_PACKAGE_JSON.code()));
+                                    "limitBytes", PluginPackageInspector.MAX_ICON_BYTES));
                 }
             }
             var normalized = new NpmTarballNormalizer().normalize(archive);

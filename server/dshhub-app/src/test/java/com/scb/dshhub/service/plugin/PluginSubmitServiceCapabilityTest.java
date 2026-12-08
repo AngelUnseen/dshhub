@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -16,7 +18,6 @@ import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
@@ -68,11 +69,11 @@ class PluginSubmitServiceCapabilityTest {
         assertThat(capability.namespaces().get(0).reasonCode())
                 .isEqualTo(PluginSubmitCapabilityRules.REASON_PUBLISH_DISABLED);
 
-        PluginApiException error = acceptAndCatch(service);
+        LocalizedDomainException error = acceptAndCatch(service);
         assertThat(error.errorCode()).isEqualTo("PLUGIN_AUTH_PUBLISH_DISABLED");
         assertThat(error.statusCode()).isEqualTo(403);
         assertThat(error.details()).containsEntry("reasonCode", "publishDisabled")
-                .containsEntry("guidance", "CONTACT_ADMIN");
+                .doesNotContainKey("guidance");
     }
 
     @Test
@@ -86,7 +87,7 @@ class PluginSubmitServiceCapabilityTest {
         assertThat(capability.available()).isFalse();
         assertThat(capability.reasonCode()).isEqualTo(PluginSubmitCapabilityRules.REASON_REVIEW_NOT_READY);
 
-        PluginApiException error = acceptAndCatch(service);
+        LocalizedDomainException error = acceptAndCatch(service);
         assertThat(error.errorCode()).isEqualTo("PLUGIN_AUTH_REVIEW_NOT_READY");
         assertThat(error.statusCode()).isEqualTo(403);
         assertThat(error.details()).containsEntry("reasonCode", "reviewNotReady");
@@ -113,8 +114,8 @@ class PluginSubmitServiceCapabilityTest {
         assertThat(error.messageCode()).isEqualTo("error.namespace.frozen");
         assertThat(error.messageArgs()).containsExactly(SLUG);
         assertThat(error.statusCode()).isEqualTo(400);
-        // 绝不能被当成「可以提交」放过。
-        assertThat(error).isNotInstanceOf(PluginApiException.class);
+        // 绝不能被当成「可以提交」放过；插件与技能现在共用同一异常家族，
+        // 因此不再断言「不是 LocalizedDomainException」——那正是本次收敛要消除的差异。
     }
 
     @Test
@@ -147,7 +148,7 @@ class PluginSubmitServiceCapabilityTest {
         assertThat(capability.reasonCode()).isNull();
 
         // visibility 传空：若能力闸门误拦会得到 403，这里必须是 400 可见范围错误。
-        PluginApiException error = acceptAndCatch(service);
+        LocalizedDomainException error = acceptAndCatch(service);
         assertThat(error.errorCode()).isEqualTo("PLUGIN_VALIDATION_VISIBILITY_INVALID");
         assertThat(error.statusCode()).isEqualTo(400);
     }
@@ -211,11 +212,11 @@ class PluginSubmitServiceCapabilityTest {
                 .isNotEqualTo(PluginSubmitCapabilityRules.REASON_REVIEW_NOT_READY);
     }
 
-    private PluginApiException acceptAndCatch(PluginSubmitService service) {
-        PluginApiException error = catchThrowableOfType(() -> service.accept(
+    private LocalizedDomainException acceptAndCatch(PluginSubmitService service) {
+        LocalizedDomainException error = catchThrowableOfType(() -> service.accept(
                 PluginSubmitCommand.json(SLUG, null, "npm", Map.of("packageName", "demo")),
-                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null), PluginApiException.class);
-        assertThat(error).as("accept() must fail with a PluginApiException").isNotNull();
+                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null), LocalizedDomainException.class);
+        assertThat(error).as("accept() must fail with a LocalizedDomainException").isNotNull();
         return error;
     }
 

@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -18,7 +20,6 @@ import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
@@ -132,7 +133,7 @@ class PluginPublishRetryServiceTest {
     @Test
     @DisplayName("非成员 403：状态与审计都不动")
     void nonMemberIsForbidden() {
-        var failure = assertThrows(PluginApiException.class,
+        var failure = assertThrows(LocalizedDomainException.class,
                 () -> service.retryPublish("team", "demo", "1.0.0", ACTOR,
                         Map.of(NAMESPACE_ID, NamespaceRole.MEMBER), Set.of(), null));
 
@@ -155,12 +156,12 @@ class PluginPublishRetryServiceTest {
         ReflectionTestUtils.setField(directVersion, "id", VERSION_ID);
         when(versions.findByPluginIdAndVersion(PLUGIN_ID, "1.0.0")).thenReturn(Optional.of(directVersion));
 
-        var failure = assertThrows(PluginApiException.class,
+        var failure = assertThrows(LocalizedDomainException.class,
                 () -> service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null));
 
         assertThat(failure.statusCode()).isEqualTo(409);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE");
-        assertThat(failure.i18nKey()).isEqualTo("plugin.error.publishNotRetryable");
+        assertThat(failure.messageCode()).isEqualTo("plugin.error.publishNotRetryable");
         verify(versions, never()).save(any());
     }
 
@@ -177,7 +178,7 @@ class PluginPublishRetryServiceTest {
         rejected.reject("PLUGIN_REVIEW_REJECTED");
         when(versions.findByPluginIdAndVersion(PLUGIN_ID, "1.0.0")).thenReturn(Optional.of(rejected));
 
-        var failure = assertThrows(PluginApiException.class,
+        var failure = assertThrows(LocalizedDomainException.class,
                 () -> service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null));
 
         assertThat(failure.statusCode()).isEqualTo(409);
@@ -189,7 +190,7 @@ class PluginPublishRetryServiceTest {
     void listedParentIsNotRetryable() {
         plugin.pointToLatestVersion(99L);
 
-        var failure = assertThrows(PluginApiException.class,
+        var failure = assertThrows(LocalizedDomainException.class,
                 () -> service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null));
 
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE");

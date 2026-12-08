@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
@@ -19,7 +21,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -87,11 +88,12 @@ class PluginUploadPreflightTest {
     @ValueSource(strings = {"zip", "folder"})
     @DisplayName("a root package.json is mandatory for both upload sources")
     void aMissingRootPackageJsonIsRejected(String source) {
-        PluginApiException error = prepareAndCatch(source,
+        LocalizedDomainException error = prepareAndCatch(source,
                 zip(Map.of("docs/body.md", "no manifest here".getBytes(StandardCharsets.UTF_8))));
 
         assertThat(error.errorCode()).isEqualTo("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING");
-        assertThat(error.statusCode()).isEqualTo(422);
+        // 422 桶已拆分：缺少根目录 package.json 属于输入非法，统一 400
+        assertThat(error.statusCode()).isEqualTo(400);
         assertThat(error.details()).containsEntry("sourceType", source);
         assertNoAcceptanceWrites();
     }
@@ -116,7 +118,7 @@ class PluginUploadPreflightTest {
         entries.put("../escape.sh", "#!/bin/sh\n".getBytes(StandardCharsets.UTF_8));
         entries.put("package.json", VALID_PACKAGE_JSON.getBytes(StandardCharsets.UTF_8));
 
-        PluginApiException error = prepareAndCatch(source, zip(entries));
+        LocalizedDomainException error = prepareAndCatch(source, zip(entries));
 
         assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
         assertNoAcceptanceWrites();
@@ -126,7 +128,7 @@ class PluginUploadPreflightTest {
     @ValueSource(strings = {"zip", "folder"})
     @DisplayName("bytes that are not a zip at all are rejected as an unreadable archive")
     void unreadableBytesAreRejected(String source) {
-        PluginApiException error = prepareAndCatch(source, "this is not a zip".getBytes(StandardCharsets.UTF_8));
+        LocalizedDomainException error = prepareAndCatch(source, "this is not a zip".getBytes(StandardCharsets.UTF_8));
 
         assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
         assertNoAcceptanceWrites();
@@ -142,9 +144,9 @@ class PluginUploadPreflightTest {
 
         PluginSubmitService service = service(new ArchiveLimits(2, 1024L * 1024L, 1024L * 1024L,
                 512L * 1024L, 10, 8L * 1024L * 1024L));
-        PluginApiException error = catchThrowableOfType(() -> service.prepare(
+        LocalizedDomainException error = catchThrowableOfType(() -> service.prepare(
                 PluginSubmitCommand.multipart(SLUG, "PUBLIC", "zip", "demo.zip", zip(entries)),
-                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER)), PluginApiException.class);
+                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER)), LocalizedDomainException.class);
 
         assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED");
         assertNoAcceptanceWrites();
@@ -167,7 +169,7 @@ class PluginUploadPreflightTest {
     void uploadSourcesAreDisabledWithoutPublication() {
         when(npmRegistry.supportsPublication()).thenReturn(false);
 
-        PluginApiException error = prepareAndCatch("zip", zip(Map.of("package.json",
+        LocalizedDomainException error = prepareAndCatch("zip", zip(Map.of("package.json",
                 VALID_PACKAGE_JSON.getBytes(StandardCharsets.UTF_8))));
 
         assertThat(error.errorCode()).isEqualTo("PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED");
@@ -196,10 +198,10 @@ class PluginUploadPreflightTest {
     @Test
     @DisplayName("accept() re-runs the same preflight when the caller skipped prepare()")
     void acceptRunsTheSamePreflight() {
-        PluginApiException error = catchThrowableOfType(() -> service().accept(
+        LocalizedDomainException error = catchThrowableOfType(() -> service().accept(
                 PluginSubmitCommand.multipart(SLUG, "PUBLIC", "folder", "demo.zip",
                         zip(Map.of("body.md", "x".getBytes(StandardCharsets.UTF_8)))),
-                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null), PluginApiException.class);
+                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null), LocalizedDomainException.class);
 
         assertThat(error).as("accept() must not accept an archive prepare() would reject").isNotNull();
         assertThat(error.errorCode()).isEqualTo("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING");
@@ -216,11 +218,11 @@ class PluginUploadPreflightTest {
         return error;
     }
 
-    private PluginApiException prepareAndCatch(String source, byte[] bytes) {
-        PluginApiException error = catchThrowableOfType(() -> service().prepare(
+    private LocalizedDomainException prepareAndCatch(String source, byte[] bytes) {
+        LocalizedDomainException error = catchThrowableOfType(() -> service().prepare(
                 PluginSubmitCommand.multipart(SLUG, "PUBLIC", source, "demo.zip", bytes),
-                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER)), PluginApiException.class);
-        assertThat(error).as("%s preflight must fail with a PluginApiException", source).isNotNull();
+                "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER)), LocalizedDomainException.class);
+        assertThat(error).as("%s preflight must fail with a LocalizedDomainException", source).isNotNull();
         return error;
     }
 

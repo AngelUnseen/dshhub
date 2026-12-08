@@ -1,10 +1,17 @@
 package com.scb.dshhub.infra.plugin.npm;
 
+import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadGatewayException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.source.RegistryProbe;
 import com.scb.dshhub.domain.plugin.source.TarballRef;
 import com.scb.dshhub.infra.http.HttpClient;
@@ -202,7 +209,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         }
     }
 
-    private PluginApiException translate(HttpClientException e, String packageName) {
+    private LocalizedDomainException translate(HttpClientException e, String packageName) {
         int status = e.getStatusCode();
         if (status == 404) {
             return npmError(PACKAGE_NOT_FOUND, Map.of("packageName", packageName));
@@ -213,13 +220,15 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         return npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
     }
 
-    private PluginApiException npmError(String errorCode, Map<String, Object> details) {
-        // design §7.4.1：每条错误都必带 details.guidance（可自修动作枚举），前端据此决定渲染哪个按钮。
-        // 取值来自 domain 的唯一定义（PluginErrorGuidance 的逐码表），本类不再自带一份 switch，
-        // 否则两处口径迟早会分叉，前端就会静默落到默认动作。
-        Map<String, Object> withGuidance = new LinkedHashMap<>(details);
-        withGuidance.put(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.codeForErrorCode(errorCode));
-        return new PluginApiException(errorCode, i18nKeyFor(errorCode), withGuidance);
+    private LocalizedDomainException npmError(String errorCode, Map<String, Object> details) {
+        // 状态由异常类型决定：包不存在是调用方的输入问题（400），我方凭据被拒是上游 502，
+        // 连不上是 503（可稍后重试）。details 只放机器可读上下文，不再自带 guidance 表。
+        String messageCode = i18nKeyFor(errorCode);
+        return switch (errorCode) {
+            case PACKAGE_NOT_FOUND -> new DomainBadRequestException(messageCode, errorCode, details);
+            case UNAUTHORIZED -> new DomainBadGatewayException(messageCode, errorCode, details);
+            default -> new DomainUnavailableException(messageCode, errorCode, details);
+        };
     }
 
     private String i18nKeyFor(String errorCode) {
@@ -296,11 +305,9 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
      * 下载字节与 registry 声明的 {@code dist.integrity} 不一致：属于供应链异常，
      * 按"包内容与声明不符"的既有码终态处理，并告警（不重试、不静默通过）。
      */
-    private PluginApiException integrityMismatch() {
+    private LocalizedDomainException integrityMismatch() {
         log.error("Downloaded npm tarball does not match the published dist.integrity");
-        return new PluginApiException("PLUGIN_VALIDATION_VERSION_MISMATCH",
-                "plugin.error.packageNameMismatch",
-                Map.of("reason", "integrity", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+        return new DomainBadRequestException("plugin.error.packageNameMismatch", "PLUGIN_VALIDATION_VERSION_MISMATCH", Map.of("reason", "integrity"));
     }
 
     private byte[] unhex(String hex) {

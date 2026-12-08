@@ -16,7 +16,7 @@ vi.mock('@/i18n/config', () => ({
 
 /**
  * 忠实复刻 `ApiError` 的六个字段（含 `errorCode` / `details`）：
- * 这里要验证的正是「信封 / 裸错误体」两种形状如何折成 `ApiError`，
+ * 这里要验证的正是「信封里的机器字段如何折成 `ApiError`」，
  * 所以不能像 `client.test.ts` 那样只留四个字段。
  */
 vi.mock('@/shared/lib/api-error', () => ({
@@ -83,35 +83,36 @@ afterEach(() => {
   }
 })
 
-describe('T04 response shapes: ApiResponse envelope vs bare PluginError (§7.3)', () => {
-  /**
-   * 回归保护：后端只对白名单码（`error.skill.version.exists`）回填 `errorCode`，
-   * 于是**信封体也带 errorCode**。若把"带 errorCode"直接当成插件裸错误体，
-   * 就会读不到 `message` 字段、把展示文案降级成 `HTTP 400`，本地化的 `msg` 反被丢掉。
-   */
-  it('keeps the localized msg when an ApiResponse envelope also carries errorCode', async () => {
+/**
+ * 单一形状契约：错误体只有 `ApiResponse` 信封一种。
+ *
+ * 上一版这里还有第二条分支（裸 `PluginError`），两条路并存时，一个"带 errorCode 的信封"
+ * 既满足裸体判据又满足信封判据，谁先命中就决定了文案与字段——这正是要消除的歧义。
+ */
+describe('error response shape: one ApiResponse envelope only', () => {
+  it('keeps the localized msg when the envelope carries errorCode and details', async () => {
     stubFetch({
-      status: 400,
+      status: 409,
       body: {
-        code: 400,
-        msg: '版本已存在：1.0.0',
+        code: 409,
+        msg: '该版本已存在，请先在上游 npm 发布新版本后重新提交',
         data: null,
         timestamp: '2026-12-01T00:00:00Z',
         requestId: 'req-1',
-        errorCode: 'error.skill.version.exists',
+        errorCode: 'PLUGIN_CONFLICT_VERSION_EXISTS',
+        details: { guidance: 'BUMP_VERSION', sourceType: 'npm', version: '1.0.0' },
       },
     })
 
     const error = await catchError()
 
-    // 文案仍然是服务端本地化后的 msg，不是 HTTP 400。
-    expect(error.message).toBe('版本已存在：1.0.0')
-    expect(error.serverMessage).toBe('版本已存在：1.0.0')
-    // 判定依据是稳定码。
-    expect(error.serverMessageKey).toBe('error.skill.version.exists')
-    expect(error.errorCode).toBe('error.skill.version.exists')
-    // 信封没有 details，不能凭空造一个。
-    expect(error.details).toBeUndefined()
+    // 文案仍然是服务端本地化后的 msg，不是 HTTP 409。
+    expect(error.message).toBe('该版本已存在，请先在上游 npm 发布新版本后重新提交')
+    expect(error.status).toBe(409)
+    // 判定依据是稳定码；details 原样交给上游按码分支。
+    expect(error.errorCode).toBe('PLUGIN_CONFLICT_VERSION_EXISTS')
+    expect(error.serverMessageKey).toBe('PLUGIN_CONFLICT_VERSION_EXISTS')
+    expect(error.details).toMatchObject({ guidance: 'BUMP_VERSION', sourceType: 'npm' })
   })
 
   it('keeps the legacy fallback for envelopes without errorCode', async () => {
@@ -126,34 +127,50 @@ describe('T04 response shapes: ApiResponse envelope vs bare PluginError (§7.3)'
     // 拿不到稳定码时退回旧行为（msg），不制造空值。
     expect(error.serverMessageKey).toBe('无权限')
     expect(error.errorCode).toBeUndefined()
+    // 信封没有 details，不能凭空造一个。
+    expect(error.details).toBeUndefined()
   })
 
-  it('folds a bare PluginError into ApiError with its errorCode and details intact', async () => {
+  it('falls back to the HTTP status when the envelope has no translated msg', async () => {
+    // 插件错误的服务端文案不保证存在（文案由前端按 errorCode 渲染）：msg 为 null 时
+    // 只能回落到 HTTP 状态，绝不回显消息键。
     stubFetch({
-      status: 409,
+      status: 503,
       body: {
-        error: 'Conflict',
-        errorCode: 'PLUGIN_CONFLICT_VERSION_EXISTS',
-        message: '该版本已存在，请先在上游 npm 发布新版本后重新提交',
-        details: { guidance: 'BUMP_VERSION', sourceType: 'npm', version: '1.0.0' },
+        code: 503,
+        msg: null,
+        data: null,
+        timestamp: '2026-12-01T00:00:00Z',
+        requestId: 'req-3',
+        errorCode: 'PLUGIN_NPM_REGISTRY_UNREACHABLE',
+        details: { guidance: 'RETRY_LATER' },
       },
     })
 
     const error = await catchError()
 
-    expect(error.message).toBe('该版本已存在，请先在上游 npm 发布新版本后重新提交')
-    expect(error.status).toBe(409)
-    expect(error.errorCode).toBe('PLUGIN_CONFLICT_VERSION_EXISTS')
-    expect(error.serverMessageKey).toBe('PLUGIN_CONFLICT_VERSION_EXISTS')
-    expect(error.details).toMatchObject({ guidance: 'BUMP_VERSION', sourceType: 'npm' })
+    expect(error.message).toBe('HTTP 503')
+    expect(error.errorCode).toBe('PLUGIN_NPM_REGISTRY_UNREACHABLE')
+    expect(error.details).toMatchObject({ guidance: 'RETRY_LATER' })
   })
 
-  it('falls back to the HTTP status when a bare PluginError has no message', async () => {
-    stubFetch({ status: 503, body: { error: 'ServiceUnavailable', errorCode: 'PLUGIN_NPM_REGISTRY_UNREACHABLE' } })
+  it('no longer special-cases the retired bare PluginError body', async () => {
+    // 后端已不再返回裸错误体；万一是旧版服务端，也只能拿到 HTTP 状态兜底，
+    // 不会再把它的 errorCode 当成稳定码喂给按码分支的调用方。
+    stubFetch({
+      status: 409,
+      body: {
+        error: 'Conflict',
+        errorCode: 'PLUGIN_CONFLICT_VERSION_EXISTS',
+        message: '该版本已存在',
+        details: { guidance: 'BUMP_VERSION' },
+      },
+    })
 
     const error = await catchError()
 
-    expect(error.message).toBe('HTTP 503')
-    expect(error.errorCode).toBe('PLUGIN_NPM_REGISTRY_UNREACHABLE')
+    expect(error.message).toBe('HTTP 409')
+    expect(error.errorCode).toBeUndefined()
+    expect(error.details).toBeUndefined()
   })
 })

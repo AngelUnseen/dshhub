@@ -1,8 +1,13 @@
 package com.scb.dshhub.infra.plugin.archive;
 
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -93,9 +98,7 @@ public class TarGzPackageReader {
         while ((read = tar.read(chunk)) != -1) {
             size += read;
             if (size > limits.maxEntryBytes()) {
-                throw new PluginApiException("PLUGIN_ARCHIVE_TOO_LARGE", "plugin.error.archiveTooLarge",
-                        Map.of("actualBytes", size, "limitBytes", limits.maxEntryBytes(),
-                                PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
+                throw new DomainPayloadTooLargeException("plugin.error.archiveTooLarge", "PLUGIN_ARCHIVE_TOO_LARGE", Map.of("actualBytes", size, "limitBytes", limits.maxEntryBytes()));
             }
             if (totalSoFar + size > limits.maxUncompressedBytes()) {
                 throw limitExceeded("maxUncompressedBytes", limits.maxUncompressedBytes(),
@@ -106,21 +109,15 @@ public class TarGzPackageReader {
         return buffer.size() == 0 ? EMPTY : buffer.toByteArray();
     }
 
-    private PluginApiException unpackFailed(String reason) {
-        return new PluginApiException("PLUGIN_ARCHIVE_UNSAFE", "plugin.error.archiveUnsafe",
-                Map.of("reason", "UNPACK_FAILED", "entryPath", reason, PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
+    private LocalizedDomainException unpackFailed(String reason) {
+        return new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", "UNPACK_FAILED", "entryPath", reason));
     }
 
-    private PluginApiException unsafe(String reason, String entryPath) {
-        return new PluginApiException("PLUGIN_ARCHIVE_UNSAFE", "plugin.error.archiveUnsafe",
-                Map.of("reason", reason, "entryPath", entryPath == null ? "" : entryPath,
-                        PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
+    private LocalizedDomainException unsafe(String reason, String entryPath) {
+        return new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", reason, "entryPath", entryPath == null ? "" : entryPath));
     }
 
-    private PluginApiException limitExceeded(String limitName, long limitValue, long actualValue) {
-        return new PluginApiException("PLUGIN_ARCHIVE_LIMIT_EXCEEDED",
-                "plugin.error.stagedArchiveLimitExceeded",
-                Map.of("limit", limitName, "limitValue", limitValue, "actualValue", actualValue,
-                        PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+    private LocalizedDomainException limitExceeded(String limitName, long limitValue, long actualValue) {
+        return new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded", "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", Map.of("limit", limitName, "limitValue", limitValue, "actualValue", actualValue));
     }
 }

@@ -1,5 +1,7 @@
 package com.scb.dshhub.infra.plugin.git;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -7,7 +9,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.scb.dshhub.domain.plugin.source.GitErrors;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,10 +55,11 @@ class GitErrorClassifierTest {
 
     @Test
     void packageNotFoundKeepsTheFixedWording() {
-        PluginApiException error = GitErrors.packageNotFound("a".repeat(40));
+        LocalizedDomainException error = GitErrors.packageNotFound("a".repeat(40));
         assertEquals(GitErrors.PACKAGE_NOT_FOUND, error.errorCode());
         assertTrue(GitErrors.PACKAGE_NOT_FOUND_MESSAGE.contains("一个插件一个仓库"));
-        assertEquals("NONE", error.details().get("guidance"));
+        // guidance 已由前端单一持有，服务端不再下发该字段
+        assertFalse(error.details().containsKey("guidance"));
         assertFalse(GitErrors.PACKAGE_NOT_FOUND_MESSAGE.contains("path"));
     }
 

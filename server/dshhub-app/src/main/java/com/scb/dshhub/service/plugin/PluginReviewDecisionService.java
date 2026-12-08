@@ -1,12 +1,16 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
@@ -72,7 +76,7 @@ public class PluginReviewDecisionService {
         var namespace = namespaces.findById(task.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
         if (!reviewPermissionChecker.canReview(task, userId, namespace.getType(), roles, platformRoles)) {
-            throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
+            throw new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of());
         }
         if (task.getStatus() != ReviewTaskStatus.PENDING) {
             throw new DomainBadRequestException("review.not_pending", task.getId());
@@ -92,7 +96,7 @@ public class PluginReviewDecisionService {
         Plugin plugin = plugins.findLockedById(task.getSubjectId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
         if (approve && plugin.getStatus() == PluginStatus.ARCHIVED) {
-            throw new PluginApiException("PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE", "plugin.error.versionNotReviewable");
+            throw new DomainConflictException("plugin.error.versionNotReviewable", "PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE", Map.of());
         }
         if (!version.getId().equals(report(version).getPluginVersionId())) {
             throw new DomainBadRequestException("review.unsupported_subject");

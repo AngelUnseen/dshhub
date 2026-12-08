@@ -1,5 +1,16 @@
 package com.scb.dshhub.exception;
 
+import com.scb.dshhub.domain.shared.exception.DomainUnauthenticatedException;
+
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
@@ -9,7 +20,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.metrics.DSHHubMetrics;
 import com.scb.dshhub.observability.RequestIdAccessor;
@@ -36,10 +46,12 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>用真实 HTTP 表面（MockMvc + 真实 Jackson 序列化）断言三件事：
  * <ol>
- *   <li>HTTP 状态由冻结的 {@code httpStatusOf} 决定：400 / 401 / 403 / 409 / 413 / 422；</li>
- *   <li>body 是 §7.3 的裸 {@code PluginError}（不是 {@code ApiResponse} 信封），
- *       带 {@code errorCode} 与 {@code details.guidance}；</li>
- *   <li>{@code message} 只能是本地化兜底文案：解析不到时为 {@code null}，
+ *   <li>HTTP 状态由异常类型决定：400 / 401 / 403 / 409 / 413（原 422 桶已按语义拆到 400 与 502/503）；</li>
+ *   <li>body 是统一的 {@code ApiResponse} 信封，{@code errorCode} 与 {@code details}
+ *       落在信封字段上——插件侧不再有裸 {@code PluginError} 响应体；</li>
+ *   <li><b>服务端不下发 {@code guidance}</b>：可自修动作由前端
+ *       {@code plugin-error-codes.ts} 的码→动作表单一持有，服务端只给稳定码与业务明细。</li>
+ *   <li>{@code msg} 只能是本地化文案：解析不到时为 {@code null}，
  *       <b>绝不回显 i18n key、堆栈或内部细节</b>。</li>
  * </ol>
  *
@@ -71,18 +83,16 @@ class GlobalExceptionHandlerPluginErrorTest {
     }
 
     @Test
-    @DisplayName("400: visibility missing/invalid -> PLUGIN_VALIDATION_VISIBILITY_INVALID with guidance NONE")
+    @DisplayName("400: visibility missing/invalid -> PLUGIN_VALIDATION_VISIBILITY_INVALID")
     void visibilityInvalid() throws Exception {
         mockMvc.perform(get("/probe/visibility-invalid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.error").value("plugin.error.visibilityInvalid"))
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_VALIDATION_VISIBILITY_INVALID"))
-                .andExpect(jsonPath("$.details.guidance").value("NONE"))
                 .andExpect(jsonPath("$.details.field").value("visibility"))
                 .andExpect(jsonPath("$.details.allowedValues.length()").value(3))
                 // 没有翻译时 message 为 null：绝不回显 i18n key、堆栈或内部细节。
-                .andExpect(jsonPath("$.message").value(nullValue()))
+                .andExpect(jsonPath("$.msg").value(nullValue()))
                 .andExpect(content().string(not(containsString("Exception"))));
     }
 
@@ -92,8 +102,7 @@ class GlobalExceptionHandlerPluginErrorTest {
         mockMvc.perform(get("/probe/git-field-not-supported"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_GIT_FIELD_NOT_SUPPORTED"))
-                .andExpect(jsonPath("$.details.forbiddenFields[0]").value("path"))
-                .andExpect(jsonPath("$.details.guidance").value("NONE"));
+                .andExpect(jsonPath("$.details.forbiddenFields[0]").value("path"));
     }
 
     @Test
@@ -102,17 +111,15 @@ class GlobalExceptionHandlerPluginErrorTest {
         mockMvc.perform(get("/probe/npm-version-field-not-supported"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_NPM_VERSION_FIELD_NOT_SUPPORTED"))
-                .andExpect(jsonPath("$.details.forbiddenFields[0]").value("version"))
-                .andExpect(jsonPath("$.details.guidance").value("NONE"));
+                .andExpect(jsonPath("$.details.forbiddenFields[0]").value("version"));
     }
 
     @Test
-    @DisplayName("401: unauthenticated keeps the plugin error body")
+    @DisplayName("401: unauthenticated keeps the shared envelope")
     void unauthenticated() throws Exception {
         mockMvc.perform(get("/probe/unauthenticated"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_UNAUTHENTICATED"))
-                .andExpect(jsonPath("$.details.guidance").value("NONE"));
+                .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_UNAUTHENTICATED"));
     }
 
     @Test
@@ -121,8 +128,7 @@ class GlobalExceptionHandlerPluginErrorTest {
         mockMvc.perform(get("/probe/publish-disabled"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_PUBLISH_DISABLED"))
-                .andExpect(jsonPath("$.details.reasonCode").value("publishDisabled"))
-                .andExpect(jsonPath("$.details.guidance").value("CONTACT_ADMIN"));
+                .andExpect(jsonPath("$.details.reasonCode").value("publishDisabled"));
     }
 
     @Test
@@ -131,8 +137,7 @@ class GlobalExceptionHandlerPluginErrorTest {
         mockMvc.perform(get("/probe/review-not-ready"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_REVIEW_NOT_READY"))
-                .andExpect(jsonPath("$.details.reasonCode").value("reviewNotReady"))
-                .andExpect(jsonPath("$.details.guidance").value("NONE"));
+                .andExpect(jsonPath("$.details.reasonCode").value("reviewNotReady"));
     }
 
     @Test
@@ -143,8 +148,7 @@ class GlobalExceptionHandlerPluginErrorTest {
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_CONFLICT_VERSION_EXISTS"))
                 .andExpect(jsonPath("$.details.sourceType").value("git"))
                 .andExpect(jsonPath("$.details.existingStatus").value("PUBLISHED"))
-                .andExpect(jsonPath("$.details.guidance").value("BUMP_VERSION"))
-                .andExpect(jsonPath("$.message").value(VERSION_EXISTS_TEXT));
+                .andExpect(jsonPath("$.msg").value(VERSION_EXISTS_TEXT));
     }
 
     @Test
@@ -153,8 +157,7 @@ class GlobalExceptionHandlerPluginErrorTest {
         mockMvc.perform(get("/probe/version-exists-npm"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_CONFLICT_VERSION_EXISTS"))
-                .andExpect(jsonPath("$.details.sourceType").value("npm"))
-                .andExpect(jsonPath("$.details.guidance").value("BUMP_VERSION"));
+                .andExpect(jsonPath("$.details.sourceType").value("npm"));
     }
 
     @Test
@@ -164,27 +167,31 @@ class GlobalExceptionHandlerPluginErrorTest {
                 .andExpect(status().isPayloadTooLarge())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_ARCHIVE_TOO_LARGE"))
                 .andExpect(jsonPath("$.details.actualBytes").value(52428801))
-                .andExpect(jsonPath("$.details.limitBytes").value(52428800))
-                .andExpect(jsonPath("$.details.guidance").value("FIX_ARCHIVE"));
+                .andExpect(jsonPath("$.details.limitBytes").value(52428800));
     }
 
     @Test
-    @DisplayName("422: invalid package")
+    @DisplayName("400: invalid package (was 422 before the bucket split)")
     void invalidPackage() throws Exception {
         mockMvc.perform(get("/probe/invalid-package"))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING"))
-                .andExpect(jsonPath("$.details.sourceType").value("zip"))
-                .andExpect(jsonPath("$.details.guidance").value("FIX_PACKAGE_JSON"));
+                .andExpect(jsonPath("$.details.sourceType").value("zip"));
     }
 
     @Test
-    @DisplayName("the plugin error body is not wrapped in the ApiResponse envelope")
-    void noEnvelope() throws Exception {
+    @DisplayName("the plugin error body is the shared ApiResponse envelope, not a bare object")
+    void wrappedInEnvelope() throws Exception {
         mockMvc.perform(get("/probe/publish-disabled"))
-                .andExpect(jsonPath("$.code").doesNotExist())
-                .andExpect(jsonPath("$.data").doesNotExist())
-                .andExpect(jsonPath("$.details").isMap());
+                .andExpect(jsonPath("$.code").value(403))
+                .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_PUBLISH_DISABLED"))
+                .andExpect(jsonPath("$.details").isMap())
+                // 停发 guidance：服务端再下发一份就等于维护第二份逐码表，两份漂移时
+                // 前端会按服务端值渲染出自己不认识的按钮，且没有守卫能拦住这种漂移。
+                .andExpect(jsonPath("$.details.guidance").doesNotExist())
+                // 旧的裸错误体字段已彻底下线，前端不能再按 error 分支
+                .andExpect(jsonPath("$.error").doesNotExist())
+                .andExpect(jsonPath("$.message").doesNotExist());
     }
 
     /** 探针端点：只抛异常，绝不手写错误体（硬规则 1 的正例）。 */
@@ -193,80 +200,62 @@ class GlobalExceptionHandlerPluginErrorTest {
 
         @GetMapping("/probe/visibility-invalid")
         void visibilityInvalid() {
-            throw new PluginApiException("PLUGIN_VALIDATION_VISIBILITY_INVALID",
-                    "plugin.error.visibilityInvalid",
-                    details("NONE", "field", "visibility",
+            throw new DomainBadRequestException("plugin.error.visibilityInvalid", "PLUGIN_VALIDATION_VISIBILITY_INVALID", details("field", "visibility",
                             "allowedValues", List.of("PUBLIC", "NAMESPACE_ONLY", "PRIVATE")));
         }
 
         @GetMapping("/probe/git-field-not-supported")
         void gitFieldNotSupported() {
-            throw new PluginApiException("PLUGIN_GIT_FIELD_NOT_SUPPORTED",
-                    "plugin.error.gitFieldNotSupported",
-                    details("NONE", "forbiddenFields", List.of("path")));
+            throw new DomainBadRequestException("plugin.error.gitFieldNotSupported", "PLUGIN_GIT_FIELD_NOT_SUPPORTED", details("forbiddenFields", List.of("path")));
         }
 
         @GetMapping("/probe/npm-version-field-not-supported")
         void npmVersionFieldNotSupported() {
-            throw new PluginApiException("PLUGIN_NPM_VERSION_FIELD_NOT_SUPPORTED",
-                    "plugin.error.versionFieldNotSupported",
-                    details("NONE", "forbiddenFields", List.of("version")));
+            throw new DomainBadRequestException("plugin.error.versionFieldNotSupported", "PLUGIN_NPM_VERSION_FIELD_NOT_SUPPORTED", details("forbiddenFields", List.of("version")));
         }
 
         @GetMapping("/probe/unauthenticated")
         void unauthenticated() {
-            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated",
-                    details("NONE"));
+            throw new DomainUnauthenticatedException("plugin.error.unauthenticated", "PLUGIN_AUTH_UNAUTHENTICATED", Map.of());
         }
 
         @GetMapping("/probe/publish-disabled")
         void publishDisabled() {
-            throw new PluginApiException("PLUGIN_AUTH_PUBLISH_DISABLED",
-                    "plugin.error.uploadSourceDisabled",
-                    details("CONTACT_ADMIN", "reasonCode", "publishDisabled"));
+            throw new DomainForbiddenException("plugin.error.uploadSourceDisabled", "PLUGIN_AUTH_PUBLISH_DISABLED", details("reasonCode", "publishDisabled"));
         }
 
         @GetMapping("/probe/review-not-ready")
         void reviewNotReady() {
-            throw new PluginApiException("PLUGIN_AUTH_REVIEW_NOT_READY",
-                    "plugin.error.uploadSourceDisabled",
-                    details("NONE", "reasonCode", "reviewNotReady"));
+            throw new DomainForbiddenException("plugin.error.uploadSourceDisabled", "PLUGIN_AUTH_REVIEW_NOT_READY", details("reasonCode", "reviewNotReady"));
         }
 
         @GetMapping("/probe/version-exists-git")
         void versionExistsGit() {
-            throw new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS",
-                    "plugin.error.versionExists",
-                    details("BUMP_VERSION", "packageName", "demo", "version", "1.0.0",
+            throw new DomainConflictException("plugin.error.versionExists", "PLUGIN_CONFLICT_VERSION_EXISTS", details("packageName", "demo", "version", "1.0.0",
                             "sourceType", "git", "existingStatus", "PUBLISHED"));
         }
 
         @GetMapping("/probe/version-exists-npm")
         void versionExistsNpm() {
-            throw new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS",
-                    "plugin.error.versionExists",
-                    details("BUMP_VERSION", "packageName", "demo", "version", "1.0.0",
+            throw new DomainConflictException("plugin.error.versionExists", "PLUGIN_CONFLICT_VERSION_EXISTS", details("packageName", "demo", "version", "1.0.0",
                             "sourceType", "npm", "existingStatus", "PUBLISHED"));
         }
 
         @GetMapping("/probe/archive-too-large")
         void archiveTooLarge() {
-            throw new PluginApiException("PLUGIN_ARCHIVE_TOO_LARGE", "plugin.error.archiveTooLarge",
-                    details("FIX_ARCHIVE", "actualBytes", 52428801L, "limitBytes", 52428800L));
+            throw new DomainPayloadTooLargeException("plugin.error.archiveTooLarge", "PLUGIN_ARCHIVE_TOO_LARGE", details("actualBytes", 52428801L, "limitBytes", 52428800L));
         }
 
         @GetMapping("/probe/invalid-package")
         void invalidPackage() {
-            throw new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                    "plugin.error.invalidPackage", details("FIX_PACKAGE_JSON", "sourceType", "zip"));
+            throw new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING", details("sourceType", "zip"));
         }
 
-        private static Map<String, Object> details(String guidance, Object... pairs) {
+        private static Map<String, Object> details(Object... pairs) {
             Map<String, Object> map = new LinkedHashMap<>();
             for (int index = 0; index < pairs.length; index += 2) {
                 map.put(String.valueOf(pairs[index]), pairs[index + 1]);
             }
-            map.put("guidance", guidance);
             return map;
         }
     }

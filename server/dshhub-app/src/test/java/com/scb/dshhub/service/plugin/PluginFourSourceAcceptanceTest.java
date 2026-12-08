@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -16,7 +18,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -170,9 +171,9 @@ class PluginFourSourceAcceptanceTest {
                 .filter(PluginSubmitAccepted.class::isInstance)
                 .map(PluginSubmitAccepted.class::cast)
                 .toList();
-        List<PluginApiException> conflicts = outcomes.stream()
-                .filter(PluginApiException.class::isInstance)
-                .map(PluginApiException.class::cast)
+        List<LocalizedDomainException> conflicts = outcomes.stream()
+                .filter(LocalizedDomainException.class::isInstance)
+                .map(LocalizedDomainException.class::cast)
                 .toList();
 
         assertThat(accepted).as("exactly one submission may win the unique index").hasSize(1);
@@ -184,7 +185,9 @@ class PluginFourSourceAcceptanceTest {
             assertThat(conflict.details()).containsEntry("packageName", PACKAGE_NAME)
                     .containsEntry("version", VERSION)
                     .containsEntry("existingStatus", "DRAFT")
-                    .containsKeys("sourceType", "guidance");
+                    .containsKey("sourceType")
+                    // 动作词表由前端单一持有：服务端不再下发 guidance
+                    .doesNotContainKey("guidance");
         });
         // 三个失败各自指向自己的来源——同一码、按来源给提示，不会互相覆盖。
         assertThat(conflicts).extracting(conflict -> conflict.details().get("sourceType"))
@@ -211,9 +214,9 @@ class PluginFourSourceAcceptanceTest {
                         new org.hibernate.exception.ConstraintViolationException("duplicate key",
                                 new SQLException("duplicate key", "23505"), "uq_plugin_package_name")));
 
-        PluginApiException error = org.assertj.core.api.Assertions.catchThrowableOfType(
+        LocalizedDomainException error = org.assertj.core.api.Assertions.catchThrowableOfType(
                 () -> service.accept(npmCommand(), "user-1", Map.of(NAMESPACE_ID, NamespaceRole.OWNER), null),
-                PluginApiException.class);
+                LocalizedDomainException.class);
 
         assertThat(error).isNotNull();
         assertThat(error.errorCode()).isEqualTo("PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN");

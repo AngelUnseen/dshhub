@@ -1,11 +1,12 @@
 package com.scb.dshhub.infra.plugin.npm;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.WebClientHttpClient;
 import com.sun.net.httpserver.HttpExchange;
@@ -180,9 +181,9 @@ class NpmRegistryHttpAdapterQaProbeTest {
         assertThat(header).doesNotContain(password).doesNotContain("svc-user");
         assertThat(adapter.toString()).doesNotContain(password).doesNotContain("svc-user");
 
-        PluginApiException error = org.assertj.core.api.Assertions.catchThrowableOfType(
+        LocalizedDomainException error = org.assertj.core.api.Assertions.catchThrowableOfType(
                 () -> adapter.publish(tempDir.resolve("absent.tgz"), "demo", "1.0.0"),
-                PluginApiException.class);
+                LocalizedDomainException.class);
         assertThat(error).isNotNull();
         assertThat(error.details().toString()).doesNotContain(password).doesNotContain("svc-user");
         assertThat(error.getMessage()).doesNotContain(password);
@@ -200,9 +201,9 @@ class NpmRegistryHttpAdapterQaProbeTest {
                 client, REGISTRY_URL, "svc-user", "svc-password");
 
         assertThatThrownBy(() -> adapter.publish(tempDir.resolve("package.tgz"), "demo", "1.0.0"))
-                .isInstanceOf(PluginApiException.class)
+                .isInstanceOf(LocalizedDomainException.class)
                 .satisfies(thrown -> {
-                    PluginApiException error = (PluginApiException) thrown;
+                    LocalizedDomainException error = (LocalizedDomainException) thrown;
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
                     assertThat(error.details())
                             .containsEntry("status", 0)

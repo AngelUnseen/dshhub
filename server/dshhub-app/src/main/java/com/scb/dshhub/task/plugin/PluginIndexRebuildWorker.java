@@ -1,8 +1,10 @@
 package com.scb.dshhub.task.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.config.PluginIndexSchedulingConfig;
+import com.scb.dshhub.domain.plugin.index.IndexValidationError;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
-import com.scb.dshhub.domain.plugin.index.PluginIndexBuildException;
 import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
@@ -42,7 +44,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * </ol>
  *
  * <p>刻意<b>不产生 {@code PLUGIN_*} 错误码</b>（裁决 D10）：那是用户可见契约，
- * {@code PluginApiException} 会拒绝未冻结的码；索引构建失败是后台事件，只进日志、指标与审计。
+ * {@code LocalizedDomainException} 会拒绝未冻结的码；索引构建失败是后台事件，只进日志、指标与审计。
  */
 @Component
 @ConditionalOnProperty(prefix = "dshhub.plugin.index", name = "worker-enabled",
@@ -151,8 +153,10 @@ public class PluginIndexRebuildWorker {
             log.info("Plugin index generation {} published: {} plugins, {} bytes",
                     claim.gen(), prepared.pluginCount(), json.length);
             return isDirtyNow();
-        } catch (PluginIndexBuildException e) {
-            failBuild(claim, e.errors().isEmpty() ? null : e.errors().get(0), e);
+        } catch (LocalizedDomainException e) {
+            // 构建失败的校验清单由 IndexValidationError#buildFailure 放进 details；
+            // 这里只取第一条写 last_error，其余细节留在异常里随日志上报。
+            failBuild(claim, IndexValidationError.violationsOf(e).stream().findFirst().orElse(null), e);
             return false;
         } catch (RuntimeException e) {
             // 发布失败（对象存储抖动）同样不推进指针、保留上一版。
@@ -212,7 +216,7 @@ public class PluginIndexRebuildWorker {
      * @param cause 原始异常（用于兜底文案区分异常类型）
      */
     private void failBuild(Claim claim,
-                           com.scb.dshhub.domain.plugin.index.IndexValidationError error,
+                           IndexValidationError error,
                            RuntimeException cause) {
         buildFailureCounter.increment();
         String lastError = error != null

@@ -1,5 +1,10 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -12,7 +17,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.dto.ApiResponse;
@@ -65,7 +69,7 @@ class PluginPublishControllerTest {
     @Test
     @DisplayName("未登录：401 PLUGIN_AUTH_UNAUTHENTICATED，不触达服务层")
     void rejectsAnonymousCallers() {
-        var failure = assertThrows(PluginApiException.class,
+        var failure = assertThrows(LocalizedDomainException.class,
                 () -> controller.retryPublish("team", "demo", "1.0.0",
                         new PluginPublishRetryRequest("RETRY"), null, Map.of(), null));
 
@@ -88,11 +92,10 @@ class PluginPublishControllerTest {
     @Test
     @DisplayName("服务层抛出的结构化错误原样穿透（409 npm/git 不可重试），控制器不手写错误体")
     void propagatesStructuredErrors() {
-        doThrow(new PluginApiException("PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE",
-                "plugin.error.publishNotRetryable")).when(retryService)
+        doThrow(new DomainConflictException("plugin.error.publishNotRetryable", "PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE", Map.of())).when(retryService)
                 .retryPublish(any(), any(), any(), any(), any(), any(), any());
 
-        var failure = assertThrows(PluginApiException.class,
+        var failure = assertThrows(LocalizedDomainException.class,
                 () -> controller.retryPublish("team", "demo", "1.0.0",
                         new PluginPublishRetryRequest("RETRY"), principal, Map.of(), null));
 

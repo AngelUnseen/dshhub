@@ -4,7 +4,7 @@
  * 两层职责，刻意分开：
  * 1. **传输**：`getSubmitCapabilities()` / `submitPlugin()` 只负责打接口、解信封；
  * 2. **错误翻译**：`describeSubmissionError()` 一律走 `plugin-error-codes.ts` 的唯一映射表，
- *    按 `errorCode`（以及服务端下发的 `details.guidance`）决定动作，**绝不读文案**（S22）。
+ *    按 `errorCode` 决定动作（`guidance` 取自本模块的码→动作表），**绝不读文案**（S22）。
  *
  * 为什么不在这一层渲染任何 UI：三处入口（`/plugins`、`/dashboard/plugins`、命名空间插件 tab）
  * 与提交页的空间选择器共用本层，样式与按钮在各页面自己的组件里，避免同一逻辑出现三份。
@@ -13,11 +13,7 @@
 import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { ApiError } from '@/shared/lib/api-error'
-import {
-  resolvePluginError,
-  type PluginErrorGuidance,
-  type PluginErrorResolution,
-} from './plugin-error-codes'
+import { resolvePluginError, type PluginErrorResolution } from './plugin-error-codes'
 import type { PluginSubmitCapabilities } from './plugin-submit-capability'
 
 /** 提交来源；与 `plugin-submit-field-contract.ts` 的冻结清单一致。 */
@@ -90,21 +86,6 @@ export interface PluginSubmissionErrorDescriptor extends PluginErrorResolution {
   details: Record<string, unknown>
 }
 
-const PLUGIN_KNOWN_GUIDANCES: readonly PluginErrorGuidance[] = [
-  'BUMP_VERSION',
-  'RENAME_PACKAGE',
-  'CONTACT_OWNER',
-  'FIX_PACKAGE_JSON',
-  'FIX_ARCHIVE',
-  'RETRY_LATER',
-  'CONTACT_ADMIN',
-  'NONE',
-]
-
-function isGuidance(value: unknown): value is PluginErrorGuidance {
-  return typeof value === 'string' && (PLUGIN_KNOWN_GUIDANCES as readonly string[]).includes(value)
-}
-
 function pluginDetails(error: unknown): Record<string, unknown> {
   if (error instanceof ApiError && error.details && typeof error.details === 'object') {
     return error.details
@@ -124,17 +105,19 @@ function pluginErrorCode(error: unknown): string | null {
  *
  * 取舍顺序（全部是机器可读字段，没有一处读文案）：
  * 1. `errorCode` 来自响应体（`ApiError.errorCode`）；未知码 → 通用文案 + 一条前端日志；
- * 2. `guidance` 优先取服务端 `details.guidance`（服务端才是动作的权威），
- *    非法/缺失时回落到冻结映射表里的同码取值。
+ * 2. `guidance` <b>只</b>取前端 `CODE_TO_GUIDANCE` 的码→动作表。
+ *
+ * <p>服务端自本轮起不再下发 `details.guidance`：动作语义是消费方的解释责任，服务端只给稳定码。
+ * 即便旧版服务端仍带该字段也刻意忽略——兼容它就是承认存在第二份权威，而两份表漂移时
+ * 会渲染出前端自己都不认识的按钮，且没有守卫能拦住这种漂移。
  */
 export function describeSubmissionError(error: unknown): PluginSubmissionErrorDescriptor {
   const details = pluginDetails(error)
   const resolution = resolvePluginError(pluginErrorCode(error))
-  const guidance = isGuidance(details.guidance) ? details.guidance : resolution.guidance
   return {
     errorCode: resolution.errorCode,
     i18nKey: resolution.i18nKey,
-    guidance,
+    guidance: resolution.guidance,
     known: resolution.known,
     details,
   }

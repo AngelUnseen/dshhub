@@ -1,8 +1,11 @@
 package com.scb.dshhub.infra.plugin.git;
 
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.infra.plugin.archive.PackageArchive;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -77,9 +80,7 @@ public final class GitTreeReader {
         return value.startsWith("./") ? value.substring(2) : value;
     }
 
-    private static PluginApiException unsafe(String reason, String entryPath) {
-        return new PluginApiException("PLUGIN_ARCHIVE_UNSAFE", "plugin.error.archiveUnsafe",
-                java.util.Map.of("reason", reason, "entryPath", entryPath,
-                        PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
+    private static LocalizedDomainException unsafe(String reason, String entryPath) {
+        return new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", java.util.Map.of("reason", reason, "entryPath", entryPath));
     }
 }

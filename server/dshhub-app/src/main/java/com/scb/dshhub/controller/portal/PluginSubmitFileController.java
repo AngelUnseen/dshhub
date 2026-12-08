@@ -1,10 +1,11 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.domain.shared.exception.DomainUnauthenticatedException;
+
+
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginStagedFileBinaryMetaResponse;
@@ -136,8 +137,7 @@ public class PluginSubmitFileController extends BaseApiController {
                                                        Map<Long, NamespaceRole> roles,
                                                        HttpServletRequest request) {
         if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
-            throw new PluginApiException("PLUGIN_AUTH_UNAUTHENTICATED", "plugin.error.unauthenticated",
-                    Map.of(PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+            throw new DomainUnauthenticatedException("plugin.error.unauthenticated", "PLUGIN_AUTH_UNAUTHENTICATED", Map.of());
         }
         return new ReviewPluginDetailAppService.Actor(principal.userId(), roles,
                 AuditRequestContext.from(request));

@@ -1,11 +1,12 @@
 package com.scb.dshhub.infra.plugin.npm;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
@@ -116,7 +117,7 @@ class NpmRegistryHttpAdapterTest {
                 REGISTRY_URL, "svc-user", "svc-password");
 
         assertThatThrownBy(() -> adapter.publish(tempDir.resolve("package.tgz"), "demo", "1.0.0"))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(error.errorCode())
                                 .isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED"));
     }

@@ -7,6 +7,7 @@ import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Set;
 
 @Component
@@ -27,7 +28,8 @@ public class ApiResponseFactory {
      *       靠文案匹配会在翻译/改词时失效（design §16 S22 的反面案例）。</li>
      * </ul>
      *
-     * <p>插件市场不走这条路径：它的错误体是 design §7.3 的裸 {@code PluginError}，天然带 {@code errorCode}。
+     * <p>插件市场不走这条路径：它的 {@code errorCode} 由异常自身携带
+     * （{@code LocalizedDomainException#errorCode()}），与消息码白名单无关。
      */
     private static final Set<String> STABLE_CODE_MESSAGE_CODES = Set.of("error.skill.version.exists");
 
@@ -66,11 +68,29 @@ public class ApiResponseFactory {
     }
 
     /**
+     * 带稳定码与机器可读明细的错误信封。
+     *
+     * <p>插件市场的错误全部走这个重载：{@code errorCode} 来自
+     * {@code LocalizedDomainException#errorCode()}，{@code details} 来自
+     * {@code LocalizedDomainException#details()}。{@code errorCode} 为空时退化为普通信封
+     * （技能侧不带码的异常保持原有五字段形状）。
+     */
+    public ApiResponse<Void> error(int code, String messageCode, String errorCode,
+                                   Map<String, Object> details, Object... args) {
+        if (errorCode == null || errorCode.isBlank()) {
+            return error(code, messageCode, args);
+        }
+        // 解析不到翻译时 msg 保持 null：宁可让前端按 errorCode 兜底，也绝不把内部消息键
+        // （plugin.error.xxx 之类）回显给用户。
+        String msg = localizedOrNull(messageCode, args);
+        return new ApiResponse<>(code, msg, null, Instant.now(clock), requestIdAccessor.current(),
+                errorCode, null, details == null || details.isEmpty() ? null : details);
+    }
+
+    /**
      * 解析消息码对应的本地化文案；<b>解析不到时返回 {@code null}</b>（不回显消息码）。
      *
-     * <p>插件错误体（design §7.3 {@code PluginError.message}）用它填「服务端兜底文案」，
-     * 缺翻译时宁可为 {@code null}，也不要把 {@code plugin.error.xxx} 这类内部键名或任何
-     * 内部细节回显给用户。
+     * <p>缺翻译时宁可为 {@code null}，也不要把内部键名或任何内部细节回显给用户。
      */
     public String localizedOrNull(String messageCode, Object... args) {
         if (messageCode == null || messageCode.isBlank()) {

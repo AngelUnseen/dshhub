@@ -1,5 +1,7 @@
 package com.scb.dshhub.integration.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainInternalException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,7 +19,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
-import com.scb.dshhub.domain.plugin.index.PluginIndexBuildException;
+import com.scb.dshhub.domain.plugin.index.IndexValidationError;
 import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
 import com.scb.dshhub.domain.plugin.index.PluginIndexInput;
 import com.scb.dshhub.domain.plugin.index.PluginIndexVersionRow;
@@ -132,9 +134,10 @@ class S18DistributionSourceSinglePointTest {
                 .thenReturn(new DistributionSource.Unavailable("NPM_UNREACHABLE"));
 
         assertThatThrownBy(this::assembleDocument)
-                .isInstanceOf(PluginIndexBuildException.class)
-                .satisfies(thrown -> assertThat(((PluginIndexBuildException) thrown).firstErrorPhrase())
-                        .isEqualTo("分发来源无法确定"));
+                .isInstanceOfSatisfying(DomainInternalException.class, failure ->
+                        assertThat(IndexValidationError.violationsOf(failure))
+                                .extracting(IndexValidationError::toChinesePhrase)
+                                .containsExactly("分发来源无法确定"));
 
         // 版本行的 submission_source 是 NPM，但"能装什么"与"怎么传上来的"是两件事。
         assertThat(version().getSourceType()).isEqualTo(PluginSourceType.NPM);

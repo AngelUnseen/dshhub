@@ -1,5 +1,7 @@
 package com.scb.dshhub.domain.plugin.index;
 
+import com.scb.dshhub.domain.shared.exception.DomainInternalException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -174,8 +176,10 @@ class PluginIndexAssemblerMappingTest {
         assertThatThrownBy(() -> assemblerReturning(new DistributionSource.Unavailable("HTTP_502"))
                 .assemble(new PluginIndexInput(LocalizedText.enOnly("Market"), null, List.of(),
                         List.of(entry)), ctx()))
-                .isInstanceOf(PluginIndexBuildException.class)
-                .hasMessageContaining("分发来源无法确定");
+                .isInstanceOfSatisfying(DomainInternalException.class, failure ->
+                        assertThat(IndexValidationError.violationsOf(failure))
+                                .extracting(IndexValidationError::toChinesePhrase)
+                                .contains("分发来源无法确定"));
     }
 
     @Test
@@ -195,6 +199,9 @@ class PluginIndexAssemblerMappingTest {
                 new DistributionSource.Npm("https://npm.example.com", "bar", "1.0.0"))
                 .assemble(new PluginIndexInput(LocalizedText.enOnly("Market"), null, List.of(),
                         List.of(entry)), ctx()))
-                .isInstanceOf(PluginIndexBuildException.class);
+                .isInstanceOfSatisfying(DomainInternalException.class, failure ->
+                        assertThat(IndexValidationError.violationsOf(failure))
+                                .extracting(IndexValidationError::rule)
+                                .contains(IndexValidationError.RULE_PUBLISH_TIMESTAMP));
     }
 }

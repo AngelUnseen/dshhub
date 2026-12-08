@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,7 +22,6 @@ import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -264,7 +265,7 @@ class ReviewPluginDetailAppServiceTest {
     void changedStoredBytesAreRejectedBeforeReadingAnyText() {
         when(storage.getObject(VERSION_KEY)).thenAnswer(invocation -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
 
-        var failure = assertThrows(PluginApiException.class, () -> call(Operation.TEXT, ADMIN));
+        var failure = assertThrows(LocalizedDomainException.class, () -> call(Operation.TEXT, ADMIN));
 
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
         assertThat(failure.statusCode()).isEqualTo(409);
@@ -351,7 +352,7 @@ class ReviewPluginDetailAppServiceTest {
     }
 
     private static void assertStatus(int status, Runnable operation) {
-        assertThat(assertThrows(PluginApiException.class, operation::run).statusCode()).isEqualTo(status);
+        assertThat(assertThrows(LocalizedDomainException.class, operation::run).statusCode()).isEqualTo(status);
     }
 
     private void call(Operation operation, ReviewPluginDetailAppService.Actor actor) {

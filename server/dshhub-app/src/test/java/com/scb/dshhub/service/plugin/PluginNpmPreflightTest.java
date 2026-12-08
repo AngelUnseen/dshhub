@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -10,7 +12,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.source.TarballRef;
@@ -86,6 +87,6 @@ class PluginNpmPreflightTest {
                 {"name":"demo","version":"2.0.0","dsh":{"bundle":"index.js"}}
                 """));
         assertThatThrownBy(() -> preflight().inspect("demo", now))
-                .isInstanceOf(PluginApiException.class);
+                .isInstanceOf(LocalizedDomainException.class);
     }
 }

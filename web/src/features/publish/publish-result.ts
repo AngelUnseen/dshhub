@@ -20,7 +20,8 @@ export function classifyPublishFailure(error: unknown, version?: string): Publis
     return { kind: 'unknown' }
   }
   if (error.status === 401 || error.status === 403) return { kind: 'error', reason: 'forbidden' }
-  if (error.status === 400 || error.status === 413 || error.status === 422) return { kind: 'error', reason: 'invalid' }
+  // 422 桶已拆：插件/技能的输入非法统一 400，超限 413，依赖故障走 502/503（落进上面的 5xx 分支）。
+  if (error.status === 400 || error.status === 413) return { kind: 'error', reason: 'invalid' }
   return { kind: 'error', reason: 'failed' }
 }
 

@@ -1,5 +1,7 @@
 package com.scb.dshhub.infra.plugin.git;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,7 +10,6 @@ import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
 import com.scb.dshhub.domain.plugin.source.GitErrors;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.infra.plugin.archive.PackageArchive;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,7 +49,7 @@ class GitTreeAndNetworkPolicyQaProbeTest {
             return;
         }
 
-        PluginApiException error = assertThrows(PluginApiException.class, () -> GitTreeReader.read(tree, LIMITS));
+        LocalizedDomainException error = assertThrows(LocalizedDomainException.class, () -> GitTreeReader.read(tree, LIMITS));
         assertEquals("PLUGIN_ARCHIVE_UNSAFE", error.errorCode());
         assertEquals("SYMLINK", error.details().get("reason"));
     }
@@ -59,7 +60,7 @@ class GitTreeAndNetworkPolicyQaProbeTest {
         Files.writeString(tree.resolve("package.json"), "{\"name\":\"qa\",\"version\":\"1.0.0\"}");
         Files.writeString(tree.resolve(".gitmodules"), "[submodule \"x\"]\n\tpath = x\n");
 
-        PluginApiException error = assertThrows(PluginApiException.class, () -> GitTreeReader.read(tree, LIMITS));
+        LocalizedDomainException error = assertThrows(LocalizedDomainException.class, () -> GitTreeReader.read(tree, LIMITS));
         assertEquals("PLUGIN_ARCHIVE_UNSAFE", error.errorCode());
         assertEquals("SUBMODULE", error.details().get("reason"));
     }
@@ -87,11 +88,11 @@ class GitTreeAndNetworkPolicyQaProbeTest {
                 "git", "/k", "", "", "127.0.0.1=ssh-ed25519 AAAA");
 
         GitCloneUrl loopback = GitCloneUrl.parse("git@127.0.0.1:team/repo.git", config);
-        PluginApiException e1 = assertThrows(PluginApiException.class, () -> GitNetworkPolicy.assertDnsSafe(loopback));
+        LocalizedDomainException e1 = assertThrows(LocalizedDomainException.class, () -> GitNetworkPolicy.assertDnsSafe(loopback));
         assertEquals(GitErrors.HOST_NOT_ALLOWED, e1.errorCode(), "环回地址必须拒绝");
 
         GitCloneUrl metadata = GitCloneUrl.parse("git@169.254.169.254:team/repo.git", config);
-        PluginApiException e2 = assertThrows(PluginApiException.class, () -> GitNetworkPolicy.assertDnsSafe(metadata));
+        LocalizedDomainException e2 = assertThrows(LocalizedDomainException.class, () -> GitNetworkPolicy.assertDnsSafe(metadata));
         assertEquals(GitErrors.HOST_NOT_ALLOWED, e2.errorCode(), "云元数据地址必须拒绝");
     }
 }

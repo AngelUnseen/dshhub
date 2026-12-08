@@ -1,9 +1,11 @@
 package com.scb.dshhub.domain.plugin.archive;
 
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -96,9 +98,7 @@ public class PluginPackageRebuildService {
         }
     }
 
-    private static PluginApiException invalidPackage(PluginSourceType sourceType) {
-        return new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                "plugin.error.invalidPackage",
-                Map.of("sourceType", sourceType == null ? "" : sourceType.dbValue()));
+    private static LocalizedDomainException invalidPackage(PluginSourceType sourceType) {
+        return new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING", Map.of("sourceType", sourceType == null ? "" : sourceType.dbValue()));
     }
 }

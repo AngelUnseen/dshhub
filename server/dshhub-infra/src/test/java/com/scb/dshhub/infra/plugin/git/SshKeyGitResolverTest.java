@@ -1,5 +1,7 @@
 package com.scb.dshhub.infra.plugin.git;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,7 +13,6 @@ import com.scb.dshhub.domain.plugin.source.GitErrors;
 import com.scb.dshhub.domain.plugin.source.GitPreflightResult;
 import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
@@ -83,7 +84,7 @@ class SshKeyGitResolverTest {
     void disabledSourceFailsClosedBeforeAnyNetworkCall() {
         SshKeyGitResolver resolver = new SshKeyGitResolver(GitSourceConfig.disabled(),
                 SshHostKeyPinner.rejectAll(), Clock.systemUTC());
-        PluginApiException error = assertThrows(PluginApiException.class, () -> resolver.resolve(url()));
+        LocalizedDomainException error = assertThrows(LocalizedDomainException.class, () -> resolver.resolve(url()));
         assertEquals(GitErrors.UNREACHABLE, error.errorCode());
     }
 }

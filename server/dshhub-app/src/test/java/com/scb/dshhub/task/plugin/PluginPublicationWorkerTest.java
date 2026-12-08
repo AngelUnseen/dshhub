@@ -1,5 +1,14 @@
 package com.scb.dshhub.task.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+
+import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadGatewayException;
+
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -14,7 +23,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -147,8 +155,7 @@ class PluginPublicationWorkerTest {
     void unreadableStagedPackageStops() {
         PluginVersion version = queuedVersion(0);
         when(materializer.materializeForPublication(version, "demo"))
-                .thenThrow(new PluginApiException("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
-                        "plugin.error.stagedPackageMismatch", Map.of()));
+                .thenThrow(new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of()));
 
         worker.publish(version);
 
@@ -178,7 +185,7 @@ class PluginPublicationWorkerTest {
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
-        doThrow(new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", Map.of()))
+        doThrow(new DomainConflictException("plugin.error.versionExists", "PLUGIN_CONFLICT_VERSION_EXISTS", Map.of()))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
         when(npmRegistry.resolveMetadata("demo", "1.0.0")).thenReturn(metadata(
                 "sha512-" + Base64.getEncoder().encodeToString(new byte[64])));
@@ -197,7 +204,7 @@ class PluginPublicationWorkerTest {
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
-        doThrow(new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", Map.of()))
+        doThrow(new DomainConflictException("plugin.error.versionExists", "PLUGIN_CONFLICT_VERSION_EXISTS", Map.of()))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
         when(npmRegistry.resolveMetadata("demo", "1.0.0")).thenReturn(metadata("sha512-different"));
 
@@ -214,11 +221,10 @@ class PluginPublicationWorkerTest {
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
-        doThrow(new PluginApiException("PLUGIN_CONFLICT_VERSION_EXISTS", "plugin.error.versionExists", Map.of()))
+        doThrow(new DomainConflictException("plugin.error.versionExists", "PLUGIN_CONFLICT_VERSION_EXISTS", Map.of()))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
         when(npmRegistry.resolveMetadata("demo", "1.0.0"))
-                .thenThrow(new PluginApiException("PLUGIN_NPM_PACKAGE_NOT_FOUND",
-                        "plugin.error.npmPackageNotFound", Map.of()));
+                .thenThrow(new DomainBadRequestException("plugin.error.npmPackageNotFound", "PLUGIN_NPM_PACKAGE_NOT_FOUND", Map.of()));
 
         worker.publish(version);
 
@@ -234,7 +240,7 @@ class PluginPublicationWorkerTest {
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
-        doThrow(new PluginApiException("PLUGIN_NPM_UNAUTHORIZED", "plugin.error.npmUnauthorized", Map.of()))
+        doThrow(new DomainBadGatewayException("plugin.error.npmUnauthorized", "PLUGIN_NPM_UNAUTHORIZED", Map.of()))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
 
         worker.publish(version);
@@ -251,8 +257,7 @@ class PluginPublicationWorkerTest {
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
-        doThrow(new PluginApiException("PLUGIN_NPM_REGISTRY_UNREACHABLE",
-                "plugin.error.npmRegistryUnreachable", Map.of("retryable", true)))
+        doThrow(new DomainUnavailableException("plugin.error.npmRegistryUnreachable", "PLUGIN_NPM_REGISTRY_UNREACHABLE", Map.of("retryable", true)))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
 
         worker.publish(version);
@@ -274,8 +279,7 @@ class PluginPublicationWorkerTest {
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
         when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
-        doThrow(new PluginApiException("PLUGIN_NPM_REGISTRY_UNREACHABLE",
-                "plugin.error.npmRegistryUnreachable", Map.of("retryable", true)))
+        doThrow(new DomainUnavailableException("plugin.error.npmRegistryUnreachable", "PLUGIN_NPM_REGISTRY_UNREACHABLE", Map.of("retryable", true)))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
 
         worker.publish(version);

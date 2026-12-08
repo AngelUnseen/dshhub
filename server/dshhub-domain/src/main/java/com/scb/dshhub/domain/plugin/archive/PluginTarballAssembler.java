@@ -1,5 +1,7 @@
 package com.scb.dshhub.domain.plugin.archive;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import java.io.InputStream;
 import java.util.List;
@@ -28,7 +30,7 @@ public interface PluginTarballAssembler {
     /**
      * 解包为文件清单（已通过安全校验）。
      *
-     * @throws com.scb.dshhub.domain.plugin.PluginApiException 包不可解析、越界、超限
+     * @throws LocalizedDomainException 包不可解析、越界、超限
      */
     List<PackageArchiveFile> unpack(InputStream tarball, ArchiveLimits limits);
 

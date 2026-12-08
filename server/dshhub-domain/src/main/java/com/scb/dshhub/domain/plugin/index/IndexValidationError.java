@@ -1,5 +1,11 @@
 package com.scb.dshhub.domain.plugin.index;
 
+import com.scb.dshhub.domain.shared.exception.DomainInternalException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
+import java.util.List;
+import java.util.Map;
+
 /**
  * 构建期强校验的一条失败记录（design §8.4 的 18 条）。
  *
@@ -42,6 +48,44 @@ public record IndexValidationError(int rule, String code, String detail) {
 
     public static IndexValidationError of(int rule, String code, String detail) {
         return new IndexValidationError(rule, code, detail);
+    }
+
+    /** {@code details} 里承载整份校验失败清单的键，供 worker 与测试取回带类型的失败项。 */
+    public static final String VIOLATIONS_DETAILS_KEY = "violations";
+
+    /**
+     * 把一次构建的全部失败项包成<b>共享</b>领域异常。
+     *
+     * <p>为什么不再有 {@code PluginIndexBuildException}：构建失败只是一个"服务端自己的产物
+     * 没通过校验"的信号，没有任何插件专属语义需要独立的异常类型。失败清单放进
+     * {@code details}，用 {@link #violationsOf} 取回，抛出的类型是共享的
+     * {@link DomainInternalException}——与技能侧同一家族，不再为插件新造类。
+     *
+     * <p>{@code errorCode} 刻意不带 {@code PLUGIN_} 前缀：裁决 D10 规定索引构建失败不产生
+     * 对外错误码，{@code last_error} 只写 {@code V{n}: 中文短语}。
+     */
+    public static LocalizedDomainException buildFailure(List<IndexValidationError> errors) {
+        List<IndexValidationError> snapshot = errors == null ? List.of() : List.copyOf(errors);
+        return new DomainInternalException("plugin.error.indexBuildFailed", "INDEX_BUILD_FAILED",
+                Map.of(VIOLATIONS_DETAILS_KEY, snapshot));
+    }
+
+    /** 从构建失败异常里取回带类型的失败清单；不是该形态时返回空表，绝不抛错。 */
+    public static List<IndexValidationError> violationsOf(LocalizedDomainException failure) {
+        if (failure == null) {
+            return List.of();
+        }
+        Object raw = failure.details().get(VIOLATIONS_DETAILS_KEY);
+        if (!(raw instanceof List<?> values)) {
+            return List.of();
+        }
+        List<IndexValidationError> violations = new java.util.ArrayList<>(values.size());
+        for (Object value : values) {
+            if (value instanceof IndexValidationError violation) {
+                violations.add(violation);
+            }
+        }
+        return List.copyOf(violations);
     }
 
     /** {@code last_error} 的中文短语：{@code V{n}: 中文短语}（裁决 D10）。 */

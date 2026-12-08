@@ -1,9 +1,11 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -68,7 +70,7 @@ public class PluginVisibilityController extends BaseApiController {
             } catch (IllegalArgumentException ignored) {
             }
         }
-        throw new PluginApiException("PLUGIN_VALIDATION_VISIBILITY_INVALID", "plugin.error.visibilityInvalid");
+        throw new DomainBadRequestException("plugin.error.visibilityInvalid", "PLUGIN_VALIDATION_VISIBILITY_INVALID", Map.of());
     }
 
     @GetMapping("/{namespace}/{slug}/visibility")

@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -20,7 +22,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
@@ -80,12 +81,12 @@ class PluginReviewDecisionServiceTest {
     void userWithoutReviewAuthorityCannotDecide(boolean approve) {
         ReviewTask task = task();
 
-        var failure = assertThrows(PluginApiException.class,
+        var failure = assertThrows(LocalizedDomainException.class,
                 () -> service.decide(task, approve, "reason", "ordinary-user", Map.of(), Set.of(), null));
 
         assertThat(failure.statusCode()).isEqualTo(403);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_AUTH_NO_PERMISSION");
-        assertThat(failure.i18nKey()).isEqualTo("plugin.error.noPermission");
+        assertThat(failure.messageCode()).isEqualTo("plugin.error.noPermission");
         assertThat(task.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
         verifyNoInteractions(plugins, versions, reports, audit, index);
     }

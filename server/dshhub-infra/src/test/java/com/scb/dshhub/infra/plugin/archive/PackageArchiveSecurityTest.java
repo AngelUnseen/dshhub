@@ -1,10 +1,11 @@
 package com.scb.dshhub.infra.plugin.archive;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -58,7 +59,7 @@ class PackageArchiveSecurityTest {
         byte[] tarball = tgz(Map.of("index.js", "module.exports = 1;"));
 
         assertThatThrownBy(() -> tarReader.read(new ByteArrayInputStream(tarball), LIMITS))
-                .isInstanceOfSatisfying(PluginApiException.class, error -> {
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
                     assertThat(String.valueOf(error.details())).contains("UNPACK_FAILED");
                 });
@@ -70,7 +71,7 @@ class PackageArchiveSecurityTest {
         byte[] tarball = tgzWithSymlink("package/link", "../../etc/passwd");
 
         assertThatThrownBy(() -> tarReader.read(new ByteArrayInputStream(tarball), LIMITS))
-                .isInstanceOfSatisfying(PluginApiException.class, error -> {
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
                     assertThat(String.valueOf(error.details())).contains("SYMLINK");
                 });
@@ -82,7 +83,7 @@ class PackageArchiveSecurityTest {
         byte[] tarball = tgzWithSpecialFile("package/pipe", TarArchiveEntry.LF_FIFO);
 
         assertThatThrownBy(() -> tarReader.read(new ByteArrayInputStream(tarball), LIMITS))
-                .isInstanceOfSatisfying(PluginApiException.class, error -> {
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
                     assertThat(String.valueOf(error.details())).contains("SPECIAL_FILE");
                 });
@@ -94,7 +95,7 @@ class PackageArchiveSecurityTest {
         byte[] tarball = tgzWithSpecialFile("package/tty", TarArchiveEntry.LF_CHR);
 
         assertThatThrownBy(() -> tarReader.read(new ByteArrayInputStream(tarball), LIMITS))
-                .isInstanceOfSatisfying(PluginApiException.class, error -> {
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
                     assertThat(String.valueOf(error.details())).contains("SPECIAL_FILE");
                 });
@@ -106,7 +107,7 @@ class PackageArchiveSecurityTest {
         byte[] tarball = tgzWithSpecialFile("package/sda", TarArchiveEntry.LF_BLK);
 
         assertThatThrownBy(() -> tarReader.read(new ByteArrayInputStream(tarball), LIMITS))
-                .isInstanceOfSatisfying(PluginApiException.class, error -> {
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
                     assertThat(String.valueOf(error.details())).contains("SPECIAL_FILE");
                 });
@@ -118,7 +119,7 @@ class PackageArchiveSecurityTest {
         byte[] tarball = tgz(Map.of("package/../evil.txt", "x"));
 
         assertThatThrownBy(() -> tarReader.read(new ByteArrayInputStream(tarball), LIMITS))
-                .isInstanceOfSatisfying(PluginApiException.class, error -> {
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
                     assertThat(String.valueOf(error.details())).contains("PATH_TRAVERSAL");
                 });
@@ -160,16 +161,16 @@ class PackageArchiveSecurityTest {
     @DisplayName("zip path traversal, backslash names, absolute paths and .git are rejected")
     void zipRejectsUnsafeNames() {
         assertThatThrownBy(() -> zipExtractor.normalizeAndValidate("../escape.txt"))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(String.valueOf(error.details())).contains("PATH_TRAVERSAL"));
         assertThatThrownBy(() -> zipExtractor.normalizeAndValidate("lib\\index.js"))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(String.valueOf(error.details())).contains("BACKSLASH"));
         assertThatThrownBy(() -> zipExtractor.normalizeAndValidate("/etc/passwd"))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(String.valueOf(error.details())).contains("ABSOLUTE_PATH"));
         assertThatThrownBy(() -> zipExtractor.normalizeAndValidate("C:/windows/system32"))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(String.valueOf(error.details())).contains("DOS_NAME"));
         assertThat(zipExtractor.normalizeAndValidate("./lib//index.js")).isEqualTo("lib/index.js");
     }
@@ -182,7 +183,7 @@ class PackageArchiveSecurityTest {
                 ".git/config", "[core]"));
 
         assertThatThrownBy(() -> zipExtractor.extract(new ByteArrayInputStream(zip), LIMITS, zip.length))
-                .isInstanceOfSatisfying(PluginApiException.class,
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(String.valueOf(error.details())).contains("GIT_DIRECTORY"));
     }
 

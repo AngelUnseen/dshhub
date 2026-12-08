@@ -1,6 +1,14 @@
 package com.scb.dshhub.domain.plugin.source;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.shared.exception.DomainBadGatewayException;
+
+import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,47 +39,47 @@ public final class GitErrors {
     private GitErrors() {
     }
 
-    public static PluginApiException fieldNotSupported(List<String> forbiddenFields) {
-        return new PluginApiException(FIELD_NOT_SUPPORTED, "plugin.error.gitFieldNotSupported",
+    public static LocalizedDomainException fieldNotSupported(List<String> forbiddenFields) {
+        return new DomainBadRequestException("plugin.error.gitFieldNotSupported", FIELD_NOT_SUPPORTED,
                 details("forbiddenFields", forbiddenFields == null ? List.of() : forbiddenFields));
     }
 
-    public static PluginApiException hostNotAllowed(String host, List<String> allowedHosts) {
-        return new PluginApiException(HOST_NOT_ALLOWED, "plugin.error.gitHostNotAllowed",
+    public static LocalizedDomainException hostNotAllowed(String host, List<String> allowedHosts) {
+        return new DomainBadRequestException("plugin.error.gitHostNotAllowed", HOST_NOT_ALLOWED,
                 details("host", safe(host),
                         "allowedHosts", allowedHosts == null ? List.of() : allowedHosts));
     }
 
-    public static PluginApiException unreachable(String host, String phase) {
-        return new PluginApiException(UNREACHABLE, "plugin.error.gitUnreachable",
-                details("host", safe(host), "phase", safe(phase)));
+    public static LocalizedDomainException unreachable(String host, String phase) {
+        return new DomainUnavailableException("plugin.error.gitUnreachable", UNREACHABLE,
+                details("host", safe(host), "phase", safe(phase), "retryable", true));
     }
 
-    public static PluginApiException authFailed(String host) {
-        return new PluginApiException(AUTH_FAILED, "plugin.error.gitAuthFailed",
+    public static LocalizedDomainException authFailed(String host) {
+        return new DomainBadGatewayException("plugin.error.gitAuthFailed", AUTH_FAILED,
                 details("host", safe(host)));
     }
 
-    public static PluginApiException repoNotFound(String repoPath) {
-        return new PluginApiException(REPO_NOT_FOUND, "plugin.error.gitRepoNotFound",
+    public static LocalizedDomainException repoNotFound(String repoPath) {
+        return new DomainBadRequestException("plugin.error.gitRepoNotFound", REPO_NOT_FOUND,
                 details("repoPath", safe(repoPath)));
     }
 
-    public static PluginApiException defaultBranchMissing(String repoPath) {
-        return new PluginApiException(DEFAULT_BRANCH_MISSING, "plugin.error.gitDefaultBranchMissing",
+    public static LocalizedDomainException defaultBranchMissing(String repoPath) {
+        return new DomainBadRequestException("plugin.error.gitDefaultBranchMissing", DEFAULT_BRANCH_MISSING,
                 details("repoPath", safe(repoPath)));
     }
 
-    public static PluginApiException commitUnresolved(String expectedCommit, String resolvedCommit) {
-        return new PluginApiException(COMMIT_UNRESOLVED, "plugin.error.gitUnresolved",
+    public static LocalizedDomainException commitUnresolved(String expectedCommit, String resolvedCommit) {
+        return new DomainBadRequestException("plugin.error.gitUnresolved", COMMIT_UNRESOLVED,
                 details("expectedCommit", safe(expectedCommit), "resolvedCommit", safe(resolvedCommit)));
     }
 
     /**
-     * 克隆后根目录缺 DSH 插件包。调试细节只写服务端日志，不进用户可见文案。
+     * 克隆后根目录缺 DSH 插件包。调试详情只写服务端日志，不进用户可见文案。
      */
-    public static PluginApiException packageNotFound(String commit) {
-        return new PluginApiException(PACKAGE_NOT_FOUND, "plugin.error.gitPackageNotFound",
+    public static LocalizedDomainException packageNotFound(String commit) {
+        return new DomainBadRequestException("plugin.error.gitPackageNotFound", PACKAGE_NOT_FOUND,
                 details("commit", safe(commit), "expectedPath", "."));
     }
 

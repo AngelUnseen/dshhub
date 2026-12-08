@@ -1,6 +1,7 @@
 package com.scb.dshhub.task.plugin;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
@@ -92,7 +93,7 @@ public class PluginPublicationWorker {
         StagedPackage staged;
         try {
             staged = materializer.materializeForPublication(version, packageName);
-        } catch (PluginApiException e) {
+        } catch (LocalizedDomainException e) {
             // 暂存包被清理/内容不一致等：不可自动修复，停机等人工介入。
             state.failPublicationTask(version.getId(), owner, e.errorCode());
             return;
@@ -104,7 +105,7 @@ public class PluginPublicationWorker {
         try {
             npmRegistry.publish(staged.tarballPath(), staged.packageName(), staged.version());
             published = true;
-        } catch (PluginApiException e) {
+        } catch (LocalizedDomainException e) {
             handlePublishError(version, packageName, e);
         } catch (RuntimeException e) {
             retryOrFail(version, "PLUGIN_NPM_REGISTRY_UNREACHABLE");
@@ -119,7 +120,7 @@ public class PluginPublicationWorker {
         }
     }
 
-    private void handlePublishError(PluginVersion version, String packageName, PluginApiException e) {
+    private void handlePublishError(PluginVersion version, String packageName, LocalizedDomainException e) {
         if ("PLUGIN_CONFLICT_VERSION_EXISTS".equals(e.errorCode())) {
             // Q1 幂等收敛（design §4.4）：私服对同 name@version 重复发布返回 409 时，
             // 只有 registry 的完整性值与审批记录绑定的摘要一致，才收敛为已上架。
@@ -167,7 +168,7 @@ public class PluginPublicationWorker {
     }
 
     /** 私服不可达（含网络抖动）是唯一可自动重试的家族；凭据/包体问题重发也不会变好。 */
-    private static boolean isRetryable(PluginApiException e) {
+    private static boolean isRetryable(LocalizedDomainException e) {
         if (Boolean.TRUE.equals(e.details().get("retryable"))) {
             return true;
         }

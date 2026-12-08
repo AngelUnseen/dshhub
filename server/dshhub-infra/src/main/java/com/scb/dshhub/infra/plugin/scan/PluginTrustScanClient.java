@@ -2,11 +2,15 @@ package com.scb.dshhub.infra.plugin.scan;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.scb.dshhub.domain.plugin.scan.PluginScanAdapterException;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.scan.PluginTrustScanPort;
 import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
+import com.scb.dshhub.domain.shared.exception.DomainBadGatewayException;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
+import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.HttpClientException;
 import java.net.URI;
@@ -32,7 +36,11 @@ import org.springframework.util.MultiValueMap;
  * <ol>
  *   <li><b>错误分类决定重试</b>：{@code 503 busy} / {@code 504 scan_timeout} / {@code 500 crash} 与
  *       网络错误可重试；{@code 400 unpack_failed} / {@code 422 invalid_package} / {@code 413 too_large}
- *       不可重试。把它们混成一个"扫描失败"会让坏包无限占 worker 或让抖动直接终结提交。</li>
+ *       不可重试。把它们混成一个"扫描失败"会让坏包无限占 worker 或让抖动直接终结提交。
+ *       分类结果落在<b>共享</b>领域异常上：可重试 → {@link DomainUnavailableException}，
+ *       包体读不了 → {@link DomainBadRequestException}，超限 → {@link DomainPayloadTooLargeException}，
+ *       报告不可用 → {@link DomainBadGatewayException}；可重试标记写 {@code details.retryable}，
+ *       不再有插件专属的适配器异常类。</li>
  *   <li><b>解析顺序固定</b>：schema 版本 → {@code errors} → {@code plugins} 非空 → 五字段齐全 → 展示字段。
  *       任一步失败即 {@code ERROR}，绝不 fail open。</li>
  *   <li><b>不透传宿主机路径与凭据</b>：只保留 {@code dir} 之外的相对目录名；日志里只记状态码与错误类。</li>
@@ -79,7 +87,7 @@ public class PluginTrustScanClient implements PluginTrustScanPort {
             throw translate(e);
         } catch (RuntimeException e) {
             log.warn("Plugin scanner call failed: errorType={}", e.getClass().getSimpleName());
-            throw PluginScanAdapterException.retryable("PLUGIN_SCAN_FAILED", "plugin scanner call failed");
+            throw scannerUnavailable("plugin scanner call failed");
         }
         return parse(payload);
     }
@@ -91,15 +99,13 @@ public class PluginTrustScanClient implements PluginTrustScanPort {
      */
     TrustCheckReport parse(JsonNode payload) {
         if (payload == null || payload.isNull() || !payload.isObject()) {
-            throw PluginScanAdapterException.nonRetryable(PluginScanDecision.INVALID_REPORT_CODE,
-                    "scan report is not a JSON object");
+            throw invalidReport("scan report is not a JSON object");
         }
         String toolVersion = textOrEmpty(payload, "toolVersion");
         int schemaVersion = payload.path("schemaVersion").isInt() ? payload.path("schemaVersion").asInt() : -1;
         if (!SUPPORTED_SCHEMA_VERSIONS.contains(schemaVersion)) {
             log.warn("Plugin scanner returned unsupported schemaVersion: {}", schemaVersion);
-            throw PluginScanAdapterException.nonRetryable(PluginScanDecision.INVALID_REPORT_CODE,
-                    "unsupported scan report schema version");
+            throw invalidReport("unsupported scan report schema version");
         }
         JsonNode errors = payload.path("errors");
         if (!errors.isArray()) {
@@ -168,29 +174,47 @@ public class PluginTrustScanClient implements PluginTrustScanPort {
                 toolVersion, schemaVersion, durationMs, errorTexts, true, evidence.toString());
     }
 
-    private PluginScanAdapterException translate(HttpClientException e) {
+    /**
+     * 扫描器 HTTP 状态 → 共享异常类型。可重试与否写进 {@code details.retryable}，
+     * 由 worker 读 {@code details}（而不是 instanceof 猜），分类口径与 design §9.1 一致。
+     */
+    private LocalizedDomainException translate(HttpClientException e) {
         int status = e.getStatusCode();
         log.warn("Plugin scanner responded with status={}", status);
         return switch (status) {
-            case 400 -> PluginScanAdapterException.nonRetryable("PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
-                    "plugin scanner could not unpack the package");
-            case 413 -> PluginScanAdapterException.nonRetryable("PLUGIN_ARCHIVE_TOO_LARGE",
-                    "package exceeds the scanner unpack limits");
-            case 422 -> PluginScanAdapterException.nonRetryable("PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
-                    "package metadata does not match the submission");
-            case 503 -> PluginScanAdapterException.retryable("PLUGIN_SCAN_FAILED",
-                    "plugin scanner is busy");
-            case 504 -> PluginScanAdapterException.retryable("PLUGIN_SCAN_FAILED",
-                    "plugin scanner exceeded its scan budget");
-            case 500 -> PluginScanAdapterException.retryable("PLUGIN_SCAN_FAILED",
-                    "plugin scanner crashed");
-            case 0 -> PluginScanAdapterException.retryable("PLUGIN_SCAN_FAILED",
-                    "plugin scanner is unreachable");
+            case 400 -> new DomainBadRequestException("plugin.error.scanPackageInvalid",
+                    "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
+                    scanDetails(false, "plugin scanner could not unpack the package"));
+            case 413 -> new DomainPayloadTooLargeException("plugin.error.archiveTooLarge",
+                    "PLUGIN_ARCHIVE_TOO_LARGE",
+                    scanDetails(false, "package exceeds the scanner unpack limits"));
+            case 422 -> new DomainBadRequestException("plugin.error.scanPackageInvalid",
+                    "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
+                    scanDetails(false, "package metadata does not match the submission"));
+            case 503 -> scannerUnavailable("plugin scanner is busy");
+            case 504 -> scannerUnavailable("plugin scanner exceeded its scan budget");
+            case 500 -> scannerUnavailable("plugin scanner crashed");
+            case 0 -> scannerUnavailable("plugin scanner is unreachable");
             default -> status >= 500
-                    ? PluginScanAdapterException.retryable("PLUGIN_SCAN_FAILED", "plugin scanner failed")
-                    : PluginScanAdapterException.nonRetryable(PluginScanDecision.INVALID_REPORT_CODE,
-                            "plugin scanner rejected the request");
+                    ? scannerUnavailable("plugin scanner failed")
+                    : invalidReport("plugin scanner rejected the request");
         };
+    }
+
+    /** 依赖不可用 + 可稍后重试：503 + {@code PLUGIN_SCAN_FAILED}。 */
+    private static LocalizedDomainException scannerUnavailable(String reason) {
+        return new DomainUnavailableException("plugin.error.scanFailed", PluginScanDecision.SCAN_FAILED_CODE,
+                scanDetails(true, reason));
+    }
+
+    /** 扫描报告不可用（上游回了我们无法信任的内容）：502，重发也不会变好。 */
+    private static LocalizedDomainException invalidReport(String reason) {
+        return new DomainBadGatewayException("plugin.error.scanInvalidReport",
+                PluginScanDecision.INVALID_REPORT_CODE, scanDetails(false, reason));
+    }
+
+    private static Map<String, Object> scanDetails(boolean retryable, String reason) {
+        return Map.of("retryable", retryable, "reason", reason);
     }
 
     /**

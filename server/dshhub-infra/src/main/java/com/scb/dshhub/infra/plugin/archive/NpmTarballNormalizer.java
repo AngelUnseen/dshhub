@@ -1,7 +1,8 @@
 package com.scb.dshhub.infra.plugin.archive;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -37,8 +38,7 @@ public class NpmTarballNormalizer {
      */
     public NormalizedTarball normalize(PackageArchive archive) {
         if (archive == null || archive.fileCount() == 0) {
-            throw new PluginApiException("PLUGIN_ARCHIVE_UNSAFE", "plugin.error.archiveUnsafe",
-                    Map.of("reason", "EMPTY_ARCHIVE", "entryPath", "", PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.FIX_ARCHIVE.code()));
+            throw new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", "EMPTY_ARCHIVE", "entryPath", ""));
         }
         List<PackageArchive.File> ordered = new ArrayList<>(archive.files());
         ordered.sort(Comparator.comparing(PackageArchive.File::path));

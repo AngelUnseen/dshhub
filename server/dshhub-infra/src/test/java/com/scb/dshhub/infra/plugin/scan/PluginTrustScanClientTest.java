@@ -1,11 +1,12 @@
 package com.scb.dshhub.infra.plugin.scan;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.scb.dshhub.domain.plugin.scan.PluginScanAdapterException;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
@@ -57,8 +58,8 @@ class PluginTrustScanClientTest {
         httpClient.failure = new HttpClientException(503, "{\"error\":\"busy\"}");
 
         assertThatThrownBy(() -> client.scan(tarball, "demo", "1.0.0", "npm:demo@1.0.0"))
-                .isInstanceOfSatisfying(PluginScanAdapterException.class, error -> {
-                    assertThat(error.isRetryable()).isTrue();
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
+                    assertThat(retryable(error)).isTrue();
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_SCAN_FAILED");
                 });
     }
@@ -69,8 +70,8 @@ class PluginTrustScanClientTest {
         httpClient.failure = new HttpClientException(504, "{\"error\":\"scan_timeout\"}");
 
         assertThatThrownBy(() -> client.scan(tarball, "demo", "1.0.0", "npm:demo@1.0.0"))
-                .isInstanceOfSatisfying(PluginScanAdapterException.class, error -> {
-                    assertThat(error.isRetryable()).isTrue();
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
+                    assertThat(retryable(error)).isTrue();
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_SCAN_FAILED");
                 });
     }
@@ -81,8 +82,8 @@ class PluginTrustScanClientTest {
         httpClient.failure = new HttpClientException(400, "{\"error\":\"unpack_failed\"}");
 
         assertThatThrownBy(() -> client.scan(tarball, "demo", "1.0.0", "npm:demo@1.0.0"))
-                .isInstanceOfSatisfying(PluginScanAdapterException.class, error -> {
-                    assertThat(error.isRetryable()).isFalse();
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
+                    assertThat(retryable(error)).isFalse();
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_VALIDATION_PACKAGE_JSON_INVALID");
                 });
     }
@@ -92,15 +93,15 @@ class PluginTrustScanClientTest {
     void oversizeAndInvalidPackageAreNotRetryable() {
         httpClient.failure = new HttpClientException(413, "{\"error\":\"too_large\"}");
         assertThatThrownBy(() -> client.scan(tarball, "demo", "1.0.0", "npm:demo@1.0.0"))
-                .isInstanceOfSatisfying(PluginScanAdapterException.class, error -> {
-                    assertThat(error.isRetryable()).isFalse();
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
+                    assertThat(retryable(error)).isFalse();
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_TOO_LARGE");
                 });
 
         httpClient.failure = new HttpClientException(422, "{\"error\":\"invalid_package\"}");
         assertThatThrownBy(() -> client.scan(tarball, "demo", "1.0.0", "npm:demo@1.0.0"))
-                .isInstanceOfSatisfying(PluginScanAdapterException.class, error -> {
-                    assertThat(error.isRetryable()).isFalse();
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
+                    assertThat(retryable(error)).isFalse();
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_VALIDATION_PACKAGE_JSON_INVALID");
                 });
     }
@@ -110,13 +111,13 @@ class PluginTrustScanClientTest {
     void crashAndUnreachableAreRetryable() {
         httpClient.failure = new HttpClientException(500, "{\"error\":\"scan_crashed\"}");
         assertThatThrownBy(() -> client.scan(tarball, "demo", "1.0.0", "npm:demo@1.0.0"))
-                .isInstanceOfSatisfying(PluginScanAdapterException.class,
-                        error -> assertThat(error.isRetryable()).isTrue());
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
+                        error -> assertThat(retryable(error)).isTrue());
 
         httpClient.failure = new HttpClientException("scanner unreachable", new IOException("refused"));
         assertThatThrownBy(() -> client.scan(tarball, "demo", "1.0.0", "npm:demo@1.0.0"))
-                .isInstanceOfSatisfying(PluginScanAdapterException.class,
-                        error -> assertThat(error.isRetryable()).isTrue());
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
+                        error -> assertThat(retryable(error)).isTrue());
     }
 
     @Test
@@ -172,8 +173,8 @@ class PluginTrustScanClientTest {
                 """);
 
         assertThatThrownBy(() -> client.parse(payload))
-                .isInstanceOfSatisfying(PluginScanAdapterException.class, error -> {
-                    assertThat(error.isRetryable()).isFalse();
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
+                    assertThat(retryable(error)).isFalse();
                     assertThat(error.errorCode()).isEqualTo(PluginScanDecision.INVALID_REPORT_CODE);
                 });
     }
@@ -337,4 +338,10 @@ class PluginTrustScanClientTest {
             return true;
         }
     }
+
+    /** 可重试标记现在走 {@code details.retryable}，不再由异常类型暴露 {@code isRetryable()}。 */
+    private static boolean retryable(LocalizedDomainException error) {
+        return Boolean.TRUE.equals(error.details().get("retryable"));
+    }
+
 }

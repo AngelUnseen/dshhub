@@ -1,5 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
@@ -16,7 +18,6 @@ import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.source.GitErrors;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitFieldContract;
@@ -74,7 +75,7 @@ class PluginGitSubmitFieldTest {
             body.put(field, "attack");
             PluginSubmitCommand command = PluginSubmitCommand.json(
                     "personal", "PUBLIC", "git", body);
-            PluginApiException error = assertThrows(PluginApiException.class,
+            LocalizedDomainException error = assertThrows(LocalizedDomainException.class,
                     () -> service.accept(command, "user-1",
                             Map.of(1L, NamespaceRole.OWNER), null));
             assertEquals(PluginSubmitFieldContract.GIT_FIELD_ERROR_CODE, error.errorCode());
@@ -89,7 +90,7 @@ class PluginGitSubmitFieldTest {
         body.put("visibility", PluginVisibility.PUBLIC.name());
         body.put("sourceType", "git");
         body.put("url", "git@git.corp:team/dsh-plugin.git");
-        PluginApiException error = assertThrows(PluginApiException.class,
+        LocalizedDomainException error = assertThrows(LocalizedDomainException.class,
                 () -> service.accept(PluginSubmitCommand.json("personal", "PUBLIC", "git", body),
                         "user-1", Map.of(1L, NamespaceRole.OWNER), null));
         assertEquals(GitErrors.HOST_NOT_ALLOWED, error.errorCode());

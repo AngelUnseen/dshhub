@@ -1,7 +1,8 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.PluginApiException;
-import com.scb.dshhub.domain.plugin.PluginErrorGuidance;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+
+
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
@@ -45,9 +46,7 @@ public class PluginNpmPreflight {
         var metadata = registry.resolveLatest(packageName);
         String version = metadata.version();
         if (version == null || version.isBlank()) {
-            throw new PluginApiException("PLUGIN_NPM_PRERELEASE_ONLY", "plugin.error.npmPrereleaseOnly",
-                    Map.of("packageName", packageName, "latestPrerelease", "",
-                            PluginErrorGuidance.DETAILS_KEY, PluginErrorGuidance.NONE.code()));
+            throw new DomainBadRequestException("plugin.error.npmPrereleaseOnly", "PLUGIN_NPM_PRERELEASE_ONLY", Map.of("packageName", packageName, "latestPrerelease", ""));
         }
         Path tarball;
         try {
@@ -59,12 +58,10 @@ public class PluginNpmPreflight {
             registry.downloadTarball(packageName, version, tarball);
             var archive = reader.read(tarball, limits);
             var packageJson = archive.findRootFile("package.json")
-                    .orElseThrow(() -> new PluginApiException("PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                            "plugin.error.invalidPackage"));
+                    .orElseThrow(() -> new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING", Map.of()));
             var packageMetadata = metadataParser.parse(packageJson.bytes());
             if (!packageName.equals(packageMetadata.name()) || !version.equals(packageMetadata.version())) {
-                throw new PluginApiException("PLUGIN_VALIDATION_NAME_MISMATCH",
-                        "plugin.error.packageNameMismatch");
+                throw new DomainBadRequestException("plugin.error.packageNameMismatch", "PLUGIN_VALIDATION_NAME_MISMATCH", Map.of());
             }
             if (packageMetadata.declaresIcon()) {
                 String declared = packageMetadata.iconPath().replaceAll("^\\./+", "");
@@ -74,12 +71,9 @@ public class PluginNpmPreflight {
                 }
                 var icon = inspector.validateIcon(iconFile.map(file -> file.bytes()).orElse(null));
                 if (!icon.valid()) {
-                    throw new PluginApiException("PLUGIN_VALIDATION_ICON_INVALID", "plugin.error.iconInvalid",
-                            Map.of("reason", icon.reason(), "actualType",
+                    throw new DomainBadRequestException("plugin.error.iconInvalid", "PLUGIN_VALIDATION_ICON_INVALID", Map.of("reason", icon.reason(), "actualType",
                                     icon.extension() == null ? "" : icon.extension(),
-                                    "limitBytes", PluginPackageInspector.MAX_ICON_BYTES,
-                                    PluginErrorGuidance.DETAILS_KEY,
-                                    PluginErrorGuidance.FIX_PACKAGE_JSON.code()));
+                                    "limitBytes", PluginPackageInspector.MAX_ICON_BYTES));
                 }
             }
             byte[] bytes = Files.readAllBytes(tarball);

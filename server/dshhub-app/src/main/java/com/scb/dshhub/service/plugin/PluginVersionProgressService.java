@@ -1,8 +1,10 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
+
+
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginApiException;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -36,7 +38,7 @@ public class PluginVersionProgressService {
         NamespaceRole role = roles == null ? null : roles.get(plugin.getNamespaceId());
         if (!actorId.equals(version.getCreatedBy())
                 && role != NamespaceRole.OWNER && role != NamespaceRole.ADMIN) {
-            throw new PluginApiException("PLUGIN_AUTH_NO_PERMISSION", "plugin.error.noPermission");
+            throw new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of());
         }
         String verdict = version.getScanReportId() == null ? null
                 : reports.findById(version.getScanReportId())
