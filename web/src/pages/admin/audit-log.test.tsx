@@ -93,13 +93,13 @@ describe('AuditLogPage', () => {
     const html = renderToStaticMarkup(<AuditLogPage />)
 
     for (const labelKey of [
-      'auditLog.filterHideSkill',
-      'auditLog.filterYankVersion',
-      'auditLog.filterHidePlugin',
-      'auditLog.filterUnhidePlugin',
-      'auditLog.filterArchivePlugin',
-      'auditLog.filterUnarchivePlugin',
-      'auditLog.filterYankPluginVersion',
+      'auditAction.hideSkill',
+      'auditAction.yankSkillVersion',
+      'auditAction.hidePlugin',
+      'auditAction.unhidePlugin',
+      'auditAction.archivePlugin',
+      'auditAction.unarchivePlugin',
+      'auditAction.yankPluginVersion',
     ]) {
       expect(html).toContain(labelKey)
     }

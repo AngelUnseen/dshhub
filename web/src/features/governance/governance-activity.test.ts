@@ -89,4 +89,20 @@ describe('governance-activity module', () => {
 
     expect(html).not.toContain('Approved by governance team')
   })
+
+  it('renders the localized action label and falls back to the raw code for unknown actions', () => {
+    const html = renderToStaticMarkup(
+      createElement(GovernanceActivity, {
+        isLoading: false,
+        items: [
+          createItem({ id: 4, action: 'HIDE_PLUGIN' }),
+          createItem({ id: 5, action: 'FUTURE_ACTION', details: undefined }),
+        ],
+      })
+    )
+
+    expect(html).toContain('auditAction.hidePlugin')
+    expect(html).not.toContain('>HIDE_PLUGIN<')
+    expect(html).toContain('FUTURE_ACTION')
+  })
 })
