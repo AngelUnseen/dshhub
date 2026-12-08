@@ -4107,6 +4107,7 @@
       "copyPrompt": "Copy install prompt",
       "copyFailed": "Could not copy. Try again.",
       "install": "Install plugin",
+      "installPrompt": "Install {{coordinate}} with the DSH plugin command, replacing <profile> with your profile name: {{command}}",
       "currentVersion": "Current version {{version}}",
       "reference": "For reference only",
       "history": "Version history",

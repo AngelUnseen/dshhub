@@ -56,15 +56,14 @@ class PluginDetailControllerTest {
     @MockBean private NamespaceMemberRepository namespaceMembers;
 
     @Test
-    void ignoresVersionQueryAndReturnsTheLatestPromptWithNoStore() throws Exception {
-        String prompt = "Install demo@2.0.0 using the document for 2.0.0";
+    void ignoresVersionQueryAndReturnsTheLatestVersionWithNoStore() throws Exception {
         // 详情投影承载领域版本投影，控制器再转成 PluginLifecycleVersionResponse（与技能侧同一分工）。
         var published = new PluginLifecycleProjectionService.VersionProjection(21L, "2.0.0", "PUBLISHED");
         var detail = new PluginQueryService.PluginDetailDTO(
                 10L, "demo", "demo", "owner-1", "Owner", null,
                 "PUBLIC", PluginStatus.ACTIVE.name(), 0L, false, 1L, false,
                 published, published, null, null, "PUBLISHED",
-                null, false, "demo", prompt, null, null, null, null);
+                null, false, "demo", null, null, null, null);
         when(query.getPluginDetail(eq("team"), eq("demo"), any(), any(), any())).thenReturn(detail);
         when(labels.listPluginLabelsByPluginId(10L)).thenReturn(List.of());
         String path = "/api/v1/plugins/team/demo";
@@ -75,7 +74,9 @@ class PluginDetailControllerTest {
         byte[] bodyWithIgnoredVersion = mvc.perform(get(path).queryParam("version", "1.0.0"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))))
-                .andExpect(jsonPath("$.data.installPrompt").value(prompt))
+                // 安装提示词由前端组装：响应里没有 installPrompt，只有两项输入。
+                .andExpect(jsonPath("$.data.installPrompt").doesNotExist())
+                .andExpect(jsonPath("$.data.packageName").value("demo"))
                 // 版本三件套与技能侧同名同义：页面只读 headlineVersion 决定展示哪一版。
                 .andExpect(jsonPath("$.data.headlineVersion.version").value("2.0.0"))
                 .andExpect(jsonPath("$.data.publishedVersion.version").value("2.0.0"))

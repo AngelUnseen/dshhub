@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
  * <p>四条不能松的口径：
  * <ol>
  *   <li>7 段按固定顺序出现；</li>
- *   <li>安装命令逐字符等于 {@code dsh plugin --profile <profile> add {name}@{version} --ignore-scripts}，
+ *   <li>安装命令逐字符等于 {@code dsh plugin --profile <profile> add {name}@{version}}，
  *       且版本段与路径里的 {@code {version}} 一致；</li>
  *   <li>全文无 Token / 账密 / registry 凭据；</li>
  *   <li>全文无能力摘要 / 风险摘要 / 裁决（用户侧本期不展示披露）。</li>
@@ -55,7 +55,9 @@ class PluginInstallDocRendererTest {
         String markdown = renderer.render(gitDoc());
 
         assertThat(markdown).contains(
-                "dsh plugin --profile <profile> add @team/bar@1.2.3 --ignore-scripts");
+                "dsh plugin --profile <profile> add @team/bar@1.2.3");
+        // 命令与提示段都不再出现 --ignore-scripts（安装脚本按 npm 默认语义执行）。
+        assertThat(markdown).doesNotContain("--ignore-scripts");
         // 版本只出现 1.2.3，不出现"最新/建议"这类模糊版本。
         assertThat(markdown).doesNotContain("latest");
     }

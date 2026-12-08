@@ -107,7 +107,6 @@ public class PluginController extends BaseApiController {
                 pluginQueryService.avatarUrl(detail.activeAvatarId()),
                 detail.ownerReadOnly(),
                 detail.packageName(),
-                detail.installPrompt(),
                 detail.npmRegistry(),
                 detail.gitUrl(),
                 detail.gitCommit(),

@@ -98,7 +98,7 @@ public final class PluginInstallDocRenderer {
 
         // ⑥ 提示
         out.append("## ").append(PluginInstallDocTemplate.SECTION_NOTICES).append('\n').append('\n');
-        out.append("- 安装过程不执行包内的安装脚本，加 `--ignore-scripts` 是刻意为之。\n");
+        out.append("- 安装过程会执行包内的安装脚本，请先核对来源与版本再安装。\n");
         out.append("- 本页内容与插件市场索引同源；索引更新后本页可能短暂保留上一版本说明，以索引为准。\n");
         if (hasText(doc.detailUrl())) {
             out.append("- 详情页：").append(doc.detailUrl()).append('\n');

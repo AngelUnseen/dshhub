@@ -52,8 +52,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       后者抛 {@link DomainNotFoundException}；{@code /dsh/*} 一律 404；</li>
  *   <li><b>分发来源</b>只走 {@link PluginDistributionSourceResolver} 的同一个方法；
  *       这里允许一个 60s 只读缓存，且缓存只落在这一处调用点（§8.1.1「详情页复用」）；</li>
- *   <li>{@code installPrompt} 的两处版本由<b>同一个变量</b>拼两次，且等于构造响应那一刻的
- *       最新 {@code PUBLISHED} 版本；</li>
+ *   <li>安装提示词由<b>前端</b>按 {@code packageName} + 最新 {@code PUBLISHED} 版本组装，
+ *       服务端只下发这两个事实字段，不再渲染整句；</li>
  *   <li>{@code versions[]} 只读历史，不含逐版本提示词 / 安装路径；且<b>不内联在详情里</b>，
  *       由 {@link #listVersions} 单独提供（与技能侧 {@code GET /versions} 同形）。</li>
  * </ol>
@@ -140,7 +140,6 @@ public class PluginQueryService {
      * @param ownerDisplayName 作者展示名；账号缺失为 {@code null}
      * @param visibility 可见范围
      * @param promptCopyCount 提示词复制次数
-     * @param installPrompt 服务端渲染好的整句安装提示词
      * @param npmRegistry 受限版本解析出的 registry
      * @param gitUrl Git 来源的仓库地址
      * @param gitCommit Git 来源锁定的 commit
@@ -184,7 +183,6 @@ public class PluginQueryService {
                                   String activeAvatarId,
                                   boolean ownerReadOnly,
                                   String packageName,
-                                  String installPrompt,
                                   String npmRegistry,
                                   String gitUrl,
                                   String gitCommit,
@@ -283,9 +281,6 @@ public class PluginQueryService {
         boolean publiclyVisible = pluginVisibilityChecker.canAccess(plugin, null, Map.of(), Set.of());
         boolean gitSource = headline != null && headline.getSourceType() == PluginSourceType.GIT;
         String version = published ? headline.getVersion() : null;
-        String installPrompt = published && publiclyVisible
-                ? installPrompt(namespaceSlug, plugin.getSlug(), plugin.getPackageName(), version)
-                : null;
         // 受限范围打不开公开安装文档（{@code /dsh/install/**} 匿名一律 404），改给 registry 与手工命令。
         Optional<DshIndexSource> restrictedSource = published && !publiclyVisible
                 ? resolveSource(plugin.getPackageName(), headline)
@@ -319,7 +314,6 @@ public class PluginQueryService {
                 plugin.getActiveAvatarId(),
                 isReadOnly,
                 plugin.getPackageName(),
-                installPrompt,
                 restrictedSource.map(DshIndexSource::registry).orElse(null),
                 gitSource ? headline.getGitUrl() : null,
                 gitSource ? headline.getGitCommit() : null,
@@ -400,16 +394,7 @@ public class PluginQueryService {
     }
 
     /**
-     * 该页版本行的分发来源类型（版本 id → {@code npm} / {@code git}），供控制器投影时取用。
-     *
-     * <p>与技能侧"控制器逐行取派生字段"同一分工（{@code SkillController#listVersions} 逐行调
-     * {@code isDownloadAvailable}），区别只在来源判定要读插件包名、且一次判定要探测外部来源，
-     * 所以按页一次性解析，不给控制器留逐行回查插件的口子。
-     *
-     * <p>来源只认 {@link PluginDistributionSourceResolver} 的同一个判定入口（S18），
-     * <b>不能</b>回落 {@code plugin_version.source_type} 列——那一列记录的是"怎么传上来的"，
-     * 与"能装什么"是两件事。只有 {@code PUBLISHED} 行参与判定：其余状态没有可安装制品，
-     * 判定结果也没有消费方。
+     * 该页版本行的分发来源类型
      *
      * @param versions 同一插件的版本行（{@link #listVersions} 的当页结果）
      * @return 版本 id → 来源类型；未上架或判定不可用的行不在表中（缺值即"来源未知"）
@@ -510,12 +495,6 @@ public class PluginQueryService {
             sourceCache.put(key, new CachedSource(source, now.plus(SOURCE_CACHE_TTL)));
         }
         return Optional.ofNullable(source);
-    }
-
-    /** {@code installPrompt}：两处版本由同一个 {@code version} 变量拼两次（§7.2.1）。 */
-    public String installPrompt(String namespaceSlug, String pluginSlug, String packageName, String version) {
-        return "请按照 " + pluginPublicUrlBuilder.installDocUrl(namespaceSlug, pluginSlug, version)
-                + " 安装 DSH 插件 " + packageName + "@" + version + "。";
     }
 
     /** 图标绝对 URL；无图标为 {@code null}（前端用首字母占位）。 */

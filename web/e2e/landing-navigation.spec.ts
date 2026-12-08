@@ -53,7 +53,9 @@ test.describe('Landing Navigation (Real API)', () => {
         data: {
           ...plugin,
           ...hiddenFields,
-          installPrompt: 'Install dsh-demo@2.0.0 from the document for 2.0.0',
+          // 安装提示词由前端按 packageName + 已上架版本组装：夹具只给事实字段。
+          visibility: 'PUBLIC',
+          publishedVersion: { version: '2.0.0', status: 'PUBLISHED' },
           versions: [{ version: '2.0.0', latest: true }, { version: '1.0.0', yanked: true }],
         },
       },

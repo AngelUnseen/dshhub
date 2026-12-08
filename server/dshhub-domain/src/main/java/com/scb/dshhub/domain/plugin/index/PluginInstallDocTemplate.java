@@ -8,7 +8,7 @@ package com.scb.dshhub.domain.plugin.index;
  *
  * <p>三条硬约束（违反即缺陷）：
  * <ol>
- *   <li>命令固定 {@code dsh plugin --profile <profile> add {name}@{version} --ignore-scripts}；</li>
+ *   <li>命令固定 {@code dsh plugin --profile <profile> add {name}@{version}}；</li>
  *   <li>全文<b>不含</b>任何 Token / 账密 / registry 凭据；</li>
  *   <li>全文<b>不含</b>能力摘要 / 风险摘要 / 裁决徽标（用户侧本期不展示披露）。</li>
  * </ol>
@@ -48,7 +48,7 @@ public final class PluginInstallDocTemplate {
 
     /** 安装命令模板；版本段必须与路径里的 {@code {version}} 逐字符一致。 */
     public static final String COMMAND_TEMPLATE =
-            "dsh plugin --profile <profile> add %s@%s --ignore-scripts";
+            "dsh plugin --profile <profile> add %s@%s";
 
     /** 卸载命令模板。 */
     public static final String UNINSTALL_TEMPLATE = "dsh plugin --profile <profile> remove %s";
@@ -72,6 +72,6 @@ public final class PluginInstallDocTemplate {
             return null;
         }
         return "dsh plugin --profile <profile> add \"git+" + repositoryUrl + "#" + commit
-                + "\" --ignore-scripts";
+                + "\"";
     }
 }

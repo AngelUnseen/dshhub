@@ -4,7 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest'
 import { PluginDetailPage } from './plugin-detail'
 
-const prompt = 'Install demo@2.0.0 using the document for 2.0.0'
+// 安装提示词由前端组装（服务端只给包名 + 已上架版本），期望值按同一口径拼出来。
+const prompt = 'plugin.pages.installPrompt demo@2.0.0 dsh plugin --profile <profile> add demo@2.0.0'
 const copy = vi.fn().mockResolvedValue(undefined)
 const refetch = vi.fn()
 const versionsRefetch = vi.fn()
@@ -40,8 +41,11 @@ vi.mock('@/features/plugin/plugin-publish', () => ({
 }))
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number; version?: string; name?: string }) =>
-      [key, options?.count ?? options?.version ?? options?.name].filter(value => value !== undefined).join(' '),
+    t: (
+      key: string,
+      options?: { count?: number; version?: string; name?: string; coordinate?: string; command?: string },
+    ) => [key, options?.count ?? options?.version ?? options?.name ?? options?.coordinate, options?.command]
+      .filter(value => value !== undefined).join(' '),
     i18n: { resolvedLanguage: 'en' },
   }),
 }))
@@ -67,7 +71,6 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
       packageName: 'demo',
       ownerId: 'author-1',
       ownerDisplayName: 'Alice',
-      installPrompt: draft ? null : prompt,
       promptCopyCount: 4,
       canManageLifecycle: manager && !readOnly,
       status: active ? 'ACTIVE' : 'ARCHIVED',
@@ -254,9 +257,9 @@ it('S19 renders one copy action for the latest version and read-only history', a
 
 it('S17 refreshes stale details and copies the replacement prompt verbatim', async () => {
   dataUpdatedAt = Date.now() - 61_000
-  const replacement = 'Install demo@1.0.0 using the document for 1.0.0'
+  const replacement = 'plugin.pages.installPrompt demo@1.0.0 dsh plugin --profile <profile> add demo@1.0.0'
   refetch.mockResolvedValue({ data: {
-    installPrompt: replacement,
+    packageName: 'demo',
     publishedVersion: { id: 3, version: '1.0.0', status: 'PUBLISHED' },
   } })
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })

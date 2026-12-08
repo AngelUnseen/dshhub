@@ -4105,6 +4105,7 @@
       "copyPrompt": "설치 프롬프트 복사",
       "copyFailed": "복사하지 못했습니다. 다시 시도하세요.",
       "install": "플러그인 설치",
+      "installPrompt": "DSH 플러그인 명령으로 {{coordinate}}을(를) 설치하세요. <profile>은 본인의 프로필 이름으로 바꾸십시오: {{command}}",
       "currentVersion": "현재 버전 {{version}}",
       "reference": "참고용",
       "history": "버전 기록",

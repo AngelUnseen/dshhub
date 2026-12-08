@@ -21,8 +21,9 @@ vi.mock('@tanstack/react-query', async importOriginal => ({
 vi.mock('react-i18next', async importOriginal => ({
   ...await importOriginal<typeof import('react-i18next')>(),
   useTranslation: () => ({
-    t: (key: string, options?: { count?: number; version?: string }) =>
-      [key, options?.count ?? options?.version].filter(value => value !== undefined).join(' '),
+    t: (key: string, options?: { count?: number; version?: string; coordinate?: string; command?: string }) =>
+      [key, options?.count ?? options?.version ?? options?.coordinate, options?.command]
+        .filter(value => value !== undefined).join(' '),
     i18n: { resolvedLanguage: 'zh' },
   }),
 }))
@@ -43,7 +44,9 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
     refetch: vi.fn(),
     data: {
       packageName: 'demo',
-      installPrompt: 'Install demo@2.0.0 using the document for 2.0.0',
+      visibility: 'PUBLIC',
+      // 安装提示词由前端组装：这里只需要包名与已上架版本两项事实。
+      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
       resolutionMode: 'PUBLISHED',
       ...gitFields,
     },

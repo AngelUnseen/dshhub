@@ -34,7 +34,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  *
  * <p>三类断言：
  * <ol>
- *   <li><b>7 段固定顺序</b>，且命令逐字符固定为 {@code dsh plugin --profile <profile> add {name}@{version} --ignore-scripts}；</li>
+ *   <li><b>7 段固定顺序</b>，且命令逐字符固定为 {@code dsh plugin --profile <profile> add {name}@{version}}；</li>
  *   <li><b>不泄漏凭据</b>：文档里不出现 Token、账号口令、registry 地址；</li>
  *   <li><b>不披露能力与风险</b>：不出现 zip / 文件夹等上传方式，也不出现扫描裁决摘要。</li>
  * </ol>
@@ -90,7 +90,9 @@ class PluginInstallDocServiceTest {
 
         String markdown = service.renderInstallDoc("team-a", "hello", "1.1.0").orElseThrow();
 
-        assertThat(markdown).contains("dsh plugin --profile <profile> add dsh-plugin-hello@1.1.0 --ignore-scripts");
+        assertThat(markdown).contains("dsh plugin --profile <profile> add dsh-plugin-hello@1.1.0");
+        // 命令不再携带 --ignore-scripts：安装脚本按 npm 默认语义执行（提示段已改为提醒）。
+        assertThat(markdown).doesNotContain("--ignore-scripts");
         assertThat(markdown).contains(PluginInstallDocTemplate.LIST_COMMAND);
         assertThat(markdown).contains("dsh plugin --profile <profile> remove dsh-plugin-hello");
         assertThat(markdown).contains("`dsh-plugin-hello@1.1.0`");

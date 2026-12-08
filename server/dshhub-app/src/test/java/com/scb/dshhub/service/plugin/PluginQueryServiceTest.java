@@ -42,6 +42,7 @@ import com.scb.dshhub.service.plugin.PluginQueryService.PluginDetailDTO;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -63,7 +64,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  * <p>三组断言各自对应一条"改错了事故无法回滚"的硬约束：
  * <ul>
  *   <li>403 与 404 <b>不合并</b>，而 {@code /dsh/*} 侧一律 404（S24）；</li>
- *   <li>{@code installPrompt} 的两处版本来自<b>同一个变量</b>，且等于此刻的最新 {@code PUBLISHED} 版本（S17）；</li>
+ *   <li>安装提示词由前端组装，服务端只下发 {@code packageName} 与最新 {@code PUBLISHED} 版本（S17）；</li>
  *   <li>分发来源只有一个判定入口，且 {@code Unavailable} 时<b>不猜</b>（返回空 → 404 / 不入索引）。</li>
  * </ul>
  */
@@ -128,7 +129,8 @@ class PluginQueryServiceTest {
         PluginDetailDTO detail = service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
 
         assertThat(detail.visibility()).isEqualTo("PUBLIC");
-        assertThat(detail.installPrompt()).isNotNull();
+        assertThat(detail.packageName()).isEqualTo("dsh-plugin-hello");
+        assertThat(detail.publishedVersion().version()).isEqualTo("1.1.0");
         // 安装文档与详情同一口径：匿名打得开详情，就打得开安装文档。
         assertThat(service.findInstallTarget("team-a", "hello", null).isFound()).isTrue();
     }
@@ -172,16 +174,18 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("installPrompt 的两处版本逐字符一致，且等于最新 PUBLISHED 版本")
-    void installPromptUsesOneVersionVariableTwice() {
+    @DisplayName("详情只下发组装提示词所需的两项事实：packageName + 最新 PUBLISHED 版本")
+    void detailCarriesOnlyTheInputsForTheFrontendPrompt() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
 
         PluginDetailDTO response = service.getPluginDetail("team-a", "hello", null, Map.of(), Set.of());
 
-        String expectedUrl = BASE_URL + "/dsh/install/team-a/hello/1.1.0.md";
         assertThat(response.publishedVersion().version()).isEqualTo("1.1.0");
-        assertThat(response.installPrompt()).isEqualTo(
-                "请按照 " + expectedUrl + " 安装 DSH 插件 dsh-plugin-hello@1.1.0。");
+        assertThat(response.packageName()).isEqualTo("dsh-plugin-hello");
+        // 提示词整句不再由服务端渲染：DTO 上没有承载它的字段（编译期即约束）。
+        assertThat(Arrays.stream(PluginDetailDTO.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName).toList())
+                .doesNotContain("installPrompt");
     }
 
     @Test
@@ -379,7 +383,6 @@ class PluginQueryServiceTest {
         assertThat(detail.resolutionMode()).isEqualTo("NONE");
         assertThat(detail.headlineVersion()).isNull();
         assertThat(detail.publishedVersion()).isNull();
-        assertThat(detail.installPrompt()).isNull();
         assertThat(detail.manualInstallCommand()).isNull();
     }
 
@@ -441,7 +444,7 @@ class PluginQueryServiceTest {
         assertThat(detail.publishedVersion().version()).isEqualTo("2.0.0");
         assertThat(detail.npmRegistry()).isNull();
         assertThat(detail.manualInstallCommand()).isEqualTo(visibility == PluginVisibility.PUBLIC ? null
-                : "dsh plugin --profile <profile> add \"git+" + gitUrl + "#" + commit + "\" --ignore-scripts");
+                : "dsh plugin --profile <profile> add \"git+" + gitUrl + "#" + commit + "\"");
     }
 
     @Test
@@ -491,7 +494,6 @@ class PluginQueryServiceTest {
                 PluginDetailDTO detail =
                         service.getPluginDetail("team-a", "hello", caller.userId(), caller.roles(), caller.platformRoles());
                 assertThat(detail.manualInstallCommand() == null).isEqualTo(inPublicIndex);
-                assertThat(detail.installPrompt() != null).isEqualTo(inPublicIndex);
                 assertThat(detail.npmRegistry()).isEqualTo(inPublicIndex ? null : "https://registry.npmjs.org");
             } else {
                 // 看不到就是 403 异常：不再由调用方读 denial 再翻译成状态码。
@@ -530,9 +532,8 @@ class PluginQueryServiceTest {
         assertThat(detail.publishedVersion()).isNull();
         // 未驳回就没有审核意见，页面不渲染反馈块。
         assertThat(detail.ownerPreviewReviewComment()).isNull();
-        // 未上架没有可安装制品：这几个字段必须为空，前端才不会拼出装不上的命令。
+        // 未上架没有可安装制品：这一项必须为空，前端才不会拼出装不上的命令。
         assertThat(detail.publishedVersion()).isNull();
-        assertThat(detail.installPrompt()).isNull();
         assertThat(detail.manualInstallCommand()).isNull();
         // 草稿态不套用"已上架 / 仅命名空间 / 私有"这套判定表，状态由页面按 resolutionMode 自己渲染。
         // 投影里没有 labels / webUrl：两者由控制器装配（与技能侧同一分工），id 是控制器取标签的依据。
@@ -571,7 +572,8 @@ class PluginQueryServiceTest {
         assertThat(detail.ownerReadOnly()).isTrue();
         assertThat(detail.canManageLifecycle()).isFalse();
         // 只读只收写权：查看与安装照常，页面据此只显示提示条、不显示管理入口。
-        assertThat(detail.installPrompt()).isNotNull();
+        assertThat(detail.publishedVersion()).isNotNull();
+        assertThat(detail.packageName()).isEqualTo("dsh-plugin-hello");
     }
 
     @Test
@@ -656,7 +658,6 @@ class PluginQueryServiceTest {
         assertThat(detail.resolutionMode()).isEqualTo("NONE");
         assertThat(detail.headlineVersion()).isNull();
         assertThat(detail.publishedVersion()).isNull();
-        assertThat(detail.installPrompt()).isNull();
     }
 
     @Test

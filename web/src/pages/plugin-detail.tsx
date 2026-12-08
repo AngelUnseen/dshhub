@@ -10,6 +10,11 @@ import { PluginGovernanceControl, PluginLifecycleControl, PluginVersionYankButto
 import { PluginScanReport } from '@/features/plugin/plugin-scan-report'
 import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { InstallForDshButton } from '@/features/plugin/install-for-dsh-button'
+import {
+  INSTALL_PROMPT_MAX_AGE_MS,
+  pluginInstallCommand,
+  pluginInstallCoordinate,
+} from '@/features/plugin/plugin-install-prompt'
 import { PluginLabelPanel } from '@/features/plugin/plugin-label-panel'
 import { toPluginLabels, usePluginLabelDetail } from '@/features/plugin/plugin-label-queries'
 import { usePluginVersions } from '@/features/plugin/plugin-version-queries'
@@ -92,6 +97,20 @@ export function PluginDetailPage() {
   const isRejectedPreview = isDraft && headlineVersion?.status === 'REJECTED'
   const promptCopyCount = (detail.data?.promptCopyCount ?? 0) + (copies[coordinate] ?? 0)
   const displayName = detail.data?.displayName ?? detail.data?.packageName ?? slug
+  // 安装提示词由前端组装（服务端只给 packageName 与已上架版本）：两处版本取同一个 coordinate，
+  // 逐字符一致由单变量保证。公开索引以外（受限范围）的插件照旧不给提示词，改由手工命令 + registry。
+  const installCoordinate = detail.data
+    ? pluginInstallCoordinate(
+        detail.data.packageName,
+        detail.data.visibility === 'PUBLIC' ? publishedVersion?.version : null,
+      )
+    : null
+  const buildInstallPrompt = (coordinate: string) =>
+    t('plugin.pages.installPrompt', {
+      coordinate,
+      command: pluginInstallCommand(coordinate),
+    })
+  const installPrompt = installCoordinate ? buildInstallPrompt(installCoordinate) : null
 
   const retry = useMutation({
     mutationFn: (version: string) => retryPluginPublish(namespace, slug, version),
@@ -99,12 +118,16 @@ export function PluginDetailPage() {
   })
 
   function resolveInstallPrompt(currentPrompt: string): string | Promise<string> {
-    if (Date.now() - detail.dataUpdatedAt <= 60_000) return currentPrompt
+    if (Date.now() - detail.dataUpdatedAt <= INSTALL_PROMPT_MAX_AGE_MS) return currentPrompt
 
     return detail.refetch({ throwOnError: true, cancelRefetch: false }).then(result => {
-      const latestPrompt = result.data?.installPrompt
-      if (!getPluginPublishedVersion(result.data ?? {}) || !latestPrompt) throw new Error('Install prompt is unavailable')
-      return latestPrompt
+      // 陈旧详情重取后按最新版本重新组装：提示词内容全部来自响应，页面不缓存旧句子。
+      const fresh = pluginInstallCoordinate(
+        result.data?.packageName,
+        getPluginPublishedVersion(result.data ?? {})?.version,
+      )
+      if (!fresh) throw new Error('Install prompt is unavailable')
+      return buildInstallPrompt(fresh)
     })
   }
 
@@ -283,18 +306,18 @@ export function PluginDetailPage() {
             <TabsContent value="overview" className="mt-6">
               <Card className="p-8 space-y-6">
                 {/* 插件没有 README：概述承载「怎么装」与「从哪来」两块正文，摘要留在页头做一句话说明。 */}
-                {((publishedVersion?.version && detail.data.installPrompt) || detail.data.manualInstallCommand) ? (
+                {((publishedVersion?.version && installPrompt) || detail.data.manualInstallCommand) ? (
                   <section className="space-y-4">
                     <div className="flex items-center gap-2">
                       <Terminal className="w-4 h-4 text-muted-foreground" />
                       <h2 className="text-sm font-semibold font-heading text-foreground">{t('plugin.pages.install')}</h2>
                     </div>
-                    {/* 安装块只认已上架版本：草稿没有可安装制品，安装句在草稿口径下也是 null。 */}
-                    {publishedVersion?.version && detail.data.installPrompt && (
+                    {/* 安装块只认已上架版本：草稿没有可安装制品，提示词在草稿口径下也为空。 */}
+                    {publishedVersion?.version && installPrompt && (
                       <div className="space-y-2">
                         <p className="text-sm text-foreground">{t('plugin.pages.currentVersion', { version: publishedVersion.version })}</p>
-                        <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{detail.data.installPrompt}</p>
-                        <PluginCopyButton value={resolveInstallPrompt.bind(null, detail.data.installPrompt)} prompt
+                        <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{installPrompt}</p>
+                        <PluginCopyButton value={resolveInstallPrompt.bind(null, installPrompt)} prompt
                           onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
                         <p className="text-sm text-muted-foreground">{t('plugin.pages.copies', { count: promptCopyCount })} · {t('plugin.pages.reference')}</p>
                       </div>
@@ -327,7 +350,7 @@ export function PluginDetailPage() {
                     <p className="text-sm text-muted-foreground">{t('plugin.detail.source.resolvedHint')}</p>
                   </section>
                 )}
-                {!(publishedVersion?.version && detail.data.installPrompt) && !detail.data.manualInstallCommand && !detail.data.gitCommit && (
+                {!(publishedVersion?.version && installPrompt) && !detail.data.manualInstallCommand && !detail.data.gitCommit && (
                   <div>
                     <div className="text-base font-semibold text-foreground">{t('plugin.detail.noSummaryTitle')}</div>
                     <p className="mt-2 text-sm text-muted-foreground">{t('plugin.detail.noSummaryDescription')}</p>
@@ -429,9 +452,9 @@ export function PluginDetailPage() {
 
           {/* 与技能侧同形：分发入口是侧栏里的独立整宽按钮，不塞进状态卡。
               与「概述」里的安装块同源、同一条提示词；草稿态没有可安装制品，故不渲染。 */}
-          {publishedVersion?.version && detail.data.installPrompt && (
+          {publishedVersion?.version && installPrompt && (
             <InstallForDshButton analyticsId="plugin.install.copy"
-              value={resolveInstallPrompt.bind(null, detail.data.installPrompt)}
+              value={resolveInstallPrompt.bind(null, installPrompt)}
               onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
           )}
 

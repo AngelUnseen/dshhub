@@ -15,8 +15,8 @@ import java.util.List;
  *
  * <p>其余不能违反的口径：
  * <ol>
- *   <li>{@code installPrompt} <b>只有一个</b>：句中两处版本由服务端同一个变量拼两次，
- *       逐字符相等且等于构造响应那一刻的最新 {@code PUBLISHED} 版本；前端不得拼、不得替换；</li>
+ *   <li>安装提示词<b>不由服务端下发</b>：响应只给 {@code packageName} 与版本，整句由前端组装
+ *       （句中版本取自 {@code publishedVersion.version} 这一个字段，天然唯一）；</li>
  *   <li>可见范围只由 {@code visibility} 一个字段表达，与技能侧同口径——插件没有「空间是否公开」
  *       这一维，不为它另发字段或状态文案；</li>
  *   <li>{@code activeAvatarId} 只在内部 DTO 上出现，响应下发的是由控制器按它查图标存储换来的
@@ -58,7 +58,6 @@ import java.util.List;
  * @param ownerReadOnly 作者本人是否已不在该 TEAM 空间（只能查看、不能修改）；
  *        与技能侧同名字段同义，前端据此显示只读提示条
  * @param packageName npm 包名
- * @param installPrompt 服务端渲染好的整句安装提示词
  * @param npmRegistry npm registry resolved for the current restricted version
  * @param gitUrl Git 来源最新上架版本的规范化仓库地址；非 Git 来源为 {@code null}
  * @param gitCommit Git 来源最新上架版本锁定的默认分支 HEAD commit；非 Git 来源为 {@code null}
@@ -88,7 +87,6 @@ public record PluginDetailResponse(Long id,
                                    String avatarUrl,
                                    boolean ownerReadOnly,
                                    String packageName,
-                                   String installPrompt,
                                    String npmRegistry,
                                    String gitUrl,
                                    String gitCommit,
