@@ -47,13 +47,10 @@ public class PluginSecurityScanController extends BaseApiController {
             @PathVariable String slug,
             @PathVariable String version,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        Map<Long, NamespaceRole> namespaceRoles = roles != null ? roles : Map.of();
-        Set<String> platformRoles = principal == null || principal.platformRoles() == null
-                ? Set.of() : principal.platformRoles();
         PluginQueryService.Lookup<PluginScanSummaryResponse> lookup = scanSummaryService.userSummary(
-                namespace, slug, version, userId, namespaceRoles, platformRoles);
+                namespace, slug, version, userId, userNsRoles, principal.platformRoles());
         if (!lookup.isFound()) {
             throw new DomainNotFoundException("error.notFound");
         }
@@ -67,13 +64,10 @@ public class PluginSecurityScanController extends BaseApiController {
     public ApiResponse<PluginScanReportResponse> scanReport(
             @PathVariable Long id,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        Map<Long, NamespaceRole> namespaceRoles = roles != null ? roles : Map.of();
-        Set<String> platformRoles = principal == null || principal.platformRoles() == null
-                ? Set.of() : principal.platformRoles();
         PluginQueryService.Lookup<PluginScanReportResponse> lookup = scanSummaryService.governanceReport(
-                id, userId, namespaceRoles, platformRoles);
+                id, userId, userNsRoles, principal.platformRoles());
         if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
             throw new DomainForbiddenException("error.forbidden");
         }
@@ -83,18 +77,19 @@ public class PluginSecurityScanController extends BaseApiController {
         return ok("response.success.read", lookup.value());
     }
 
-    /** Version-bound report endpoint, separate from the public scanStatus-only response. */
+    /**
+     * 获取版本绑定的扫描报告，与只返回扫描状态的公开摘要接口相互独立。
+     */
     @GetMapping("/{namespace}/{slug}/versions/{version}/security-scan/report")
     public ApiResponse<PluginScanReportResponse> versionReport(
-            @PathVariable String namespace, @PathVariable String slug, @PathVariable String version,
+            @PathVariable String namespace,
+            @PathVariable String slug,
+            @PathVariable String version,
             @RequestAttribute(value = "userId", required = false) String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        Map<Long, NamespaceRole> namespaceRoles = roles != null ? roles : Map.of();
-        Set<String> platformRoles = principal == null || principal.platformRoles() == null
-                ? Set.of() : principal.platformRoles();
         var lookup = scanSummaryService.managementReport(namespace, slug, version,
-                userId, namespaceRoles, platformRoles);
+                userId, userNsRoles, principal.platformRoles());
         if (lookup.denial() == PluginQueryService.Denial.FORBIDDEN) {
             throw new DomainForbiddenException("error.forbidden");
         }
