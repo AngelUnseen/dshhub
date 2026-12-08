@@ -44,11 +44,11 @@ import org.springframework.test.util.ReflectionTestUtils;
  * <b>S17：安装提示词的下发契约</b>（PRD §7.2.1、design §16 S17 修订）。
  *
  * <p>提示词已改为<b>前端组装</b>，服务端不再渲染整句，因此本测试把"两处版本逐字符一致"
- * 的断言从服务端挪到契约层面：服务端只保证<b>两项输入齐备且唯一</b>——
- * {@code packageName} 与最新 {@code PUBLISHED} 版本；句中两份版本由前端用同一个
- * {@code coordinate} 变量派生，天然一致（见 {@code web/src/features/plugin/plugin-install-prompt.ts}）。
+ * 的断言从服务端挪到契约层面：服务端只保证<b>三项输入齐备且唯一</b>——
+ * {@code packageName}、最新 {@code PUBLISHED} 版本与 {@code npmRegistry}；句中两份版本由前端用
+ * 同一个 {@code coordinate} 变量派生，天然一致（见 {@code web/src/features/plugin/plugin-install-prompt.ts}）。
  *
- * <p>三条断言依次钉住：响应体不带 {@code installPrompt} 字段 → 两项输入取的是此刻最新
+ * <p>三条断言依次钉住：响应体不带 {@code installPrompt} 字段 → 三项输入取的是此刻最新
  * {@code PUBLISHED} 版本（撤版后立刻回退）→ {@code versions[]} 不承载任何安装路径信息
  * （否则前端就有第二种拼法）。
  */
@@ -87,7 +87,7 @@ class S17InstallPromptContractTest {
         assertThat(Arrays.stream(PluginDetailResponse.class.getRecordComponents())
                 .map(java.lang.reflect.RecordComponent::getName).toList())
                 .doesNotContain("installPrompt")
-                .contains("packageName", "publishedVersion");
+                .contains("packageName", "publishedVersion", "npmRegistry");
     }
 
     @Test
@@ -100,6 +100,18 @@ class S17InstallPromptContractTest {
 
         assertThat(detail.packageName()).isEqualTo("dsh-plugin-hello");
         assertThat(detail.publishedVersion().version()).isEqualTo("1.1.0");
+    }
+
+    @Test
+    @DisplayName("公共插件也下发 registry：提示词命令据此拼 --registry，否则内网包装不上")
+    void theDetailCarriesTheRegistryEvenForPublicPlugins() {
+        givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L));
+
+        PluginQueryService.PluginDetailDTO detail = detail();
+
+        // 完全公开 ≠ 公网 npm：包在内网源，命令不带 --registry 会装到公网同名包或直接 404。
+        assertThat(detail.visibility()).isEqualTo("PUBLIC");
+        assertThat(detail.npmRegistry()).isEqualTo("https://registry.npmjs.org");
     }
 
     @Test

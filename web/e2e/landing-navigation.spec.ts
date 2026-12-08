@@ -53,8 +53,9 @@ test.describe('Landing Navigation (Real API)', () => {
         data: {
           ...plugin,
           ...hiddenFields,
-          // 安装提示词由前端按 packageName + 已上架版本组装：夹具只给事实字段。
+          // 安装提示词由前端按 packageName + 已上架版本 + registry 组装：夹具只给事实字段。
           visibility: 'PUBLIC',
+          npmRegistry: 'https://npm.corp.example/repository/npm/',
           publishedVersion: { version: '2.0.0', status: 'PUBLISHED' },
           versions: [{ version: '2.0.0', latest: true }, { version: '1.0.0', yanked: true }],
         },

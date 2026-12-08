@@ -10603,7 +10603,6 @@ export interface components {
             avatarUrl?: string | null;
             ownerReadOnly?: boolean;
             packageName?: string;
-            installPrompt?: string;
             npmRegistry?: string;
             gitUrl?: string;
             gitCommit?: string;

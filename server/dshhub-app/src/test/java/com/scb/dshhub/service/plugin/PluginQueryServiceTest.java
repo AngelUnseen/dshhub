@@ -494,7 +494,8 @@ class PluginQueryServiceTest {
                 PluginDetailDTO detail =
                         service.getPluginDetail("team-a", "hello", caller.userId(), caller.roles(), caller.platformRoles());
                 assertThat(detail.manualInstallCommand() == null).isEqualTo(inPublicIndex);
-                assertThat(detail.npmRegistry()).isEqualTo(inPublicIndex ? null : "https://registry.npmjs.org");
+                // registry 与可见性无关：公共插件也要下发，前端拼提示词命令时带 --registry。
+                assertThat(detail.npmRegistry()).isEqualTo("https://registry.npmjs.org");
             } else {
                 // 看不到就是 403 异常：不再由调用方读 denial 再翻译成状态码。
                 assertThatThrownBy(() -> service.getPluginDetail("team-a", "hello",

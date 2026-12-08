@@ -17,6 +17,13 @@ describe('plugin install prompt inputs', () => {
     expect(pluginInstallCommand('demo@2.0.0')).not.toContain('--ignore-scripts')
   })
 
+  it('有 registry 就追加 --registry；没有则保持裸命令（不留空参数）', () => {
+    expect(pluginInstallCommand('demo@2.0.0', 'https://npm.corp.example/repository/npm/'))
+      .toBe('dsh plugin --profile <profile> add demo@2.0.0 --registry https://npm.corp.example/repository/npm/')
+    expect(pluginInstallCommand('demo@2.0.0', null)).toBe('dsh plugin --profile <profile> add demo@2.0.0')
+    expect(pluginInstallCommand('demo@2.0.0', '')).toBe('dsh plugin --profile <profile> add demo@2.0.0')
+  })
+
   it('续命窗口保持 60s（与后端原 S17 口径一致）', () => {
     expect(INSTALL_PROMPT_MAX_AGE_MS).toBe(60_000)
   })

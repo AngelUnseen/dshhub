@@ -58,7 +58,8 @@ import java.util.List;
  * @param ownerReadOnly 作者本人是否已不在该 TEAM 空间（只能查看、不能修改）；
  *        与技能侧同名字段同义，前端据此显示只读提示条
  * @param packageName npm 包名
- * @param npmRegistry npm registry resolved for the current restricted version
+ * @param npmRegistry npm registry of the published version — the install prompt must pass it as
+ *        {@code --registry} (internal-source packages are not installable without it); null when unpublished
  * @param gitUrl Git 来源最新上架版本的规范化仓库地址；非 Git 来源为 {@code null}
  * @param gitCommit Git 来源最新上架版本锁定的默认分支 HEAD commit；非 Git 来源为 {@code null}
  * @param manualInstallCommand 当前受限版本的手工安装命令

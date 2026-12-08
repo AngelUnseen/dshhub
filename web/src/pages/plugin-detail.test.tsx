@@ -4,8 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest'
 import { PluginDetailPage } from './plugin-detail'
 
-// 安装提示词由前端组装（服务端只给包名 + 已上架版本），期望值按同一口径拼出来。
-const prompt = 'plugin.pages.installPrompt demo@2.0.0 dsh plugin --profile <profile> add demo@2.0.0'
+// 安装提示词由前端组装（服务端只给包名 + 已上架版本 + registry），期望值按同一口径拼出来。
+const registry = 'https://npm.corp.example/repository/npm/'
+const prompt = `plugin.pages.installPrompt demo@2.0.0 dsh plugin --profile <profile> add demo@2.0.0 --registry ${registry}`
 const copy = vi.fn().mockResolvedValue(undefined)
 const refetch = vi.fn()
 const versionsRefetch = vi.fn()
@@ -22,6 +23,8 @@ let pending = false
 let rejected = false
 // 作者已不在该 TEAM 空间：服务端给出只读标记并扣掉 canManageLifecycle，页面只显示提示条。
 let readOnly = false
+// 已上架版本的状态：只有 PUBLISHED 才给复制提示词按钮（草稿/在途没有可安装制品）。
+let publishedStatus = 'PUBLISHED'
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
@@ -76,11 +79,13 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
       status: active ? 'ACTIVE' : 'ARCHIVED',
       hidden,
       visibility: 'PUBLIC',
+      // 公共插件也下发 registry：提示词命令必须带 --registry，否则内网包装不上。
+      npmRegistry: registry,
       // 版本三件套与后端投影同形：草稿口径下 headline 就是 ownerPreviewVersion。
       headlineVersion: draft
         ? { id: 2, version: '0.1.0', status: 'APPROVED' }
         : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
-      publishedVersion: draft ? null : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
+      publishedVersion: draft ? null : { id: 1, version: '2.0.0', status: publishedStatus },
       ownerPreviewVersion: draft
         ? { id: 2, version: '0.1.0', status: rejected ? 'REJECTED' : 'APPROVED' }
         : pending ? { id: 3, version: '2.1.0', status: 'PENDING_REVIEW' } : null,
@@ -109,6 +114,7 @@ afterEach(() => {
   pending = false
   rejected = false
   readOnly = false
+  publishedStatus = 'PUBLISHED'
   refetch.mockReset()
   versionsRefetch.mockReset()
   cleanup()
@@ -143,6 +149,17 @@ it('renders the owner preview for an unpublished plugin without any install info
 
   fireEvent.click(screen.getByRole('button', { name: 'plugin.review.publishRetry' }))
   expect(retryPublish).toHaveBeenCalledWith('team', 'demo', '0.1.0')
+})
+
+it('hides both copy-prompt buttons when the published version is not actually PUBLISHED', () => {
+  // 已上架版本一旦不是 PUBLISHED（撤版/在途），提示词就没有可安装的坐标：
+  // 概述里的复制按钮与侧栏「复制给 DSH 安装」必须一起消失，避免复制出一条装不上的命令。
+  publishedStatus = 'YANKED'
+  render(<PluginDetailPage />)
+
+  expect(screen.queryByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'plugin.detail.copyForDsh.button' })).toBeNull()
+  expect(screen.queryByText(/dsh plugin --profile/)).toBeNull()
 })
 
 it('renders the reviewer feedback when the owner preview was rejected', () => {
@@ -257,9 +274,11 @@ it('S19 renders one copy action for the latest version and read-only history', a
 
 it('S17 refreshes stale details and copies the replacement prompt verbatim', async () => {
   dataUpdatedAt = Date.now() - 61_000
-  const replacement = 'plugin.pages.installPrompt demo@1.0.0 dsh plugin --profile <profile> add demo@1.0.0'
+  const replacement = `plugin.pages.installPrompt demo@1.0.0 dsh plugin --profile <profile> add demo@1.0.0 --registry ${registry}`
   refetch.mockResolvedValue({ data: {
     packageName: 'demo',
+    visibility: 'PUBLIC',
+    npmRegistry: registry,
     publishedVersion: { id: 3, version: '1.0.0', status: 'PUBLISHED' },
   } })
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })

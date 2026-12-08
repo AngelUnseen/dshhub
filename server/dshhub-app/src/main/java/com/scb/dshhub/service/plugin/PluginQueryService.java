@@ -140,7 +140,7 @@ public class PluginQueryService {
      * @param ownerDisplayName 作者展示名；账号缺失为 {@code null}
      * @param visibility 可见范围
      * @param promptCopyCount 提示词复制次数
-     * @param npmRegistry 受限版本解析出的 registry
+     * @param npmRegistry 已上架版本解析出的 registry（提示词命令与受限手工命令共用；未上架或无来源为 {@code null}）
      * @param gitUrl Git 来源的仓库地址
      * @param gitCommit Git 来源锁定的 commit
      * @param manualInstallCommand 受限版本的手工安装命令
@@ -277,19 +277,23 @@ public class PluginQueryService {
         PluginVersion headline = headlineVersion == null ? null
                 : pluginVersionRepository.findById(headlineVersion.id()).orElse(null);
         boolean published = publishedVersion != null && headline != null;
-        // 「已上架」决定安装字段是否下发；「完全公开」决定给整句提示词还是 registry + 手工命令。
+        // 「已上架」决定安装字段是否下发；「完全公开」只影响手工命令（公开侧走安装提示词）。
         boolean publiclyVisible = pluginVisibilityChecker.canAccess(plugin, null, Map.of(), Set.of());
         boolean gitSource = headline != null && headline.getSourceType() == PluginSourceType.GIT;
         String version = published ? headline.getVersion() : null;
-        // 受限范围打不开公开安装文档（{@code /dsh/install/**} 匿名一律 404），改给 registry 与手工命令。
-        Optional<DshIndexSource> restrictedSource = published && !publiclyVisible
+        // registry 对所有已上架版本都解析：内网源的包不显式带 `--registry` 会装到公网同名包或直接 404，
+        // 因此前端拼提示词命令时也要用它（不再只服务于受限插件的手工命令）。
+        Optional<DshIndexSource> installSource = published
                 ? resolveSource(plugin.getPackageName(), headline)
                 : Optional.empty();
-        String manualInstallCommand = restrictedSource
-                .map(source -> source.isGit()
-                        ? PluginInstallDocTemplate.gitCommand(source.url(), source.commit())
-                        : PluginInstallDocTemplate.command(plugin.getPackageName(), version))
-                .orElse(null);
+        // 受限范围打不开公开安装文档（{@code /dsh/install/**} 匿名一律 404），才额外给手工命令。
+        String manualInstallCommand = published && !publiclyVisible
+                ? installSource
+                        .map(source -> source.isGit()
+                                ? PluginInstallDocTemplate.gitCommand(source.url(), source.commit())
+                                : PluginInstallDocTemplate.command(plugin.getPackageName(), version))
+                        .orElse(null)
+                : null;
         boolean isReadOnly = ownerAccess.isReadOnly(plugin, userId, platformRoles);
 
         return new PluginDetailDTO(
@@ -314,7 +318,7 @@ public class PluginQueryService {
                 plugin.getActiveAvatarId(),
                 isReadOnly,
                 plugin.getPackageName(),
-                restrictedSource.map(DshIndexSource::registry).orElse(null),
+                installSource.map(DshIndexSource::registry).orElse(null),
                 gitSource ? headline.getGitUrl() : null,
                 gitSource ? headline.getGitCommit() : null,
                 manualInstallCommand);

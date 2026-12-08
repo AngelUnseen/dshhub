@@ -63,6 +63,9 @@ export function PluginDetailPage() {
   // 版本三件套与技能详情页（skill-detail.tsx）同一读法：page 只读投影，不自己按口径拼版本。
   const headlineVersion = detail.data ? getPluginHeadlineVersion(detail.data) : null
   const publishedVersion = detail.data ? getPluginPublishedVersion(detail.data) : null
+  // 复制提示词的按钮只对「已上架」版本开放：草稿、在途（待审 / 扫描中）都没有可安装制品，
+  // 出现按钮只会让 agent 去装一个还没发布的坐标。
+  const copyableVersion = publishedVersion?.status === 'PUBLISHED' ? publishedVersion.version : null
   const ownerPreviewVersion = detail.data ? getPluginOwnerPreviewVersion(detail.data) : null
   // 未上架插件的作者预览：与已上架分支共用同一套版式，只是没有安装信息、改由草稿横幅交代状态。
   const isDraft = detail.data ? isPluginOwnerPreview(detail.data) : false
@@ -97,20 +100,20 @@ export function PluginDetailPage() {
   const isRejectedPreview = isDraft && headlineVersion?.status === 'REJECTED'
   const promptCopyCount = (detail.data?.promptCopyCount ?? 0) + (copies[coordinate] ?? 0)
   const displayName = detail.data?.displayName ?? detail.data?.packageName ?? slug
-  // 安装提示词由前端组装（服务端只给 packageName 与已上架版本）：两处版本取同一个 coordinate，
+  // 安装提示词由前端组装（服务端只给 packageName、已上架版本与 registry）：两处版本取同一个 coordinate，
   // 逐字符一致由单变量保证。公开索引以外（受限范围）的插件照旧不给提示词，改由手工命令 + registry。
-  const installCoordinate = detail.data
+  const installCoordinate = detail.data && copyableVersion
     ? pluginInstallCoordinate(
         detail.data.packageName,
-        detail.data.visibility === 'PUBLIC' ? publishedVersion?.version : null,
+        detail.data.visibility === 'PUBLIC' ? copyableVersion : null,
       )
     : null
-  const buildInstallPrompt = (coordinate: string) =>
+  const buildInstallPrompt = (coordinate: string, registry?: string | null) =>
     t('plugin.pages.installPrompt', {
       coordinate,
-      command: pluginInstallCommand(coordinate),
+      command: pluginInstallCommand(coordinate, registry),
     })
-  const installPrompt = installCoordinate ? buildInstallPrompt(installCoordinate) : null
+  const installPrompt = installCoordinate ? buildInstallPrompt(installCoordinate, detail.data?.npmRegistry) : null
 
   const retry = useMutation({
     mutationFn: (version: string) => retryPluginPublish(namespace, slug, version),
@@ -122,12 +125,16 @@ export function PluginDetailPage() {
 
     return detail.refetch({ throwOnError: true, cancelRefetch: false }).then(result => {
       // 陈旧详情重取后按最新版本重新组装：提示词内容全部来自响应，页面不缓存旧句子。
-      const fresh = pluginInstallCoordinate(
-        result.data?.packageName,
-        getPluginPublishedVersion(result.data ?? {})?.version,
-      )
+      const freshDetail = result.data ?? {}
+      const freshPublished = getPluginPublishedVersion(freshDetail)
+      const fresh = freshPublished?.status === 'PUBLISHED'
+        ? pluginInstallCoordinate(
+            freshDetail.packageName,
+            freshDetail.visibility === 'PUBLIC' ? freshPublished.version : null,
+          )
+        : null
       if (!fresh) throw new Error('Install prompt is unavailable')
-      return buildInstallPrompt(fresh)
+      return buildInstallPrompt(fresh, freshDetail.npmRegistry)
     })
   }
 
@@ -306,16 +313,16 @@ export function PluginDetailPage() {
             <TabsContent value="overview" className="mt-6">
               <Card className="p-8 space-y-6">
                 {/* 插件没有 README：概述承载「怎么装」与「从哪来」两块正文，摘要留在页头做一句话说明。 */}
-                {((publishedVersion?.version && installPrompt) || detail.data.manualInstallCommand) ? (
+                {((copyableVersion && installPrompt) || detail.data.manualInstallCommand) ? (
                   <section className="space-y-4">
                     <div className="flex items-center gap-2">
                       <Terminal className="w-4 h-4 text-muted-foreground" />
                       <h2 className="text-sm font-semibold font-heading text-foreground">{t('plugin.pages.install')}</h2>
                     </div>
                     {/* 安装块只认已上架版本：草稿没有可安装制品，提示词在草稿口径下也为空。 */}
-                    {publishedVersion?.version && installPrompt && (
+                    {copyableVersion && installPrompt && (
                       <div className="space-y-2">
-                        <p className="text-sm text-foreground">{t('plugin.pages.currentVersion', { version: publishedVersion.version })}</p>
+                        <p className="text-sm text-foreground">{t('plugin.pages.currentVersion', { version: copyableVersion })}</p>
                         <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{installPrompt}</p>
                         <PluginCopyButton value={resolveInstallPrompt.bind(null, installPrompt)} prompt
                           onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
@@ -350,7 +357,7 @@ export function PluginDetailPage() {
                     <p className="text-sm text-muted-foreground">{t('plugin.detail.source.resolvedHint')}</p>
                   </section>
                 )}
-                {!(publishedVersion?.version && installPrompt) && !detail.data.manualInstallCommand && !detail.data.gitCommit && (
+                {!(copyableVersion && installPrompt) && !detail.data.manualInstallCommand && !detail.data.gitCommit && (
                   <div>
                     <div className="text-base font-semibold text-foreground">{t('plugin.detail.noSummaryTitle')}</div>
                     <p className="mt-2 text-sm text-muted-foreground">{t('plugin.detail.noSummaryDescription')}</p>
@@ -452,7 +459,7 @@ export function PluginDetailPage() {
 
           {/* 与技能侧同形：分发入口是侧栏里的独立整宽按钮，不塞进状态卡。
               与「概述」里的安装块同源、同一条提示词；草稿态没有可安装制品，故不渲染。 */}
-          {publishedVersion?.version && installPrompt && (
+          {copyableVersion && installPrompt && (
             <InstallForDshButton analyticsId="plugin.install.copy"
               value={resolveInstallPrompt.bind(null, installPrompt)}
               onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
