@@ -1,4 +1,4 @@
-.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-bootstrap db-check db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci plugin-index-verify plugin-index-fixture plugin-index-contract-check web-lint-gate
+.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci plugin-index-verify plugin-index-fixture plugin-index-contract-check web-lint-gate
 
 .DEFAULT_GOAL := help
 DEV_DIR := .dev
@@ -50,7 +50,6 @@ help: ## 显示帮助
 
 dev: ## 启动本地开发环境（依赖服务，含 skill-scanner）
 	$(DEV_COMPOSE) up -d --wait --remove-orphans
-	@bash scripts/db-bootstrap.sh
 	@echo "Services ready."
 	@echo "Start backend with: make dev-server"
 	@echo "Start frontend with: make dev-web"
@@ -343,12 +342,6 @@ db-reset: ## 重置数据库
 	$(DEV_COMPOSE) down -v --remove-orphans
 	$(DEV_COMPOSE) up -d --wait --remove-orphans postgres
 	cd server && ./mvnw flyway:migrate -pl dshhub-app
-
-db-bootstrap: ## 校正本地库角色/密码/库与 compose 一致（幂等，不删数据）
-	@bash scripts/db-bootstrap.sh
-
-db-check: ## 只校验后端凭据能否登录本地库（不写库）
-	@bash scripts/db-bootstrap.sh --check
 
 validate-release-config: ## 校验发布环境变量文件（默认 .env.release）
 	./scripts/validate-release-config.sh .env.release

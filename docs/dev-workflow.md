@@ -73,6 +73,12 @@ or the Compose environment.
 | `make namespace-smoke`           | Run namespace workflow smoke test |
 | `make db-reset`                  | Reset database only              |
 
+`make dev-all-down` keeps the Compose volumes; `make dev-all-reset` deletes them. PostgreSQL
+credentials (`POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB`) are only applied by `initdb`
+on an **empty** data directory, so **changing them requires `make dev-all-reset`** — a retained
+volume keeps the old role, and the backend then fails with `password authentication failed`
+(28P01, returned even when the role does not exist). Nothing checks this at startup.
+
 ### Claude + Codex parallel workflow
 
 When two agents need to work in parallel, do not point both of them at the same checkout. Create isolated task worktrees instead:

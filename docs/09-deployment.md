@@ -179,7 +179,43 @@ docker compose --env-file .env.release -f compose.release.yml up -d
 - Web UI: `DSHHUB_PUBLIC_BASE_URL`
 - Backend API: `http://localhost:8080`
 
-### 5.2 连接外部 Redis Cluster
+### 5.2 数据库凭据与存量卷
+
+`compose.release.yml` 的 `postgres` 只声明 `POSTGRES_USER` / `POSTGRES_PASSWORD` /
+`POSTGRES_DB`，角色与库由 `initdb` 在**数据卷为空时**创建。已经部署过、`postgres_data`
+卷仍在的实例，改了 `.env.release` 里的这三个变量不会生效：`server` 会反复重启并报
+`password authentication failed for user ...`（角色不存在时 PostgreSQL 同样返回 28P01）。
+
+卷是可重建资源，按数据能否丢弃分两种情况：
+
+| 场景 | 做法 |
+|---|---|
+| 首次部署，或数据可丢弃 | `docker compose --env-file .env.release -f compose.release.yml down --volumes` 后再 `up -d`，`initdb` 按新变量重建角色与库 |
+| 数据必须保留 | 以容器内的初始超级用户执行一条 SQL 就地修正，不删数据（见下） |
+
+以下命令需先在当前 shell 载入变量：`set -a; . .env.release; set +a`。
+
+```bash
+# 只改了密码：对齐既有角色（把 <cluster-superuser> 换成该卷 initdb 时的角色）
+docker compose --env-file .env.release -f compose.release.yml exec -T postgres \
+  psql -U <cluster-superuser> -d postgres -c "ALTER ROLE ${POSTGRES_USER} LOGIN PASSWORD '${POSTGRES_PASSWORD}'"
+
+# 角色/库本身缺失：先建再授权（库已存在时跳过 CREATE DATABASE）
+docker compose --env-file .env.release -f compose.release.yml exec -T postgres \
+  psql -U <cluster-superuser> -d postgres \
+    -c "CREATE ROLE ${POSTGRES_USER} LOGIN PASSWORD '${POSTGRES_PASSWORD}'" \
+    -c "CREATE DATABASE ${POSTGRES_DB} OWNER ${POSTGRES_USER}"
+```
+
+执行前后都可以只读确认后端能否登录（`select 1` 成功即通）：
+
+```bash
+docker compose --env-file .env.release -f compose.release.yml exec -T \
+  -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
+  psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc 'select 1'
+```
+
+### 5.3 连接外部 Redis Cluster
 
 发布 Compose 默认仍使用内置单机 Redis。连接外部 Redis Cluster 时，在
 `.env.release` 中设置标准 Spring Boot 配置，不需要额外的模式开关：
@@ -210,7 +246,7 @@ make test-redis-cluster
 
 该检查覆盖 Spring Data 读写、Spring Session 保存/读取/删除和 Redisson Stream。
 
-### 5.3 连接外部 Redis Sentinel
+### 5.4 连接外部 Redis Sentinel
 
 Sentinel 使用标准 Spring Boot 配置。数据节点和 Sentinel 可以使用不同 ACL：
 
@@ -228,7 +264,7 @@ Sentinel 配置优先于 Cluster 和单机 `host`/`port`。在 Kubernetes 等 Se
 返回地址与客户端入口不一致的环境中，可以将
 `DSHHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST` 设为 `false`。
 
-### 5.4 关键文件
+### 5.5 关键文件
 
 - `compose.release.yml`
   - 使用发布镜像，不在用户机器上执行本地构建
@@ -255,7 +291,7 @@ DSHHUB_STORAGE_S3_DISABLE_CHUNKED_ENCODING=true
 docker compose --env-file .env.release -f compose.release.yml up -d --force-recreate server
 ```
 
-### 5.5 镜像标签约定
+### 5.6 镜像标签约定
 
 - `edge`
   - `main` 分支最新构建
