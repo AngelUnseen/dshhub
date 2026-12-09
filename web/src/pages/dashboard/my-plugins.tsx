@@ -108,7 +108,7 @@ export function MyPluginsPage() {
       <DashboardPageHeader
         title={t('plugin.pages.mine')}
         subtitle={t('plugin.pages.mineDescription')}
-        actions={<PluginSubmitButton />}
+        actions={<PluginSubmitButton labelKey="plugin.pages.publishNew" withIcon />}
       />
       <section aria-label={t('plugin.pages.filterLabel')} className={`${styles.filterPanel} border border-border/60`}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

@@ -10,6 +10,10 @@ import { clearDynamicImportReloadGuard, recoverFromDynamicImportError } from '@/
 import { normalizeSearchQuery } from '@/shared/lib/search-query'
 import { captureInvitationFragment } from '@/shared/lib/namespace-invitation'
 import { validateReviewSearch } from '@/features/review/review-route-search'
+import {
+  isPluginMarketSort,
+  type PluginMarketSearch,
+} from '@/features/plugin/plugin-market-search'
 
 /**
  * Central route registry for the DSHHub web app.
@@ -318,8 +322,12 @@ const searchRoute = createRoute({
 const pluginsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/plugins',
-  validateSearch: (search: Record<string, unknown>): { label?: string; page: number } => ({
+  // 与 `/search` 同形：关键词 / 排序 / 分页都进地址，落地形态固定为
+  // `/plugins?q=&sort=newest&page=0`，直链、刷新与分享看到的是同一份结果。
+  validateSearch: (search: Record<string, unknown>): PluginMarketSearch => ({
+    q: normalizeSearchQuery(typeof search.q === 'string' ? search.q : ''),
     label: typeof search.label === 'string' && search.label ? search.label : undefined,
+    sort: isPluginMarketSort(search.sort) ? search.sort : 'newest',
     page: typeof search.page === 'number' && Number.isSafeInteger(search.page) && search.page >= 0
       ? Math.min(search.page, 2147483647) : 0,
   }),

@@ -1,17 +1,21 @@
 /** @vitest-environment jsdom */
 
 import type { ReactNode } from 'react'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PluginsPage } from './plugins'
 
 const navigate = vi.fn()
 
+const routerSearch = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
+
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useNavigate: () => navigate,
-  useSearch: () => ({}),
+  useSearch: () => routerSearch.current,
 }))
+
+const marketArgs = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 
 vi.mock('react-i18next', async importOriginal => ({
   ...await importOriginal<typeof import('react-i18next')>(),
@@ -51,7 +55,13 @@ const market = {
   refetch: vi.fn(),
 }
 
-vi.mock('@/features/plugin/plugin-label-queries', () => ({ usePluginLabelMarket: () => market }))
+vi.mock('@/features/plugin/plugin-label-queries', () => ({
+  // 记下页面实际传给请求的参数，用来验证「地址是唯一数据来源」。
+  usePluginLabelMarket: (args: Record<string, unknown>) => {
+    marketArgs.current = args
+    return market
+  },
+}))
 
 // 索引地址由页面拼好后真探测一次；这里只桩掉探测结果（默认通过）。
 const indexUrl = `${window.location.origin}/dsh/index.json`
@@ -75,6 +85,10 @@ describe('PluginsPage 市场页结构', () => {
     cleanup()
     localStorage.clear()
     navigate.mockReset()
+    market.data = { pages: [{ items: marketItems, total: marketItems.length }] }
+    routerSearch.current = {}
+    marketArgs.current = {}
+    window.history.replaceState({}, '', '/')
   })
 
   it('提交与我的插件入口只由登录态控制', () => {
@@ -158,5 +172,62 @@ describe('PluginsPage 市场页结构', () => {
     // 两件插件都照常渲染：没有收藏开关就没有"只剩已收藏"的分支。
     expect(screen.getByText('Ops 工具集')).toBeTruthy()
     expect(screen.getByText('Web 搜索')).toBeTruthy()
+  })
+
+  it('空市场且没有筛选时也只说「未找到结果」，与技能市场严格一致', () => {
+    market.data = { pages: [{ items: [], total: 0 }] }
+    render(<PluginsPage />)
+
+    expect(screen.getByRole('heading', { name: 'search.noResults' })).toBeTruthy()
+    // 没有筛选就不该给「清空搜索与标签」：没东西可清。
+    expect(screen.queryByRole('button', { name: 'search.market.reset' })).toBeNull()
+  })
+
+  it('标签筛选 0 结果同样是「未找到结果」，并给恢复入口', () => {
+    market.data = { pages: [{ items: [], total: 0 }] }
+    routerSearch.current = { q: '', label: 'verified', sort: 'newest', page: 0 }
+    render(<PluginsPage />)
+
+    expect(screen.getByRole('heading', { name: 'search.noResults' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'search.market.reset' }))
+    expect(navigate).toHaveBeenCalledWith({ search: { q: '', label: undefined, sort: 'newest', page: 0 } })
+  })
+
+  it('关键词筛选 0 结果时描述里带上关键词本身', () => {
+    market.data = { pages: [{ items: [], total: 0 }] }
+    routerSearch.current = { q: 'vector', sort: 'newest', page: 0 }
+    render(<PluginsPage />)
+
+    // 测试里的 t() 会带上插值参数，用来确认文案拿到的是当前关键词。
+    expect(screen.getByText(/plugin\.pages\.noResultsFor/)).toBeTruthy()
+  })
+
+  it('地址里的 q / sort 就是请求参数，落地补全为与技能市场同形的参数集', () => {
+    routerSearch.current = { q: 'ops', label: undefined, sort: 'name', page: 0 }
+    render(<PluginsPage />)
+
+    expect(marketArgs.current).toMatchObject({ q: 'ops', sort: 'name' })
+    expect(navigate).toHaveBeenCalledWith({ search: { q: 'ops', label: undefined, sort: 'name', page: 0 }, replace: true })
+  })
+
+  it('关键词回车才写进地址，输入过程不改地址', () => {
+    routerSearch.current = {}
+    render(<PluginsPage />)
+    navigate.mockClear()
+
+    const input = screen.getByRole('textbox')
+    fireEvent.change(input, { target: { value: '  ops  ' } })
+    expect(navigate).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'searchBar.button' }))
+    expect(navigate).toHaveBeenCalledWith({ search: { q: 'ops', label: undefined, sort: 'newest', page: 0 }, replace: true })
+  })
+
+  it('地址里已有 q / sort / page 时不再重复跳转', () => {
+    window.history.replaceState({}, '', '/plugins?q=&sort=newest&page=0')
+    routerSearch.current = { q: '', sort: 'newest', page: 0 }
+    render(<PluginsPage />)
+
+    expect(navigate).not.toHaveBeenCalled()
   })
 })

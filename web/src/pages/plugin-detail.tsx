@@ -140,8 +140,9 @@ export function PluginDetailPage() {
   }
 
   // 与技能侧同形：返回按钮回到插件市场，不依赖浏览器历史，避免从外链深链返回时离开站内。
+  // 路由参数与市场页同形（`?q=&sort=newest&page=0`），回去即是未被筛掉的全量列表。
   const handleBack = () => {
-    navigate({ to: '/plugins', search: { page: 0 } })
+    navigate({ to: '/plugins', search: { q: '', sort: 'newest', page: 0 } })
   }
 
   if (detail.isPending) {
@@ -256,7 +257,7 @@ export function PluginDetailPage() {
               <p className="text-lg text-muted-foreground leading-relaxed">{detail.data.summary}</p>
             )}
             <PluginHeaderLabels labels={labels}
-              labelSearch={slug => ({ label: slug, page: 0 })} />
+              labelSearch={slug => ({ q: '', label: slug, sort: 'newest', page: 0 })} />
             {isDraft && (
               <Card data-testid="plugin-draft-banner" className="border-amber-500/30 bg-amber-500/5 p-4 space-y-2 text-sm text-muted-foreground">
                 <div className="font-medium text-foreground">{t('plugin.draft.title')}</div>

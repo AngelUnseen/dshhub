@@ -124,7 +124,8 @@ export function PluginPublishSettings({
           >
             {t(visibilityHintKey(visibility))}
           </p>
-          <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.visibility.help')}</p>
+          {/* 与技能发布页同一句审核说明：可见范围之外不再叠加第二句索引提示。 */}
+          <p className="text-xs leading-5 text-muted-foreground">{t('publish.reviewNotice.description')}</p>
         </div>
       </div>
     </aside>

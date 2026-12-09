@@ -11,6 +11,8 @@ type PluginDetail = components['schemas']['PluginDetailResponse']
 export const pluginLabelQueryKeys = {
   list: ['plugins', 'list'] as const,
   namespace: (namespace: string) => ['plugins', 'namespace', namespace] as const,
+  // 命名空间管理页的「插件」页签：与市场列表分开缓存，避免无限滚动与分页两种取数形态互相污染。
+  namespaceList: (namespace: string) => ['plugins', 'namespace-list', namespace] as const,
   detail: (namespace: string, slug: string) => ['plugins', 'detail', namespace, slug] as const,
   labels: getPluginLabelsQueryKey,
 }
@@ -45,6 +47,32 @@ export function usePluginLabelMarket({
     getNextPageParam: (last, pages) => pages.length * size < (last.total ?? 0) ? pages.length : undefined,
     // 市场列表是匿名页：与技能侧 `useMarketSkills` 一致，读失败只落在本区块，
     // 不触发全局 401 硬跳登录（否则未登录访客会被整页踢走）。
+    meta: { skipGlobalErrorHandler: true },
+  })
+}
+
+/**
+ * 命名空间管理页「插件」页签的分页列表。
+ *
+ * <p>与技能页签（`NamespaceSkills`）同形：一次取一页、由 `Pagination` 翻页；接口仍是
+ * `/api/web/plugins`，可见范围由调用者身份决定，不在前端二次过滤。
+ */
+export function useNamespacePlugins({
+  namespace, page, size, locale, userId,
+}: {
+  namespace: string
+  page: number
+  size: number
+  locale: string
+  userId?: string
+}) {
+  return useQuery({
+    queryKey: [...pluginLabelQueryKeys.namespaceList(namespace), { page, size, locale, userId }],
+    enabled: !!userId,
+    queryFn: ({ signal }) => {
+      const params = new URLSearchParams({ namespace, page: String(page), size: String(size) })
+      return fetchJson<PluginSearchResponse>(`${WEB_API_PREFIX}/plugins?${params}`, { signal })
+    },
     meta: { skipGlobalErrorHandler: true },
   })
 }

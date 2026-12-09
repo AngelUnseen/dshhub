@@ -26,7 +26,7 @@ class PluginPreviewTest {
         assertEquals(Duration.ofHours(1), defaults.zipTtl());
         assertEquals(Duration.ofHours(2), defaults.gitTtl());
 
-        PluginPreviewConfig nulls = new PluginPreviewConfig(null, null);
+        PluginPreviewConfig nulls = new PluginPreviewConfig((Duration) null, (Duration) null);
         assertEquals(Duration.ofHours(1), nulls.zipTtl());
         assertEquals(Duration.ofHours(2), nulls.gitTtl());
 

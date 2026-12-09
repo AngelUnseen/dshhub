@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import type { LabelItem } from '@/api/types'
+import type { PluginMarketSearch } from './plugin-market-search'
 import { useVisibleLabels } from '@/shared/hooks/use-label-queries'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
@@ -37,7 +38,7 @@ export function PluginLabelChips({ selected, onSelect }: {
  */
 export function PluginHeaderLabels({ labels, labelSearch }: {
   labels: LabelItem[]
-  labelSearch?: (slug: string) => { label: string; page: number }
+  labelSearch?: (slug: string) => PluginMarketSearch
 }) {
   const { t } = useTranslation()
   if (labels.length === 0) return null

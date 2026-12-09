@@ -9,9 +9,9 @@ import { PluginMarketCard } from '@/features/plugin/plugin-market-card'
 import { PluginMarketControls } from '@/features/plugin/plugin-market-controls'
 import { PluginCopyButton } from '@/features/plugin/plugin-page-display'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
+import { isPluginMarketSort, type PluginMarketSearch, type PluginMarketSort } from '@/features/plugin/plugin-market-search'
 import { EmptyState } from '@/shared/components/empty-state'
 import { SkeletonList } from '@/shared/components/skeleton-loader'
-import { useDebounce } from '@/shared/hooks/use-debounce'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
@@ -23,15 +23,21 @@ const PAGE_SIZE = 24
  * <p>页面不渲染可见的页标题与"插件列表"小节标题（与技能市场 `SearchPage` 一致）：
  * 身份由导航选中态承担，列表区的可访问标题放在筛选面板内。索引源区块与列表区直接相邻，
  * 不套模块卡片框，也不出现"模块一 / 模块二"字样。
+ *
+ * <p>路由参数与技能市场对齐：`q` / `sort` / `page` 一律由地址承载，页面唯一的结果来源是
+ * `useSearch({ from: '/plugins' })`。关键词回车才生效（与技能市场一致），排序与标签即时生效。
  */
 export function PluginsPage() {
   const { t, i18n } = useTranslation()
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate({ from: '/plugins' })
-  const { label } = useSearch({ from: '/plugins' })
-  const [keywords, setKeywords] = useState('')
-  const [sort, setSort] = useState('newest')
-  const q = useDebounce(keywords.trim())
+  const search = useSearch({ from: '/plugins' })
+  const label = search.label
+  const q = search.q ?? ''
+  const sort: PluginMarketSort = isPluginMarketSort(search.sort) ? search.sort : 'newest'
+  // 输入框只是"草稿"：回车 / 点搜索才写进地址；地址变了（前进后退、外链）再回灌。
+  const [keywords, setKeywords] = useState(q)
+  useEffect(() => { setKeywords(q) }, [q])
   const locale = i18n.resolvedLanguage ?? i18n.language
   const sentinel = useRef<HTMLDivElement>(null)
   // 索引地址按当前源站拼（前端同源反代 /dsh/ 之后才是后端），并真请求一次确认可用；
@@ -44,6 +50,25 @@ export function PluginsPage() {
   const hasFilters = Boolean(q || label)
   const isUpdating = market.isFetching && !market.isPending && !market.isFetchingNextPage
   const hasMore = Boolean(market.hasNextPage)
+
+  // 与技能市场对齐：落地即把路由参数写全（`/plugins?q=&sort=newest&page=0`），
+  // 直链或刷新进来的裸 `/plugins` 也补成同一形态，复制地址时两处不会不一致。
+  const searchNormalized = useRef(false)
+  useEffect(() => {
+    if (searchNormalized.current) return
+    searchNormalized.current = true
+    if (typeof window === 'undefined') return
+    const current = new URLSearchParams(window.location.search)
+    if (current.has('q') && current.has('sort') && current.has('page')) return
+    void navigate({ search: { q, label, sort, page: 0 }, replace: true })
+  }, [label, navigate, q, sort])
+
+  const applySearch = useCallback((next: Partial<PluginMarketSearch>, replace = false) => {
+    void navigate({
+      search: { q, label, sort, page: 0, ...next },
+      ...(replace ? { replace: true } : {}),
+    })
+  }, [label, navigate, q, sort])
 
   const fetchNextPage = market.fetchNextPage
   const loadMore = useCallback(() => {
@@ -62,8 +87,7 @@ export function PluginsPage() {
 
   function clearFilters() {
     setKeywords('')
-    setSort('newest')
-    void navigate({ search: { label: undefined, page: 0 } })
+    applySearch({ q: '', label: undefined, sort: 'newest' })
   }
 
   return (
@@ -108,9 +132,10 @@ export function PluginsPage() {
       <PluginMarketControls
         query={keywords}
         onQueryChange={setKeywords}
-        onSearch={value => setKeywords(value)}
+        // 与技能市场一致：关键词回车才提交，提交即写进地址并回到第一页。
+        onSearch={value => { setKeywords(value); applySearch({ q: value.trim() }, true) }}
         selectedLabel={label}
-        onLabelChange={next => void navigate({ search: { label: next, page: 0 } })}
+        onLabelChange={next => applySearch({ label: next })}
         isUpdating={isUpdating}
       />
 
@@ -120,7 +145,7 @@ export function PluginsPage() {
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs text-muted-foreground">{t('plugin.pages.sort')}</span>
-          <Select value={sort} onValueChange={setSort}>
+          <Select value={sort} onValueChange={value => applySearch({ sort: value as PluginMarketSort })}>
             <SelectTrigger className="h-8 w-32 text-sm" aria-label={t('plugin.pages.sort')}><SelectValue /></SelectTrigger>
             <SelectContent density="compact" align="end" sideOffset={6} className="w-[var(--radix-select-trigger-width)] min-w-0">
               <SelectItem value="newest" data-analytics-id="plugin.sort.newest">{t('plugin.pages.latest')}</SelectItem>
@@ -176,14 +201,12 @@ export function PluginsPage() {
           </div>
         </>
       ) : (
+        // 与技能市场严格对齐：0 结果只有一种空态——市场本身没插件、标签没命中、
+        // 关键词没命中，都只说「未找到结果」，不再区分「暂无已上架插件」。
         <EmptyState
-          title={hasFilters ? t('search.noResults') : t('plugin.pages.emptyTitle')}
-          description={hasFilters ? undefined : t('plugin.pages.emptyDescription')}
-          action={hasFilters
-            ? <Button onClick={clearFilters}>{t('plugin.pages.clear')}</Button>
-            : isAuthenticated
-              ? <Link className={buttonVariants()} to="/dashboard/plugins/submit">{t('plugin.pages.empty')}</Link>
-              : undefined}
+          title={t('search.noResults')}
+          description={q ? t('plugin.pages.noResultsFor', { q }) : undefined}
+          action={hasFilters ? <Button onClick={clearFilters}>{t('search.market.reset')}</Button> : undefined}
         />
       )}
     </div>

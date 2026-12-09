@@ -1,154 +1,96 @@
-import { useState } from 'react'
-import { Link, useParams } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
+import { NamespaceHeader } from '@/features/namespace/namespace-header'
 import { NamespaceManagementBack, NamespaceManagementNav } from '@/features/namespace/namespace-management-nav'
-import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
-import { pluginLifecycle } from '@/features/plugin/plugin-page-display'
-import { PluginGovernanceControl, PluginLifecycleControl } from '@/features/plugin/plugin-governance-control'
-import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
-import { useVisibleLabels } from '@/shared/hooks/use-label-queries'
-import { useDebounce } from '@/shared/hooks/use-debounce'
-import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
-import { Button } from '@/shared/ui/button'
-import { Input } from '@/shared/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
+import { PluginMarketCard } from '@/features/plugin/plugin-market-card'
+import { useNamespacePlugins } from '@/features/plugin/plugin-label-queries'
+import { EmptyState } from '@/shared/components/empty-state'
+import { Pagination } from '@/shared/components/pagination'
+import { SkeletonList } from '@/shared/components/skeleton-loader'
+import { useNamespaceDetail } from '@/shared/hooks/use-namespace-queries'
 
-const statuses = ['PENDING', 'PUBLISHED', 'HIDDEN', 'ARCHIVED']
-const listPrefix = 'plugin.visibility.namespaceList'
-const PAGE_SIZE = 24
+const PAGE_SIZE = 20
 
+/**
+ * 命名空间管理 · 插件页签。
+ *
+ * <p>版式与技能页签（`namespace-management.tsx` + `NamespaceSkills`）保持一致：
+ * 返回入口 → 空间信息卡 → 页签 → 「插件列表」标题 → 三列卡片网格 → 分页 → 空态。
+ * 页签内不再放发布按钮，也不再提供状态 / 标签筛选与行内归档、隐藏操作——
+ * 这些属于「我的插件」的管理视图，空间页签只做浏览。
+ */
 export function NamespacePluginsPage() {
   const { slug } = useParams({ from: '/dashboard/namespaces/$slug/plugins' })
-  const { t } = useTranslation()
-  const namespaces = useMyNamespaces()
-  const namespace = namespaces.data?.find(item => item.slug === slug)
-
+  const { data: namespace } = useNamespaceDetail(slug)
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <NamespaceManagementBack />
-      {namespaces.isPending ? <p role="status">{t('common.loading')}</p> : namespaces.isError ? (
-        <p role="alert">{t('plugin.labels.marketFailed')}</p>
-      ) : namespace ? (
-        <>
-          <h1 className="font-heading text-3xl font-semibold">{namespace.displayName ?? slug}</h1>
-          <NamespaceManagementNav slug={slug} active="plugins" />
-          <PluginSubmitButton namespace={slug} />
-          <PluginList key={slug} namespace={slug} namespaceAdmin={
-            namespace.currentUserRole === 'OWNER' || namespace.currentUserRole === 'ADMIN'
-          } />
-        </>
-      ) : <p role="alert">{t('plugin.pages.spaceUnavailable')}</p>}
+      {namespace ? <NamespaceHeader namespace={namespace} /> : null}
+      <NamespaceManagementNav slug={slug} active="plugins" />
+      <NamespacePlugins key={slug} namespace={slug} />
     </div>
   )
 }
 
-function PluginList({ namespace, namespaceAdmin }: { namespace: string; namespaceAdmin: boolean }) {
+function NamespacePlugins({ namespace }: { namespace: string }) {
   const { t, i18n } = useTranslation()
-  const locale = i18n.resolvedLanguage ?? i18n.language
+  const navigate = useNavigate()
   const { user } = useAuth()
-  const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
-  // 与技能侧同口径：归档 / 撤版看空间管理员或所有者；隐藏 / 恢复看平台管理员。
-  const canManage = namespaceAdmin
-  const [keyword, setKeyword] = useState('')
-  const [status, setStatus] = useState('')
-  const [label, setLabel] = useState('')
-  const labels = useVisibleLabels()
-  const plugins = usePluginLabelMarket({
-    q: useDebounce(keyword.trim()),
-    label: label || undefined,
-    sort: 'newest',
-    size: PAGE_SIZE,
-    locale,
-    management: { namespace, userId: user?.userId },
-  })
-  const filtered = !!(keyword.trim() || status || label)
-  const rows = plugins.data?.pages.flatMap(page => page.items ?? [])
-    .filter(row => (!status || pluginLifecycle(row) === status))
+  const locale = i18n.resolvedLanguage ?? i18n.language
+  const [page, setPage] = useState(0)
 
-  function clearFilters() {
-    setKeyword('')
-    setStatus('')
-    setLabel('')
-  }
+  // 与技能页签同形：切换命名空间时回到第一页。
+  useEffect(() => {
+    setPage(0)
+  }, [namespace])
+
+  const plugins = useNamespacePlugins({ namespace, page, size: PAGE_SIZE, locale, userId: user?.userId })
+  const items = plugins.data?.items ?? []
+  const total = plugins.data?.total ?? 0
+  const totalPages = Math.max(Math.ceil(total / (plugins.data?.size || PAGE_SIZE)), 1)
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input className="w-full sm:w-64" value={keyword} onChange={event => setKeyword(event.target.value)}
-          placeholder={t(listPrefix + '.keyword')} aria-label={t(listPrefix + '.keyword')} />
-        <Select value={status || 'all'} onValueChange={value => setStatus(value === 'all' ? '' : value)}>
-          <SelectTrigger className="w-auto min-w-32" aria-label={t(listPrefix + '.allStatuses')}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t(listPrefix + '.allStatuses')}</SelectItem>
-            {statuses.map(value => <SelectItem key={value} value={value}>{t(listPrefix + '.status.' + value)}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={label || '__all__'} onValueChange={value => setLabel(value === '__all__' ? '' : value)}>
-          <SelectTrigger className="w-auto min-w-32" aria-label={t(listPrefix + '.allLabels')}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">{t(listPrefix + '.allLabels')}</SelectItem>
-            {labels.data?.map(item => <SelectItem key={item.slug} value={item.slug}>{item.displayName}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        {filtered && <Button variant="outline" onClick={clearFilters}>{t(listPrefix + '.clearFilters')}</Button>}
-      </div>
-      {plugins.isPending ? <p role="status">{t('common.loading')}</p> : plugins.isLoadingError ? (
-        <p role="alert">{t(plugins.error instanceof ApiError && plugins.error.status === 403
-          ? 'plugin.pages.spaceUnavailable' : 'plugin.labels.marketFailed')}</p>
-      ) : !rows?.length ? (
-        !plugins.hasNextPage && <p role="status">{t(listPrefix + (filtered ? '.noMatches' : '.empty'))}</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b text-muted-foreground">
-              <tr>
-                <th scope="col" className="p-2">{t('plugin.pages.list')}</th>
-                <th scope="col" className="p-2">{t('plugin.submit.confirm.visibility')}</th>
-                <th scope="col" className="p-2">{t('plugin.governance.manage')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(row => {
-                const { slug, status: rowStatus } = row
-                if (!slug || !rowStatus) return null
-                const lifecycle = pluginLifecycle(row)
-                const title = row.displayName || row.packageName || slug
+    <div className="space-y-8 animate-fade-up">
+      <div className="space-y-6">
+        <h2 className="text-2xl font-bold font-heading">{t('plugin.pages.list')}</h2>
+        {plugins.isPending ? (
+          <SkeletonList count={6} />
+        ) : plugins.isError ? (
+          <p role="alert">
+            {t(plugins.error instanceof ApiError && plugins.error.status === 403
+              ? 'plugin.pages.spaceUnavailable' : 'plugin.labels.marketFailed')}
+          </p>
+        ) : items.length ? (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {items.map((item, idx) => {
+                if (!item.namespace || !item.slug) return null
+                const itemNamespace = item.namespace
+                const itemSlug = item.slug
                 return (
-                  <tr key={slug} className="border-b">
-                    <th scope="row" className="p-2 font-medium">
-                      {lifecycle === 'PUBLISHED' ? (
-                        <Link className="text-primary underline" to="/plugins/$namespace/$slug" params={{ namespace, slug }}>
-                          {title}
-                        </Link>
-                      ) : title}
-                    </th>
-                    <td className="p-2">
-                      {lifecycle === 'PUBLISHED' && row.statusKey ? t(row.statusKey) : t(listPrefix + '.status.' + lifecycle)}
-                      {lifecycle === 'PUBLISHED' && row.noticeKey && <p className="text-muted-foreground">{t(row.noticeKey)}</p>}
-                    </td>
-                    <td className="p-2">
-                      <div className="flex flex-wrap gap-2">
-                        <PluginLifecycleControl namespace={namespace} slug={slug} name={title}
-                          status={rowStatus} canManage={canManage} />
-                        <PluginGovernanceControl pluginId={row.id} namespace={namespace} slug={slug} name={title}
-                          status={rowStatus} hidden={row.hidden} canGovern={superAdmin} />
-                      </div>
-                    </td>
-                  </tr>
+                  <div key={`${itemNamespace}/${itemSlug}`} className={`relative animate-fade-up delay-${Math.min(idx + 1, 6)}`}>
+                    <PluginMarketCard
+                      item={item}
+                      onOpen={() => void navigate({ to: '/plugins/$namespace/$slug', params: { namespace: itemNamespace, slug: itemSlug } })}
+                    />
+                  </div>
                 )
               })}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {plugins.isFetchNextPageError && <p role="alert">{t('plugin.labels.marketFailed')}</p>}
-      {plugins.hasNextPage && (
-        <Button variant="outline" disabled={plugins.isFetchingNextPage} onClick={() => void plugins.fetchNextPage()}>
-          {t('plugin.pages.more')}
-        </Button>
-      )}
-    </section>
+            </div>
+            {total > PAGE_SIZE ? (
+              <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+            ) : null}
+          </>
+        ) : (
+          <EmptyState
+            title={t('plugin.visibility.namespaceList.empty')}
+            description={t('plugin.pages.namespaceEmptyDescription')}
+          />
+        )}
+      </div>
+    </div>
   )
 }
