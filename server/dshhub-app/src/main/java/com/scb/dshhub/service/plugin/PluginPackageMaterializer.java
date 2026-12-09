@@ -131,6 +131,10 @@ public class PluginPackageMaterializer {
             PackageArchive.File packageJson = archive.findRootFile("package.json")
                     .orElseThrow(() -> new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING", Map.of("sourceType", version.getSubmissionSource().dbValue())));
             PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
+            // 物化是所有来源（zip / folder / git）的共同出口，这里再拦一次：
+            // 预检与受理之间若被绕过，或历史制品缺补丁清单，都不能进扫描与上架。
+            inspector.requireBundlePatch(
+                    archive.findRootFile(PluginPackageInspector.BUNDLE_PATCH_FILE).isPresent());
             if (!packageName.equals(metadata.name()) || !version.getVersion().equals(metadata.version())) {
                 throw new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of());
             }

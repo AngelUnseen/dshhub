@@ -4245,7 +4245,7 @@
         "help": "Required. Non-public scopes never enter the index feed."
       },
       "preview": {
-        "failed": "Resolution failed. Check the source and try again.",
+        "failed": "Unable to read the plugin package. Check package.json and select the package again, or retry.",
         "retry": "Resolve again"
       },
       "warning": {
@@ -4320,7 +4320,7 @@
       }
     },
     "error": {
-      "invalidPackage": "Invalid plugin package",
+      "invalidPackage": "Unable to read the plugin package. Check package.json and select the package again, or retry.",
       "bundlePatchMissing": "The ZIP root is missing cordis.patch.yml. Add it to the package root and upload again.",
       "iconInvalid": "Invalid icon",
       "packageNameMismatch": "Package name or version does not match the declaration",

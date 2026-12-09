@@ -40,6 +40,11 @@ class PluginVersionPublicationMaterializerTest {
     }
 
     private byte[] tarball(String packageName) throws Exception {
+        return tarball(packageName, true);
+    }
+
+    /** @param withPatch 是否带 {@code cordis.patch.yml}：物化阶段已强制要求它存在 */
+    private byte[] tarball(String packageName, boolean withPatch) throws Exception {
         var output = new ByteArrayOutputStream();
         try (var gzip = new GzipCompressorOutputStream(output);
              var tar = new TarArchiveOutputStream(gzip)) {
@@ -51,6 +56,14 @@ class PluginVersionPublicationMaterializerTest {
             tar.putArchiveEntry(entry);
             tar.write(manifest);
             tar.closeArchiveEntry();
+            if (withPatch) {
+                byte[] patch = "patch: []\n".getBytes(StandardCharsets.UTF_8);
+                var patchEntry = new TarArchiveEntry("package/cordis.patch.yml");
+                patchEntry.setSize(patch.length);
+                tar.putArchiveEntry(patchEntry);
+                tar.write(patch);
+                tar.closeArchiveEntry();
+            }
         }
         return output.toByteArray();
     }
@@ -62,6 +75,17 @@ class PluginVersionPublicationMaterializerTest {
         version.setStagedTarballKey("plugin/staging/42/package.tgz");
         version.setSha512(NpmTarballNormalizer.sha512Hex(bytes));
         return version;
+    }
+
+    @Test
+    void materializationRejectsPackagesWithoutTheCordisPatchFile() throws Exception {
+        // 预检放过、受理后才被绕过的包（或历史制品）不能在物化阶段进扫描与上架。
+        byte[] bytes = tarball("demo", false);
+        when(storage.getObject("plugin/staging/42/package.tgz"))
+                .thenReturn(new ByteArrayInputStream(bytes));
+        assertThatThrownBy(() -> materializer().materializeForScan(version(bytes), "demo"))
+                .isInstanceOf(LocalizedDomainException.class)
+                .extracting("errorCode").isEqualTo("PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING");
     }
 
     @Test

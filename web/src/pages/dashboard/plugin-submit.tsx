@@ -117,9 +117,8 @@ export function PluginSubmitPage() {
       if (!outcome.ok) {
         // git 的检查报告是 200 + ok=false：按稳定码取文案，不读 message。
         setPreviewStatus('error')
-        setPreviewError(outcome.errorCode
-          ? t(resolvePluginError(outcome.errorCode).i18nKey)
-          : t('plugin.submit.preview.failed'))
+        const resolved = outcome.errorCode ? resolvePluginError(outcome.errorCode) : null
+        setPreviewError(t(resolved?.known ? resolved.i18nKey : 'plugin.submit.preview.failed'))
         return
       }
       setPreview(outcome)
@@ -132,7 +131,10 @@ export function PluginSubmitPage() {
       if (current !== generation.current) return
       const descriptor = describeSubmissionError(cause)
       setPreviewStatus('error')
-      setPreviewError(t(descriptor.i18nKey))
+      // 读包失败一律给「无法读取插件包…」这一句（与技能侧同一句式）：
+      // 未知码 / 非协议异常若落到「操作未完成，请联系管理员」，用户既看不出是包的问题，
+      // 也没有可执行的下一步。只有已知码才用它的专属文案。
+      setPreviewError(t(descriptor.known ? descriptor.i18nKey : 'plugin.submit.preview.failed'))
       // 只记录机器可读的错误码，不打印请求体、Cookie 或本地化文案。
       console.error('Plugin preview failed', { errorCode: descriptor.errorCode })
     }
@@ -369,6 +371,7 @@ export function PluginSubmitPage() {
               <TabsContent value="zip" className="space-y-2">
                 <UploadZone
                   formatHint={t('plugin.submit.source.package.hint')}
+                  previewErrorFallbackKey="plugin.submit.preview.failed"
                   analyticsId="plugin.package.select"
                   folderAnalyticsId="plugin.package.folder.select"
                   pickerAnalyticsId="plugin.package.folder.open"

@@ -4243,7 +4243,7 @@
         "help": "必选；非公开范围不会进入索引源。"
       },
       "preview": {
-        "failed": "解析失败，请检查来源后重试。",
+        "failed": "无法读取插件包，请检查 package.json 后重新选择，或重试。",
         "retry": "重新解析"
       },
       "warning": {
@@ -4318,7 +4318,7 @@
       }
     },
     "error": {
-      "invalidPackage": "插件包无效",
+      "invalidPackage": "无法读取插件包，请检查 package.json 后重新选择，或重试。",
       "bundlePatchMissing": "ZIP 根目录缺少 cordis.patch.yml：请把该文件放到包根目录后重新上传。",
       "iconInvalid": "图标不合法",
       "packageNameMismatch": "包名或版本与声明不一致",

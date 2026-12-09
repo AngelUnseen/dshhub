@@ -4243,7 +4243,7 @@
         "help": "필수입니다. 비공개 범위는 인덱스 피드에 포함되지 않습니다."
       },
       "preview": {
-        "failed": "분석에 실패했습니다. 소스를 확인한 뒤 다시 시도하세요.",
+        "failed": "플러그인 패키지를 읽을 수 없습니다. package.json을 확인하고 패키지를 다시 선택하거나 재시도하세요.",
         "retry": "다시 분석"
       },
       "warning": {
@@ -4318,7 +4318,7 @@
       }
     },
     "error": {
-      "invalidPackage": "플러그인 패키지가 올바르지 않습니다",
+      "invalidPackage": "플러그인 패키지를 읽을 수 없습니다. package.json을 확인하고 패키지를 다시 선택하거나 재시도하세요.",
       "bundlePatchMissing": "ZIP 루트에 cordis.patch.yml이 없습니다. 패키지 루트에 추가한 뒤 다시 업로드하세요.",
       "iconInvalid": "아이콘이 올바르지 않습니다",
       "packageNameMismatch": "패키지 이름 또는 버전이 선언과 일치하지 않습니다",

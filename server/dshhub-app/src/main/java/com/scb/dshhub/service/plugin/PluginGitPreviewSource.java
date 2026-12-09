@@ -113,6 +113,10 @@ public class PluginGitPreviewSource {
             } catch (DomainBadRequestException e) {
                 throw GitErrors.packageNotFound(ref.commit());
             }
+            // 与 ZIP 上传路径同一条规则：仓库根目录缺 cordis.patch.yml 的包不上架。
+            // 两个入口（ZIP / Git）各自定位自己的归档，规则本身只在这里定义一次。
+            inspector.requireBundlePatch(
+                    archive.findRootFile(PluginPackageInspector.BUNDLE_PATCH_FILE).isPresent());
             if (metadata.declaresIcon()) {
                 String declared = metadata.iconPath().replaceAll("^\\./+", "");
                 var iconFile = archive.find(declared);
