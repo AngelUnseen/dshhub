@@ -32,10 +32,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
 
+    /**
+     * 关键词只匹配 slug / 显示名 / 简介，与市场口径一致：npm 包名不参与检索。
+     */
     private static final String OWN_FILTER = """
             from Plugin p where p.ownerId = :userId
               and (:namespaceId is null or p.namespaceId = :namespaceId)
-              and (:keyword = '' or locate(:keyword, lower(coalesce(p.packageName, ''))) > 0
+              and (:keyword = ''
                 or locate(:keyword, lower(coalesce(p.slug, ''))) > 0
                 or locate(:keyword, lower(coalesce(p.displayName, ''))) > 0
                 or locate(:keyword, lower(coalesce(p.summary, ''))) > 0)
@@ -64,8 +67,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             WHERE p.owner_id = :ownerId AND p.hidden = FALSE
               AND p.status <> 'ARCHIVED'
               AND (CAST(:namespaceId AS BIGINT) IS NULL OR p.namespace_id = :namespaceId)
-              AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(p.package_name, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.slug, ''))) > 0
+              AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(p.slug, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.display_name, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.summary, ''))) > 0)
               AND (published.id IS NULL

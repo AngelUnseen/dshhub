@@ -89,7 +89,7 @@ public class PostgresPluginFullTextQueryService implements SearchQueryService {
         List<Plugin> ordered = new ArrayList<>(filterByKeyword(visible, query.keyword()));
         String sort = query.sortBy() == null ? "newest" : query.sortBy();
         Map<Long, List<PluginVersion>> versionsByPlugin = new LinkedHashMap<>();
-        if (!"name".equals(sort) && !"copyCount".equals(sort) && !ordered.isEmpty()) {
+        if (!"copyCount".equals(sort) && !ordered.isEmpty()) {
             List<Long> ids = ordered.stream().map(Plugin::getId).toList();
             for (PluginVersion version : versions.findPublishedByPluginIdIn(ids)) {
                 versionsByPlugin.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
@@ -136,15 +136,16 @@ public class PostgresPluginFullTextQueryService implements SearchQueryService {
         return result;
     }
 
+    /**
+     * 市场排序只有「最新」和「复制量」两项：其余取值一律按最新排，
+     * 不额外暴露名称排序（前端已无该入口，旧地址过来也退回默认口径）。
+     */
     private Comparator<Plugin> marketComparator(String sort,
                                                 Map<Long, List<PluginVersion>> versionsByPlugin) {
         Comparator<Plugin> byId = Comparator.comparing(Plugin::getId);
         return switch (sort) {
             case "copyCount" -> Comparator
                     .comparingLong(Plugin::getPromptCopyCount).reversed()
-                    .thenComparing(byId);
-            case "name" -> Comparator
-                    .comparing(PostgresPluginFullTextQueryService::sortName, String.CASE_INSENSITIVE_ORDER)
                     .thenComparing(byId);
             default -> Comparator
                     .comparing((Plugin plugin) -> latestPublishedAt(versionsByPlugin.get(plugin.getId())),
@@ -166,15 +167,4 @@ public class PostgresPluginFullTextQueryService implements SearchQueryService {
                 .orElse(null);
     }
 
-    /** 名称排序键：展示名优先，缺失回落包名（单语字段，不再挑 zh/en）。 */
-    private static String sortName(Plugin plugin) {
-        return firstNonBlank(plugin.getDisplayName(), plugin.getPackageName());
-    }
-
-    private static String firstNonBlank(String first, String second) {
-        if (first != null && !first.isBlank()) {
-            return first.trim();
-        }
-        return second == null || second.isBlank() ? null : second.trim();
-    }
 }

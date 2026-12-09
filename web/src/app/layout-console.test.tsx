@@ -66,14 +66,14 @@ describe('shared console layout composition', () => {
     expect(screen.getByRole('main').contains(screen.getByTestId('outlet'))).toBe(true)
   })
 
-  it.each(['/dashboard/publish', '/search', '/login', '/space/team/skill'])('does not add console navigation to %s', (path) => {
+  it.each(['/dashboard/publish', '/skills', '/login', '/space/team/skill'])('does not add console navigation to %s', (path) => {
     pathname = path
     resolvedPathname = path
     render(<Layout />)
     expect(screen.queryByRole('complementary')).toBeNull()
   })
 
-  it.each(['/search', '/github', '/suites', '/settings/profile', '/dashboard/reviews/42', '/dashboard/publish'])('aligns the header, main frame and footer on %s', (path) => {
+  it.each(['/skills', '/github', '/suites', '/settings/profile', '/dashboard/reviews/42', '/dashboard/publish'])('aligns the header, main frame and footer on %s', (path) => {
     pathname = path
     resolvedPathname = path
     render(<Layout />)

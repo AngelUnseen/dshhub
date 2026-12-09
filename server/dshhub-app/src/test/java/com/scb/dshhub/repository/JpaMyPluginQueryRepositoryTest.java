@@ -148,7 +148,8 @@ class JpaMyPluginQueryRepositoryTest {
         assertThat(card.noticeKey()).isNull();
 
         Set<String> keys = keysOf(card);
-        assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "displayName",
+        // id 按 PluginSummaryResponse 契约随条目下发（平台治理端点按 id 寻址）。
+        assertThat(keys).containsExactlyInAnyOrder("id", "namespace", "slug", "packageName", "displayName",
                 "summary", "avatarUrl", "author", "status", "publishedVersion", "promptCopyCount",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "hidden");
         assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict",
@@ -156,8 +157,9 @@ class JpaMyPluginQueryRepositoryTest {
     }
 
     @Test
-    @DisplayName("关键词过滤命中包名 / 标题 / 简介 / slug，忽略大小写")
+    @DisplayName("关键词过滤命中显示名 / 简介 / slug，忽略大小写；npm 包名不参与市场检索")
     void marketFiltersByKeyword() {
+        // 只靠包名匹配的插件不再命中：包名是安装坐标，不是检索词。
         Plugin byPackage = plugin(1L, PluginVisibility.PUBLIC, 10L);
         when(byPackage.getPackageName()).thenReturn("dsh-plugin-Hello");
         when(byPackage.getSlug()).thenReturn("alpha");
@@ -168,21 +170,26 @@ class JpaMyPluginQueryRepositoryTest {
         Plugin bySlug = plugin(3L, PluginVisibility.PUBLIC, 30L);
         when(bySlug.getPackageName()).thenReturn("dsh-plugin-third");
         when(bySlug.getSlug()).thenReturn("hello-helper");
+        Plugin byDisplayName = plugin(5L, PluginVisibility.PUBLIC, 45L);
+        when(byDisplayName.getPackageName()).thenReturn("dsh-plugin-fourth");
+        when(byDisplayName.getSlug()).thenReturn("delta");
+        when(byDisplayName.getDisplayName()).thenReturn("Hello Widget");
         Plugin unrelated = plugin(4L, PluginVisibility.PUBLIC, 40L);
         when(unrelated.getPackageName()).thenReturn("dsh-plugin-nope");
         when(unrelated.getSlug()).thenReturn("gamma");
-        for (Plugin plugin : List.of(byPackage, bySummary, bySlug, unrelated)) {
+        for (Plugin plugin : List.of(byPackage, bySummary, bySlug, byDisplayName, unrelated)) {
             when(plugin.getNamespaceId()).thenReturn(10L);
         }
 
         PluginPage page = searchMarket(
-                List.of(byPackage, bySummary, bySlug, unrelated),
+                List.of(byPackage, bySummary, bySlug, byDisplayName, unrelated),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)),
                 "  hello ", "copyCount", 0, 24, false, SearchVisibilityScope.anonymous());
 
         assertThat(page.total()).isEqualTo(3L);
         assertThat(page.items()).extracting(PluginSummaryResponse::slug)
-                .containsExactly("hello-helper", "beta", "alpha");
+                .containsExactly("delta", "hello-helper", "beta")
+                .doesNotContain("alpha");
     }
 
     @Test
@@ -271,7 +278,7 @@ class JpaMyPluginQueryRepositoryTest {
         // T13 新增的发布等待面：作者凭 awaitingPublishVersion/publishError 看到
         // 「已通过审核，等待发布」与脱敏原因（design §4.6 附表）；其余口径不变。
         // managementState 只在作者工作区下发（与技能侧同位置）：作者被移出空间时据此只读。
-        assertThat(keys).containsExactlyInAnyOrder("namespace", "slug", "packageName", "status",
+        assertThat(keys).containsExactlyInAnyOrder("id", "namespace", "slug", "packageName", "status",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey",
                 "promptCopyCount", "displayName", "summary", "avatarUrl", "author", "publishedVersion",
                 "awaitingPublishVersion", "publishError", "hidden", "managementState");

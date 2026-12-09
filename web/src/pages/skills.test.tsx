@@ -130,7 +130,7 @@ vi.mock('@/shared/hooks/use-user-queries', () => ({
   }),
 }))
 
-import { SearchPage } from './search'
+import { SkillsPage } from './skills'
 
 function findButton(label: string) {
   const record = buttonRecords.find((item) => item.label === label)
@@ -140,7 +140,7 @@ function findButton(label: string) {
   return record
 }
 
-describe('SearchPage', () => {
+describe('SkillsPage', () => {
   beforeEach(() => {
     navigateMock.mockReset()
     buttonRecords.length = 0
@@ -169,19 +169,19 @@ describe('SearchPage', () => {
 
   it('defaults the unscoped market to the newest public skills', () => {
     useSearchMock.mockReturnValue({ q: '', sort: 'newest', page: 0 })
-    renderToStaticMarkup(<SearchPage />)
+    renderToStaticMarkup(<SkillsPage />)
     expect(searchSkillParams[0]).toMatchObject({ q: '', sort: 'newest' })
     expect(searchSkillParams[0]).not.toHaveProperty('source')
   })
 
   it('keeps an explicit namespace link in the skill search params', () => {
-    renderToStaticMarkup(<SearchPage />)
+    renderToStaticMarkup(<SkillsPage />)
     expect(searchSkillParams[0]).toMatchObject({ namespace: 'team-ai' })
     expect(searchSkillParams[0]).not.toHaveProperty('source')
   })
 
   it('marks the selected label button as active on initial render', () => {
-    const html = renderToStaticMarkup(<SearchPage />)
+    const html = renderToStaticMarkup(<SkillsPage />)
 
     expect(html).toContain('Code Generation')
     expect(findButton('Code Generation').variant).toBe('default')
@@ -189,12 +189,12 @@ describe('SearchPage', () => {
   })
 
   it('toggles the selected label off and resets paging', () => {
-    renderToStaticMarkup(<SearchPage />)
+    renderToStaticMarkup(<SkillsPage />)
 
     findButton('Code Generation').onClick?.()
 
     expect(navigateMock).toHaveBeenCalledWith({
-      to: '/search',
+      to: '/skills',
       search: {
         q: 'agent',
         namespace: 'team-ai',
@@ -207,12 +207,12 @@ describe('SearchPage', () => {
   })
 
   it('preserves the active label when changing sort', () => {
-    renderToStaticMarkup(<SearchPage />)
+    renderToStaticMarkup(<SkillsPage />)
 
     findButton('search.sort.newest').onClick?.()
 
     expect(navigateMock).toHaveBeenCalledWith({
-      to: '/search',
+      to: '/skills',
       search: {
         q: 'agent',
         namespace: 'team-ai',
@@ -225,17 +225,17 @@ describe('SearchPage', () => {
   })
 
   it('removes pagination and preserves the active label when toggling favorites', () => {
-    const html = renderToStaticMarkup(<SearchPage />)
+    const html = renderToStaticMarkup(<SkillsPage />)
     expect(paginationProps).toHaveLength(0)
     expect(html).not.toContain('pagination')
     findButton('search.filterStarred').onClick?.()
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/search', search: {
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/skills', search: {
       q: 'agent', namespace: 'team-ai', label: 'code-generation', sort: 'downloads', page: 0, starredOnly: true,
     } })
   })
 
   it('passes the namespace URL state into skill search', () => {
-    renderToStaticMarkup(<SearchPage />)
+    renderToStaticMarkup(<SkillsPage />)
 
     expect(searchSkillParams[0]).toMatchObject({
       q: 'agent',
@@ -247,12 +247,12 @@ describe('SearchPage', () => {
   })
 
   it('extracts a leading namespace token from the search input', () => {
-    renderToStaticMarkup(<SearchPage />)
+    renderToStaticMarkup(<SkillsPage />)
 
     searchBarProps[0]?.onSearch?.('@product-team onboarding')
 
     expect(navigateMock).toHaveBeenCalledWith({
-      to: '/search',
+      to: '/skills',
       search: {
         q: 'onboarding',
         namespace: 'product-team',
@@ -284,7 +284,7 @@ describe('SearchPage', () => {
       isFetching: false,
     })
 
-    const html = renderToStaticMarkup(<SearchPage />)
+    const html = renderToStaticMarkup(<SkillsPage />)
 
     expect(html).toContain('skill-card')
     expect(html).not.toContain('suite.resourceTypeSuite')
@@ -310,7 +310,7 @@ describe('SearchPage', () => {
       isFetching: false,
     })
 
-    const html = renderToStaticMarkup(<SearchPage />)
+    const html = renderToStaticMarkup(<SkillsPage />)
 
     expect(html).toContain('empty-state')
     expect(html).toContain('search.noResults')
@@ -319,9 +319,9 @@ describe('SearchPage', () => {
 
   it('clears query, namespace and labels while retaining the current sort', () => {
     useSearchSkillsMock.mockReturnValue({ data: { items: [], total: 0, page: 0, size: 12 }, isLoading: false, isFetching: false })
-    renderToStaticMarkup(<SearchPage />)
+    renderToStaticMarkup(<SkillsPage />)
     findButton('search.market.reset').onClick?.()
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/search', search: { q: '', namespace: '', label: '', sort: 'downloads', page: 0, starredOnly: false } })
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/skills', search: { q: '', namespace: '', label: '', sort: 'downloads', page: 0, starredOnly: false } })
   })
 
   it('keeps search skill-only when an obsolete Suite type query parameter is present', () => {
@@ -333,7 +333,7 @@ describe('SearchPage', () => {
       starredOnly: false,
     })
 
-    const html = renderToStaticMarkup(<SearchPage />)
+    const html = renderToStaticMarkup(<SkillsPage />)
 
     expect(searchSkillParams[0]).not.toHaveProperty('resourceType')
     expect(html).toContain('skill-card')

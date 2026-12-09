@@ -23,8 +23,7 @@ public class JpaHiddenPluginQueryRepository implements HiddenPluginQueryReposito
             FROM plugin p
             WHERE p.hidden = TRUE
               AND (CAST(:namespaceId AS BIGINT) IS NULL OR p.namespace_id = :namespaceId)
-              AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(p.package_name, ''))) > 0
-                   OR POSITION(:keyword IN LOWER(COALESCE(p.slug, ''))) > 0
+              AND (:keyword = '' OR POSITION(:keyword IN LOWER(COALESCE(p.slug, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.display_name, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.summary, ''))) > 0)
             """;

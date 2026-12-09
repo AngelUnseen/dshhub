@@ -8,7 +8,7 @@ Public (`PUBLIC`) skills can be browsed anonymously. Searching namespace-only (`
 
 ## Search in the Web UI
 
-1. Use the homepage search box or open `/search`; enter a task keyword such as `pdf`.
+1. Use the homepage search box or open `/skills`; enter a task keyword such as `pdf`.
 2. Restrict to a namespace with `@team pdf`, or browse it with `@team`. Replace `team` with a real namespace slug.
 3. Select a label to narrow results; select it again to clear it. The current Web selector allows one label at a time.
 4. Sort by relevance, downloads, or newest. The Web default is newest; rating is not a separate sort option.

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { setEnglishLocale } from './helpers/auth-fixtures'
 import { getSearchCard, prepareSearchSeed, type PreparedSearchSeed } from './helpers/search-seed'
 
-const SEARCH_URL = (q: string) => `/search?q=${encodeURIComponent(q)}&sort=relevance&page=0&starredOnly=false`
+const SEARCH_URL = (q: string) => `/skills?q=${encodeURIComponent(q)}&sort=relevance&page=0&starredOnly=false`
 
 function latestSeed(seed: PreparedSearchSeed) {
   return {

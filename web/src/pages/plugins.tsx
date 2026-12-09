@@ -149,7 +149,6 @@ export function PluginsPage() {
             <SelectTrigger className="h-8 w-32 text-sm" aria-label={t('plugin.pages.sort')}><SelectValue /></SelectTrigger>
             <SelectContent density="compact" align="end" sideOffset={6} className="w-[var(--radix-select-trigger-width)] min-w-0">
               <SelectItem value="newest" data-analytics-id="plugin.sort.newest">{t('plugin.pages.latest')}</SelectItem>
-              <SelectItem value="name" data-analytics-id="plugin.sort.name">{t('plugin.pages.name')}</SelectItem>
               <SelectItem value="copyCount" data-analytics-id="plugin.sort.popular">{t('plugin.pages.popular')}</SelectItem>
             </SelectContent>
           </Select>

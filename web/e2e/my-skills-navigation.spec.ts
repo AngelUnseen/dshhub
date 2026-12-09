@@ -49,7 +49,7 @@ test.describe('My Skills Navigation (Real API)', () => {
 
       // The Chinese query appears only in display-name, not the slug or description.
       await builder.waitForSearchResult(displayName, skill.slug)
-      await page.goto(`/search?q=${encodeURIComponent(displayName)}`)
+      await page.goto(`/skills?q=${encodeURIComponent(displayName)}`)
       await expect(page.getByRole('heading', { name: displayName, exact: true })).toBeVisible()
     } finally {
       await builder.cleanup()

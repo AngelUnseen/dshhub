@@ -95,13 +95,12 @@ function createRoleProtectedRouteComponent<TModule extends Record<string, unknow
 const FeaturedPage = createLazyRouteComponent(() => import('@/pages/recommendations'), 'FeaturedPage')
 const RecommendationTopicPage = createLazyRouteComponent(() => import('@/pages/recommendations'), 'RecommendationTopicPage')
 const LandingPage = createLazyRouteComponent(() => import('@/pages/landing'), 'LandingPage')
-const HomePage = createLazyRouteComponent(() => import('@/pages/home'), 'HomePage')
 const LoginPage = createLazyRouteComponent(() => import('@/pages/login'), 'LoginPage')
 const DeviceAuthPage = createLazyRouteComponent(() => import('@/pages/device'), 'DeviceAuthPage')
 const RegisterPage = createLazyRouteComponent(() => import('@/pages/register'), 'RegisterPage')
 const ResetPasswordPage = createLazyRouteComponent(() => import('@/pages/reset-password'), 'ResetPasswordPage')
 const PrivacyPolicyPage = createLazyRouteComponent(() => import('@/pages/privacy'), 'PrivacyPolicyPage')
-const SearchPage = createLazyRouteComponent(() => import('@/pages/search'), 'SearchPage')
+const SkillsPage = createLazyRouteComponent(() => import('@/pages/skills'), 'SkillsPage')
 const PluginsPage = createLazyRouteComponent(() => import('@/pages/plugins'), 'PluginsPage')
 const MyPluginsPage = createLazyRouteComponent(() => import('@/pages/dashboard/my-plugins'), 'MyPluginsPage')
 const PluginSubmitPage = createLazyRouteComponent(() => import('@/pages/dashboard/plugin-submit'), 'PluginSubmitPage')
@@ -264,12 +263,6 @@ const landingRoute = createRoute({
   component: LandingPage,
 })
 
-const skillsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: 'skills',
-  component: HomePage,
-})
-
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'login',
@@ -302,10 +295,10 @@ const privacyRoute = createRoute({
   component: PrivacyPolicyPage,
 })
 
-const searchRoute = createRoute({
+const skillsMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: 'search',
-  component: SearchPage,
+  path: 'skills',
+  component: SkillsPage,
   validateSearch: (search: Record<string, unknown>): { q: string; namespace?: string; label?: string; sort: string; page: number; starredOnly: boolean } => {
     return {
       q: normalizeSearchQuery(typeof search.q === 'string' ? search.q : ''),
@@ -318,11 +311,10 @@ const searchRoute = createRoute({
   },
 })
 
-
 const pluginsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/plugins',
-  // 与 `/search` 同形：关键词 / 排序 / 分页都进地址，落地形态固定为
+  // 与 `/skills` 同形：关键词 / 排序 / 分页都进地址，落地形态固定为
   // `/plugins?q=&sort=newest&page=0`，直链、刷新与分享看到的是同一份结果。
   validateSearch: (search: Record<string, unknown>): PluginMarketSearch => ({
     q: normalizeSearchQuery(typeof search.q === 'string' ? search.q : ''),
@@ -787,12 +779,11 @@ const routeTree = rootRoute.addChildren([
   featuredRoute,
   recommendationTopicRoute,
   landingRoute,
-  skillsRoute,
+  skillsMarketRoute,
   loginRoute,
   registerRoute,
   resetPasswordRoute,
   privacyRoute,
-  searchRoute,
   pluginsRoute,
   pluginDetailRoute,
   suitesRoute,

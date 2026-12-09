@@ -15,7 +15,7 @@ test.describe('Landing Navigation (Real API)', () => {
     await searchInput.fill('agent ops')
     await searchInput.press('Enter')
 
-    await expect(page).toHaveURL(/\/search\?q=agent(\+|%20)ops&sort=relevance&page=0&starredOnly=false$/)
+    await expect(page).toHaveURL(/\/skills\?q=agent(\+|%20)ops&sort=relevance&page=0&starredOnly=false$/)
   })
 
   test('redirects anonymous publish attempts to login', async ({ page }) => {

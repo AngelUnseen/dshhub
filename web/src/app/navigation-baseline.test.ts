@@ -16,7 +16,7 @@ describe('regression guard 6: home/navigation baseline (activation T09)', () => 
       layoutSource.indexOf('const isActive'),
     )
     const targets = [...navBlock.matchAll(/to:\s*'([^']+)'/g)].map((match) => match[1])
-    expect(targets).toEqual(['/', '/plugins', '/search', '/suites', '/dashboard'])
+    expect(targets).toEqual(['/', '/plugins', '/skills', '/suites', '/dashboard'])
   })
 
   it('keeps authenticated navigation gated', () => {

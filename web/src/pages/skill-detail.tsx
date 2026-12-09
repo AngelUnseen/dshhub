@@ -517,7 +517,7 @@ export function SkillDetailPage() {
       navigate({ to: returnTo })
       return
     }
-    navigate({ to: '/search', search: getSkillSquareSearch() })
+    navigate({ to: '/skills', search: getSkillSquareSearch() })
   }
 
   const resolveSkillStatusLabel = (status?: string) => {
@@ -992,7 +992,7 @@ export function SkillDetailPage() {
               {skill.labels!.map((label) => (
                 <Link data-analytics-id="search.label.open"
                   key={label.slug}
-                  to="/search"
+                  to="/skills"
                   search={getSkillLabelSearch(label.slug)}
                   className={cn(
                     'inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2',

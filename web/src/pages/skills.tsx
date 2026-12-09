@@ -49,11 +49,11 @@ function sortStarredSkills(skills: SkillSummary[], sort: string): SkillSummary[]
   return sorted
 }
 
-export function SearchPage() {
+export function SkillsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const searchParams = useSearch({ from: '/search' })
+  const searchParams = useSearch({ from: '/skills' })
   const { isAuthenticated, user, isLoading: isAuthLoading } = useAuth()
   const q = normalizeSearchQuery(searchParams.q || '')
   const namespace = (searchParams.namespace || '').replace(/^@/, '')
@@ -93,7 +93,7 @@ export function SearchPage() {
     queryClient.setQueryData<InfiniteData<PagedResponse<SkillSummary>, number>>(nextKey, old => old ? { pages: old.pages.slice(0, 1), pageParams: old.pageParams.slice(0, 1) } : undefined)
     if (JSON.stringify(nextKey) === JSON.stringify(queryKey) && !next.starredOnly) void query.refetch()
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' })
-    navigate({ to: '/search', search: { ...next, page: 0 }, ...(replace ? { replace: true } : {}) })
+    navigate({ to: '/skills', search: { ...next, page: 0 }, ...(replace ? { replace: true } : {}) })
   }
   const current: MarketFilters = { q, namespace, label: selectedLabel, sort, starredOnly }
   const handleSearch = (text: string) => {

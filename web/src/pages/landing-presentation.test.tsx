@@ -6,7 +6,6 @@ import type { SitePresentationSettings } from '@/api/site-presentation'
 import { defaultSitePresentation } from '@/shared/hooks/use-site-presentation'
 import { PRESENTATION_CONTENT, PRESENTATION_ITEMS } from '@/shared/lib/presentation-content'
 import { LandingPage } from './landing'
-import { HomePage } from './home'
 
 const state = vi.hoisted((): { settings: SitePresentationSettings | null; search: (params: unknown, enabled: boolean) => void } => ({ settings: null, search: vi.fn() }))
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn(), Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }))
@@ -89,19 +88,12 @@ describe('configurable original homepage and market boundary', () => {
     expect(screen.queryByText('published-curated-content')).toBeNull()
     expect(screen.getByRole('heading', { level: 1 })).toBeTruthy()
   })
-  it('can hide every homepage section without changing the skills marketplace', () => {
+  it('can hide every homepage section', () => {
     state.settings = defaultSitePresentation()
     state.settings.siteName = 'Team Library'
     Object.values(state.settings.sections).forEach(section => { section.enabled = false })
-    const landing = render(<LandingPage />)
+    render(<LandingPage />)
     expect(screen.queryByRole('heading')).toBeNull()
-    landing.unmount()
-    render(<HomePage />)
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Team Library')
-    expect(screen.getByText('home.popularTitle')).toBeTruthy()
-    expect(screen.getByText('home.latestTitle')).toBeTruthy()
-    expect(screen.getByText('market-quick-start')).toBeTruthy()
-    expect(state.search).toHaveBeenLastCalledWith({ sort: 'newest', size: 6 }, true)
   })
   it('binds all landing text slots, item switches and shared external links', () => {
     const settings = defaultSitePresentation()

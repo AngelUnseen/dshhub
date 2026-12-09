@@ -841,7 +841,7 @@ describe('SkillDetailPage', () => {
 
     const html = renderToStaticMarkup(<SkillDetailPage />)
 
-    expect(html).toContain('href="/search"')
+    expect(html).toContain('href="/skills"')
     expect(html).toContain('&quot;label&quot;:&quot;code-generation&quot;')
     expect(html).toContain('Code Generation')
   })

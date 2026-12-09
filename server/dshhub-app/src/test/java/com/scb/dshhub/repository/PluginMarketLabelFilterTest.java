@@ -131,15 +131,23 @@ class PluginMarketLabelFilterTest {
                         .andExpect(jsonPath("$.data.page").value(0))
                         .andExpect(jsonPath("$.data.size").value(1))
                         .andExpect(jsonPath("$.data.items[0].slug").value("matching"))
-                        .andExpect(jsonPath("$.data.items[0].id").doesNotHaveJsonPath())
+                        // id 按 PluginSummaryResponse 契约随市场条目下发（平台治理端点按 id 寻址）。
+                        .andExpect(jsonPath("$.data.items[0].id").isNumber())
                         .andExpect(jsonPath("$.data.items[0].publishedVersion.id").value(91))
                         .andExpect(jsonPath("$.data.items[0].publishedVersion.status").value("PUBLISHED"))
                         .andExpect(jsonPath("$.data.items[0].publishedVersion.version").value("1.2.3"))
                         .andExpect(jsonPath("$.data.items[0].labels").doesNotHaveJsonPath());
-                mvc.perform(get(path).param("label", "colorful", "classic").param("size", "1").param("sortBy", "name"))
+                mvc.perform(get(path).param("label", "colorful", "classic").param("size", "1").param("sortBy", "copyCount"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
                         .andExpect(jsonPath("$.data.items.length()").value(1))
                         .andExpect(jsonPath("$.data.items[0].slug").value("first"));
+                // 市场关键词不再匹配 npm 包名：`dsh-` 只出现在 packageName 上，应 0 命中。
+                mvc.perform(get(path).param("q", "dsh-"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+                // slug / 显示名 / 简介仍可检索。
+                mvc.perform(get(path).param("q", "matching"))
+                        .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
+                        .andExpect(jsonPath("$.data.items[0].slug").value("matching"));
                 mvc.perform(get(path).param("label", "colorful").param("include", "labels")
                                 .param("page", "invalid").param("size", "-1"))
                         .andExpect(status().isOk())
@@ -171,9 +179,9 @@ class PluginMarketLabelFilterTest {
             var workspace = new JpaMyPluginQueryRepository(session, namespaces, versions,
                     new PluginNamespaceContexts(), query,
                     new PluginOwnerDisplayNames(mock(UserAccountRepository.class)));
-            var personalPlugins = workspace.findOwnPlugins("owner", "dsh-", null);
-            assertThat(personalPlugins).hasSize(3);
-            assertThat(workspace.findOwnPlugins("someone-else", "dsh-", null)).isEmpty();
+            // 「我的插件」同样不检索 npm 包名：`dsh-` 只出现在 packageName 上，应 0 命中。
+            assertThat(workspace.findOwnPlugins("owner", "dsh-", null)).isEmpty();
+            assertThat(workspace.findOwnPlugins("someone-else", "match", null)).isEmpty();
             assertThat(workspace.findOwnPlugins("owner", "MATCHING", null))
                     .extracting(Plugin::getSlug).containsExactly("matching");
             var morePlugins = session.beginTransaction();
@@ -190,14 +198,14 @@ class PluginMarketLabelFilterTest {
 
             // 仓储不再承担状态筛选：OWN_FILTER 里没有 status / latest_version_id 条件，
             // 尚无上架版本的「pending」也会一并带回，是否展示由应用服务按统一 filter 判定。
-            assertThat(workspace.findOwnPlugins("owner", "dsh-", namespace.getId()))
+            assertThat(workspace.findOwnPlugins("owner", null, namespace.getId()))
                     .extracting(Plugin::getSlug)
                     .contains("matching", "first", "pending");
             var workspaceService = new MyPluginAppService(domainPlugins, workspace,
                     mock(HiddenPluginQueryRepository.class),
                     new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()), namespaces,
                     mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class));
-            assertThat(workspaceService.listMyPlugins("owner", 0, 20, "PUBLISHED", "dsh-", "sample", Set.of()).items())
+            assertThat(workspaceService.listMyPlugins("owner", 0, 20, "PUBLISHED", null, "sample", Set.of()).items())
                     .allMatch(item -> item.status() == PluginStatus.ACTIVE && item.publishedVersion() != null);
             assertThat(workspace.findOwnPlugins("owner", null, -1L)).isEmpty();
             assertThat(workspace.findOwnPlugins("owner", "%", null)).isEmpty();

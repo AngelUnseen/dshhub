@@ -203,11 +203,28 @@ describe('PluginsPage 市场页结构', () => {
   })
 
   it('地址里的 q / sort 就是请求参数，落地补全为与技能市场同形的参数集', () => {
-    routerSearch.current = { q: 'ops', label: undefined, sort: 'name', page: 0 }
+    routerSearch.current = { q: 'ops', label: undefined, sort: 'copyCount', page: 0 }
     render(<PluginsPage />)
 
-    expect(marketArgs.current).toMatchObject({ q: 'ops', sort: 'name' })
-    expect(navigate).toHaveBeenCalledWith({ search: { q: 'ops', label: undefined, sort: 'name', page: 0 }, replace: true })
+    expect(marketArgs.current).toMatchObject({ q: 'ops', sort: 'copyCount' })
+    expect(navigate).toHaveBeenCalledWith({ search: { q: 'ops', label: undefined, sort: 'copyCount', page: 0 }, replace: true })
+  })
+
+  it('排序只保留「最新」与「复制量」两项，名称 A–Z 已下线', () => {
+    routerSearch.current = {}
+    render(<PluginsPage />)
+
+    expect(screen.getByText('plugin.pages.latest')).toBeTruthy()
+    expect(screen.getByText('plugin.pages.popular')).toBeTruthy()
+    expect(screen.queryByText('plugin.pages.name')).toBeNull()
+  })
+
+  it('旧地址里的 sort=name 退回默认排序，不向接口传非法值', () => {
+    routerSearch.current = { q: '', label: undefined, sort: 'name', page: 0 }
+    render(<PluginsPage />)
+
+    expect(marketArgs.current).toMatchObject({ sort: 'newest' })
+    expect(navigate).toHaveBeenCalledWith({ search: { q: '', label: undefined, sort: 'newest', page: 0 }, replace: true })
   })
 
   it('关键词回车才写进地址，输入过程不改地址', () => {

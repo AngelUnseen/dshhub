@@ -79,7 +79,7 @@ export function Layout() {
     }
   }, [])
 
-  // 只按 pathname 判断：/search 的 search 参数防抖过程中不能把浮层关掉。
+  // 只按 pathname 判断：/skills 的 search 参数防抖过程中不能把浮层关掉。
   useEffect(() => {
     if (previousPathnameRef.current === pathname) {
       return
@@ -97,7 +97,7 @@ export function Layout() {
   }> = [
     { label: t('nav.landing'), to: '/', analyticsId: 'navigation.home.open', exact: true },
     { label: t('plugin.pages.market'), to: '/plugins' },
-    { label: t('nav.marketplace'), to: '/search', analyticsId: 'navigation.skills.open' },
+    { label: t('nav.marketplace'), to: '/skills', analyticsId: 'navigation.skills.open' },
     { label: t('nav.suites'), to: '/suites', analyticsId: 'navigation.suites.open' },
     { label: t('nav.dashboard'), to: '/dashboard', analyticsId: 'navigation.dashboard.open', auth: true },
   ]
@@ -259,7 +259,7 @@ export function Layout() {
             {presentationItemVisible(presentation, 'footer', 'product') && <div>
               <h4 className="mb-4 text-sm font-semibold text-foreground">{presentationText(presentation, 'footer', 'productTitle', i18n.resolvedLanguage, t)}</h4>
               <ul className="space-y-2.5 text-sm text-muted-foreground">
-                <li><Link data-analytics-id="navigation.skills.open" to="/search" search={{ q: '', sort: 'relevance', page: 0, starredOnly: false }} className={FOOTER_LINK_CLASS_NAME}>{presentationText(presentation, 'footer', 'marketLabel', i18n.resolvedLanguage, t)}</Link></li>
+                <li><Link data-analytics-id="navigation.skills.open" to="/skills" search={{ q: '', sort: 'relevance', page: 0, starredOnly: false }} className={FOOTER_LINK_CLASS_NAME}>{presentationText(presentation, 'footer', 'marketLabel', i18n.resolvedLanguage, t)}</Link></li>
                 <li><Link data-analytics-id="skill.publish.open" to="/dashboard/publish" className={FOOTER_LINK_CLASS_NAME}>{presentationText(presentation, 'footer', 'publishLabel', i18n.resolvedLanguage, t)}</Link></li>
                 <li><Link data-analytics-id="navigation.dashboard.open" to="/dashboard" className={FOOTER_LINK_CLASS_NAME}>{presentationText(presentation, 'footer', 'consoleLabel', i18n.resolvedLanguage, t)}</Link></li>
               </ul>

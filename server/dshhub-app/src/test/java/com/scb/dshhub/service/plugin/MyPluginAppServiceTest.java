@@ -137,7 +137,7 @@ class MyPluginAppServiceTest {
         Plugin hiddenOnly = plugin(2L, PluginStatus.ACTIVE, true);
         Plugin archived = plugin(3L, PluginStatus.ARCHIVED, false);
         Plugin visible = plugin(4L, PluginStatus.ACTIVE, false);
-        when(visible.getPackageName()).thenReturn("dsh-keyword");
+        when(visible.getSlug()).thenReturn("dsh-keyword");
         when(queries.findOwnPlugins("owner", "keyword", null))
                 .thenReturn(List.of(hidden, hiddenOnly, archived, visible));
         when(projections.projectForOwnerSummary(visible)).thenReturn(projection(null, null));
@@ -148,6 +148,27 @@ class MyPluginAppServiceTest {
         var page = service.listMyPlugins("owner", 0, 10, "ALL", "keyword", null, Set.of());
 
         assertThat(page.items()).containsExactly(managed(4L));
+        assertThat(page.total()).isEqualTo(1);
+    }
+
+    @Test
+    void keywordMatchesSlugButNeverTheNpmPackageName() {
+        Plugin onlyPackageMatches = plugin(1L, PluginStatus.ACTIVE, false);
+        when(onlyPackageMatches.getPackageName()).thenReturn("dsh-only-package");
+        when(onlyPackageMatches.getSlug()).thenReturn("owned");
+        Plugin slugMatches = plugin(2L, PluginStatus.ACTIVE, false);
+        when(slugMatches.getSlug()).thenReturn("dsh-keyword");
+        when(projections.projectForOwnerSummary(slugMatches)).thenReturn(projection(null, null));
+        when(queries.findOwnPlugins("owner", "dsh-", null))
+                .thenReturn(List.of(onlyPackageMatches, slugMatches));
+        when(queries.getAwaitingPublication(List.of(onlyPackageMatches, slugMatches))).thenReturn(Map.of());
+        when(queries.getPluginSummaries(List.of(slugMatches), "owner")).thenReturn(List.of(summary(2L)));
+        when(queries.getAwaitingPublication(List.of(slugMatches))).thenReturn(Map.of());
+
+        var page = service.listMyPlugins("owner", 0, 10, "ALL", "dsh-", null, Set.of());
+
+        // 与市场同口径：包名不参与检索，slug / 显示名 / 简介仍可检索。
+        assertThat(page.items()).containsExactly(managed(2L));
         assertThat(page.total()).isEqualTo(1);
     }
 

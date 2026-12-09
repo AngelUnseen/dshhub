@@ -104,7 +104,7 @@ test.describe('Light and dark theme', () => {
               eventType: 'REVIEW_SUBMITTED',
               title: 'Theme notification fixture',
               bodyJson: JSON.stringify({ skillName: 'Theme preview', version: '1.0.0' }),
-              targetRoute: '/search',
+              targetRoute: '/skills',
               status: 'UNREAD',
               createdAt: '2026-09-01T00:00:00Z',
             }],
@@ -168,7 +168,7 @@ test.describe('Light and dark theme', () => {
     ).__themeAtFirstReactContent)).toBe(true)
 
     await page.getByRole('link', { name: 'Skill Marketplace', exact: true }).first().click()
-    await expect(page).toHaveURL(/\/search(?:\?|$)/)
+    await expect(page).toHaveURL(/\/skills(?:\?|$)/)
     await expect(page.locator('html')).toHaveClass(/dark/)
     await expect(getSearchInput(page)).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)

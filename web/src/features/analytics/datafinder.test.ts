@@ -107,7 +107,7 @@ it('denied does not import or touch storage/identity; late registered chunk neve
 })
 it('passes optional generic context through loader and controller without altering helper intents', async () => {
   transport()
-  const context = { currentPageType: () => '/search' }
+  const context = { currentPageType: () => '/skills' }
   const factory = vi.fn().mockResolvedValue({ send: vi.fn().mockResolvedValue(undefined), stop() {} })
   const c = createAnalyticsController(valid, { factory, context }); await c.start()
   expect(factory.mock.calls[0][3]).toBe(context); c.stop()

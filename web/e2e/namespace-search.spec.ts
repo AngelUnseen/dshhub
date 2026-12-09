@@ -45,7 +45,7 @@ test.describe('Namespace Search (Real API)', () => {
       })
       await builder.waitForSearchResults('roadmap', [namespaceSkill.slug, otherSkill.slug])
 
-      await page.goto('/search')
+      await page.goto('/skills')
       await getSearchInput(page).fill(`@${namespace.slug} roadmap`)
 
       const filteredSearch = waitForSkillSearch(page, { namespace: namespace.slug, q: 'roadmap' })
@@ -58,7 +58,7 @@ test.describe('Namespace Search (Real API)', () => {
       await expect(page.getByRole('heading', { name: namespaceSkill.slug })).toBeVisible()
       await expect(page.getByText(`@${otherNamespace.slug}`)).toHaveCount(0)
 
-      await page.goto(`/search?q=roadmap&namespace=${namespace.slug}&sort=downloads&page=1&starredOnly=false`)
+      await page.goto(`/skills?q=roadmap&namespace=${namespace.slug}&sort=downloads&page=1&starredOnly=false`)
       await expect(page.getByRole('button', { name: `@${namespace.slug}` })).toBeVisible()
 
       const unfilteredSearch = waitForSkillSearch(page, { q: 'roadmap', sort: 'downloads' })
@@ -89,7 +89,7 @@ test.describe('Namespace Search (Real API)', () => {
       })
       await builder.waitForSearchResult('boundary', skill.slug)
 
-      await page.goto('/search')
+      await page.goto('/skills')
       await getSearchInput(page).fill(`@${namespace.slug} boundary`)
 
       const filteredSearch = waitForSkillSearch(page, { namespace: namespace.slug, q: 'boundary' })

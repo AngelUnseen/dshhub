@@ -11,6 +11,7 @@ type Search = { page?: number; q?: string; filter?: string; namespace?: string }
 let initialSearch: Search
 let search: Search
 let setSearch: (update: (prev: Search) => Search) => void
+let currentUser: Record<string, unknown> = { userId: 'author-1' }
 
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => search,
@@ -24,7 +25,7 @@ vi.mock('react-i18next', async (importOriginal) => ({
       opts && Object.keys(opts).length ? `${key}(${Object.values(opts).join('|')})` : key,
   }),
 }))
-vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: { userId: 'author-1' } }) }))
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: currentUser }) }))
 vi.mock('@/features/plugin/plugin-submit-button', () => ({ PluginSubmitButton: () => null }))
 vi.mock('@/api/client', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/client')>(),
@@ -86,6 +87,7 @@ function pageOf(items: Item[]) {
 
 beforeEach(() => {
   initialSearch = {}
+  currentUser = { userId: 'author-1' }
   retryPublishMock.mockReset()
   fetchJsonMock.mockReset()
   fetchJsonMock.mockResolvedValue(pageOf([]))
@@ -103,10 +105,62 @@ it('combines URL filters and returns to the first page when the status changes',
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
     '/api/web/me/plugins?page=0&size=10&filter=PENDING_REVIEW&q=dev+tool&namespace=team', expect.anything(),
   ))
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' }))
+  fireEvent.click(screen.getAllByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' })[0])
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
     '/api/web/me/plugins?page=0&size=10', expect.anything(),
   ))
+})
+
+it('空列表且没有任何筛选时说「还没有插件」，并给出发布引导语', async () => {
+  initialSearch = {}
+  renderPage()
+  await screen.findByText('plugin.pages.mineEmpty')
+  expect(screen.getByText('plugin.pages.mineEmptyDescription')).toBeTruthy()
+  // 没有筛选就没有可清的东西：空态不给「清除筛选」。
+  expect(screen.queryByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' })).toBeNull()
+})
+
+it('有关键词时给「未找到匹配的插件」与清除入口', async () => {
+  initialSearch = { q: 'zzz-no-such-plugin' }
+  renderPage()
+  await screen.findByText('plugin.pages.mineEmptySearchTitle')
+  expect(screen.getByText('plugin.pages.mineEmptySearchDescription')).toBeTruthy()
+  expect(screen.getAllByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' }).length).toBeGreaterThan(0)
+})
+
+it('只有状态筛选时按筛选说明空列表', async () => {
+  initialSearch = { filter: 'PUBLISHED' }
+  renderPage()
+  await screen.findByText('plugin.pages.mineEmptyFilteredTitle')
+  expect(screen.getByText('plugin.pages.mineEmptyFilteredDescription.PUBLISHED')).toBeTruthy()
+  expect(screen.queryByText('plugin.pages.mineEmpty')).toBeNull()
+})
+
+it('只有状态筛选时空态不再重复给「清除筛选」，入口只留在筛选面板', async () => {
+  initialSearch = { filter: 'PUBLISHED' }
+  renderPage()
+  await screen.findByText('plugin.pages.mineEmptyFilteredTitle')
+  // 「我的技能」同形：空态只在有关键词/命名空间时给清除入口。
+  expect(screen.getAllByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' })).toHaveLength(1)
+})
+
+it('加载态用与「我的技能」相同的骨架屏占位', () => {
+  fetchJsonMock.mockReturnValue(new Promise(() => {}))
+  renderPage()
+  expect(screen.getByRole('status', { name: 'common.loading' })).toBeTruthy()
+})
+
+it('状态筛选与「我的技能」共用同一份口径：超管不再多出待审核/已拒绝', async () => {
+  currentUser = { userId: 'admin-1', platformRoles: ['SUPER_ADMIN'] }
+  initialSearch = { filter: 'PENDING_REVIEW' }
+  renderPage()
+  // 当前角色不可用的筛选退化为「全部」，因此回到 owner 快查询地址。
+  await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
+    '/api/web/me/plugins?page=0&size=10', expect.anything(),
+  ))
+  expect(screen.queryByRole('button', { name: 'mySkills.filters.PENDING_REVIEW' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'mySkills.filters.REJECTED' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'mySkills.filters.HIDDEN' })).toBeTruthy()
 })
 
 describe('My Plugins publish-chain visibility (tasks.md T13)', () => {

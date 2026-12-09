@@ -137,7 +137,7 @@ function HeroBrowserMockup({ onSearch }: { onSearch: (query: string) => void }) 
           <div className="mt-auto flex items-center justify-between border-t border-border/70 pt-3">
             <span className="text-xs text-muted-foreground">{text('hero', 'previewCaption')}</span>
             <Link data-analytics-id="navigation.skills.open"
-              to="/search"
+              to="/skills"
               search={{ q: '', sort: 'relevance', page: 0, starredOnly: false }}
               className="inline-flex items-center gap-1 text-xs font-medium text-foreground hover:text-primary"
             >
@@ -298,7 +298,7 @@ function LandingIntroduction() {
   const handleSearch = (query: string) => {
     const normalized = normalizeSearchQuery(query)
     navigate({
-      to: '/search',
+      to: '/skills',
       search: { q: normalized, sort: 'relevance', page: 0, starredOnly: false },
     })
   }
@@ -385,7 +385,7 @@ function LandingIntroduction() {
                 {text('hero', 'primaryActionLabel')}
               </Link>}
               {presentationItemVisible(settings, 'hero', 'secondaryAction') && <Link data-analytics-id="navigation.skills.open"
-                to="/search"
+                to="/skills"
                 search={{ q: '', sort: 'relevance', page: 0, starredOnly: false }}
                 className="group btn-pill btn-pill-outline inline-flex items-center gap-2"
               >
@@ -452,7 +452,7 @@ function LandingIntroduction() {
             <Button data-analytics-id="discovery.popular.open"
               variant="ghost"
               className="h-auto min-h-9 whitespace-normal"
-              onClick={() => navigate({ to: '/search', search: { q: '', sort: 'downloads', page: 0, starredOnly: false } })}
+              onClick={() => navigate({ to: '/skills', search: { q: '', sort: 'downloads', page: 0, starredOnly: false } })}
             >
               {text('popular', 'viewAllLabel')}
             </Button>
@@ -482,7 +482,7 @@ function LandingIntroduction() {
             <Button data-analytics-id="discovery.latest.open"
               variant="ghost"
               className="h-auto min-h-9 whitespace-normal"
-              onClick={() => navigate({ to: '/search', search: { q: '', sort: 'newest', page: 0, starredOnly: false } })}
+              onClick={() => navigate({ to: '/skills', search: { q: '', sort: 'newest', page: 0, starredOnly: false } })}
             >
               {text('latest', 'viewAllLabel')}
             </Button>

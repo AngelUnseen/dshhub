@@ -21,7 +21,7 @@ describe('getAppMainContentLayout', () => {
   })
 
   it.each([
-    '/search', '/github', '/suites', '/suites/team/example', '/space/acme/demo',
+    '/skills', '/github', '/suites', '/suites/team/example', '/space/acme/demo',
     '/space/acme/demo/compare', '/namespaces/acme', '/notifications', '/privacy',
     '/reset-password', '/device', '/dashboard/publish', '/dashboard/plugins/submit',
   ])('gives %s the shared public frame without console navigation', (pathname) => {
@@ -64,10 +64,10 @@ describe('getAppMainContentLayout', () => {
 
 describe('resolveAppMainContentPathname', () => {
   it('sticks with the last resolved route while the next page is still pending', () => {
-    expect(resolveAppMainContentPathname('/dashboard', '/search')).toBe('/search')
+    expect(resolveAppMainContentPathname('/dashboard', '/skills')).toBe('/skills')
   })
 
   it('falls back to the live location when no resolved route is available yet', () => {
-    expect(resolveAppMainContentPathname('/search')).toBe('/search')
+    expect(resolveAppMainContentPathname('/skills')).toBe('/skills')
   })
 })

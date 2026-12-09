@@ -11,6 +11,10 @@ final class PluginPageSelection {
 
     private PluginPageSelection() {}
 
+    /**
+     * 市场关键词只匹配 slug / 显示名 / 简介，不匹配 npm 包名：
+     * 包名是安装坐标，不是检索词，市场页的搜索框也不再承诺按包名搜索。
+     */
     static List<Plugin> filterByKeyword(List<Plugin> plugins, String keyword) {
         String needle = normalizeKeyword(keyword);
         if (needle.isEmpty()) {
@@ -18,8 +22,7 @@ final class PluginPageSelection {
         }
         List<Plugin> matches = new ArrayList<>();
         for (Plugin plugin : plugins) {
-            if (contains(plugin.getPackageName(), needle)
-                    || contains(plugin.getSlug(), needle)
+            if (contains(plugin.getSlug(), needle)
                     || contains(plugin.getDisplayName(), needle)
                     || contains(plugin.getSummary(), needle)) {
                 matches.add(plugin);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SearchPage } from './search'
+import { SkillsPage } from './skills'
 
 const state = vi.hoisted(() => ({
   query: {} as Record<string, unknown>, favorites: [] as Array<Record<string, unknown>>, starredOnly: false,
@@ -42,7 +42,7 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); vi.restoreAllMocks(); vi.unstub
 
 describe('market incremental list states', () => {
   it('appends near the bottom without rendering pagination or moving scroll', () => {
-    render(<SearchPage />)
+    render(<SkillsPage />)
     expect(screen.getAllByRole('article')).toHaveLength(12)
     enterBottom()
     expect(state.next).toHaveBeenCalledWith({ cancelRefetch: false })
@@ -52,7 +52,7 @@ describe('market incremental list states', () => {
 
   it('keeps existing cards after an append failure and offers a manual retry', () => {
     Object.assign(state.query, { isError: true, isFetchNextPageError: true })
-    render(<SearchPage />)
+    render(<SkillsPage />)
     expect(screen.getAllByRole('article')).toHaveLength(12)
     expect(screen.getByRole('alert').textContent).toContain('search.market.appendFailed')
     fireEvent.click(screen.getByRole('button', { name: 'search.source.retry' }))
@@ -62,7 +62,7 @@ describe('market incremental list states', () => {
   it('uses bounded increments for favorites and displays the end state', () => {
     state.starredOnly = true
     state.favorites = items(26)
-    render(<SearchPage />)
+    render(<SkillsPage />)
     expect(screen.getAllByRole('article')).toHaveLength(12)
     enterBottom()
     expect(screen.getAllByRole('article')).toHaveLength(24)
@@ -73,10 +73,10 @@ describe('market incremental list states', () => {
   })
 
   it('trims a destination cache to one batch and resets paging on filter changes', () => {
-    render(<SearchPage />)
+    render(<SkillsPage />)
     fireEvent.click(screen.getByRole('button', { name: 'change sort' }))
     const trim = state.trim.mock.calls[0][1]
     expect(trim({ pages: ['first', 'second'], pageParams: [0, 1] })).toEqual({ pages: ['first'], pageParams: [0] })
-    expect(state.navigate).toHaveBeenCalledWith({ to: '/search', search: { q: '', namespace: '', label: '', sort: 'newest', starredOnly: false, page: 0 } })
+    expect(state.navigate).toHaveBeenCalledWith({ to: '/skills', search: { q: '', namespace: '', label: '', sort: 'newest', starredOnly: false, page: 0 } })
   })
 })

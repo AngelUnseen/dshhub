@@ -22,14 +22,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@/shared/ui/button'
 import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
 import { useEffect, useState } from 'react'
+import { getMySkillFilters, type MySkillFilter } from './my-skill-filters'
 import styles from './my-skills.module.css'
 
-type MyPluginFilter = 'ALL' | 'PENDING_REVIEW' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED' | 'HIDDEN'
 type MyPluginQuery = NonNullable<paths['/api/web/me/plugins']['get']['parameters']['query']>
 
 const PAGE_SIZE = 10
 const ALL_NAMESPACES = '__all_namespaces__'
-const FILTERS: readonly MyPluginFilter[] = ['ALL', 'PENDING_REVIEW', 'PUBLISHED', 'REJECTED', 'ARCHIVED', 'HIDDEN']
+/** 加载态骨架行数与「我的技能」一致，保证两页首次进入的视觉节奏相同。 */
+const SKELETON_ROWS = 3
 
 export function MyPluginsPage() {
   const { t } = useTranslation()
@@ -39,7 +40,6 @@ export function MyPluginsPage() {
   const navigate = useNavigate({ from: '/dashboard/plugins' })
   const search = useSearch({ from: '/dashboard/plugins' })
   const { page = 0, q = '', namespace } = search
-  const filter = FILTERS.find(value => value === search.filter) ?? 'ALL'
   const [keywordInput, setKeywordInput] = useState(q)
   useEffect(() => setKeywordInput(q), [q])
 
@@ -51,14 +51,16 @@ export function MyPluginsPage() {
     updateSearch({ q: undefined, namespace: undefined, filter: undefined })
   }
   const superAdmin = user?.platformRoles?.includes('SUPER_ADMIN') ?? false
-  // HIDDEN 是平台治理视图：非超管看不到入口，URL 里残留的 HIDDEN 也退化为 ALL。
-  const visibleFilters = FILTERS.filter(value => value !== 'HIDDEN' || superAdmin)
-  const effectiveFilter = filter === 'HIDDEN' && !superAdmin ? 'ALL' : filter
-  const hasFilters = Boolean(q || namespace) || effectiveFilter !== 'ALL'
+  // 状态筛选与「我的技能」共用同一份选项与顺序：超管看待治理视图（已发布/已隐藏/已归档），
+  // 普通作者看待审核/已发布/已拒绝/已归档。URL 里残留当前角色不可用的筛选退化为「全部」。
+  const availableFilters = getMySkillFilters(superAdmin)
+  const filter: MySkillFilter = availableFilters.find(value => value === search.filter) ?? 'ALL'
+  const hasActiveSearch = Boolean(q || namespace)
+  const hasFilters = hasActiveSearch || filter !== 'ALL'
   const query: MyPluginQuery = {
     page,
     size: PAGE_SIZE,
-    filter: effectiveFilter === 'ALL' ? undefined : effectiveFilter,
+    filter: filter === 'ALL' ? undefined : filter,
     q: q || undefined,
     namespace,
   }
@@ -108,7 +110,7 @@ export function MyPluginsPage() {
       <DashboardPageHeader
         title={t('plugin.pages.mine')}
         subtitle={t('plugin.pages.mineDescription')}
-        actions={<PluginSubmitButton labelKey="plugin.pages.publishNew" withIcon />}
+        actions={<PluginSubmitButton labelKey="plugin.pages.publishNew" withIcon size="sm" className={styles.publishButton} />}
       />
       <section aria-label={t('plugin.pages.filterLabel')} className={`${styles.filterPanel} border border-border/60`}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -129,6 +131,8 @@ export function MyPluginsPage() {
             </div>
             <Button type="submit" variant="outline" className={styles.filterControl}>{t('nav.search')}</Button>
           </form>
+          {/* 与「我的技能」同形：平台治理的 HIDDEN 视图跨所有空间，不再给命名空间筛选。 */}
+          {filter === 'HIDDEN' ? null : (
           <Select value={namespace ?? ALL_NAMESPACES} onValueChange={value =>
             updateSearch({ namespace: value === ALL_NAMESPACES ? undefined : value })
           }>
@@ -145,17 +149,18 @@ export function MyPluginsPage() {
               ))}
             </SelectContent>
           </Select>
+          )}
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div role="group" aria-label={t('mySkills.statusFilterLabel')} className="flex flex-wrap gap-2">
-            {visibleFilters.map(value => (
+            {availableFilters.map(value => (
               <Button
                 key={value}
                 type="button"
                 size="sm"
                 className={styles.filterButton}
-                variant={effectiveFilter === value ? 'default' : 'outline'}
-                aria-pressed={effectiveFilter === value}
+                variant={filter === value ? 'default' : 'outline'}
+                aria-pressed={filter === value}
                 onClick={() => updateSearch({ filter: value === 'ALL' ? undefined : value })}
               >
                 {t(`mySkills.filters.${value}`)}
@@ -172,14 +177,39 @@ export function MyPluginsPage() {
           </div>
         </div>
       </section>
-      {plugins.isPending && <p role="status">{t('common.loading')}</p>}
+      {plugins.isPending && (
+        // 与「我的技能」同形骨架屏：加载中占位三行等高卡片，避免列表高度从 0 跳变。
+        <div className="grid gap-3" role="status" aria-label={t('common.loading')}>
+          {Array.from({ length: SKELETON_ROWS }).map((_, index) => (
+            <div key={index} className="h-24 animate-shimmer rounded-xl" />
+          ))}
+        </div>
+      )}
       {plugins.isError && <div role="alert">
         {t('plugin.labels.marketFailed')}{' '}
         <Button size="sm" variant="outline" onClick={() => void plugins.refetch()}>{t('plugin.labels.retry')}</Button>
       </div>}
       {plugins.isSuccess && !items.length && (
-        <EmptyState title={hasFilters ? t('plugin.visibility.namespaceList.noMatches') : t('plugin.pages.mineEmpty')} />
+        // 与「我的技能」同形：有关键词/命名空间时给「未找到匹配」+ 清除入口；
+        // 只有状态筛选时按筛选说「当前筛选下没有插件」；什么都没筛时才是「还没有插件」。
+        <EmptyState
+          title={hasActiveSearch
+            ? t('plugin.pages.mineEmptySearchTitle')
+            : filter === 'ALL'
+              ? t('plugin.pages.mineEmpty')
+              : t('plugin.pages.mineEmptyFilteredTitle')}
+          description={hasActiveSearch
+            ? t('plugin.pages.mineEmptySearchDescription')
+            : filter === 'ALL'
+              ? t('plugin.pages.mineEmptyDescription')
+              : t(`plugin.pages.mineEmptyFilteredDescription.${filter}`)}
+          // 只有状态筛选时不给清除入口：与「我的技能」空态一致，清筛选回到筛选面板上的按钮。
+          action={hasActiveSearch
+            ? <Button type="button" size="lg" variant="outline" onClick={clearFilters}>{t('plugin.visibility.namespaceList.clearFilters')}</Button>
+            : undefined}
+        />
       )}
+      {items.length > 0 && (
       <ul className="grid gap-3">
         {items.map(item => {
           // 展示态由 status + hidden + 是否有已上架版本派生，与后端 isListed() 同口径。
@@ -263,6 +293,7 @@ export function MyPluginsPage() {
           )
         })}
       </ul>
+      )}
       {plugins.data && totalPages > 1 && (
         <Pagination page={Math.min(page, totalPages - 1)} totalPages={totalPages}
           onPageChange={next => updateSearch({ page: next || undefined })} mobileCompact />

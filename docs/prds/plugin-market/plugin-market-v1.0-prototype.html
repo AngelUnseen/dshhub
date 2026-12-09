@@ -6,7 +6,7 @@
 <title>DSH 插件市场 · 交互原型 v1.0（对应 PRD v2.20）</title>
 <style>
   :root{
-    /* 颜色令牌按真实站点（http://localhost:3000/search）计算样式实测替换：纯中性黑白灰，无蓝调 */
+    /* 颜色令牌按真实站点（http://localhost:3000/skills）计算样式实测替换：纯中性黑白灰，无蓝调 */
     --bg:#FFFFFF;
     --panel:#FFFFFF;
     --line:#E5E5E5;
@@ -536,14 +536,14 @@
     <div class="screen-head">
       <span class="no">S02</span>
       <h2>技能市场页头 · 发布技能</h2>
-      <span class="path">/search · PRD §3.1</span>
+      <span class="path">/skills · PRD §3.1</span>
       <p class="desc">发布入口从全局导航下沉到市场页头，登录后可见；未登录不渲染该按钮。</p>
     </div>
 
     <div class="browser">
       <div class="chrome">
         <div class="dots"><i></i><i></i><i></i></div>
-        <div class="urlbar"><span class="lock">▣</span> localhost:3000/search</div>
+        <div class="urlbar"><span class="lock">▣</span> localhost:3000/skills</div>
       </div>
       <div class="vp-inner grain">
         <div class="app-header">
@@ -715,7 +715,7 @@
               <div style="margin-bottom:12px"><span class="tag-prd">PRD §4.2</span></div>
               <div class="search-line">
                 <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
-                <input class="search-input" type="text" placeholder="搜索插件名称、包名、描述…" aria-label="搜索插件名称、包名、描述" />
+                <input class="search-input" type="text" placeholder="搜索插件名称、描述…" aria-label="搜索插件名称、描述" />
                 <button class="btn-search" type="button">搜索</button>
               </div>
               <div class="fav-row">
@@ -747,8 +747,7 @@
                 <span class="sort-label">排序</span>
                 <select class="select-sort" aria-label="排序方式">
                   <option>最新</option>
-                  <option>名称 A→Z</option>
-                  <option>复制最多</option>
+                  <option>复制量</option>
                 </select>
               </div>
             </div>
