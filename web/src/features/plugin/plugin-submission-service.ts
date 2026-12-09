@@ -2,7 +2,7 @@
  * 插件提交的薄客户端层（tasks.md T04；T05/T09 复用）。
  *
  * 两层职责，刻意分开：
- * 1. **传输**：`getSubmitCapabilities()` / `submitPlugin()` 只负责打接口、解信封；
+ * 1. **传输**：`submitPlugin()` 只负责打接口、解信封；
  * 2. **错误翻译**：`describeSubmissionError()` 一律走 `plugin-error-codes.ts` 的唯一映射表，
  *    按 `errorCode` 决定动作（`guidance` 取自本模块的码→动作表），**绝不读文案**（S22）。
  *
@@ -14,7 +14,6 @@ import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { ApiError } from '@/shared/lib/api-error'
 import { resolvePluginError, type PluginErrorResolution } from './plugin-error-codes'
-import type { PluginSubmitCapabilities } from './plugin-submit-capability'
 
 /** 提交来源；与 `plugin-submit-field-contract.ts` 的冻结清单一致。 */
 export type PluginSubmissionSourceType = 'npm' | 'git' | 'zip' | 'folder'
@@ -95,16 +94,6 @@ export function describeSubmissionError(error: unknown): PluginSubmissionErrorDe
     guidance: resolution.guidance,
     known: resolution.known,
     details,
-  }
-}
-
-/** 读提交入口可用性（三处入口与空间选择器的唯一数据来源）。 */
-export async function getSubmitCapabilities(): Promise<PluginSubmitCapabilities> {
-  const payload = await fetchJson<PluginSubmitCapabilities>(`${WEB_API_PREFIX}/plugins/submit-capabilities`)
-  return {
-    available: Boolean(payload?.available),
-    reasonCode: payload?.reasonCode ?? null,
-    namespaces: Array.isArray(payload?.namespaces) ? payload.namespaces : [],
   }
 }
 

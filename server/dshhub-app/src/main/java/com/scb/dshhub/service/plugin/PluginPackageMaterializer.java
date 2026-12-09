@@ -33,6 +33,9 @@ import java.util.Map;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 /**
  * 版本制品的物化：扫描与内部代发都只读受理时冻结、按版本 ID 暂存的同一份字节。
@@ -46,6 +49,7 @@ import org.slf4j.LoggerFactory;
  * <p>物化只做三件事：取回暂存字节并复核 sha512、解析 {@code package.json}、复核包名与版本
  * 与版本行一致。任一条不通过即终态，绝不放行一个"看起来对"的包。
  */
+@Component
 public class PluginPackageMaterializer {
 
     private static final Logger log = LoggerFactory.getLogger(PluginPackageMaterializer.class);
@@ -56,6 +60,20 @@ public class PluginPackageMaterializer {
     private final PluginMetadataParser metadataParser;
     private final ArchiveLimits archiveLimits;
     private final Path workRoot;
+
+    /** Spring 装配入口：空 workRoot 回退到 JVM 临时目录下的固定子目录。 */
+    @Autowired
+    public PluginPackageMaterializer(ObjectStorageService objectStorage,
+                                     TarGzPackageReader tarGzPackageReader,
+                                     PluginPackageInspector inspector,
+                                     PluginMetadataParser metadataParser,
+                                     ArchiveLimits archiveLimits,
+                                     @Value("${dshhub.plugin.staging.work-root:}") String workRoot) {
+        this(objectStorage, tarGzPackageReader, inspector, metadataParser, archiveLimits,
+                workRoot == null || workRoot.isBlank()
+                        ? Path.of(System.getProperty("java.io.tmpdir"), "dshhub-plugin-staging")
+                        : Path.of(workRoot));
+    }
 
     public PluginPackageMaterializer(ObjectStorageService objectStorage,
                                      TarGzPackageReader tarGzPackageReader,

@@ -1,16 +1,16 @@
 /**
- * 插件提交页右栏「发布设置」（design §10.2 三条硬约束）。
+ * 插件提交页右栏「发布设置」。
  *
  * 1. 命名空间与可见范围常驻 sticky 右栏；
  * 2. 可见范围必选无留空，三档标签复用技能侧的 `publish.visibilityOptions.*`；
- * 3. 可用性只来自 `GET /api/web/plugins/submit-capabilities`，不可用的空间**置灰不隐藏**。
+ * 3. 空间列表与技能发布页同源，取自 `useMyNamespaces()`；入口不做能力开关灰态。
  *
  * 可见范围的值由调用方持有（就是提交 DTO 的 `visibility`），本组件不另存副本，
  * 因此弹窗的「可见性」行能在变更时即时同步（S25 ④）。
  */
 
-import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
 import { Label } from '@/shared/ui/label'
 import {
   Select,
@@ -20,22 +20,9 @@ import {
   SelectValue,
   normalizeSelectValue,
 } from '@/shared/ui/select'
-import {
-  pluginSubmitDisabledHintKey,
-  pluginSubmitDisabledHintKeyForSpace,
-} from './plugin-submit-capability'
-import { getSubmitCapabilities, type PluginSubmissionVisibility } from './plugin-submission-service'
+import type { PluginSubmissionVisibility } from './plugin-submission-service'
 
 const EMPTY_NAMESPACE_VALUE = '__select_plugin_namespace__'
-
-/** 三处入口与提交页空间选择器共用的唯一能力查询（design §10.1，staleTime 60s）。 */
-export function usePluginSubmitCapability() {
-  return useQuery({
-    queryKey: ['plugins', 'submit-capability'],
-    queryFn: getSubmitCapabilities,
-    staleTime: 60_000,
-  })
-}
 
 export interface PluginPublishSettingsProps {
   namespace: string
@@ -66,17 +53,8 @@ export function PluginPublishSettings({
   attempted = false,
 }: PluginPublishSettingsProps) {
   const { t } = useTranslation()
-  const capability = usePluginSubmitCapability()
-  const spaces = capability.data?.namespaces ?? []
-  const selectedSpace = spaces.find((space) => space.namespace === namespace)
-  const globalDisabled = capability.data !== undefined && !capability.data.available
-  const namespaceDisabled = globalDisabled || (!selectedSpace && namespace.length > 0)
-    || (selectedSpace !== undefined && !selectedSpace.available)
-  const namespaceHint = selectedSpace && !selectedSpace.available
-    ? t(pluginSubmitDisabledHintKeyForSpace(selectedSpace, capability.data?.reasonCode))
-    : globalDisabled
-      ? t(pluginSubmitDisabledHintKey(capability.data?.reasonCode))
-      : null
+  const namespaces = useMyNamespaces()
+  const spaces = namespaces.data ?? []
 
   return (
     <aside
@@ -89,37 +67,27 @@ export function PluginPublishSettings({
           <Label htmlFor="plugin-submit-namespace">
             {t('plugin.submit.namespace.label')} <span className="text-destructive">*</span>
           </Label>
-          {capability.isPending ? (
-            <div className="h-11 animate-shimmer rounded-lg" aria-busy="true" aria-label={t('plugin.submit.namespace.label')} />
-          ) : (
-            <Select
-              value={normalizeSelectValue(namespace) ?? EMPTY_NAMESPACE_VALUE}
-              onValueChange={(value) => onNamespaceChange(value === EMPTY_NAMESPACE_VALUE ? '' : value)}
-              disabled={namespaceDisabled}
+          <Select
+            value={normalizeSelectValue(namespace) ?? EMPTY_NAMESPACE_VALUE}
+            onValueChange={(value) => onNamespaceChange(value === EMPTY_NAMESPACE_VALUE ? '' : value)}
+          >
+            <SelectTrigger
+              id="plugin-submit-namespace"
+              aria-invalid={attempted && !namespace}
             >
-              <SelectTrigger
-                id="plugin-submit-namespace"
-                aria-invalid={attempted && !namespace}
-                aria-describedby={namespaceHint ? 'plugin-submit-namespace-hint' : undefined}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={EMPTY_NAMESPACE_VALUE} disabled>{t('plugin.submit.namespace.placeholder')}</SelectItem>
-                {spaces.map((space) => (
-                  <SelectItem key={space.namespace} value={space.namespace} disabled={!space.available}>
-                    {space.namespace}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={EMPTY_NAMESPACE_VALUE} disabled>{t('plugin.submit.namespace.placeholder')}</SelectItem>
+              {spaces.map((space) => (
+                <SelectItem key={space.slug} value={space.slug}>{space.slug}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {namespaces.isPending && (
+            <p role="status" className="text-xs leading-5 text-muted-foreground">{t('common.loading')}</p>
           )}
-          {namespaceHint && (
-            <p id="plugin-submit-namespace-hint" role="status" className="text-xs leading-5 text-muted-foreground">
-              {namespaceHint}
-            </p>
-          )}
-          {capability.isError && (
+          {namespaces.isError && (
             <p role="alert" className="text-sm text-destructive">{t('plugin.submit.namespace.loadFailed')}</p>
           )}
           <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.namespace.help')}</p>

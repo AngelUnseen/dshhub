@@ -19,7 +19,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;
@@ -41,15 +40,12 @@ class NamespacePortalQueryAppServiceTest {
     private final NamespaceMemberService namespaceMemberService = mock(NamespaceMemberService.class);
     private final NamespaceAccessPolicy namespaceAccessPolicy = mock(NamespaceAccessPolicy.class);
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
-    private final PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig =
-            new PluginSubmitCapabilityConfig(true, false);
     private final NamespacePortalQueryAppService service = new NamespacePortalQueryAppService(
             namespaceRepository,
             namespaceService,
             namespaceMemberService,
             namespaceAccessPolicy,
-            userAccountRepository,
-            pluginSubmitCapabilityConfig
+            userAccountRepository
     );
 
     @Test

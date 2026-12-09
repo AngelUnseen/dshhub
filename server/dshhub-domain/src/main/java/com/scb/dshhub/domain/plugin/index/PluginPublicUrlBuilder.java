@@ -5,6 +5,9 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
 /**
  * 索引与安装文档里所有绝对 URL 的唯一拼装点（design §4.4「子路径」一行）。
  *
@@ -17,12 +20,15 @@ import java.nio.charset.StandardCharsets;
  *       {@code /dsh/} 路径同样带 base path——否则子路径部署下安装文档 404。</li>
  * </ol>
  */
+@Component
 public final class PluginPublicUrlBuilder {
 
     private final String publicBaseUrl;
     private final String webBasePath;
 
-    public PluginPublicUrlBuilder(String publicBaseUrl, String webBasePath) {
+    public PluginPublicUrlBuilder(
+            @Value("${dshhub.public.base-url:}") String publicBaseUrl,
+            @Value("${dshhub.web.base-path:/}") String webBasePath) {
         this.publicBaseUrl = normalizeBaseUrl(publicBaseUrl);
         this.webBasePath = normalizeBasePath(webBasePath);
     }

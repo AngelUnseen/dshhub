@@ -17,7 +17,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -45,8 +44,7 @@ class NamespacePortalCommandAppServiceTest {
             namespaceRepository,
             namespaceGovernanceService,
             namespaceMemberService,
-            userAccountRepository,
-            new PluginSubmitCapabilityConfig(true, false)
+            userAccountRepository
     );
 
     @Test

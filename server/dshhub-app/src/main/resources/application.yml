@@ -162,8 +162,6 @@ dshhub:
       # 的时延预算一致；调大会同步拉长可见延迟，属于部署侧的显式取舍。
       index-max-age: ${DSHHUB_PLUGIN_MARKET_INDEX_MAX_AGE:60}
     publish:
-      enabled: ${DSHHUB_PLUGIN_PUBLISH_ENABLED:true}
-      team-space-enabled: ${DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED:false}
       max-attempts: ${DSHHUB_PLUGIN_PUBLISH_MAX_ATTEMPTS:5}
       alert-threshold: ${DSHHUB_PLUGIN_PUBLISH_ALERT_THRESHOLD:3}
       retention-days: ${DSHHUB_PLUGIN_PUBLISH_RETENTION_DAYS:90}

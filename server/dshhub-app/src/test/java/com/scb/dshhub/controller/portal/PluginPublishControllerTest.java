@@ -18,12 +18,10 @@ import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginPreviewResponse;
 import com.scb.dshhub.dto.PluginPublishRequest;
-import com.scb.dshhub.dto.PluginSubmitCapabilitiesResponse;
 import com.scb.dshhub.dto.PluginSubmissionAcceptedResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.plugin.PluginPreviewCommand;
 import com.scb.dshhub.service.plugin.PluginPreviewService;
-import com.scb.dshhub.service.plugin.PluginPublishAccessGuard;
 import com.scb.dshhub.service.plugin.PluginPublishAppService;
 import com.scb.dshhub.service.plugin.PluginSubmitAccepted;
 import java.time.Clock;
@@ -51,10 +49,8 @@ class PluginPublishControllerTest {
 
     private final PluginPreviewService previewService = mock(PluginPreviewService.class);
     private final PluginPublishAppService publishService = mock(PluginPublishAppService.class);
-    private final PluginPublishAccessGuard accessGuard = mock(PluginPublishAccessGuard.class);
     private final PluginPublishController controller =
-            new PluginPublishController(previewService, publishService, accessGuard,
-                    responseFactory());
+            new PluginPublishController(previewService, publishService, responseFactory());
 
     private final PlatformPrincipal principal = new PlatformPrincipal("author", "author",
             "author@example.com", null, "github", Set.of("USER"));
@@ -159,19 +155,6 @@ class PluginPublishControllerTest {
 
         assertThat(response.code()).isZero();
         verify(previewService).revoke(eq("plugin/preview/u/package.tgz"), eq("author"));
-    }
-
-    @Test
-    @DisplayName("能力表：转发当前用户的角色映射")
-    void capabilitiesForwardRoles() {
-        when(accessGuard.resolveCapability(any()))
-                .thenReturn(new PluginSubmitCapabilitiesResponse(false, "spaceNotEnabled", List.of()));
-
-        ApiResponse<PluginSubmitCapabilitiesResponse> response =
-                controller.publishCapabilities(principal, Map.of());
-
-        assertThat(response.data().available()).isFalse();
-        verify(accessGuard).resolveCapability(Map.of());
     }
 
     private ApiResponseFactory responseFactory() {

@@ -33,6 +33,8 @@ import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
 
 /**
  * 预检：把「一次上传或一次仓库地址」变成一个可以被受理的冻结制品。
@@ -49,6 +51,7 @@ import org.slf4j.LoggerFactory;
  * <p><b>不写审计</b>：预检不是业务事件，落审计只会把每次「传错了重传」都写进治理证据里。
  * 真正的受理事件由 publish 记录。
  */
+@Service
 public class PluginPreviewService {
 
     private static final Logger log = LoggerFactory.getLogger(PluginPreviewService.class);
@@ -83,7 +86,7 @@ public class PluginPreviewService {
     public PluginPreviewService(PluginPreviewRepository previews,
                                 PluginPreviewCleanupService cleanupService,
                                 PluginPublishAccessGuard accessGuard,
-                                NpmRegistryPort npmRegistry,
+                                @Qualifier("npmRegistryHttpAdapter") NpmRegistryPort npmRegistry,
                                 SafeZipExtractor zipExtractor,
                                 NpmTarballNormalizer tarballNormalizer,
                                 PluginMetadataParser metadataParser,

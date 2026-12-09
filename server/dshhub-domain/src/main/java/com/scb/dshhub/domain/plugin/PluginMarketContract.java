@@ -153,8 +153,6 @@ public final class PluginMarketContract {
             "PLUGIN_AUTH_UNAUTHENTICATED",
             "PLUGIN_AUTH_NO_PERMISSION",
             "PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED",
-            "PLUGIN_AUTH_PUBLISH_DISABLED",
-            "PLUGIN_AUTH_REVIEW_NOT_READY",
             "PLUGIN_RATE_SUBMIT_LIMITED",
             "PLUGIN_RATE_REPORT_LIMITED",
             "PLUGIN_RATE_SCAN_LIMITED");

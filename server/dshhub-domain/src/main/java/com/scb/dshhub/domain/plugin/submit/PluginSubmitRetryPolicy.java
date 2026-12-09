@@ -2,6 +2,9 @@ package com.scb.dshhub.domain.plugin.submit;
 
 import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
 /**
  * 提交侧唯一的重试计数与退避规则（design §5.3 补充规则）。
  *
@@ -9,6 +12,7 @@ import java.time.Duration;
  * 不允许无限重试，否则一条坏包会永久占用 worker。
  * 版本侧的 {@code publish_attempt} 只是镜像状态，不参与这里的计数。
  */
+@Component
 public final class PluginSubmitRetryPolicy {
 
     public static final int DEFAULT_MAX_ATTEMPTS = 5;
@@ -17,7 +21,8 @@ public final class PluginSubmitRetryPolicy {
 
     private final int maxAttempts;
 
-    public PluginSubmitRetryPolicy(int maxAttempts) {
+    public PluginSubmitRetryPolicy(
+            @Value("${dshhub.plugin.submission.max-attempts:5}") int maxAttempts) {
         if (maxAttempts < 1) {
             throw new IllegalArgumentException("maxAttempts must be at least 1");
         }

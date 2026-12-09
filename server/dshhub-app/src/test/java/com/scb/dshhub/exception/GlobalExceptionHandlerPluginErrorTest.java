@@ -123,24 +123,6 @@ class GlobalExceptionHandlerPluginErrorTest {
     }
 
     @Test
-    @DisplayName("403: publishDisabled carries reasonCode=publishDisabled")
-    void publishDisabled() throws Exception {
-        mockMvc.perform(get("/probe/publish-disabled"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_PUBLISH_DISABLED"))
-                .andExpect(jsonPath("$.details.reasonCode").value("publishDisabled"));
-    }
-
-    @Test
-    @DisplayName("403: reviewNotReady carries reasonCode=reviewNotReady")
-    void reviewNotReady() throws Exception {
-        mockMvc.perform(get("/probe/review-not-ready"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_REVIEW_NOT_READY"))
-                .andExpect(jsonPath("$.details.reasonCode").value("reviewNotReady"));
-    }
-
-    @Test
     @DisplayName("409: versionExists for git keeps sourceType=git and the git wording")
     void versionExistsGit() throws Exception {
         mockMvc.perform(get("/probe/version-exists-git"))
@@ -182,9 +164,9 @@ class GlobalExceptionHandlerPluginErrorTest {
     @Test
     @DisplayName("the plugin error body is the shared ApiResponse envelope, not a bare object")
     void wrappedInEnvelope() throws Exception {
-        mockMvc.perform(get("/probe/publish-disabled"))
+        mockMvc.perform(get("/probe/no-permission"))
                 .andExpect(jsonPath("$.code").value(403))
-                .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_PUBLISH_DISABLED"))
+                .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_NO_PERMISSION"))
                 .andExpect(jsonPath("$.details").isMap())
                 // 停发 guidance：服务端再下发一份就等于维护第二份逐码表，两份漂移时
                 // 前端会按服务端值渲染出自己不认识的按钮，且没有守卫能拦住这种漂移。
@@ -219,14 +201,10 @@ class GlobalExceptionHandlerPluginErrorTest {
             throw new DomainUnauthenticatedException("plugin.error.unauthenticated", "PLUGIN_AUTH_UNAUTHENTICATED", Map.of());
         }
 
-        @GetMapping("/probe/publish-disabled")
-        void publishDisabled() {
-            throw new DomainForbiddenException("plugin.error.uploadSourceDisabled", "PLUGIN_AUTH_PUBLISH_DISABLED", details("reasonCode", "publishDisabled"));
-        }
-
-        @GetMapping("/probe/review-not-ready")
-        void reviewNotReady() {
-            throw new DomainForbiddenException("plugin.error.uploadSourceDisabled", "PLUGIN_AUTH_REVIEW_NOT_READY", details("reasonCode", "reviewNotReady"));
+        @GetMapping("/probe/no-permission")
+        void noPermission() {
+            throw new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION",
+                    details("reason", "envelope-probe"));
         }
 
         @GetMapping("/probe/version-exists-git")

@@ -36,6 +36,7 @@ import com.scb.dshhub.dto.PluginVersionReview;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.annotation.PreDestroy;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -64,10 +65,12 @@ import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
 
 /**
  * 插件审核的版本详情、扫描证据与暂存包文件读取。
  */
+@Service
 public class ReviewPluginDetailAppService {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewPluginDetailAppService.class);
@@ -76,53 +79,53 @@ public class ReviewPluginDetailAppService {
     private static final int SHA512_PREFIX_LENGTH = 16;
     private static final int MAX_PATH_LENGTH = 1024;
 
-    private final PluginVersionRepository versions;
-    private final ReviewTaskRepository reviewTasks;
-    private final PluginRepository plugins;
-    private final PluginScanReportRepository reports;
-    private final NamespaceRepository namespaces;
-    private final ReviewPermissionChecker reviewPermissions;
-    private final RbacService rbac;
-    private final ObjectStorageService storage;
-    private final PluginArchiveReaderPort archive;
-    private final PluginStagedFileIndexCache cache;
-    private final PluginStagedFileProperties properties;
-    private final ArchiveLimits limits;
-    private final AuditLogService audit;
-    private final ObjectMapper mapper;
-    private final RequestIdAccessor requestIds;
-    private final MeterRegistry meters;
+    private final PluginVersionRepository pluginVersionRepository;
+    private final ReviewTaskRepository reviewTaskRepository;
+    private final PluginRepository pluginRepository;
+    private final PluginScanReportRepository pluginScanReportRepository;
+    private final NamespaceRepository namespaceRepository;
+    private final ReviewPermissionChecker reviewPermissionChecker;
+    private final RbacService rbacService;
+    private final ObjectStorageService objectStorageService;
+    private final PluginArchiveReaderPort pluginArchiveReaderPort;
+    private final PluginStagedFileIndexCache pluginStagedFileIndexCache;
+    private final PluginStagedFileProperties pluginStagedFileProperties;
+    private final ArchiveLimits archiveLimits;
+    private final AuditLogService auditLogService;
+    private final ObjectMapper objectMapper;
+    private final RequestIdAccessor requestIdAccessor;
+    private final MeterRegistry meterRegistry;
     private final Clock clock;
     private final ExecutorService readExecutor;
 
-    public ReviewPluginDetailAppService(PluginVersionRepository versions,
-                                        ReviewTaskRepository reviewTasks, PluginRepository plugins,
-                                        PluginScanReportRepository reports,
-                                        NamespaceRepository namespaces,
-                                        ReviewPermissionChecker reviewPermissions, RbacService rbac,
-                                        ObjectStorageService storage,
-                                        PluginArchiveReaderPort archive,
-                                        PluginStagedFileIndexCache cache,
-                                        PluginStagedFileProperties properties, ArchiveLimits limits,
-                                        AuditLogService audit, ObjectMapper mapper,
-                                        RequestIdAccessor requestIds, MeterRegistry meters,
+    public ReviewPluginDetailAppService(PluginVersionRepository pluginVersionRepository,
+                                        ReviewTaskRepository reviewTaskRepository, PluginRepository pluginRepository,
+                                        PluginScanReportRepository pluginScanReportRepository,
+                                        NamespaceRepository namespaceRepository,
+                                        ReviewPermissionChecker reviewPermissionChecker, RbacService rbacService,
+                                        ObjectStorageService objectStorageService,
+                                        PluginArchiveReaderPort pluginArchiveReaderPort,
+                                        PluginStagedFileIndexCache pluginStagedFileIndexCache,
+                                        PluginStagedFileProperties pluginStagedFileProperties, ArchiveLimits archiveLimits,
+                                        AuditLogService auditLogService, ObjectMapper objectMapper,
+                                        RequestIdAccessor requestIdAccessor, MeterRegistry meterRegistry,
                                         Clock clock) {
-        this.versions = versions;
-        this.reviewTasks = reviewTasks;
-        this.plugins = plugins;
-        this.reports = reports;
-        this.namespaces = namespaces;
-        this.reviewPermissions = reviewPermissions;
-        this.rbac = rbac;
-        this.storage = storage;
-        this.archive = archive;
-        this.cache = cache;
-        this.properties = properties;
-        this.limits = limits;
-        this.audit = audit;
-        this.mapper = mapper;
-        this.requestIds = requestIds;
-        this.meters = meters;
+        this.pluginVersionRepository = pluginVersionRepository;
+        this.reviewTaskRepository = reviewTaskRepository;
+        this.pluginRepository = pluginRepository;
+        this.pluginScanReportRepository = pluginScanReportRepository;
+        this.namespaceRepository = namespaceRepository;
+        this.reviewPermissionChecker = reviewPermissionChecker;
+        this.rbacService = rbacService;
+        this.objectStorageService = objectStorageService;
+        this.pluginArchiveReaderPort = pluginArchiveReaderPort;
+        this.pluginStagedFileIndexCache = pluginStagedFileIndexCache;
+        this.pluginStagedFileProperties = pluginStagedFileProperties;
+        this.archiveLimits = archiveLimits;
+        this.auditLogService = auditLogService;
+        this.objectMapper = objectMapper;
+        this.requestIdAccessor = requestIdAccessor;
+        this.meterRegistry = meterRegistry;
         this.clock = clock;
         this.readExecutor = Executors.newVirtualThreadPerTaskExecutor();
     }
@@ -130,6 +133,7 @@ public class ReviewPluginDetailAppService {
     /**
      * 释放读取执行器（应用关闭或测试结束时调用）。
      */
+    @PreDestroy
     public void shutdown() {
         readExecutor.shutdownNow();
     }
@@ -158,7 +162,7 @@ public class ReviewPluginDetailAppService {
 
     public PluginVersionReview getReviewPluginDetail(Long reviewId, String userId,
                                                      Map<Long, NamespaceRole> roles) {
-        ReviewTask task = reviewTasks.findById(reviewId)
+        ReviewTask task = reviewTaskRepository.findById(reviewId)
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewId));
         if (!canViewReview(task, userId, roles == null ? Map.of() : roles)) {
             throw new DomainForbiddenException("review.no_permission");
@@ -169,7 +173,7 @@ public class ReviewPluginDetailAppService {
 
         PluginVersion version = version(task);
         PluginScanReport report = task.getPluginRequestedVisibility() == null ? report(version)
-                : reports.findById(task.getPluginVisibilityScanReportId())
+                : pluginScanReportRepository.findById(task.getPluginVisibilityScanReportId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewId));
         return new PluginVersionReview(plugin(task).getPackageName(), version.getVersion(),
                 version.getSha512(),
@@ -181,24 +185,24 @@ public class ReviewPluginDetailAppService {
     }
 
     private PluginVersion version(ReviewTask task) {
-        return versions.findById(task.getSubjectVersionId())
+        return pluginVersionRepository.findById(task.getSubjectVersionId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
     }
 
     private Plugin plugin(ReviewTask task) {
-        return plugins.findById(task.getSubjectId())
+        return pluginRepository.findById(task.getSubjectId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
     }
 
     private PluginScanReport report(PluginVersion version) {
-        return reports.findById(version.getScanReportId())
+        return pluginScanReportRepository.findById(version.getScanReportId())
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", version.getId()));
     }
 
     private List<String> summary(String json) {
         List<String> values = new ArrayList<>();
         try {
-            for (var item : mapper.readTree(json)) {
+            for (var item : objectMapper.readTree(json)) {
                 if (item.isTextual()) {
                     values.add(item.asText());
                 } else if (item.path("code").isTextual()) {
@@ -255,14 +259,14 @@ public class ReviewPluginDetailAppService {
                         .putAll(Map.of("result", "binary")));
                 return new StagedFilePayload(entry, null, true, "application/octet-stream");
             }
-            if (entry.size() > limits.maxTextBytes()) {
+            if (entry.size() > archiveLimits.maxTextBytes()) {
                 meter("limit");
                 auditVersion(Operation.TEXT, actor, versionId, versionFileDetail(versionId, startedAt, entry)
                         .putAll(Map.of("result", "limit")));
-                throw new DomainPayloadTooLargeException("plugin.error.stagedFileTooLarge", "PLUGIN_FILE_TOO_LARGE", Map.of("path", path, "actualBytes", entry.size(), "limitBytes", limits.maxTextBytes()));
+                throw new DomainPayloadTooLargeException("plugin.error.stagedFileTooLarge", "PLUGIN_FILE_TOO_LARGE", Map.of("path", path, "actualBytes", entry.size(), "limitBytes", archiveLimits.maxTextBytes()));
             }
-            StagedEntryBytes content = withTimeout(properties.readTimeout(),
-                    () -> archive.readEntry(tarball.path(), entry, limits), "readTimeout");
+            StagedEntryBytes content = withTimeout(pluginStagedFileProperties.readTimeout(),
+                    () -> pluginArchiveReaderPort.readEntry(tarball.path(), entry, archiveLimits), "readTimeout");
             meter("text");
             auditVersion(Operation.TEXT, actor, versionId, versionFileDetail(versionId, startedAt, entry)
                     .putAll(Map.of("result", "text")));
@@ -277,14 +281,14 @@ public class ReviewPluginDetailAppService {
         requireValidPath(path);
         try (VerifiedTarball tarball = materializeVersion(version, Operation.DOWNLOAD)) {
             StagedFileEntry entry = findEntry(loadVersionListing(version, tarball.sha512(), tarball.path()), path);
-            if (entry.size() > limits.maxEntryBytes()) {
+            if (entry.size() > archiveLimits.maxEntryBytes()) {
                 meter("limit");
                 auditVersion(Operation.DOWNLOAD, actor, versionId, versionFileDetail(versionId, startedAt, entry)
                         .putAll(Map.of("result", "limit")));
-                throw new DomainPayloadTooLargeException("plugin.error.stagedFileTooLarge", "PLUGIN_FILE_TOO_LARGE", Map.of("path", path, "actualBytes", entry.size(), "limitBytes", limits.maxEntryBytes()));
+                throw new DomainPayloadTooLargeException("plugin.error.stagedFileTooLarge", "PLUGIN_FILE_TOO_LARGE", Map.of("path", path, "actualBytes", entry.size(), "limitBytes", archiveLimits.maxEntryBytes()));
             }
-            StagedEntryBytes content = withTimeout(properties.readTimeout(),
-                    () -> archive.readEntry(tarball.path(), entry, limits), "readTimeout");
+            StagedEntryBytes content = withTimeout(pluginStagedFileProperties.readTimeout(),
+                    () -> pluginArchiveReaderPort.readEntry(tarball.path(), entry, archiveLimits), "readTimeout");
             meter("ok");
             auditVersion(Operation.DOWNLOAD, actor, versionId, versionFileDetail(versionId, startedAt, entry)
                     .putAll(Map.of("result", "ok")));
@@ -297,26 +301,26 @@ public class ReviewPluginDetailAppService {
     // ------------------------------------------------------------------
 
     private void requireEnabled() {
-        if (!properties.browseEnabled()) {
+        if (!pluginStagedFileProperties.browseEnabled()) {
             throw new DomainUnavailableException("plugin.error.fileBrowseDisabled", "PLUGIN_FILE_BROWSE_DISABLED", Map.of());
         }
     }
 
     private PluginVersion resolveReadableVersion(Long versionId, Actor actor, Operation operation) {
-        PluginVersion version = versions.findById(versionId).orElseThrow(() -> {
+        PluginVersion version = pluginVersionRepository.findById(versionId).orElseThrow(() -> {
             auditVersionQuietly(operation, actor, versionId,
                     versionDetail(versionId, clock.millis()).putAll(Map.of("result", "notfound")));
             meter("notfound");
             // 错误码是冻结对外的机器契约（design §7.4.1），运行目标改成版本后仍沿用此码。
             return new DomainNotFoundException("plugin.error.stagedSubmissionNotFound", "PLUGIN_FILE_SUBMISSION_NOT_FOUND", Map.of());
         });
-        Plugin plugin = plugins.findById(version.getPluginId())
+        Plugin plugin = pluginRepository.findById(version.getPluginId())
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", versionId));
         NamespaceRole role = actor == null ? null : actor.namespaceRoles().get(plugin.getNamespaceId());
         boolean authorized = actor != null && actor.userId() != null && !actor.userId().isBlank()
                 && (actor.userId().equals(version.getCreatedBy())
                 || role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN
-                || reviewTasks.findBySubjectTypeAndSubjectIdAndSubjectVersionOrderBySubmittedAtDescIdDesc(
+                || reviewTaskRepository.findBySubjectTypeAndSubjectIdAndSubjectVersionOrderBySubmittedAtDescIdDesc(
                         ReviewSubjectType.PLUGIN_VERSION, plugin.getId(), version.getVersion()).stream()
                 .filter(task -> versionId.equals(task.getSubjectVersionId()))
                 .anyMatch(task -> canViewReview(task, actor.userId(), actor.namespaceRoles())));
@@ -329,7 +333,7 @@ public class ReviewPluginDetailAppService {
                     : new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of());
         }
         String key = version.getStagedTarballKey();
-        if (key == null || key.isBlank() || !storage.exists(key)) {
+        if (key == null || key.isBlank() || !objectStorageService.exists(key)) {
             auditVersionQuietly(operation, actor, versionId,
                     versionDetail(versionId, clock.millis()).putAll(Map.of("result", "purged")));
             meter("purged");
@@ -339,9 +343,9 @@ public class ReviewPluginDetailAppService {
     }
 
     private boolean canViewReview(ReviewTask task, String userId, Map<Long, NamespaceRole> roles) {
-        var namespace = namespaces.findById(task.getNamespaceId())
+        var namespace = namespaceRepository.findById(task.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
-        return reviewPermissions.canViewReview(task, userId, namespace.getType(), roles, rbac.getUserRoleCodes(userId));
+        return reviewPermissionChecker.canViewReview(task, userId, namespace.getType(), roles, rbacService.getUserRoleCodes(userId));
     }
 
     /**
@@ -376,12 +380,12 @@ public class ReviewPluginDetailAppService {
 
     private StagedFileListing loadVersionListing(PluginVersion version, String sha512,
                                                  Path tarball) {
-        StagedFileListing cached = cache.get(version.getId(), sha512,
-                () -> withTimeout(properties.indexTimeout(),
-                        () -> archive.readIndex(tarball, limits), "indexTimeout"));
+        StagedFileListing cached = pluginStagedFileIndexCache.get(version.getId(), sha512,
+                () -> withTimeout(pluginStagedFileProperties.indexTimeout(),
+                        () -> pluginArchiveReaderPort.readIndex(tarball, archiveLimits), "indexTimeout"));
         return new StagedFileListing(version.getId(), sha512, cached.indexedAt(),
                 cached.entryCount(), cached.totalBytes(),
-                cached.limits() == null ? limits : cached.limits(), cached.entries());
+                cached.limits() == null ? archiveLimits : cached.limits(), cached.entries());
     }
 
     private StagedFileEntry findEntry(StagedFileListing listing, String path) {
@@ -405,7 +409,7 @@ public class ReviewPluginDetailAppService {
             throw new IllegalStateException("failed to prepare the staged file browsing workspace", failure);
         }
         String actualSha;
-        try (InputStream stream = storage.getObject(version.getStagedTarballKey());
+        try (InputStream stream = objectStorageService.getObject(version.getStagedTarballKey());
              DigestInputStream digesting = new DigestInputStream(stream, sha512Digest())) {
             Files.copy(digesting, target, StandardCopyOption.REPLACE_EXISTING);
             actualSha = HexFormat.of().formatHex(digesting.getMessageDigest().digest());
@@ -517,10 +521,10 @@ public class ReviewPluginDetailAppService {
     private void auditVersion(Operation operation, Actor actor, Long versionId,
                               DetailBuilder detail) {
         try {
-            audit.record(userIdOf(actor), operation.versionAction, "PLUGIN_VERSION", versionId,
-                    requestIds.current(), transportField(actor, AuditRequestContext::clientIp),
+            auditLogService.record(userIdOf(actor), operation.versionAction, "PLUGIN_VERSION", versionId,
+                    requestIdAccessor.current(), transportField(actor, AuditRequestContext::clientIp),
                     transportField(actor, AuditRequestContext::userAgent),
-                    mapper.writeValueAsString(detail.fields));
+                    objectMapper.writeValueAsString(detail.fields));
         } catch (Exception failure) {
             log.warn("Staged file audit could not be written, failing closed [versionId={}, action={}]",
                     versionId, operation.versionAction, failure);
@@ -531,10 +535,10 @@ public class ReviewPluginDetailAppService {
     private void auditVersionQuietly(Operation operation, Actor actor, Long versionId,
                                      DetailBuilder detail) {
         try {
-            audit.record(userIdOf(actor), operation.versionAction, "PLUGIN_VERSION", versionId,
-                    requestIds.current(), transportField(actor, AuditRequestContext::clientIp),
+            auditLogService.record(userIdOf(actor), operation.versionAction, "PLUGIN_VERSION", versionId,
+                    requestIdAccessor.current(), transportField(actor, AuditRequestContext::clientIp),
                     transportField(actor, AuditRequestContext::userAgent),
-                    mapper.writeValueAsString(detail.fields));
+                    objectMapper.writeValueAsString(detail.fields));
         } catch (Exception failure) {
             log.warn("Staged file denial audit could not be written [versionId={}, action={}]",
                     versionId, operation.versionAction, failure);
@@ -551,7 +555,7 @@ public class ReviewPluginDetailAppService {
     }
 
     private void meter(String result) {
-        meters.counter(METRIC_NAME, "result", result).increment();
+        meterRegistry.counter(METRIC_NAME, "result", result).increment();
     }
 
     private static String shaPrefix(String sha512) {

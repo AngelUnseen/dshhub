@@ -543,15 +543,13 @@ class RouteSecurityPolicyRegistryTest {
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo/versions"));
-        // 两段式发布：preview / publish 必须登录；能力表同样登录可读。
+        // 两段式发布：preview / publish 必须登录。
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("POST", "/api/v1/plugins/preview"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("POST", "/api/v1/plugins/team/foo/publish"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("POST", "/api/web/plugins/team/foo/publish"));
-        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
-                registry.accessLevel("GET", "/api/v1/plugins/publish-capabilities"));
         // 顺序钉子：publish 是"两段 + 动词"，不会被 detail 通配吃掉；但 preview 是单段，
         // 一旦哪天有人补一条 permitAll(GET, "/api/v1/plugins/*") 就会漏，所以显式钉住它在前。
         assertTrue(indexOf(HttpMethod.POST, "/api/v1/plugins/preview")
@@ -568,10 +566,8 @@ class RouteSecurityPolicyRegistryTest {
         for (String reserved : List.of(
                 "/api/v1/plugins/scan-reports/42",
                 "/api/v1/plugins/reports/42",
-                "/api/v1/plugins/publish-capabilities",
                 "/api/web/plugins/scan-reports/42",
-                "/api/web/plugins/reports/42",
-                "/api/web/plugins/publish-capabilities")) {
+                "/api/web/plugins/reports/42")) {
             assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                     registry.accessLevel("GET", reserved),
                     "reserved plugin segment must never fall through to the anonymous detail pattern: " + reserved);
@@ -614,7 +610,6 @@ class RouteSecurityPolicyRegistryTest {
         assertReservedPrecedes(webWildcard, HttpMethod.POST, "/api/web/plugins/preview");
         assertReservedPrecedes(webWildcard, HttpMethod.GET, "/api/web/plugins/scan-reports/**");
         assertReservedPrecedes(webWildcard, HttpMethod.GET, "/api/web/plugins/reports/**");
-        assertReservedPrecedes(webWildcard, HttpMethod.GET, "/api/web/plugins/publish-capabilities");
     }
 
     @Test
@@ -627,8 +622,7 @@ class RouteSecurityPolicyRegistryTest {
                 "/api/v1/plugins/reports/42",
                 "/api/v1/plugins/team/foo",
                 "/api/v1/plugins/team/foo/versions",
-                "/api/v1/plugins/team/foo/labels",
-                "/api/v1/plugins/publish-capabilities")) {
+                "/api/v1/plugins/team/foo/labels")) {
             assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
             assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);
         }

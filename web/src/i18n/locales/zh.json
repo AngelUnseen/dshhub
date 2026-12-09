@@ -4231,21 +4231,13 @@
           "hint": "从本地选择插件文件夹；若当前环境不支持选择目录，请改用 ZIP 文件上传。"
         }
       },
-      "capability": {
-        "disabled": {
-          "publishDisabled": "插件提交暂时关闭，请稍后再试",
-          "reviewNotReady": "审核将在治理阶段开放",
-          "spaceNotEnabled": "该空间尚未开放插件提交",
-          "unknown": "当前暂不可提交插件，请稍后再试"
-        }
-      },
       "title": "提交插件",
       "subtitle": "选择来源并确认发布信息；版本由服务端在提交时解析。",
       "displayName": "显示名称",
       "displayNameHelp": "可修改，最多 200 字；默认取包名。",
       "namespace": {
         "label": "命名空间",
-        "help": "提交到哪个空间；不可用的空间会置灰并说明原因。",
+        "help": "提交到哪个空间；团队空间提交后需经扫描与审核。",
         "placeholder": "请选择命名空间",
         "loadFailed": "命名空间加载失败，请稍后重试"
       },

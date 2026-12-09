@@ -21,7 +21,8 @@ vi.mock('react-i18next', async importOriginal => ({
   }),
 }))
 
-vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: null }) }))
+const auth = vi.hoisted(() => ({ isAuthenticated: false }))
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => auth }))
 vi.mock('@/features/plugin/plugin-submit-button', () => ({ PluginSubmitButton: () => null }))
 vi.mock('@/features/plugin/plugin-page-display', () => ({ PluginCopyButton: () => <button type="button">copy-index</button> }))
 vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginLabelChips: () => <div>plugin-label-chips</div> }))
@@ -66,6 +67,7 @@ vi.mock('@/features/plugin/plugin-index-queries', () => ({ usePluginIndexUrl: ()
 
 describe('PluginsPage 市场页结构', () => {
   beforeEach(() => {
+    auth.isAuthenticated = false
     indexSource.current = { data: indexUrl, isPending: false, isError: false }
   })
 
@@ -73,6 +75,16 @@ describe('PluginsPage 市场页结构', () => {
     cleanup()
     localStorage.clear()
     navigate.mockReset()
+  })
+
+  it('提交与我的插件入口只由登录态控制', () => {
+    const anonymous = render(<PluginsPage />)
+    expect(screen.queryByRole('link', { name: 'plugin.pages.mine' })).toBeNull()
+    anonymous.unmount()
+
+    auth.isAuthenticated = true
+    render(<PluginsPage />)
+    expect(screen.getByRole('link', { name: 'plugin.pages.mine' })).toBeTruthy()
   })
 
   it('不渲染可见的「插件市场」「插件列表」标题，只保留 sr-only 页面标题', () => {

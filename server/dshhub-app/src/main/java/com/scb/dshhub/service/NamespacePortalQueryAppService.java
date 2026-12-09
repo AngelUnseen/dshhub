@@ -9,7 +9,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityConfig;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;
@@ -42,20 +41,17 @@ public class NamespacePortalQueryAppService {
     private final NamespaceMemberService namespaceMemberService;
     private final NamespaceAccessPolicy namespaceAccessPolicy;
     private final UserAccountRepository userAccountRepository;
-    private final PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig;
 
     public NamespacePortalQueryAppService(NamespaceRepository namespaceRepository,
                                           NamespaceService namespaceService,
                                           NamespaceMemberService namespaceMemberService,
                                           NamespaceAccessPolicy namespaceAccessPolicy,
-                                          UserAccountRepository userAccountRepository,
-                                          PluginSubmitCapabilityConfig pluginSubmitCapabilityConfig) {
+                                          UserAccountRepository userAccountRepository) {
         this.namespaceRepository = namespaceRepository;
         this.namespaceService = namespaceService;
         this.namespaceMemberService = namespaceMemberService;
         this.namespaceAccessPolicy = namespaceAccessPolicy;
         this.userAccountRepository = userAccountRepository;
-        this.pluginSubmitCapabilityConfig = pluginSubmitCapabilityConfig;
     }
 
     @Transactional(readOnly = true)
@@ -64,7 +60,7 @@ public class NamespacePortalQueryAppService {
                                                           Set<String> platformRoles) {
         if (isSuperAdmin(platformRoles)) {
             return PageResponse.from(namespaceRepository.findByStatus(NamespaceStatus.ACTIVE, pageable)
-                    .map(namespace -> NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace))));
+                    .map(namespace -> NamespaceResponse.from(namespace)));
         }
 
         Map<Long, NamespaceRole> namespaceRoles = userNamespaceRoles != null ? userNamespaceRoles : Map.of();
@@ -85,7 +81,7 @@ public class NamespacePortalQueryAppService {
         int toIndex = Math.min(fromIndex + pageable.getPageSize(), scopedNamespaces.size());
         Page<NamespaceResponse> page = new PageImpl<>(
                 scopedNamespaces.subList(fromIndex, toIndex).stream()
-                        .map(namespace -> NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace)))
+                        .map(namespace -> NamespaceResponse.from(namespace))
                         .toList(),
                 pageable,
                 scopedNamespaces.size()
@@ -134,7 +130,7 @@ public class NamespacePortalQueryAppService {
                                           Set<String> platformRoles) {
         if (isSuperAdmin(platformRoles)) {
             Namespace namespace = namespaceService.getNamespaceBySlug(slug);
-            return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace));
+            return NamespaceResponse.from(namespace);
         }
 
         Map<Long, NamespaceRole> namespaceRoles = userNamespaceRoles != null ? userNamespaceRoles : Map.of();
@@ -145,7 +141,7 @@ public class NamespacePortalQueryAppService {
         if (!namespaceRoles.containsKey(namespace.getId())) {
             throw new DomainForbiddenException("error.namespace.membership.required");
         }
-        return NamespaceResponse.from(namespace, teamSpaceSubmitEnabled(namespace));
+        return NamespaceResponse.from(namespace);
     }
 
     @Transactional(readOnly = true)
@@ -180,13 +176,7 @@ public class NamespacePortalQueryAppService {
                 namespace,
                 role,
                 namespaceAccessPolicy,
-                role != null && namespaceService.canDelete(namespace, role),
-                teamSpaceSubmitEnabled(namespace));
-    }
-
-    private boolean teamSpaceSubmitEnabled(Namespace namespace) {
-        return pluginSubmitCapabilityConfig.teamSpaceSubmitEnabled()
-                || namespaceMemberService.isSingleMemberTeam(namespace);
+                role != null && namespaceService.canDelete(namespace, role));
     }
 
     private boolean isSuperAdmin(Set<String> platformRoles) {

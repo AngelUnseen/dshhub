@@ -4233,21 +4233,13 @@
           "hint": "Select a plugin folder from your device; if folder selection is unavailable, upload a ZIP file instead."
         }
       },
-      "capability": {
-        "disabled": {
-          "publishDisabled": "Plugin submission is temporarily closed. Please try again later.",
-          "reviewNotReady": "Review will open during the governance phase.",
-          "spaceNotEnabled": "This space has not opened plugin submission yet.",
-          "unknown": "Plugin submission is not available right now. Please try again later."
-        }
-      },
       "title": "Submit a plugin",
       "subtitle": "Choose a source and review the details; the version is resolved by the server at submission.",
       "displayName": "Display name",
       "displayNameHelp": "Editable, up to 200 characters; defaults to the package name.",
       "namespace": {
         "label": "Namespace",
-        "help": "Choose the destination space; unavailable spaces stay visible but disabled with a reason.",
+        "help": "Choose the destination space; team-space submissions are reviewed after scanning.",
         "placeholder": "Select a namespace",
         "loadFailed": "Could not load namespaces. Please try again."
       },

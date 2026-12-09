@@ -2,6 +2,7 @@ package com.scb.dshhub.domain.plugin.index;
 
 import java.util.List;
 import java.util.Objects;
+import org.springframework.stereotype.Component;
 
 /**
  * 安装文档的纯渲染器（design §4.5、{@code PRD §5.3}）。
@@ -13,6 +14,7 @@ import java.util.Objects;
  * <p>7 段顺序见 {@link PluginInstallDocTemplate#SECTION_ORDER}；本类只拼字符串，
  * 不判断可见性、不判版本状态——那是 {@code PluginQueryService} 的职责（唯一判定入口）。
  */
+@Component
 public final class PluginInstallDocRenderer {
 
     /**

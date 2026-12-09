@@ -21,6 +21,7 @@ import java.util.HexFormat;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
 
 /**
  * 索引发布适配器：版本化正文键 + 指针覆盖 PUT（design §8.3）。
@@ -36,6 +37,7 @@ import org.slf4j.LoggerFactory;
  * <p>读指针解析失败时返回 {@link Optional#empty()} 而不是抛异常：读路径不能因为一份损坏的
  * 指针把 {@code /dsh/index.json} 变成 5xx——上层会按"指针未生成"返回 404，DSH 继续用缓存。
  */
+@Component
 public class ObjectStorageIndexPublisher implements PluginIndexPublisherPort {
 
     private static final Logger log = LoggerFactory.getLogger(ObjectStorageIndexPublisher.class);

@@ -20,6 +20,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import org.springframework.stereotype.Service;
 
 /**
  * Git 来源的预检：一次 ls-remote 检查 + 一次浅克隆导出 + 规范化。
@@ -32,6 +33,7 @@ import java.util.Objects;
  * <p>检查不通过时<b>不克隆</b>，也不产生制品：返回 {@code ok=false} + 稳定 errorCode，
  * 调用方按 200 报告处理，不写预检行、不落对象。
  */
+@Service
 public class PluginGitPreviewSource {
 
     private final GitSourceResolver resolver;

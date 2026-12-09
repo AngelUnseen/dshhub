@@ -20,6 +20,7 @@ import java.util.Map;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
+import org.springframework.stereotype.Component;
 
 /**
  * 规范化 npm tarball 的受控读取（design §9.1 的 {@code unpack_failed} 口径）。
@@ -27,6 +28,7 @@ import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
  * <p>tarball 必须带 {@code package/} 根（npm 打包约定）；缺根、含符号链接/硬链接、
  * 路径穿越或超出上限都整包拒绝。读取只发生在<b>暂存包</b>上，绝不回退去上游或私服取同名同版本。
  */
+@Component
 public class TarGzPackageReader {
 
     private static final String PACKAGE_ROOT = "package/";

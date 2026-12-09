@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.stereotype.Component;
 
 /**
  * 四裁决 fail-closed 判定（design §9.4）。
@@ -16,6 +17,7 @@ import java.util.Set;
  * {@code clear/review/red}），因此 {@link ScanJudgement#verdict()} 在 {@code ERROR} 时为 {@code null}；
  * 调用方必须先看 {@link ScanJudgement#outcome()}。
  */
+@Component
 public class PluginScanDecision {
 
     /** 可读 {@code schemaVersion} 集合；变更必须与解析器同一个 PR（design §9.5）。 */

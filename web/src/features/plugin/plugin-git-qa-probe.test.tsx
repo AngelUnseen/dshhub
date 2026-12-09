@@ -7,12 +7,11 @@ import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PluginSubmitPage } from '@/pages/dashboard/plugin-submit'
 
-const caps = vi.hoisted(() => vi.fn())
+const namespaces = vi.hoisted(() => vi.fn())
 const zipFolder = vi.hoisted(() => vi.fn())
 
-vi.mock('@/features/plugin/plugin-submission-service', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/features/plugin/plugin-submission-service')>(),
-  getSubmitCapabilities: (...args: unknown[]) => caps(...args),
+vi.mock('@/shared/hooks/use-namespace-queries', () => ({
+  useMyNamespaces: (...args: unknown[]) => namespaces(...args),
 }))
 vi.mock('@/features/publish/folder-zip', () => ({ packageFolderAsZip: (...args: unknown[]) => zipFolder(...args) }))
 vi.mock('@tanstack/react-router', () => ({
@@ -60,10 +59,14 @@ function mount() {
 
 beforeEach(() => {
   fetchMock.mockClear()
-  caps.mockReset()
+  namespaces.mockReset()
   zipFolder.mockReset()
-  caps.mockResolvedValue({ available: true, reasonCode: null,
-    namespaces: [{ namespace: 'qa-space', kind: 'TEAM', available: true, reasonCode: null }] })
+  namespaces.mockReturnValue({
+    data: [{ slug: 'qa-space', displayName: 'QA Space' }],
+    isPending: false,
+    isError: false,
+    isSuccess: true,
+  })
   vi.stubGlobal('fetch', fetchMock)
 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })

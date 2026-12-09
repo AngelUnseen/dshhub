@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
 
 /**
  * 索引装配 + 序列化 + 18 条强校验（design §8.1 字段映射表、§8.4 强校验清单）。
@@ -42,6 +43,7 @@ import java.util.regex.Pattern;
  * {@code PluginIndexQueryRepository} 的过滤，18 条校验里刻意<b>不含</b>可见范围
  * （§16 S23：过滤 ≠ 构建失败）。
  */
+@Component
 public final class PluginIndexAssembler {
 
     /** 严格 SemVer：不接受 range、不接受 {@code v} 前缀（§8.4 第 6 条）。 */

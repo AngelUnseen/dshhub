@@ -15,6 +15,7 @@ import java.util.Map;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
+import org.springframework.stereotype.Component;
 
 /**
  * 把任意目录结构的 zip 内容规范化为 npm tarball（design §4.2 的
@@ -24,6 +25,7 @@ import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
  * 权限固定 0644，这样同一份上传内容永远得到同一个 sha512，
  * "被扫字节 = 被发字节"才有可复核的判据。
  */
+@Component
 public class NpmTarballNormalizer {
 
     private static final String PACKAGE_ROOT = "package/";

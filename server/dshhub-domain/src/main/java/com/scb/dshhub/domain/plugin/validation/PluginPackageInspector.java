@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
 
 /**
  * 包内图标的纯校验规则（design §4.1 / §4.2 关键不变量 6）。
@@ -20,6 +21,7 @@ import java.util.regex.Pattern;
  * <p>图标规则：声明了就必须合格——静默丢弃会让作者以为上传成功；
  * 未声明则直接无图标，不报错。
  */
+@Component
 public class PluginPackageInspector {
 
     /** 图标大小上限 32 KiB（design §4.2 图标校验表）。 */

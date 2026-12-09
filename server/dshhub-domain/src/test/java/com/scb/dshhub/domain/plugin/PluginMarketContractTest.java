@@ -68,10 +68,10 @@ class PluginMarketContractTest {
     }
 
     @Test
-    void errorCodeSetHas56SynchronousAnd3AsynchronousCodes() {
-        assertEquals(56, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
+    void errorCodeSetHas54SynchronousAnd3AsynchronousCodes() {
+        assertEquals(54, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
         assertEquals(3, PluginMarketContract.ASYNC_SCAN_ERROR_CODES.size());
-        assertEquals(59, PluginMarketContract.ALL_ERROR_CODES.size());
+        assertEquals(57, PluginMarketContract.ALL_ERROR_CODES.size());
         for (String code : PluginMarketContract.ALL_ERROR_CODES) {
             assertTrue(code.matches("PLUGIN_[A-Z]+_[A-Z0-9_]+"), code);
         }

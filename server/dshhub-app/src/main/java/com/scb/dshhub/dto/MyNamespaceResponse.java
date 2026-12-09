@@ -5,16 +5,11 @@ import com.scb.dshhub.domain.namespace.NamespaceAccessPolicy;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitCapabilityRules;
 
 import java.time.Instant;
 
 /**
  * 「我的空间」视图（{@code GET /me/namespaces}、{@code GET /me/namespaces/page}）。
- *
- * <p>{@code pluginSubmitEnabled} 与 {@link NamespaceResponse} <b>同源同义</b>（同一
- * {@link PluginSubmitCapabilityRules#spaceLevelEnabled} 判定）：提交页的空间选择器读这两处中的任意一处，
- * 结果必须一致。旧签名保留（fail-closed 按团队开关关闭处理），新调用点必须显式传值。
  */
 public record MyNamespaceResponse(
         Long id,
@@ -33,21 +28,12 @@ public record MyNamespaceResponse(
         boolean canUnfreeze,
         boolean canArchive,
         boolean canRestore,
-        boolean canDelete,
-        boolean pluginSubmitEnabled
+        boolean canDelete
 ) {
     public static MyNamespaceResponse from(Namespace namespace,
                                            NamespaceRole currentUserRole,
                                            NamespaceAccessPolicy accessPolicy,
                                            boolean canDelete) {
-        return from(namespace, currentUserRole, accessPolicy, canDelete, false);
-    }
-
-    public static MyNamespaceResponse from(Namespace namespace,
-                                           NamespaceRole currentUserRole,
-                                           NamespaceAccessPolicy accessPolicy,
-                                           boolean canDelete,
-                                           boolean teamSpaceSubmitEnabled) {
         return new MyNamespaceResponse(
                 namespace.getId(),
                 namespace.getSlug(),
@@ -65,9 +51,7 @@ public record MyNamespaceResponse(
                 accessPolicy.canUnfreeze(namespace, currentUserRole),
                 accessPolicy.canArchive(namespace, currentUserRole),
                 accessPolicy.canRestore(namespace, currentUserRole),
-                canDelete,
-                PluginSubmitCapabilityRules.spaceLevelEnabled(namespace.getType(), namespace.getStatus(),
-                        teamSpaceSubmitEnabled)
+                canDelete
         );
     }
 }

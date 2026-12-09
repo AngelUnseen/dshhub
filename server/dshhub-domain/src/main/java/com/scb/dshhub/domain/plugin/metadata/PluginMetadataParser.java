@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
 
 /**
  * 解析 {@code package.json}、执行结构校验并建模成 {@link PluginMetadata}。
@@ -22,6 +23,7 @@ import java.util.regex.Pattern;
  * <p>包名形态、精确 SemVer、{@code dsh.bundle} 声明是"清单合法性"的一部分，
  * 与键值抽取放在一起，避免调用方在两步之间漏掉一步。
  */
+@Component
 public class PluginMetadataParser {
 
     public static final String PACKAGE_JSON_MISSING = "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING";

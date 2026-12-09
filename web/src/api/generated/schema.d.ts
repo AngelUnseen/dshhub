@@ -5909,38 +5909,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/plugins/publish-capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["publishCapabilities"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/publish-capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["publishCapabilities_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/web/plugins": {
         parameters: {
             query?: never;
@@ -7980,7 +7948,6 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
-            pluginSubmitEnabled?: boolean;
         };
         SaveDraftFileRequest: {
             path: string;
@@ -10840,31 +10807,6 @@ export interface components {
             limits?: components["schemas"]["Limits"];
             entries?: components["schemas"]["Entry"][];
         };
-        ApiResponsePluginSubmitCapabilitiesResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PluginSubmitCapabilitiesResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-            details?: {
-                [key: string]: Record<string, never>;
-            };
-        };
-        NamespaceCapability: {
-            namespace?: string;
-            kind?: string;
-            available?: boolean;
-            reasonCode?: string;
-        };
-        PluginSubmitCapabilitiesResponse: {
-            available?: boolean;
-            reasonCode?: string;
-            namespaces?: components["schemas"]["NamespaceCapability"][];
-        };
         ApiResponsePluginSearchResponse: {
             /** Format: int32 */
             code?: number;
@@ -11314,7 +11256,6 @@ export interface components {
             canArchive?: boolean;
             canRestore?: boolean;
             canDelete?: boolean;
-            pluginSubmitEnabled?: boolean;
         };
         PageResponseMyNamespaceResponse: {
             items?: components["schemas"]["MyNamespaceResponse"][];
@@ -23257,46 +23198,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginScanReportResponse"];
-                };
-            };
-        };
-    };
-    publishCapabilities: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
-                };
-            };
-        };
-    };
-    publishCapabilities_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
                 };
             };
         };

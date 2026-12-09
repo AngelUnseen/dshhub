@@ -19,6 +19,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+import jakarta.annotation.PreDestroy;
+import org.springframework.stereotype.Component;
 
 /**
  * 暂存包清单的进程内只读缓存（design §7.6.2）。
@@ -38,6 +40,7 @@ import java.util.function.Supplier;
  * 虚拟线程执行器后在本线程等待——不同提交之间的装载会短暂串行，这是刻意换来的简单性：
  * 未命中的代价是"一次 tgz 顺序遍历"，串行不会把命中路径拖慢（命中路径只做一次 map 读）。
  */
+@Component
 public final class PluginStagedFileIndexCache {
 
     private record CachedListing(StagedFileListing listing, Instant loadedAt) {
@@ -102,6 +105,7 @@ public final class PluginStagedFileIndexCache {
     }
 
     /** 释放装载执行器（应用关闭时由容器管理生命周期；测试结束可主动调用）。 */
+    @PreDestroy
     public void shutdown() {
         loaderExecutor.shutdownNow();
     }

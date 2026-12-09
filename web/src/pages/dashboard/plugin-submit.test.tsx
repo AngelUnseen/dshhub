@@ -18,12 +18,11 @@ interface FakeItemProps {
   children?: ReactNode
 }
 
-const capabilities = vi.hoisted(() => vi.fn())
+const namespaces = vi.hoisted(() => vi.fn())
 const zipFolder = vi.hoisted(() => vi.fn())
 
-vi.mock('@/features/plugin/plugin-submission-service', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/features/plugin/plugin-submission-service')>(),
-  getSubmitCapabilities: (...args: unknown[]) => capabilities(...args),
+vi.mock('@/shared/hooks/use-namespace-queries', () => ({
+  useMyNamespaces: (...args: unknown[]) => namespaces(...args),
 }))
 vi.mock('@/features/publish/folder-zip', () => ({ packageFolderAsZip: (...args: unknown[]) => zipFolder(...args) }))
 vi.mock('@tanstack/react-router', () => ({
@@ -96,11 +95,12 @@ function mount() {
 beforeEach(() => {
   fetchMock.mockClear()
   zipFolder.mockReset()
-  capabilities.mockReset()
-  capabilities.mockResolvedValue({
-    available: true,
-    reasonCode: null,
-    namespaces: [{ namespace: 'team-a', kind: 'TEAM', available: true, reasonCode: null }],
+  namespaces.mockReset()
+  namespaces.mockReturnValue({
+    data: [{ slug: 'team-a', displayName: 'Team A' }],
+    isPending: false,
+    isError: false,
+    isSuccess: true,
   })
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -116,15 +116,16 @@ describe('T05 / S25 two-step submission', () => {
     for (const tab of ['npm', 'git', 'zip', 'folder']) {
       expect((screen.getByRole('tab', { name: `plugin.submit.source.tab.${tab}` }) as HTMLButtonElement).disabled).toBe(false)
     }
-    // 提交页只读能力表与进度两个接口：fetchMock 对未声明的 URL 直接抛错，多余请求会打红。
+    // 提交页只写 submissions：fetchMock 对未声明的 URL 直接抛错，多余请求会打红。
     expect(screen.queryByText('plugin.error.uploadSourceDisabled')).toBeNull()
   })
 
   it('shows a forbidden alert for a namespace outside the member capability list', async () => {
-    capabilities.mockResolvedValue({
-      available: true,
-      reasonCode: null,
-      namespaces: [{ namespace: 'my-space', kind: 'PERSONAL', available: true, reasonCode: null }],
+    namespaces.mockReturnValue({
+      data: [{ slug: 'my-space', displayName: 'My Space' }],
+      isPending: false,
+      isError: false,
+      isSuccess: true,
     })
     mount()
     expect((await screen.findByRole('alert')).textContent).toBe('plugin.pages.spaceUnavailable')

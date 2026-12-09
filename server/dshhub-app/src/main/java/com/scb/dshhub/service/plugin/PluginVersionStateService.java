@@ -45,6 +45,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -55,6 +56,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 是为了让"版本说已上架"和"索引该重建"两件事不会只落一半；跨步骤的长操作
  * （读暂存包、扫描、代发）刻意留在事务外，否则一次 120s 的扫描会一直占着数据库连接。
  */
+@Service
 public class PluginVersionStateService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityRequests;

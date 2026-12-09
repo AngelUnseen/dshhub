@@ -7,6 +7,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
 /**
  * Git 来源的启动配置（design §11.1 / §3.4.1）。
  *
@@ -14,6 +18,7 @@ import java.util.Map;
  * 之后 host 白名单、URL 归一与 host key pin 都只读这一份不可变配置，
  * 避免各处重复解析产生口径漂移。
  */
+@Component
 public record GitSourceConfig(String transport,
                               List<String> allowedHosts,
                               Map<String, List<String>> allowedPathPrefixes,
@@ -43,6 +48,23 @@ public record GitSourceConfig(String transport,
         sshKeyPathNext = normalize(sshKeyPathNext);
         knownHosts = normalize(knownHosts);
         hostKeyPins = normalize(hostKeyPins);
+    }
+
+    /** Spring 装配入口：键名与 {@code from(Map)} 一致，解析仍只在本类发生一次。 */
+    @Autowired
+    public GitSourceConfig(
+            @Value("${dshhub.plugin.git.transport:ssh}") String transport,
+            @Value("${dshhub.plugin.git.allowed-hosts:}") String allowedHosts,
+            @Value("${dshhub.plugin.git.allowed-path-prefixes:}") String allowedPathPrefixes,
+            @Value("${dshhub.plugin.git.url-templates:}") String urlTemplates,
+            @Value("${dshhub.plugin.git.ssh-user:git}") String sshUser,
+            @Value("${dshhub.plugin.git.ssh-key-path:}") String sshKeyPath,
+            @Value("${dshhub.plugin.git.ssh-key-path-next:}") String sshKeyPathNext,
+            @Value("${dshhub.plugin.git.known-hosts:}") String knownHosts,
+            @Value("${dshhub.plugin.git.host-key-pins:}") String hostKeyPins) {
+        this(transport, parseHosts(allowedHosts), parsePathPrefixes(allowedPathPrefixes),
+                parseTemplates(urlTemplates), sshUser, sshKeyPath, sshKeyPathNext,
+                knownHosts, hostKeyPins);
     }
 
     /** 空配置：Git 来源整体禁用（fail closed），供未配置 Git 的部署与单测使用。 */

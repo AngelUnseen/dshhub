@@ -24,8 +24,11 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpHeaders;
+import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 
@@ -46,6 +49,7 @@ import org.springframework.util.MultiValueMap;
  *   <li><b>不透传宿主机路径与凭据</b>：只保留 {@code dir} 之外的相对目录名；日志里只记状态码与错误类。</li>
  * </ol>
  */
+@Component
 public class PluginTrustScanClient implements PluginTrustScanPort {
 
     private static final Logger log = LoggerFactory.getLogger(PluginTrustScanClient.class);
@@ -61,7 +65,10 @@ public class PluginTrustScanClient implements PluginTrustScanPort {
     private final String scanPath;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    public PluginTrustScanClient(HttpClient httpClient, String baseUrl, String scanPath) {
+    public PluginTrustScanClient(
+            @Qualifier("pluginScanHttpClient") HttpClient httpClient,
+            @Value("${dshhub.security.scanner.base-url:http://localhost:8000}") String baseUrl,
+            @Value("${dshhub.plugin.scan.path:/scan-plugin-upload}") String scanPath) {
         this.httpClient = httpClient;
         this.baseUrl = normalizeBaseUrl(baseUrl);
         this.scanPath = scanPath == null || scanPath.isBlank() ? "/scan-plugin-upload" : scanPath;

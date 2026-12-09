@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Locale;
+import org.springframework.stereotype.Component;
 
 /**
  * 图标对象存储适配器：对象键恒为 {@code dsh/icons/{pluginKey}.{svg|png|jpg|webp}}。
@@ -16,6 +17,7 @@ import java.util.Locale;
  * <p>键的构造只走 {@link PluginMarketContract#iconObjectKey}，调用方不得自行拼路径——
  * 索引里的相对路径与对象里的键必须同构，否则"索引里有图标、取回来 404"。
  */
+@Component
 public class ObjectStorageIconStore implements PluginIconStorePort {
 
     private final ObjectStorageService objectStorage;

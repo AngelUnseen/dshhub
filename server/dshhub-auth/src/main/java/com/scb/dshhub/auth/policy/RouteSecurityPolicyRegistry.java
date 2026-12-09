@@ -53,7 +53,6 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/preview"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/v1/plugins/preview"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/*/*/publish"),
-            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/plugins/publish-capabilities"),
             // 保留段的前置声明（与 skills 侧显式前置 star/rating/reviews 的做法一致）：
             // 这两个是治理侧完整报告，形状恰好是两段（scan-reports/42），不前置就会被下面的
             // /api/v1/plugins/*/* 兜成匿名。注册表首个命中生效，所以"声明在通配之前"就是全部防线。
@@ -82,7 +81,6 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/preview"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/web/plugins/preview"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/*/*/publish"),
-            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/publish-capabilities"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/scan-reports/**"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/reports/**"),
             // 手动重试发布（tasks.md T13）：作者/空间管理员/平台管理员发起，权限判定在服务层；
@@ -437,11 +435,9 @@ public class RouteSecurityPolicyRegistry {
             "POST /api/v1/plugins/preview",
             "POST /api/v1/plugins/*/*/publish",
             "DELETE /api/v1/plugins/preview",
-            "GET /api/v1/plugins/publish-capabilities",
             "POST /api/web/plugins/preview",
             "DELETE /api/web/plugins/preview",
             "POST /api/web/plugins/*/*/publish",
-            "GET /api/web/plugins/publish-capabilities",
             "POST /api/v1/plugins/*/*/versions/*/retry",
             "POST /api/web/plugins/*/*/versions/*/retry",
             // 逐条列出（与授权表里的插件条目一一对应）：门禁测试用 routeKey 精确匹配，

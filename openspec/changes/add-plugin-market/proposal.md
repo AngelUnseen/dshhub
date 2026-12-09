@@ -1,5 +1,9 @@
 # Proposal
 
+## 2026-12-09 已批准增量：移除提交能力开关，对齐技能侧
+
+用户确认插件提交入口与技能市场同口径：`GET /api/v1|web/plugins/publish-capabilities`（原 `/submit-capabilities`）已删除，前端提交按钮只由登录态决定，提交页空间选择器改用 `useMyNamespaces()`。服务端移除团队空间提交开关与全局止血开关，团队空间提交不再前置 403，而是落 `DRAFT` 后走扫描与人工审核；成员校验与空间冻结/归档校验保留（与技能侧 `SkillPublishService` 一致）。空间响应字段 `pluginSubmitEnabled`、错误码 `PLUGIN_AUTH_PUBLISH_DISABLED` / `PLUGIN_AUTH_REVIEW_NOT_READY`、相关配置与 i18n 文案同步移除。正式增量见 `../remove-plugin-submit-capability-gate/`；本文件下文 D9 与 §7.2 的能力开关设计**已被该增量取代**，其余历史范围不变。
+
 ## 2026-12-04 已批准增量
 
 Plugin 可见性操作改为与 Skill 相同的业务规则：缩小立即生效、扩大审核，并按当前 ownerId 授权。本次按用户批准方案将 Plugin 操作集中在详情页。删除摘要 Management、列表索引诊断/漂移筛选及 plugin.latest_scan_verdict；扫描结论从版本报告派生，保留公开扫描接口的披露边界和后台治理能力。插件仍在开发，用户要求直接修改 V10001 建表 SQL，不新增删列迁移。正式增量见 `specs/plugin-namespace-management/spec.md`，设计见 `design/17-plugin-visibility-alignment.md`。该增量覆盖下文旧的仅缩窄与主表冗余设计，其余历史范围不变。

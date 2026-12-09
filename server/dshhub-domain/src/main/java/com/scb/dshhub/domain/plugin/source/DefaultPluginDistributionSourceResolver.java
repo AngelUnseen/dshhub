@@ -6,6 +6,10 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import java.util.Map;
 import java.util.Objects;
 
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
 /**
  * 分发来源判定的唯一实现（design §8.1.1 判定顺序表）。
  *
@@ -24,6 +28,7 @@ import java.util.Objects;
  * （{@code PRD §13} R13）。四种提交来源收敛为 npm 分发之后，404 同样不能被当成"那就走 git"——
  * 它只说明代发没成功，此时该版本本就不该被上架。
  */
+@Component
 public class DefaultPluginDistributionSourceResolver implements PluginDistributionSourceResolver {
 
     /**
@@ -44,8 +49,9 @@ public class DefaultPluginDistributionSourceResolver implements PluginDistributi
     private final NpmRegistryPort npmRegistry;
     private final String registryUrl;
 
-    public DefaultPluginDistributionSourceResolver(NpmRegistryPort npmRegistry,
-                                                   String registryUrl) {
+    public DefaultPluginDistributionSourceResolver(
+            @Qualifier("probeRegistryPort") NpmRegistryPort npmRegistry,
+            @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl) {
         this.npmRegistry = Objects.requireNonNull(npmRegistry, "npmRegistry must not be null");
         String trimmed = registryUrl == null ? "" : registryUrl.trim();
         this.registryUrl = trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;

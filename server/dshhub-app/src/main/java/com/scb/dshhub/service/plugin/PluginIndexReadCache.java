@@ -7,6 +7,10 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
 /**
  * {@code /dsh/index.json} 的进程内只读缓存（design §4.4 时序图）。
  *
@@ -23,6 +27,7 @@ import java.util.function.Supplier;
  * 把"判定 + 替换"做成一个原子段，避免两个线程各读一次正文。缓存本身不做失效通知
  * （多副本没有可靠的进程内广播），只靠 gen 比对收敛。
  */
+@Component
 public final class PluginIndexReadCache {
 
     /**
@@ -48,6 +53,14 @@ public final class PluginIndexReadCache {
     private final Clock clock;
     private final long ttlSeconds;
     private volatile Snapshot snapshot;
+
+    /** Spring 装配入口：TTL 的非正值与空值按原工厂语义回退到 60 秒。 */
+    @Autowired
+    public PluginIndexReadCache(Clock clock,
+                                @Value("${dshhub.plugin.index.cache-ttl:PT60S}") Duration cacheTtl) {
+        this(clock, cacheTtl == null || cacheTtl.isZero() || cacheTtl.isNegative()
+                ? 60L : cacheTtl.toSeconds());
+    }
 
     public PluginIndexReadCache(Clock clock, long ttlSeconds) {
         this.clock = Objects.requireNonNull(clock, "clock must not be null");

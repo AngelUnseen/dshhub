@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
+import org.springframework.stereotype.Component;
 
 /**
  * zip 上传的安全解包（design §7.6 第一层）。
@@ -25,6 +26,7 @@ import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
  * <p>四条红线：路径穿越、绝对路径/盘符/反斜杠/NUL、符号链接或硬链接、超出资源上限。
  * 任一条命中都<b>整包拒绝</b>（不跳过继续、不截断），因为"跳过继续"会把恶意条目变成静默丢失。
  */
+@Component
 public class SafeZipExtractor {
 
     private static final Set<String> SKIPPED_PREFIXES = Set.of("__MACOSX/", ".DS_Store");

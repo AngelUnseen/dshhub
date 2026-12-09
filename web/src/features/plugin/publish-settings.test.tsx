@@ -1,17 +1,14 @@
 /** @vitest-environment jsdom */
 
 import type { ReactNode } from 'react'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PluginSubmitCapabilities } from './plugin-submit-capability'
 import { PluginPublishSettings } from './publish-settings'
 
-const capabilities = vi.hoisted(() => vi.fn())
+const namespacesMock = vi.hoisted(() => vi.fn())
 
-vi.mock('./plugin-submission-service', async (importOriginal) => ({
-  ...await importOriginal<typeof import('./plugin-submission-service')>(),
-  getSubmitCapabilities: (...args: unknown[]) => capabilities(...args),
+vi.mock('@/shared/hooks/use-namespace-queries', () => ({
+  useMyNamespaces: (...args: unknown[]) => namespacesMock(...args),
 }))
 vi.mock('react-i18next', async () => ({
   ...await vi.importActual<typeof import('react-i18next')>('react-i18next'),
@@ -49,73 +46,63 @@ vi.mock('@/shared/ui/select', () => ({
   SelectValue: () => null,
 }))
 
-const available: PluginSubmitCapabilities = {
-  available: true,
-  reasonCode: null,
-  namespaces: [
-    { namespace: 'personal', kind: 'PERSONAL', available: true, reasonCode: null },
-    { namespace: 'team-locked', kind: 'TEAM', available: false, reasonCode: 'reviewNotReady' },
-  ],
-}
-
 function mount(namespace = 'personal', visibility: 'PUBLIC' | 'NAMESPACE_ONLY' | 'PRIVATE' = 'PUBLIC') {
   const onNamespaceChange = vi.fn()
   const onVisibilityChange = vi.fn()
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
-    <QueryClientProvider client={client}>
-      <PluginPublishSettings
-        namespace={namespace}
-        visibility={visibility}
-        onNamespaceChange={onNamespaceChange}
-        onVisibilityChange={onVisibilityChange}
-      />
-    </QueryClientProvider>,
+    <PluginPublishSettings
+      namespace={namespace}
+      visibility={visibility}
+      onNamespaceChange={onNamespaceChange}
+      onVisibilityChange={onVisibilityChange}
+    />,
   )
   return { onNamespaceChange, onVisibilityChange }
 }
 
 beforeEach(() => {
-  capabilities.mockReset()
-  capabilities.mockResolvedValue(available)
+  namespacesMock.mockReset()
+  namespacesMock.mockReturnValue({
+    data: [
+      { slug: 'personal', displayName: 'Personal' },
+      { slug: 'team', displayName: 'Team' },
+    ],
+    isPending: false,
+    isError: false,
+  })
 })
 afterEach(cleanup)
 
-describe('PluginPublishSettings (design §10.2)', () => {
-  it('loads availability through TanStack Query and keeps disabled spaces visible', async () => {
+describe('PluginPublishSettings', () => {
+  it('lists my namespaces with no capability-based disabled options', () => {
     mount()
-    await waitFor(() => expect(screen.getByText('team-locked')).toBeTruthy())
     const namespaceSelect = document.querySelectorAll('select')[0]
     const options = Array.from(namespaceSelect.querySelectorAll('option'))
     expect(options.map((option) => option.getAttribute('value'))).toEqual([
-      '__select_plugin_namespace__', 'personal', 'team-locked',
+      '__select_plugin_namespace__', 'personal', 'team',
     ])
-    expect(options[2].hasAttribute('disabled')).toBe(true)
-    expect(capabilities).toHaveBeenCalledTimes(1)
+    expect(options.every((option) => !option.hasAttribute('disabled') || option.value === '__select_plugin_namespace__')).toBe(true)
   })
 
-  it('shows the per-space reason instead of hiding the disabled namespace', async () => {
-    mount('team-locked')
-    await waitFor(() => expect(screen.getByText('plugin.submit.capability.disabled.reviewNotReady')).toBeTruthy())
-    const namespaceSelect = document.querySelectorAll('select')[0] as HTMLSelectElement
-    expect(namespaceSelect.disabled).toBe(true)
+  it('shows a load failure message when the namespace query fails', () => {
+    namespacesMock.mockReturnValue({ data: undefined, isPending: false, isError: true })
+    mount()
+    expect(screen.getByRole('alert').textContent).toBe('plugin.submit.namespace.loadFailed')
   })
 
-  it('uses publish.visibilityOptions labels and a required three-way visibility value', async () => {
+  it('uses publish.visibilityOptions labels and a required three-way visibility value', () => {
     const { onVisibilityChange } = mount()
-    await waitFor(() => expect(screen.getByText('publish.visibilityOptions.public')).toBeTruthy())
+    expect(screen.getByText('publish.visibilityOptions.public')).toBeTruthy()
     expect(screen.getByText('publish.visibilityOptions.namespaceOnly')).toBeTruthy()
     expect(screen.getByText('publish.visibilityOptions.private')).toBeTruthy()
-    await waitFor(() => expect(screen.getByText('personal')).toBeTruthy())
     const visibilitySelect = document.querySelectorAll('select')[1] as HTMLSelectElement
     expect(visibilitySelect.value).toBe('PUBLIC')
     fireEvent.change(visibilitySelect, { target: { value: 'NAMESPACE_ONLY' } })
     expect(onVisibilityChange).toHaveBeenCalledWith('NAMESPACE_ONLY')
   })
 
-  it('switches the form hint immediately without caching a second visibility copy', async () => {
+  it('switches the form hint immediately without caching a second visibility copy', () => {
     mount('personal', 'NAMESPACE_ONLY')
-    await waitFor(() => expect(screen.getByText('plugin.visibility.formHint.namespaceOnly')).toBeTruthy())
     expect(screen.getByText('plugin.visibility.formHint.namespaceOnly').className).toContain('text-amber-700')
     expect(screen.queryByText('plugin.visibility.formHint.public')).toBeNull()
   })

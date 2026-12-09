@@ -12,7 +12,7 @@ import { useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { packageFolderAsZip } from '@/features/publish/folder-zip'
 import { ConfirmSubmitDialog, type ConfirmSubmitSummary } from '@/features/plugin/confirm-submit-dialog'
-import { PluginPublishSettings, usePluginSubmitCapability } from '@/features/plugin/publish-settings'
+import { PluginPublishSettings } from '@/features/plugin/publish-settings'
 import { PluginSubmitBackButton } from '@/features/plugin/submit-back-button'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import {
@@ -26,6 +26,7 @@ import {
   type PluginSubmissionSourceType,
   type PluginSubmissionVisibility,
 } from '@/features/plugin/plugin-submission-service'
+import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
@@ -47,8 +48,8 @@ export function PluginSubmitPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const search = useSearch({ strict: false })
-  const capability = usePluginSubmitCapability()
-  const spaces = capability.data?.namespaces ?? []
+  const namespaces = useMyNamespaces()
+  const spaces = namespaces.data ?? []
 
   const [sourceType, setSourceType] = useState<PluginSubmissionSourceType>('npm')
   const [packageName, setPackageName] = useState('')
@@ -66,11 +67,8 @@ export function PluginSubmitPage() {
   const [gitPreflightRunning, setGitPreflightRunning] = useState(false)
   const displayNameEdited = useRef(false)
 
-  const selectedNamespace = namespace || spaces.find((space) => space.available)?.namespace || ''
-  const selectedSpace = spaces.find((space) => space.namespace === selectedNamespace)
+  const selectedNamespace = namespace || spaces[0]?.slug || ''
   const namespaceReady = selectedNamespace.length > 0
-    && (selectedSpace === undefined || selectedSpace.available)
-    && capability.data?.available !== false
 
   const sourceValue = sourceType === 'npm'
     ? packageName.trim()
@@ -148,7 +146,8 @@ export function PluginSubmitPage() {
     { label: t('plugin.submit.autoParsed.icon'), value: t('plugin.submit.autoParsed.pending'), testId: 'plugin-autoparsed-icon' },
   ]
 
-  if (readNamespacePrefill(search) && capability.isSuccess && !selectedSpace) {
+  if (readNamespacePrefill(search) && namespaces.isSuccess
+    && !spaces.some((space) => space.slug === selectedNamespace)) {
     return (
       <main className="mx-auto w-full max-w-5xl space-y-4 px-4 py-8 sm:px-8">
         <PluginSubmitBackButton />

@@ -9,13 +9,11 @@ import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginPreviewResponse;
 import com.scb.dshhub.dto.PluginPublishRequest;
-import com.scb.dshhub.dto.PluginSubmitCapabilitiesResponse;
 import com.scb.dshhub.dto.PluginSubmissionAcceptedResponse;
 import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.plugin.PluginPreviewCommand;
 import com.scb.dshhub.service.plugin.PluginPreviewService;
-import com.scb.dshhub.service.plugin.PluginPublishAccessGuard;
 import com.scb.dshhub.service.plugin.PluginPublishAppService;
 import com.scb.dshhub.service.plugin.PluginPublishCommand;
 import com.scb.dshhub.service.plugin.PluginSubmitAccepted;
@@ -27,7 +25,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
@@ -53,19 +50,16 @@ public class PluginPublishController extends BaseApiController {
 
     private final PluginPreviewService previewService;
     private final PluginPublishAppService publishService;
-    private final PluginPublishAccessGuard accessGuard;
 
     /**
      * 创建插件发布控制器。
      */
     public PluginPublishController(PluginPreviewService previewService,
                                    PluginPublishAppService publishService,
-                                   PluginPublishAccessGuard accessGuard,
                                    ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.previewService = previewService;
         this.publishService = publishService;
-        this.accessGuard = accessGuard;
     }
 
     /**
@@ -143,19 +137,6 @@ public class PluginPublishController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal) {
         previewService.revoke(fileId, requireActor(principal));
         return ok("response.success.deleted", null);
-    }
-
-    /**
-     * 发布能力（原 {@code /submit-capabilities}）。
-     *
-     * <p>改名而不是新增：它从来描述的就是「能不能发布」，只是旧名字沿用了「提交」这个内部术语。
-     */
-    @GetMapping("/publish-capabilities")
-    public ApiResponse<PluginSubmitCapabilitiesResponse> publishCapabilities(
-            @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles) {
-        requireActor(principal);
-        return ok("response.success.read", accessGuard.resolveCapability(roles));
     }
 
     /** 来源类型解析：只认 {@code zip} / {@code git}，其余一律 400。 */

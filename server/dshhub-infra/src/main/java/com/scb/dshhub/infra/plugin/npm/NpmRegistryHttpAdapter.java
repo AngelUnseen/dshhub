@@ -33,6 +33,9 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 /**
  * npm registry 出站适配器（design §4.1 / §4.2 / §9.1）。
@@ -49,7 +52,12 @@ import org.slf4j.LoggerFactory;
  *
  * <p>读取侧（元数据 GET 与 tarball 下载）强制匿名只读，绝不携带任何 Authorization 头
  * （PRD v2.22 §6.2 / design §11.4）；服务账号账密只用于写入请求头，不进日志 / 错误 / 提交快照。
+ *
+ * <p>registry 地址为空时所有调用 fail closed（design §14.2 Q1）：不猜默认值、不静默降级到
+ * 公网 npm 或本地假地址。作为 Bean 时绑定 {@code pluginNpmHttpClient}；探测链路另有
+ * {@code probeRegistryPort} 实例绑定专用短超时客户端，两者不可混用。
  */
+@Component
 public class NpmRegistryHttpAdapter implements NpmRegistryPort {
 
     private static final Logger log = LoggerFactory.getLogger(NpmRegistryHttpAdapter.class);
@@ -65,8 +73,11 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     private final String registryUsername;
     private final String registryPassword;
 
-    public NpmRegistryHttpAdapter(HttpClient httpClient, String registryUrl,
-                                  String registryUsername, String registryPassword) {
+    public NpmRegistryHttpAdapter(
+            @Qualifier("pluginNpmHttpClient") HttpClient httpClient,
+            @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
+            @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
+            @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword) {
         this.httpClient = httpClient;
         String trimmed = registryUrl == null ? "" : registryUrl.trim();
         this.registryUrl = trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;

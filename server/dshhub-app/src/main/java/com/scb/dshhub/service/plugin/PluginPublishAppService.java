@@ -37,6 +37,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -55,7 +56,11 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>受理<b>不显式入队</b>：新建版本是 {@code DRAFT}，扫描派发按
  * {@code findDispatchableScans} 扫 {@code DRAFT}，入队是派发器的事。
+ *
+ * <p>构造器集中列出全部依赖（预检仓库、版本仓库、对象存储、审计、可见性申请），
+ * 避免散落在字段注入里。
  */
+@Service
 public class PluginPublishAppService {
 
     public static final String AUDIT_ACTION_ACCEPTED = "PLUGIN_VERSION_ACCEPTED";

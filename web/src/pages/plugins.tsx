@@ -26,7 +26,7 @@ const PAGE_SIZE = 24
  */
 export function PluginsPage() {
   const { t, i18n } = useTranslation()
-  const { user } = useAuth()
+  const { isAuthenticated } = useAuth()
   const navigate = useNavigate({ from: '/plugins' })
   const { label } = useSearch({ from: '/plugins' })
   const [keywords, setKeywords] = useState('')
@@ -68,7 +68,7 @@ export function PluginsPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {user && (
+      {isAuthenticated && (
         <div className="flex flex-wrap justify-end gap-2">
           <Link className={buttonVariants({ variant: 'outline' })} to="/dashboard/plugins">{t('plugin.pages.mine')}</Link>
           <PluginSubmitButton />
@@ -181,7 +181,9 @@ export function PluginsPage() {
           description={hasFilters ? undefined : t('plugin.pages.emptyDescription')}
           action={hasFilters
             ? <Button onClick={clearFilters}>{t('plugin.pages.clear')}</Button>
-            : <Link className={buttonVariants()} to="/dashboard/plugins/submit">{t('plugin.pages.empty')}</Link>}
+            : isAuthenticated
+              ? <Link className={buttonVariants()} to="/dashboard/plugins/submit">{t('plugin.pages.empty')}</Link>
+              : undefined}
         />
       )}
     </div>
