@@ -14,7 +14,7 @@ class PluginPreviewTest {
     private static final Instant CREATED_AT = Instant.parse("2026-12-08T10:00:00Z");
 
     private static PluginPreview preview(Instant expiresAt) {
-        return PluginPreview.newPreview("user-1", 7L, PluginPreviewSourceType.ZIP, "sha",
+        return PluginPreview.newPreview("user-1", PluginPreviewSourceType.ZIP, "sha",
                 1024L, "my-plugin", "1.0.0", "plugin/preview/uuid/package.tgz",
                 null, null, "{}", CREATED_AT, expiresAt);
     }
@@ -42,14 +42,16 @@ class PluginPreviewTest {
         assertEquals(Duration.ofMinutes(90), config.ttlFor(PluginPreviewSourceType.GIT));
     }
 
-    /** 归属是 actor 与 namespace 同时命中，任一不同都算越权。 */
+    /**
+     * 归属只判 actor：预检与空间解耦后，同一个 fileId 可以被同一用户在任何有写权限的空间受理
+     * （各空间的预检产物完全一致）。越权判定因此只剩「别人的 fileId」这一类。
+     */
     @Test
-    void ownershipRequiresBothActorAndNamespace() {
+    void ownershipOnlyChecksTheActor() {
         PluginPreview preview = preview(CREATED_AT.plusSeconds(3600));
-        assertTrue(preview.isOwnedBy("user-1", 7L));
-        assertFalse(preview.isOwnedBy("user-2", 7L));
-        assertFalse(preview.isOwnedBy("user-1", 8L));
-        assertFalse(preview.isOwnedBy(null, 7L));
+        assertTrue(preview.isOwnedBy("user-1"));
+        assertFalse(preview.isOwnedBy("user-2"));
+        assertFalse(preview.isOwnedBy(null));
     }
 
     /** 边界取闭区间：expires_at 时刻本身已算过期，清理与 publish 用同一口径。 */

@@ -27,8 +27,55 @@ public final class PluginSubmitPayload {
     /** Git 版本指纹：同步受理时冻结，后续物化复用。分支不记——默认分支的 HEAD 就是唯一入口。 */
     public static final String GIT_COMMIT = "gitCommit";
     public static final String GIT_RESOLVED_AT = "gitResolvedAt";
+    /** 门户填写的展示信息（展示名 / 简介 / 概览）；缺这个键表示全部沿用包内自带值。 */
+    public static final String PRESENTATION = "presentation";
 
     private PluginSubmitPayload() {
+    }
+
+    /**
+     * 记下用户在发布页填写的展示信息。
+     *
+     * <p>它必须活在 {@code source_payload} 里而不是直接写进 {@code parsed_metadata_json}：
+     * 后者在扫描完成时才首次落库，受理阶段写进去会被扫描结果覆盖。等到快照落库时再由
+     * {@code PluginVersionStateService} 把它合并成 override。
+     *
+     * <p>三项全空时原样返回，避免给每一版都塞一个空对象。
+     */
+    public static Map<String, Object> withPresentation(Map<String, Object> payload,
+                                                       String displayName, String shortDescription,
+                                                       String overview) {
+        if (displayName == null && shortDescription == null && overview == null) {
+            return payload;
+        }
+        Map<String, Object> updated = payload == null ? new LinkedHashMap<>() : new LinkedHashMap<>(payload);
+        Map<String, Object> presentation = new LinkedHashMap<>();
+        if (displayName != null) {
+            presentation.put("displayName", displayName);
+        }
+        if (shortDescription != null) {
+            presentation.put("shortDescription", shortDescription);
+        }
+        if (overview != null) {
+            presentation.put("overview", overview);
+        }
+        updated.put(PRESENTATION, presentation);
+        return updated;
+    }
+
+    /** 读回门户填写的展示信息；没有填写时为空 map。 */
+    @SuppressWarnings("unchecked")
+    public static Map<String, String> presentation(Map<String, Object> payload) {
+        if (payload == null || !(payload.get(PRESENTATION) instanceof Map<?, ?> raw)) {
+            return Map.of();
+        }
+        Map<String, String> values = new LinkedHashMap<>();
+        raw.forEach((key, value) -> {
+            if (value instanceof String text && !text.isBlank()) {
+                values.put(String.valueOf(key), text);
+            }
+        });
+        return Map.copyOf(values);
     }
 
     /** npm 来源快照：冻结的版本与冻结时刻。 */

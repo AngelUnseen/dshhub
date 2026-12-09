@@ -9000,6 +9000,9 @@ export interface components {
             fileId?: string;
             visibility?: string;
             confirmWarnings?: string[];
+            displayName?: string;
+            shortDescription?: string;
+            overview?: string;
         };
         ApiResponsePluginSubmissionAcceptedResponse: {
             /** Format: int32 */
@@ -9054,6 +9057,12 @@ export interface components {
             };
             resolved?: components["schemas"]["Resolved"];
             errorCode?: string;
+            presentation?: components["schemas"]["Presentation"];
+        };
+        Presentation: {
+            displayName?: string;
+            shortDescription?: string;
+            overview?: string;
         };
         Resolved: {
             branch?: string;
@@ -17591,7 +17600,6 @@ export interface operations {
     preview: {
         parameters: {
             query: {
-                namespace: string;
                 sourceType: string;
                 gitUrl?: string;
             };
@@ -17644,7 +17652,6 @@ export interface operations {
     preview_1: {
         parameters: {
             query: {
-                namespace: string;
                 sourceType: string;
                 gitUrl?: string;
             };

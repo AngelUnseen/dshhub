@@ -99,11 +99,12 @@ public final class PluginMarketContract {
         /** 索引文档路径。 */
     public static final String INDEX_DOC_PATH = "/dsh/index.json";
 
-        /** design §7.4.1 A–F 族的 51 条同步错误码。 */
+        /** design §7.4.1 A–F 族的同步错误码（原 51 条 + 后补 `PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING`）。 */
     public static final Set<String> SYNCHRONOUS_ERROR_CODES = Set.of(
             "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
             "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
             "PLUGIN_VALIDATION_BUNDLE_DECL_MISSING",
+            "PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING",
             "PLUGIN_VALIDATION_ICON_INVALID",
             "PLUGIN_VALIDATION_NAME_MISMATCH",
             "PLUGIN_VALIDATION_VERSION_MISMATCH",

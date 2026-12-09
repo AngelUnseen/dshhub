@@ -4210,114 +4210,116 @@
       }
     },
     "submit": {
+      "title": "플러그인 제출",
+      "subtitle": "DSHHub에 플러그인 업로드",
       "source": {
-        "npm": {
-          "name": "패키지 이름",
-          "nameHint": "패키지 이름만 입력하세요. 버전은 서버가 최신 비시험 버전으로 확인합니다."
+        "title": "플러그인 소스",
+        "required": "플러그인 패키지를 업로드하거나 저장소 주소를 입력하세요.",
+        "tab": {
+          "git": "Git 저장소",
+          "package": "플러그인 패키지"
         },
         "git": {
-          "commitHint": "커밋",
           "url": "저장소 주소",
           "urlHint": "저장소 주소만 입력하세요. 패키지는 저장소 루트에 있어야 합니다.",
-          "preflight": "저장소 확인",
-          "preflightChecking": "확인 중…",
-          "preflightOk": "확인 완료: 기본 브랜치에 연결할 수 있습니다.",
-          "preflightFailed": "확인에 실패했습니다. 저장소를 수정한 뒤 다시 시도하세요."
+          "resolve": "저장소 분석",
+          "resolving": "분석 중…",
+          "resolved": "분석 완료 {{branch}}@{{commit}}"
         },
-        "title": "플러그인 소스",
-        "help": "한 번에 하나의 소스만 선택합니다. 이 양식에는 버전 입력란이 없습니다.",
-        "tab": {
-          "npm": "npm 패키지",
-          "git": "Git 저장소",
-          "zip": "ZIP 파일",
-          "folder": "폴더"
-        },
-        "zip": {
-          "drop": "ZIP 파일 선택",
-          "hint": "ZIP 압축 파일만 허용됩니다."
-        },
-        "folder": {
-          "drop": "폴더 선택",
-          "hint": "기기에서 플러그인 폴더를 선택하세요. 폴더 선택을 사용할 수 없다면 ZIP 파일을 업로드하세요."
+        "package": {
+          "hint": "ZIP 루트에 package.json과 cordis.patch.yml이 있어야 합니다"
         }
       },
-      "title": "플러그인 제출",
-      "subtitle": "소스를 선택하고 게시 정보를 확인하세요. 버전은 제출 시 서버가 확인합니다.",
       "displayName": "표시 이름",
-      "displayNameHelp": "수정 가능하며 최대 200자입니다. 기본값은 패키지 이름입니다.",
+      "displayNamePlaceholder": "예: 스킬 마켓",
+      "displayNameHelp": "패키지 내 이름을 기본으로 사용하며, 비워 두면 플러그인 패키지 이름을 사용합니다.",
       "namespace": {
         "label": "네임스페이스",
-        "help": "제출할 공간을 선택하세요. 팀 공간 제출은 검사 후 검토를 거칩니다.",
-        "placeholder": "네임스페이스 선택",
-        "loadFailed": "네임스페이스를 불러오지 못했습니다. 다시 시도해 주세요."
+        "placeholder": "네임스페이스를 선택하세요",
+        "loadFailed": "네임스페이스를 불러오지 못했습니다. 잠시 후 다시 시도하세요."
       },
       "visibility": {
         "label": "공개 범위",
-        "help": "필수 항목이며 공개가 아닌 범위는 인덱스에 포함되지 않습니다."
+        "help": "필수입니다. 비공개 범위는 인덱스 피드에 포함되지 않습니다."
       },
-      "autoParsed": {
-        "title": "자동 분석",
-        "readonlyHint": "읽기 전용입니다. 버전과 패키지 정보는 접수 시 서버가 분석합니다.",
-        "name": "이름",
-        "version": "버전",
-        "engines": "실행 환경",
-        "repository": "저장소",
-        "readme": "설명 문서",
-        "icon": "아이콘",
-        "empty": "소스가 입력되지 않았습니다",
-        "pending": "확인 중",
-        "versionPending": "접수 시 서버가 확인합니다"
+      "preview": {
+        "failed": "분석에 실패했습니다. 소스를 확인한 뒤 다시 시도하세요.",
+        "retry": "다시 분석"
       },
-      "checklist": {
-        "title": "제출 전 확인",
-        "item": {
-          "source": "소스 항목을 모두 입력했습니다",
-          "version": "버전을 입력하지 않습니다. 서버가 확인하여 고정합니다",
-          "visibility": "공개 범위를 선택했습니다",
-          "labels": "게시 후 상세 페이지에서 레이블을 연결합니다. 제출 양식에는 레이블 항목이 없습니다"
-        }
+      "warning": {
+        "ENTRY_COUNT_LARGE": "패키지 항목이 많습니다. 계속 제출할까요?",
+        "UNCOMPRESSED_LARGE": "패키지 용량이 큽니다. 계속 제출할까요?"
       },
       "action": {
         "next": "다음: 확인",
-        "nextHint": "제출 전 버전과 표시 정보를 한 번 더 확인합니다"
+        "nextHint": "제출 전에 버전과 표시 정보를 다시 확인합니다",
+        "missingSummary": "아직 필요한 항목:",
+        "submitting": "제출 중…"
       },
       "confirm": {
         "title": "제출 정보 확인",
         "displayName": "표시 이름",
-        "packageVersion": "패키지 및 버전",
+        "packageVersion": "패키지와 버전",
         "visibility": "공개 범위",
         "summary": "요약",
-        "reviewNote": "검토 안내",
+        "reviewNote": "심사 메모",
         "backToEdit": "편집으로 돌아가기",
-        "publish": "게시 확인",
-        "versionPending": "(서버에서 확인)",
+        "publish": "게시 확정",
+        "versionPending": "(서버가 분석)",
         "packagePending": "(소스 미입력)",
-        "summaryPending": "제출 후 패키지 설명을 분석합니다",
-        "namePending": "(미설정)"
+        "summaryPending": "제출 후 서버가 패키지 요약을 분석합니다",
+        "namePending": "(미입력)"
       },
-      "back": "내 플러그인으로 돌아가기",
+      "result": {
+        "submitting": {
+          "title": "제출 중",
+          "description": "플러그인을 검증하고 접수하는 중입니다. 잠시 기다려 주세요."
+        },
+        "accepted": {
+          "title": "제출이 접수되었습니다",
+          "description": "현재 상태: {{status}}. 검사와 게시는 백그라운드에서 진행되며, 완료 후 \"내 플러그인\"에서 확인할 수 있습니다.",
+          "receiptHint": "상태는 서버가 버전별로 갱신하므로 이 페이지에 머무를 필요가 없습니다.",
+          "retryHint": "이전 게시가 실패했습니다. \"내 플러그인\"에서 다시 시도할 수 있습니다."
+        },
+        "error": {
+          "title": "제출 실패"
+        },
+        "actions": {
+          "submitting": "제출 중…",
+          "myPlugins": "내 플러그인으로",
+          "returnToForm": "폼으로 돌아가기",
+          "retry": "다시 시도"
+        }
+      },
       "progress": {
-        "title": "제출 접수 완료",
         "stage": {
           "DRAFT": "접수됨",
           "SCANNING": "검사 중",
           "SCAN_FAILED": "검사 실패",
-          "UPLOADED": "업로드됨",
-          "PENDING_REVIEW": "검토 대기",
+          "UPLOADED": "임시 저장됨",
+          "PENDING_REVIEW": "심사 대기",
           "PUBLISHING": "게시 중",
           "PUBLISH_FAILED": "게시 실패",
           "PUBLISHED": "게시됨",
           "REJECTED": "거부됨",
-          "YANKED": "게시 취소됨"
-        },
-        "versionId": "버전 ID",
-        "status": "상태",
-        "pollAfter": "권장 폴링 간격(ms)",
-        "receivedHint": "이 버전의 상태는 서버에서 업데이트됩니다."
+          "YANKED": "철회됨"
+        }
+      },
+      "packageCard": {
+        "title": "플러그인 패키지",
+        "empty": "선택되지 않음",
+        "git": "Git 저장소",
+        "entries": "개 항목",
+        "pending": "분석 대기 중"
+      },
+      "shortDescriptionPlaceholder": "이 플러그인이 해결하는 문제를 한 문장으로 설명하세요",
+      "presentation": {
+        "fromPackage": "현재 플러그인 패키지에서 가져옴"
       }
     },
     "error": {
       "invalidPackage": "플러그인 패키지가 올바르지 않습니다",
+      "bundlePatchMissing": "ZIP 루트에 cordis.patch.yml이 없습니다. 패키지 루트에 추가한 뒤 다시 업로드하세요.",
       "iconInvalid": "아이콘이 올바르지 않습니다",
       "packageNameMismatch": "패키지 이름 또는 버전이 선언과 일치하지 않습니다",
       "reportDetailsRequired": "'기타'를 선택한 경우 상세 내용을 입력해 주세요",
@@ -4362,7 +4364,7 @@
       "fileBrowseDisabled": "패키지 파일 조회를 일시적으로 사용할 수 없습니다",
       "unauthenticated": "먼저 로그인해 주세요",
       "noPermission": "이 네임스페이스에 접근할 권한이 없습니다",
-      "uploadSourceDisabled": "이 소스를 일시적으로 사용할 수 없습니다",
+      "uploadSourceDisabled": "패키지 업로드를 사용할 수 없습니다: 서버가 아직 준비되지 않았습니다. 잠시 후 다시 시도하거나 관리자에게 문의하세요.",
       "submitRateLimited": "제출이 너무 많습니다. 나중에 다시 시도하세요",
       "reportRateLimited": "신고가 너무 많습니다. 나중에 다시 시도하세요",
       "scanRateLimited": "재검사가 너무 많습니다. 나중에 다시 시도하세요",
@@ -4385,7 +4387,7 @@
         "spacePrivate": "이 플러그인이 속한 공간이 비공개이므로 공개 인덱스에 포함되지 않습니다"
       },
       "formHint": {
-        "public": "공개 공간인 경우 인덱스에 포함되어 DSH「검색」에서 찾을 수 있습니다",
+        "public": "인덱스에 포함: DSH에서 검색 가능",
         "namespaceOnly": "인덱스에 포함되지 않습니다. 해당 네임스페이스 멤버만 사이트에서 볼 수 있습니다",
         "private": "인덱스에 포함되지 않습니다. 작성자만 볼 수 있습니다"
       },

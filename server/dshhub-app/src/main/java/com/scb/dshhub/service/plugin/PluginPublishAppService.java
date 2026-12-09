@@ -12,6 +12,7 @@ import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.preview.PluginPreview;
 import com.scb.dshhub.domain.plugin.preview.PluginPreviewMetadata;
@@ -123,8 +124,9 @@ public class PluginPublishAppService {
         PluginPreview preview = previews.findByTarballKeyForUpdate(fileId)
                 .orElseThrow(() -> previewError("plugin.error.previewNotFound",
                         "PLUGIN_PREVIEW_NOT_FOUND", "fileId"));
-        // 归属：跨 actor（别人的 key）与跨 namespace（A 空间用过的 key 拿去 B 空间）是同一类拒绝。
-        if (!preview.isOwnedBy(actorId, namespace.getId())) {
+        // 归属：只校验 actor。预检不带空间，所以「A 空间预检、B 空间受理」是允许的；
+        // 空间写权限已由上面的 requireWritableNamespace 把守。
+        if (!preview.isOwnedBy(actorId)) {
             throw previewError("plugin.error.previewOwnershipMismatch",
                     "PLUGIN_PREVIEW_OWNERSHIP_MISMATCH", "fileId");
         }
@@ -148,8 +150,55 @@ public class PluginPublishAppService {
                         throw bumpVersion(preview, existing.getStatus().name());
                     });
         }
-        return createVersion(preview, metadata, namespace, pluginId, visibility, actorId,
+        return createVersion(preview, metadata, namespace, pluginId, visibility, command, actorId,
                 auditContext);
+    }
+
+    /**
+     * 校验并归一化用户填写的展示信息。
+     *
+     * <p>长度上限与技能侧共用同一组常量（{@link PluginMetadata#MAX_DISPLAY_NAME_LENGTH} 等），
+     * 因此发布页的 {@code maxLength} 与后端的拒绝条件不会漂移。空白串按「没填」处理，
+     * 让用户可以靠清空输入框回到包内自带值。
+     *
+     * @return 归一化后的三项；调用方据此写 {@code source_payload}
+     */
+    private PluginMetadata presentationOf(PluginMetadata metadata, PluginPublishCommand command) {
+        PluginMetadata presented = metadata;
+        if (command.displayName() != null && !command.displayName().isBlank()) {
+            presented = presented.withDisplayNameOverride(command.displayName());
+        }
+        if ((command.shortDescription() != null && !command.shortDescription().isBlank())
+                || (command.overview() != null && !command.overview().isBlank())) {
+            presented = presented.withPresentation(
+                    blankToNull(command.shortDescription()), blankToNull(command.overview()),
+                    PluginMetadata.PRESENTATION_SOURCE_PORTAL);
+        }
+        return presented;
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    /**
+     * 新建插件时的初始标题与简介：用户填的优先，其次包内自带值。
+     *
+     * <p>两者都没有时留空，由查询侧的 {@code coalesce(display_name, package_name)} 兜底——
+     * 不在这里塞一个包名进去，避免"用户从没起过名字"这件事在数据里失真。
+     */
+    private void applyInitialPresentation(Plugin plugin, PluginMetadata presented,
+                                          PluginPreviewMetadata previewMetadata) {
+        String displayName = presented.displayNameOverride() != null
+                ? presented.displayNameOverride() : previewMetadata.displayName();
+        String summary = presented.shortDescriptionOverride() != null
+                ? presented.shortDescriptionOverride() : previewMetadata.shortDescription();
+        if (displayName != null) {
+            plugin.setDisplayName(displayName);
+        }
+        if (summary != null) {
+            plugin.setSummary(summary);
+        }
     }
 
     /** 幂等重放：进行中原样返回，上架失败附 {@code RETRY}，终态报冲突。 */
@@ -167,7 +216,8 @@ public class PluginPublishAppService {
 
     private PluginSubmitAccepted createVersion(PluginPreview preview, PluginPreviewMetadata metadata,
                                                Namespace namespace, Long pluginId,
-                                               PluginVisibility visibility, String actorId,
+                                               PluginVisibility visibility, PluginPublishCommand command,
+                                               String actorId,
                                                AuditRequestContext auditContext) {
         String slug = PluginSlugRules.fromPackageName(preview.getPackageName());
         PluginSourceType sourceType = preview.getSourceType() == PluginPreviewSourceType.GIT
@@ -175,14 +225,26 @@ public class PluginPublishAppService {
         PluginSubmitSource submissionSource = preview.getSourceType() == PluginPreviewSourceType.GIT
                 ? PluginSubmitSource.GIT : PluginSubmitSource.ZIP;
         PluginVersion created;
+        // 展示三项先过长度校验（与技能侧共用同一组上限），再随 source_payload 冻结进版本。
+        PluginMetadata presented = presentationOf(
+                new PluginMetadata(preview.getPackageName(), null, preview.getVersion(), null, Map.of()),
+                command);
         try {
             Plugin plugin = pluginId == null
                     ? plugins.save(new Plugin(namespace.getId(), slug, preview.getPackageName(),
                             actorId, visibility))
                     : plugins.findById(pluginId).orElseThrow();
+            // 首次建插件就把标题/简介写上：否则在「我的插件」里只能看到包名，
+            // 与技能侧「首次发布即写 displayName/summary」的行为不一致。
+            if (pluginId == null) {
+                applyInitialPresentation(plugin, presented, metadata);
+            }
             created = PluginVersion.newSubmission(plugin.getId(), preview.getVersion(), sourceType,
                     submissionSource, actorId);
-            created.setSourcePayload(payloadFor(preview, metadata, visibility));
+            created.setSourcePayload(PluginSubmitPayload.withPresentation(
+                    payloadFor(preview, metadata, visibility),
+                    presented.displayNameOverride(), presented.shortDescriptionOverride(),
+                    presented.overviewOverride()));
             if (sourceType == PluginSourceType.GIT) {
                 created.setGitUrl(PluginSubmitPayload.repositoryUrl(created.getSourcePayload())
                         .orElse(null));

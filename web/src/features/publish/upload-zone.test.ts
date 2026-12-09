@@ -157,7 +157,7 @@ describe('UploadZone', () => {
     expect(screen.queryByRole('button', { name: 'upload.folderHint' })).toBeNull()
   })
 
-  it('selects folders through a separate native input, resets it, and reports an empty selection', async () => {
+  it('selects folders through a separate native input, resets it, and stays silent when the picker is cancelled', async () => {
     const restore = directorySupport()
     try {
       const onFileSelect = vi.fn(), onFolderSelect = vi.fn()
@@ -174,8 +174,9 @@ describe('UploadZone', () => {
       expect(onFolderSelect).toHaveBeenCalledExactlyOnceWith([file])
       expect(onFileSelect).not.toHaveBeenCalled()
       expect(input.value).toBe('')
+      // 取消选择：浏览器给一个空 FileList，这不是错误，不能弹「未读取到文件」。
       fireEvent.change(input, { target: { files: [] } })
-      expect(screen.getByRole('alert').textContent).toBe('upload.errors.emptySelection')
+      expect(screen.queryByRole('alert')).toBeNull()
       expect(onFolderSelect).toHaveBeenCalledTimes(1)
     } finally { restore() }
   })

@@ -1,9 +1,12 @@
 package com.scb.dshhub.domain.plugin.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import org.junit.jupiter.api.Test;
@@ -18,6 +21,21 @@ import org.junit.jupiter.api.Test;
 class PluginPackageInspectorTest {
 
     private final PluginPackageInspector inspector = new PluginPackageInspector();
+
+    @Test
+    void bundlePatchIsAcceptedWhenPresent() {
+        assertThatCode(() -> inspector.requireBundlePatch(true)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void missingBundlePatchIsRejectedWithAFrozenCode() {
+        assertThatThrownBy(() -> inspector.requireBundlePatch(false))
+                .isInstanceOf(DomainBadRequestException.class)
+                .hasMessageContaining("plugin.error.bundlePatchMissing");
+        assertThat(PluginMarketContract.SYNCHRONOUS_ERROR_CODES)
+                .contains(PluginPackageInspector.BUNDLE_PATCH_MISSING);
+        assertThat(PluginPackageInspector.BUNDLE_PATCH_FILE).isEqualTo("cordis.patch.yml");
+    }
 
     @Test
     void pngIconIsDetectedByMagicNumber() {

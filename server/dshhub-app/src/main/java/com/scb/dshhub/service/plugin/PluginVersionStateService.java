@@ -23,6 +23,7 @@ import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
 import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
@@ -208,6 +209,7 @@ public class PluginVersionStateService {
         version.markPublished(Instant.now(clock));
         versions.save(version);
         plugin.pointToLatestVersion(versionId);
+        applyListedPresentation(plugin, version);
         if (staged.hasIcon() && plugin.getActiveAvatarId() == null) {
             String avatarKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                     staged.iconBytes(), staged.iconContentType());
@@ -317,6 +319,7 @@ public class PluginVersionStateService {
         versions.save(version);
 
         plugin.pointToLatestVersion(version.getId());
+        applyListedPresentation(plugin, version);
         if (staged != null && staged.hasIcon() && plugin.getActiveAvatarId() == null) {
             String avatarKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                     staged.iconBytes(), staged.iconContentType());
@@ -385,10 +388,13 @@ public class PluginVersionStateService {
      * 换到别的层会让同一份元数据被写两次。
      */
     private String snapshotWithInheritedPresentation(PluginVersion version, String parsedMetadataJson) {
-        PluginMetadata metadata = PluginMetadataJson.fromJson(parsedMetadataJson);
-        if (metadata == null) {
+        PluginMetadata parsed = PluginMetadataJson.fromJson(parsedMetadataJson);
+        if (parsed == null) {
             return parsedMetadataJson;
         }
+        // 发布页填写的展示信息冻结在 source_payload 里，快照落库时才合并成 override：
+        // 受理阶段还没有 parsed_metadata_json，直接写会被扫描结果覆盖。
+        PluginMetadata metadata = applyPortalPresentation(parsed, version.getSourcePayload());
         PluginVersion previous = versions.findPublishedByPluginIdIn(List.of(version.getPluginId())).stream()
                 .filter(candidate -> !candidate.getId().equals(version.getId()))
                 .findFirst()
@@ -396,7 +402,42 @@ public class PluginVersionStateService {
         PluginMetadata inherited = metadata.inheritPresentationFrom(
                 PluginMetadataJson.fromJson(previous == null ? null : previous.getParsedMetadataJson()),
                 previous == null ? null : previous.getVersion());
-        return inherited == metadata ? parsedMetadataJson : PluginMetadataJson.toJson(inherited);
+        return inherited == parsed ? parsedMetadataJson : PluginMetadataJson.toJson(inherited);
+    }
+
+    /** 把 {@code source_payload.presentation} 叠加成 override；没填过就原样返回同一个实例。 */
+    private PluginMetadata applyPortalPresentation(PluginMetadata metadata, Map<String, Object> payload) {
+        Map<String, String> values = PluginSubmitPayload.presentation(payload);
+        if (values.isEmpty()) {
+            return metadata;
+        }
+        PluginMetadata result = metadata;
+        String displayName = values.get("displayName");
+        if (displayName != null) {
+            result = result.withDisplayNameOverride(displayName);
+        }
+        String shortDescription = values.get("shortDescription");
+        String overview = values.get("overview");
+        if (shortDescription != null || overview != null) {
+            result = result.withPresentation(shortDescription, overview,
+                    PluginMetadata.PRESENTATION_SOURCE_PORTAL);
+        }
+        return result;
+    }
+
+    /**
+     * 上架时把快照里的展示信息写回插件行。
+     *
+     * <p>与技能侧 {@code SkillPublishService} 的时机一致：<b>只有真正上架的那一刻</b>才覆盖
+     * {@code plugin.display_name} / {@code summary}。待审或上架失败的版本不该改动市场里已有的标题。
+     */
+    private void applyListedPresentation(Plugin plugin, PluginVersion version) {
+        PluginMetadata metadata = PluginMetadataJson.fromJson(version.getParsedMetadataJson());
+        if (metadata == null) {
+            return;
+        }
+        plugin.setDisplayName(metadata.displayName());
+        plugin.setSummary(metadata.shortDescription());
     }
 
     @Transactional(readOnly = true)

@@ -1,9 +1,8 @@
 package com.scb.dshhub.domain.plugin.preview;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -35,10 +34,18 @@ public class PluginPreview {
     @Column(name = "actor_id", nullable = false, length = 128)
     private String actorId;
 
-    @Column(name = "namespace_id", nullable = false)
+    /**
+     * 预检时选定的空间。<b>可为空</b>：预检只回答「包坐标 / 指纹 / 字节在哪」，
+     * 与空间无关——同一份制品落到哪个空间是 publish 时才决定的事。
+     */
+    @Column(name = "namespace_id")
     private Long namespaceId;
 
-    @Enumerated(EnumType.STRING)
+    /**
+     * 存取按 {@link PluginPreviewSourceType#dbValue()} 走（见 {@link PluginPreviewSourceTypeConverter}）：
+     * 表上的检查约束只认小写，{@code @Enumerated(STRING)} 会写成大写并撞约束。
+     */
+    @Convert(converter = PluginPreviewSourceTypeConverter.class)
     @Column(name = "source_type", nullable = false, length = 8)
     private PluginPreviewSourceType sourceType;
 
@@ -80,7 +87,7 @@ public class PluginPreview {
                           String tarballKey, String gitBranch, String gitCommit,
                           String metadataJson, Instant createdAt, Instant expiresAt) {
         this.actorId = Objects.requireNonNull(actorId, "actorId");
-        this.namespaceId = Objects.requireNonNull(namespaceId, "namespaceId");
+        this.namespaceId = namespaceId;
         this.sourceType = Objects.requireNonNull(sourceType, "sourceType");
         this.sha512 = Objects.requireNonNull(sha512, "sha512");
         this.sizeBytes = sizeBytes;
@@ -95,12 +102,12 @@ public class PluginPreview {
     }
 
     /** 写入一条预检行；时间由调用方从 {@code Clock} 取，便于测试与回放。 */
-    public static PluginPreview newPreview(String actorId, Long namespaceId,
+    public static PluginPreview newPreview(String actorId,
                                            PluginPreviewSourceType sourceType, String sha512,
                                            long sizeBytes, String packageName, String version,
                                            String tarballKey, String gitBranch, String gitCommit,
                                            String metadataJson, Instant createdAt, Instant expiresAt) {
-        return new PluginPreview(actorId, namespaceId, sourceType, sha512, sizeBytes, packageName,
+        return new PluginPreview(actorId, null, sourceType, sha512, sizeBytes, packageName,
                 version, tarballKey, gitBranch, gitCommit, metadataJson, createdAt, expiresAt);
     }
 
@@ -160,9 +167,14 @@ public class PluginPreview {
         return expiresAt;
     }
 
-    /** 归属校验（决策定稿 §四「归属」）：actor 与路径空间必须同时命中。 */
-    public boolean isOwnedBy(String actorId, Long namespaceId) {
-        return Objects.equals(this.actorId, actorId) && Objects.equals(this.namespaceId, namespaceId);
+    /**
+     * 归属校验（决策定稿 §四「归属」）：只看 actor。
+     *
+     * <p>预检行不再绑定空间——预检不带空间，同一个 fileId 落到哪个空间由 publish 的
+     * {@code requireWritableNamespace} 决定。跨 actor（别人的 fileId）仍然拒绝。
+     */
+    public boolean isOwnedBy(String actorId) {
+        return Objects.equals(this.actorId, actorId);
     }
 
     /** 失效判定；清理任务与 publish 都要用同一口径，避免两处各写一个 {@code isBefore}。 */

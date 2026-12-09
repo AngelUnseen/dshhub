@@ -31,6 +31,12 @@ dshhub:
     base-url: ${DSHHUB_PUBLIC_BASE_URL:http://localhost:3000}
   suite:
     review-writes-enabled: ${DSHHUB_SUITE_REVIEW_WRITES_ENABLED:true}
+  plugin:
+    # 本地没有 npm 私服（DSHHUB_NPM_REGISTRY_URL 为空），而 zip 与 git 都要由平台代发，
+    # 代发失败统一落 PUBLISH_FAILED。若在预检阶段就按「私服不可用」拦截，本地整条上传链路
+    # 会被堵死（git 来源却不受影响）。因此本地关闭这道前置闸，生产保持默认 true。
+    upload:
+      require-registry: ${DSHHUB_PLUGIN_UPLOAD_REQUIRE_REGISTRY:false}
   auth:
     mock:
       enabled: true

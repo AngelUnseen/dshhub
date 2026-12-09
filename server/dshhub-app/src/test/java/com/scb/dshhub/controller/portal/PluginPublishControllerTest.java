@@ -63,7 +63,7 @@ class PluginPublishControllerTest {
 
         ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> response =
                 controller.publish("team",
-                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PUBLIC", List.of()),
+                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PUBLIC", List.of(), null, null, null),
                         principal, Map.of(), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
@@ -84,7 +84,7 @@ class PluginPublishControllerTest {
 
         ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> response =
                 controller.publish("team",
-                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PRIVATE", List.of()),
+                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PRIVATE", List.of(), null, null, null),
                         principal, Map.of(), null);
 
         PluginSubmissionAcceptedResponse payload = response.getBody().data();
@@ -98,7 +98,7 @@ class PluginPublishControllerTest {
     void rejectsAnonymousCallers() {
         var failure = assertThrows(LocalizedDomainException.class,
                 () -> controller.publish("team",
-                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PUBLIC", List.of()),
+                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PUBLIC", List.of(), null, null, null),
                         null, Map.of(), null));
 
         assertThat(failure.statusCode()).isEqualTo(401);
@@ -113,7 +113,7 @@ class PluginPublishControllerTest {
                 new byte[]{1, 2, 3});
 
         assertThrows(DomainBadRequestException.class,
-                () -> controller.preview("team", "npm", file, null, principal, Map.of()));
+                () -> controller.preview("npm", file, null, principal));
         verifyNoInteractions(previewService);
     }
 
@@ -121,9 +121,9 @@ class PluginPublishControllerTest {
     @DisplayName("preview：zip 缺文件、git 缺地址都是 400")
     void previewRequiresTheFieldMatchingTheSourceType() {
         assertThrows(DomainBadRequestException.class,
-                () -> controller.preview("team", "zip", null, null, principal, Map.of()));
+                () -> controller.preview("zip", null, null, principal));
         assertThrows(DomainBadRequestException.class,
-                () -> controller.preview("team", "git", null, "  ", principal, Map.of()));
+                () -> controller.preview("git", null, "  ", principal));
         verifyNoInteractions(previewService);
     }
 
@@ -132,19 +132,17 @@ class PluginPublishControllerTest {
     void previewTranslatesBothSourceTypes() throws Exception {
         MockMultipartFile file = new MockMultipartFile("package", "p.zip", "application/zip",
                 new byte[]{1, 2, 3});
-        when(previewService.preview(any(), eq("author"), any()))
+        when(previewService.preview(any(), eq("author")))
                 .thenReturn(new PluginPreviewResponse("plugin/preview/u/package.tgz", "sha", "p",
-                        "1.0.0", "zip", 1, 3L, List.of(), true, Map.of(), null, null));
+                        "1.0.0", "zip", 1, 3L, List.of(), true, Map.of(), null, null, null));
 
-        ApiResponse<PluginPreviewResponse> zip = controller.preview("team", "zip", file, null,
-                principal, Map.of());
+        ApiResponse<PluginPreviewResponse> zip = controller.preview("zip", file, null, principal);
         assertThat(zip.data().fileId()).isEqualTo("plugin/preview/u/package.tgz");
 
-        controller.preview("team", "git", null, "git@example.test/a.git", principal, Map.of());
+        controller.preview("git", null, "git@example.test/a.git", principal);
 
         // 两次都必须是同一份命令类型：来源差异只体现在 sourceType 上，不分裂成两个入口。
-        verify(previewService, times(2)).preview(any(PluginPreviewCommand.class), eq("author"),
-                any());
+        verify(previewService, times(2)).preview(any(PluginPreviewCommand.class), eq("author"));
     }
 
     @Test

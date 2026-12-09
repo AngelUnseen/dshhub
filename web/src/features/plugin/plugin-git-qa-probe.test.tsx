@@ -39,15 +39,15 @@ function envelope(body: unknown) {
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
-  if (url.includes('/api/v1/plugins/git/preflight')) {
-    return envelope({ ok: false, checks: {}, resolved: null, transport: 'SSH_KEY', errorCode: 'PLUGIN_GIT_AUTH_FAILED' })
+  if (url.includes('/api/web/plugins/preview') && init?.method === 'POST') {
+    return envelope({
+      ok: false, fileId: null, sha512: null, packageName: null, version: null, sourceType: 'git',
+      entryCount: 0, uncompressedBytes: 0, warnings: [], checks: {}, resolved: null,
+      errorCode: 'PLUGIN_GIT_AUTH_FAILED',
+    })
   }
-  if (url.includes('/api/web/plugins/submissions') && init?.method === 'POST') {
-    return envelope({ versionId: 1, status: 'DRAFT', pollAfterMs: 2000 })
-  }
-  if (url.includes('/api/web/plugins/versions/1/progress')) {
-    return envelope({ versionId: 1, status: 'DRAFT', scanAttempt: 0, scanVerdict: null,
-      scanWaived: false, publishAttempt: 0, publishError: null })
+  if (/\/api\/web\/plugins\/[^/]+\/publish$/.test(url) && init?.method === 'POST') {
+    return envelope({ versionId: 1, status: 'DRAFT', pollAfterMs: 2000, guidance: null })
   }
   throw new Error(`unexpected fetch: ${url}`)
 })
@@ -74,7 +74,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 describe('T14 QA 独立探针', () => {
   it('Git 来源面板只有一个仓库地址输入框，且全页没有任何禁用字段的输入元素', async () => {
     mount()
-    await waitFor(() => expect(screen.getByRole('option', { name: 'qa-space' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('option', { name: /QA Space/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
     const urlInput = await waitFor(() => screen.getByLabelText('plugin.submit.source.git.url'))
     // 验收口径针对 Git 来源面板本身（展示名等是全来源共用的普通字段，不在此列）。
@@ -90,19 +90,22 @@ describe('T14 QA 独立探针', () => {
     }
   })
 
-  it('预检请求体只有 url 字段，且错误经唯一映射表落到 gitAuthFailed', async () => {
+  it('预检请求体只有 sourceType 与 gitUrl，且错误经唯一映射表落到 gitAuthFailed', async () => {
     mount()
-    await waitFor(() => expect(screen.getByRole('option', { name: 'qa-space' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('option', { name: /QA Space/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
     fireEvent.change(screen.getByLabelText('plugin.submit.source.git.url'), {
       target: { value: 'git@git.qa.example:team/plugin.git' },
     })
-    fireEvent.click(screen.getByTestId('plugin-git-preflight'))
-    await waitFor(() => expect(screen.getByTestId('plugin-git-preflight-result')).toBeTruthy())
-    const calls = fetchMock.mock.calls.filter(([input]) => String(input).includes('/git/preflight'))
+    fireEvent.click(screen.getByTestId('plugin-git-resolve'))
+    await waitFor(() => expect(screen.getByTestId('plugin-git-resolve-error')).toBeTruthy())
+
+    const calls = fetchMock.mock.calls.filter(([input]) => String(input).includes('/plugins/preview'))
     expect(calls).toHaveLength(1)
-    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ url: 'git@git.qa.example:team/plugin.git' })
-    expect(screen.getByTestId('plugin-git-preflight-result').textContent).toBe('plugin.error.gitAuthFailed')
+    const body = calls[0][1]?.body as FormData
+    expect(body.get('sourceType')).toBe('git')
+    expect(body.get('gitUrl')).toBe('git@git.qa.example:team/plugin.git')
+    expect(screen.getByTestId('plugin-git-resolve-error').textContent).toBe('plugin.error.gitAuthFailed')
   })
 })
 

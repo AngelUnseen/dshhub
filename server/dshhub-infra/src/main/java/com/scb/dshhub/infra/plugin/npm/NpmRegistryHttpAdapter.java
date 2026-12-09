@@ -91,6 +91,18 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         return !registryUrl.isBlank();
     }
 
+    /**
+     * 能力声明：能不能把 tarball 代发到私服。
+     *
+     * <p>预检 zip/git 来源时先问这一句——它们的含义是「用户传包，平台代发」，私服没配就直接
+     * 503 {@code PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED}，而不是先受理再在扫描阶段炸。
+     * 默认实现恒 {@code false}（接口保守），这里必须按真实配置覆写，否则闸门永远关着。
+     */
+    @Override
+    public boolean supportsPublication() {
+        return isConfigured();
+    }
+
     private void requireConfigured() {
         if (!isConfigured()) {
             throw npmError(UNREACHABLE, Map.of("registryHost", "", "retryable", false));

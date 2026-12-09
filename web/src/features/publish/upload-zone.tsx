@@ -113,8 +113,10 @@ export function UploadZone({
     const files = Array.from(event.target.files ?? [])
     event.target.value = ''
     if (unavailableRef.current) return
+    // 取消选择也会走到这里（Chrome 会以空 FileList 触发 change），它不是错误：
+    // 保留上一次的选择，不弹「未读取到文件」。只有真的读到文件才向下传。
     if (!files.length) {
-      setSelectionError('upload.errors.emptySelection')
+      setSelectionError(null)
       return
     }
     setSelectionError(null)

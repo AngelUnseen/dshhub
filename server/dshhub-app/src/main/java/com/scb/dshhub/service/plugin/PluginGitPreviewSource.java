@@ -13,6 +13,7 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
 import com.scb.dshhub.infra.plugin.git.GitTreeReader;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -65,7 +66,10 @@ public class PluginGitPreviewSource {
                          byte[] tarball,
                          String sha512,
                          int entryCount,
-                         long uncompressedBytes) {
+                         long uncompressedBytes,
+                         String displayName,
+                         String shortDescription,
+                         String overview) {
 
         public Result {
             checks = checks == null ? Map.of() : Map.copyOf(checks);
@@ -82,7 +86,7 @@ public class PluginGitPreviewSource {
         Map<String, Boolean> checks = toChecks(check.checks());
         if (!check.ok() || check.resolved() == null) {
             return new Result(false, checks, check.transport() == null ? null : check.transport().wireValue(),
-                    check.errorCode(), null, null, null, null, null, 0, 0L);
+                    check.errorCode(), null, null, null, null, null, 0, 0L, null, null, null);
         }
         return export(url, check.resolved(), checks, check.transport() == null ? null
                 : check.transport().wireValue());
@@ -124,9 +128,20 @@ public class PluginGitPreviewSource {
                 }
             }
             var normalized = new NpmTarballNormalizer().normalize(archive);
+            // 展示信息随预检一起返回，发布页才能像技能页那样「选完来源就预填」。
+            var presented = metadata.withBody(archive.findReadme()
+                    .map(file -> new String(file.bytes(), StandardCharsets.UTF_8))
+                    .map(raw -> raw.length() <= PluginPackageInspector.MAX_README_CHARS
+                            ? raw : raw.substring(0, PluginPackageInspector.MAX_README_CHARS))
+                    .orElse(null));
+            String overview = presented.overview();
+            if (overview != null && overview.length() > PluginMetadata.MAX_OVERVIEW_LENGTH) {
+                overview = overview.substring(0, PluginMetadata.MAX_OVERVIEW_LENGTH);
+            }
             return new Result(true, checks, transport, null, metadata.name(), metadata.version(), ref,
                     normalized.bytes(), normalized.sha512(), normalized.entryCount(),
-                    normalized.uncompressedBytes());
+                    normalized.uncompressedBytes(), presented.displayName(),
+                    presented.shortDescription(), overview);
         } finally {
             try (var paths = Files.walk(root)) {
                 paths.sorted(Comparator.reverseOrder()).forEach(path -> {

@@ -13,11 +13,20 @@ import java.util.List;
  * @param uncompressedBytes  解压后总体积
  * @param warnings           需要用户确认的提示码，顺序即展示顺序
  * @param repositoryUrl      git 来源的<b>规范化</b>仓库地址（已去凭据）；zip 来源为 {@code null}
+ * @param displayName        包内自带的展示名；受理时用于新插件的初始标题，{@code null} 表示包内没声明
+ * @param shortDescription   包内自带的一句话简介；受理时用于新插件的初始简介
  */
 public record PluginPreviewMetadata(int entryCount, long uncompressedBytes, List<String> warnings,
-                                    String repositoryUrl) {
+                                    String repositoryUrl, String displayName,
+                                    String shortDescription) {
 
     public PluginPreviewMetadata {
         warnings = warnings == null ? List.of() : List.copyOf(warnings);
+    }
+
+    /** 不含展示信息的旧形态：已存在的预检行反序列化后两个字段为 {@code null}，语义相同。 */
+    public PluginPreviewMetadata(int entryCount, long uncompressedBytes, List<String> warnings,
+                                 String repositoryUrl) {
+        this(entryCount, uncompressedBytes, warnings, repositoryUrl, null, null);
     }
 }

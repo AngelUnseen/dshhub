@@ -1,13 +1,17 @@
 /**
- * 插件提交的薄客户端层（tasks.md T04；T05/T09 复用）。
+ * 插件发布两段式的薄客户端层：preview 冻结制品 → publish 受理。
  *
  * 两层职责，刻意分开：
- * 1. **传输**：`submitPlugin()` 只负责打接口、解信封；
+ * 1. **传输**：`previewPlugin()` / `publishPlugin()` 只负责打接口、解信封；
  * 2. **错误翻译**：`describeSubmissionError()` 一律走 `plugin-error-codes.ts` 的唯一映射表，
- *    按 `errorCode` 决定动作（`guidance` 取自本模块的码→动作表），**绝不读文案**（S22）。
+ *    按 `errorCode` 决定动作，**绝不读文案**（S22）。
  *
- * 为什么不在这一层渲染任何 UI：三处入口（`/plugins`、`/dashboard/plugins`、命名空间插件 tab）
- * 与提交页的空间选择器共用本层，样式与按钮在各页面自己的组件里，避免同一逻辑出现三份。
+ * 为什么不在这一层渲染任何 UI：提交页、我的插件、命名空间插件 tab 共用本层，
+ * 样式与按钮在各页面自己的组件里，避免同一逻辑出现多份。
+ *
+ * 契约要点（决策定稿 §二）：
+ * - preview **不带空间**，只回 `fileId` + 包坐标 + 指纹 + warnings；
+ * - publish 只收 `fileId / visibility / confirmWarnings`，包名与版本一律取预检行。
  */
 
 import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
@@ -15,43 +19,88 @@ import type { components } from '@/api/generated/schema'
 import { ApiError } from '@/shared/lib/api-error'
 import { resolvePluginError, type PluginErrorResolution } from './plugin-error-codes'
 
-/** 提交来源；与 `plugin-submit-field-contract.ts` 的冻结清单一致。 */
-export type PluginSubmissionSourceType = 'npm' | 'git' | 'zip' | 'folder'
+/**
+ * 预检来源。
+ *
+ * 只有两种：`folder` 在浏览器里先打成一个 ZIP，与 `zip` 完全同形（服务端也按 zip 记录），
+ * 因此它不是一种独立来源，只是 UI 上的第二个选包按钮。
+ */
+export type PluginSubmissionSourceType = 'git' | 'zip'
 
 /** 可见范围：三档必选，无默认（服务端不接受缺失，绝不兜底成 PUBLIC）。 */
 export type PluginSubmissionVisibility = 'PUBLIC' | 'NAMESPACE_ONLY' | 'PRIVATE'
 
-/**
- * 提交请求。`npm` 只有包名、`git` 只有仓库地址——**任何来源都没有版本字段**：
- * 版本由服务端 `resolveLatest` 取最新非预发布版本并在提交那一刻冻结（回归保护 9）。
- */
-export interface PluginSubmitRequest {
-  namespace: string
-  visibility: PluginSubmissionVisibility
-  sourceType: PluginSubmissionSourceType
-  /** npm 来源的包名（可 scoped）。 */
-  packageName?: string
-  /** git 来源的仓库地址；HTTP 契约字段名固定为 `url`（design backend/11）。 */
-  url?: string
-  /** zip / folder 来源的包文件。 */
-  packageFile?: File
-}
-
+type PreviewWire = components['schemas']['PluginPreviewResponse']
 type AcceptedWire = components['schemas']['PluginSubmissionAcceptedResponse']
 
-/** `POST /api/web/plugins/submissions` 的已验证 202 载荷。 */
+/** 包内自带的展示信息，用于预填发布页；三项都可能为空（包内没写也没 README）。 */
+export interface PluginPreviewPresentation {
+  displayName: string | null
+  shortDescription: string | null
+  overview: string | null
+}
+
+/** 预检成功的冻结制品；`fileId` 是不透明键，客户端只原样回传。 */
+export interface PluginPreviewResult {
+  ok: true
+  fileId: string
+  sha512: string | null
+  packageName: string
+  version: string
+  sourceType: string
+  entryCount: number
+  uncompressedBytes: number
+  /** 需要用户确认的提示码（`ENTRY_COUNT_LARGE` / `UNCOMPRESSED_LARGE`）。 */
+  warnings: string[]
+  /** git 侧解析出的分支与 commit；zip 侧为 null。 */
+  resolved: { branch: string; commit: string } | null
+  /** 包内自带的标题 / 简介 / 概览，仅作预填建议。 */
+  presentation: PluginPreviewPresentation
+}
+
+/**
+ * 预检失败报告。`ok=false` 也是 200：这是「检查没通过」，不是「请求失败」。
+ *
+ * 目前只有 git 侧会产生（`PLUGIN_GIT_*` 一族），zip 侧的失败一律走 4xx/5xx 异常。
+ */
+export interface PluginPreviewFailure {
+  ok: false
+  checks: Record<string, boolean>
+  errorCode: string | null
+}
+
+export type PluginPreviewOutcome = PluginPreviewResult | PluginPreviewFailure
+
+/** 预检入参：两个来源互斥，调用方保证只填一个。 */
+export interface PluginPreviewRequest {
+  sourceType: PluginSubmissionSourceType
+  packageFile?: File | null
+  gitUrl?: string
+}
+
+/**
+ * 受理请求：包坐标一律不传（全部来自预检行），只传「用户选了什么」与「用户写了什么」。
+ *
+ * 展示三项留空（`undefined` / 空串）表示沿用包内自带值，不是清空。
+ */
+export interface PluginPublishRequest {
+  namespace: string
+  fileId: string
+  visibility: PluginSubmissionVisibility
+  /** 用户确认过的预检提示码；漏确认会被服务端 400 拒绝。 */
+  confirmWarnings?: string[]
+  displayName?: string
+  shortDescription?: string
+  overview?: string
+}
+
+/** `POST /api/web/plugins/{ns}/publish` 的已验证 202 载荷。 */
 export interface PluginSubmissionAccepted {
   versionId: number
   status: string
   pollAfterMs: number
-}
-
-function acceptedReceipt(payload: AcceptedWire): PluginSubmissionAccepted {
-  if (typeof payload.versionId !== 'number' || typeof payload.status !== 'string'
-    || typeof payload.pollAfterMs !== 'number') {
-    throw new Error('Invalid plugin submission response')
-  }
-  return { versionId: payload.versionId, status: payload.status, pollAfterMs: payload.pollAfterMs }
+  /** `RETRY` 表示该版本上架失败、可人工重试；其余为 null。 */
+  guidance: string | null
 }
 
 /** 带动作引导的插件错误描述；`guidance` 决定渲染哪个按钮。 */
@@ -81,9 +130,8 @@ function pluginErrorCode(error: unknown): string | null {
  * 1. `errorCode` 来自响应体（`ApiError.errorCode`）；未知码 → 通用文案 + 一条前端日志；
  * 2. `guidance` <b>只</b>取前端 `CODE_TO_GUIDANCE` 的码→动作表。
  *
- * <p>服务端自本轮起不再下发 `details.guidance`：动作语义是消费方的解释责任，服务端只给稳定码。
- * 即便旧版服务端仍带该字段也刻意忽略——兼容它就是承认存在第二份权威，而两份表漂移时
- * 会渲染出前端自己都不认识的按钮，且没有守卫能拦住这种漂移。
+ * 服务端只给稳定码，动作语义是消费方的解释责任：即便旧版服务端带 `details.guidance`
+ * 也刻意忽略，避免出现第二份权威。
  */
 export function describeSubmissionError(error: unknown): PluginSubmissionErrorDescriptor {
   const details = pluginDetails(error)
@@ -97,85 +145,92 @@ export function describeSubmissionError(error: unknown): PluginSubmissionErrorDe
   }
 }
 
-/** Git 预检报告：ok=false 也是 200 的正常检查报告，errorCode 逐类区分。 */
-export interface PluginGitPreflightChecks {
-  urlParsed: boolean
-  hostAllowed: boolean
-  dnsSafe: boolean
-  handshakeOk: boolean
-  hostKeyVerified: boolean
-  authOk: boolean
-  repoExists: boolean
-  defaultBranchFound: boolean
-}
-
-export interface PluginGitPreflightResult {
-  ok: boolean
-  checks: PluginGitPreflightChecks
-  resolved: { defaultBranch: string; headCommit: string } | null
-  transport: 'SSH_KEY'
-  errorCode: string | null
-}
-
 /**
- * Git 仓库预检：只做 ls-remote 级别检查，不克隆、不读 package.json。
- * 错误翻译统一走 plugin-error-codes.ts，调用方不得按文案分支（S22）。
+ * 预检一次来源：zip 传字节，git 传仓库地址。
+ *
+ * **不带空间**：预检只冻结制品，写权限在 publish 时校验。因此「选完包就解析」是合法的，
+ * 与技能侧「选包即解析」的节奏一致。
  */
-export async function preflightGitRepository(url: string): Promise<PluginGitPreflightResult> {
-  // PluginGitController 只映射 /api/v1/plugins/git（没有 web 前缀），这里保持 v1。
-  const payload = await fetchJson<PluginGitPreflightResult>('/api/v1/plugins/git/preflight', {
-    method: 'POST',
-    headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ url }),
-  })
-  return {
-    ok: Boolean(payload?.ok),
-    checks: payload?.checks ?? {
-      urlParsed: false, hostAllowed: false, dnsSafe: false, handshakeOk: false,
-      hostKeyVerified: false, authOk: false, repoExists: false, defaultBranchFound: false,
-    },
-    resolved: payload?.resolved ?? null,
-    transport: 'SSH_KEY',
-    errorCode: payload?.errorCode ?? null,
-  }
-}
-
-/**
- * 发一次提交。**调用方必须保证只在用户点「确认发布」时调它**——
- * 第一步「下一步：确认」只打开确认弹窗，不发请求（S25）。
- */
-export async function submitPlugin(request: PluginSubmitRequest): Promise<PluginSubmissionAccepted> {
-  const isUpload = request.sourceType === 'zip' || request.sourceType === 'folder'
-  if (isUpload) {
-    const form = new FormData()
-    form.append('namespace', request.namespace)
-    form.append('visibility', request.visibility)
-    form.append('sourceType', request.sourceType)
-    if (request.packageFile) {
-      form.append('package', request.packageFile)
+export async function previewPlugin(request: PluginPreviewRequest): Promise<PluginPreviewOutcome> {
+  const form = new FormData()
+  form.append('sourceType', request.sourceType)
+  if (request.sourceType === 'zip') {
+    if (!request.packageFile) {
+      throw new Error('preview requires a package file')
     }
-    return acceptedReceipt(await fetchJson<AcceptedWire>(`${WEB_API_PREFIX}/plugins/submissions`, {
-      method: 'POST',
-      headers: getCsrfHeaders(),
-      body: form,
-    }))
+    form.append('package', request.packageFile)
+  } else {
+    form.append('gitUrl', request.gitUrl ?? '')
   }
-
-  // JSON 来源：只有包名或 url，绝不带 version/path/ref/tag（服务端会 400）。
-  const body: Record<string, string> = {
-    namespace: request.namespace,
-    visibility: request.visibility,
-    sourceType: request.sourceType,
-  }
-  if (request.packageName) {
-    body.packageName = request.packageName
-  }
-  if (request.url) {
-    body.url = request.url
-  }
-  return acceptedReceipt(await fetchJson<AcceptedWire>(`${WEB_API_PREFIX}/plugins/submissions`, {
+  const payload = await fetchJson<PreviewWire>(`${WEB_API_PREFIX}/plugins/preview`, {
     method: 'POST',
-    headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify(body),
-  }))
+    headers: getCsrfHeaders(),
+    body: form,
+  })
+  return previewOutcome(payload)
+}
+
+function previewOutcome(payload: PreviewWire): PluginPreviewOutcome {
+  if (!payload?.ok) {
+    return {
+      ok: false,
+      checks: (payload?.checks ?? {}) as Record<string, boolean>,
+      errorCode: payload?.errorCode ?? null,
+    }
+  }
+  if (typeof payload.fileId !== 'string' || payload.fileId.length === 0
+    || typeof payload.packageName !== 'string' || typeof payload.version !== 'string') {
+    throw new Error('Invalid plugin preview response')
+  }
+  return {
+    ok: true,
+    fileId: payload.fileId,
+    sha512: payload.sha512 ?? null,
+    packageName: payload.packageName,
+    version: payload.version,
+    sourceType: payload.sourceType ?? 'zip',
+    entryCount: payload.entryCount ?? 0,
+    uncompressedBytes: payload.uncompressedBytes ?? 0,
+    warnings: payload.warnings ?? [],
+    resolved: payload.resolved?.branch && payload.resolved?.commit
+      ? { branch: payload.resolved.branch, commit: payload.resolved.commit }
+      : null,
+    presentation: {
+      displayName: payload.presentation?.displayName ?? null,
+      shortDescription: payload.presentation?.shortDescription ?? null,
+      overview: payload.presentation?.overview ?? null,
+    },
+  }
+}
+
+/**
+ * 受理一次发布：把 `fileId` 变成一个 `DRAFT` 版本，异步进入扫描。
+ *
+ * 幂等：同一个 `fileId` 重复受理会重放同一个版本，不会建第二个。
+ */
+export async function publishPlugin(request: PluginPublishRequest): Promise<PluginSubmissionAccepted> {
+  const payload = await fetchJson<AcceptedWire>(
+    `${WEB_API_PREFIX}/plugins/${encodeURIComponent(request.namespace)}/publish`,
+    {
+      method: 'POST',
+      headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        fileId: request.fileId,
+        visibility: request.visibility,
+        confirmWarnings: request.confirmWarnings ?? [],
+        displayName: request.displayName ?? null,
+        shortDescription: request.shortDescription ?? null,
+        overview: request.overview ?? null,
+      }),
+    },
+  )
+  if (typeof payload?.versionId !== 'number' || typeof payload?.status !== 'string') {
+    throw new Error('Invalid plugin publish response')
+  }
+  return {
+    versionId: payload.versionId,
+    status: payload.status,
+    pollAfterMs: typeof payload.pollAfterMs === 'number' ? payload.pollAfterMs : 0,
+    guidance: typeof payload.guidance === 'string' ? payload.guidance : null,
+  }
 }

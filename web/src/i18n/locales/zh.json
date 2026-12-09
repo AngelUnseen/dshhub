@@ -4210,76 +4210,51 @@
       }
     },
     "submit": {
+      "title": "提交插件",
+      "subtitle": "上传插件到 DSHHub",
       "source": {
-        "npm": {
-          "name": "包名",
-          "nameHint": "仅填写包名，可 scoped；版本由服务端取最新非预发布版本。"
+        "title": "插件来源",
+        "required": "请上传插件包或填写仓库地址。",
+        "tab": {
+          "git": "Git 仓库",
+          "package": "插件包文件"
         },
         "git": {
-          "commitHint": "提交号",
           "url": "仓库地址",
           "urlHint": "只填写仓库地址；包需位于仓库根目录。",
-          "preflight": "预检仓库",
-          "preflightChecking": "正在预检…",
-          "preflightOk": "预检通过：可连接到仓库默认分支。",
-          "preflightFailed": "预检未通过，请根据提示调整后重试。"
+          "resolve": "解析仓库",
+          "resolving": "正在解析…",
+          "resolved": "已解析 {{branch}}@{{commit}}"
         },
-        "title": "插件来源",
-        "help": "每次只选择一种来源；表单不提供版本字段。",
-        "tab": {
-          "npm": "npm 包名",
-          "git": "Git 仓库",
-          "zip": "ZIP 文件",
-          "folder": "文件夹"
-        },
-        "zip": {
-          "drop": "选择 ZIP 文件",
-          "hint": "仅接受 ZIP 压缩包。"
-        },
-        "folder": {
-          "drop": "选择文件夹",
-          "hint": "从本地选择插件文件夹；若当前环境不支持选择目录，请改用 ZIP 文件上传。"
+        "package": {
+          "hint": "ZIP 根目录需包含 package.json、cordis.patch.yml"
         }
       },
-      "title": "提交插件",
-      "subtitle": "选择来源并确认发布信息；版本由服务端在提交时解析。",
       "displayName": "显示名称",
-      "displayNameHelp": "可修改，最多 200 字；默认取包名。",
+      "displayNamePlaceholder": "例如：技能市场",
+      "displayNameHelp": "默认读取包内名称；留空时使用插件包名称。",
       "namespace": {
         "label": "命名空间",
-        "help": "提交到哪个空间；团队空间提交后需经扫描与审核。",
         "placeholder": "请选择命名空间",
         "loadFailed": "命名空间加载失败，请稍后重试"
       },
       "visibility": {
-        "label": "可见范围",
+        "label": "可见性",
         "help": "必选；非公开范围不会进入索引源。"
       },
-      "autoParsed": {
-        "title": "自动解析",
-        "readonlyHint": "以下信息只读，版本与包元数据由服务端在受理时解析。",
-        "name": "名称",
-        "version": "版本",
-        "engines": "运行环境",
-        "repository": "仓库",
-        "readme": "说明文档",
-        "icon": "图标",
-        "empty": "尚未填写来源",
-        "pending": "待解析",
-        "versionPending": "由服务端在受理时解析"
+      "preview": {
+        "failed": "解析失败，请检查来源后重试。",
+        "retry": "重新解析"
       },
-      "checklist": {
-        "title": "提交前检查",
-        "item": {
-          "source": "来源字段填写完整",
-          "version": "不填写版本，版本由服务端解析并冻结",
-          "visibility": "已选择可见范围",
-          "labels": "插件上架后在详情页挂标签，提交表单不提供标签字段"
-        }
+      "warning": {
+        "ENTRY_COUNT_LARGE": "包内条目较多，确认继续提交？",
+        "UNCOMPRESSED_LARGE": "包体较大，确认继续提交？"
       },
       "action": {
         "next": "下一步：确认",
-        "nextHint": "提交前将再次核对版本与展示信息"
+        "nextHint": "提交前将再次核对版本与展示信息",
+        "missingSummary": "还有必填项未完成：",
+        "submitting": "提交中…"
       },
       "confirm": {
         "title": "确认提交信息",
@@ -4295,9 +4270,28 @@
         "summaryPending": "提交后由服务端解析包内说明",
         "namePending": "（未填写）"
       },
-      "back": "返回我的插件",
+      "result": {
+        "submitting": {
+          "title": "正在提交",
+          "description": "正在校验并受理你的插件，请稍候。"
+        },
+        "accepted": {
+          "title": "提交已受理",
+          "description": "当前状态：{{status}}。扫描与上架在后台进行，完成后可在「我的插件」查看。",
+          "receiptHint": "状态由服务器按版本更新，无需停留在本页。",
+          "retryHint": "上一次上架未成功，可到「我的插件」重试。"
+        },
+        "error": {
+          "title": "提交未成功"
+        },
+        "actions": {
+          "submitting": "提交中…",
+          "myPlugins": "去我的插件",
+          "returnToForm": "返回表单",
+          "retry": "重试"
+        }
+      },
       "progress": {
-        "title": "提交已受理",
         "stage": {
           "DRAFT": "已受理",
           "SCANNING": "扫描中",
@@ -4309,15 +4303,23 @@
           "PUBLISHED": "已发布",
           "REJECTED": "已拒绝",
           "YANKED": "已撤下"
-        },
-        "versionId": "版本编号",
-        "status": "状态",
-        "pollAfter": "建议轮询间隔（毫秒）",
-        "receivedHint": "状态由服务器按版本编号更新。"
+        }
+      },
+      "packageCard": {
+        "title": "插件包",
+        "empty": "未选择",
+        "git": "Git 仓库",
+        "entries": "个条目",
+        "pending": "待解析"
+      },
+      "shortDescriptionPlaceholder": "一句话说明这个插件解决什么问题",
+      "presentation": {
+        "fromPackage": "来自当前插件包"
       }
     },
     "error": {
       "invalidPackage": "插件包无效",
+      "bundlePatchMissing": "ZIP 根目录缺少 cordis.patch.yml：请把该文件放到包根目录后重新上传。",
       "iconInvalid": "图标不合法",
       "packageNameMismatch": "包名或版本与声明不一致",
       "reportDetailsRequired": "选择“其他”时请填写详情",
@@ -4362,7 +4364,7 @@
       "fileBrowseDisabled": "包内文件浏览暂不可用",
       "unauthenticated": "请先登录",
       "noPermission": "无权限访问该空间",
-      "uploadSourceDisabled": "该来源暂不可用",
+      "uploadSourceDisabled": "插件包上传暂不可用：服务器尚未就绪，请稍后重试或联系管理员。",
       "submitRateLimited": "提交过于频繁，请稍后重试",
       "reportRateLimited": "举报过于频繁，请稍后重试",
       "scanRateLimited": "重扫过于频繁，请稍后重试",
@@ -4385,7 +4387,7 @@
         "spacePrivate": "该插件所属空间为私有，不会出现在公共索引中"
       },
       "formHint": {
-        "public": "空间公开时进入索引源，DSH「发现」页可搜到",
+        "public": "进入索引源：DSH 可搜到",
         "namespaceOnly": "不会进入索引源：DSH 搜不到，仅该命名空间成员在站内可见",
         "private": "不会进入索引源：DSH 搜不到，仅作者本人可见"
       },

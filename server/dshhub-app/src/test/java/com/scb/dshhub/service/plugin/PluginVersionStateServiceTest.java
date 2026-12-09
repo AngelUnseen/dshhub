@@ -26,6 +26,7 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
@@ -200,6 +201,29 @@ class PluginVersionStateServiceTest {
         assertThat(version.getPublishedAt()).isNotNull();
         verify(publicationTasks, never()).save(any());
         verify(indexStates).save(any(PluginIndexState.class));
+    }
+
+    @Test
+    @DisplayName("the presentation typed on the publish page becomes the snapshot override")
+    void portalPresentationFromSourcePayloadBecomesTheOverride() {
+        PluginVersion version = scanningVersion(PluginSubmitSource.ZIP);
+        version.setSourcePayload(PluginSubmitPayload.withPresentation(
+                PluginSubmitPayload.archive("demo.zip", PluginVisibility.PUBLIC),
+                "门户标题", "门户简介", "# 门户概览"));
+        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
+                "fingerprint", "tool", 2, 5L);
+        when(versions.findPublishedByPluginIdIn(List.of(PLUGIN_ID))).thenReturn(List.of());
+
+        service.completeVersionScan(VERSION_ID, 1,
+                staged(PluginSubmitSource.ZIP,
+                        "{\"name\":\"demo\",\"description\":\"包内描述\",\"frontmatter\":{}}"),
+                report, new PluginScanDecision().judge(report));
+
+        // 受理时填的展示信息必须赢过包内值，否则用户改了名字却在市场上看到包名。
+        assertThat(version.getParsedMetadataJson())
+                .contains("\"displayNameOverride\":\"门户标题\"")
+                .contains("\"shortDescriptionOverride\":\"门户简介\"")
+                .contains("\"overviewOverride\":\"# 门户概览\"");
     }
 
     @Test

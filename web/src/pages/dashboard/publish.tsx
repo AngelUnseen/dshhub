@@ -13,19 +13,12 @@ import {
 } from '@/features/publish/publish-error-utils'
 import { normalizePublishPrefill } from '@/features/publish/publish-prefill'
 import { Button } from '@/shared/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  normalizeSelectValue,
-} from '@/shared/ui/select'
 import { Input } from '@/shared/ui/input'
 import { Textarea } from '@/shared/ui/textarea'
 import { Label } from '@/shared/ui/label'
 import { stripMarkdownFrontmatter } from '@/features/skill/markdown-frontmatter'
 import { PublishResultPanel } from '@/features/publish/publish-result-panel'
+import { PublishSettingsPanel } from '@/features/publish/publish-settings-panel'
 import { classifyPublishFailure, type PublishSubmissionState } from '@/features/publish/publish-result'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { readPackageOverview } from '@/features/publish/package-overview'
@@ -44,8 +37,6 @@ import { navigateAfterOverlays } from '@/shared/lib/navigate-after-overlays'
 import { toast } from '@/shared/lib/toast'
 import { refreshSkillPermissionsAfterForbidden } from '@/features/skill/refresh-skill-permissions'
 import { ApiError, skillAvatarApi } from '@/api/client'
-
-const EMPTY_NAMESPACE_VALUE = '__select_namespace__'
 
 export function PublishPage() {
   const { t } = useTranslation()
@@ -128,7 +119,7 @@ export function PublishPage() {
     setAvatarEdit(KEEP_AVATAR)
   }, [prefill.namespace, prefill.visibility, updateSlug])
 
-  const { data: namespaces, isLoading: isLoadingNamespaces } = useMyNamespaces()
+  const { data: namespaces } = useMyNamespaces()
   const publishMutation = usePublishSkill()
   const { data: updateTarget } = useSkillDetail(namespaceSlug, updateSlug ?? '', resourceReady && !!namespaceSlug && !!updateSlug)
   const ownerReadOnly = updateTarget?.ownerReadOnly === true
@@ -440,37 +431,20 @@ export function PublishPage() {
             </div>
           </section>
 
-          <aside aria-labelledby="publish-settings-heading" className="min-w-0 self-start rounded-xl bg-muted/40 p-5 sm:p-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-start-1 lg:row-span-3">
-            <h2 id="publish-settings-heading" className="text-lg font-semibold">{t('publish.settings')}</h2>
-            <div className="mt-6 space-y-6">
-              <div className="space-y-3">
-                <Label htmlFor="namespace">{t('publish.namespace')} <span className="text-destructive">*</span></Label>
-                {isLoadingNamespaces ? <div className="h-11 animate-shimmer rounded-lg" /> : <Select
-                  disabled={!!updateSlug || ownerReadOnly || isBusy}
-                  value={normalizeSelectValue(namespaceSlug) ?? EMPTY_NAMESPACE_VALUE}
-                  onValueChange={value => { setNamespaceSlug(value === EMPTY_NAMESPACE_VALUE ? '' : value); setAvatarEdit(KEEP_AVATAR) }}
-                >
-                  <SelectTrigger data-analytics-id="skill.publish.namespace.interact" id="namespace" aria-invalid={attempted && !namespaceSlug}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem data-analytics-id="skill.publish.namespace.clear" value={EMPTY_NAMESPACE_VALUE}>{t('publish.selectNamespace')}</SelectItem>
-                    {namespaces?.map(ns => <SelectItem data-analytics-id="skill.publish.namespace.select" key={ns.slug} value={ns.slug}>{ns.displayName} (@{ns.slug})</SelectItem>)}
-                  </SelectContent>
-                </Select>}
-              </div>
-              <div className="space-y-3">
-                <Label htmlFor="visibility">{t('publish.visibility')} <span className="text-destructive">*</span></Label>
-                <Select value={visibility} onValueChange={setVisibility} disabled={ownerReadOnly || isBusy || avatarOnly}>
-                  <SelectTrigger data-analytics-id="skill.publish.visibility.interact" id="visibility" aria-describedby="publish-visibility-help"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem data-analytics-id="skill.publish.visibility.public" value="PUBLIC">{t('publish.visibilityOptions.public')}</SelectItem>
-                    <SelectItem data-analytics-id="skill.publish.visibility.namespace" value="NAMESPACE_ONLY">{namespaceOnlyLabel}</SelectItem>
-                    <SelectItem data-analytics-id="skill.publish.visibility.private" value="PRIVATE">{t('publish.visibilityOptions.private')}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p id="publish-visibility-help" className="text-xs leading-5 text-muted-foreground">{t('publish.reviewNotice.description')}</p>
-              </div>
-            </div>
-          </aside>
+          <PublishSettingsPanel
+            namespace={namespaceSlug}
+            visibility={visibility}
+            onNamespaceChange={value => { setNamespaceSlug(value); setAvatarEdit(KEEP_AVATAR) }}
+            onVisibilityChange={setVisibility}
+            namespaceFieldId="namespace"
+            visibilityFieldId="visibility"
+            attempted={attempted}
+            namespaceDisabled={!!updateSlug || ownerReadOnly || isBusy}
+            visibilityDisabled={ownerReadOnly || isBusy || avatarOnly}
+            headingId="publish-settings-heading"
+            namespaceAnalyticsId="skill.publish.namespace.interact"
+            visibilityAnalyticsId="skill.publish.visibility.interact"
+          />
 
           <section aria-labelledby="publish-presentation-heading" className="min-w-0 space-y-8 border-t pt-8 lg:col-start-1 lg:row-start-3">
             <div className="space-y-2">

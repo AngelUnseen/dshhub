@@ -3,7 +3,8 @@
  * （tasks.md T01 第 4 项，design §7.4.1 与 §16 S22）。
  *
  * 规则：
- * - 49 条同步错误码 + 3 条异步扫描终态码；发布后名称冻结，只能新增、不能改名。
+ * - 同步错误码（原 49 条 + 后补 `PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING`）+ 3 条异步扫描终态码；
+ *   发布后名称冻结，只能新增、不能改名。
  *   黑名单 / 软删 / 释放包名三条随能力下线一并删除（V10004），归档冲突补齐一条。
  * - 分支只能读 `errorCode`；`guidance` 由本文件的码→动作表给出（服务端不下发）。
  *   绝不解析面向人的 `message`，
@@ -12,10 +13,11 @@
  */
 
 export const PLUGIN_ERROR_CODES = [
-    // A. 包与元数据（8 条）
+    // A. 包与元数据（9 条）
   'PLUGIN_VALIDATION_PACKAGE_JSON_MISSING',
   'PLUGIN_VALIDATION_PACKAGE_JSON_INVALID',
   'PLUGIN_VALIDATION_BUNDLE_DECL_MISSING',
+  'PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING',
   'PLUGIN_VALIDATION_ICON_INVALID',
   'PLUGIN_VALIDATION_NAME_MISMATCH',
   'PLUGIN_VALIDATION_VERSION_MISMATCH',
@@ -96,6 +98,7 @@ const CODE_TO_I18N_KEY: Readonly<Record<PluginErrorCode, string>> = {
   PLUGIN_VALIDATION_PACKAGE_JSON_MISSING: 'plugin.error.invalidPackage',
   PLUGIN_VALIDATION_PACKAGE_JSON_INVALID: 'plugin.error.invalidPackage',
   PLUGIN_VALIDATION_BUNDLE_DECL_MISSING: 'plugin.error.invalidPackage',
+  PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING: 'plugin.error.bundlePatchMissing',
   PLUGIN_VALIDATION_ICON_INVALID: 'plugin.error.iconInvalid',
   PLUGIN_VALIDATION_NAME_MISMATCH: 'plugin.error.packageNameMismatch',
   PLUGIN_VALIDATION_VERSION_MISMATCH: 'plugin.error.packageNameMismatch',
@@ -149,6 +152,7 @@ const CODE_TO_GUIDANCE: Readonly<Record<PluginErrorCode, PluginErrorGuidance>> =
   PLUGIN_VALIDATION_PACKAGE_JSON_MISSING: 'FIX_PACKAGE_JSON',
   PLUGIN_VALIDATION_PACKAGE_JSON_INVALID: 'FIX_PACKAGE_JSON',
   PLUGIN_VALIDATION_BUNDLE_DECL_MISSING: 'FIX_PACKAGE_JSON',
+  PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING: 'FIX_ARCHIVE',
   PLUGIN_VALIDATION_ICON_INVALID: 'FIX_PACKAGE_JSON',
   PLUGIN_VALIDATION_NAME_MISMATCH: 'NONE',
   PLUGIN_VALIDATION_VERSION_MISMATCH: 'NONE',

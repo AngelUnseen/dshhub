@@ -1,7 +1,5 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.namespace.Namespace;
-import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
@@ -14,6 +12,7 @@ import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
 import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
@@ -24,6 +23,7 @@ import com.scb.dshhub.infra.plugin.archive.SafeZipExtractor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,6 +34,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -70,11 +71,11 @@ public class PluginPreviewService {
 
     private final PluginPreviewRepository previews;
     private final PluginPreviewCleanupService cleanupService;
-    private final PluginPublishAccessGuard accessGuard;
     private final NpmRegistryPort npmRegistry;
     private final SafeZipExtractor zipExtractor;
     private final NpmTarballNormalizer tarballNormalizer;
     private final PluginMetadataParser metadataParser;
+    private final PluginPackageInspector packageInspector;
     private final ArchiveLimits archiveLimits;
     private final PluginGitPreviewSource gitPreviewSource;
     private final GitSourceConfig gitConfig;
@@ -83,27 +84,39 @@ public class PluginPreviewService {
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
+    /**
+     * 上传通道是否要求私服可用。
+     *
+     * <p>语义上 zip 与 git 完全对等：两者都要由 {@code PluginPublicationWorker} 代发到私服，
+     * 代发失败统一落 {@code PUBLISH_FAILED} 并由重试服务兜底。因此「私服不可用」属于代发阶段的
+     * 失败，不是预检的前提。生产保持 {@code true}（早失败、错误码明确），本地没有私服时置
+     * {@code false}，否则整条上传链路会被一道与 git 不对等的闸门堵死。
+     */
+    private final boolean requireRegistryForUpload;
+
     public PluginPreviewService(PluginPreviewRepository previews,
                                 PluginPreviewCleanupService cleanupService,
-                                PluginPublishAccessGuard accessGuard,
                                 @Qualifier("npmRegistryHttpAdapter") NpmRegistryPort npmRegistry,
                                 SafeZipExtractor zipExtractor,
                                 NpmTarballNormalizer tarballNormalizer,
                                 PluginMetadataParser metadataParser,
+                                PluginPackageInspector packageInspector,
                                 ArchiveLimits archiveLimits,
                                 PluginGitPreviewSource gitPreviewSource,
                                 GitSourceConfig gitConfig,
                                 PluginPreviewConfig previewConfig,
                                 ObjectStorageService objectStorage,
                                 ObjectMapper objectMapper,
-                                Clock clock) {
+                                Clock clock,
+                                @Value("${dshhub.plugin.upload.require-registry:true}")
+                                boolean requireRegistryForUpload) {
         this.previews = Objects.requireNonNull(previews);
         this.cleanupService = Objects.requireNonNull(cleanupService);
-        this.accessGuard = Objects.requireNonNull(accessGuard);
         this.npmRegistry = Objects.requireNonNull(npmRegistry);
         this.zipExtractor = Objects.requireNonNull(zipExtractor);
         this.tarballNormalizer = Objects.requireNonNull(tarballNormalizer);
         this.metadataParser = Objects.requireNonNull(metadataParser);
+        this.packageInspector = Objects.requireNonNull(packageInspector);
         this.archiveLimits = Objects.requireNonNull(archiveLimits);
         this.gitPreviewSource = Objects.requireNonNull(gitPreviewSource);
         this.gitConfig = gitConfig == null ? GitSourceConfig.disabled() : gitConfig;
@@ -111,6 +124,7 @@ public class PluginPreviewService {
         this.objectStorage = Objects.requireNonNull(objectStorage);
         this.objectMapper = Objects.requireNonNull(objectMapper);
         this.clock = Objects.requireNonNull(clock);
+        this.requireRegistryForUpload = requireRegistryForUpload;
     }
 
     /**
@@ -118,25 +132,26 @@ public class PluginPreviewService {
      *
      * <p>方法本身<b>不开事务</b>：git 侧要跑一次浅克隆（预算 60s），把它关进事务等于
      * 让数据库连接陪着一路等。落对象与插行是两步本地操作，失败各自补偿。
+     *
+     * <p><b>不校验空间权限</b>：预检只产出制品，不产生任何空间内可见的东西；写权限由
+     * publish 的 {@code requireWritableNamespace} 把守。这里只要求已登录（actor 非空）。
      */
-    public PluginPreviewResponse preview(PluginPreviewCommand command, String actorId,
-                                         Map<Long, NamespaceRole> namespaceRoles) {
+    public PluginPreviewResponse preview(PluginPreviewCommand command, String actorId) {
         Objects.requireNonNull(command, "command");
-        Namespace namespace = accessGuard.requireWritableNamespace(command.namespaceSlug(), actorId,
-                namespaceRoles);
         if (command.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
         return switch (command.sourceType()) {
-            case ZIP -> previewZip(command, namespace, actorId);
-            case GIT -> previewGit(command, namespace, actorId);
+            case ZIP -> previewZip(command, actorId);
+            case GIT -> previewGit(command, actorId);
         };
     }
 
-    private PluginPreviewResponse previewZip(PluginPreviewCommand command, Namespace namespace,
-                                             String actorId) {
+    private PluginPreviewResponse previewZip(PluginPreviewCommand command, String actorId) {
         // 上传物最终要由平台代发到私服；私服不可用时上传通道整体不可用（错误码语义即「私服不可用」）。
-        if (!npmRegistry.supportsPublication()) {
+        // 本地/离线环境通过 dshhub.plugin.upload.require-registry=false 关闭这道前置闸，
+        // 把「私服不可用」留到代发阶段（与 git 来源一致）。
+        if (requireRegistryForUpload && !npmRegistry.supportsPublication()) {
             throw new DomainUnavailableException("plugin.error.uploadSourceDisabled",
                     "PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED", Map.of());
         }
@@ -152,28 +167,34 @@ public class PluginPreviewService {
                 .orElseThrow(() -> new DomainBadRequestException("plugin.error.invalidPackage",
                         "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
                         Map.of("sourceType", PluginPreviewSourceType.ZIP.dbValue())));
+        // 上传卡片上写的就是「ZIP 根目录需包含 package.json、cordis.patch.yml」，
+        // 所以这里必须真的拦：缺补丁清单的包装到 DSH 上不会生效。
+        packageInspector.requireBundlePatch(archive.findRootFile(PluginPackageInspector.BUNDLE_PATCH_FILE).isPresent());
         PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
+        PluginMetadata presented = metadata.withBody(readmeOf(archive));
         NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer.normalize(archive);
-        return stage(namespace, PluginPreviewSourceType.ZIP, metadata.name(), metadata.version(),
+        return stage(PluginPreviewSourceType.ZIP, metadata.name(), metadata.version(),
                 normalized.bytes(), normalized.sha512(), normalized.entryCount(),
-                normalized.uncompressedBytes(), null, null, null, actorId);
+                normalized.uncompressedBytes(), null, null, null,
+                presentationOf(presented), actorId);
     }
 
-    private PluginPreviewResponse previewGit(PluginPreviewCommand command, Namespace namespace,
-                                             String actorId) {
+    private PluginPreviewResponse previewGit(PluginPreviewCommand command, String actorId) {
         GitCloneUrl url = GitCloneUrl.parse(command.gitUrl(), gitConfig);
         PluginGitPreviewSource.Result result = gitPreviewSource.preview(url);
         if (!result.ok()) {
             // 检查报告：200 + ok=false，不写行、不落对象。
             return new PluginPreviewResponse(null, null, null, null,
                     PluginPreviewSourceType.GIT.dbValue(), 0, 0L, List.of(), false,
-                    result.checks(), null, result.errorCode());
+                    result.checks(), null, result.errorCode(), null);
         }
         PluginPreviewResponse.Resolved resolved =
                 new PluginPreviewResponse.Resolved(result.ref().branch(), result.ref().commit());
-        return stage(namespace, PluginPreviewSourceType.GIT, result.packageName(), result.version(),
+        return stage(PluginPreviewSourceType.GIT, result.packageName(), result.version(),
                 result.tarball(), result.sha512(), result.entryCount(), result.uncompressedBytes(),
-                result.ref().branch(), result.ref().commit(), url.canonicalUrl(), actorId);
+                result.ref().branch(), result.ref().commit(), url.canonicalUrl(),
+                new PluginPreviewResponse.Presentation(result.displayName(),
+                        result.shortDescription(), result.overview()), actorId);
     }
 
     /**
@@ -182,10 +203,11 @@ public class PluginPreviewService {
      * <p>插行失败必须把刚写进去的对象删掉：否则每次「包名非法」的重传都会留下一个
      * 没有任何行引用的对象，而清理任务是按行扫的，永远扫不到它。
      */
-    private PluginPreviewResponse stage(Namespace namespace, PluginPreviewSourceType sourceType,
+    private PluginPreviewResponse stage(PluginPreviewSourceType sourceType,
                                         String packageName, String version, byte[] tarball,
                                         String sha512, int entryCount, long uncompressedBytes,
                                         String gitBranch, String gitCommit, String repositoryUrl,
+                                        PluginPreviewResponse.Presentation presentation,
                                         String actorId) {
         String key = PluginMarketContract.previewObjectKey(UUID.randomUUID().toString());
         List<String> warnings = warningsFor(entryCount, uncompressedBytes);
@@ -193,9 +215,11 @@ public class PluginPreviewService {
         PluginPreview saved;
         try {
             Instant createdAt = Instant.now(clock);
-            saved = previews.save(PluginPreview.newPreview(actorId, namespace.getId(), sourceType,
+            saved = previews.save(PluginPreview.newPreview(actorId, sourceType,
                     sha512, tarball.length, packageName, version, key, gitBranch, gitCommit,
-                    serializeMetadata(entryCount, uncompressedBytes, warnings, repositoryUrl),
+                    serializeMetadata(entryCount, uncompressedBytes, warnings, repositoryUrl,
+                            presentation == null ? null : presentation.displayName(),
+                            presentation == null ? null : presentation.shortDescription()),
                     createdAt, createdAt.plus(previewConfig.ttlFor(sourceType))));
         } catch (RuntimeException e) {
             deleteOrphan(key);
@@ -207,15 +231,45 @@ public class PluginPreviewService {
                 saved.getPackageName(), saved.getVersion(), sourceType.dbValue(), entryCount,
                 uncompressedBytes, warnings, true, Map.of(),
                 gitBranch == null ? null : new PluginPreviewResponse.Resolved(gitBranch, gitCommit),
-                null);
+                null, presentation);
+    }
+
+    /**
+     * 包内正文：README 是插件的「详细概览」兜底来源，与技能侧读 {@code SKILL.md} 同角色。
+     *
+     * <p>与物化阶段共用同一份截断上限（{@link PluginPackageInspector#MAX_README_CHARS}），
+     * 保证预检看到的正文与上架后详情页展示的是同一段文字。
+     */
+    private String readmeOf(PackageArchive archive) {
+        return archive.findReadme()
+                .map(file -> new String(file.bytes(), StandardCharsets.UTF_8))
+                .map(raw -> raw.length() <= PluginPackageInspector.MAX_README_CHARS
+                        ? raw : raw.substring(0, PluginPackageInspector.MAX_README_CHARS))
+                .orElse(null);
+    }
+
+    /**
+     * 把包内元数据压成发布页要预填的三项。
+     *
+     * <p>{@code overview} 单独截到 {@link PluginMetadata#MAX_OVERVIEW_LENGTH}：README 允许 10 万字符，
+     * 而概览编辑器只接受 2 万，直接透传会让用户点开编辑器就撞校验。
+     */
+    private PluginPreviewResponse.Presentation presentationOf(PluginMetadata metadata) {
+        String overview = metadata.overview();
+        if (overview != null && overview.length() > PluginMetadata.MAX_OVERVIEW_LENGTH) {
+            overview = overview.substring(0, PluginMetadata.MAX_OVERVIEW_LENGTH);
+        }
+        return new PluginPreviewResponse.Presentation(metadata.displayName(),
+                metadata.shortDescription(), overview);
     }
 
     /** 统计与提示一起冻结进行内：publish 不再重算，也就不会因为阈值调整而"凭空多出提示"。 */
     private String serializeMetadata(int entryCount, long uncompressedBytes, List<String> warnings,
-                                     String repositoryUrl) {
+                                     String repositoryUrl, String displayName,
+                                     String shortDescription) {
         try {
             return objectMapper.writeValueAsString(new PluginPreviewMetadata(entryCount,
-                    uncompressedBytes, warnings, repositoryUrl));
+                    uncompressedBytes, warnings, repositoryUrl, displayName, shortDescription));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             throw new IllegalStateException("failed to serialize plugin preview metadata", e);
         }

@@ -1,45 +1,50 @@
 /**
  * 插件发布页（design §10.2、§4.1、S25）。
  *
- * 版式与技能发布页 `/dashboard/publish` 对齐：整页不使用控制台左侧导航，
- * 页头标题 + 右侧返回入口，主体是「表单列 + 常驻发布设置右栏」，页脚只有一颗
- * 「下一步：确认」。差异只在字段：技能页传包文件后编辑展示内容，插件页选择来源，
- * 名称 / 版本 / README 由服务端在受理时解析。
+ * 版式以技能发布页 `/dashboard/publish` 为基准：
+ * - 页头只有标题 + 副标题（没有返回、没有右侧动作）；
+ * - 左列是三个独立 grid item：来源 / 基本信息 / 自动解析，`gap-y-10`，只有「自动解析」前有分隔线；
+ * - 右栏 sticky「发布设置」与技能页共用 `PublishSettingsPanel`；
+ * - 页脚只有一颗「下一步：确认」，缺项时点击跳焦到第一个缺失字段。
  *
- * 本页只持有表单状态；「下一步：确认」仅打开 ConfirmSubmitDialog，不发起任何请求。
- * 只有弹窗的「确认发布」调用 `submitPlugin` 一次；回执本身带版本 ID 与状态，
- * 页面按回执展示，不再轮询版本状态（服务端已无 progress 端点，版本状态并入插件详情）。
+ * 数据链路是两段式（决策定稿 §二）：
+ * 1. 选完来源即 `POST /plugins/preview`（**不带空间**），拿到 `fileId` + 包坐标 + warnings；
+ * 2. 点「确认发布」才 `POST /plugins/{ns}/publish`，请求体只有 `fileId / visibility / confirmWarnings`。
+ *
+ * 页面不再调用 `/plugins/submissions` 与 `/plugins/git/preflight`——这两个端点在服务端不存在。
  */
 
-import { useRef, useState, type InputHTMLAttributes } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import { Pencil } from 'lucide-react'
 import { packageFolderAsZip } from '@/features/publish/folder-zip'
+import { UploadZone } from '@/features/publish/upload-zone'
+import { PublishSettingsPanel } from '@/features/publish/publish-settings-panel'
+import { PresentationEditor } from '@/features/publish/presentation-editor'
+import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { ConfirmSubmitDialog, type ConfirmSubmitSummary } from '@/features/plugin/confirm-submit-dialog'
-import { PluginPublishSettings } from '@/features/plugin/publish-settings'
-import { PluginSubmitBackButton } from '@/features/plugin/submit-back-button'
+import { PluginSubmitResult, type PluginSubmitState } from '@/features/plugin/plugin-submit-result'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import {
   describeSubmissionError,
-  preflightGitRepository,
-  submitPlugin,
-  type PluginSubmissionAccepted,
-  type PluginSubmissionErrorDescriptor,
-  type PluginSubmitRequest,
-  type PluginGitPreflightResult,
-  type PluginSubmissionSourceType,
+  previewPlugin,
+  publishPlugin,
+  type PluginPreviewResult,
   type PluginSubmissionVisibility,
+  type PluginSubmissionSourceType,
 } from '@/features/plugin/plugin-submission-service'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
+import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
+import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { Label } from '@/shared/ui/label'
+import { Textarea } from '@/shared/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
-
-/** 浏览器目录选择的非标准属性；不是提交载荷字段。 */
-const FOLDER_INPUT_PROPS = { webkitdirectory: '' } as unknown as InputHTMLAttributes<HTMLInputElement>
+import { Dialog, DialogContent, DialogTitle } from '@/shared/ui/dialog'
 
 function readNamespacePrefill(search: unknown): string {
   if (typeof search !== 'object' || search === null || !('namespace' in search)) {
@@ -49,312 +54,502 @@ function readNamespacePrefill(search: unknown): string {
   return typeof candidate === 'string' ? candidate : ''
 }
 
-/** 发布页（T09 负责路由挂载；本组件不注册路由、不动技能发布页）。 */
+/** 未压缩体积：超过 1 MiB 用 MiB，否则 KB。只做展示，不参与判定。 */
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '—'
+  const mib = bytes / (1024 * 1024)
+  if (mib >= 1) return `${mib.toFixed(1)} MiB`
+  return `${(bytes / 1024).toFixed(1)} KB`
+}
+
+/** 发布页（T09 负责路由挂载；本组件不注册路由）。 */
 export function PluginSubmitPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const search = useSearch({ strict: false })
   const namespaces = useMyNamespaces()
   const spaces = namespaces.data ?? []
+  const prefill = readNamespacePrefill(search)
 
-  const [sourceType, setSourceType] = useState<PluginSubmissionSourceType>('npm')
-  const [packageName, setPackageName] = useState('')
-  const [repositoryUrl, setRepositoryUrl] = useState('')
+  const [sourceType, setSourceType] = useState<PluginSubmissionSourceType>('zip')
+  const [gitUrl, setGitUrl] = useState('')
   const [packageFile, setPackageFile] = useState<File | null>(null)
   const [isPackaging, setIsPackaging] = useState(false)
+  const [preview, setPreview] = useState<PluginPreviewResult | null>(null)
+  const [previewStatus, setPreviewStatus] = useState<'idle' | 'reading' | 'ready' | 'error'>('idle')
+  const [previewError, setPreviewError] = useState<string | undefined>(undefined)
   const [displayName, setDisplayName] = useState('')
-  const [namespace, setNamespace] = useState(() => readNamespacePrefill(search))
+  const [shortDescription, setShortDescription] = useState('')
+  const [overview, setOverview] = useState('')
+  const [overviewEditorOpen, setOverviewEditorOpen] = useState(false)
+  const [viewOverview, setViewOverview] = useState(false)
+  const [namespace, setNamespace] = useState(prefill)
   const [visibility, setVisibility] = useState<PluginSubmissionVisibility>('PUBLIC')
   const [attempted, setAttempted] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const [submission, setSubmission] = useState<PluginSubmissionAccepted | null>(null)
-  const [submitError, setSubmitError] = useState<PluginSubmissionErrorDescriptor | null>(null)
-  const [gitPreflight, setGitPreflight] = useState<PluginGitPreflightResult | null>(null)
-  const [gitPreflightRunning, setGitPreflightRunning] = useState(false)
+  const [warningOpen, setWarningOpen] = useState(false)
+  const [submission, setSubmission] = useState<PluginSubmitState | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const displayNameEdited = useRef(false)
+  const shortDescriptionEdited = useRef(false)
+  const overviewEdited = useRef(false)
+  /** 解析与打包都是异步的；换文件后旧响应必须丢弃，否则会把上一个包的坐标写进表单。 */
+  const generation = useRef(0)
 
-  const selectedNamespace = namespace || spaces[0]?.slug || ''
-  const namespaceReady = selectedNamespace.length > 0
+  const sourceValue = sourceType === 'zip' ? packageFile?.name ?? '' : gitUrl.trim()
+  const previewReady = previewStatus === 'ready' && preview !== null && preview.sourceType === sourceType
+  // 深链带来的空间不在我的可写列表里：提示一次，并且不允许继续（否则只会在 publish 拿到 403）。
+  const spaceUnavailable = prefill.length > 0 && namespaces.isSuccess
+    && !spaces.some(space => space.slug === namespace)
+  const canProceed = sourceValue.length > 0 && previewReady && namespace.length > 0
+    && !spaceUnavailable && !isPackaging && !submitting
 
-  const sourceValue = sourceType === 'npm'
-    ? packageName.trim()
-    : sourceType === 'git'
-      ? repositoryUrl.trim()
-      : packageFile?.name ?? ''
-  // 四种来源一律可选：能否真正落地由服务端判定（如 PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED），
-  // 页面不再拿市场自检结果做来源级前置灰态。
-  const canProceed = sourceValue.length > 0 && namespaceReady && !isPackaging
-
-  const submitMutation = useMutation({
-    mutationFn: submitPlugin,
-    onSuccess: (accepted) => {
-      setSubmitError(null)
-      setSubmission(accepted)
-      queryClient.invalidateQueries({ queryKey: ['plugins', 'inFlight'] })
-    },
-    onError: (cause) => {
+  const runPreview = async (input: { kind: 'zip'; file: File } | { kind: 'git'; url: string }) => {
+    const current = ++generation.current
+    setPreview(null)
+    setPreviewStatus('reading')
+    setPreviewError(undefined)
+    try {
+      const outcome = await previewPlugin(input.kind === 'zip'
+        ? { sourceType: 'zip', packageFile: input.file }
+        : { sourceType: 'git', gitUrl: input.url })
+      if (current !== generation.current) return
+      if (!outcome.ok) {
+        // git 的检查报告是 200 + ok=false：按稳定码取文案，不读 message。
+        setPreviewStatus('error')
+        setPreviewError(outcome.errorCode
+          ? t(resolvePluginError(outcome.errorCode).i18nKey)
+          : t('plugin.submit.preview.failed'))
+        return
+      }
+      setPreview(outcome)
+      setPreviewStatus('ready')
+      // 包内自带的展示信息只做预填建议；用户改过之后就不再覆盖。
+      if (!displayNameEdited.current) setDisplayName(outcome.presentation.displayName ?? outcome.packageName)
+      if (!shortDescriptionEdited.current) setShortDescription(outcome.presentation.shortDescription ?? '')
+      if (!overviewEdited.current) setOverview(outcome.presentation.overview ?? '')
+    } catch (cause) {
+      if (current !== generation.current) return
       const descriptor = describeSubmissionError(cause)
-      setSubmitError(descriptor)
+      setPreviewStatus('error')
+      setPreviewError(t(descriptor.i18nKey))
       // 只记录机器可读的错误码，不打印请求体、Cookie 或本地化文案。
-      console.error('Plugin submission failed', { errorCode: descriptor.errorCode })
-    },
-  })
-
-  const request: PluginSubmitRequest = {
-    namespace: selectedNamespace,
-    visibility,
-    sourceType,
-    ...(sourceType === 'npm' ? { packageName: packageName.trim() } : {}),
-    // UI 局部变量叫 repositoryUrl，HTTP 契约字段是 url。
-    ...(sourceType === 'git' ? { url: repositoryUrl.trim() } : {}),
-    ...(sourceType === 'zip' || sourceType === 'folder' ? { packageFile: packageFile ?? undefined } : {}),
+      console.error('Plugin preview failed', { errorCode: descriptor.errorCode })
+    }
   }
 
-  const confirmSummary: ConfirmSubmitSummary = {
-    displayName,
-    namespace: selectedNamespace,
-    packageName: sourceValue,
-    visibility,
-    version: null,
-    summary: null,
+  const handleFileSelect = (file: File) => {
+    setPackageFile(file)
+    displayNameEdited.current = false
+    shortDescriptionEdited.current = false
+    overviewEdited.current = false
+    setDisplayName('')
+    setShortDescription('')
+    setOverview('')
+    void runPreview({ kind: 'zip', file })
   }
+
+  const handleFolderSelect = async (files: File[]) => {
+    const current = ++generation.current
+    setIsPackaging(true)
+    try {
+      const zip = await packageFolderAsZip(files)
+      if (current !== generation.current) return
+      setIsPackaging(false)
+      handleFileSelect(zip)
+    } catch (cause) {
+      if (current === generation.current) {
+        setPreviewStatus('error')
+        setPreviewError(t('publish.folderPackagingFailed'))
+      }
+      console.error('Plugin folder packaging failed', cause)
+    } finally {
+      if (current === generation.current) setIsPackaging(false)
+    }
+  }
+
+  const handleRemoveFile = () => {
+    generation.current += 1
+    setPackageFile(null)
+    setPreview(null)
+    setPreviewStatus('idle')
+    setPreviewError(undefined)
+    setDisplayName('')
+    setShortDescription('')
+    setOverview('')
+    displayNameEdited.current = false
+    shortDescriptionEdited.current = false
+    overviewEdited.current = false
+  }
+
+  const handleSourceChange = (value: string) => {
+    generation.current += 1
+    setSourceType(value as PluginSubmissionSourceType)
+    setPreview(null)
+    setPreviewStatus('idle')
+    setPreviewError(undefined)
+    setAttempted(false)
+  }
+
+  const retryPreview = () => {
+    if (sourceType === 'zip' && packageFile) {
+      void runPreview({ kind: 'zip', file: packageFile })
+    } else if (sourceType === 'git' && gitUrl.trim()) {
+      void runPreview({ kind: 'git', url: gitUrl.trim() })
+    }
+  }
+
+  const submit = async (confirmWarnings: string[]) => {
+    if (submitting || !preview || !previewReady) return
+    setWarningOpen(false)
+    setConfirmOpen(false)
+    setSubmitting(true)
+    setSubmission({ kind: 'submitting' })
+    try {
+      const result = await publishPlugin({
+        namespace,
+        fileId: preview.fileId,
+        visibility,
+        confirmWarnings,
+        displayName,
+        shortDescription,
+        overview,
+      })
+      setSubmission({ kind: 'accepted', result })
+      void queryClient.invalidateQueries({ queryKey: ['plugins', 'inFlight'] })
+    } catch (cause) {
+      const descriptor = describeSubmissionError(cause)
+      setSubmission({ kind: 'error', descriptor })
+      toast.error(t(descriptor.i18nKey))
+      console.error('Plugin publish failed', { errorCode: descriptor.errorCode })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const focusField = (id: string) => {
+    const field = document.getElementById(id)
+    field?.scrollIntoView?.({ block: 'center' })
+    field?.focus()
+  }
+
+  const missingFields = [
+    { id: 'plugin-source-section', invalid: sourceValue.length === 0, label: 'plugin.submit.source.title' },
+    { id: 'plugin-submit-namespace', invalid: namespace.length === 0, label: 'plugin.submit.namespace.label' },
+  ].filter(field => field.invalid)
 
   const handleNext = () => {
     setAttempted(true)
     if (canProceed) {
       setConfirmOpen(true)
-    }
-  }
-
-  const handleConfirm = () => {
-    setConfirmOpen(false)
-    if (canProceed) submitMutation.mutate(request)
-  }
-
-  const handleFolderSelection = async (files: FileList | null) => {
-    if (!files || files.length === 0) {
       return
     }
-    setIsPackaging(true)
-    try {
-      setPackageFile(await packageFolderAsZip(Array.from(files)))
-    } finally {
-      setIsPackaging(false)
+    focusField(missingFields[0]?.id ?? 'plugin-form-heading')
+  }
+
+  const handleConfirmPublish = () => {
+    if (!preview || !previewReady) return
+    // 先确认再受理：preview 已经给出 warnings 码，不必像技能页那样「故意被拒一次再重发」。
+    if (preview.warnings.length > 0) {
+      setConfirmOpen(false)
+      setWarningOpen(true)
+      return
     }
+    void submit([])
   }
 
-  const parsedRows = [
-    { label: t('plugin.submit.autoParsed.name'), value: sourceValue || t('plugin.submit.autoParsed.empty'), testId: 'plugin-autoparsed-name' },
-    { label: t('plugin.submit.autoParsed.version'), value: t('plugin.submit.autoParsed.versionPending'), testId: 'plugin-autoparsed-version' },
-    { label: t('plugin.submit.autoParsed.engines'), value: t('plugin.submit.autoParsed.pending'), testId: 'plugin-autoparsed-engines' },
-    { label: t('plugin.submit.autoParsed.repository'), value: t('plugin.submit.autoParsed.pending'), testId: 'plugin-autoparsed-repository' },
-    { label: t('plugin.submit.autoParsed.readme'), value: t('plugin.submit.autoParsed.pending'), testId: 'plugin-autoparsed-readme' },
-    { label: t('plugin.submit.autoParsed.icon'), value: t('plugin.submit.autoParsed.pending'), testId: 'plugin-autoparsed-icon' },
-  ]
-
-  if (readNamespacePrefill(search) && namespaces.isSuccess
-    && !spaces.some((space) => space.slug === selectedNamespace)) {
-    return (
-      <div className="mx-auto w-full max-w-[1200px] space-y-6 animate-fade-up">
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-          {t('plugin.pages.spaceUnavailable')}
-        </p>
-        <PluginSubmitBackButton />
-      </div>
-    )
-  }
-
-  if (submission) {
-    return (
-      <div className="mx-auto w-full max-w-[1200px] space-y-8 animate-fade-up">
-        <DashboardPageHeader
-          title={t('plugin.submit.title')}
-          subtitle={t('plugin.submit.subtitle')}
-          actions={<PluginSubmitBackButton />}
-        />
-        <section aria-labelledby="plugin-submit-received-heading" className="rounded-xl bg-muted/40 p-5 sm:p-6">
-          <h2 id="plugin-submit-received-heading" className="text-lg font-semibold">
-            {t('plugin.submit.progress.title')}
-          </h2>
-          <p role="status" className="mt-3 text-sm font-medium">{t(`plugin.submit.progress.stage.${submission.status}`, { defaultValue: submission.status })}</p>
-          <dl className="mt-4 grid gap-2 text-sm">
-            <div className="flex gap-3"><dt className="text-muted-foreground">{t('plugin.submit.progress.versionId')}</dt><dd>{submission.versionId}</dd></div>
-            <div className="flex gap-3"><dt className="text-muted-foreground">{t('plugin.submit.progress.status')}</dt><dd>{submission.status}</dd></div>
-            <div className="flex gap-3"><dt className="text-muted-foreground">{t('plugin.submit.progress.pollAfter')}</dt><dd>{submission.pollAfterMs}</dd></div>
-          </dl>
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">{t('plugin.submit.progress.receivedHint')}</p>
-        </section>
-      </div>
-    )
+  const confirmSummary: ConfirmSubmitSummary = {
+    displayName,
+    namespace,
+    packageName: preview?.packageName ?? sourceValue,
+    visibility,
+    version: preview?.version ?? null,
+    summary: shortDescription.trim() ? shortDescription : null,
   }
 
   return (
     <div className="mx-auto w-full max-w-[1200px] animate-fade-up">
-      <div className="space-y-8">
-        <DashboardPageHeader
-          title={t('plugin.submit.title')}
-          subtitle={t('plugin.submit.subtitle')}
-          actions={<PluginSubmitBackButton />}
+      {submission && (
+        <PluginSubmitResult
+          state={submission}
+          onReturnToForm={() => {
+            setSubmission(null)
+            requestAnimationFrame(() => focusField('plugin-submit-next'))
+          }}
+          onRetry={() => {
+            setSubmission(null)
+            requestAnimationFrame(() => focusField('plugin-submit-next'))
+          }}
+          onViewMyPlugins={() => { window.location.assign('/dashboard/plugins') }}
         />
+      )}
+      <div hidden={!!submission} inert={!!submission} className="space-y-8">
+        <div id="plugin-form-heading" tabIndex={-1}>
+          <DashboardPageHeader title={t('plugin.submit.title')} subtitle={t('plugin.submit.subtitle')} />
+        </div>
+
+        {spaceUnavailable && (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            {t('plugin.pages.spaceUnavailable')}
+          </p>
+        )}
+
+        {attempted && missingFields.length > 0 && (
+          <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-destructive">
+            <p>{t('plugin.submit.action.missingSummary')}</p>
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
+              {missingFields.map(field => (
+                <button key={field.id} type="button" className="underline underline-offset-4" onClick={() => focusField(field.id)}>
+                  {t(field.label)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="grid min-w-0 gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_344px]">
-          <div className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1 lg:row-span-3">
-            <section aria-labelledby="plugin-source-heading" className="min-w-0 space-y-4">
-              <div className="space-y-2">
-                <h2 id="plugin-source-heading" className="text-lg font-semibold">{t('plugin.submit.source.title')}</h2>
-                <p className="text-sm leading-6 text-muted-foreground">{t('plugin.submit.source.help')}</p>
-              </div>
-              <Tabs value={sourceType} onValueChange={(value) => setSourceType(value as PluginSubmissionSourceType)}>
-                <TabsList className="w-full flex-wrap gap-4">
-                  <TabsTrigger value="npm">{t('plugin.submit.source.tab.npm')}</TabsTrigger>
-                  <TabsTrigger value="git">{t('plugin.submit.source.tab.git')}</TabsTrigger>
-                  <TabsTrigger value="zip">{t('plugin.submit.source.tab.zip')}</TabsTrigger>
-                  <TabsTrigger value="folder">{t('plugin.submit.source.tab.folder')}</TabsTrigger>
-                </TabsList>
-                <TabsContent value="npm" className="space-y-2">
-                  <Label htmlFor="plugin-source-npm-name">{t('plugin.submit.source.npm.name')}</Label>
-                  <Input
-                    id="plugin-source-npm-name"
-                    aria-label={t('plugin.submit.source.npm.name')}
-                    value={packageName}
-                    maxLength={214}
-                    aria-invalid={attempted && !packageName.trim()}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      setPackageName(value)
-                      if (!displayNameEdited.current) {
-                        setDisplayName(value.slice(0, 200))
-                      }
-                    }}
-                  />
-                  <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.source.npm.nameHint')}</p>
-                </TabsContent>
-                <TabsContent value="git" className="space-y-2">
-                  <Label htmlFor="plugin-source-git-url">{t('plugin.submit.source.git.url')}</Label>
-                  <Input
-                    id="plugin-source-git-url"
-                    aria-label={t('plugin.submit.source.git.url')}
-                    value={repositoryUrl}
-                    maxLength={1000}
-                    aria-invalid={attempted && !repositoryUrl.trim()}
-                    onChange={(event) => setRepositoryUrl(event.target.value)}
-                  />
-                  <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.source.git.urlHint')}</p>
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      data-testid="plugin-git-preflight"
-                      disabled={!repositoryUrl.trim() || gitPreflightRunning}
-                      onClick={() => {
-                        setGitPreflightRunning(true)
-                        setGitPreflight(null)
-                        void preflightGitRepository(repositoryUrl.trim())
-                          .then(setGitPreflight)
-                          .catch((cause: unknown) => {
-                            console.error('Plugin git preflight failed', cause)
-                            setGitPreflight(null)
-                          })
-                          .finally(() => setGitPreflightRunning(false))
-                      }}
-                    >
-                      {gitPreflightRunning
-                        ? t('plugin.submit.source.git.preflightChecking')
-                        : t('plugin.submit.source.git.preflight')}
-                    </Button>
-                    {gitPreflight && (
-                      <p role="status" data-testid="plugin-git-preflight-result" className="text-xs text-muted-foreground">
-                        {gitPreflight.ok
-                          ? t('plugin.submit.source.git.preflightOk')
-                          : t(resolvePluginError(gitPreflight.errorCode).i18nKey)}
-                      </p>
-                    )}
-                  </div>
-                </TabsContent>
-                <TabsContent value="zip" className="space-y-2">
-                  <Label htmlFor="plugin-source-zip-file">{t('plugin.submit.source.zip.drop')}</Label>
-                  <Input
-                    id="plugin-source-zip-file"
-                    type="file"
-                    accept=".zip,application/zip"
-                    aria-label={t('plugin.submit.source.zip.drop')}
-                    aria-invalid={attempted && !packageFile}
-                    onChange={(event) => setPackageFile(event.target.files?.[0] ?? null)}
-                  />
-                  <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.source.zip.hint')}</p>
-                </TabsContent>
-                <TabsContent value="folder" className="space-y-2">
-                  <Label htmlFor="plugin-source-folder-file">{t('plugin.submit.source.folder.drop')}</Label>
-                  <Input
-                    id="plugin-source-folder-file"
-                    type="file"
-                    multiple
-                    {...FOLDER_INPUT_PROPS}
-                    aria-label={t('plugin.submit.source.folder.drop')}
-                    aria-invalid={attempted && !packageFile}
-                    disabled={isPackaging}
-                    onChange={(event) => { void handleFolderSelection(event.target.files) }}
-                  />
-                  <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.source.folder.hint')}</p>
-                </TabsContent>
-              </Tabs>
-            </section>
+          <section
+            id="plugin-source-section"
+            tabIndex={-1}
+            aria-labelledby="plugin-source-heading"
+            aria-invalid={attempted && sourceValue.length === 0}
+            className="min-w-0 space-y-3 scroll-mt-24 lg:col-start-1 lg:row-start-1"
+          >
+            <h2 id="plugin-source-heading" className="text-base font-semibold">
+              {t('plugin.submit.source.title')} <span className="text-destructive">*</span>
+            </h2>
+            <Tabs value={sourceType} onValueChange={handleSourceChange}>
+              <TabsList className="mb-3 w-full flex-wrap gap-4">
+                <TabsTrigger value="git">{t('plugin.submit.source.tab.git')}</TabsTrigger>
+                <TabsTrigger value="zip">{t('plugin.submit.source.tab.package')}</TabsTrigger>
+              </TabsList>
 
-            <section aria-labelledby="plugin-identity-heading" className="min-w-0 space-y-5 border-t pt-8">
-              <h2 id="plugin-identity-heading" className="text-lg font-semibold">{t('publish.form.identity')}</h2>
-              <div className="space-y-2">
+              <TabsContent value="git" className="space-y-2">
+                <Label htmlFor="plugin-source-git-url">{t('plugin.submit.source.git.url')}</Label>
+                <Input
+                  id="plugin-source-git-url"
+                  aria-label={t('plugin.submit.source.git.url')}
+                  value={gitUrl}
+                  maxLength={1000}
+                  disabled={submitting}
+                  aria-invalid={attempted && gitUrl.trim().length === 0}
+                  onChange={(event) => {
+                    setGitUrl(event.target.value)
+                    generation.current += 1
+                    setPreview(null)
+                    setPreviewStatus('idle')
+                    setPreviewError(undefined)
+                  }}
+                />
+                <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.source.git.urlHint')}</p>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-testid="plugin-git-resolve"
+                    disabled={!gitUrl.trim() || previewStatus === 'reading' || submitting}
+                    onClick={() => { void runPreview({ kind: 'git', url: gitUrl.trim() }) }}
+                  >
+                    {previewStatus === 'reading'
+                      ? t('plugin.submit.source.git.resolving')
+                      : t('plugin.submit.source.git.resolve')}
+                  </Button>
+                  {previewStatus === 'ready' && preview?.resolved && (
+                    <p role="status" data-testid="plugin-git-resolve-result" className="text-xs text-muted-foreground">
+                      {t('plugin.submit.source.git.resolved', { branch: preview.resolved.branch, commit: preview.resolved.commit.slice(0, 8) })}
+                    </p>
+                  )}
+                  {previewStatus === 'error' && previewError && (
+                    <p role="alert" data-testid="plugin-git-resolve-error" className="text-xs text-destructive">{previewError}</p>
+                  )}
+                </div>
+              </TabsContent>
+
+              <TabsContent value="zip" className="space-y-2">
+                <UploadZone
+                  formatHint={t('plugin.submit.source.package.hint')}
+                  analyticsId="plugin.package.select"
+                  folderAnalyticsId="plugin.package.folder.select"
+                  pickerAnalyticsId="plugin.package.folder.open"
+                  selectedFile={packageFile}
+                  previewStatus={packageFile ? previewStatus : 'idle'}
+                  previewError={previewError}
+                  isPackaging={isPackaging}
+                  onFileSelect={handleFileSelect}
+                  onFolderSelect={handleFolderSelect}
+                  onRemove={handleRemoveFile}
+                  disabled={submitting}
+                />
+                {packageFile && previewStatus === 'error' && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    data-testid="plugin-preview-retry"
+                    disabled={submitting}
+                    onClick={retryPreview}
+                  >
+                    {t('plugin.submit.preview.retry')}
+                  </Button>
+                )}
+                {attempted && !packageFile && (
+                  <p role="alert" className="text-sm text-destructive">{t('plugin.submit.source.required')}</p>
+                )}
+              </TabsContent>
+            </Tabs>
+          </section>
+
+          <section aria-labelledby="plugin-identity-heading" className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-2">
+            <h2 id="plugin-identity-heading" className="text-lg font-semibold">{t('publish.form.identity')}</h2>
+            <div className="grid min-w-0 gap-6 sm:grid-cols-[minmax(0,240px)_minmax(0,1fr)]">
+              {/* 左列与技能页的头像位等宽：插件没有头像，这里放包摘要，保持两页的列节奏一致。 */}
+              <div className="min-w-0">
+                <div className="min-h-[92px] rounded-xl border border-border bg-muted/30 p-4">
+                  <p className="text-xs font-medium text-muted-foreground">{t('plugin.submit.packageCard.title')}</p>
+                  <p data-testid="plugin-package-card-name" className="mt-2 break-all text-sm font-medium">
+                    {packageFile?.name ?? (sourceType === 'git' ? t('plugin.submit.packageCard.git') : t('plugin.submit.packageCard.empty'))}
+                  </p>
+                  <p data-testid="plugin-package-card-meta" className="mt-1 text-xs text-muted-foreground">
+                    {previewReady && preview
+                      ? `${formatBytes(preview.uncompressedBytes)} · ${preview.entryCount} ${t('plugin.submit.packageCard.entries')}`
+                      : t('plugin.submit.packageCard.pending')}
+                  </p>
+                </div>
+              </div>
+              <div className="min-w-0 space-y-2">
                 <Label htmlFor="plugin-display-name">{t('plugin.submit.displayName')}</Label>
                 <Input
                   id="plugin-display-name"
                   aria-label={t('plugin.submit.displayName')}
                   value={displayName}
                   maxLength={200}
+                  disabled={!previewReady || submitting}
+                  placeholder={t('plugin.submit.displayNamePlaceholder')}
+                  aria-describedby="plugin-display-name-help"
                   onChange={(event) => { displayNameEdited.current = true; setDisplayName(event.target.value) }}
                 />
-                <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.displayNameHelp')}</p>
+                <p id="plugin-display-name-help" className="text-xs leading-5 text-muted-foreground">
+                  {t('plugin.submit.displayNameHelp')}
+                </p>
+                {previewReady && preview && (
+                  <p data-testid="plugin-package-meta" className="break-all text-xs text-muted-foreground">
+                    <code>{preview.packageName}</code> · {preview.version}
+                  </p>
+                )}
               </div>
+            </div>
+          </section>
 
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <h3 className="text-sm font-medium">{t('plugin.submit.autoParsed.title')}</h3>
-                  <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.autoParsed.readonlyHint')}</p>
-                </div>
-                <dl className="rounded-xl border border-border bg-background p-5">
-                  {parsedRows.map((row) => (
-                    <div key={row.testId} data-testid={row.testId} className="grid grid-cols-[7rem_1fr] gap-3 border-b border-border/60 py-2 text-sm last:border-b-0">
-                      <dt className="text-muted-foreground">{row.label}</dt>
-                      <dd className="min-w-0 break-words">{row.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </section>
-          </div>
-
-          <PluginPublishSettings
-            namespace={selectedNamespace}
+          {/* DOM 顺序与技能页一致：窄屏（单列）时「发布设置」跟在「基本信息」后面，
+              而不是被挤到页尾；宽屏仍由 lg:col-start-2 / row-start-1 放到右栏。 */}
+          <PublishSettingsPanel
+            namespace={namespace}
             visibility={visibility}
             onNamespaceChange={setNamespace}
-            onVisibilityChange={setVisibility}
+            onVisibilityChange={value => setVisibility(value as PluginSubmissionVisibility)}
+            namespaceFieldId="plugin-submit-namespace"
+            visibilityFieldId="plugin-submit-visibility"
+            namespaceLabelKey="plugin.submit.namespace.label"
+            visibilityLabelKey="plugin.submit.visibility.label"
             attempted={attempted}
+            namespaceDisabled={submitting}
+            visibilityDisabled={submitting}
+            showVisibilityHint
+            headingId="plugin-submit-settings-heading"
+            namespaceAnalyticsId="plugin.submit.namespace.interact"
+            visibilityAnalyticsId="plugin.submit.visibility.interact"
           />
-        </div>
 
-        {submitError && (
-          <p role="alert" className="text-sm text-destructive">{t(submitError.i18nKey)}</p>
-        )}
+          <section
+            aria-labelledby="plugin-presentation-heading"
+            className="min-w-0 space-y-8 border-t pt-8 lg:col-start-1 lg:row-start-3"
+          >
+            <div className="space-y-2">
+              <h2 id="plugin-presentation-heading" className="text-lg font-semibold">{t('publish.form.presentation')}</h2>
+              <p className="text-sm leading-6 text-muted-foreground">{t('publish.form.presentationHelp')}</p>
+            </div>
+            <div className="space-y-3">
+              <Label htmlFor="plugin-short-description">
+                {t('publish.shortDescription')} <span className="text-destructive">*</span>
+              </Label>
+              <Textarea
+                id="plugin-short-description"
+                aria-label={t('publish.shortDescription')}
+                aria-required
+                value={shortDescription}
+                maxLength={200}
+                disabled={!previewReady || submitting}
+                placeholder={t('plugin.submit.shortDescriptionPlaceholder')}
+                className="min-h-[120px]"
+                onChange={(event) => {
+                  shortDescriptionEdited.current = true
+                  setShortDescription(event.target.value)
+                }}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>{t('plugin.submit.presentation.fromPackage')}</span>
+                <span className="tabular-nums">{shortDescription.length} / 200</span>
+              </div>
+            </div>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-sm font-medium">
+                  {t('publish.overview')} <span className="text-destructive">*</span>
+                </h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="plugin-edit-overview"
+                  disabled={!previewReady || submitting}
+                  onClick={() => setOverviewEditorOpen(true)}
+                >
+                  <Pencil className="mr-2 h-4 w-4" aria-hidden />
+                  {t('publish.editOverview')}
+                </Button>
+              </div>
+              <div className="rounded-xl border border-border bg-background p-5 sm:p-6">
+                {overview.trim() ? (
+                  <div className="max-h-80 overflow-hidden [mask-image:linear-gradient(black_85%,transparent)]">
+                    <MarkdownRenderer content={overview} />
+                  </div>
+                ) : (
+                  <div className="py-5">
+                    <h4 className="font-medium">{t('publish.emptyOverview')}</h4>
+                    <p className="mt-2 text-sm text-muted-foreground">{t('publish.emptyOverviewHelp')}</p>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>{t('plugin.submit.presentation.fromPackage')}</span>
+                {overview.trim() && (
+                  <button
+                    type="button"
+                    className="underline-offset-4 hover:underline focus-visible:underline"
+                    disabled={submitting}
+                    onClick={() => setViewOverview(true)}
+                  >
+                    {t('publish.source.view')}
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
+        </div>
 
         <footer data-testid="plugin-submit-footer" className="flex flex-wrap items-center justify-between gap-4 border-t pt-6">
           <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.action.nextHint')}</p>
           <Button
+            id="plugin-submit-next"
             data-testid="plugin-submit-next"
+            data-analytics-id="plugin.submit.request"
             className="w-full text-primary-foreground disabled:text-primary-foreground sm:w-auto sm:min-w-40"
             size="lg"
             onClick={handleNext}
-            disabled={submitMutation.isPending}
+            disabled={submitting || isPackaging || previewStatus === 'reading'}
           >
-            {t('plugin.submit.action.next')}
+            {submitting ? t('plugin.submit.action.submitting') : t('plugin.submit.action.next')}
           </Button>
         </footer>
       </div>
@@ -363,7 +558,44 @@ export function PluginSubmitPage() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         summary={confirmSummary}
-        onConfirm={handleConfirm}
+        onConfirm={handleConfirmPublish}
+      />
+
+      <PresentationEditor
+        open={overviewEditorOpen}
+        value={overview}
+        maxLength={20000}
+        onApply={(value) => {
+          overviewEdited.current = true
+          setOverview(value)
+          setOverviewEditorOpen(false)
+        }}
+        onCancel={() => setOverviewEditorOpen(false)}
+      />
+
+      <Dialog open={viewOverview} onOpenChange={setViewOverview}>
+        <DialogContent className="w-[min(calc(100vw-2rem),56rem)]"><DialogTitle>{t('publish.overview')}</DialogTitle><MarkdownRenderer content={overview} /></DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={warningOpen}
+        onOpenChange={setWarningOpen}
+        title={t('publish.warningConfirmTitle')}
+        description={(
+          <div className="space-y-3 text-left">
+            <p>{t('publish.warningConfirmDescription')}</p>
+            {preview && preview.warnings.length > 0 && (
+              <ul className="list-disc space-y-1 pl-5">
+                {preview.warnings.map(code => (
+                  <li key={code}>{t(`plugin.submit.warning.${code}`, { defaultValue: code })}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+        confirmText={t('publish.warningConfirmContinue')}
+        cancelText={t('publish.warningConfirmCancel')}
+        onConfirm={() => { if (preview) void submit(preview.warnings) }}
       />
     </div>
   )

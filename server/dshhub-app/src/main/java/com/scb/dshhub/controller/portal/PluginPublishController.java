@@ -68,16 +68,17 @@ public class PluginPublishController extends BaseApiController {
      * <p>两类来源共用同一个 multipart 端点，差异只在 {@code sourceType}：
      * {@code zip} 读 {@code package}，{@code git} 读 {@code gitUrl}。
      * 拆成两个端点会让前端多一条分支、限流多一条配置，而它们对用户是同一个动作。
+     *
+     * <p><b>不带空间参数</b>：预检与空间无关，写权限在 {@code /{namespace}/publish} 才校验。
+     * 这样前端可以「选完包就解析」，与技能侧的上传节奏一致。
      */
     @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ApiResponse<PluginPreviewResponse> preview(
-            @RequestParam("namespace") String namespace,
             @RequestParam("sourceType") String sourceType,
             @RequestPart(value = "package", required = false) MultipartFile packageFile,
             @RequestParam(value = "gitUrl", required = false) String gitUrl,
-            @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles)
+            @AuthenticationPrincipal PlatformPrincipal principal)
             throws IOException {
         String actorId = requireActor(principal);
         PluginPreviewSourceType type = parseSourceType(sourceType);
@@ -86,17 +87,17 @@ public class PluginPublishController extends BaseApiController {
                 if (packageFile == null || packageFile.isEmpty()) {
                     throw new DomainBadRequestException("error.badRequest");
                 }
-                yield PluginPreviewCommand.zip(namespace, packageFile.getOriginalFilename(),
+                yield PluginPreviewCommand.zip(packageFile.getOriginalFilename(),
                         packageFile.getBytes());
             }
             case GIT -> {
                 if (gitUrl == null || gitUrl.isBlank()) {
                     throw new DomainBadRequestException("error.badRequest");
                 }
-                yield PluginPreviewCommand.git(namespace, gitUrl);
+                yield PluginPreviewCommand.git(gitUrl);
             }
         };
-        return ok("response.success.read", previewService.preview(command, actorId, roles));
+        return ok("response.success.read", previewService.preview(command, actorId));
     }
 
     /**
@@ -115,7 +116,8 @@ public class PluginPublishController extends BaseApiController {
             HttpServletRequest httpRequest) {
         String actorId = requireActor(principal);
         PluginPublishCommand command = new PluginPublishCommand(namespace, request.fileId(),
-                request.visibility(), request.confirmWarnings());
+                request.visibility(), request.confirmWarnings(), request.displayName(),
+                request.shortDescription(), request.overview());
         PluginSubmitAccepted accepted = publishService.publish(command, actorId, roles,
                 AuditRequestContext.from(httpRequest));
         return ResponseEntity.status(HttpStatus.ACCEPTED)

@@ -1,7 +1,14 @@
 /** @vitest-environment jsdom */
 
+/**
+ * Git / 文件夹来源面板（T14）。
+ *
+ * 预检端点已经收敛到 `POST /plugins/preview`：git 传 `gitUrl`，文件夹在浏览器里打成 ZIP
+ * 后与 zip 完全同形。`/plugins/git/preflight` 这个端点在服务端不存在，测试也不再为它留桩。
+ */
+
 import type { ReactNode } from 'react'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PluginSubmitPage } from '@/pages/dashboard/plugin-submit'
@@ -36,27 +43,64 @@ function envelope(body: unknown) {
   return { ok: true, status: 200, json: async () => ({ code: 0, msg: 'ok', data: body }) } as unknown as Response
 }
 
+const GIT_FAILURE = {
+  ok: false,
+  fileId: null,
+  sha512: null,
+  packageName: null,
+  version: null,
+  sourceType: 'git',
+  entryCount: 0,
+  uncompressedBytes: 0,
+  warnings: [],
+  checks: { urlParsed: true, hostAllowed: false, dnsSafe: false, handshakeOk: false,
+    hostKeyVerified: false, authOk: false, repoExists: false, defaultBranchFound: false },
+  resolved: null,
+  errorCode: 'PLUGIN_GIT_HOST_NOT_ALLOWED',
+}
+
+const GIT_OK = {
+  ok: true,
+  fileId: 'preview-key-git',
+  sha512: 'b'.repeat(64),
+  packageName: '@team/git-demo',
+  version: '2.0.0',
+  sourceType: 'git',
+  entryCount: 8,
+  uncompressedBytes: 4096,
+  warnings: [],
+  checks: {},
+  resolved: { branch: 'main', commit: 'abcdef1234567890' },
+  errorCode: null,
+}
+
+const ZIP_OK = {
+  ...GIT_OK,
+  fileId: 'preview-key-zip',
+  packageName: '@team/folder-demo',
+  sourceType: 'zip',
+  resolved: null,
+}
+
+let previewBody: unknown = GIT_FAILURE
+
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
-  if (url.includes('/api/v1/plugins/git/preflight')) {
-    return envelope({
-      ok: false,
-      checks: { urlParsed: true, hostAllowed: false, dnsSafe: false, handshakeOk: false,
-        hostKeyVerified: false, authOk: false, repoExists: false, defaultBranchFound: false },
-      resolved: null,
-      transport: 'SSH_KEY',
-      errorCode: 'PLUGIN_GIT_HOST_NOT_ALLOWED',
-    })
+  if (url.includes('/api/web/plugins/preview') && init?.method === 'POST') {
+    return envelope(previewBody)
   }
-  if (url.includes('/api/web/plugins/submissions') && init?.method === 'POST') {
-    return envelope({ versionId: 1, status: 'DRAFT', pollAfterMs: 2000 })
-  }
-  if (url.includes('/api/web/plugins/versions/1/progress')) {
-    return envelope({ versionId: 1, status: 'DRAFT', scanAttempt: 0, scanVerdict: null,
-      scanWaived: false, publishAttempt: 0, publishError: null })
+  if (/\/api\/web\/plugins\/[^/]+\/publish$/.test(url) && init?.method === 'POST') {
+    return envelope({ versionId: 1, status: 'DRAFT', pollAfterMs: 2000, guidance: null })
   }
   throw new Error(`unexpected fetch: ${url}`)
 })
+
+function previewCalls() {
+  return fetchMock.mock.calls.filter(([input, init]) => {
+    const url = typeof input === 'string' ? input : String(input)
+    return url.includes('/plugins/preview') && (init as RequestInit | undefined)?.method === 'POST'
+  })
+}
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -64,6 +108,7 @@ function mount() {
 }
 
 beforeEach(() => {
+  previewBody = GIT_FAILURE
   fetchMock.mockClear()
   zipFolder.mockReset()
   namespaces.mockReset()
@@ -78,9 +123,9 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('T14 Git / folder source panels', () => {
-  it('git panel exposes exactly one repository input plus a preflight button', async () => {
+  it('git panel exposes exactly one repository input plus a resolve button', async () => {
     mount()
-    await waitFor(() => expect(screen.getByRole('option', { name: 'team-a' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
     const panel = screen.getByLabelText('plugin.submit.source.git.url').closest('div')?.parentElement
     expect(panel).toBeTruthy()
@@ -90,46 +135,59 @@ describe('T14 Git / folder source panels', () => {
         .map((attribute) => input.getAttribute(attribute) ?? '').join(' ').toLowerCase()
       expect(identity).not.toMatch(/path|ref|tag|commit|token|password|credential|子目录|凭据/)
     }
-    expect(screen.getByTestId('plugin-git-preflight')).toBeTruthy()
+    expect(screen.getByTestId('plugin-git-resolve')).toBeTruthy()
   })
 
-  it('preflight body carries only url and maps the error through the single error-code table', async () => {
+  it('sends only sourceType + gitUrl to preview and maps the failure through the single error table', async () => {
     mount()
-    await waitFor(() => expect(screen.getByRole('option', { name: 'team-a' })).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
     fireEvent.change(screen.getByLabelText('plugin.submit.source.git.url'), {
       target: { value: 'git@git.corp:team/dsh-plugin.git' },
     })
-    fireEvent.click(screen.getByTestId('plugin-git-preflight'))
-    await waitFor(() => expect(screen.getByTestId('plugin-git-preflight-result')).toBeTruthy())
-    const calls = fetchMock.mock.calls.filter(([input]) => String(input).includes('/git/preflight'))
-    expect(calls).toHaveLength(1)
-    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ url: 'git@git.corp:team/dsh-plugin.git' })
-    expect(screen.getByTestId('plugin-git-preflight-result').textContent)
-      .toBe('plugin.error.gitHostNotAllowed')
+    fireEvent.click(screen.getByTestId('plugin-git-resolve'))
+
+    await waitFor(() => expect(screen.getByTestId('plugin-git-resolve-error')).toBeTruthy())
+    expect(previewCalls()).toHaveLength(1)
+    const body = previewCalls()[0][1]?.body as FormData
+    expect(body.get('sourceType')).toBe('git')
+    expect(body.get('gitUrl')).toBe('git@git.corp:team/dsh-plugin.git')
+    expect(screen.getByTestId('plugin-git-resolve-error').textContent).toBe('plugin.error.gitHostNotAllowed')
   })
 
-  it('folder packaging joins the same multipart submission chain as zip', async () => {
+  it('shows the resolved branch and commit after a successful git preview', async () => {
+    previewBody = GIT_OK
+    mount()
+    await waitFor(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+    fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
+    fireEvent.change(screen.getByLabelText('plugin.submit.source.git.url'), {
+      target: { value: 'git@git.corp:team/dsh-plugin.git' },
+    })
+    fireEvent.click(screen.getByTestId('plugin-git-resolve'))
+
+    await waitFor(() => expect(screen.getByTestId('plugin-git-resolve-result')).toBeTruthy())
+    // 解析结果行用插值渲染分支与提交号；这里的 t 是恒等 mock，只校验该行确实出现。
+    expect(screen.getByTestId('plugin-git-resolve-result').textContent).toBe('plugin.submit.source.git.resolved')
+    expect(screen.getByTestId('plugin-package-meta').textContent).toContain('@team/git-demo')
+  })
+
+  it('folder packaging joins the same preview chain as a ZIP', async () => {
+    previewBody = ZIP_OK
     const zipped = new File(['zip'], 'folder.zip', { type: 'application/zip' })
     zipFolder.mockResolvedValue(zipped)
     mount()
-    await waitFor(() => expect(screen.getByRole('option', { name: 'team-a' })).toBeTruthy())
-    fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.folder' }))
-    const folderInput = screen.getByLabelText('plugin.submit.source.folder.drop') as HTMLInputElement
-    Object.defineProperty(folderInput, 'files', {
-      configurable: true,
-      value: { 0: new File(['x'], 'package.json'), length: 1, item: () => new File(['x'], 'package.json') },
-    })
-    fireEvent.change(folderInput, { target: { files: folderInput.files } })
+    await waitFor(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+
+    const folderInput = document.querySelector('input[type="file"][multiple]') as HTMLInputElement
+    expect(folderInput).toBeTruthy()
+    const picked = new File(['{}'], 'package.json')
+    Object.defineProperty(folderInput, 'files', { configurable: true, value: [picked] })
+    await act(async () => { fireEvent.change(folderInput, { target: { files: folderInput.files } }) })
+
     await waitFor(() => expect(zipFolder).toHaveBeenCalled())
-    fireEvent.click(screen.getByTestId('plugin-submit-next'))
-    fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
-    await waitFor(() => expect(screen.getByText('plugin.submit.progress.stage.DRAFT')).toBeTruthy())
-    const bodies = fetchMock.mock.calls
-      .filter(([input, init]) => String(input).includes('/submissions') && init?.method === 'POST')
-      .map(([, init]) => init?.body as FormData)
-    expect(bodies).toHaveLength(1)
-    expect(bodies[0].get('sourceType')).toBe('folder')
-    expect(bodies[0].get('package')).toBe(zipped)
+    await waitFor(() => expect(previewCalls()).toHaveLength(1))
+    const body = previewCalls()[0][1]?.body as FormData
+    expect(body.get('sourceType')).toBe('zip')
+    expect(body.get('package')).toBe(zipped)
   })
 })

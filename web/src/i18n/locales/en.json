@@ -4212,114 +4212,116 @@
       }
     },
     "submit": {
+      "title": "Submit a plugin",
+      "subtitle": "Upload a plugin to DSHHub",
       "source": {
-        "npm": {
-          "name": "Package name",
-          "nameHint": "Enter only the package name (scoped names are allowed); the server resolves the latest non-prerelease version."
+        "title": "Plugin source",
+        "required": "Upload a plugin package or enter a repository URL.",
+        "tab": {
+          "git": "Git repository",
+          "package": "Plugin package"
         },
         "git": {
-          "commitHint": "Commit",
           "url": "Repository URL",
-          "urlHint": "Enter only the repository URL; the package must live at the repository root.",
-          "preflight": "Check repository",
-          "preflightChecking": "Checking…",
-          "preflightOk": "Check passed: the default branch is reachable.",
-          "preflightFailed": "Check failed. Adjust the repository and try again."
+          "urlHint": "Enter the repository URL only; the package must sit at the repository root.",
+          "resolve": "Resolve repository",
+          "resolving": "Resolving…",
+          "resolved": "Resolved {{branch}}@{{commit}}"
         },
-        "title": "Plugin source",
-        "help": "Choose one source at a time; this form has no version field.",
-        "tab": {
-          "npm": "npm package",
-          "git": "Git repository",
-          "zip": "ZIP file",
-          "folder": "Folder"
-        },
-        "zip": {
-          "drop": "Choose a ZIP file",
-          "hint": "Only ZIP archives are accepted."
-        },
-        "folder": {
-          "drop": "Choose a folder",
-          "hint": "Select a plugin folder from your device; if folder selection is unavailable, upload a ZIP file instead."
+        "package": {
+          "hint": "The ZIP root must contain package.json and cordis.patch.yml"
         }
       },
-      "title": "Submit a plugin",
-      "subtitle": "Choose a source and review the details; the version is resolved by the server at submission.",
       "displayName": "Display name",
-      "displayNameHelp": "Editable, up to 200 characters; defaults to the package name.",
+      "displayNamePlaceholder": "For example: Skill marketplace",
+      "displayNameHelp": "Defaults to the name inside the package; leave empty to use the plugin package name.",
       "namespace": {
         "label": "Namespace",
-        "help": "Choose the destination space; team-space submissions are reviewed after scanning.",
         "placeholder": "Select a namespace",
-        "loadFailed": "Could not load namespaces. Please try again."
+        "loadFailed": "Failed to load namespaces. Please try again later."
       },
       "visibility": {
         "label": "Visibility",
-        "help": "Required; non-public scopes are not included in the index."
+        "help": "Required. Non-public scopes never enter the index feed."
       },
-      "autoParsed": {
-        "title": "Parsed details",
-        "readonlyHint": "Read-only: the version and package metadata are resolved by the server on acceptance.",
-        "name": "Name",
-        "version": "Version",
-        "engines": "Runtime",
-        "repository": "Repository",
-        "readme": "README",
-        "icon": "Icon",
-        "empty": "No source entered yet",
-        "pending": "Pending resolution",
-        "versionPending": "Resolved by the server on acceptance"
+      "preview": {
+        "failed": "Resolution failed. Check the source and try again.",
+        "retry": "Resolve again"
       },
-      "checklist": {
-        "title": "Before you submit",
-        "item": {
-          "source": "The source field is complete",
-          "version": "No version is entered; the server resolves and freezes it",
-          "visibility": "A visibility scope is selected",
-          "labels": "Labels are attached on the detail page after listing; the submission form has no label field"
-        }
+      "warning": {
+        "ENTRY_COUNT_LARGE": "This package contains many entries. Submit anyway?",
+        "UNCOMPRESSED_LARGE": "This package is large. Submit anyway?"
       },
       "action": {
         "next": "Next: confirm",
-        "nextHint": "Version and display details are checked once more before submission"
+        "nextHint": "Version and listing details are re-checked before submission",
+        "missingSummary": "Still required:",
+        "submitting": "Submitting…"
       },
       "confirm": {
-        "title": "Confirm submission",
+        "title": "Confirm submission details",
         "displayName": "Display name",
         "packageVersion": "Package and version",
         "visibility": "Visibility",
         "summary": "Summary",
-        "reviewNote": "Review notice",
-        "backToEdit": "Back to editing",
+        "reviewNote": "Review note",
+        "backToEdit": "Back to edit",
         "publish": "Confirm publish",
-        "versionPending": " (resolved by server)",
-        "packagePending": " (source not entered)",
-        "summaryPending": "Resolved from the package after submission",
-        "namePending": " (not set)"
+        "versionPending": "(resolved by the server)",
+        "packagePending": "(source not filled in)",
+        "summaryPending": "The package summary is parsed by the server after submission",
+        "namePending": "(not filled in)"
       },
-      "back": "Back to my plugins",
+      "result": {
+        "submitting": {
+          "title": "Submitting",
+          "description": "Validating and accepting your plugin. Please wait."
+        },
+        "accepted": {
+          "title": "Submission accepted",
+          "description": "Current status: {{status}}. Scanning and listing run in the background; check \"My plugins\" later.",
+          "receiptHint": "The server updates the status per version, so you can leave this page.",
+          "retryHint": "The previous listing attempt failed. Retry from \"My plugins\"."
+        },
+        "error": {
+          "title": "Submission failed"
+        },
+        "actions": {
+          "submitting": "Submitting…",
+          "myPlugins": "Go to my plugins",
+          "returnToForm": "Back to form",
+          "retry": "Retry"
+        }
+      },
       "progress": {
-        "title": "Submission received",
         "stage": {
-          "DRAFT": "Received",
+          "DRAFT": "Accepted",
           "SCANNING": "Scanning",
           "SCAN_FAILED": "Scan failed",
-          "UPLOADED": "Uploaded",
+          "UPLOADED": "Staged",
           "PENDING_REVIEW": "Pending review",
           "PUBLISHING": "Publishing",
-          "PUBLISH_FAILED": "Publishing failed",
+          "PUBLISH_FAILED": "Publish failed",
           "PUBLISHED": "Published",
           "REJECTED": "Rejected",
           "YANKED": "Yanked"
-        },
-        "versionId": "Version ID",
-        "status": "Status",
-        "pollAfter": "Suggested poll interval (ms)",
-        "receivedHint": "Status is updated from the server for this version."
+        }
+      },
+      "packageCard": {
+        "title": "Plugin package",
+        "empty": "Not selected",
+        "git": "Git repository",
+        "entries": "entries",
+        "pending": "Awaiting resolution"
+      },
+      "shortDescriptionPlaceholder": "One sentence on what this plugin solves",
+      "presentation": {
+        "fromPackage": "From the current package"
       }
     },
     "error": {
       "invalidPackage": "Invalid plugin package",
+      "bundlePatchMissing": "The ZIP root is missing cordis.patch.yml. Add it to the package root and upload again.",
       "iconInvalid": "Invalid icon",
       "packageNameMismatch": "Package name or version does not match the declaration",
       "reportDetailsRequired": "Please provide details when selecting 'other'",
@@ -4364,7 +4366,7 @@
       "fileBrowseDisabled": "Staged file browsing is temporarily unavailable",
       "unauthenticated": "Please sign in first",
       "noPermission": "No permission to access this namespace",
-      "uploadSourceDisabled": "This source is temporarily unavailable",
+      "uploadSourceDisabled": "Package upload is unavailable: the server is not ready yet. Try again later or contact your administrator.",
       "submitRateLimited": "Too many submissions; please retry later",
       "reportRateLimited": "Too many reports; please retry later",
       "scanRateLimited": "Too many rescans; please retry later",
@@ -4387,7 +4389,7 @@
         "spacePrivate": "This plugin belongs to a private space and does not appear in the public index"
       },
       "formHint": {
-        "public": "Included in the index when the space is public and discoverable in DSH",
+        "public": "Enters the index: searchable in DSH",
         "namespaceOnly": "Not in the index: only namespace members can see it on this site",
         "private": "Not in the index: only the author can see it"
       },

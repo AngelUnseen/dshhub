@@ -68,15 +68,16 @@ class PluginMarketContractTest {
     }
 
     @Test
-    void errorCodeSetHas54SynchronousAnd3AsynchronousCodes() {
-        assertEquals(54, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
+    void errorCodeSetHas55SynchronousAnd3AsynchronousCodes() {
+        assertEquals(55, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
         assertEquals(3, PluginMarketContract.ASYNC_SCAN_ERROR_CODES.size());
-        assertEquals(57, PluginMarketContract.ALL_ERROR_CODES.size());
+        assertEquals(58, PluginMarketContract.ALL_ERROR_CODES.size());
         for (String code : PluginMarketContract.ALL_ERROR_CODES) {
             assertTrue(code.matches("PLUGIN_[A-Z]+_[A-Z0-9_]+"), code);
         }
         assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_GIT_FIELD_NOT_SUPPORTED"));
         assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_NPM_VERSION_FIELD_NOT_SUPPORTED"));
         assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_SCAN_INVALID_REPORT"));
+        assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING"));
     }
 }

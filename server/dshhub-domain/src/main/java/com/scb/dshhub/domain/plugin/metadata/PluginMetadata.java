@@ -40,6 +40,9 @@ public record PluginMetadata(
     /** 与技能侧 {@code overview} 对齐。 */
     public static final int MAX_OVERVIEW_LENGTH = 20_000;
 
+    /** {@code presentationInheritedFrom} 的取值：本次 override 由发布页输入产生，不是继承来的。 */
+    public static final String PRESENTATION_SOURCE_PORTAL = "portal";
+
     /** 解析阶段的产物：三个覆盖值与继承来源尚未填写。 */
     public PluginMetadata(String name, String description, String version, String body,
                           Map<String, Object> frontmatter) {

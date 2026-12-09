@@ -29,10 +29,25 @@ public record PluginPreviewResponse(String fileId,
                                     boolean ok,
                                     Map<String, Boolean> checks,
                                     Resolved resolved,
-                                    String errorCode) {
+                                    String errorCode,
+                                    Presentation presentation) {
 
     /** 版本指纹：分支 + commit 一起构成，单独一个都不够定位。 */
     public record Resolved(String branch, String commit) {
+    }
+
+    /**
+     * 包内自带的展示信息，供发布页预填。
+     *
+     * <p>三者都可能有 {@code null}：{@code package.json} 没写 {@code description}、
+     * {@code dsh.displayName}、{@code dsh.overview}，且包里没有 README 时就没有可填的默认值。
+     * 它们只是<b>建议值</b>，用户可以在发布页改写。
+     *
+     * @param displayName      展示名：{@code dsh.displayName} 优先，回落包名
+     * @param shortDescription 一句话简介：{@code package.json} 的 {@code description}
+     * @param overview         详细概览：{@code dsh.overview} 优先，回落 README 正文（已截断）
+     */
+    public record Presentation(String displayName, String shortDescription, String overview) {
     }
 
     public PluginPreviewResponse {

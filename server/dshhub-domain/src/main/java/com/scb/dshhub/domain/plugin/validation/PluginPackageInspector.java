@@ -2,8 +2,10 @@ package com.scb.dshhub.domain.plugin.validation;
 
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.metadata.PluginIconValidation;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
@@ -32,6 +34,11 @@ public class PluginPackageInspector {
 
     public static final String ICON_INVALID = "PLUGIN_VALIDATION_ICON_INVALID";
 
+    /** 补丁清单：DSH 运行时靠它把插件挂到宿主上，缺失的包装上也不会生效。 */
+    public static final String BUNDLE_PATCH_FILE = "cordis.patch.yml";
+
+    public static final String BUNDLE_PATCH_MISSING = "PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING";
+
     private static final Pattern SVG_EVENT_HANDLER = Pattern.compile(
             "<[a-zA-Z][^>]*\\son[a-zA-Z]+\\s*=");
     private static final Pattern SVG_SCRIPT = Pattern.compile("(?i)<\\s*script");
@@ -39,6 +46,23 @@ public class PluginPackageInspector {
             "(?i)(?:xlink:href|href|src)\\s*=\\s*[\"']\\s*(?:https?:)?//");
 
     private static final Set<String> ICON_EXTENSIONS = Set.copyOf(PluginMarketContract.ICON_EXTENSIONS);
+
+    /**
+     * 包根必须带 {@code cordis.patch.yml}：缺了它装到 DSH 上不会生效，属"包内容不合规"，
+     * 所以在受理阶段就拒，而不是等上架后才发现。
+     *
+     * <p>入参是"包根是否存在该文件"的布尔值而不是归档对象：归档读取器在 infra 模块，
+     * domain 不能反向依赖它；文件定位由调用方按各自归档类型完成。
+     *
+     * @param present 包根是否存在 {@code cordis.patch.yml}
+     * @throws DomainBadRequestException 缺失时抛出，错误码取自冻结集合
+     */
+    public void requireBundlePatch(boolean present) {
+        if (!present) {
+            throw new DomainBadRequestException("plugin.error.bundlePatchMissing",
+                    BUNDLE_PATCH_MISSING, Map.of("requiredFile", BUNDLE_PATCH_FILE));
+        }
+    }
 
     /** {@code engines.dsh} 只做形态检查：非空且不含范围连接符以外的东西时接受，非法则拒绝。 */
     public boolean validateEnginesDsh(String range) {
