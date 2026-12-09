@@ -4,6 +4,7 @@ import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import com.scb.dshhub.config.PluginIndexSchedulingConfig;
 import com.scb.dshhub.domain.plugin.index.IndexValidationError;
+import com.scb.dshhub.domain.plugin.index.IndexPointer;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
 import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
@@ -172,6 +173,11 @@ public class PluginIndexRebuildWorker {
     /** 认领：行锁内判 dirty / 租约 → {@code gen+1} → 写租约。 */
     private Optional<Claim> claim() {
         Instant now = Instant.now(clock);
+        // 对象存储里的已发布世代可能领先 DB（数据库被重置或从旧备份恢复时 gen 会重来）。
+        // 版本键不可变，用已被占用的 gen 重发会让指针的 sha256 / size 描述一份不存在的正文，
+        // 客户端随即整份拒绝；因此认领必须抬到已发布世代之上。
+        // 指针读放在事务外：对象存储读取不该占着行锁。
+        long publishedGen = publisher.readPointer().map(IndexPointer::gen).orElse(0L);
         Optional<Claim> claimed = transactionTemplate.execute(status -> {
             Optional<PluginIndexState> locked = stateRepository.lockById(STATE_ID);
             if (locked.isEmpty()) {
@@ -185,7 +191,7 @@ public class PluginIndexRebuildWorker {
                 // 另一个副本正在构建这一代。
                 return Optional.<Claim>empty();
             }
-            long gen = state.getGen() + 1;
+            long gen = Math.max(state.getGen(), publishedGen) + 1;
             state.claim(gen, now.plusSeconds(leaseSeconds), owner);
             stateRepository.save(state);
             return Optional.of(new Claim(gen, now));

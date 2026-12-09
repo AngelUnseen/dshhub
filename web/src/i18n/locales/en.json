@@ -357,7 +357,6 @@
       "favorites": "Saved",
       "onlyFavorites": "Saved only",
       "favoriteScope": "My saved skills",
-      "currentSource": "Source: {{source}}",
       "sort": "Sort"
     },
     "source": {
@@ -4096,6 +4095,7 @@
       "indexStep1": "Open DSH → Plugins and enable “Custom plugin index” under “Experimental plugins”.",
       "indexStep2": "Switch to “Discover”, click “Add index source”, and paste the address above.",
       "indexStep3": "Save, then browse, search and install from the Discover page.",
+      "indexUnavailable": "The index source is currently unavailable. Please retry.",
       "keyword": "Search plugins",
       "searchPlaceholder": "Search plugin name, package or description…",
       "labels": "Labels",

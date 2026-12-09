@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PluginsPage } from './plugins'
 
 const navigate = vi.fn()
@@ -52,7 +52,23 @@ const market = {
 
 vi.mock('@/features/plugin/plugin-label-queries', () => ({ usePluginLabelMarket: () => market }))
 
+// 索引地址由页面拼好后真探测一次；这里只桩掉探测结果（默认通过）。
+const indexUrl = `${window.location.origin}/dsh/index.json`
+const indexSource = vi.hoisted(() => ({
+  current: {} as {
+    data?: string
+    isPending?: boolean
+    isError?: boolean
+    refetch?: () => void
+  },
+}))
+vi.mock('@/features/plugin/plugin-index-queries', () => ({ usePluginIndexUrl: () => indexSource.current }))
+
 describe('PluginsPage 市场页结构', () => {
+  beforeEach(() => {
+    indexSource.current = { data: indexUrl, isPending: false, isError: false }
+  })
+
   afterEach(() => {
     cleanup()
     localStorage.clear()
@@ -84,10 +100,32 @@ describe('PluginsPage 市场页结构', () => {
     expect(indexStep).toBeLessThan(filters)
     expect(filters).toBeLessThan(results)
     for (const step of ['STEP 1', 'STEP 2', 'STEP 3']) expect(screen.getByText(step)).toBeTruthy()
-    // 索引地址是按当前域名拼出的固定文本，不来自任何接口。
-    expect(screen.getByText(`${window.location.origin}/dsh/index.json`)).toBeTruthy()
+    // 地址是"当前源站 + /dsh/index.json"，探测通过后才展示。
+    expect(screen.getByText(indexUrl)).toBeTruthy()
     expect(screen.getByText('copy-index')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'plugin.pages.index' })).toBeNull()
+  })
+
+  it('索引源探测失败时只显示错误文案与重试，不给一个不可用的链接', () => {
+    const refetch = vi.fn()
+    indexSource.current = { data: undefined, isPending: false, isError: true, refetch }
+    render(<PluginsPage />)
+
+    expect(screen.getByText('plugin.pages.indexUnavailable')).toBeTruthy()
+    expect(screen.queryByText('copy-index')).toBeNull()
+    // 三步说明是"粘贴上面的地址"，没有地址时不该出现。
+    expect(screen.queryByText('plugin.pages.indexStep1')).toBeNull()
+    screen.getByRole('button', { name: 'plugin.labels.retry' }).click()
+    expect(refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('探测还没返回时显示加载态，不提前给地址', () => {
+    indexSource.current = { data: undefined, isPending: true, isError: false }
+    render(<PluginsPage />)
+
+    expect(screen.getByText('common.loading')).toBeTruthy()
+    expect(screen.queryByText('copy-index')).toBeNull()
+    expect(screen.queryByText('plugin.pages.indexStep1')).toBeNull()
   })
 
   it('卡片按技能市场的层级渲染标题、命名空间、版本与复制次数', () => {

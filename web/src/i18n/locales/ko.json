@@ -347,7 +347,6 @@
       "favorites": "즐겨찾기",
       "onlyFavorites": "즐겨찾기만",
       "favoriteScope": "내 즐겨찾기",
-      "currentSource": "출처: {{source}}",
       "sort": "정렬"
     },
     "source": {
@@ -4094,6 +4093,7 @@
       "indexStep1": "DSH「플러그인」에서 「실험적 플러그인」 → 「사용자 지정 플러그인 인덱스」를 켜세요.",
       "indexStep2": "「발견」으로 이동해 「인덱스 소스 추가」를 누르고 위 주소를 붙여 넣으세요.",
       "indexStep3": "저장하면 「발견」에서 탐색·검색·설치할 수 있습니다.",
+      "indexUnavailable": "인덱스 소스를 현재 사용할 수 없습니다. 다시 시도하세요.",
       "keyword": "플러그인 검색",
       "searchPlaceholder": "플러그인 이름, 패키지, 설명 검색…",
       "labels": "태그",

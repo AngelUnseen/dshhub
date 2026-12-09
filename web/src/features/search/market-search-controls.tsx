@@ -152,7 +152,7 @@ export function MarketSearchControls(props: MarketSearchControlsProps) {
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <span className="text-base font-semibold">{t('search.results', { count: props.resultCount })}</span>
-          <span className="hidden text-xs text-muted-foreground sm:inline">{props.starredOnly ? t('search.market.favoriteScope') : t('search.market.currentSource')}</span>
+          {props.starredOnly && <span className="hidden text-xs text-muted-foreground sm:inline">{t('search.market.favoriteScope')}</span>}
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs text-muted-foreground">{t('search.market.sort')}</span>

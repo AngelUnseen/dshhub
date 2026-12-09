@@ -24,6 +24,11 @@ spring:
             client-secret: ${OAUTH2_GITHUB_CLIENT_SECRET:local-placeholder}
 
 dshhub:
+  # 本地默认：浏览器访问的是 vite dev server（它把 /dsh 代理到 8080）。
+  # 索引里的绝对地址、安装文档链接、索引源端点都按这个值拼；留空会让
+  # /dsh/install/index.md 直接抛 "public.base-url is required"。
+  public:
+    base-url: ${DSHHUB_PUBLIC_BASE_URL:http://localhost:3000}
   suite:
     review-writes-enabled: ${DSHHUB_SUITE_REVIEW_WRITES_ENABLED:true}
   auth:

@@ -357,7 +357,6 @@
       "favorites": "收藏",
       "onlyFavorites": "仅看收藏",
       "favoriteScope": "我的收藏",
-      "currentSource": "当前来源：{{source}}",
       "sort": "排序"
     },
     "source": {
@@ -4094,6 +4093,7 @@
       "indexStep1": "打开 DSH「插件」，在「实验性插件」下启用「自定义插件索引」。",
       "indexStep2": "切到「发现」，点「添加索引源」，粘贴上面的地址。",
       "indexStep3": "保存后即可在「发现」页浏览、搜索、安装。",
+      "indexUnavailable": "索引源当前不可用，请稍后重试。",
       "keyword": "搜索插件",
       "searchPlaceholder": "搜索插件名称、包名、描述…",
       "labels": "标签",

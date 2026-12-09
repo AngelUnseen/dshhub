@@ -39,37 +39,12 @@ export interface PluginSubmitRequest {
 }
 
 type AcceptedWire = components['schemas']['PluginSubmissionAcceptedResponse']
-type ProgressWire = components['schemas']['PluginVersionProgressResponse']
 
 /** `POST /api/web/plugins/submissions` 的已验证 202 载荷。 */
 export interface PluginSubmissionAccepted {
   versionId: number
   status: string
   pollAfterMs: number
-}
-
-/** 版本状态以服务端当前记录为准；扫描和代发轮次可用于展示与诊断。 */
-export interface PluginVersionProgress {
-  versionId: number
-  status: string
-  scanAttempt: number
-  scanVerdict: string | null
-  scanWaived: boolean
-  publishAttempt: number
-  publishError: string | null
-}
-
-export function getPluginVersionProgress(versionId: number): Promise<PluginVersionProgress> {
-  return fetchJson<ProgressWire>(`${WEB_API_PREFIX}/plugins/versions/${versionId}/progress`).then((payload) => {
-    if (payload.versionId !== versionId || typeof payload.status !== 'string'
-      || typeof payload.scanAttempt !== 'number' || typeof payload.publishAttempt !== 'number'
-      || typeof payload.scanWaived !== 'boolean') {
-      throw new Error('Invalid plugin version progress response')
-    }
-    return { versionId, status: payload.status, scanAttempt: payload.scanAttempt,
-      scanVerdict: payload.scanVerdict ?? null, scanWaived: payload.scanWaived,
-      publishAttempt: payload.publishAttempt, publishError: payload.publishError ?? null }
-  })
 }
 
 function acceptedReceipt(payload: AcceptedWire): PluginSubmissionAccepted {

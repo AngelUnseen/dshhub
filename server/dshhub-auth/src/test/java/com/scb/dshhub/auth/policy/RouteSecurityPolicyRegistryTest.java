@@ -659,7 +659,7 @@ class RouteSecurityPolicyRegistryTest {
                 .toList();
 
         assertTrue(pluginTokenPolicies.isEmpty(),
-                "plugin market is session/anonymous only; unexpected token policies: "
+                "plugin routes are session/anonymous only; unexpected token policies: "
                         + pluginTokenPolicies);
     }
 

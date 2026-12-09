@@ -2358,6 +2358,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryPublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryPublish_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/plugins/{namespace}/{slug}/versions/{version}/rerelease": {
         parameters: {
             query?: never;
@@ -2384,38 +2416,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["rereleaseVersion_3"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/{namespace}/{slug}/versions/{version}/publish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["retryPublish"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/publish": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["retryPublish_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2550,7 +2550,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/plugins/submissions": {
+    "/api/web/plugins/{namespace}/publish": {
         parameters: {
             query?: never;
             header?: never;
@@ -2559,14 +2559,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submitMultipart_2"];
+        post: operations["publish_2"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/submissions": {
+    "/api/v1/plugins/{namespace}/publish": {
         parameters: {
             query?: never;
             header?: never;
@@ -2575,8 +2575,40 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submitMultipart_1_1"];
+        post: operations["publish_3"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview"];
+        delete: operations["revokePreview"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_1"];
+        delete: operations["revokePreview_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2943,7 +2975,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview"];
+        post: operations["preview_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2959,7 +2991,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_1"];
+        post: operations["preview_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3257,23 +3289,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["publish_2"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/git/preflight": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["preflight"];
+        post: operations["publish_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3980,7 +3996,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["publish_3"];
+        post: operations["publish_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5765,38 +5781,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/versions/{versionId}/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["progress"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/web/plugins/versions/{versionId}/progress": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["progress_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/web/plugins/versions/{versionId}/files/download": {
         parameters: {
             query?: never;
@@ -5893,38 +5877,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/plugins/submit-capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["submitCapabilities"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/plugins/submit-capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["submitCapabilities_1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/web/plugins/scan-reports/{id}": {
         parameters: {
             query?: never;
@@ -5957,14 +5909,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/market": {
+    "/api/web/plugins/publish-capabilities": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["market"];
+        get: operations["publishCapabilities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5973,14 +5925,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/web/plugins/market": {
+    "/api/v1/plugins/publish-capabilities": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: operations["market_1"];
+        get: operations["publishCapabilities_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7744,6 +7696,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteMemberResponse: {
             /** Format: int64 */
@@ -7801,6 +7756,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         LabelDto: {
             slug?: string;
@@ -7817,6 +7775,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillReviewRequest: {
             /** Format: int32 */
@@ -7833,6 +7794,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillReviewMeResponse: {
             rated?: boolean;
@@ -7867,6 +7831,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         TagResponse: {
             /** Format: int64 */
@@ -7889,6 +7856,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationPreferenceUpdateRequest: {
             preferences?: components["schemas"]["PreferenceItem"][];
@@ -7908,6 +7878,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationPreferenceResponse: {
             category?: string;
@@ -7931,6 +7904,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         TeamAutoPublicationRequest: {
             granted: boolean;
@@ -7945,6 +7921,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MemberResponse: {
             /** Format: int64 */
@@ -7981,6 +7960,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NamespaceResponse: {
             /** Format: int64 */
@@ -8019,6 +8001,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         DraftFileResponse: {
             /** Format: int64 */
@@ -8076,6 +8061,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         TokenSummaryResponse: {
             /** Format: int64 */
@@ -8106,6 +8094,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AdminUserRoleUpdateRequest: {
             role: string;
@@ -8125,6 +8116,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ExternalRoleGrantRuleResponse: {
             /** Format: int64 */
@@ -8171,6 +8165,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ComplianceEvidenceResponse: {
             type?: string;
@@ -8285,6 +8282,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SitePresentationResponse: {
             settings: components["schemas"]["SitePresentationSettings"];
@@ -8309,6 +8309,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailSettingsResponse: {
             enabled?: boolean;
@@ -8335,6 +8338,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AvatarReviewSettingsResponse: {
             machineEnabled?: boolean;
@@ -8360,6 +8366,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SystemAuthSettingsResponse: {
             passwordLoginEnabled?: boolean;
@@ -8391,6 +8400,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         LabelDefinitionResponse: {
             slug?: string;
@@ -8424,6 +8436,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteReasonRequest: {
             reason: string;
@@ -8438,6 +8453,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MessageResponse: {
             message?: string;
@@ -8452,6 +8470,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteInstallMemberResponse: {
             /** Format: int64 */
@@ -8491,6 +8512,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteBundleOperationResponse: {
             operationId?: string;
@@ -8507,6 +8531,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PreviewMember: {
             coordinate?: string;
@@ -8580,6 +8607,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         Result: {
             /** @enum {string} */
@@ -8602,6 +8632,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         LifecycleMutationResponse: {
             /** Format: int64 */
@@ -8633,6 +8666,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillReportMutationResponse: {
             /** Format: int64 */
@@ -8655,6 +8691,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillAvatarStatusResponse: {
             avatarUrl?: string;
@@ -8684,6 +8723,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PublishResponse: {
             /** Format: int64 */
@@ -8707,6 +8749,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillPackagePreviewResponse: {
             name?: string;
@@ -8730,6 +8775,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillAvatarUploadResponse: {
             uploadId: string;
@@ -8807,6 +8855,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         BatchReviewItem: {
             /** Format: int64 */
@@ -8832,6 +8883,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PromotionActionRequest: {
             comment?: string;
@@ -8846,6 +8900,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PromotionResponseDto: {
             /** Format: int64 */
@@ -8904,6 +8961,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PromotionRevocationResponse: {
             /** Format: int64 */
@@ -8944,6 +9004,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         VisibilityResponse: {
             /** @enum {string} */
@@ -8960,14 +9023,16 @@ export interface components {
             targetVersion: string;
             confirmWarnings?: boolean;
         };
-        PluginPublishRetryRequest: {
-            action?: string;
-        };
         PluginSubmitReviewRequest: {
             version: string;
         };
         PluginConfirmPublishRequest: {
             version: string;
+        };
+        PluginPublishRequest: {
+            fileId?: string;
+            visibility?: string;
+            confirmWarnings?: string[];
         };
         ApiResponsePluginSubmissionAcceptedResponse: {
             /** Format: int32 */
@@ -8979,6 +9044,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PluginSubmissionAcceptedResponse: {
             /** Format: int64 */
@@ -8986,6 +9054,43 @@ export interface components {
             status?: string;
             /** Format: int64 */
             pollAfterMs?: number;
+            guidance?: string;
+        };
+        ApiResponsePluginPreviewResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginPreviewResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PluginPreviewResponse: {
+            fileId?: string;
+            sha512?: string;
+            packageName?: string;
+            version?: string;
+            sourceType?: string;
+            /** Format: int32 */
+            entryCount?: number;
+            /** Format: int64 */
+            uncompressedBytes?: number;
+            warnings?: string[];
+            ok?: boolean;
+            checks?: {
+                [key: string]: boolean;
+            };
+            resolved?: components["schemas"]["Resolved"];
+            errorCode?: string;
+        };
+        Resolved: {
+            branch?: string;
+            commit?: string;
         };
         VerifyRequest: {
             code?: string;
@@ -9000,6 +9105,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailContactResponse: {
             email?: string | null;
@@ -9034,6 +9142,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         BatchMemberResponse: {
             /** Format: int32 */
@@ -9063,6 +9174,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         Created: {
             token?: string;
@@ -9086,6 +9200,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         Preview: {
             namespaceSlug?: string;
@@ -9111,6 +9228,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseGovernanceNotificationResponse: {
             /** Format: int32 */
@@ -9122,6 +9242,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         GovernanceNotificationResponse: {
             /** Format: int64 */
@@ -9146,6 +9269,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ValidationRunResponse: {
             /** Format: int64 */
@@ -9188,6 +9314,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailRetryRequest: {
             confirmDuplicateRisk?: boolean;
@@ -9207,6 +9336,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         TokenCreateResponse: {
             token?: string;
@@ -9233,30 +9365,6 @@ export interface components {
         ClawHubDeleteResponse: {
             ok?: boolean;
         };
-        ApiResponsePluginGitPreflightResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PluginGitPreflightResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PluginGitPreflightResponse: {
-            ok?: boolean;
-            checks?: {
-                [key: string]: boolean;
-            };
-            resolved?: components["schemas"]["Resolved"];
-            transport?: string;
-            errorCode?: string;
-        };
-        Resolved: {
-            defaultBranch?: string;
-            headCommit?: string;
-        };
         AuthorizeRequest: {
             userCode?: string;
         };
@@ -9273,6 +9381,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AuthMeResponse: {
             userId?: string;
@@ -9322,6 +9433,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         DeviceTokenResponse: {
             accessToken?: string;
@@ -9338,6 +9452,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         DeviceCodeResponse: {
             deviceCode?: string;
@@ -9367,6 +9484,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SitePresentationAssetResponse: {
             url: string;
@@ -9381,6 +9501,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillReviewResponse: {
             /** Format: int64 */
@@ -9419,6 +9542,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ProfileReviewMutationResponse: {
             /** Format: int64 */
@@ -9440,6 +9566,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         OrganizationCreateResponse: {
             id?: string;
@@ -9497,6 +9626,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AdminLabelCreateRequest: {
             slug: string;
@@ -9524,6 +9656,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MergeInitiateResponse: {
             /** Format: int64 */
@@ -9549,6 +9684,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliPublishResponse: {
             namespace?: string;
@@ -9566,6 +9704,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliDryRunResponse: {
             valid?: boolean;
@@ -9592,6 +9733,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         UpdateProfileResponse: {
             /** @enum {string} */
@@ -9614,6 +9758,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteVersionSummaryResponse: {
             /** Format: int64 */
@@ -9642,6 +9789,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseListSkillSuiteMemberCandidateResponse: {
             /** Format: int32 */
@@ -9653,6 +9803,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteMemberCandidateResponse: {
             /** Format: int64 */
@@ -9677,6 +9830,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         OperationMember: {
             /** Format: int32 */
@@ -9738,6 +9894,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillSuiteBundleOperationPageResponse: {
             items?: components["schemas"]["SkillSuiteBundleOperationSummaryResponse"][];
@@ -9778,6 +9937,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillSuiteBundleOperationSummaryResponse: {
             items?: components["schemas"]["SkillSuiteBundleOperationSummaryResponse"][];
@@ -9798,6 +9960,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SearchResponse: {
             items?: components["schemas"]["SkillSummaryResponse"][];
@@ -9818,6 +9983,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponseSkillReviewResponse: {
             /** Format: int32 */
@@ -9829,6 +9997,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillReviewResponse: {
             items?: components["schemas"]["SkillReviewResponse"][];
@@ -9849,6 +10020,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillRatingStatusResponse: {
             /** Format: int32 */
@@ -9865,6 +10039,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillFileResponse: {
             /** Format: int64 */
@@ -9885,6 +10062,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillVersionDetailResponse: {
             /** Format: int64 */
@@ -9912,6 +10092,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillVersionCompareFileResponse: {
             path?: string;
@@ -9973,6 +10156,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillVersionResponse: {
             items?: components["schemas"]["SkillVersionResponse"][];
@@ -10008,6 +10194,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponseSkillSuiteReferenceResponse: {
             /** Format: int32 */
@@ -10019,6 +10208,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillSuiteReferenceResponse: {
             items?: components["schemas"]["SkillSuiteReferenceResponse"][];
@@ -10065,6 +10257,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ResolveVersionResponse: {
             /** Format: int64 */
@@ -10088,6 +10283,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillDetailResponse: {
             /** Format: int64 */
@@ -10140,6 +10338,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AvatarChange: {
             /** Format: int64 */
@@ -10196,6 +10397,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PluginVersionReview: {
             packageName?: string;
@@ -10225,6 +10429,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseListReviewScopeResponse: {
             /** Format: int32 */
@@ -10236,6 +10443,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ReviewScopeResponse: {
             /** Format: int64 */
@@ -10253,6 +10463,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseReviewTaskResponse: {
             items?: components["schemas"]["ReviewTaskResponse"][];
@@ -10273,6 +10486,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ReviewProgressPageResponse: {
             items?: components["schemas"]["ReviewProgressResponse"][];
@@ -10325,6 +10541,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ResourceSearchResponse: {
             items?: components["schemas"]["ResourceSummaryResponse"][];
@@ -10363,6 +10582,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PromotionState: {
             requestKind?: string;
@@ -10382,6 +10604,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponsePromotionResponseDto: {
             items?: components["schemas"]["PromotionResponseDto"][];
@@ -10402,6 +10627,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponsePromotionRevocationResponse: {
             /** Format: int32 */
@@ -10413,6 +10641,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponsePromotionRevocationResponse: {
             items?: components["schemas"]["PromotionRevocationResponse"][];
@@ -10433,6 +10664,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         JsonNode: Record<string, never>;
         PluginScanReportResponse: {
@@ -10470,6 +10704,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PluginScanSummaryResponse: {
             scanStatus?: string;
@@ -10484,6 +10721,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponsePluginVersionResponse: {
             items?: components["schemas"]["PluginVersionResponse"][];
@@ -10517,6 +10757,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PluginDetailResponse: {
             /** Format: int64 */
@@ -10563,26 +10806,6 @@ export interface components {
             status?: string;
             displayName?: string;
             summary?: string;
-        };
-        ApiResponsePluginVersionProgressResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PluginVersionProgressResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        PluginVersionProgressResponse: {
-            /** Format: int64 */
-            versionId?: number;
-            status?: string;
-            /** Format: int32 */
-            scanAttempt?: number;
-            scanVerdict?: string;
-            scanWaived?: boolean;
             /** Format: int32 */
             publishAttempt?: number;
             publishError?: string;
@@ -10627,6 +10850,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NamespaceCapability: {
             namespace?: string;
@@ -10639,33 +10865,6 @@ export interface components {
             reasonCode?: string;
             namespaces?: components["schemas"]["NamespaceCapability"][];
         };
-        ApiResponsePluginMarketInfoResponse: {
-            /** Format: int32 */
-            code?: number;
-            msg?: string;
-            data?: components["schemas"]["PluginMarketInfoResponse"];
-            /** Format: date-time */
-            timestamp?: string;
-            requestId?: string;
-            errorCode?: string;
-            errorArgs?: string[];
-        };
-        IndexState: {
-            dirty?: boolean;
-            /** Format: int64 */
-            gen?: number;
-            /** Format: date-time */
-            lastBuiltAt?: string;
-            /** Format: int32 */
-            pluginCount?: number;
-        };
-        PluginMarketInfoResponse: {
-            indexUrl?: string;
-            installIndexDocUrl?: string;
-            enabled?: boolean;
-            uploadSourcesEnabled?: boolean;
-            indexState?: components["schemas"]["IndexState"];
-        };
         ApiResponsePluginSearchResponse: {
             /** Format: int32 */
             code?: number;
@@ -10676,6 +10875,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PluginManagementState: {
             ownerReadOnly?: boolean;
@@ -10726,6 +10928,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponseNotificationResponse: {
             /** Format: int32 */
@@ -10737,6 +10942,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationResponse: {
             /** Format: int64 */
@@ -10775,6 +10983,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailDeliveryDetailResponse: {
             /** Format: int64 */
@@ -10822,6 +11033,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseMemberResponse: {
             items?: components["schemas"]["MemberResponse"][];
@@ -10842,6 +11056,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NamespaceCandidateUserResponse: {
             userId?: string;
@@ -10859,6 +11076,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         InvitationHistoryItem: {
             invitationId?: string;
@@ -10898,6 +11118,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         InvitationStatus: {
             active?: boolean;
@@ -10912,6 +11135,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseNamespaceResponse: {
             items?: components["schemas"]["NamespaceResponse"][];
@@ -10932,6 +11158,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         Item: {
             /** Format: int64 */
@@ -10971,6 +11200,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MySkillSuiteSummaryResponse: {
             /** Format: int64 */
@@ -11008,6 +11240,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseSkillSummaryResponse: {
             items?: components["schemas"]["SkillSummaryResponse"][];
@@ -11028,6 +11263,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponsePluginSummaryResponse: {
             items?: components["schemas"]["PluginSummaryResponse"][];
@@ -11048,6 +11286,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MyNamespaceResponse: {
             /** Format: int64 */
@@ -11094,6 +11335,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseGovernanceSummaryResponse: {
             /** Format: int32 */
@@ -11105,6 +11349,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         GovernanceSummaryResponse: {
             /** Format: int64 */
@@ -11126,6 +11373,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseGovernanceNotificationResponse: {
             items?: components["schemas"]["GovernanceNotificationResponse"][];
@@ -11146,6 +11396,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         GovernanceInboxItemResponse: {
             type?: string;
@@ -11178,6 +11431,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         GovernanceActivityItemResponse: {
             /** Format: int64 */
@@ -11209,6 +11465,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         FilePatch: {
             filePath?: string;
@@ -11252,6 +11511,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ValidationEventResponse: {
             /** Format: int64 */
@@ -11278,6 +11540,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseDraftFileContentResponse: {
             /** Format: int32 */
@@ -11289,6 +11554,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         DraftFileContentResponse: {
             path?: string;
@@ -11309,6 +11577,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseListDraftResponse: {
             /** Format: int32 */
@@ -11320,6 +11591,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponseNotificationEmailDeliveryAdminPageResponse: {
             /** Format: int32 */
@@ -11331,6 +11605,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         NotificationEmailDeliveryAdminPageResponse: {
             items?: components["schemas"]["NotificationEmailDeliveryAdminResponse"][];
@@ -11377,6 +11654,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         FieldPolicyResponse: {
             editable?: boolean;
@@ -11410,6 +11690,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseTokenSummaryResponse: {
             items?: components["schemas"]["TokenSummaryResponse"][];
@@ -11454,6 +11737,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SecurityAuditResponse: {
             /** Format: int64 */
@@ -11540,6 +11826,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         RecommendationPublicResponse: {
             topics: components["schemas"]["RecommendationTopicResponse"][];
@@ -11566,6 +11855,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ClawHubSearchResponse: {
             results?: components["schemas"]["ClawHubSearchResult"][];
@@ -11594,6 +11886,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         OrganizationPermissionsResponse: {
             canViewManagement?: boolean;
@@ -11642,6 +11937,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         OrganizationDetailResponse: {
             id?: string;
@@ -11672,6 +11970,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         LoginConnectionSummaryResponse: {
             id?: string;
@@ -11707,6 +12008,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AuthProviderResponse: {
             id?: string;
@@ -11723,6 +12027,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AuthMethodResponse: {
             id?: string;
@@ -11741,6 +12048,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         LocalAuthCapabilitiesResponse: {
             passwordLoginEnabled?: boolean;
@@ -11766,6 +12076,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseAdminUserSummaryResponse: {
             items?: components["schemas"]["AdminUserSummaryResponse"][];
@@ -11786,6 +12099,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PlatformRoleResponse: {
             code?: string;
@@ -11801,6 +12117,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AdminSkillReportSummaryResponse: {
             /** Format: int64 */
@@ -11831,6 +12150,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseAdminSkillReportSummaryResponse: {
             items?: components["schemas"]["AdminSkillReportSummaryResponse"][];
@@ -11851,6 +12173,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PageResponseProfileReviewSummaryResponse: {
             items?: components["schemas"]["ProfileReviewSummaryResponse"][];
@@ -11925,6 +12250,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         ApiResponsePageResponseAuditLogItemResponse: {
             /** Format: int32 */
@@ -11936,6 +12264,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         AuditLogItemResponse: {
             /** Format: int64 */
@@ -11970,6 +12301,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         MergeApprovalDetailsResponse: {
             /** Format: int64 */
@@ -11988,6 +12322,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliResolveResponse: {
             namespace: string;
@@ -12008,6 +12345,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliSearchItemResponse: {
             namespace?: string;
@@ -12032,6 +12372,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliNamespaceSyncItemResponse: {
             namespace?: string;
@@ -12059,6 +12402,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliWhoAmIResponse: {
             handle?: string;
@@ -12079,6 +12425,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         SkillDeleteResponse: {
             /** Format: int64 */
@@ -12097,6 +12446,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         PluginDeleteResponse: {
             /** Format: int64 */
@@ -12120,6 +12472,9 @@ export interface components {
             requestId?: string;
             errorCode?: string;
             errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
         };
         CliDeleteResponse: {
             ok?: boolean;
@@ -12127,31 +12482,6 @@ export interface components {
             action?: string;
             namespace?: string;
             slug?: string;
-        };
-        NpmSubmissionRequest: {
-            namespace: string;
-            /** @enum {string} */
-            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
-            /** @enum {string} */
-            sourceType: "npm";
-            packageName: string;
-        };
-        GitSubmissionRequest: {
-            namespace: string;
-            /** @enum {string} */
-            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
-            /** @enum {string} */
-            sourceType: "git";
-            url: string;
-        };
-        MultipartSubmissionRequest: {
-            namespace: string;
-            /** @enum {string} */
-            visibility: "PUBLIC" | "NAMESPACE_ONLY" | "PRIVATE";
-            /** @enum {string} */
-            sourceType: "zip" | "folder";
-            /** Format: binary */
-            package: string;
         };
     };
     responses: never;
@@ -16953,6 +17283,54 @@ export interface operations {
             };
         };
     };
+    retryPublish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    retryPublish_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
     rereleaseVersion_2: {
         parameters: {
             query?: never;
@@ -17005,62 +17383,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
-                };
-            };
-        };
-    };
-    retryPublish: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-                version: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PluginPublishRetryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
-                };
-            };
-        };
-    };
-    retryPublish_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                namespace: string;
-                slug: string;
-                version: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["PluginPublishRetryRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };
@@ -17273,26 +17595,18 @@ export interface operations {
             };
         };
     };
-    submitMultipart_2: {
+    publish_2: {
         parameters: {
-            query: {
-                namespace: string;
-                visibility?: string;
-                sourceType: string;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                namespace: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "multipart/form-data": {
-                    /** Format: binary */
-                    package: string;
-                };
-                "application/json": {
-                    [key: string]: Record<string, never>;
-                };
+                "application/json": components["schemas"]["PluginPublishRequest"];
             };
         };
         responses: {
@@ -17307,21 +17621,18 @@ export interface operations {
             };
         };
     };
-    submitMultipart_1_1: {
+    publish_3: {
         parameters: {
-            query: {
-                namespace: string;
-                visibility?: string;
-                sourceType: string;
-            };
+            query?: never;
             header?: never;
-            path?: never;
+            path: {
+                namespace: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["MultipartSubmissionRequest"];
-                "application/json": components["schemas"]["NpmSubmissionRequest"] | components["schemas"]["GitSubmissionRequest"];
+                "application/json": components["schemas"]["PluginPublishRequest"];
             };
         };
         responses: {
@@ -17332,6 +17643,112 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginSubmissionAcceptedResponse"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query: {
+                namespace: string;
+                sourceType: string;
+                gitUrl?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    package?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPreviewResponse"];
+                };
+            };
+        };
+    };
+    revokePreview: {
+        parameters: {
+            query: {
+                fileId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    preview_1: {
+        parameters: {
+            query: {
+                namespace: string;
+                sourceType: string;
+                gitUrl?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    package?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPreviewResponse"];
+                };
+            };
+        };
+    };
+    revokePreview_1: {
+        parameters: {
+            query: {
+                fileId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };
@@ -18060,7 +18477,7 @@ export interface operations {
             };
         };
     };
-    preview: {
+    preview_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -18084,7 +18501,7 @@ export interface operations {
             };
         };
     };
-    preview_1: {
+    preview_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -18660,7 +19077,7 @@ export interface operations {
             };
         };
     };
-    publish_2: {
+    publish_4: {
         parameters: {
             query: {
                 namespace: string;
@@ -18686,32 +19103,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ClawHubPublishResponse"];
-                };
-            };
-        };
-    };
-    preflight: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: Record<string, never>;
-                };
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePluginGitPreflightResponse"];
                 };
             };
         };
@@ -19814,7 +20205,7 @@ export interface operations {
             };
         };
     };
-    publish_3: {
+    publish_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -22686,50 +23077,6 @@ export interface operations {
             };
         };
     };
-    progress: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                versionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePluginVersionProgressResponse"];
-                };
-            };
-        };
-    };
-    progress_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                versionId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePluginVersionProgressResponse"];
-                };
-            };
-        };
-    };
     download: {
         parameters: {
             query: {
@@ -22870,46 +23217,6 @@ export interface operations {
             };
         };
     };
-    submitCapabilities: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
-                };
-            };
-        };
-    };
-    submitCapabilities_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
-                };
-            };
-        };
-    };
     scanReport: {
         parameters: {
             query?: never;
@@ -22954,7 +23261,7 @@ export interface operations {
             };
         };
     };
-    market: {
+    publishCapabilities: {
         parameters: {
             query?: never;
             header?: never;
@@ -22969,12 +23276,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginMarketInfoResponse"];
+                    "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
                 };
             };
         };
     };
-    market_1: {
+    publishCapabilities_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -22989,7 +23296,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginMarketInfoResponse"];
+                    "*/*": components["schemas"]["ApiResponsePluginSubmitCapabilitiesResponse"];
                 };
             };
         };

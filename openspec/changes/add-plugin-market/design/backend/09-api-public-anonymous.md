@@ -63,29 +63,13 @@ paths:
         '200': { $ref: '#/components/responses/PluginScanSummary' }
         '404': { description: 无成功报告（含扫描失败尚未重试的场景） }
 
-  /api/v1/plugins/market:
-    get:
-      security: []
-      description: 市场页「索引源」段所需的运行时信息（PRD §4 v2.19 ⑦：上下平铺两段、无模块概念）；索引源地址由后端生成，前端不拼接
-      responses:
-        '200':
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [indexUrl, installIndexDocUrl, enabled, uploadSourcesEnabled, indexState]
-                properties:
-                  indexUrl: { type: string, format: uri }
-                  installIndexDocUrl: { type: string, format: uri }
-                  enabled: { type: boolean }
-                  uploadSourcesEnabled: { type: boolean, description: 私服匿名只读自检是否通过；false 时禁用 zip/文件夹来源 }
-                  indexState:
-                    type: object
-                    properties:
-                      dirty: { type: boolean }
-                      gen: { type: integer }
-                      lastBuiltAt: { type: string, format: date-time }
-                      pluginCount: { type: integer }
+  # 市场页「索引源」段不设后端端点：地址由前端按「当前源站 + 部署 base path + /dsh/index.json」
+  # 拼出（`web/src/features/plugin/plugin-index-url.ts`），随后请求一次该地址做可用性探测
+  # （HEAD + content-type 含 json），探通才展示可复制地址，否则只显示错误文案与重试。
+  # 依据：`/dsh/**` 本来就靠同源反代到达后端（Web 容器 nginx `location ^~ /dsh/`、vite dev
+  # 的 `/dsh` 代理、ingress 把 `/` 交给 web 容器），所以地址的域名只能是用户此刻访问的域名；
+  # 由后端下发只会引入第二套域名口径（public.base-url），内网 IP 访问时反而不可用。
+  # 不覆盖"前端纯静态托管、后端在另一个域"的拓扑——那种部署没有反代，探测会失败并报错。
 
   /dsh/index.json:
     get:

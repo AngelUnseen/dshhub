@@ -64,16 +64,34 @@ class ObjectStorageIndexPublisherTest {
     }
 
     @Test
-    @DisplayName("同一代重复发布不改写已有字节（版本键不可变）")
+    @DisplayName("同一代重复发布相同字节：不改写、只写一次")
     void publishVersionedNeverOverwritesAnExistingGeneration() {
-        byte[] first = "{\"format\":1,\"plugins\":[]}".getBytes(StandardCharsets.UTF_8);
-        byte[] second = "{\"format\":1,\"plugins\":[1]}".getBytes(StandardCharsets.UTF_8);
+        byte[] body = "{\"format\":1,\"plugins\":[]}".getBytes(StandardCharsets.UTF_8);
 
-        publisher.publishVersioned(first, 3L);
-        publisher.publishVersioned(second, 3L);
+        PublishedIndexRef first = publisher.publishVersioned(body, 3L);
+        PublishedIndexRef second = publisher.publishVersioned(body, 3L);
 
-        assertThat(storage.read("dsh/index/v0000000003.json")).isEqualTo(first);
+        assertThat(storage.read("dsh/index/v0000000003.json")).isEqualTo(body);
         assertThat(storage.putCount("dsh/index/v0000000003.json")).isEqualTo(1);
+        assertThat(second.sha256()).isEqualTo(first.sha256());
+        assertThat(second.size()).isEqualTo(first.size());
+    }
+
+    @Test
+    @DisplayName("同一代已存在不同字节：抛冲突而不是返回新 ref（否则指针会描述不存在的正文）")
+    void publishVersionedRejectsDifferentBytesForTheSameGeneration() {
+        byte[] stored = "{\"format\":1,\"metadata\":{\"categories\":[]}}".getBytes(StandardCharsets.UTF_8);
+        byte[] incoming = "{\"format\":1,\"metadata\":{\"categories\":{}}}".getBytes(StandardCharsets.UTF_8);
+        storage.put("dsh/index/v0000000003.json", stored);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.publishVersioned(incoming, 3L))
+                .isInstanceOf(IndexGenerationConflictException.class)
+                .hasMessageContaining("dsh/index/v0000000003.json")
+                .hasMessageContaining(ObjectStorageIndexPublisher.sha256Hex(stored));
+
+        assertThat(storage.read("dsh/index/v0000000003.json")).isEqualTo(stored);
+        assertThat(storage.putCount("dsh/index/v0000000003.json")).isEqualTo(1);
+        assertThat(publisher.readPointer()).isEmpty();
     }
 
     @Test

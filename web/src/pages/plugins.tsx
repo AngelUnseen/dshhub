@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Loader2 } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
-import { pluginIndexUrl } from '@/features/plugin/plugin-index-url'
+import { usePluginIndexUrl } from '@/features/plugin/plugin-index-queries'
 import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
 import { PluginMarketCard } from '@/features/plugin/plugin-market-card'
 import { PluginMarketControls } from '@/features/plugin/plugin-market-controls'
@@ -34,8 +34,9 @@ export function PluginsPage() {
   const q = useDebounce(keywords.trim())
   const locale = i18n.resolvedLanguage ?? i18n.language
   const sentinel = useRef<HTMLDivElement>(null)
-  // 索引地址是拼出来的固定文本，不再问后端要。
-  const indexUrl = pluginIndexUrl(window.location.origin)
+  // 索引地址按当前源站拼（前端同源反代 /dsh/ 之后才是后端），并真请求一次确认可用；
+  // 探不通就明说，不给用户一个复制走也用不了的链接。
+  const indexSource = usePluginIndexUrl()
 
   const market = usePluginLabelMarket({ label, q, sort, size: PAGE_SIZE, locale })
   const items = market.data?.pages.flatMap(page => page.items ?? []) ?? []
@@ -74,20 +75,33 @@ export function PluginsPage() {
         </div>
       )}
 
-      {/* ① 索引源：固定地址可复制 + 三步说明；不出现小节标题与模块卡片框 */}
+      {/* ① 索引源：地址可复制 + 三步说明；地址拿不到就只显示错误与重试，不给不可用的链接 */}
       <section aria-label={t('plugin.pages.index')} className="rounded-lg border border-border bg-card p-4 sm:p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <code className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-background px-3 py-2 font-mono text-sm">{indexUrl}</code>
-          <PluginCopyButton value={indexUrl} />
-        </div>
-        <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
-          {[1, 2, 3].map(step => (
-            <li key={step} className="rounded-md border border-border/60 bg-background/60 px-3 py-2.5">
-              <p className="font-mono text-[11px] tracking-wide text-muted-foreground">STEP {step}</p>
-              <p className="mt-0.5 text-[13px] leading-5">{t(`plugin.pages.indexStep${step}`)}</p>
-            </li>
-          ))}
-        </ol>
+        {indexSource.isPending ? (
+          <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        ) : indexSource.isError || !indexSource.data ? (
+          <div role="alert" className="flex flex-wrap items-center gap-3">
+            <span className="text-sm">{t('plugin.pages.indexUnavailable')}</span>
+            <Button variant="outline" size="sm" onClick={() => void indexSource.refetch()}>
+              {t('plugin.labels.retry')}
+            </Button>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-background px-3 py-2 font-mono text-sm">{indexSource.data}</code>
+              <PluginCopyButton value={indexSource.data} />
+            </div>
+            <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
+              {[1, 2, 3].map(step => (
+                <li key={step} className="rounded-md border border-border/60 bg-background/60 px-3 py-2.5">
+                  <p className="font-mono text-[11px] tracking-wide text-muted-foreground">STEP {step}</p>
+                  <p className="mt-0.5 text-[13px] leading-5">{t(`plugin.pages.indexStep${step}`)}</p>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
       </section>
 
       {/* ② 插件列表：筛选面板 → 结果行 → 卡片网格 → 加载更多 */}
@@ -103,7 +117,6 @@ export function PluginsPage() {
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <span className="text-base font-semibold" aria-live="polite">{t('plugin.pages.results', { count: resultCount })}</span>
-          <span className="hidden text-xs text-muted-foreground sm:inline">{t('search.market.currentSource', { source: 'DSHHub' })}</span>
         </div>
         <div className="flex items-center gap-3">
           <span className="text-xs text-muted-foreground">{t('plugin.pages.sort')}</span>

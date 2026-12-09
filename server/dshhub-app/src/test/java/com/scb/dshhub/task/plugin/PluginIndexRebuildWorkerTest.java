@@ -3,6 +3,7 @@ package com.scb.dshhub.task.plugin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -16,6 +17,7 @@ import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
 import com.scb.dshhub.domain.plugin.index.DshIndexCategory;
+import com.scb.dshhub.domain.plugin.index.IndexPointer;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
 import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
 import com.scb.dshhub.domain.plugin.index.PluginIndexInput;
@@ -156,6 +158,21 @@ class PluginIndexRebuildWorkerTest {
         assertThat(state.getLeaseOwner()).isNull();
         assertThat(readCache.cachedGeneration()).hasValue(1L);
         verify(indexService, times(1)).recordBuiltCount(1);
+    }
+
+    @Test
+    @DisplayName("存储里的已发布世代领先 DB（数据库被重置过）：认领从它之后开始，不覆盖已占用的版本键")
+    void claimStartsAboveThePublishedGeneration() {
+        when(publisher.readPointer()).thenReturn(Optional.of(new IndexPointer(1, 7L,
+                "dsh/index/v0000000007.json", "sha-of-v7", 10L, NOW.minusSeconds(60), null)));
+
+        worker.runOnce();
+
+        // 用 gen=1 重发会撞上存储里已有的 v0000000001.json，指针的 sha256 / size 随即与正文不符。
+        verify(publisher, times(1)).publishVersioned(any(), eq(8L));
+        assertThat(state.getGen()).isEqualTo(8L);
+        assertThat(state.getBuiltGenForRead()).isEqualTo(8L);
+        assertThat(state.getCurrentKey()).isEqualTo("dsh/index/v0000000008.json");
     }
 
     @Test

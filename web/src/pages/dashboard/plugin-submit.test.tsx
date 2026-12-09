@@ -117,8 +117,6 @@ describe('T05 / S25 two-step submission', () => {
       expect((screen.getByRole('tab', { name: `plugin.submit.source.tab.${tab}` }) as HTMLButtonElement).disabled).toBe(false)
     }
     // 提交页只读能力表与进度两个接口：fetchMock 对未声明的 URL 直接抛错，多余请求会打红。
-    expect(fetchMock.mock.calls.map(([input]) => String(input)).filter((url) => url.includes('/plugins/market')))
-      .toHaveLength(0)
     expect(screen.queryByText('plugin.error.uploadSourceDisabled')).toBeNull()
   })
 

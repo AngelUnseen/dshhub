@@ -16,6 +16,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Optional;
 import org.slf4j.Logger;
@@ -58,14 +59,21 @@ public class ObjectStorageIndexPublisher implements PluginIndexPublisherPort {
         }
         String key = PluginMarketContract.indexObjectKey(gen);
         // 版本键不可变：已存在即不再覆盖（重复构建同一代要么是重试，要么是缺陷，两者都不该改字节）。
-        if (!objectStorage.exists(key)) {
-            try (InputStream stream = new ByteArrayInputStream(body)) {
-                objectStorage.putObject(key, stream, body.length, CONTENT_TYPE);
-            } catch (IOException e) {
-                throw new UncheckedIOException("failed to publish the versioned plugin index", e);
+        // 但返回的 ref 会被写进指针的 sha256 / size，所以必须确认"存储里的字节就是这份 body"：
+        // 只认 exists() 就返回新字节的 ref，会让指针描述一份不存在的正文（DB 重置后 gen 重来、
+        // 版本键被上一轮旧产物占住时就会发生），客户端按 sha 校验/解析会整份拒绝。
+        if (objectStorage.exists(key)) {
+            byte[] existing = readVersioned(key);
+            if (!Arrays.equals(existing, body)) {
+                throw new IndexGenerationConflictException(key, sha256Hex(existing), sha256Hex(body));
             }
-        } else {
-            log.debug("Versioned plugin index already exists, keeping the existing bytes: {}", key);
+            log.debug("Versioned plugin index already holds the same bytes, keeping it: {}", key);
+            return new PublishedIndexRef(key, sha256Hex(existing), existing.length, gen);
+        }
+        try (InputStream stream = new ByteArrayInputStream(body)) {
+            objectStorage.putObject(key, stream, body.length, CONTENT_TYPE);
+        } catch (IOException e) {
+            throw new UncheckedIOException("failed to publish the versioned plugin index", e);
         }
         return new PublishedIndexRef(key, sha256Hex(body), body.length, gen);
     }

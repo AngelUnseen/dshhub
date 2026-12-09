@@ -55,7 +55,7 @@ public final class PluginPublicUrlBuilder {
         return root() + PluginMarketContract.INSTALL_DOC_PATH_PREFIX + "index.md";
     }
 
-    /** {@code /dsh/index.json}：索引源地址（市场页「索引源」段展示用）。 */
+    /** {@code /dsh/index.json}：索引源地址（索引自检、安装文档里引用）。 */
     public String indexUrl() {
         return root() + PluginMarketContract.INDEX_DOC_PATH;
     }
