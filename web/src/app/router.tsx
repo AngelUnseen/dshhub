@@ -101,13 +101,12 @@ const DeviceAuthPage = createLazyRouteComponent(() => import('@/pages/device'), 
 const RegisterPage = createLazyRouteComponent(() => import('@/pages/register'), 'RegisterPage')
 const ResetPasswordPage = createLazyRouteComponent(() => import('@/pages/reset-password'), 'ResetPasswordPage')
 const PrivacyPolicyPage = createLazyRouteComponent(() => import('@/pages/privacy'), 'PrivacyPolicyPage')
-const SkillsPage = createLazyRouteComponent(() => import('@/pages/skills'), 'SkillsPage')
+const SkillsMarketPage = createLazyRouteComponent(() => import('@/pages/skills-market'), 'SkillsMarketPage')
 const PluginsPage = createLazyRouteComponent(() => import('@/pages/plugins'), 'PluginsPage')
 const MyPluginsPage = createLazyRouteComponent(() => import('@/pages/dashboard/my-plugins'), 'MyPluginsPage')
 const PluginPublishPage = createLazyRouteComponent(() => import('@/pages/plugins/publish'), 'PluginPublishPage')
 const NamespacePluginsPage = createLazyRouteComponent(() => import('@/pages/dashboard/namespace-plugins'), 'NamespacePluginsPage')
 const PluginDetailPage = createLazyRouteComponent(() => import('@/pages/plugin-detail'), 'PluginDetailPage')
-const SuitesPage = createLazyRouteComponent(() => import('@/pages/suites'), 'SuitesPage')
 const SuiteDetailPage = createLazyRouteComponent(() => import('@/pages/suite-detail'), 'SuiteDetailPage')
 const TermsOfServicePage = createLazyRouteComponent(() => import('@/pages/terms'), 'TermsOfServicePage')
 const NamespacePage = createLazyRouteComponent(() => import('@/pages/namespace'), 'NamespacePage')
@@ -299,8 +298,8 @@ const privacyRoute = createRoute({
 const skillsMarketRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'skills',
-  component: SkillsPage,
-  validateSearch: (search: Record<string, unknown>): { q: string; namespace?: string; label?: string; sort: string; page: number; starredOnly: boolean } => {
+  component: SkillsMarketPage,
+  validateSearch: (search: Record<string, unknown>): { q: string; namespace?: string; label?: string; sort: string; page: number; starredOnly: boolean; tab?: 'suites' } => {
     return {
       q: normalizeSearchQuery(typeof search.q === 'string' ? search.q : ''),
       namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace.replace(/^@/, '') : undefined,
@@ -308,6 +307,8 @@ const skillsMarketRoute = createRoute({
       sort: (search.sort as string) || 'newest',
       page: Number(search.page) || 0,
       starredOnly: search.starredOnly === true || search.starredOnly === 'true',
+      // 技能市场页内的 Tab：SkillHub 为默认视图，地址里不留参数。
+      tab: search.tab === 'suites' ? 'suites' : undefined,
     }
   },
 })
@@ -340,10 +341,21 @@ const pluginDetailRoute = createRoute({
   component: PluginDetailPage,
 })
 
-const suitesRoute = createRoute({
+/**
+ * 套件目录已并入技能市场页的「套件」Tab，旧地址保留一次跳转。
+ *
+ * 历史的收藏、分享链接和外部引用仍然可用，且不会出现两份内容相同的页面。
+ */
+const suitesLegacyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'suites',
-  component: SuitesPage,
+  beforeLoad: () => {
+    throw redirect({
+      to: '/skills',
+      search: { q: '', sort: 'newest', page: 0, starredOnly: false, tab: 'suites' },
+      replace: true,
+    })
+  },
 })
 
 const suiteDetailRoute = createRoute({
@@ -783,7 +795,7 @@ const routeTree = rootRoute.addChildren([
   privacyRoute,
   pluginsRoute,
   pluginDetailRoute,
-  suitesRoute,
+  suitesLegacyRoute,
   suiteDetailRoute,
   termsRoute,
   namespaceRoute,

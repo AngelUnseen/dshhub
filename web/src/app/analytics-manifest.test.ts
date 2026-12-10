@@ -31,7 +31,9 @@ describe('frontend semantic marker source contract', () => {
       }
     }
     expect(ids.has('navigation.primary.open')).toBe(false)
-    expect(['navigation.skills.open', 'navigation.suites.open'].every(id => ids.has(id))).toBe(true)
+    expect(ids.has('navigation.skills.open')).toBe(true)
+    // 套件不再是顶层导航项，改为技能市场页内的 Tab，语义标记随之迁移。
+    expect(['market.skillhub.tab', 'market.suites.tab'].every(id => ids.has(id))).toBe(true)
   })
 
   it('retains the original eight meanings and explicit meaningful cancellation categories', () => {

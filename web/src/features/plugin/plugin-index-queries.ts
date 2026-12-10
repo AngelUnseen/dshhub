@@ -15,8 +15,10 @@ const PROBE_TIMEOUT_MS = 8_000
  * <p>只探测可用性、不读正文：索引 JSON 随插件数增长，每次打开市场页拉一遍不值得。
  * `content-type` 必须含 json——base path 漏配时请求会落到 SPA 兜底返回 200 的 HTML，
  * 只看状态码会把假地址判成可用。
+ *
+ * <p>`enabled` 供"地址只在弹窗里展示"的入口使用：探测是给复制者用的，弹窗没打开时没必要发。
  */
-export function usePluginIndexUrl() {
+export function usePluginIndexUrl({ enabled = true }: { enabled?: boolean } = {}) {
   const url = pluginIndexUrl(window.location.origin)
   return useQuery({
     queryKey: getPluginIndexSourceQueryKey(url),
@@ -24,6 +26,7 @@ export function usePluginIndexUrl() {
     // 索引构建状态变化不快，探测结果短时复用，避免列表翻页时反复打同一个地址。
     staleTime: 5 * 60 * 1000,
     retry: 1,
+    enabled,
   })
 }
 

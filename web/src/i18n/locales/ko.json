@@ -10,6 +10,12 @@
     "expand": "상세 정보 펼치기",
     "collapse": "상세 정보 접기"
   },
+  "market": {
+    "tabs": {
+      "skillHub": "SkillHub",
+      "suites": "스킬 모음"
+    }
+  },
   "nav": {
     "landing": "홈",
     "home": "스킬 센터",
@@ -4145,6 +4151,14 @@
       "indexStep2": "「발견」으로 이동해 「인덱스 소스 추가」를 누르고 위 주소를 붙여 넣으세요.",
       "indexStep3": "저장하면 「발견」에서 탐색·검색·설치할 수 있습니다.",
       "indexUnavailable": "인덱스 소스를 현재 사용할 수 없습니다. 다시 시도하세요.",
+      "indexConfig": "DSH 플러그인 인덱스 설정",
+      "indexConfigDescription": "이 사이트를 DSH의 플러그인 인덱스 소스로 추가하면 「발견」에서 플러그인을 탐색·검색·설치할 수 있습니다.",
+      "indexTabManual": "직접 설정",
+      "indexTabAgent": "Agent 설정",
+      "indexManualLead": "DSH에 아래 인덱스 소스 주소를 추가하세요:",
+      "indexAgentHint": "아래 프롬프트를 Agent에게 보내면 인덱스 소스를 대신 추가해 줍니다.",
+      "indexAgentPrompt": "이 주소를 DSH의 플러그인 인덱스 소스로 추가해 주세요: {{url}}\n\n단계:\n1. DSH「플러그인」을 열고 「실험적 플러그인」에서 「사용자 지정 플러그인 인덱스」를 켭니다.\n2. 「발견」으로 이동해 「인덱스 소스 추가」를 누르고 위 주소를 붙여 넣습니다.\n3. 저장한 뒤 「발견」으로 돌아와 이 사이트의 플러그인 목록이 보이는지 확인합니다.\n\n완료 후 결과를 알려 주세요. 항목 이름이 위와 다르면 「사용자 지정 플러그인 인덱스 / 인덱스 소스 추가」의 의미에 맞는 위치를 찾아 진행하세요.",
+      "indexAgentCopy": "프롬프트 복사",
       "keyword": "플러그인 검색",
       "searchPlaceholder": "플러그인 이름, 설명 검색…",
       "labels": "태그",

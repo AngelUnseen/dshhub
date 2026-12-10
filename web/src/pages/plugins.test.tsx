@@ -114,44 +114,34 @@ describe('PluginsPage 市场页结构', () => {
     expect(screen.queryByText('plugin.pages.list')).toBeNull()
   })
 
-  it('自上而下是索引源 → 筛选 → 结果，索引源为三步说明而非小节标题', () => {
+  it('索引配置入口是操作行最左侧的按钮，配置内容不再常驻页面', () => {
     render(<PluginsPage />)
 
     const text = document.body.textContent ?? ''
-    const indexStep = text.indexOf('plugin.pages.indexStep1')
-    const filters = text.indexOf('plugin-label-chips')
-    const results = text.indexOf('plugin.pages.results')
+    const entry = text.indexOf('plugin.pages.indexConfig')
+    expect(entry).toBeGreaterThanOrEqual(0)
+    // 最左侧：按钮排在筛选面板与结果计数之前。
+    expect(entry).toBeLessThan(text.indexOf('plugin-label-chips'))
+    expect(entry).toBeLessThan(text.indexOf('plugin.pages.results'))
+    expect(screen.getByRole('button', { name: 'plugin.pages.indexConfig' })).toBeTruthy()
 
-    expect(indexStep).toBeGreaterThanOrEqual(0)
-    expect(indexStep).toBeLessThan(filters)
-    expect(filters).toBeLessThan(results)
-    for (const step of ['STEP 1', 'STEP 2', 'STEP 3']) expect(screen.getByText(step)).toBeTruthy()
-    // 地址是"当前源站 + /dsh/index.json"，探测通过后才展示。
+    // 首屏不再有索引源区块：地址与三步说明只在弹窗里出现。
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByText(indexUrl)).toBeNull()
+    expect(screen.queryByText('plugin.pages.indexStep1')).toBeNull()
+    for (const step of ['STEP 1', 'STEP 2', 'STEP 3']) expect(screen.queryByText(step)).toBeNull()
+  })
+
+  it('配置入口匿名可见，点开弹窗才展示地址与三步说明', () => {
+    render(<PluginsPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.indexConfig' }))
+
+    expect(screen.getByRole('dialog')).toBeTruthy()
     expect(screen.getByText(indexUrl)).toBeTruthy()
-    expect(screen.getByText('copy-index')).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'plugin.pages.index' })).toBeNull()
-  })
-
-  it('索引源探测失败时只显示错误文案与重试，不给一个不可用的链接', () => {
-    const refetch = vi.fn()
-    indexSource.current = { data: undefined, isPending: false, isError: true, refetch }
-    render(<PluginsPage />)
-
-    expect(screen.getByText('plugin.pages.indexUnavailable')).toBeTruthy()
-    expect(screen.queryByText('copy-index')).toBeNull()
-    // 三步说明是"粘贴上面的地址"，没有地址时不该出现。
-    expect(screen.queryByText('plugin.pages.indexStep1')).toBeNull()
-    screen.getByRole('button', { name: 'plugin.labels.retry' }).click()
-    expect(refetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('探测还没返回时显示加载态，不提前给地址', () => {
-    indexSource.current = { data: undefined, isPending: true, isError: false }
-    render(<PluginsPage />)
-
-    expect(screen.getByText('common.loading')).toBeTruthy()
-    expect(screen.queryByText('copy-index')).toBeNull()
-    expect(screen.queryByText('plugin.pages.indexStep1')).toBeNull()
+    expect(screen.getByText('plugin.pages.indexStep1')).toBeTruthy()
+    expect(screen.getByText('plugin.pages.indexTabManual')).toBeTruthy()
+    expect(screen.getByText('plugin.pages.indexTabAgent')).toBeTruthy()
   })
 
   it('卡片按技能市场的层级渲染标题、命名空间、版本与复制次数', () => {

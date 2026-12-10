@@ -105,6 +105,10 @@ export function pluginAvatarInitial(name: string): string {
   return trimmed.replace(/^[^\p{L}\p{N}]+/u, '') || trimmed
 }
 
+/**
+ * 复制按钮。`prompt` 只是「复制安装提示词」这一种固定文案的简写；
+ * 复制成功态统一为 `plugin.pages.copied`。
+ */
 export function PluginCopyButton({ value, prompt = false, onCopied }: { value: string | (() => string | Promise<string>); prompt?: boolean; onCopied?: () => void }) {
   const { t } = useTranslation()
   const [copied, copy] = useCopyToClipboard()

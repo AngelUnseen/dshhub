@@ -20,6 +20,12 @@
     "expand": "Expand details",
     "collapse": "Collapse details"
   },
+  "market": {
+    "tabs": {
+      "skillHub": "SkillHub",
+      "suites": "Suites"
+    }
+  },
   "nav": {
     "landing": "Home",
     "home": "Skill Center",
@@ -4147,6 +4153,14 @@
       "indexStep2": "Switch to “Discover”, click “Add index source”, and paste the address above.",
       "indexStep3": "Save, then browse, search and install from the Discover page.",
       "indexUnavailable": "The index source is currently unavailable. Please retry.",
+      "indexConfig": "Configure plugin index for DSH",
+      "indexConfigDescription": "Add this site as a plugin index source in DSH to browse, search and install its plugins from the Discover page.",
+      "indexTabManual": "Manual setup",
+      "indexTabAgent": "Agent setup",
+      "indexManualLead": "Add this index source URL in DSH:",
+      "indexAgentHint": "Send the prompt below to your agent and let it add the index source for you.",
+      "indexAgentPrompt": "Add this URL as a plugin index source in DSH: {{url}}\n\nSteps:/n1. Open DSH → Plugins and enable “Custom plugin index” under “Experimental plugins”.\n2. Switch to “Discover”, click “Add index source” and paste the URL above.\n3. Save, then return to Discover and confirm this site's plugins are listed.\n\nReport back the result. If your DSH build labels these entries differently, find the equivalent of “custom plugin index / add index source”.",
+      "indexAgentCopy": "Copy prompt",
       "keyword": "Search plugins",
       "searchPlaceholder": "Search plugin name or description…",
       "labels": "Labels",

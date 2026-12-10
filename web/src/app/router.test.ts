@@ -71,4 +71,24 @@ describe('router', () => {
       return true
     })
   })
+
+  it('sends the retired /suites address to the marketplace suites tab', async () => {
+    const children = (router.routeTree.children ?? []) as Array<{
+      fullPath?: string
+      options?: { beforeLoad?: (context: unknown) => unknown }
+    }>
+    const suites = children.find((route) => route.fullPath === '/suites')
+    expect(suites?.options?.beforeLoad).toBeDefined()
+
+    let caught: unknown
+    try {
+      await suites!.options!.beforeLoad!({})
+    } catch (error) {
+      caught = error
+    }
+    expect(isRedirect(caught)).toBe(true)
+    if (!isRedirect(caught)) return
+    expect(caught.options.to).toBe('/skills')
+    expect(caught.options.search).toEqual({ q: '', sort: 'newest', page: 0, starredOnly: false, tab: 'suites' })
+  })
 })

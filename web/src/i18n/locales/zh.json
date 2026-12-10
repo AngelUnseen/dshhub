@@ -20,6 +20,12 @@
     "expand": "展开详情",
     "collapse": "收起详情"
   },
+  "market": {
+    "tabs": {
+      "skillHub": "SkillHub",
+      "suites": "套件"
+    }
+  },
   "nav": {
     "landing": "首页",
     "home": "技能中心",
@@ -4145,6 +4151,14 @@
       "indexStep2": "切到「发现」，点「添加索引源」，粘贴上面的地址。",
       "indexStep3": "保存后即可在「发现」页浏览、搜索、安装。",
       "indexUnavailable": "索引源当前不可用，请稍后重试。",
+      "indexConfig": "为 DSH 配置插件索引",
+      "indexConfigDescription": "把本站加入 DSH 的插件索引源，即可在「发现」页浏览、搜索并安装本站插件。",
+      "indexTabManual": "手动配置",
+      "indexTabAgent": "Agent 配置",
+      "indexManualLead": "在 DSH 里添加下面这个索引源地址：",
+      "indexAgentHint": "把下面这段提示词发给你的 Agent，让它替你把索引源加进 DSH。",
+      "indexAgentPrompt": "帮我把这个地址加进 DSH 的插件索引源：{{url}}\n\n步骤：\n1. 打开 DSH「插件」，在「实验性插件」下启用「自定义插件索引」；\n2. 切到「发现」，点「添加索引源」，粘贴上面的地址；\n3. 保存后回到「发现」页，确认能看到本站的插件列表。\n\n完成后告诉我结果；如果入口名称与上面不一致，按「自定义插件索引 / 添加索引源」的语义找到对应位置。",
+      "indexAgentCopy": "复制提示词",
       "keyword": "搜索插件",
       "searchPlaceholder": "搜索插件名称、描述…",
       "labels": "标签",

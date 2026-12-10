@@ -3,11 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, Loader2 } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
-import { usePluginIndexUrl } from '@/features/plugin/plugin-index-queries'
+import { PluginIndexConfigDialog } from '@/features/plugin/plugin-index-config-dialog'
 import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
 import { PluginMarketCard } from '@/features/plugin/plugin-market-card'
 import { PluginMarketControls } from '@/features/plugin/plugin-market-controls'
-import { PluginCopyButton } from '@/features/plugin/plugin-page-display'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import { isPluginMarketSort, type PluginMarketSearch, type PluginMarketSort } from '@/features/plugin/plugin-market-search'
 import { EmptyState } from '@/shared/components/empty-state'
@@ -19,11 +18,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 const PAGE_SIZE = 24
 
 /**
- * 插件市场（`/plugins`）：按 PRD §4 与原型 S03 上下平铺两段——① 索引源 ② 插件列表。
+ * 插件市场（`/plugins`）：顶部操作行 + 筛选面板 + 插件列表。
+ *
+ * <p>索引源不再占据首屏：配置入口是操作行最左侧的「为 DSH 配置插件索引」按钮，
+ * 地址、三步说明与 Agent 提示词都在弹窗里，市场页首屏只留筛选与结果。
  *
  * <p>页面不渲染可见的页标题与"插件列表"小节标题（与技能市场 `SearchPage` 一致）：
- * 身份由导航选中态承担，列表区的可访问标题放在筛选面板内。索引源区块与列表区直接相邻，
- * 不套模块卡片框，也不出现"模块一 / 模块二"字样。
+ * 身份由导航选中态承担，列表区的可访问标题放在筛选面板内。
  *
  * <p>路由参数与技能市场对齐：`q` / `sort` / `page` 一律由地址承载，页面唯一的结果来源是
  * `useSearch({ from: '/plugins' })`。关键词回车才生效（与技能市场一致），排序与标签即时生效。
@@ -41,9 +42,6 @@ export function PluginsPage() {
   useEffect(() => { setKeywords(q) }, [q])
   const locale = i18n.resolvedLanguage ?? i18n.language
   const sentinel = useRef<HTMLDivElement>(null)
-  // 索引地址按当前源站拼（前端同源反代 /dsh/ 之后才是后端），并真请求一次确认可用；
-  // 探不通就明说，不给用户一个复制走也用不了的链接。
-  const indexSource = usePluginIndexUrl()
 
   const market = usePluginLabelMarket({ label, q, sort, size: PAGE_SIZE, locale })
   const items = market.data?.pages.flatMap(page => page.items ?? []) ?? []
@@ -93,41 +91,20 @@ export function PluginsPage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      {isAuthenticated && (
-        <div className="flex flex-wrap justify-end gap-2">
-          <Link className={buttonVariants({ variant: 'outline' })} to="/dashboard/plugins">{t('plugin.pages.mine')}</Link>
-          <PluginSubmitButton />
-        </div>
-      )}
-
-      {/* ① 索引源：地址可复制 + 三步说明；地址拿不到就只显示错误与重试，不给不可用的链接 */}
-      <section aria-label={t('plugin.pages.index')} className="rounded-lg border border-border bg-card p-4 sm:p-6">
-        {indexSource.isPending ? (
-          <p role="status" className="text-sm text-muted-foreground">{t('common.loading')}</p>
-        ) : indexSource.isError || !indexSource.data ? (
-          <div role="alert" className="flex flex-wrap items-center gap-3">
-            <span className="text-sm">{t('plugin.pages.indexUnavailable')}</span>
-            <Button variant="outline" size="sm" onClick={() => void indexSource.refetch()}>
-              {t('plugin.labels.retry')}
-            </Button>
+      {/*
+        ① 操作行：最左侧是「为 DSH 配置插件索引」（索引内容在弹窗里，匿名也可见——
+        索引地址本身就是公开信息）；右侧「我的插件」「提交插件」只由登录态控制。
+      */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <PluginIndexConfigDialog />
+        {isAuthenticated && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Link className={buttonVariants({ variant: 'outline' })} to="/dashboard/plugins">{t('plugin.pages.mine')}</Link>
+            <PluginSubmitButton />
           </div>
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-background px-3 py-2 font-mono text-sm">{indexSource.data}</code>
-              <PluginCopyButton value={indexSource.data} />
-            </div>
-            <ol className="mt-4 grid gap-2.5 sm:grid-cols-3">
-              {[1, 2, 3].map(step => (
-                <li key={step} className="rounded-md border border-border/60 bg-background/60 px-3 py-2.5">
-                  <p className="font-mono text-[11px] tracking-wide text-muted-foreground">STEP {step}</p>
-                  <p className="mt-0.5 text-[13px] leading-5">{t(`plugin.pages.indexStep${step}`)}</p>
-                </li>
-              ))}
-            </ol>
-          </>
         )}
-      </section>
+      </div>
+
 
       {/* ② 插件列表：筛选面板 → 结果行 → 卡片网格 → 加载更多 */}
       <PluginMarketControls
