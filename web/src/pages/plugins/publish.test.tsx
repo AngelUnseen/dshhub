@@ -33,6 +33,16 @@ vi.mock('@/shared/hooks/use-namespace-queries', () => ({
   useMyNamespaces: (...args: unknown[]) => namespaces(...args),
 }))
 vi.mock('@/features/publish/folder-zip', () => ({ packageFolderAsZip: (...args: unknown[]) => zipFolder(...args) }))
+// 头像编辑器本身由 `features/skill/skill-avatar-editor.test.tsx` 覆盖；这里只验证发布页的门控与提交体。
+vi.mock('@/features/skill/skill-avatar-editor', () => ({
+  KEEP_AVATAR: { action: 'KEEP', ready: true },
+  SkillAvatarEditor: ({ onChange }: { onChange: (value: unknown) => void }) => (
+    <>
+      <button type="button" onClick={() => onChange({ action: 'REPLACE', ready: false })}>avatar pending</button>
+      <button type="button" onClick={() => onChange({ action: 'REPLACE', ready: true, uploadId: 'private-ref' })}>avatar uploaded</button>
+    </>
+  ),
+}))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useSearch: () => ({ namespace: 'team-a' }),
@@ -178,7 +188,6 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
 
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta').textContent).toContain('@team/demo'))
     expect(screen.getByTestId('plugin-package-meta').textContent).toContain('1.2.3')
-    expect(screen.getByTestId('plugin-package-card-meta').textContent).toContain('42')
   })
 
   it('sends zero publish on Next and exactly one on Confirm, carrying only fileId', async () => {
@@ -203,7 +212,31 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
       displayName: '@team/demo',
       shortDescription: '来自包内的一句话简介',
       overview: '# 概览\n\n来自包内 README。',
+      // 头像默认沿用：不传 uploadId，服务端不会动已生效头像。
+      avatarAction: 'KEEP',
+      avatarUploadId: null,
     })
+  })
+
+  it('blocks Next until the staged avatar finishes, then submits REPLACE with its uploadId', async () => {
+    mount()
+    await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+
+    fireEvent.click(screen.getByRole('button', { name: 'avatar pending' }))
+    const next = screen.getByTestId('plugin-submit-next')
+    expect(next.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(next)
+    expect(screen.queryByTestId('plugin-confirm-dialog')).toBeNull()
+    expect(callsTo('/publish')).toHaveLength(0)
+
+    fireEvent.click(screen.getByRole('button', { name: 'avatar uploaded' }))
+    fireEvent.click(next)
+    fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
+    await waitForReady(() => expect(callsTo('/publish')).toHaveLength(1))
+    expect(JSON.parse(String(callsTo('/publish')[0][1]?.body)))
+      .toMatchObject({ avatarAction: 'REPLACE', avatarUploadId: 'private-ref' })
   })
 
   it('renders the accepted receipt with the submitted coordinate and no versionId leak', async () => {

@@ -29,7 +29,7 @@ test.describe('Publish Flow UI (Real API)', () => {
       const skillName = `publish-ui-${Date.now().toString(36)}`
       const packagePath = builder.createSkillPackageFile({ name: skillName })
 
-      await page.goto('/skills/publish')
+      await page.goto('/dashboard/skills/publish')
       await expect(page.getByRole('heading', { name: 'Publish Skill' })).toBeVisible()
 
       const namespaceTrigger = page.locator('#namespace')

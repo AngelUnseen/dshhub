@@ -420,7 +420,7 @@ const myPluginsPageRoute = createRoute({
 
 const pluginPublishRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: 'plugins/publish',
+  path: 'dashboard/plugins/publish',
   beforeLoad: requireAuth,
   validateSearch: (search: Record<string, unknown>): { namespace?: string } => ({
     namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace : undefined,
@@ -437,7 +437,7 @@ const namespacePluginsPageRoute = createRoute({
 
 const skillPublishRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: 'skills/publish',
+  path: 'dashboard/skills/publish',
   beforeLoad: requireAuth,
   validateSearch: (search: Record<string, unknown>): {
     namespace?: string

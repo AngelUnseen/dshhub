@@ -189,7 +189,7 @@ export function MySkillsPage() {
 
   const handleUpdateSkill = (namespace: string, slug: string, name: string, visibility?: string) => {
     navigate({
-      to: '/skills/publish',
+      to: '/dashboard/skills/publish',
       search: { namespace, updateSkill: slug, updateName: name, visibility: visibility || 'PUBLIC' },
     })
   }
@@ -355,7 +355,7 @@ export function MySkillsPage() {
       <DashboardPageHeader
         title={t('mySkills.title')}
         subtitle={t('mySkills.subtitle')}
-        actions={<Button size="sm" className={styles.publishButton} onClick={() => navigate({ to: '/skills/publish' })}>
+        actions={<Button size="sm" className={styles.publishButton} onClick={() => navigate({ to: '/dashboard/skills/publish' })}>
           <Plus aria-hidden="true" className="h-4 w-4" />{t('mySkills.publishNew')}
         </Button>}
       />

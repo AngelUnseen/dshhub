@@ -4332,13 +4332,6 @@
           "YANKED": "철회됨"
         }
       },
-      "packageCard": {
-        "title": "플러그인 패키지",
-        "empty": "선택되지 않음",
-        "git": "Git 저장소",
-        "entries": "개 항목",
-        "pending": "분석 대기 중"
-      },
       "shortDescriptionPlaceholder": "이 플러그인이 해결하는 문제를 한 문장으로 설명하세요",
       "presentation": {
         "fromPackage": "현재 플러그인 패키지에서 가져옴"

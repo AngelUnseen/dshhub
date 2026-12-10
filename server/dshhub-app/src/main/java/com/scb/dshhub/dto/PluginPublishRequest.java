@@ -17,13 +17,17 @@ import java.util.List;
  * @param displayName        展示名，最长 200 字
  * @param shortDescription   一句话简介，最长 200 字
  * @param overview           详细概览（Markdown），最长 2 万字
+ * @param avatarAction       头像动作（{@code KEEP} / {@code REPLACE}），与技能侧同名字段
+ * @param avatarUploadId     {@code REPLACE} 时必填：头像暂存返回的 uploadId
  */
 public record PluginPublishRequest(String fileId,
                                    String visibility,
                                    List<String> confirmWarnings,
                                    String displayName,
                                    String shortDescription,
-                                   String overview) {
+                                   String overview,
+                                   String avatarAction,
+                                   String avatarUploadId) {
 
     public PluginPublishRequest {
         confirmWarnings = confirmWarnings == null ? List.of() : List.copyOf(confirmWarnings);

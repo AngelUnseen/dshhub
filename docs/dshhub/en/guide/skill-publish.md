@@ -139,7 +139,7 @@ dshhub publish ./my-skill --namespace my-team
 
 ### Upload through the web
 
-Open `/skills/publish` under the instance Web entry, select namespace, upload zip file, choose visibility, and click "Publish".
+Open `/dashboard/skills/publish` under the instance Web entry, select namespace, upload zip file, choose visibility, and click "Publish".
 
 ### Use the publishing API
 

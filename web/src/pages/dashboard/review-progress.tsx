@@ -265,7 +265,7 @@ function ProgressItem({
         <div className="flex shrink-0 flex-wrap gap-2">
           {status === 'REJECTED' && !isSuite && !isPlugin ? (
             <Link data-analytics-id="skill.resubmit.open"
-              to="/skills/publish"
+              to="/dashboard/skills/publish"
               search={{
                 namespace: item.namespace,
                 ...(isMetadata ? { updateSkill: slug } : { resubmitSkill: slug, resubmitVersion: item.skillVersion }),

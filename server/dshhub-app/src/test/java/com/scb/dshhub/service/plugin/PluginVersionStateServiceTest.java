@@ -104,7 +104,8 @@ class PluginVersionStateServiceTest {
         when(indexStates.findById((short) 1)).thenReturn(Optional.of(PluginIndexState.seeded()));
 
         service = new PluginVersionStateService(plugins, versions, publicationTasks, reports, waivers,
-                indexStates, mock(PluginIconStorePort.class), auditLogService,
+                indexStates, mock(PluginIconStorePort.class), mock(PluginAvatarUploadService.class),
+                auditLogService,
                 mock(RequestIdAccessor.class), new PluginSubmitRetryPolicy(5), clock,
                 reviewTasks, mock(org.springframework.context.ApplicationEventPublisher.class));
     }

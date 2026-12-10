@@ -69,6 +69,7 @@ public class PluginVersionStateService {
     private final PluginScanWaiverRepository waivers;
     private final PluginIndexStateRepository indexStates;
     private final PluginIconStorePort iconStore;
+    private final PluginAvatarUploadService avatarUploads;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final PluginSubmitRetryPolicy retryPolicy;
@@ -84,6 +85,7 @@ public class PluginVersionStateService {
                                      PluginScanWaiverRepository waivers,
                                      PluginIndexStateRepository indexStates,
                                      PluginIconStorePort iconStore,
+                                     PluginAvatarUploadService avatarUploads,
                                      AuditLogService auditLogService,
                                      RequestIdAccessor requestIdAccessor,
                                      PluginSubmitRetryPolicy retryPolicy,
@@ -97,6 +99,7 @@ public class PluginVersionStateService {
         this.waivers = waivers;
         this.indexStates = indexStates;
         this.iconStore = iconStore;
+        this.avatarUploads = avatarUploads;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
         this.retryPolicy = retryPolicy;
@@ -216,6 +219,8 @@ public class PluginVersionStateService {
         versions.save(version);
         plugin.pointToLatestVersion(versionId);
         applyListedPresentation(plugin, version);
+        // 用户选填头像优先：上架这一刻才复制进公开图标存储；包内图标只在没有头像时兜底。
+        avatarUploads.activate(version, plugin);
         if (staged.hasIcon() && plugin.getActiveAvatarId() == null) {
             String avatarKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                     staged.iconBytes(), staged.iconContentType());
@@ -325,6 +330,8 @@ public class PluginVersionStateService {
 
         plugin.pointToLatestVersion(version.getId());
         applyListedPresentation(plugin, version);
+        // 代发完成同样是「真正上架」：头像在这里落到公开图标存储。
+        avatarUploads.activate(version, plugin);
         if (staged != null && staged.hasIcon() && plugin.getActiveAvatarId() == null) {
             String avatarKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                     staged.iconBytes(), staged.iconContentType());

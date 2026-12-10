@@ -83,6 +83,7 @@ public class PluginPublishAppService {
     private final PluginGovernanceService governance;
     private final PluginVisibilityQueryRepository visibilityRequests;
     private final ReviewTaskRepository reviewTasks;
+    private final PluginAvatarUploadService avatarUploads;
     private final ObjectStorageService objectStorage;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
@@ -96,6 +97,7 @@ public class PluginPublishAppService {
                                    PluginGovernanceService governance,
                                    PluginVisibilityQueryRepository visibilityRequests,
                                    ReviewTaskRepository reviewTasks,
+                                   PluginAvatarUploadService avatarUploads,
                                    ObjectStorageService objectStorage,
                                    AuditLogService auditLogService,
                                    RequestIdAccessor requestIdAccessor,
@@ -108,6 +110,7 @@ public class PluginPublishAppService {
         this.governance = Objects.requireNonNull(governance);
         this.visibilityRequests = visibilityRequests;
         this.reviewTasks = Objects.requireNonNull(reviewTasks);
+        this.avatarUploads = Objects.requireNonNull(avatarUploads);
         this.objectStorage = Objects.requireNonNull(objectStorage);
         this.auditLogService = Objects.requireNonNull(auditLogService);
         this.requestIdAccessor = Objects.requireNonNull(requestIdAccessor);
@@ -130,6 +133,7 @@ public class PluginPublishAppService {
         Namespace namespace = accessGuard.requireWritableNamespace(command.namespaceSlug(), actorId,
                 namespaceRoles);
         PluginVisibility visibility = requireVisibility(command.visibility());
+        assertAvatarCommand(command);
         String fileId = requirePreviewKey(command.fileId());
         // 与技能侧 SkillPublishService 的 isSuperAdmin 同义：直发是提交时身份，落成版本上的标记。
         boolean autoPublish = platformRoles != null && platformRoles.contains("SUPER_ADMIN");
@@ -178,6 +182,19 @@ public class PluginPublishAppService {
         }
         return createVersion(preview, metadata, namespace, pluginId, visibility, command, actorId,
                 autoPublish, auditContext);
+    }
+
+    /**
+     * 头像动作与 uploadId 必须同进同退：{@code REPLACE} 必须带一个暂存 id，
+     * {@code KEEP} 不允许夹带——与技能侧 {@code SkillPublishAppService} 的判据同形。
+     */
+    private void assertAvatarCommand(PluginPublishCommand command) {
+        boolean replace = command.avatarAction() == PluginPublishCommand.AvatarAction.REPLACE;
+        boolean hasUpload = command.avatarUploadId() != null
+                && !command.avatarUploadId().isBlank();
+        if (replace != hasUpload) {
+            throw new DomainBadRequestException("error.badRequest");
+        }
     }
 
     /** 与技能侧 {@code SkillVisibilityService#assertNoPendingVisibility} 同名同义。 */
@@ -310,6 +327,12 @@ public class PluginPublishAppService {
             created.setTarballSizeBytes(preview.getSizeBytes());
             created = versions.save(created);
             versions.flush();
+            // 头像与受理同一事务：消费暂存并把私有对象键冻结到版本上。
+            // 生效时机是上架（版本上架时复制进 dsh/icons），被驳回 / 上架失败则头像不生效。
+            if (command.avatarAction() == PluginPublishCommand.AvatarAction.REPLACE) {
+                avatarUploads.bind(created, actorId, command.avatarUploadId());
+                created = versions.save(created);
+            }
         } catch (DataIntegrityViolationException e) {
             // 唯一约束是并发受理的最后一道闸，读侧检查不是原子操作。
             if (hasConstraint(e, "uq_plugin_namespace_slug")
@@ -321,7 +344,8 @@ public class PluginPublishAppService {
             }
             throw bumpVersion(preview, PluginVersionStatus.DRAFT.name());
         }
-        recordAccepted(created, preview, namespace.getId(), auditContext);
+        recordAccepted(created, preview, namespace.getId(),
+                created.getAvatarObjectKey() != null, auditContext);
         return PluginSubmitAccepted.of(created.getId());
     }
 
@@ -458,8 +482,9 @@ public class PluginPublishAppService {
         return plugins.findById(version.getPluginId()).map(Plugin::getPackageName).orElse("");
     }
 
+    /** @param avatarAttached 本次受理是否带上了用户选填的头像（只记布尔，不记对象键） */
     private void recordAccepted(PluginVersion version, PluginPreview preview, Long namespaceId,
-                                AuditRequestContext auditContext) {
+                                boolean avatarAttached, AuditRequestContext auditContext) {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("packageName", preview.getPackageName());
         detail.put("version", version.getVersion());
@@ -467,7 +492,8 @@ public class PluginPublishAppService {
         detail.put("namespaceId", namespaceId);
         detail.put("versionId", version.getId());
         detail.put("sha512", preview.getSha512());
-        // 刻意不写 fileId：裸对象 key 不进审计 detail（决策定稿 §四「不外溢」）。
+        detail.put("avatar", avatarAttached);
+        // 刻意不写 fileId / 头像对象键：裸对象 key 不进审计 detail（决策定稿 §四「不外溢」）。
         auditLogService.record(version.getCreatedBy(), AUDIT_ACTION_ACCEPTED, "PLUGIN_VERSION",
                 version.getId(), requestIdAccessor.current(),
                 auditContext == null ? null : auditContext.clientIp(),

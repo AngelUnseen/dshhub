@@ -22,7 +22,7 @@ export function PluginSubmitButton({ namespace, labelKey = 'nav.publish', withIc
 }) {
   const { t } = useTranslation()
   return (
-    <Link className={buttonVariants({ size, className })} to="/plugins/publish" search={{ namespace }}>
+    <Link className={buttonVariants({ size, className })} to="/dashboard/plugins/publish" search={{ namespace }}>
       {withIcon ? <Plus aria-hidden="true" className="h-4 w-4" /> : null}
       {t(labelKey)}
     </Link>

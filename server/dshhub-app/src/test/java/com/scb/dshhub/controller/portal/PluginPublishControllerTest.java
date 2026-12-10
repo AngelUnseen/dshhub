@@ -63,7 +63,7 @@ class PluginPublishControllerTest {
 
         ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> response =
                 controller.publish("team",
-                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PUBLIC", List.of(), null, null, null),
+                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PUBLIC", List.of(), null, null, null, null, null),
                         principal, Map.of(), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
@@ -84,7 +84,7 @@ class PluginPublishControllerTest {
 
         ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> response =
                 controller.publish("team",
-                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PRIVATE", List.of(), null, null, null),
+                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PRIVATE", List.of(), null, null, null, null, null),
                         principal, Map.of(), null);
 
         PluginSubmissionAcceptedResponse payload = response.getBody().data();
@@ -98,7 +98,7 @@ class PluginPublishControllerTest {
     void rejectsAnonymousCallers() {
         var failure = assertThrows(UnauthorizedException.class,
                 () -> controller.publish("team",
-                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PUBLIC", List.of(), null, null, null),
+                        new PluginPublishRequest("plugin/preview/u/package.tgz", "PUBLIC", List.of(), null, null, null, null, null),
                         null, Map.of(), null));
 
         assertThat(failure.status()).isEqualTo(HttpStatus.UNAUTHORIZED);

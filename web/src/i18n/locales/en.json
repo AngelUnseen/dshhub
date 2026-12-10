@@ -4334,13 +4334,6 @@
           "YANKED": "Yanked"
         }
       },
-      "packageCard": {
-        "title": "Plugin package",
-        "empty": "Not selected",
-        "git": "Git repository",
-        "entries": "entries",
-        "pending": "Awaiting resolution"
-      },
       "shortDescriptionPlaceholder": "One sentence on what this plugin solves",
       "presentation": {
         "fromPackage": "From the current package"

@@ -257,7 +257,7 @@ describe('MySkillsPage', () => {
 
     expect(stopPropagation).toHaveBeenCalledTimes(1)
     expect(navigateMock).toHaveBeenCalledWith({
-      to: '/skills/publish',
+      to: '/dashboard/skills/publish',
       search: {
         namespace: 'team-ai',
         updateSkill: 'team-agent',
@@ -340,7 +340,7 @@ describe('MySkillsPage', () => {
     findButton('mySkills.update').onClick?.({ stopPropagation: vi.fn() })
 
     expect(navigateMock).toHaveBeenCalledWith({
-      to: '/skills/publish',
+      to: '/dashboard/skills/publish',
       search: {
         namespace: 'team-ai',
         updateSkill: 'default-visibility-agent',

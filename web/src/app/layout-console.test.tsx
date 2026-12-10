@@ -66,14 +66,14 @@ describe('shared console layout composition', () => {
     expect(screen.getByRole('main').contains(screen.getByTestId('outlet'))).toBe(true)
   })
 
-  it.each(['/skills/publish', '/plugins/publish', '/skills', '/login', '/space/team/skill'])('does not add console navigation to %s', (path) => {
+  it.each(['/dashboard/skills/publish', '/dashboard/plugins/publish', '/skills', '/login', '/space/team/skill'])('does not add console navigation to %s', (path) => {
     pathname = path
     resolvedPathname = path
     render(<Layout />)
     expect(screen.queryByRole('complementary')).toBeNull()
   })
 
-  it.each(['/skills', '/github', '/suites', '/settings/profile', '/dashboard/reviews/42', '/skills/publish'])('aligns the header, main frame and footer on %s', (path) => {
+  it.each(['/skills', '/github', '/suites', '/settings/profile', '/dashboard/reviews/42', '/dashboard/skills/publish'])('aligns the header, main frame and footer on %s', (path) => {
     pathname = path
     resolvedPathname = path
     render(<Layout />)
@@ -164,7 +164,7 @@ describe('shared console layout composition', () => {
   })
 
   it('keeps the previous console shell while navigation to standalone publish is pending', () => {
-    pathname = '/skills/publish'
+    pathname = '/dashboard/skills/publish'
     resolvedPathname = '/dashboard'
     render(<Layout />)
     expect(screen.getAllByRole('complementary')).toHaveLength(1)

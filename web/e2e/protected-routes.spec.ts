@@ -7,8 +7,8 @@ test.describe('Protected Routes (Real API)', () => {
   })
 
   test('redirects anonymous users from dashboard and admin routes', async ({ page }) => {
-    await page.goto('/skills/publish')
-    await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard%2Fpublish$/)
+    await page.goto('/dashboard/skills/publish')
+    await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard%2Fskills%2Fpublish$/)
 
     await page.goto('/dashboard/governance')
     await expect(page).toHaveURL(/\/login\?returnTo=%2Fdashboard%2Fgovernance$/)

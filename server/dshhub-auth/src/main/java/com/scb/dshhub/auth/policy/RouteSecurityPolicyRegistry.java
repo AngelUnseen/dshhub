@@ -52,6 +52,11 @@ public class RouteSecurityPolicyRegistry {
             // 而 GET 通配不吃 POST，但 preview 是单段、会被单段规则遗漏，所以显式前置。
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/preview"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/v1/plugins/preview"),
+            // 头像暂存（发布页选填）：与技能侧 `/skills/avatar-uploads` 同口径——
+            // 必须登录、上传者独占预览，且不对 API token 开放（下面 sessionOnly 有登记）。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/avatar-uploads"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET,
+                    "/api/v1/plugins/avatar-uploads/*/image"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/*/*/publish"),
             // 保留段的前置声明（与 skills 侧显式前置 star/rating/reviews 的做法一致）：
             // 这两个是治理侧完整报告，形状恰好是两段（scan-reports/42），不前置就会被下面的
@@ -80,6 +85,9 @@ public class RouteSecurityPolicyRegistry {
             // 注册表首个命中生效，"声明在通配之前"就是全部防线。
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/preview"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/web/plugins/preview"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/avatar-uploads"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET,
+                    "/api/web/plugins/avatar-uploads/*/image"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/*/*/publish"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/scan-reports/**"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/plugins/reports/**"),
@@ -440,9 +448,13 @@ public class RouteSecurityPolicyRegistry {
             // 它们仍然会挡住 API token。
             "POST /api/v1/plugins/preview",
             "POST /api/v1/plugins/*/*/publish",
+            "POST /api/v1/plugins/avatar-uploads",
+            "GET /api/v1/plugins/avatar-uploads/*/image",
             "DELETE /api/v1/plugins/preview",
             "POST /api/web/plugins/preview",
             "DELETE /api/web/plugins/preview",
+            "POST /api/web/plugins/avatar-uploads",
+            "GET /api/web/plugins/avatar-uploads/*/image",
             "POST /api/web/plugins/*/*/publish",
             "POST /api/v1/plugins/*/*/versions/*/retry",
             "POST /api/web/plugins/*/*/versions/*/retry",

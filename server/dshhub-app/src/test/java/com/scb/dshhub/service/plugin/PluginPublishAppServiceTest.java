@@ -82,6 +82,7 @@ class PluginPublishAppServiceTest {
 
     private final PluginPublishAppService service = new PluginPublishAppService(
             plugins, versions, previews, accessGuard, governance, visibilityRequests, reviewTasks,
+            mock(PluginAvatarUploadService.class),
             objectStorage, auditLogService, requestIdAccessor, new ObjectMapper(),
             Clock.fixed(NOW, ZoneOffset.UTC));
 

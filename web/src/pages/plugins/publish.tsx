@@ -1,7 +1,7 @@
 /**
  * 插件发布页（design §10.2、§4.1、S25）。
  *
- * 版式以技能发布页 `/skills/publish` 为基准：
+ * 版式以技能发布页 `/dashboard/skills/publish` 为基准：
  * - 页头只有标题 + 副标题（没有返回、没有右侧动作）；
  * - 左列是三个独立 grid item：来源 / 基本信息 / 自动解析，`gap-y-10`，只有「自动解析」前有分隔线；
  * - 右栏 sticky「发布设置」与技能页共用 `PublishSettingsPanel`；
@@ -25,6 +25,8 @@ import { PublishSettingsPanel } from '@/features/publish/publish-settings-panel'
 import { PublishConfirmDialog, type PublishConfirmSummary } from '@/features/publish/publish-confirm-dialog'
 import { PresentationEditor } from '@/features/publish/presentation-editor'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
+import { KEEP_AVATAR, SkillAvatarEditor, type AvatarEdit } from '@/features/skill/skill-avatar-editor'
+import { pluginAvatarApi } from '@/api/client'
 import { PluginSubmitResult, type PluginSubmissionSnapshot, type PluginSubmitState } from '@/features/plugin/plugin-submit-result'
 import { pluginSlugFromPackageName } from '@/features/plugin/plugin-slug'
 import {
@@ -54,14 +56,6 @@ function readNamespacePrefill(search: unknown): string {
   return typeof candidate === 'string' ? candidate : ''
 }
 
-/** 未压缩体积：超过 1 MiB 用 MiB，否则 KB。只做展示，不参与判定。 */
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '—'
-  const mib = bytes / (1024 * 1024)
-  if (mib >= 1) return `${mib.toFixed(1)} MiB`
-  return `${(bytes / 1024).toFixed(1)} KB`
-}
-
 /** 发布页（T09 负责路由挂载；本组件不注册路由）。 */
 export function PluginPublishPage() {
   const { t } = useTranslation()
@@ -86,6 +80,8 @@ export function PluginPublishPage() {
   const [viewOverview, setViewOverview] = useState(false)
   const [namespace, setNamespace] = useState(prefill)
   const [visibility, setVisibility] = useState<PluginSubmissionVisibility>('PUBLIC')
+  /** 选填头像：暂存完成前不允许下一步（与技能发布页同一条门控）。 */
+  const [avatarEdit, setAvatarEdit] = useState<AvatarEdit>(KEEP_AVATAR)
   const [attempted, setAttempted] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [warningOpen, setWarningOpen] = useState(false)
@@ -103,7 +99,7 @@ export function PluginPublishPage() {
   const spaceUnavailable = prefill.length > 0 && namespaces.isSuccess
     && !spaces.some(space => space.slug === namespace)
   const canProceed = sourceValue.length > 0 && previewReady && namespace.length > 0
-    && !spaceUnavailable && !isPackaging && !submitting
+    && !spaceUnavailable && !isPackaging && !submitting && avatarEdit.ready
 
   const runPreview = async (input: { kind: 'zip'; file: File } | { kind: 'git'; url: string }) => {
     const current = ++generation.current
@@ -210,6 +206,8 @@ export function PluginPublishPage() {
         displayName,
         shortDescription,
         overview,
+        avatarAction: avatarEdit.action === 'REPLACE' ? 'REPLACE' : 'KEEP',
+        avatarUploadId: avatarEdit.action === 'REPLACE' ? avatarEdit.uploadId : undefined,
       })
       setSubmission({
         kind: 'accepted',
@@ -417,19 +415,15 @@ export function PluginPublishPage() {
           <section aria-labelledby="plugin-identity-heading" className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-2">
             <h2 id="plugin-identity-heading" className="text-lg font-semibold">{t('publish.form.identity')}</h2>
             <div className="grid min-w-0 gap-6 sm:grid-cols-[minmax(0,240px)_minmax(0,1fr)]">
-              {/* 左列与技能页的头像位等宽：插件没有头像，这里放包摘要，保持两页的列节奏一致。 */}
-              <div className="min-w-0">
-                <div className="min-h-[92px] rounded-xl border border-border bg-muted/30 p-4">
-                  <p className="text-xs font-medium text-muted-foreground">{t('plugin.submit.packageCard.title')}</p>
-                  <p data-testid="plugin-package-card-name" className="mt-2 break-all text-sm font-medium">
-                    {packageFile?.name ?? (sourceType === 'git' ? t('plugin.submit.packageCard.git') : t('plugin.submit.packageCard.empty'))}
-                  </p>
-                  <p data-testid="plugin-package-card-meta" className="mt-1 text-xs text-muted-foreground">
-                    {previewReady && preview
-                      ? `${formatBytes(preview.uncompressedBytes)} · ${preview.entryCount} ${t('plugin.submit.packageCard.entries')}`
-                      : t('plugin.submit.packageCard.pending')}
-                  </p>
-                </div>
+              {/* 左列与技能页同位置同宽：只有可选头像，包信息由上方来源区与右侧显示名承载。 */}
+              <div className="min-w-0 space-y-3">
+                <SkillAvatarEditor
+                  variant="plugin"
+                  stageUpload={pluginAvatarApi.stage}
+                  name={displayName || preview?.packageName || ''}
+                  disabled={submitting}
+                  onChange={setAvatarEdit}
+                />
               </div>
               <div className="min-w-0 space-y-2">
                 <Label htmlFor="plugin-display-name">{t('plugin.submit.displayName')}</Label>
@@ -561,7 +555,7 @@ export function PluginPublishPage() {
             className="w-full text-primary-foreground disabled:text-primary-foreground sm:w-auto sm:min-w-40"
             size="lg"
             onClick={handleNext}
-            disabled={submitting || isPackaging || previewStatus === 'reading'}
+            disabled={submitting || isPackaging || previewStatus === 'reading' || !avatarEdit.ready}
           >
             {submitting ? t('plugin.submit.action.submitting') : t('plugin.submit.action.next')}
           </Button>

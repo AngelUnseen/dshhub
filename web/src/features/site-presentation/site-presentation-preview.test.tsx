@@ -19,7 +19,7 @@ vi.mock('@/pages/landing', () => ({ LandingPage: function PreviewLanding() {
   events.client = useQueryClient()
   const { settings } = useSitePresentation()
   const { t, i18n } = useTranslation()
-  return <><h1>{presentationText(settings, 'hero', 'title', i18n.resolvedLanguage, t)}</h1><a href="/skills/publish" onClick={events.activate}>publish</a><button onClick={events.activate}>action</button>{events.includeRecommendations && <HomepageRecommendations />}</>
+  return <><h1>{presentationText(settings, 'hero', 'title', i18n.resolvedLanguage, t)}</h1><a href="/dashboard/skills/publish" onClick={events.activate}>publish</a><button onClick={events.activate}>action</button>{events.includeRecommendations && <HomepageRecommendations />}</>
 } }))
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); events.includeRecommendations = false; events.client = null })
 

@@ -4338,13 +4338,6 @@
           "YANKED": "Отозвано"
         }
       },
-      "packageCard": {
-        "title": "Пакет плагина",
-        "empty": "Не выбран",
-        "git": "Git-репозиторий",
-        "entries": "записей",
-        "pending": "Ожидает разбора"
-      },
       "shortDescriptionPlaceholder": "Одно предложение о том, какую задачу решает плагин",
       "presentation": {
         "fromPackage": "Из текущего пакета плагина"

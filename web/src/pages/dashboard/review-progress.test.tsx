@@ -66,7 +66,7 @@ describe('ReviewProgressPage', () => {
       expect(html).toContain('@team-a/demo-suite')
       expect(html).toContain('/dashboard/suites/$namespace/$slug')
       expect(html).toContain('suite.workspace.resourceSuite')
-      expect(html).not.toContain('/skills/publish')
+      expect(html).not.toContain('/dashboard/skills/publish')
     } finally { mocks.suite = false }
   })
   it('renders the author-facing latest result and keeps reviewer management out of the page', () => {
@@ -81,7 +81,7 @@ describe('ReviewProgressPage', () => {
     expect(html).toContain('reviewProgress.statusSummary')
     expect(html).toContain('reviewProgress.typeFilter')
     expect(html).toContain('reviewProgress.latestReviewed')
-    expect(html).toContain('/skills/publish')
+    expect(html).toContain('/dashboard/skills/publish')
     expect(html).not.toContain('reviews.typeSkill')
     expect(mocks.progressHook).toHaveBeenCalledWith({
       subjectType: undefined,

@@ -78,6 +78,9 @@ export interface PluginPublishRequest {
   displayName?: string
   shortDescription?: string
   overview?: string
+  /** 头像动作：与技能侧同名字段（`KEEP` 沿用；`REPLACE` 必须带 uploadId）。 */
+  avatarAction?: 'KEEP' | 'REPLACE'
+  avatarUploadId?: string
 }
 
 /** `POST /api/web/plugins/{ns}/publish` 的已验证 202 载荷。 */
@@ -204,6 +207,8 @@ export async function publishPlugin(request: PluginPublishRequest): Promise<Plug
         displayName: request.displayName ?? null,
         shortDescription: request.shortDescription ?? null,
         overview: request.overview ?? null,
+        avatarAction: request.avatarAction ?? 'KEEP',
+        avatarUploadId: request.avatarUploadId ?? null,
       }),
     },
   )

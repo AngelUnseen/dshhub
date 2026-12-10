@@ -42,7 +42,7 @@ import { ApiError, skillAvatarApi } from '@/api/client'
 export function SkillPublishPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const search = useSearch({ from: '/skills/publish' })
+  const search = useSearch({ from: '/dashboard/skills/publish' })
   const prefill = normalizePublishPrefill(search)
   const updateSlug = typeof search.updateSkill === 'string' ? search.updateSkill : prefill.resubmitSkill
   const isUpdate = !!search.updateSkill && !prefill.resubmitSkill

@@ -48,12 +48,14 @@ public class PluginReviewDecisionService {
     private final ObjectMapper mapper;
     private final NamespaceRepository namespaces;
     private final ReviewPermissionChecker reviewPermissionChecker;
+    private final PluginAvatarUploadService avatarUploads;
 
     public PluginReviewDecisionService(PluginRepository plugins, PluginVersionRepository versions,
             PluginScanReportRepository reports,
             PluginPublicationTaskRepository publicationTasks,
             PluginIndexService index, AuditLogService audit, RequestIdAccessor requestIds, ObjectMapper mapper,
-            NamespaceRepository namespaces, ReviewPermissionChecker reviewPermissionChecker, PluginVisibilityAppService visibility) {
+            NamespaceRepository namespaces, ReviewPermissionChecker reviewPermissionChecker, PluginVisibilityAppService visibility,
+            PluginAvatarUploadService avatarUploads) {
         this.visibility = visibility;
         this.plugins = plugins;
         this.versions = versions;
@@ -65,6 +67,7 @@ public class PluginReviewDecisionService {
         this.mapper = mapper;
         this.namespaces = namespaces;
         this.reviewPermissionChecker = reviewPermissionChecker;
+        this.avatarUploads = avatarUploads;
     }
 
     @Transactional
@@ -128,6 +131,8 @@ public class PluginReviewDecisionService {
                 // 只有 npm 来源本来就在源上，审核通过即可上架；其余来源都要先由平台代发。
                 version.markPublished(now);
                 plugin.pointToLatestVersion(version.getId());
+                // 审核通过即上架的那一支也要生效头像：与队列代发完成走同一实现。
+                avatarUploads.activate(version, plugin);
                 plugins.save(plugin);
                 index.rebuild();
                 record(task, userId, "PLUGIN_VERSION_LISTED", null, context);

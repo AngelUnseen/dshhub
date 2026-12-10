@@ -7,7 +7,7 @@ import { PluginSubmitButton } from './plugin-submit-button'
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, search }: { children: ReactNode; search?: { namespace?: string } }) => (
-    <a href={`/plugins/publish?namespace=${search?.namespace ?? ''}`}>{children}</a>
+    <a href={`/dashboard/plugins/publish?namespace=${search?.namespace ?? ''}`}>{children}</a>
   ),
 }))
 vi.mock('react-i18next', () => ({
@@ -27,7 +27,7 @@ it('renders a plain submission link without any capability query or disabled sta
 it('keeps the namespace deep-link prefill for the namespace plugin tab', () => {
   render(<PluginSubmitButton namespace="team" />)
   expect(screen.getByRole('link', { name: 'nav.publish' }).getAttribute('href'))
-    .toBe('/plugins/publish?namespace=team')
+    .toBe('/dashboard/plugins/publish?namespace=team')
 })
 
 it('lets the console header ask for its own wording', () => {

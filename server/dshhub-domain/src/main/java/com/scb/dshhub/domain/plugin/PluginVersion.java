@@ -82,6 +82,16 @@ public class PluginVersion {
     @Column(name = "staged_tarball_key", length = 512)
     private String stagedTarballKey;
 
+    /**
+     * 本次发布引用的插件头像私有对象键（{@code plugin-avatars/uploads/{uuid}.png}）。
+     *
+     * <p>与技能侧「头像候选绑定版本」同义：受理时由 {@code plugin_avatar_upload.plugin_version_id}
+     * 消费，上架时复制进 {@code dsh/icons/{pluginKey}.png} 并写入 {@code plugin.active_avatar_id}。
+     * 未选填为 {@code null}；包内图标只在没有生效头像时兜底。
+     */
+    @Column(name = "avatar_object_key", length = 512)
+    private String avatarObjectKey;
+
     @Column(name = "scan_attempt", nullable = false)
     private int scanAttempt;
 
@@ -280,6 +290,16 @@ public class PluginVersion {
 
     public String getStagedTarballKey() {
         return stagedTarballKey;
+    }
+
+    /** 本次发布引用的插件头像私有对象键；未选填为 {@code null}。 */
+    public String getAvatarObjectKey() {
+        return avatarObjectKey;
+    }
+
+    /** 受理时绑定已暂存头像：这里只记对象键，生效时机是版本真正上架。 */
+    public void setAvatarObjectKey(String avatarObjectKey) {
+        this.avatarObjectKey = avatarObjectKey;
     }
 
     public int getScanAttempt() {

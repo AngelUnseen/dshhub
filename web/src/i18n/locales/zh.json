@@ -4332,13 +4332,6 @@
           "YANKED": "已撤下"
         }
       },
-      "packageCard": {
-        "title": "插件包",
-        "empty": "未选择",
-        "git": "Git 仓库",
-        "entries": "个条目",
-        "pending": "待解析"
-      },
       "shortDescriptionPlaceholder": "一句话说明这个插件解决什么问题",
       "presentation": {
         "fromPackage": "来自当前插件包"

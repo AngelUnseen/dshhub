@@ -622,6 +622,24 @@ export const skillAvatarApi = {
   },
 }
 
+/** 插件头像暂存结果：与技能侧 `SkillAvatarUploadResponse` 同形（后端尚未进 OpenAPI 生成物）。 */
+export interface PluginAvatarUploadStaged {
+  uploadId: string
+  previewUrl: string
+  expiresAt: string
+}
+
+/** 插件发布页选填头像：只暂存到私有键，受理时随 publish 消费。 */
+export const pluginAvatarApi = {
+  stage(file: Blob): Promise<PluginAvatarUploadStaged> {
+    const body = new FormData()
+    body.append('file', file, 'avatar.png')
+    return fetchJson<PluginAvatarUploadStaged>(`${WEB_API_PREFIX}/plugins/avatar-uploads`, {
+      method: 'POST', headers: getCsrfHeaders(), body,
+    })
+  },
+}
+
 export const accountApi = {
   async initiateMerge(request: MergeInitiateRequest): Promise<MergeInitiateResponse> {
     return fetchJson<MergeInitiateResponse>('/api/v1/account/merge/initiate', {

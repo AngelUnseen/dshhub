@@ -23,7 +23,7 @@ test.describe('Dashboard Routes (Real API)', () => {
     await page.goto('/dashboard/skills')
     await expect(page.getByRole('heading', { name: 'My Skills' })).toBeVisible()
 
-    await page.goto('/skills/publish')
+    await page.goto('/dashboard/skills/publish')
     await expect(page.getByRole('heading', { name: 'Publish Skill' })).toBeVisible()
 
     await page.goto('/dashboard/namespaces')

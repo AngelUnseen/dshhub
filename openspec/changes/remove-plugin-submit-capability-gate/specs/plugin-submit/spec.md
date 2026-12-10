@@ -6,7 +6,7 @@
 
 - 插件市场页 `/plugins` 的「我的插件」与「提交插件」入口，必须只在 `useAuth().isAuthenticated`
   为 true 时渲染；未登录时顶部与空态均不得出现提交入口。
-- `PluginSubmitButton` 必须渲染为指向 `/dashboard/plugins/submit` 的链接，不得读取能力表，
+- `PluginSubmitButton` 必须渲染为指向 `/dashboard/plugins/publish` 的链接，不得读取能力表，
   不得出现 `disabled` 态或能力说明文案；传入 `namespace` 时必须保留为 search 预填参数。
 
 ### 空间选择
@@ -47,6 +47,6 @@
 
 ### 非成员空间深链
 
-- GIVEN 用户打开 `/dashboard/plugins/submit?namespace=<非成员空间>`
+- GIVEN 用户打开 `/dashboard/plugins/publish?namespace=<非成员空间>`
 - WHEN 成员空间列表加载完成
 - THEN 显示 `plugin.pages.spaceUnavailable`，提交按钮不存在，且不发出提交请求

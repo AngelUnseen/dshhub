@@ -116,7 +116,8 @@ public class PluginPublishController extends BaseApiController {
         requiredLogin(principal);
         PluginPublishCommand command = new PluginPublishCommand(namespace, request.fileId(),
                 request.visibility(), request.confirmWarnings(), request.displayName(),
-                request.shortDescription(), request.overview());
+                request.shortDescription(), request.overview(),
+                parseAvatarAction(request.avatarAction()), request.avatarUploadId());
         PluginSubmitAccepted accepted = publishService.publish(command, principal.userId(), userNsRoles,
                 principal.platformRoles(), AuditRequestContext.from(httpRequest));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
@@ -139,6 +140,20 @@ public class PluginPublishController extends BaseApiController {
         requiredLogin(principal);
         previewService.revoke(fileId, principal.userId());
         return ok("response.success.deleted", null);
+    }
+
+    /** 头像动作解析：缺省 {@code KEEP}，非法值一律 400（不猜用户意图）。 */
+    private static PluginPublishCommand.AvatarAction parseAvatarAction(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return PluginPublishCommand.AvatarAction.KEEP;
+        }
+        for (PluginPublishCommand.AvatarAction candidate
+                : PluginPublishCommand.AvatarAction.values()) {
+            if (candidate.name().equalsIgnoreCase(raw.trim())) {
+                return candidate;
+            }
+        }
+        throw new DomainBadRequestException("error.badRequest");
     }
 
     /** 来源类型解析：只认 {@code zip} / {@code git}，其余一律 400。 */

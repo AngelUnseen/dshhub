@@ -192,7 +192,7 @@ describe('My Skills interactions with real menu and dialog', () => {
     render(<MySkillsPage />)
     fireEvent.click(screen.getByRole('button', { name: 'mySkills.update' }))
     expect(navigate).toHaveBeenCalledTimes(1)
-    expect(navigate).toHaveBeenCalledWith({ to: '/skills/publish', search: { namespace: 'team', updateSkill: 'demo', updateName: 'Demo', visibility: 'PRIVATE' } })
+    expect(navigate).toHaveBeenCalledWith({ to: '/dashboard/skills/publish', search: { namespace: 'team', updateSkill: 'demo', updateName: 'Demo', visibility: 'PRIVATE' } })
   })
 
   it('restores scroll after detail navigation under the same URL and identity', async () => {
@@ -387,7 +387,7 @@ describe('My Skills interactions with real menu and dialog', () => {
     expect(navigate).not.toHaveBeenCalled()
     await waitFor(() => expect(navigate).toHaveBeenCalledOnce())
     expect(navigate).toHaveBeenCalledWith({
-      to: '/skills/publish',
+      to: '/dashboard/skills/publish',
       search: { namespace: 'team', updateSkill: 'demo', updateName: 'Demo', visibility: 'PRIVATE' },
     })
   })

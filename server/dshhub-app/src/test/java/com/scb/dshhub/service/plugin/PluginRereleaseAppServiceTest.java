@@ -194,7 +194,8 @@ class PluginRereleaseAppServiceTest {
         when(reviewTasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         PluginVersionStateService stateService = new PluginVersionStateService(plugins, versions,
                 publicationTasks, reports, mock(PluginScanWaiverRepository.class), indexStates,
-                mock(PluginIconStorePort.class), auditLogService, mock(RequestIdAccessor.class),
+                mock(PluginIconStorePort.class), mock(PluginAvatarUploadService.class),
+                auditLogService, mock(RequestIdAccessor.class),
                 new PluginSubmitRetryPolicy(5), clock, reviewTasks,
                 mock(org.springframework.context.ApplicationEventPublisher.class));
 
