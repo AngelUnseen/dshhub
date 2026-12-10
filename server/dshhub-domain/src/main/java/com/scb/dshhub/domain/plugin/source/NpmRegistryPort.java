@@ -17,6 +17,4 @@ public interface NpmRegistryPort {
     }
 
     void publish(Path tarball, String packageName, String version);
-
-    RegistryProbe probeAnonymousRead();
 }

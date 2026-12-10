@@ -12,7 +12,6 @@ import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
-import com.scb.dshhub.domain.plugin.source.RegistryProbe;
 import com.scb.dshhub.domain.plugin.source.TarballRef;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.HttpClientException;
@@ -183,40 +182,6 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
                 "attempt", 0,
                 "maxAttempts", 0,
                 "retryable", false));
-    }
-
-    @Override
-    public RegistryProbe probeAnonymousRead() {
-        if (!isConfigured()) {
-            return RegistryProbe.failed(UNREACHABLE);
-        }
-        String probeUri = registryUrl + "/-/ping";
-        try {
-            JsonNode ignored = httpClient.get(probeUri, JsonNode.class);
-            return RegistryProbe.ok(200);
-        } catch (HttpClientException e) {
-            if (e.getStatusCode() == 404) {
-                // registry 未实现 /-/ping 不代表不允许匿名读；退化为读一个不存在的包名探测授权态。
-                return probePackageEndpoint();
-            }
-            return RegistryProbe.failed(e.getStatusCode() == 0 ? UNREACHABLE : UNAUTHORIZED);
-        } catch (RuntimeException e) {
-            return RegistryProbe.failed(UNREACHABLE);
-        }
-    }
-
-    private RegistryProbe probePackageEndpoint() {
-        try {
-            httpClient.get(registryUrl + "/dshhub-probe-nonexistent-package", JsonNode.class);
-            return RegistryProbe.ok(200);
-        } catch (HttpClientException e) {
-            if (e.getStatusCode() == 404) {
-                return RegistryProbe.ok(404);
-            }
-            return RegistryProbe.failed(e.getStatusCode() == 0 ? UNREACHABLE : UNAUTHORIZED);
-        } catch (RuntimeException e) {
-            return RegistryProbe.failed(UNREACHABLE);
-        }
     }
 
     private JsonNode fetchDocument(String packageName) {

@@ -100,11 +100,10 @@ class NpmRegistryHttpAdapterQaProbeTest {
 
         adapter.resolveMetadata("demo", "1.0.0");
         adapter.resolveLatest("demo");
-        adapter.probeAnonymousRead();
 
         // HttpClient#get 签名根本没有 header 参数；唯一能带 header 的 post/postMultipart 从未被调用，
         // 因此注入客户端这条读路径在结构上不存在携带凭据的可能。
-        assertThat(client.calls()).hasSize(3).allSatisfy(call -> assertThat(call).startsWith("GET "));
+        assertThat(client.calls()).hasSize(2).allSatisfy(call -> assertThat(call).startsWith("GET "));
     }
 
     // ------------------------------------------------------------------

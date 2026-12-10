@@ -142,10 +142,9 @@ dshhub:
   # this block yet.
   plugin:
     npm:
-      registry-url: ${DSHHUB_NPM_REGISTRY_URL:}
-      registry-username: ${DSHHUB_NPM_REGISTRY_USERNAME:}
-      registry-password: ${DSHHUB_NPM_REGISTRY_PASSWORD:}
-      anonymous-read: ${DSHHUB_NPM_REGISTRY_ANONYMOUS_READ:true}
+      registry-url: ${DSHHUB_NPM_REGISTRY_URL:http://localhost:4873}
+      registry-username: ${DSHHUB_NPM_REGISTRY_USERNAME:dshhub}
+      registry-password: ${DSHHUB_NPM_REGISTRY_PASSWORD:dshhub_dev}
     git:
       allowed-hosts: ${DSHHUB_PLUGIN_GIT_ALLOWED_HOSTS:}
       allowed-path-prefixes: ${DSHHUB_PLUGIN_GIT_ALLOWED_PATH_PREFIXES:}
