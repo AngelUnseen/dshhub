@@ -80,9 +80,8 @@ public class PluginPublishController extends BaseApiController {
             @RequestParam(value = "gitUrl", required = false) String gitUrl,
             @AuthenticationPrincipal PlatformPrincipal principal)
             throws IOException {
-        String actorId = requireActor(principal);
-        PluginPreviewSourceType type = parseSourceType(sourceType);
-        PluginPreviewCommand command = switch (type) {
+        requiredLogin(principal);
+        PluginPreviewCommand command = switch (parseSourceType(sourceType)) {
             case ZIP -> {
                 if (packageFile == null || packageFile.isEmpty()) {
                     throw new DomainBadRequestException("error.badRequest");
@@ -97,7 +96,7 @@ public class PluginPublishController extends BaseApiController {
                 yield PluginPreviewCommand.git(gitUrl);
             }
         };
-        return ok("response.success.read", previewService.preview(command, actorId));
+        return ok("response.success.read", previewService.preview(command, principal.userId()));
     }
 
     /**
@@ -112,13 +111,13 @@ public class PluginPublishController extends BaseApiController {
             @PathVariable("namespace") String namespace,
             @RequestBody PluginPublishRequest request,
             @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             HttpServletRequest httpRequest) {
-        String actorId = requireActor(principal);
+        requiredLogin(principal);
         PluginPublishCommand command = new PluginPublishCommand(namespace, request.fileId(),
                 request.visibility(), request.confirmWarnings(), request.displayName(),
                 request.shortDescription(), request.overview());
-        PluginSubmitAccepted accepted = publishService.publish(command, actorId, roles,
+        PluginSubmitAccepted accepted = publishService.publish(command, principal.userId(), userNsRoles,
                 AuditRequestContext.from(httpRequest));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(responseFactory().ok("response.success.accepted",
@@ -137,7 +136,8 @@ public class PluginPublishController extends BaseApiController {
     public ApiResponse<Void> revokePreview(
             @RequestParam("fileId") String fileId,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        previewService.revoke(fileId, requireActor(principal));
+        requiredLogin(principal);
+        previewService.revoke(fileId, principal.userId());
         return ok("response.success.deleted", null);
     }
 

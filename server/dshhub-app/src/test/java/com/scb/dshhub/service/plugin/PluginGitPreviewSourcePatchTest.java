@@ -39,10 +39,11 @@ class PluginGitPreviewSourcePatchTest {
             "https://git.example.com/team/demo.git");
 
     private PluginGitPreviewSource source() {
+        PluginPackageInspector inspector = new PluginPackageInspector();
         return new PluginGitPreviewSource(resolver,
                 new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L, 512L * 1024L, 10,
                         8L * 1024L * 1024L),
-                new PluginPackageInspector(), new PluginMetadataParser());
+                inspector, new PluginMetadataParser(), new PluginIconPrecheck(inspector));
     }
 
     /** 远端导出一棵只有 {@code package.json}（+ 可选补丁清单）的树。 */
@@ -78,9 +79,20 @@ class PluginGitPreviewSourcePatchTest {
     void repositoryWithTheCordisPatchFilePassesPreview() throws Exception {
         exportTreeWith(true);
         PluginGitPreviewSource.Result result = source().preview(url);
-        assertThat(result.ok()).isTrue();
         assertThat(result.packageName()).isEqualTo("@team/git-demo");
         assertThat(result.version()).isEqualTo("1.0.0");
-        assertThat(result.errorCode()).isNull();
+        assertThat(result.sha512()).isNotBlank();
+    }
+
+    @Test
+    void preflightFailureIsThrownInsteadOfReturnedAsAReport() {
+        when(resolver.preflight(any())).thenReturn(
+                new GitPreflightResult(false,
+                        new GitPreflightResult.Checks(true, false, false, false, false, false, false, false),
+                        null, GitTransport.SSH_KEY, "PLUGIN_GIT_HOST_NOT_ALLOWED"));
+
+        assertThatThrownBy(() -> source().preview(url))
+                .isInstanceOf(LocalizedDomainException.class)
+                .extracting("errorCode").isEqualTo("PLUGIN_GIT_HOST_NOT_ALLOWED");
     }
 }

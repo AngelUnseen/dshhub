@@ -109,9 +109,7 @@ public class UserManagementController extends BaseApiController {
     @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
     public ApiResponse<Void> triggerPasswordReset(@PathVariable String userId,
                                                   @AuthenticationPrincipal PlatformPrincipal principal) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
         passwordResetService.adminTriggerPasswordReset(userId, principal.userId());
         return ok("response.auth.password.reset.requested", null);
     }

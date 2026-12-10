@@ -43,9 +43,7 @@ public class MyPluginController extends BaseApiController {
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String namespace,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
 
         return ok(
                 "response.success.read",

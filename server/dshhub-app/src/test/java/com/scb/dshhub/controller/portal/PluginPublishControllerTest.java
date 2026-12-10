@@ -13,7 +13,7 @@ import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.exception.UnauthorizedException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginPreviewResponse;
@@ -43,7 +43,7 @@ import org.springframework.mock.web.MockMultipartFile;
  *
  * <p>控制器只做四件事：取可信身份、把载荷翻译成命令、转发、把 202 与 200 组装成响应体。
  * 归属、幂等、包名占用、审计全部在 {@code PluginPublishAppService}（那里有独立用例）；
- * 这里钉住「未登录 401」「sourceType 非法 400」和「202 与 guidance 原样透传」。
+ * 这里钉住「未登录 403」「sourceType 非法 400」和「202 与 guidance 原样透传」。
  */
 class PluginPublishControllerTest {
 
@@ -94,15 +94,15 @@ class PluginPublishControllerTest {
     }
 
     @Test
-    @DisplayName("未登录：401 PLUGIN_AUTH_UNAUTHENTICATED，不触达服务层")
+    @DisplayName("未登录：401 error.auth.required，与其它控制器同一判法，不触达服务层")
     void rejectsAnonymousCallers() {
-        var failure = assertThrows(LocalizedDomainException.class,
+        var failure = assertThrows(UnauthorizedException.class,
                 () -> controller.publish("team",
                         new PluginPublishRequest("plugin/preview/u/package.tgz", "PUBLIC", List.of(), null, null, null),
                         null, Map.of(), null));
 
-        assertThat(failure.statusCode()).isEqualTo(401);
-        assertThat(failure.errorCode()).isEqualTo("PLUGIN_AUTH_UNAUTHENTICATED");
+        assertThat(failure.status()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(failure.messageCode()).isEqualTo("error.auth.required");
         verifyNoInteractions(publishService);
     }
 
@@ -134,7 +134,7 @@ class PluginPublishControllerTest {
                 new byte[]{1, 2, 3});
         when(previewService.preview(any(), eq("author")))
                 .thenReturn(new PluginPreviewResponse("plugin/preview/u/package.tgz", "sha", "p",
-                        "1.0.0", "zip", 1, 3L, List.of(), true, Map.of(), null, null, null));
+                        "1.0.0", "zip", 1, 3L, List.of(), null, null));
 
         ApiResponse<PluginPreviewResponse> zip = controller.preview("zip", file, null, principal);
         assertThat(zip.data().fileId()).isEqualTo("plugin/preview/u/package.tgz");

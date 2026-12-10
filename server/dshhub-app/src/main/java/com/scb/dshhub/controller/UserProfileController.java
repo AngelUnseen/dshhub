@@ -78,7 +78,7 @@ public class UserProfileController extends BaseApiController {
     @GetMapping
     public ApiResponse<UserProfileResponse> getProfile(
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        requireAuth(principal);
+        requiredLogin(principal);
 
         UserAccount user = userAccountRepository.findById(principal.userId())
                 .orElseThrow(() -> new UnauthorizedException("error.auth.required"));
@@ -120,7 +120,7 @@ public class UserProfileController extends BaseApiController {
             Authentication authentication,
             @Valid @RequestBody UpdateProfileRequest request,
             HttpServletRequest httpRequest) {
-        requireAuth(principal);
+        requiredLogin(principal);
 
         if (!request.hasChanges()) {
             throw new IllegalArgumentException("error.profile.noChanges");
@@ -223,14 +223,5 @@ public class UserProfileController extends BaseApiController {
             ip = ip.split(",")[0].trim();
         }
         return ip;
-    }
-
-    /**
-     * 校验登录身份。
-     */
-    private void requireAuth(PlatformPrincipal principal) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
     }
 }

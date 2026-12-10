@@ -217,15 +217,6 @@ public class NamespaceController extends BaseApiController {
     }
 
     /**
-     * 校验浏览器会话。
-     */
-    private void requireBrowserSession(PlatformPrincipal principal, HttpServletRequest request) {
-        if (principal == null || "api_token".equals(principal.oauthProvider()) || request.getSession(false) == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
-    }
-
-    /**
      * 获取平台角色。
      */
     private Set<String> platformRoles(PlatformPrincipal principal) {
@@ -304,9 +295,8 @@ public class NamespaceController extends BaseApiController {
             @PathVariable String userId,
             @Valid @RequestBody TeamAutoPublicationRequest request,
             @RequestAttribute("userId") String operatorUserId,
-            @AuthenticationPrincipal PlatformPrincipal principal,
-            HttpServletRequest httpRequest) {
-        requireBrowserSession(principal, httpRequest);
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        requiredLogin(principal);
         return ok("response.success.updated",
                 namespacePortalCommandAppService.setTeamAutoPublication(
                         slug,

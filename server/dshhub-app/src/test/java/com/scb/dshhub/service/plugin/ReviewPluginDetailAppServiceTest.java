@@ -84,8 +84,8 @@ class ReviewPluginDetailAppServiceTest {
     private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
     private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
-    private static final ReviewPluginDetailAppService.Actor ADMIN =
-            new ReviewPluginDetailAppService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
+    private static final String ADMIN_ID = "admin";
+    private static final Map<Long, NamespaceRole> ADMIN_ROLES = Map.of(NAMESPACE_ID, NamespaceRole.ADMIN);
 
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
@@ -204,20 +204,17 @@ class ReviewPluginDetailAppServiceTest {
     @ParameterizedTest
     @EnumSource(Operation.class)
     void deniesUnauthorizedAndUnavailableRequestsBeforeReadingTheArchive(Operation operation) {
-        assertStatus(401, () -> call(operation,
-                new ReviewPluginDetailAppService.Actor(null, Map.of(), null)));
-        assertStatus(403, () -> call(operation, new ReviewPluginDetailAppService.Actor(
-                "member", Map.of(NAMESPACE_ID, NamespaceRole.MEMBER), null)));
-        assertStatus(403, () -> call(operation,
-                new ReviewPluginDetailAppService.Actor("outsider", Map.of(), null)));
+        assertStatus(401, () -> call(operation, null, Map.of()));
+        assertStatus(403, () -> call(operation, "member", Map.of(NAMESPACE_ID, NamespaceRole.MEMBER)));
+        assertStatus(403, () -> call(operation, "outsider", Map.of()));
         // 无审核任务、非作者、非空间管理员：读不到别人的版本。
         verifyNoInteractions(archive);
 
         when(version.getStagedTarballKey()).thenReturn(null);
-        assertStatus(410, () -> call(operation, ADMIN));
+        assertStatus(410, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
         when(version.getStagedTarballKey()).thenReturn(VERSION_KEY);
         when(storage.exists(VERSION_KEY)).thenReturn(false);
-        assertStatus(410, () -> call(operation, ADMIN));
+        assertStatus(410, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
         verifyNoInteractions(archive);
     }
 
@@ -226,16 +223,14 @@ class ReviewPluginDetailAppServiceTest {
     void aMissingVersionIsFourOhFourWithoutTouchingStorage(Operation operation) {
         when(versions.findById(VERSION_ID)).thenReturn(Optional.empty());
 
-        assertStatus(404, () -> call(operation, ADMIN));
+        assertStatus(404, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
         verifyNoInteractions(storage, archive);
     }
 
     @ParameterizedTest
     @EnumSource(Operation.class)
     void theAuthorCanBrowseTheirOwnStagedPackage(Operation operation) {
-        var author = new ReviewPluginDetailAppService.Actor("author", Map.of(), null);
-
-        call(operation, author);
+        call(operation, "author", Map.of());
 
         verify(storage).exists(VERSION_KEY);
     }
@@ -243,21 +238,22 @@ class ReviewPluginDetailAppServiceTest {
     @ParameterizedTest
     @EnumSource(Operation.class)
     void aReviewerReachesThePackageOnlyThroughTheReviewTask(Operation operation) {
-        var reviewer = new ReviewPluginDetailAppService.Actor("platform-admin", Map.of(), null);
+        String reviewerId = "platform-admin";
+        Map<Long, NamespaceRole> reviewerRoles = Map.of();
         var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author");
         when(reviewTasks.findBySubjectTypeAndSubjectIdAndSubjectVersionOrderBySubmittedAtDescIdDesc(
                 ReviewSubjectType.PLUGIN_VERSION, PLUGIN_ID, "1.0.0")).thenReturn(List.of(task));
 
-        assertStatus(403, () -> call(operation, reviewer));
+        assertStatus(403, () -> call(operation, reviewerId, reviewerRoles));
         verifyNoInteractions(archive, storage);
 
         var namespace = new Namespace("team", "Team", "owner");
         var platformRoles = Set.of("SKILL_ADMIN");
-        when(rbac.getUserRoleCodes(reviewer.userId())).thenReturn(platformRoles);
-        when(reviewPermissions.canViewReview(task, reviewer.userId(), namespace.getType(),
-                reviewer.namespaceRoles(), platformRoles)).thenReturn(true);
+        when(rbac.getUserRoleCodes(reviewerId)).thenReturn(platformRoles);
+        when(reviewPermissions.canViewReview(task, reviewerId, namespace.getType(),
+                reviewerRoles, platformRoles)).thenReturn(true);
 
-        call(operation, reviewer);
+        call(operation, reviewerId, reviewerRoles);
         verify(storage).exists(VERSION_KEY);
     }
 
@@ -265,7 +261,7 @@ class ReviewPluginDetailAppServiceTest {
     void changedStoredBytesAreRejectedBeforeReadingAnyText() {
         when(storage.getObject(VERSION_KEY)).thenAnswer(invocation -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
 
-        var failure = assertThrows(LocalizedDomainException.class, () -> call(Operation.TEXT, ADMIN));
+        var failure = assertThrows(LocalizedDomainException.class, () -> call(Operation.TEXT, ADMIN_ID, ADMIN_ROLES));
 
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
         assertThat(failure.statusCode()).isEqualTo(409);
@@ -276,7 +272,7 @@ class ReviewPluginDetailAppServiceTest {
     @ParameterizedTest
     @EnumSource(Operation.class)
     void recordsSuccessfulReadsOrFailsClosedWhenAuditCannotBeWritten(Operation operation) throws Exception {
-        call(operation, ADMIN);
+        call(operation, ADMIN_ID, ADMIN_ROLES);
         var detail = ArgumentCaptor.forClass(String.class);
         verify(audit).record(eq("admin"), eq(operation.versionAction), eq("PLUGIN_VERSION"),
                 eq(VERSION_ID), nullable(String.class), nullable(String.class), nullable(String.class),
@@ -291,15 +287,15 @@ class ReviewPluginDetailAppServiceTest {
         when(audit.record(eq("admin"), eq(operation.versionAction), eq("PLUGIN_VERSION"),
                 eq(VERSION_ID), nullable(String.class), nullable(String.class), nullable(String.class), any()))
                 .thenThrow(new IllegalStateException("audit store unavailable"));
-        assertStatus(503, () -> call(operation, ADMIN));
+        assertStatus(503, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
     }
 
     @Test
     void versionFileReadsUseVersionSnapshotAndAuditTheVersionTarget() throws Exception {
-        StagedFileListing listing = service.listVersion(VERSION_ID, ADMIN);
+        StagedFileListing listing = service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
         assertThat(listing.entries()).extracting(StagedFileEntry::path).containsExactly(PATH);
-        assertThat(service.readVersionText(VERSION_ID, PATH, ADMIN).bytes()).isEqualTo(TEXT);
-        assertThat(service.openVersionDownload(VERSION_ID, PATH, ADMIN).bytes()).isEqualTo(TEXT);
+        assertThat(service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null).bytes()).isEqualTo(TEXT);
+        assertThat(service.openVersionDownload(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null).bytes()).isEqualTo(TEXT);
 
         var auditDetail = ArgumentCaptor.forClass(String.class);
         verify(audit, times(3)).record(eq("admin"), any(), eq("PLUGIN_VERSION"), eq(VERSION_ID),
@@ -311,10 +307,9 @@ class ReviewPluginDetailAppServiceTest {
 
     @Test
     void versionFileAccessRejectsAPlainNamespaceMemberBeforeStorage() {
-        var member = new ReviewPluginDetailAppService.Actor("member",
-                Map.of(NAMESPACE_ID, NamespaceRole.MEMBER), null);
+        Map<Long, NamespaceRole> memberRoles = Map.of(NAMESPACE_ID, NamespaceRole.MEMBER);
 
-        assertStatus(403, () -> service.listVersion(VERSION_ID, member));
+        assertStatus(403, () -> service.listVersion(VERSION_ID, "member", memberRoles, null));
 
         verifyNoInteractions(storage, archive);
         verify(audit).record(eq("member"), eq("PLUGIN_VERSION_FILES_VIEWED"),
@@ -325,16 +320,16 @@ class ReviewPluginDetailAppServiceTest {
     @Test
     void concurrentRequestsShareIndexAndChangedShaRequiresAnotherRead() throws Exception {
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            Callable<StagedFileListing> request = () -> service.listVersion(VERSION_ID, ADMIN);
+            Callable<StagedFileListing> request = () -> service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
             for (var result : executor.invokeAll(Collections.nCopies(10, request))) {
                 assertThat(result.get().entries()).extracting(StagedFileEntry::path).containsExactly(PATH);
             }
         }
-        service.listVersion(VERSION_ID, ADMIN);
+        service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
         verify(archive, times(1)).readIndex(any(), eq(LIMITS));
 
         stage("new staged archive".getBytes(StandardCharsets.UTF_8));
-        service.listVersion(VERSION_ID, ADMIN);
+        service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
         verify(archive, times(2)).readIndex(any(), eq(LIMITS));
     }
 
@@ -355,11 +350,11 @@ class ReviewPluginDetailAppServiceTest {
         assertThat(assertThrows(LocalizedDomainException.class, operation::run).statusCode()).isEqualTo(status);
     }
 
-    private void call(Operation operation, ReviewPluginDetailAppService.Actor actor) {
+    private void call(Operation operation, String userId, Map<Long, NamespaceRole> roles) {
         switch (operation) {
-            case LIST -> service.listVersion(VERSION_ID, actor);
-            case TEXT -> service.readVersionText(VERSION_ID, PATH, actor);
-            case DOWNLOAD -> service.openVersionDownload(VERSION_ID, PATH, actor);
+            case LIST -> service.listVersion(VERSION_ID, userId, roles, null);
+            case TEXT -> service.readVersionText(VERSION_ID, PATH, userId, roles, null);
+            case DOWNLOAD -> service.openVersionDownload(VERSION_ID, PATH, userId, roles, null);
         }
     }
 

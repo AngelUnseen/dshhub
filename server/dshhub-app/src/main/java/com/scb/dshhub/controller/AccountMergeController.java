@@ -43,9 +43,7 @@ public class AccountMergeController extends BaseApiController {
     @PostMapping("/initiate")
     public ApiResponse<MergeInitiateResponse> initiate(@AuthenticationPrincipal PlatformPrincipal principal,
                                                        @Valid @RequestBody MergeInitiateRequest request) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
         var result = accountMergeService.initiate(principal.userId(), request.secondaryIdentifier());
         return ok("response.success.created", new MergeInitiateResponse(
             result.mergeRequestId(),
@@ -62,9 +60,7 @@ public class AccountMergeController extends BaseApiController {
         @AuthenticationPrincipal PlatformPrincipal principal,
         @PathVariable Long mergeRequestId
     ) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
         var details = accountMergeService.getApprovalDetails(principal.userId(), mergeRequestId);
         return ok("response.success.read", new MergeApprovalDetailsResponse(
             details.mergeRequestId(), details.primaryUserId(), details.primaryDisplayName(), details.expiresAt().toString()
@@ -77,9 +73,7 @@ public class AccountMergeController extends BaseApiController {
     @PostMapping("/verify")
     public ApiResponse<MessageResponse> verify(@AuthenticationPrincipal PlatformPrincipal principal,
                                                @Valid @RequestBody MergeVerifyRequest request) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
         accountMergeService.verify(
             principal.userId(),
             request.mergeRequestId()
@@ -93,9 +87,7 @@ public class AccountMergeController extends BaseApiController {
     @PostMapping("/confirm")
     public ApiResponse<MessageResponse> confirm(@AuthenticationPrincipal PlatformPrincipal principal,
                                                 @Valid @RequestBody ConfirmMergeRequest request) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
         accountMergeService.confirm(principal.userId(), request.mergeRequestId());
         return ok("response.success.updated", new MessageResponse("Account merge completed"));
     }
@@ -106,9 +98,7 @@ public class AccountMergeController extends BaseApiController {
     @PostMapping("/cancel")
     public ApiResponse<MessageResponse> cancel(@AuthenticationPrincipal PlatformPrincipal principal,
                                                @Valid @RequestBody CancelMergeRequest request) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
         accountMergeService.cancel(principal.userId(), request.mergeRequestId());
         return ok("response.success.updated", new MessageResponse("Account merge cancelled"));
     }

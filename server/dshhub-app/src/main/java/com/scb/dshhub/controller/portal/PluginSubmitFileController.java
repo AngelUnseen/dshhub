@@ -1,8 +1,5 @@
 package com.scb.dshhub.controller.portal;
 
-import com.scb.dshhub.domain.shared.exception.DomainUnauthenticatedException;
-
-
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -39,15 +36,15 @@ public class PluginSubmitFileController extends BaseApiController {
     private static final MediaType TEXT_PLAIN_UTF8 = new MediaType("text", "plain", StandardCharsets.UTF_8);
     private static final MediaType OCTET_STREAM = MediaType.APPLICATION_OCTET_STREAM;
 
-    private final ReviewPluginDetailAppService pluginReviewDetails;
+    private final ReviewPluginDetailAppService reviewPluginDetailAppService;
 
     /**
      * 创建待审插件文件浏览与下载控制器。
      */
-    public PluginSubmitFileController(ReviewPluginDetailAppService pluginReviewDetails,
+    public PluginSubmitFileController(ReviewPluginDetailAppService reviewPluginDetailAppService,
                                           ApiResponseFactory responseFactory) {
         super(responseFactory);
-        this.pluginReviewDetails = pluginReviewDetails;
+        this.reviewPluginDetailAppService = reviewPluginDetailAppService;
     }
 
     /**
@@ -58,13 +55,14 @@ public class PluginSubmitFileController extends BaseApiController {
     public ResponseEntity<PluginStagedFileListingResponse> listing(
             @PathVariable Long versionId,
             @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             HttpServletRequest request) {
-        ReviewPluginDetailAppService.Actor actor = requireActor(principal, roles, request);
+        requiredLogin(principal);
         return ResponseEntity.ok()
                 .headers(securityHeaders())
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(toListingResponse(pluginReviewDetails.listVersion(versionId, actor)));
+                .body(toListingResponse(reviewPluginDetailAppService.listVersion(versionId,
+                        principal.userId(), userNsRoles, AuditRequestContext.from(request))));
     }
 
     /**
@@ -76,10 +74,11 @@ public class PluginSubmitFileController extends BaseApiController {
             @PathVariable Long versionId,
             @RequestParam("path") String path,
             @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             HttpServletRequest request) {
-        ReviewPluginDetailAppService.Actor actor = requireActor(principal, roles, request);
-        ReviewPluginDetailAppService.StagedFilePayload payload = pluginReviewDetails.readVersionText(versionId, path, actor);
+        requiredLogin(principal);
+        ReviewPluginDetailAppService.StagedFilePayload payload = reviewPluginDetailAppService.readVersionText(
+                versionId, path, principal.userId(), userNsRoles, AuditRequestContext.from(request));
         if (payload.binary() || payload.bytes() == null) {
             PluginStagedFileBinaryMetaResponse meta = new PluginStagedFileBinaryMetaResponse(
                     true, payload.detectedType(), payload.entry().path(),
@@ -106,10 +105,11 @@ public class PluginSubmitFileController extends BaseApiController {
             @PathVariable Long versionId,
             @RequestParam("path") String path,
             @AuthenticationPrincipal PlatformPrincipal principal,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             HttpServletRequest request) {
-        ReviewPluginDetailAppService.Actor actor = requireActor(principal, roles, request);
-        ReviewPluginDetailAppService.StagedFilePayload payload = pluginReviewDetails.openVersionDownload(versionId, path, actor);
+        requiredLogin(principal);
+        ReviewPluginDetailAppService.StagedFilePayload payload = reviewPluginDetailAppService.openVersionDownload(
+                versionId, path, principal.userId(), userNsRoles, AuditRequestContext.from(request));
         return ResponseEntity.ok()
                 .headers(securityHeaders())
                 .contentType(OCTET_STREAM)
@@ -128,19 +128,6 @@ public class PluginSubmitFileController extends BaseApiController {
         headers.setCacheControl("no-store");
         headers.set("Cross-Origin-Resource-Policy", "same-origin");
         return headers;
-    }
-
-    /**
-     * 获取文件访问者身份。
-     */
-    private ReviewPluginDetailAppService.Actor requireActor(PlatformPrincipal principal,
-                                                       Map<Long, NamespaceRole> roles,
-                                                       HttpServletRequest request) {
-        if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
-            throw new DomainUnauthenticatedException("plugin.error.unauthenticated", "PLUGIN_AUTH_UNAUTHENTICATED", Map.of());
-        }
-        return new ReviewPluginDetailAppService.Actor(principal.userId(), roles,
-                AuditRequestContext.from(request));
     }
 
     /**

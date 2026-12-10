@@ -43,9 +43,7 @@ public class MyStarController extends BaseApiController {
             @RequestParam(defaultValue = "12") int size,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> namespaceRoles) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
 
         return ok("response.success.read", mySkillAppService.listMyStars(principal.userId(), page, size, namespaceRoles, principal.platformRoles()));
     }

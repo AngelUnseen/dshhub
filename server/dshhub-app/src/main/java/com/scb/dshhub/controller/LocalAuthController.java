@@ -123,9 +123,7 @@ public class LocalAuthController extends BaseApiController {
     @RateLimit(category = "auth-change-password", authenticated = 5, anonymous = 20, windowSeconds = 300)
     public ApiResponse<Void> changePassword(@AuthenticationPrincipal PlatformPrincipal principal,
                                             @Valid @RequestBody ChangePasswordRequest request) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
         localAuthService.changePassword(principal.userId(), request.currentPassword(), request.newPassword());
         return ok("response.success.updated", null);
     }

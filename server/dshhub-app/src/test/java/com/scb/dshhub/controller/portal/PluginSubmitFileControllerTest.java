@@ -100,7 +100,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S1: the listing endpoint carries the security header trio")
     void listingCarriesSecurityHeaders() throws Exception {
         loginAsAdmin();
-        when(pluginReviewDetails.listVersion(eq(SUBMISSION_ID), any())).thenReturn(new StagedFileListing(
+        when(pluginReviewDetails.listVersion(eq(SUBMISSION_ID), any(), any(), any())).thenReturn(new StagedFileListing(
                 SUBMISSION_ID, "abc123", Instant.parse("2026-12-01T00:00:00Z"), 1, TEXT.length,
                 LIMITS, List.of(ENTRY)));
 
@@ -118,7 +118,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S2: evil.html is returned as text/plain with byte-identical body and the header trio")
     void htmlFileIsReturnedAsPlainTextWithIdenticalBytes() throws Exception {
         loginAsAdmin();
-        when(pluginReviewDetails.readVersionText(eq(SUBMISSION_ID), eq(PATH), any())).thenReturn(
+        when(pluginReviewDetails.readVersionText(eq(SUBMISSION_ID), eq(PATH), any(), any(), any())).thenReturn(
                 new ReviewPluginDetailAppService.StagedFilePayload(ENTRY, TEXT, false, "text/plain"));
 
         byte[] body = mockMvc.perform(get("/api/v1/plugins/versions/11/files/content")
@@ -137,7 +137,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S3: the download endpoint forces octet-stream + attachment + nosniff")
     void downloadForcesOctetStreamAndAttachment() throws Exception {
         loginAsAdmin();
-        when(pluginReviewDetails.openVersionDownload(eq(SUBMISSION_ID), eq(PATH), any())).thenReturn(
+        when(pluginReviewDetails.openVersionDownload(eq(SUBMISSION_ID), eq(PATH), any(), any(), any())).thenReturn(
                 new ReviewPluginDetailAppService.StagedFilePayload(ENTRY, TEXT, true, "application/octet-stream"));
 
         mockMvc.perform(get("/api/v1/plugins/versions/11/files/download")
@@ -156,7 +156,7 @@ class PluginSubmitFileControllerTest {
     void anonymousCallersAreRejectedWith401() throws Exception {
         mockMvc.perform(get("/api/v1/plugins/versions/11/files"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.errorCode").value("PLUGIN_AUTH_UNAUTHENTICATED"));
+                .andExpect(jsonPath("$.msg").value("error.auth.required"));
         org.mockito.Mockito.verifyNoInteractions(pluginReviewDetails);
     }
 
@@ -164,7 +164,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S8: plain namespace members are rejected 403 by the service")
     void plainMembersAreRejectedWith403() throws Exception {
         loginAs(new PlatformPrincipal("member", "Member", null, null, null, Set.of()), "member");
-        when(pluginReviewDetails.listVersion(eq(SUBMISSION_ID), any())).thenThrow(new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of()));
+        when(pluginReviewDetails.listVersion(eq(SUBMISSION_ID), any(), any(), any())).thenThrow(new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of()));
 
         mockMvc.perform(get("/api/v1/plugins/versions/11/files"))
                 .andExpect(status().isForbidden())
@@ -175,7 +175,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S9: tampered staged packages answer 409 with an empty body")
     void tamperedPackageAnswersEmptyBody409() throws Exception {
         loginAsAdmin();
-        when(pluginReviewDetails.readVersionText(eq(SUBMISSION_ID), eq(PATH), any())).thenThrow(
+        when(pluginReviewDetails.readVersionText(eq(SUBMISSION_ID), eq(PATH), any(), any(), any())).thenThrow(
                 new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of("versionId", SUBMISSION_ID,
                                 "expectedSha512Prefix", "aaaaaaaaaaaaaaaa",
                                 "actualSha512Prefix", "bbbbbbbbbbbbbbbb")));
@@ -192,7 +192,7 @@ class PluginSubmitFileControllerTest {
     @DisplayName("S5 at the HTTP layer: traversal query params answer 400 from the service guard")
     void traversalParamsAreRejectedWith400() throws Exception {
         loginAsAdmin();
-        when(pluginReviewDetails.readVersionText(any(), eq("../../etc/passwd"), any())).thenThrow(
+        when(pluginReviewDetails.readVersionText(any(), eq("../../etc/passwd"), any(), any(), any())).thenThrow(
                 new DomainBadRequestException("plugin.error.stagedFilePathInvalid", "PLUGIN_FILE_PATH_INVALID", Map.of()));
 
         mockMvc.perform(get("/api/v1/plugins/versions/11/files/content")

@@ -222,7 +222,8 @@ public class PluginLifecycleController extends BaseApiController {
                                           @AuthenticationPrincipal PlatformPrincipal principal,
                                           @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
                                           HttpServletRequest httpRequest) {
-        String userId = requireActor(principal);
+        requiredLogin(principal);
+        String userId = principal.userId();
         publishRetryService.retryPublish(namespace, slug, version, userId, userNsRoles,
                 principal.platformRoles(), AuditRequestContext.from(httpRequest));
         return ok("response.success.updated", null);

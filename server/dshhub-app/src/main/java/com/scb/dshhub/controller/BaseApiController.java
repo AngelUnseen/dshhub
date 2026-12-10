@@ -1,10 +1,11 @@
 package com.scb.dshhub.controller;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
-import com.scb.dshhub.domain.shared.exception.DomainUnauthenticatedException;
+import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import java.util.Map;
+import com.scb.dshhub.exception.UnauthorizedException;
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * API 控制器基类。
@@ -35,17 +36,23 @@ public abstract class BaseApiController {
     }
 
     /**
-     * 取已登录用户标识；未登录按插件链路的统一语义拒绝。
+     * 检查用户是否登录
      *
-     * <p>此前三个控制器各写一份同样的判空，三份实现唯一的差别是缩进。
-     * 收敛到这里之后，「未登录」只有一种错误码与一组文案。
+     * @param principal 认证信息
      */
-    protected String requireActor(PlatformPrincipal principal) {
-        if (principal == null || principal.userId() == null || principal.userId().isBlank()) {
-            throw new DomainUnauthenticatedException("plugin.error.unauthenticated",
-                    "PLUGIN_AUTH_UNAUTHENTICATED", Map.of());
+    protected void requiredLogin(PlatformPrincipal principal) {
+        if (principal == null) {
+            throw new UnauthorizedException("error.auth.required");
         }
-        return principal.userId();
+    }
+
+    /**
+     * 检查用户是否登录，防机器人
+     */
+    protected void requiredLogin(PlatformPrincipal principal, HttpServletRequest request) {
+        if (principal == null || "api_token".equals(principal.oauthProvider()) || request.getSession(false) == null) {
+            throw new UnauthorizedException("error.auth.required");
+        }
     }
 }
 

@@ -82,10 +82,11 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   const url = typeof input === 'string' ? input : String(input)
   if (url.includes('/api/web/plugins/preview') && init?.method === 'POST') {
     if (previewReply.kind === 'error') {
+      const { status, errorCode } = previewReply
       return {
         ok: false,
-        status: previewReply.status,
-        json: async () => ({ code: previewReply.status, msg: previewReply.errorCode, errorCode: previewReply.errorCode }),
+        status,
+        json: async () => ({ code: status, msg: errorCode, errorCode }),
       } as unknown as Response
     }
     return envelope(previewReply.body)

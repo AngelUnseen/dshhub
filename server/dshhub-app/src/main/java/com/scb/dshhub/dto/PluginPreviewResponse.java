@@ -1,22 +1,20 @@
 package com.scb.dshhub.dto;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * {@code POST /api/v1|/api/web/plugins/preview} 的 200 载荷（决策定稿 §二）。
  *
- * <p>这是「预检报告」，不是「操作失败」：{@code ok=false} 依旧 200，
- * 失败原因用稳定 {@code errorCode} 表达（目前只有 git 侧会产生），前端按唯一错误码映射取文案。
+ * <p>与技能侧预检同形：<b>只有一种成功形态</b>。检查不通过一律走 4xx/5xx 异常
+ * （git 的 {@code PLUGIN_GIT_*} 一族由 {@code GitErrors} 决定状态码），
+ * 不再用 {@code ok=false} 把失败包装成 200，也不在成功体里携带 {@code checks}/{@code errorCode}。
  *
  * <p>{@code fileId} 是不透明的裸对象键，客户端只负责原样回传，<b>不解析、不拼接</b>。
  * 服务端也不会把它写进日志、审计或错误体（决策定稿 §四「不外溢」）。
  *
- * @param fileId            受理凭据；{@code ok=false} 时为 {@code null}
+ * @param fileId            受理凭据
  * @param warnings          需要用户确认的提示（{@code confirmWarnings}）；无提示时空数组
- * @param checks            git 侧的连接检查报告；zip 侧为空对象
  * @param resolved          git 侧解析出的默认分支与 commit；zip 侧为 {@code null}
- * @param errorCode         {@code ok=false} 时的稳定错误码
  */
 public record PluginPreviewResponse(String fileId,
                                     String sha512,
@@ -26,10 +24,7 @@ public record PluginPreviewResponse(String fileId,
                                     int entryCount,
                                     long uncompressedBytes,
                                     List<String> warnings,
-                                    boolean ok,
-                                    Map<String, Boolean> checks,
                                     Resolved resolved,
-                                    String errorCode,
                                     Presentation presentation) {
 
     /** 版本指纹：分支 + commit 一起构成，单独一个都不够定位。 */
@@ -52,6 +47,5 @@ public record PluginPreviewResponse(String fileId,
 
     public PluginPreviewResponse {
         warnings = warnings == null ? List.of() : List.copyOf(warnings);
-        checks = checks == null ? Map.of() : Map.copyOf(checks);
     }
 }

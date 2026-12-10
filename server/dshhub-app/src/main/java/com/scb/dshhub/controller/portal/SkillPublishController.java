@@ -2,7 +2,6 @@ package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.service.SkillPackagePreviewService;
 import com.scb.dshhub.dto.SkillPackagePreviewResponse;
-import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.controller.support.SkillPackageArchiveExtractor;
@@ -60,9 +59,7 @@ public class SkillPublishController extends BaseApiController {
     public ApiResponse<SkillPackagePreviewResponse> previewPackage(
             @RequestParam("file") MultipartFile file,
             @AuthenticationPrincipal PlatformPrincipal principal) throws IOException {
-        if (principal == null) {
-            throw new DomainForbiddenException("error.auth.required");
-        }
+        requiredLogin(principal);
         try {
             return ok("response.success.read", packagePreview.preview(
                     skillPackageArchiveExtractor.extractWithWarnings(file).entries()));
@@ -89,7 +86,7 @@ public class SkillPublishController extends BaseApiController {
             @RequestParam(value = "overview", required = false) String overview,
             @RequestParam(value = "resetPresentation", defaultValue = "false") boolean resetPresentation,
             @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest request) throws IOException {
-
+        requiredLogin(principal);
         SkillVisibility skillVisibility = SkillVisibility.valueOf(visibility.toUpperCase());
 
         List<PackageEntry> entries;

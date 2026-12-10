@@ -78,6 +78,7 @@ public class PluginPreviewService {
     private final PluginPackageInspector packageInspector;
     private final ArchiveLimits archiveLimits;
     private final PluginGitPreviewSource gitPreviewSource;
+    private final PluginIconPrecheck iconPrecheck;
     private final GitSourceConfig gitConfig;
     private final PluginPreviewConfig previewConfig;
     private final ObjectStorageService objectStorage;
@@ -85,14 +86,14 @@ public class PluginPreviewService {
     private final Clock clock;
 
     /**
-     * 上传通道是否要求私服可用。
+     * 发布通道是否要求私服可用，<b>与来源无关</b>。
      *
-     * <p>语义上 zip 与 git 完全对等：两者都要由 {@code PluginPublicationWorker} 代发到私服，
-     * 代发失败统一落 {@code PUBLISH_FAILED} 并由重试服务兜底。因此「私服不可用」属于代发阶段的
-     * 失败，不是预检的前提。生产保持 {@code true}（早失败、错误码明确），本地没有私服时置
-     * {@code false}，否则整条上传链路会被一道与 git 不对等的闸门堵死。
+     * <p>zip 与 git 都由 {@code PluginPublicationWorker} 代发到私服，代发失败统一落
+     * {@code PUBLISH_FAILED} 并由重试服务兜底。因此「私服不可用」是预检的共同前置条件：
+     * 只对 zip 拦、对 git 放行，会让同一件事在两条入口上得到不同结论。
+     * 生产保持 {@code true}（早失败、错误码明确），本地没有私服时置 {@code false}。
      */
-    private final boolean requireRegistryForUpload;
+    private final boolean requireRegistry;
 
     public PluginPreviewService(PluginPreviewRepository previews,
                                 PluginPreviewCleanupService cleanupService,
@@ -103,13 +104,15 @@ public class PluginPreviewService {
                                 PluginPackageInspector packageInspector,
                                 ArchiveLimits archiveLimits,
                                 PluginGitPreviewSource gitPreviewSource,
+                                PluginIconPrecheck iconPrecheck,
                                 GitSourceConfig gitConfig,
                                 PluginPreviewConfig previewConfig,
                                 ObjectStorageService objectStorage,
                                 ObjectMapper objectMapper,
                                 Clock clock,
-                                @Value("${dshhub.plugin.upload.require-registry:true}")
-                                boolean requireRegistryForUpload) {
+                                @Value("${dshhub.plugin.preview.require-registry:"
+                                        + "${dshhub.plugin.upload.require-registry:true}}")
+                                boolean requireRegistry) {
         this.previews = Objects.requireNonNull(previews);
         this.cleanupService = Objects.requireNonNull(cleanupService);
         this.npmRegistry = Objects.requireNonNull(npmRegistry);
@@ -119,12 +122,13 @@ public class PluginPreviewService {
         this.packageInspector = Objects.requireNonNull(packageInspector);
         this.archiveLimits = Objects.requireNonNull(archiveLimits);
         this.gitPreviewSource = Objects.requireNonNull(gitPreviewSource);
+        this.iconPrecheck = Objects.requireNonNull(iconPrecheck);
         this.gitConfig = gitConfig == null ? GitSourceConfig.disabled() : gitConfig;
         this.previewConfig = previewConfig == null ? PluginPreviewConfig.defaults() : previewConfig;
         this.objectStorage = Objects.requireNonNull(objectStorage);
         this.objectMapper = Objects.requireNonNull(objectMapper);
         this.clock = Objects.requireNonNull(clock);
-        this.requireRegistryForUpload = requireRegistryForUpload;
+        this.requireRegistry = requireRegistry;
     }
 
     /**
@@ -141,20 +145,27 @@ public class PluginPreviewService {
         if (command.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
+        requirePublishChannel();
         return switch (command.sourceType()) {
             case ZIP -> previewZip(command, actorId);
             case GIT -> previewGit(command, actorId);
         };
     }
 
-    private PluginPreviewResponse previewZip(PluginPreviewCommand command, String actorId) {
-        // 上传物最终要由平台代发到私服；私服不可用时上传通道整体不可用（错误码语义即「私服不可用」）。
-        // 本地/离线环境通过 dshhub.plugin.upload.require-registry=false 关闭这道前置闸，
-        // 把「私服不可用」留到代发阶段（与 git 来源一致）。
-        if (requireRegistryForUpload && !npmRegistry.supportsPublication()) {
+    /**
+     * 私服不可用时的统一 503。
+     *
+     * <p>放在来源分派之前：zip 与 git 由同一个代发通道上架，闸门也必须对两者同时生效。
+     * 错误码语义就是「发布通道不可用」，与「这个包本身有问题」区分开。
+     */
+    private void requirePublishChannel() {
+        if (requireRegistry && !npmRegistry.supportsPublication()) {
             throw new DomainUnavailableException("plugin.error.uploadSourceDisabled",
                     "PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED", Map.of());
         }
+    }
+
+    private PluginPreviewResponse previewZip(PluginPreviewCommand command, String actorId) {
         byte[] uploaded = command.bytes();
         if (uploaded.length > MAX_UPLOAD_BYTES) {
             throw new DomainPayloadTooLargeException("plugin.error.archiveTooLarge",
@@ -171,6 +182,8 @@ public class PluginPreviewService {
         // 所以这里必须真的拦：缺补丁清单的包装到 DSH 上不会生效。
         packageInspector.requireBundlePatch(archive.findRootFile(PluginPackageInspector.BUNDLE_PATCH_FILE).isPresent());
         PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
+        // 图标：与 git 侧共用同一条规则，同一个包换入口不会得到不同结论。
+        iconPrecheck.requireValid(archive, metadata);
         PluginMetadata presented = metadata.withBody(readmeOf(archive));
         NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer.normalize(archive);
         return stage(PluginPreviewSourceType.ZIP, metadata.name(), metadata.version(),
@@ -182,12 +195,6 @@ public class PluginPreviewService {
     private PluginPreviewResponse previewGit(PluginPreviewCommand command, String actorId) {
         GitCloneUrl url = GitCloneUrl.parse(command.gitUrl(), gitConfig);
         PluginGitPreviewSource.Result result = gitPreviewSource.preview(url);
-        if (!result.ok()) {
-            // 检查报告：200 + ok=false，不写行、不落对象。
-            return new PluginPreviewResponse(null, null, null, null,
-                    PluginPreviewSourceType.GIT.dbValue(), 0, 0L, List.of(), false,
-                    result.checks(), null, result.errorCode(), null);
-        }
         PluginPreviewResponse.Resolved resolved =
                 new PluginPreviewResponse.Resolved(result.ref().branch(), result.ref().commit());
         return stage(PluginPreviewSourceType.GIT, result.packageName(), result.version(),
@@ -229,9 +236,9 @@ public class PluginPreviewService {
                 saved.getId(), sourceType.dbValue(), entryCount, tarball.length);
         return new PluginPreviewResponse(saved.getTarballKey(), saved.getSha512(),
                 saved.getPackageName(), saved.getVersion(), sourceType.dbValue(), entryCount,
-                uncompressedBytes, warnings, true, Map.of(),
+                uncompressedBytes, warnings,
                 gitBranch == null ? null : new PluginPreviewResponse.Resolved(gitBranch, gitCommit),
-                null, presentation);
+                presentation);
     }
 
     /**

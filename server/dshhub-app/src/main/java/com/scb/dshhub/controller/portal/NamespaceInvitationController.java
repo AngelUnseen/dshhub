@@ -47,7 +47,7 @@ public class NamespaceInvitationController extends BaseApiController {
     public ApiResponse<InvitationStatus> status(@PathVariable String slug, @AuthenticationPrincipal PlatformPrincipal principal,
                                                  HttpServletRequest request, HttpServletResponse response) {
         noStore(response);
-        requireSession(principal, request);
+        requiredLogin(principal, request);
         return ok("response.success.read", new InvitationStatus(invitations.hasActiveInvitation(slug, principal.userId())));
     }
 
@@ -60,7 +60,7 @@ public class NamespaceInvitationController extends BaseApiController {
             @RequestParam(defaultValue = "10") int size,
             @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest request, HttpServletResponse response) {
         noStore(response);
-        requireSession(principal, request);
+        requiredLogin(principal, request);
         var rows = invitations.history(slug, principal.userId(), page, size);
         var now = invitations.currentTime();
         return ok("response.success.read", new InvitationHistoryPage(rows.getContent().stream()
@@ -84,7 +84,7 @@ public class NamespaceInvitationController extends BaseApiController {
             @RequestBody(required = false) NamespaceInvitationCreateRequest body,
             @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest request, HttpServletResponse response) {
         noStore(response);
-        requireSession(principal, request);
+        requiredLogin(principal, request);
         return ok("response.success.created", invitations.create(slug, principal.userId(), body != null && body.replace()));
     }
 
@@ -95,7 +95,7 @@ public class NamespaceInvitationController extends BaseApiController {
     public ApiResponse<MessageResponse> revoke(@PathVariable String slug,
             @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest request, HttpServletResponse response) {
         noStore(response);
-        requireSession(principal, request);
+        requiredLogin(principal, request);
         invitations.revoke(slug, principal.userId());
         return ok("response.success.deleted", new MessageResponse("Invitation revoked"));
     }
@@ -107,7 +107,7 @@ public class NamespaceInvitationController extends BaseApiController {
     public ApiResponse<NamespaceInvitationService.Preview> preview(@Valid @RequestBody NamespaceInvitationTokenRequest body,
             @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest request, HttpServletResponse response) {
         noStore(response);
-        requireSession(principal, request);
+        requiredLogin(principal, request);
         return ok("response.success.read", invitations.preview(body.token(), principal.userId()));
     }
 
@@ -118,17 +118,8 @@ public class NamespaceInvitationController extends BaseApiController {
     public ApiResponse<NamespaceInvitationService.Accepted> accept(@Valid @RequestBody NamespaceInvitationTokenRequest body,
             @AuthenticationPrincipal PlatformPrincipal principal, HttpServletRequest request, HttpServletResponse response) {
         noStore(response);
-        requireSession(principal, request);
+        requiredLogin(principal, request);
         return ok("response.success.updated", invitations.accept(body.token(), principal.userId()));
-    }
-
-    /**
-     * 校验登录会话。
-     */
-    private void requireSession(PlatformPrincipal principal, HttpServletRequest request) {
-        if (principal == null || "api_token".equals(principal.oauthProvider()) || request.getSession(false) == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
     }
 
     /**

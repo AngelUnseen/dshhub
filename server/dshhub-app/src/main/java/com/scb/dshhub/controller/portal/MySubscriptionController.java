@@ -39,9 +39,7 @@ public class MySubscriptionController extends BaseApiController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "12") int size,
             @AuthenticationPrincipal PlatformPrincipal principal) {
-        if (principal == null) {
-            throw new UnauthorizedException("error.auth.required");
-        }
+        requiredLogin(principal);
 
         return ok("response.success.read", mySkillAppService.listMySubscriptions(principal.userId(), page, size));
     }

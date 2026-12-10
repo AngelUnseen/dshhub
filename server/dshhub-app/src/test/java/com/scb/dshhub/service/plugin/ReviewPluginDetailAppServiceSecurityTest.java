@@ -85,8 +85,8 @@ class ReviewPluginDetailAppServiceSecurityTest {
     private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
     private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
-    private static final ReviewPluginDetailAppService.Actor ADMIN =
-            new ReviewPluginDetailAppService.Actor("admin", Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), null);
+    private static final String ADMIN_ID = "admin";
+    private static final Map<Long, NamespaceRole> ADMIN_ROLES = Map.of(NAMESPACE_ID, NamespaceRole.ADMIN);
 
     private final ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
@@ -144,9 +144,9 @@ class ReviewPluginDetailAppServiceSecurityTest {
     @DisplayName("S5: path traversal payloads are rejected with 400/404 on content and download")
     void traversalPayloadsNeverSucceed(String path, int expectedStatus) {
         var contentFailure = assertThrows(LocalizedDomainException.class,
-                () -> service.readVersionText(VERSION_ID, path, ADMIN));
+                () -> service.readVersionText(VERSION_ID, path, ADMIN_ID, ADMIN_ROLES, null));
         var downloadFailure = assertThrows(LocalizedDomainException.class,
-                () -> service.openVersionDownload(VERSION_ID, path, ADMIN));
+                () -> service.openVersionDownload(VERSION_ID, path, ADMIN_ID, ADMIN_ROLES, null));
 
         assertThat(contentFailure.statusCode()).isEqualTo(expectedStatus);
         assertThat(downloadFailure.statusCode()).isEqualTo(expectedStatus);
@@ -182,14 +182,14 @@ class ReviewPluginDetailAppServiceSecurityTest {
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
 
         var failure = assertThrows(LocalizedDomainException.class,
-                () -> service.readVersionText(VERSION_ID, PATH, ADMIN));
+                () -> service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null));
 
         assertThat(failure.statusCode()).isEqualTo(413);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_FILE_TOO_LARGE");
         // 不截断：超限拒绝整次读取，绝不返回前 N 字节（readEntry 零调用；readIndex 仅为白名单）。
         verify(archive, never()).readEntry(any(), any(), any());
         // 同一条目走下载端点仍然可用（≤ 单文件上限 1000 字节）。
-        var download = service.openVersionDownload(VERSION_ID, PATH, ADMIN);
+        var download = service.openVersionDownload(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null);
         assertThat(download.bytes()).isEqualTo(TEXT);
     }
 
@@ -198,7 +198,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
     void archiveLimitViolationsRejectTheWholeBrowse() {
         when(archive.readIndex(any(), eq(LIMITS))).thenThrow(new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded", "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", Map.of()));
 
-        var failure = assertThrows(LocalizedDomainException.class, () -> service.listVersion(VERSION_ID, ADMIN));
+        var failure = assertThrows(LocalizedDomainException.class, () -> service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null));
 
         // 归档清单超限属于输入非法（不是“无法处理”），随 422 桶拆分归到 400
         assertThat(failure.statusCode()).isEqualTo(400);
@@ -219,7 +219,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
             when(storage.exists(VERSION_KEY)).thenReturn(false);
         }
 
-        var failure = assertThrows(LocalizedDomainException.class, () -> service.listVersion(VERSION_ID, ADMIN));
+        var failure = assertThrows(LocalizedDomainException.class, () -> service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null));
 
         assertThat(failure.statusCode()).isEqualTo(410);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_FILE_PACKAGE_PURGED");
@@ -255,7 +255,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
                 invocation -> new ByteArrayInputStream(new byte[] {1, 2, 3}));
 
         var failure = assertThrows(LocalizedDomainException.class,
-                () -> service.readVersionText(VERSION_ID, PATH, ADMIN));
+                () -> service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null));
 
         assertThat(failure.statusCode()).isEqualTo(409);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
