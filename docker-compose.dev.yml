@@ -1,0 +1,15 @@
+services:
+  verdaccio:
+    image: ${VERDACCIO_IMAGE:-verdaccio/verdaccio:6}
+    ports:
+      - "127.0.0.1:4873:4873"
+    volumes:
+      - verdaccio_data:/verdaccio/storage
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4873/-/ping').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  verdaccio_data:

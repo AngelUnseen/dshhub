@@ -1,4 +1,4 @@
-.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci plugin-index-verify plugin-index-fixture plugin-index-contract-check web-lint-gate
+.PHONY: build build-backend build-backend-app build-builtin-skills build-cli build-frontend build-web check clean cli-install db-reset dev dev-all dev-all-down dev-all-reset dev-down dev-logs dev-server dev-server-restart dev-status dev-web docs-build docs-dev docs-preview generate-api help lint-cli lint-web namespace-smoke suite-smoke suite-bundle-smoke parallel-down parallel-init parallel-sync parallel-up pr publish-cli publish-cli-major publish-cli-minor staging staging-down staging-logs test test-backend test-backend-app test-builtin-skills test-cli test-e2e-frontend test-e2e-smoke-frontend test-frontend test-redis-cluster test-web typecheck-cli typecheck-web validate-release-config web-deps web-install web-install-ci web-lint-gate verdaccio-user-init
 
 .DEFAULT_GOAL := help
 DEV_DIR := .dev
@@ -10,6 +10,10 @@ DEV_WEB_URL := http://localhost:3000
 DEV_WEB_HOST ?= 127.0.0.1
 DEV_API_URL := http://localhost:8080
 DEV_SCANNER_URL := http://localhost:8000
+DEV_VERDACCIO_URL := http://localhost:4873
+DEV_VERDACCIO_HOST := 127.0.0.1
+DEV_VERDACCIO_USERNAME ?= dshhub
+DEV_VERDACCIO_PASSWORD ?= dshhub_dev
 STAGING_API_URL := http://localhost:8080
 STAGING_WEB_URL := http://localhost
 STAGING_SERVER_IMAGE := dshhub-server:staging
@@ -24,9 +28,12 @@ PARALLEL_BASE_REF ?= origin/main
 PARALLEL_WORKTREE_ROOT ?=
 DEV_COMPOSE_PROJECT_NAME ?= dshhub
 STAGING_COMPOSE_PROJECT_NAME ?= dshhub-staging
-DEV_COMPOSE := docker compose -p $(DEV_COMPOSE_PROJECT_NAME)
+DEV_COMPOSE := docker compose -p $(DEV_COMPOSE_PROJECT_NAME) -f docker-compose.yml -f docker-compose.dev.yml
 STAGING_BASE_COMPOSE := docker compose -p $(STAGING_COMPOSE_PROJECT_NAME)
 STAGING_COMPOSE := $(STAGING_BASE_COMPOSE) -f docker-compose.yml -f docker-compose.staging.yml
+
+export DEV_VERDACCIO_USERNAME
+export DEV_VERDACCIO_PASSWORD
 
 .PHONY: business-logs-demo-up business-logs-demo-status business-logs-demo-records business-logs-demo-verify business-logs-demo-down
 business-logs-demo-up: ## 启动本地业务日志 Collector（BUSINESS_LOGS_BACKEND=host 或 container）
@@ -50,6 +57,7 @@ help: ## 显示帮助
 
 dev: ## 启动本地开发环境（依赖服务，含 skill-scanner）
 	$(DEV_COMPOSE) up -d --wait --remove-orphans
+	@$(MAKE) verdaccio-user-init
 	@echo "Services ready."
 	@echo "Start backend with: make dev-server"
 	@echo "Start frontend with: make dev-web"
@@ -293,25 +301,6 @@ typecheck-web: ## 前端类型检查
 lint-web: ## 前端代码检查
 	cd web && pnpm run lint
 
-plugin-index-verify: ## 用锁定版本校验 current.json 指向的插件索引（CI 可联网）
-	PLUGIN_INDEX_VALIDATE_VERSION=$(PLUGIN_INDEX_VERIFY_VERSION) bash scripts/plugin-index-verify.sh
-
-plugin-index-contract-check: ## 用官方 parser 校验 Java writer 产出的真实字节（design §8.5）
-	cd server && ./mvnw -q -pl dshhub-domain -am test \
-		-Dtest=PluginIndexContractExportTest -DfailIfNoTests=false \
-		-Dsurefire.failIfNoSpecifiedTests=false
-	PLUGIN_INDEX_FILE=server/dshhub-domain/target/plugin-index-contract/index.json \
-		PLUGIN_INDEX_VALIDATE_VERSION=$(PLUGIN_INDEX_VERIFY_VERSION) \
-		bash scripts/plugin-index-verify.sh
-
-plugin-index-fixture: ## 在本地对象存储里生成一份契约形状的插件索引（无需数据库 / private registry）
-	PLUGIN_INDEX_STORAGE_DIR="$${PLUGIN_INDEX_STORAGE_DIR:-$${DSHHUB_STORAGE_LOCAL_BASE_PATH:-./.data/storage}}" \
-		bash scripts/plugin-index-fixture.sh
-
-web-lint-gate: ## S20/S22/S26 静态门禁（错误文案禁止 message 分支、内部动作措辞、用户侧披露全撤）
-	python3 scripts/check-plugin-web-lint-gate.py
-	python3 scripts/tests/plugin-review-wording-gate-test.py
-
 # CLI 相关目标
 
 cli-install: ## 安装 CLI 依赖
@@ -447,3 +436,22 @@ docs-preview: ## 预览构建后的文档站点
 
 test-redis-cluster: ## 使用真实 Redis Cluster 验证 Spring Data、Session 和 Redisson Stream
 	./scripts/redis-cluster-integration-test.sh
+
+verdaccio-user-init: ## npm 私服初始化账号
+	@code=000; attempt=0; \
+	while [ $$attempt -lt 30 ]; do \
+		attempt=$$((attempt + 1)); \
+		code=$$(printf '{"name":"%s","password":"%s"}' "$$DEV_VERDACCIO_USERNAME" "$$DEV_VERDACCIO_PASSWORD" \
+			| curl -s -o /dev/null -w '%{http_code}' -X PUT \
+			  -H 'content-type: application/json' -d @- \
+			  "$(DEV_VERDACCIO_URL)/-/user/org.couchdb.user:$$DEV_VERDACCIO_USERNAME" 2>/dev/null); \
+		case $$code in \
+			200|201|409) break ;; \
+		esac; \
+		sleep 1; \
+	done; \
+	case $$code in \
+		200|201) echo "verdaccio: user $$DEV_VERDACCIO_USERNAME created" ;; \
+        409) echo "verdaccio: user $$DEV_VERDACCIO_USERNAME already registered" ;; \
+		*) echo "verdaccio: init failed (HTTP $$code) - is the verdaccio container up?" >&2; exit 1 ;; \
+	esac
