@@ -3,8 +3,11 @@ import { fetchJson, WEB_API_PREFIX } from '@/api/client'
 import type { PagedResponse } from '@/api/types'
 import type { components } from '@/api/generated/schema'
 import { getPluginVersionsQueryKey } from '@/shared/hooks/query-keys'
+import { PLUGIN_IN_FLIGHT_STATUSES } from '@/features/plugin/plugin-label-queries'
 
 type PluginVersion = components['schemas']['PluginVersionResponse']
+
+const PLUGIN_POLL_INTERVAL_MS = 5_000
 
 /**
  * 插件版本历史（只读）。
@@ -17,9 +20,11 @@ type PluginVersion = components['schemas']['PluginVersionResponse']
  * 作者同样要看见自己的版本历史，与技能侧一致。
  */
 export function usePluginVersions(namespace: string, slug: string, enabled = true) {
-  const path = [namespace, slug].map(encodeURIComponent).join('/')
+  // 与详情同口径：路由参数里可能带 `@` 前缀，请求前统一去掉。
+  const resolvedNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
+  const path = [resolvedNamespace, slug].map(encodeURIComponent).join('/')
   return useQuery({
-    queryKey: getPluginVersionsQueryKey(namespace, slug),
+    queryKey: getPluginVersionsQueryKey(resolvedNamespace, slug),
     queryFn: async ({ signal }) => {
       const page = await fetchJson<PagedResponse<PluginVersion>>(
         `${WEB_API_PREFIX}/plugins/${path}/versions`,
@@ -28,5 +33,10 @@ export function usePluginVersions(namespace: string, slug: string, enabled = tru
       return page.items
     },
     enabled: enabled && !!namespace && !!slug,
+    // 与技能侧 useSkillVersions 同形：任一版本还在扫描中就 5s 轮询，版本行自己走到终态。
+    refetchInterval: query => query.state.status !== 'error'
+      && (query.state.data ?? []).some(version =>
+        (PLUGIN_IN_FLIGHT_STATUSES as readonly string[]).includes(version.status ?? ''))
+      ? PLUGIN_POLL_INTERVAL_MS : false,
   })
 }

@@ -103,10 +103,13 @@ public class PluginGovernanceWorkFlowAppService {
     public LifecycleMutationResponse submitForReview(String namespace,
                                                            String slug,
                                                            String version,
+                                                           String targetVisibility,
                                                            String userId,
                                                            Map<Long, NamespaceRole> userNsRoles,
+                                                           java.util.Set<String> platformRoles,
                                                            AuditRequestContext auditContext) {
-        return pluginLifecycleAppService.submitForReview(namespace, slug, version, userId, userNsRoles, auditContext);
+        return pluginLifecycleAppService.submitForReview(namespace, slug, version, targetVisibility, userId,
+                userNsRoles, platformRoles, auditContext);
     }
 
     /**
@@ -117,8 +120,11 @@ public class PluginGovernanceWorkFlowAppService {
                                                           String version,
                                                           String userId,
                                                           Map<Long, NamespaceRole> userNsRoles,
+                                                          java.util.Set<String> platformRoles,
+                                                          java.util.Set<String> tokenCapabilities,
                                                           AuditRequestContext auditContext) {
-        return pluginLifecycleAppService.confirmPublish(namespace, slug, version, userId, userNsRoles, auditContext);
+        return pluginLifecycleAppService.confirmPublish(namespace, slug, version, userId, userNsRoles,
+                platformRoles, tokenCapabilities, auditContext);
     }
 
 }

@@ -118,17 +118,25 @@ public class PluginReviewDecisionService {
 
         if (!approve) {
             version.reject("PLUGIN_REVIEW_REJECTED");
-        } else if (!version.getSubmissionSource().requiresPublication()) {
-            // 只有 npm 来源本来就在源上，审核通过即可上架；其余来源都要先由平台代发。
-            version.markPublished(now);
-            plugin.pointToLatestVersion(version.getId());
-            plugins.save(plugin);
-            index.rebuild();
-            record(task, userId, "PLUGIN_VERSION_LISTED", null, context);
         } else {
-            // 审核通过与内部代发任务同一事务登记：提交后由任务 worker 领走。
-            version.queueInternalPublication();
-            publicationTasks.save(new PluginPublicationTask(version.getId(), now));
+            // 与技能侧 ReviewService 一致：审核通过即把版本请求的可见范围写回容器，
+            // 不等代发完成——范围是审批结论，不是上架结果。
+            if (version.getRequestedVisibility() != null) {
+                plugin.setVisibility(version.getRequestedVisibility());
+            }
+            if (!version.getSubmissionSource().requiresPublication()) {
+                // 只有 npm 来源本来就在源上，审核通过即可上架；其余来源都要先由平台代发。
+                version.markPublished(now);
+                plugin.pointToLatestVersion(version.getId());
+                plugins.save(plugin);
+                index.rebuild();
+                record(task, userId, "PLUGIN_VERSION_LISTED", null, context);
+            } else {
+                // 审核通过与内部代发任务同一事务登记：提交后由任务 worker 领走。
+                version.queueInternalPublication();
+                plugins.save(plugin);
+                publicationTasks.save(new PluginPublicationTask(version.getId(), now));
+            }
         }
         versions.save(version);
         return task;

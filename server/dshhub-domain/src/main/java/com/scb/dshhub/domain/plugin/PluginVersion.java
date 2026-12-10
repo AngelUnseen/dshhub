@@ -105,6 +105,15 @@ public class PluginVersion {
     @Column(columnDefinition = "TEXT")
     private String changelog;
 
+    /** 与 {@code skill_version.requested_visibility} 同义：提审时请求的目标可见范围。 */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "requested_visibility", length = 20)
+    private PluginVisibility requestedVisibility;
+
+    /** 与 {@code SkillPublishService} 的 autoPublish 同义：受理时命中 SUPER_ADMIN 直发。 */
+    @Column(name = "auto_publish", nullable = false)
+    private boolean autoPublish;
+
     @Column(name = "submission_source", nullable = false, length = 8)
     private String submissionSource;
 
@@ -188,6 +197,24 @@ public class PluginVersion {
     /** 版本说明；未填写为 {@code null}（与技能侧 {@code SkillVersion#getChangelog()} 同义）。 */
     public String getChangelog() {
         return changelog;
+    }
+
+    /** 提审时请求的目标可见范围；未指定为 {@code null}（与技能侧 {@code SkillVersion#getRequestedVisibility()} 同义）。 */
+    public PluginVisibility getRequestedVisibility() {
+        return requestedVisibility;
+    }
+
+    public void setRequestedVisibility(PluginVisibility requestedVisibility) {
+        this.requestedVisibility = requestedVisibility;
+    }
+
+    /** 受理时命中 {@code SUPER_ADMIN} 直发；扫描通过后跳过人工审核。 */
+    public boolean isAutoPublish() {
+        return autoPublish;
+    }
+
+    public void setAutoPublish(boolean autoPublish) {
+        this.autoPublish = autoPublish;
     }
 
     /** 上架时间（绝对时刻）；只有 {@code PUBLISHED} 版本才有值。索引生成要求它必须存在。 */

@@ -173,14 +173,17 @@ public class PluginLifecycleController extends BaseApiController {
                                                                        @Valid @RequestBody PluginSubmitReviewRequest request,
                                                                        @RequestAttribute("userId") String userId,
                                                                        @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                                                       @AuthenticationPrincipal PlatformPrincipal principal,
                                                                        HttpServletRequest httpRequest) {
         return ok("response.success.updated",
                 pluginGovernanceWorkFlowAppService.submitForReview(
                         namespace,
                         slug,
                         request.version(),
+                        request.targetVisibility(),
                         userId,
                         userNsRoles,
+                        principal == null ? java.util.Set.of() : principal.platformRoles(),
                         AuditRequestContext.from(httpRequest)));
     }
 
@@ -193,6 +196,7 @@ public class PluginLifecycleController extends BaseApiController {
                                                                       @Valid @RequestBody PluginConfirmPublishRequest request,
                                                                       @RequestAttribute("userId") String userId,
                                                                       @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+                                                                      @AuthenticationPrincipal PlatformPrincipal principal,
                                                                       HttpServletRequest httpRequest) {
         return ok("response.success.updated",
                 pluginGovernanceWorkFlowAppService.confirmPublish(
@@ -201,6 +205,8 @@ public class PluginLifecycleController extends BaseApiController {
                         request.version(),
                         userId,
                         userNsRoles,
+                        principal == null ? java.util.Set.of() : principal.platformRoles(),
+                        principal == null ? null : principal.tokenCapabilities(),
                         AuditRequestContext.from(httpRequest)));
     }
 

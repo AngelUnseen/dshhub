@@ -16,16 +16,17 @@
 
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useSearch } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Pencil } from 'lucide-react'
 import { packageFolderAsZip } from '@/features/publish/folder-zip'
 import { UploadZone } from '@/features/publish/upload-zone'
 import { PublishSettingsPanel } from '@/features/publish/publish-settings-panel'
+import { PublishConfirmDialog, type PublishConfirmSummary } from '@/features/publish/publish-confirm-dialog'
 import { PresentationEditor } from '@/features/publish/presentation-editor'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
-import { ConfirmSubmitDialog, type ConfirmSubmitSummary } from '@/features/plugin/confirm-submit-dialog'
-import { PluginSubmitResult, type PluginSubmitState } from '@/features/plugin/plugin-submit-result'
+import { PluginSubmitResult, type PluginSubmissionSnapshot, type PluginSubmitState } from '@/features/plugin/plugin-submit-result'
+import { pluginSlugFromPackageName } from '@/features/plugin/plugin-slug'
 import {
   describeSubmissionError,
   previewPlugin,
@@ -64,6 +65,7 @@ function formatBytes(bytes: number): string {
 /** 发布页（T09 负责路由挂载；本组件不注册路由）。 */
 export function PluginPublishPage() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const search = useSearch({ strict: false })
   const namespaces = useMyNamespaces()
@@ -209,7 +211,12 @@ export function PluginPublishPage() {
         shortDescription,
         overview,
       })
-      setSubmission({ kind: 'accepted', result })
+      setSubmission({
+        kind: 'accepted',
+        result,
+        // 受理响应只回 versionId/status/pollAfterMs/guidance，坐标只能取提交前的冻结值。
+        submitted: { namespace, packageName: preview.packageName, version: preview.version },
+      })
       void queryClient.invalidateQueries({ queryKey: ['plugins', 'inFlight'] })
     } catch (cause) {
       const descriptor = describeSubmissionError(cause)
@@ -252,13 +259,24 @@ export function PluginPublishPage() {
     void submit([])
   }
 
-  const confirmSummary: ConfirmSubmitSummary = {
+  const confirmSummary: PublishConfirmSummary = {
     displayName,
     namespace,
-    packageName: preview?.packageName ?? sourceValue,
+    packageName: preview?.packageName ?? '',
     visibility,
     version: preview?.version ?? null,
-    summary: shortDescription.trim() ? shortDescription : null,
+    shortDescription: shortDescription.trim() ? shortDescription : null,
+    namespaceType: spaces.find(space => space.slug === namespace)?.type,
+  }
+
+  /** 「查看本次提交」：与技能侧一样不按状态设限，未上架的版本由作者本人可见。 */
+  const openSubmissionDetail = (submitted: PluginSubmissionSnapshot) => {
+    const slug = pluginSlugFromPackageName(submitted.packageName)
+    if (!slug) {
+      void navigate({ to: '/dashboard/plugins' })
+      return
+    }
+    void navigate({ to: '/plugins/$namespace/$slug', params: { namespace: submitted.namespace, slug } })
   }
 
   return (
@@ -274,7 +292,8 @@ export function PluginPublishPage() {
             setSubmission(null)
             requestAnimationFrame(() => focusField('plugin-submit-next'))
           }}
-          onViewMyPlugins={() => { window.location.assign('/dashboard/plugins') }}
+          onViewMyPlugins={() => { void navigate({ to: '/dashboard/plugins' }) }}
+          onViewSubmission={openSubmissionDetail}
         />
       )}
       <div hidden={!!submission} inert={!!submission} className="space-y-8">
@@ -549,11 +568,15 @@ export function PluginPublishPage() {
         </footer>
       </div>
 
-      <ConfirmSubmitDialog
+      <PublishConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         summary={confirmSummary}
         onConfirm={handleConfirmPublish}
+        confirmAnalyticsId="plugin.submit.confirm"
+        cancelAnalyticsId="plugin.submit.cancel"
+        contentTestId="plugin-confirm-dialog"
+        confirmButtonTestId="plugin-confirm-publish"
       />
 
       <PresentationEditor

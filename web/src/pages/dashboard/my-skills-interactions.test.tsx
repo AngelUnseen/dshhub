@@ -12,6 +12,9 @@ const useCompare = vi.fn()
 vi.hoisted(() => { vi.stubEnv('BASE_URL', '/dshhub/') })
 let skill: ReturnType<typeof makeSkill> & { ownerPreviewVersion?: { id: number; version: string; status: string } } = makeSkill()
 let showEmpty = false
+// 与 page 保持自洽：page=2 的用例必须给到 >= 21 条，否则页面会按越界回落，
+// 把用例真正要验证的 returnTo / 单次导航冲掉。
+let total = 1
 let superAdmin = false
 let search: { filter?: string; q?: string; namespace?: string; page?: number } = {}
 
@@ -35,7 +38,13 @@ vi.mock('react-i18next', async () => ({
 }))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: { userId: 'reader' }, hasRole: () => superAdmin }) }))
 vi.mock('@/shared/hooks/use-user-queries', () => ({
-  useMySkills: () => ({ data: { items: showEmpty ? [] : [skill], total: showEmpty ? 0 : 1, size: 10 }, isLoading: false }),
+  useMySkills: () => ({
+    data: { items: showEmpty ? [] : [skill], total: showEmpty ? 0 : total, size: 10 },
+    isLoading: false,
+    isFetching: false,
+    isError: false,
+    refetch: vi.fn(),
+  }),
   useSubmitPromotion: () => ({ mutateAsync: vi.fn() }),
 }))
 vi.mock('@/shared/hooks/use-namespace-queries', () => ({ useMyNamespaces: () => ({ data: [] }) }))
@@ -65,6 +74,7 @@ async function openMenu() {
 beforeEach(() => {
   skill = makeSkill()
   showEmpty = false
+  total = 1
   search = {}
   superAdmin = false
   navigate.mockReset()
@@ -187,6 +197,8 @@ describe('My Skills interactions with real menu and dialog', () => {
 
   it('restores scroll after detail navigation under the same URL and identity', async () => {
     Object.defineProperty(window, 'scrollY', { configurable: true, value: 450 })
+    // 3 页数据：第 3 页（page=2）真实存在，不会被越界回落改写 URL。
+    total = 25
     search = { filter: 'PUBLISHED', page: 2 }
     const first = render(<MySkillsPage />)
     fireEvent.click(screen.getByRole('link', { name: 'Demo' }))
@@ -241,6 +253,7 @@ describe('My Skills interactions with real menu and dialog', () => {
 
 
   it.each(['ordinary', 'ctrlKey', 'metaKey'] as const)('retains deployment prefix and return context when opening with %s', (modifier) => {
+    total = 25
     search = { filter: 'PUBLISHED', q: 'a skill', namespace: 'team', page: 2 }
     skill.ownerPreviewVersion = { id: 12, version: '1.2.0', status: 'PENDING_REVIEW' }
     render(<MySkillsPage />)
@@ -260,8 +273,10 @@ describe('My Skills interactions with real menu and dialog', () => {
     } else expect(navigate).not.toHaveBeenCalled()
   })
 
-  it('clears all four URL conditions from the empty-state action', () => {
-    search = { filter: 'PUBLISHED', q: 'missing', namespace: 'team', page: 2 }
+  it('clears the remaining URL conditions from the empty-state action', () => {
+    // 空结果即 total=0，任何 page 都已越界；这里只保留仍然有效的三个条件，
+    // 回落行为本身由下面的专用用例覆盖。
+    search = { filter: 'PUBLISHED', q: 'missing', namespace: 'team' }
     showEmpty = true
     render(<MySkillsPage />)
     const emptyStateClear = screen.getAllByRole('button', { name: 'mySkills.clearSearch' }).at(-1)
@@ -269,6 +284,27 @@ describe('My Skills interactions with real menu and dialog', () => {
     fireEvent.click(emptyStateClear)
     expect(navigate).toHaveBeenCalledOnce()
     expect(navigate.mock.calls[0][0].search(search)).toEqual({ filter: undefined, q: undefined, namespace: undefined, page: 0 })
+  })
+
+  it('falls back to the last existing page when the URL page disappeared', async () => {
+    // 21 条 = 3 页；URL 停在 page=9，应被 replace 成第 3 页（page=2）。
+    total = 21
+    search = { filter: 'PUBLISHED', page: 9 }
+    render(<MySkillsPage />)
+    await waitFor(() => expect(navigate).toHaveBeenCalledOnce())
+    const call = navigate.mock.calls[0][0]
+    expect(call.to).toBe('/dashboard/skills')
+    expect(call.replace).toBe(true)
+    expect(call.search({ filter: 'PUBLISHED', page: 9 })).toEqual({ filter: 'PUBLISHED', page: 2 })
+  })
+
+  it('returns to the first page when no page is left', async () => {
+    // 只剩 1 页时没有可回落的目标页，page 要从 URL 里整个移除。
+    total = 1
+    search = { page: 3 }
+    render(<MySkillsPage />)
+    await waitFor(() => expect(navigate).toHaveBeenCalledOnce())
+    expect(navigate.mock.calls[0][0].search({ page: 3 })).toEqual({ page: undefined })
   })
 
   it.each([

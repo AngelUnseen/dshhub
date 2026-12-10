@@ -7,9 +7,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
-import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
-import com.scb.dshhub.domain.namespace.NamespaceRepository;
-import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
@@ -45,7 +42,6 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,8 +68,6 @@ public class PluginVersionStateService {
     private final PluginScanReportRepository reports;
     private final PluginScanWaiverRepository waivers;
     private final PluginIndexStateRepository indexStates;
-    private final NamespaceRepository namespaces;
-    private final NamespaceMemberRepository namespaceMembers;
     private final PluginIconStorePort iconStore;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
@@ -89,8 +83,6 @@ public class PluginVersionStateService {
                                      PluginScanReportRepository reports,
                                      PluginScanWaiverRepository waivers,
                                      PluginIndexStateRepository indexStates,
-                                     NamespaceRepository namespaces,
-                                     NamespaceMemberRepository namespaceMembers,
                                      PluginIconStorePort iconStore,
                                      AuditLogService auditLogService,
                                      RequestIdAccessor requestIdAccessor,
@@ -104,8 +96,6 @@ public class PluginVersionStateService {
         this.reports = reports;
         this.waivers = waivers;
         this.indexStates = indexStates;
-        this.namespaces = namespaces;
-        this.namespaceMembers = namespaceMembers;
         this.iconStore = iconStore;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
@@ -177,7 +167,9 @@ public class PluginVersionStateService {
         if (waived) {
             version.markWaivedRed();
         }
-        boolean reviewRequired = isReviewRequired(plugin.getNamespaceId());
+        // 与技能侧 SkillPublishService 同一条判据：可见范围决定是否送审；
+        // SUPER_ADMIN 直发只是覆盖「本应送审」的那一半，不是另一套可见性规则。
+        boolean reviewRequired = requiresReview(plugin) && !version.isAutoPublish();
         version.finishScan(expectedAttempt, reviewRequired);
         if (judgement.isRed() && !waived) {
             versions.save(version);
@@ -198,6 +190,20 @@ public class PluginVersionStateService {
                     Map.of("version", version.getVersion(), "reportId", reportId));
             return;
         }
+        if (!version.isAutoPublish()) {
+            // 免审（PRIVATE）：与技能侧 confirm-publish 之前的状态一致——停在 UPLOADED，
+            // 代发与上架都不在这里发生；只有作者显式确认后同一份制品才进入队列。
+            versions.save(version);
+            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_UPLOADED", versionId,
+                    Map.of("version", version.getVersion(), "reportId", reportId));
+            return;
+        }
+        releaseWithoutReview(version, plugin, versionId, reportId, staged);
+    }
+
+    /** 免审直发（{@code SUPER_ADMIN}）：与技能侧 autoPublish 同义，只跳过审核，不跳过代发。 */
+    private void releaseWithoutReview(PluginVersion version, Plugin plugin, Long versionId, Long reportId,
+                                      StagedPackage staged) {
         if (version.getSubmissionSource().requiresPublication()) {
             version.queueInternalPublication();
             versions.save(version);
@@ -220,7 +226,6 @@ public class PluginVersionStateService {
         recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_LISTED", versionId,
                 Map.of("version", version.getVersion(), "reportId", reportId));
     }
-
     @Transactional
     public void failVersionScan(Long versionId, int expectedAttempt, String errorCode,
                                 String sanitizedDetail, Instant retryAt) {
@@ -440,17 +445,9 @@ public class PluginVersionStateService {
         plugin.setSummary(metadata.shortDescription());
     }
 
-    @Transactional(readOnly = true)
-    public boolean isReviewRequired(Long namespaceId) {
-        NamespaceType type = namespaces.findById(namespaceId)
-                .map(namespace -> namespace.getType())
-                .orElse(NamespaceType.TEAM);
-        if (type != NamespaceType.TEAM) {
-            return false;
-        }
-        long memberCount = namespaceMembers.findByNamespaceId(namespaceId, PageRequest.of(0, 1))
-                .getTotalElements();
-        return PluginSubmitRouting.requiresReview(type, memberCount);
+    /** 与技能侧 {@code SkillPublishService} 同一条判定：可见范围决定是否送审。 */
+    public boolean requiresReview(Plugin plugin) {
+        return PluginSubmitRouting.requiresReview(plugin.getVisibility());
     }
 
     public PluginSubmitRetryPolicy retryPolicy() {

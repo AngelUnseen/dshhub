@@ -1,0 +1,139 @@
+/* 控制台列表卡片（我的技能 / 我的插件共用）。
+   密度取自已确认的「我的技能」原型；两页共用一套，避免同一份信息在两个列表里
+   字号、行高、内边距各说一套。 */
+
+.card {
+  padding: 14px 20px;
+  border-radius: 12px;
+  box-shadow: none;
+  border-color: #dedee5;
+}
+
+.card:hover {
+  border-color: #c7c7d1;
+}
+
+:global(.dark) .card {
+  border-color: hsl(var(--border) / .7);
+}
+
+:global(.dark) .card:hover {
+  border-color: hsl(var(--border));
+}
+
+.interactive {
+  cursor: pointer;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.header {
+  min-width: 0;
+  min-height: 32px;
+}
+
+.titleGroup {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.title {
+  min-width: 0;
+  flex: 1 1 auto;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: .05px;
+}
+
+.description {
+  font-size: 12px;
+  line-height: 20px;
+  color: #666670;
+}
+
+.metadata {
+  gap: 6px 12px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #73737d;
+}
+
+.metadataItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+/* 紧凑行（我的技能）：固定行高与呼吸感，页码切换时列表高度不抖动。 */
+.dense {
+  padding: 14px 20px;
+}
+
+.dense .content {
+  grid-template-rows: 32px 20px auto;
+}
+
+@media (min-width: 768px) {
+  .dense {
+    height: 124px;
+    padding: 18px 20px;
+  }
+
+  .dense .content {
+    grid-template-rows: 32px 20px 18px;
+  }
+
+  .dense .title {
+    flex: 0 1 390px;
+  }
+
+  .dense .titleGroup {
+    gap: 11px;
+  }
+
+  .dense .metadata {
+    flex-wrap: nowrap;
+  }
+}
+
+@media (max-width: 767px) {
+  .dense .content {
+    grid-template-rows: auto 20px auto;
+  }
+
+  .dense .title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .dense .title a {
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .dense .metadata {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 639px) {
+  .card {
+    padding: 14px;
+  }
+}
+
+:global(.dark) .description,
+:global(.dark) .metadata {
+  color: hsl(var(--muted-foreground));
+}

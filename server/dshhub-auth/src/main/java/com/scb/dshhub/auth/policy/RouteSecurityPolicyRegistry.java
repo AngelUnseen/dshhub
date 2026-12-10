@@ -104,6 +104,12 @@ public class RouteSecurityPolicyRegistry {
             // 但与其兄弟条目放在一起更容易看出"插件面的匿名读取一共就这几条"。
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET,
                     "/api/v1/plugins/*/*/versions/*/security-scan"),
+            // 版本文件正文（插件侧只保留 README 快照）：与技能侧 `/versions/{v}/file` 同一口径——
+            // 匿名可读（可见性在服务层按实体判），路径里带版本段，两段通配覆盖不到必须显式声明。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET,
+                    "/api/v1/plugins/*/*/versions/*/file"),
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET,
+                    "/api/web/plugins/*/*/versions/*/file"),
             RouteAuthorizationPolicy.roles(null, "/actuator/prometheus", "SUPER_ADMIN", "AUDITOR"),
             RouteAuthorizationPolicy.roles(null, "/actuator/metrics", "SUPER_ADMIN"),
             RouteAuthorizationPolicy.roles(null, "/actuator/metrics/**", "SUPER_ADMIN"),
@@ -450,6 +456,9 @@ public class RouteSecurityPolicyRegistry {
             "GET /api/v1/plugins/*/*",
             "GET /api/v1/plugins/*/*/versions",
             "GET /api/v1/plugins/*/*/versions/*/security-scan",
+            // 版本文件正文与详情的读口径一致：匿名可读，v1 对 API token 不开放（与上一条同侧）。
+            "GET /api/v1/plugins/*/*/versions/*/file",
+            "GET /api/web/plugins/*/*/versions/*/file",
             "GET /api/v1/me/plugins",
             "GET /api/web/me/plugins",
             "GET /api/v1/plugins/scan-reports/**",

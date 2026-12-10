@@ -8,6 +8,7 @@ import { RouteError } from '@/shared/components/route-error'
 import { createRedirectAuthenticated, createRequireAuth, isSafeAuthReturnTo } from '@/shared/lib/auth-route'
 import { clearDynamicImportReloadGuard, recoverFromDynamicImportError } from '@/shared/lib/dynamic-import-recovery'
 import { normalizeSearchQuery } from '@/shared/lib/search-query'
+import { validateDashboardListSearch } from '@/shared/lib/dashboard-list-search'
 import { captureInvitationFragment } from '@/shared/lib/namespace-invitation'
 import { validateReviewSearch } from '@/features/review/review-route-search'
 import {
@@ -329,6 +330,13 @@ const pluginsRoute = createRoute({
 const pluginDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/plugins/$namespace/$slug',
+  // 与技能详情页同形：来源页随 returnTo 进地址，返回按钮据此原路回去；不合法值一律丢弃。
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string } => ({
+    returnTo: typeof search.returnTo === 'string'
+      && search.returnTo.startsWith('/')
+      && !search.returnTo.startsWith('//')
+      ? search.returnTo : undefined,
+  }),
   component: PluginDetailPage,
 })
 
@@ -398,12 +406,7 @@ const dashboardSkillsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/skills',
   beforeLoad: requireAuth,
-  validateSearch: (search: Record<string, unknown>): { page?: number; q?: string; namespace?: string; filter?: string } => ({
-    page: typeof search.page === 'number' ? search.page : undefined,
-    q: typeof search.q === 'string' && search.q ? search.q : undefined,
-    namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace : undefined,
-    filter: typeof search.filter === 'string' && search.filter ? search.filter : undefined,
-  }),
+  validateSearch: validateDashboardListSearch,
   component: MySkillsPage,
 })
 
@@ -411,13 +414,7 @@ const myPluginsPageRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/plugins',
   beforeLoad: requireAuth,
-  validateSearch: (search: Record<string, unknown>): { page?: number; q?: string; namespace?: string; filter?: string } => ({
-    page: typeof search.page === 'number' && Number.isSafeInteger(search.page) && search.page > 0 && search.page <= 2147483647
-      ? search.page : undefined,
-    q: typeof search.q === 'string' ? search.q.trim() || undefined : undefined,
-    namespace: typeof search.namespace === 'string' ? search.namespace.trim() || undefined : undefined,
-    filter: typeof search.filter === 'string' && search.filter ? search.filter : undefined,
-  }),
+  validateSearch: validateDashboardListSearch,
   component: MyPluginsPage,
 })
 

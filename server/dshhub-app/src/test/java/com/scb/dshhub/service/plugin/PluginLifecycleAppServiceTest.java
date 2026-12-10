@@ -56,12 +56,14 @@ class PluginLifecycleAppServiceTest {
             mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class);
     private final com.scb.dshhub.storage.ObjectStorageService objectStorage =
             mock(com.scb.dshhub.storage.ObjectStorageService.class);
+    private final com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository publicationTasks =
+            mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class);
     private final org.springframework.context.ApplicationEventPublisher events =
             mock(org.springframework.context.ApplicationEventPublisher.class);
     private final RequestIdAccessor requestId = mock(RequestIdAccessor.class);
     private final com.scb.dshhub.domain.plugin.service.PluginGovernanceService governance =
-            new com.scb.dshhub.domain.plugin.service.PluginGovernanceService(plugins, versions, reports, waivers,
-                    reviewTasks, audit, events, objectStorage);
+            new com.scb.dshhub.domain.plugin.service.PluginGovernanceService(plugins, versions, publicationTasks,
+                    reports, waivers, reviewTasks, audit, events, objectStorage);
     private final PluginRereleaseAppService rerelease = new PluginRereleaseAppService(governance, versions,
             objectStorage,
             new com.scb.dshhub.domain.plugin.archive.PluginPackageRebuildService(
@@ -316,7 +318,8 @@ class PluginLifecycleAppServiceTest {
         when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
         when(reviewTasks.save(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-        var result = service.submitForReview("team", "demo", "1.0.0", author, authorRoles, request);
+        var result = service.submitForReview("team", "demo", "1.0.0", "PUBLIC", author, authorRoles,
+                java.util.Set.of(), request);
 
         assertThat(result.action()).isEqualTo("SUBMIT_REVIEW");
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
@@ -329,15 +332,45 @@ class PluginLifecycleAppServiceTest {
         PluginVersion version = uploadVersion("1.0.0", 3L);
         when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
 
-        var result = service.confirmPublish("team", "demo", "1.0.0", author, authorRoles, request);
+        var result = service.confirmPublish("team", "demo", "1.0.0", author, authorRoles,
+                java.util.Set.of(), null, request);
 
         assertThat(result.action()).isEqualTo("CONFIRM_PUBLISH");
         assertThat(version.getNextAttemptAt()).isNotNull();
         assertThat(version.getPublishAttempt()).isZero();
 
         plugin.setVisibility(PluginVisibility.PUBLIC);
-        assertThatThrownBy(() -> service.confirmPublish("team", "demo", "1.0.0", author, authorRoles, request))
+        assertThatThrownBy(() -> service.confirmPublish("team", "demo", "1.0.0", author, authorRoles,
+                java.util.Set.of(), null, request))
                 .isInstanceOf(DomainBadRequestException.class);
+    }
+
+    @Test
+    void confirmPublishOnPrivateNpmListsImmediatelyWithoutPublicationTask() {
+        plugin.setVisibility(PluginVisibility.PRIVATE);
+        PluginVersion version = version("1.0.0", 3L);
+        when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
+
+        var result = service.confirmPublish("team", "demo", "1.0.0", author, authorRoles,
+                java.util.Set.of(), null, request);
+
+        assertThat(result.status()).isEqualTo(PluginVersionStatus.PUBLISHED.name());
+        assertThat(version.getPublishedAt()).isNotNull();
+        assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
+        verify(publicationTasks, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void submitForReviewPersistsTheRequestedVisibilityOnTheVersion() {
+        PluginVersion version = version("1.0.0", 3L);
+        when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
+        when(reviewTasks.save(org.mockito.ArgumentMatchers.any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.submitForReview("team", "demo", "1.0.0", "NAMESPACE_ONLY", author, authorRoles,
+                java.util.Set.of(), request);
+
+        assertThat(version.getRequestedVisibility()).isEqualTo(PluginVisibility.NAMESPACE_ONLY);
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
     }
 
     private static AdminPluginActionRequest reason(String reason) {
@@ -351,8 +384,6 @@ class PluginLifecycleAppServiceTest {
         int attempt = version.beginScan();
         version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
         version.finishScan(attempt, false);
-        version.queueInternalPublication();
-        version.failPublication("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
         return version;
     }
 

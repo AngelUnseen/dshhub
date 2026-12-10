@@ -17,6 +17,7 @@ vi.mock('@/features/publish/folder-zip', () => ({ packageFolderAsZip: (...args: 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useSearch: () => ({ namespace: 'qa-space' }),
+  useNavigate: () => vi.fn(),
 }))
 vi.mock('react-i18next', async () => ({
   ...await vi.importActual<typeof import('react-i18next')>('react-i18next'),

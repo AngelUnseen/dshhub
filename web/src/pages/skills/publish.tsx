@@ -19,6 +19,7 @@ import { Label } from '@/shared/ui/label'
 import { stripMarkdownFrontmatter } from '@/features/skill/markdown-frontmatter'
 import { PublishResultPanel } from '@/features/publish/publish-result-panel'
 import { PublishSettingsPanel } from '@/features/publish/publish-settings-panel'
+import { PublishConfirmDialog } from '@/features/publish/publish-confirm-dialog'
 import { classifyPublishFailure, type PublishSubmissionState } from '@/features/publish/publish-result'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { readPackageOverview } from '@/features/publish/package-overview'
@@ -168,9 +169,6 @@ export function SkillPublishPage() {
   const avatarOnly = isUpdate && !selectedFile
   const canSubmit = resourceReady && !ownerReadOnly && !isPackaging && (!selectedFile || packagePreview.isSuccess) && displayName.trim().length <= 200 && (avatarOnly || (!shortInvalid && !overviewInvalid && !readingOverview && !readingPublished && !publishedFailed)) && !!namespaceSlug && avatarEdit.ready && !avatarUnavailable && !isBusy && (selectedFile !== null || (isUpdate && avatarEdit.action !== 'KEEP'))
   const selectedNamespace = namespaces?.find((ns) => ns.slug === namespaceSlug)
-  const namespaceOnlyLabel = selectedNamespace?.type === 'GLOBAL'
-    ? t('publish.visibilityOptions.loggedInUsersOnly')
-    : t('publish.visibilityOptions.namespaceOnly')
 
 
 
@@ -551,8 +549,23 @@ export function SkillPublishPage() {
             })
           }}
         />
-        <ConfirmDialog open={confirmOpen} onOpenChange={setConfirmOpen} title={t('publish.confirmDetails')} description={<span className="whitespace-pre-line">{[displayName, `@${namespaceSlug}/${packagePreview.data?.name}@${packagePreview.data?.version}`, `${t('publish.visibility')}: ${visibility === 'PUBLIC' ? t('publish.visibilityOptions.public') : visibility === 'PRIVATE' ? t('publish.visibilityOptions.private') : namespaceOnlyLabel}`, previewShortDescription, t('publish.reviewNotice.description')].join('\n\n')}</span>} confirmText={t('publish.confirm')} cancelText={t('publish.backToEdit')} onConfirm={() => { if (!canSubmit) return; setConfirmOpen(false); void handlePublish() }} />
-        <ConfirmDialog confirmAnalyticsId={avatarOnly ? undefined : 'skill.publish.confirm'} cancelAnalyticsId={avatarOnly ? undefined : 'skill.publish.cancel'}
+        <PublishConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          summary={{
+            displayName,
+            namespace: namespaceSlug,
+            packageName: packagePreview.data?.name ?? '',
+            version: packagePreview.data?.version ?? null,
+            shortDescription: previewShortDescription,
+            visibility,
+            namespaceType: selectedNamespace?.type,
+          }}
+          onConfirm={() => { if (!canSubmit) return; setConfirmOpen(false); void handlePublish() }}
+          confirmAnalyticsId={avatarOnly ? undefined : 'skill.publish.confirm'}
+          cancelAnalyticsId={avatarOnly ? undefined : 'skill.publish.cancel'}
+        />
+        <ConfirmDialog
           open={warningDialogOpen}
           onOpenChange={setWarningDialogOpen}
           title={t('publish.warningConfirmTitle')}

@@ -10,9 +10,13 @@ const prompt = `plugin.pages.installPrompt demo@2.0.0 dsh plugin --profile <prof
 const copy = vi.fn().mockResolvedValue(undefined)
 const refetch = vi.fn()
 const versionsRefetch = vi.fn()
+const navigate = vi.hoisted(() => vi.fn())
+const invalidateQueries = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
 const retryPublish = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 let dataUpdatedAt: number
+/** 详情取数失败时置成带 status 的错误（模拟 403 / 404 / 5xx 三种响应）。 */
+let detailError: (Error & { status?: number }) | null = null
 let manager = false
 let hidden = false
 let active = true
@@ -21,6 +25,8 @@ let draft = false
 let pending = false
 // 作者预览被审核驳回（详情带审核意见）。
 let rejected = false
+// 在途版本阶段：默认走已过审待上架；PRIVATE 版本扫描通过后停在 UPLOADED，等作者确认发布。
+let draftStage = 'APPROVED'
 // 作者已不在该 TEAM 空间：服务端给出只读标记并扣掉 canManageLifecycle，页面只显示提示条。
 let readOnly = false
 // 已上架版本的状态：只有 PUBLISHED 才给复制提示词按钮（草稿/在途没有可安装制品）。
@@ -28,8 +34,9 @@ let publishedStatus = 'PUBLISHED'
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
-  // 详情页与技能侧同形后带返回按钮：只断言不点击，给一个可调用的桩即可。
-  useNavigate: () => vi.fn(),
+  // 详情页与技能侧同形后带返回按钮：来源由 returnTo 决定，这里给空 search 走默认回市场分支。
+  useSearch: () => ({}),
+  useNavigate: () => navigate,
 }))
 vi.mock('@tanstack/react-query', async () => ({
   // 只用到重试发布这一处 mutation：直接执行 mutationFn，成功/失败的回调交给调用方断言。
@@ -37,6 +44,8 @@ vi.mock('@tanstack/react-query', async () => ({
     isPending: false,
     mutate: (version: string) => void options.mutationFn(version).catch(() => undefined),
   }),
+  // 重试发布成功后页面会失效插件相关缓存（与技能侧同口径），这里只验证调用形态。
+  useQueryClient: () => ({ invalidateQueries: invalidateQueries }),
 }))
 vi.mock('@/features/plugin/plugin-publish', () => ({
   retryPluginPublish: retryPublish,
@@ -53,7 +62,17 @@ vi.mock('react-i18next', () => ({
   }),
 }))
 vi.mock('@/shared/lib/toast', () => ({ toast: { error: toastError } }))
-vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: manager ? { userId: 'owner' } : null, hasRole: () => false }) }))
+// 头像组件本身由 skill-avatar 的测试覆盖；这里只关心页面是否把名称/地址按插件口径传进去，
+// 同时避免把 API 客户端（含 i18n 初始化）拉进本文件。
+vi.mock('@/features/skill/skill-avatar', () => ({
+  SkillAvatar: ({ name, url, seed }: { name: string; url?: string | null; seed?: string }) => (
+    <span data-testid="plugin-avatar" data-name={name} data-url={url ?? ''} data-seed={seed ?? ''} />
+  ),
+}))
+/** 删除入口的权限口径：作者本人（ownerId）或平台超管。 */
+let currentUserId = 'owner'
+let superAdmin = false
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: manager ? { userId: currentUserId } : null, hasRole: (role: string) => superAdmin && role === 'SUPER_ADMIN' }) }))
 vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () => null }))
 vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
 vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({
@@ -67,54 +86,84 @@ vi.mock('@/features/plugin/plugin-governance-control', () => ({
 }))
 vi.mock('@/features/plugin/plugin-label-queries', () => ({
   toPluginLabels: () => [],
-  usePluginLabelDetail: () => ({
-    dataUpdatedAt,
-    refetch,
-    data: {
-      packageName: 'demo',
-      ownerId: 'author-1',
-      ownerDisplayName: 'Alice',
-      promptCopyCount: 4,
-      canManageLifecycle: manager && !readOnly,
-      status: active ? 'ACTIVE' : 'ARCHIVED',
-      hidden,
-      visibility: 'PUBLIC',
-      // 公共插件也下发 registry：提示词命令必须带 --registry，否则内网包装不上。
-      npmRegistry: registry,
-      // 版本三件套与后端投影同形：草稿口径下 headline 就是 ownerPreviewVersion。
-      headlineVersion: draft
-        ? { id: 2, version: '0.1.0', status: 'APPROVED' }
-        : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
-      publishedVersion: draft ? null : { id: 1, version: '2.0.0', status: publishedStatus },
-      ownerPreviewVersion: draft
-        ? { id: 2, version: '0.1.0', status: rejected ? 'REJECTED' : 'APPROVED' }
-        : pending ? { id: 3, version: '2.1.0', status: 'PENDING_REVIEW' } : null,
-      ownerPreviewReviewComment: rejected ? 'README 缺少安装说明' : null,
-      ownerReadOnly: readOnly,
-      resolutionMode: draft ? 'OWNER_PREVIEW' : 'PUBLISHED',
+  usePluginLabelDetail: () => detailError
+    ? { data: undefined, error: detailError, isError: true, isPending: false, dataUpdatedAt, refetch }
+    : {
+      dataUpdatedAt,
+      refetch,
+      isError: false,
+      isPending: false,
+      data: {
+        packageName: 'demo',
+        ownerId: 'author-1',
+        ownerDisplayName: 'Alice',
+        promptCopyCount: 4,
+        canManageLifecycle: manager && !readOnly,
+        status: active ? 'ACTIVE' : 'ARCHIVED',
+        hidden,
+        visibility: 'PUBLIC',
+        // 公共插件也下发 registry：提示词命令必须带 --registry，否则内网包装不上。
+        npmRegistry: registry,
+        // 服务端仍会下发等价命令（手工安装），但 PRD §5.1 要求安装区不展示它：页面必须忽略。
+        manualInstallCommand: 'npm install demo --registry ' + registry,
+        // 版本三件套与后端投影同形：草稿口径下 headline 就是 ownerPreviewVersion。
+        headlineVersion: draft
+          ? { id: 2, version: '0.1.0', status: 'APPROVED' }
+          : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
+        publishedVersion: draft ? null : { id: 1, version: '2.0.0', status: publishedStatus },
+        ownerPreviewVersion: draft
+          ? { id: 2, version: '0.1.0', status: rejected ? 'REJECTED' : draftStage }
+          : pending ? { id: 3, version: '2.1.0', status: 'PENDING_REVIEW' } : null,
+        ownerPreviewReviewComment: rejected ? 'README 缺少安装说明' : null,
+        ownerReadOnly: readOnly,
+        resolutionMode: draft ? 'OWNER_PREVIEW' : 'PUBLISHED',
+      },
     },
-  }),
 }))
 // 版本历史与技能侧同形：详情不再内联 versions，历史区块单独取 GET /versions。
+let versionRows: { id: number; version: string; status: string; publishedAt: string; totalSize: number }[] | null = null
 vi.mock('@/features/plugin/plugin-version-queries', () => ({
   usePluginVersions: () => ({
-    data: draft ? [] : [
+    data: versionRows ?? (draft ? [] : [
       { id: 1, version: '2.0.0', status: 'PUBLISHED', publishedAt: '2026-01-02T08:00:00Z', totalSize: 2048 },
       { id: 2, version: '1.0.0', status: 'YANKED', publishedAt: '2026-01-01T08:00:00Z', totalSize: 1024 },
-    ],
+    ]),
     refetch: versionsRefetch,
   }),
 }))
+// 概述正文与技能侧同一分工：正文单独取（/versions/{v}/file?path=README.md），无 README 时 204（空串）。
+let readmeText: string | null = null
+vi.mock('@/features/plugin/plugin-readme-queries', () => ({
+  usePluginReadme: () => ({ isPending: false, isError: false, data: readmeText ?? '' }),
+}))
+vi.mock('@/features/plugin/plugin-readme', () => ({
+  PluginReadme: ({ content }: { content: string }) => <div data-testid="plugin-readme">{content}</div>,
+}))
+// 删除的传输层单独测（plugin-delete.test.ts）：这里只保留可删状态判定与两个动作的桩，
+// 避免把 API 客户端（含 i18n 初始化）拉进本文件。
+vi.mock('@/features/plugin/plugin-delete', () => ({
+  DELETABLE_VERSION_STATUSES: ['DRAFT', 'REJECTED', 'SCAN_FAILED', 'UPLOADED'],
+  canDeletePluginVersion: (status?: string | null) =>
+    ['DRAFT', 'REJECTED', 'SCAN_FAILED', 'UPLOADED'].includes(status ?? ''),
+  deletePlugin: vi.fn().mockResolvedValue(undefined),
+  deletePluginVersion: vi.fn().mockResolvedValue(undefined),
+}))
 
 afterEach(() => {
+  detailError = null
   manager = false
   hidden = false
   active = true
   draft = false
+  draftStage = 'APPROVED'
   pending = false
   rejected = false
   readOnly = false
   publishedStatus = 'PUBLISHED'
+  versionRows = null
+  readmeText = null
+  currentUserId = 'owner'
+  superAdmin = false
   refetch.mockReset()
   versionsRefetch.mockReset()
   cleanup()
@@ -174,6 +223,21 @@ it('renders the reviewer feedback when the owner preview was rejected', () => {
   // 审核原文直接展示，不再只给一句通用提示。
   expect(banner.textContent).toContain('README 缺少安装说明')
   expect(screen.getByText('plugin.detail.rejectedBadge')).toBeTruthy()
+})
+
+it('labels the UPLOADED stage for a private version that passed the scan', () => {
+  // PRIVATE 版本免审：扫描通过后停在 UPLOADED，等作者显式确认发布（技能侧 confirm-publish 同构）。
+  // 这个阶段此前在插件链路不可达，阶段文案缺键会让横幅显示原始 key，此处钉住四语言键的存在。
+  manager = true
+  draft = true
+  draftStage = 'UPLOADED'
+  render(<PluginDetailPage />)
+
+  const banner = screen.getByTestId('plugin-draft-banner')
+  expect(banner.textContent).toContain('plugin.draft.stage.UPLOADED')
+  // 免审不等于已上架：仍不给任何可安装制品与确认前的安装入口。
+  expect(screen.queryByText('plugin.pages.currentVersion 2.0.0')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'plugin.detail.copyForDsh.button' })).toBeNull()
 })
 
 it('derives the header badge from status and never folds hidden into it', () => {
@@ -300,4 +364,84 @@ it('S17 does not copy the stale prompt when the refresh fails', async () => {
 
   await waitFor(() => expect(toastError).toHaveBeenCalledWith('plugin.pages.copyFailed'))
   expect(copy).not.toHaveBeenCalled()
+})
+
+it('renders only the copy action in the install block and never the equivalent command', () => {
+  // PRD §5.1（v2.20 裁决）：安装区只留「当前版本 + 提示词 + 复制」，不展示等价命令。
+  render(<PluginDetailPage />)
+
+  expect(screen.queryByText('plugin.pages.manualInstall')).toBeNull()
+  expect(screen.queryByText(/^npm install demo/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeTruthy()
+})
+
+it('shows the not-found page for a 404 detail without a retry button', () => {
+  detailError = Object.assign(new Error('not found'), { status: 404 })
+  render(<PluginDetailPage />)
+
+  // 与技能详情页同口径：404 是「不存在」，重试没有意义。
+  expect(screen.getByText('plugin.detail.notFound')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.notFoundDesc')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'plugin.labels.retry' })).toBeNull()
+})
+
+it('asks an anonymous visitor to log in when the detail answers 403', () => {
+  detailError = Object.assign(new Error('forbidden'), { status: 403 })
+  render(<PluginDetailPage />)
+
+  expect(screen.getByText('plugin.detail.loginRequired')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.loginButton' }))
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/login' }))
+})
+
+it('keeps a retry action for the remaining failures', () => {
+  detailError = Object.assign(new Error('boom'), { status: 500 })
+  render(<PluginDetailPage />)
+
+  expect(screen.getByText('plugin.detail.accessDenied')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.labels.retry' }))
+  expect(refetch).toHaveBeenCalled()
+})
+
+it('renders the README as the overview body when the plugin package has one', () => {
+  // 与技能详情页同一分工：概述正文单独取（/versions/{v}/file?path=README.md），不塞进详情响应。
+  readmeText = '# Demo\n\n安装说明'
+  render(<PluginDetailPage />)
+
+  expect(screen.getByTestId('plugin-readme').textContent).toContain('# Demo')
+})
+
+it('falls back to the install block when the package has no README', () => {
+  render(<PluginDetailPage />)
+
+  // 204 → 空串：不渲染 README 块，也不编一段摘要冒充正文。
+  expect(screen.queryByTestId('plugin-readme')).toBeNull()
+  expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
+})
+
+it('offers hard delete to the plugin owner and to platform admins only', () => {
+  manager = true
+  render(<PluginDetailPage />)
+  // 作者判定比的是详情里的 ownerId，不是"能管理生命周期"。
+  expect(screen.queryByRole('button', { name: 'plugin.delete.deletePlugin' })).toBeNull()
+
+  cleanup()
+  currentUserId = 'author-1'
+  render(<PluginDetailPage />)
+  expect(screen.getByRole('button', { name: 'plugin.delete.deletePlugin' })).toBeTruthy()
+})
+
+it('offers version deletion only for deletable version states', () => {
+  manager = true
+  currentUserId = 'author-1'
+  versionRows = [
+    { id: 3, version: '0.2.0', status: 'DRAFT', publishedAt: '2026-01-03T08:00:00Z', totalSize: 512 },
+    { id: 1, version: '2.0.0', status: 'PUBLISHED', publishedAt: '2026-01-02T08:00:00Z', totalSize: 2048 },
+  ]
+  render(<PluginDetailPage />)
+  openVersionsTab()
+
+  // 草稿可删，已上架可撤不可删（先撤下再删）。
+  expect(screen.getByRole('button', { name: 'plugin.delete.deleteVersion' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Yank 2.0.0' })).toBeTruthy()
 })

@@ -202,7 +202,7 @@ sequenceDiagram
 1. **扫描在代发之前**：`NpmRegistryPort.publish` 只在 `verdict ∈ {REVIEW, CLEAR}`时被调用。
 2. **被扫字节 = 被发字节**：`materialize` 产出的 `tarballPath` 同时用于 `scan` 与 `publish`，`sha512` 落到 `plugin_version.sha512` 与 `plugin_scan_report.tarball_sha512`，两者不等即视为供应链绕过（生成期断言 + 告警）。
 3. **红线留痕但不落版本**：`RED` 写一份 `SUCCESS + RED` 报告（挂 `plugin_submission_id`，`plugin_version_id` 为 NULL），提交转 `SCAN_RED`；**不建版本、不写私服、不标脏索引**。报告必须落库，供追溯拦截原因（这是对 R1 的修正）。
-4. **闸门顺序固定为：扫描 → 审核（仅团队空间）→ 代发 → 上架**（用户第二次裁决，覆盖 v2.2 的"先代发后审核"）。审核人批的是**尚未推送的暂存包**，私服上此刻什么都没有；通过后代发才把制品推上去，代发成功才 `PUBLISHED`。**这条顺序的代价换成了另一种**：审核通过后代发可能长期失败（网络/凭据/私服保留策略），版本停在 `APPROVED` 上不了架——审核结论不回滚、可重试，见 §4.6 与 §14.1 A11。
+4. **闸门顺序固定为：扫描 → 审核（按可见范围，见 `../18-plugin-review-alignment.md`）→ 代发 → 上架**（用户第二次裁决，覆盖 v2.2 的"先代发后审核"）。审核人批的是**尚未推送的暂存包**，私服上此刻什么都没有；通过后代发才把制品推上去，代发成功才 `PUBLISHED`。**这条顺序的代价换成了另一种**：审核通过后代发可能长期失败（网络/凭据/私服保留策略），版本停在 `APPROVED` 上不了架——审核结论不回滚、可重试，见 §4.6 与 §14.1 A11。
 5. **报告归属以提交为准**：同一提交每次扫描尝试新增一行（`(submission_id, attempt_no)` 唯一），版本只在代发+落库成功后回填 `plugin_version_id`；`plugin_version.scan_report_id` 指向最新一条。
 6. **图标只取包内声明，且声明了就必须合格**：图标由 `package.json` 的 `dsh.icon`（或 `icon`）声明，指向包内相对路径；物化阶段校验"文件存在 + 读取字节 ≤ 32 KiB + 头部魔数属于 SVG/PNG/JPEG/WebP + SVG 不含 `<script`/`on*=`/外部 `xlink:href`"。不合法即 `VALIDATION_FAILED(plugin.error.iconInvalid)`。**不做站内上传入口**——v1 图标唯一来源是包内容，这样"索引里的图标"与"装到的包"永远同源，也省掉一套权限与存储路径。
 

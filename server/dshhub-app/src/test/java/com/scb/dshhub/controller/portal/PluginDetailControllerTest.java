@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -30,6 +31,7 @@ import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -89,6 +91,25 @@ class PluginDetailControllerTest {
                 .isEqualTo(mapper.readTree(body).path("data"));
         // 标签由控制器按投影里的 id 调标签应用服务填入。
         verify(labels, atLeastOnce()).listPluginLabelsByPluginId(10L);
+    }
+
+    @Test
+    void versionFileEndpointServesTheReadmeAndReturnsNoContentWhenTheVersionHasNone() throws Exception {
+        // 与技能侧 GET /versions/{v}/file?path=README.md 同一形状：同一段路径、同一个 path 参数、
+        // 纯文本 + no-store，正文不进详情包。
+        when(query.readPluginFile(eq("team"), eq("demo"), eq("1.1.0"), eq("README.md"), any(), any(), any()))
+                .thenReturn(Optional.of("# Demo\n\n用法"));
+        mvc.perform(get("/api/web/plugins/team/demo/versions/1.1.0/file").param("path", "README.md"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
+                .andExpect(content().contentTypeCompatibleWith("text/plain"))
+                .andExpect(content().string("# Demo\n\n用法"));
+
+        // 这个版本没有 README 是正常结果：204 而不是 404，前端按空态渲染。
+        when(query.readPluginFile(eq("team"), eq("demo"), eq("1.0.0"), eq("README.md"), any(), any(), any()))
+                .thenReturn(Optional.empty());
+        mvc.perform(get("/api/web/plugins/team/demo/versions/1.0.0/file").param("path", "README.md"))
+                .andExpect(status().isNoContent());
     }
 
     @Test

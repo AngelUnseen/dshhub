@@ -162,6 +162,40 @@ class PluginQueryServiceTest {
     }
 
     @Test
+    @DisplayName("版本正文单独取：按版本读 README 快照；这个版本没有 README 时为空")
+    void fileComesFromTheRequestedVersionSnapshot() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+
+        // 没有快照时不为正文编内容：前端回落到「无 README」空态，而不是拿 summary 顶替。
+        assertThat(service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
+                null, Map.of(), Set.of())).isEmpty();
+
+        // 正文按请求的版本取（与技能侧 /versions/{v}/file 同一语义），不是「永远取 headline」。
+        versions.findByPluginId(10L).stream()
+                .filter(row -> "1.1.0".equals(row.getVersion()))
+                .forEach(row -> row.setReadmeSnapshot("# Hello\n\n使用方法"));
+
+        assertThat(service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
+                null, Map.of(), Set.of())).contains("# Hello\n\n使用方法");
+        // path 只认包根 README 候选名：其余路径按「文件不存在」回 404，不假装能读任意文件。
+        assertThatThrownBy(() -> service.readPluginFile("team-a", "hello", "1.1.0", "package.json",
+                null, Map.of(), Set.of())).isInstanceOf(DomainNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("未上架版本只对能管理的人可读；看不到详情的人也拿不到正文")
+    void fileReusesTheDetailAccessGates() {
+        Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
+        when(namespaces.findBySlug("team-a")).thenReturn(Optional.of(namespace));
+        Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.NAMESPACE_ONLY);
+        when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
+
+        assertThatThrownBy(() -> service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
+                null, Map.of(), Set.of()))
+                .isInstanceOf(DomainForbiddenException.class);
+    }
+
+    @Test
     @DisplayName("作者身份与技能侧同口径：下发 ownerId + ownerDisplayName，不再预先渲染 author 文案")
     void detailCarriesOwnerIdentityInsteadOfARenderedAuthor() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
@@ -700,6 +734,9 @@ class PluginQueryServiceTest {
                 .filter(row -> row.getStatus() == PluginVersionStatus.PUBLISHED)
                 .toList());
         rows.forEach(row -> when(versions.findById(row.getId())).thenReturn(Optional.of(row)));
+        // 文件正文按 (pluginId, version) 定位版本行，与 GET /versions/{v}/file 的取数方式一致。
+        rows.forEach(row -> when(versions.findByPluginIdAndVersion(10L, row.getVersion()))
+                .thenReturn(Optional.of(row)));
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
         when(iconStore.find(anyString())).thenReturn(Optional.empty());

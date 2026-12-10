@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import type { components, paths } from '@/api/generated/schema'
@@ -6,22 +6,30 @@ import { fetchJson, WEB_API_PREFIX } from '@/api/client'
 import { useAuth } from '@/features/auth/use-auth'
 import { pluginPublishHintKey, resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { PluginGovernanceControl, PluginLifecycleControl } from '@/features/plugin/plugin-governance-control'
-import { pluginLifecycle } from '@/features/plugin/plugin-page-display'
+import { pluginLifecycle, pluginDraftPhase, pluginAvatarPath } from '@/features/plugin/plugin-page-display'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import {
   describePublishRetryError,
   retryPluginPublish,
   type PluginDashboardItemWithPublish,
 } from '@/features/plugin/plugin-publish'
-import { Search } from 'lucide-react'
+import { SkillAvatar } from '@/features/skill/skill-avatar'
+import { Copy, Package, Search } from 'lucide-react'
+import { formatCompactCount } from '@/shared/lib/number-format'
+import { lifecycleTone } from '@/shared/lib/lifecycle-status'
+import { pluginIndexStatus, pluginIndexStatusKey } from '@/shared/lib/plugin-index-status'
+import { toRouterPath } from '@/shared/lib/base-path'
+import { DashboardItemCard, DashboardItemMeta } from '@/shared/components/dashboard-item-card'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import { EmptyState } from '@/shared/components/empty-state'
 import { Pagination } from '@/shared/components/pagination'
+import { StatusPill } from '@/shared/components/status-pill'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { Button } from '@/shared/ui/button'
 import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
-import { useEffect, useState } from 'react'
+import { useClampOverflowPage } from '@/shared/hooks/use-clamp-page'
+import { useCallback, useEffect, useState } from 'react'
 import { getMySkillFilters, type MySkillFilter } from './my-skill-filters'
 import styles from './my-skills.module.css'
 
@@ -66,6 +74,8 @@ export function MyPluginsPage() {
   }
   const plugins = useQuery({
     queryKey: ['plugins', 'owned', user?.userId, query],
+    // 与「我的技能」同口径：翻页时保留上一页数据，不闪骨架屏。
+    placeholderData: keepPreviousData,
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ page: String(query.page), size: String(query.size) })
       if (query.filter) params.set('filter', query.filter)
@@ -80,11 +90,16 @@ export function MyPluginsPage() {
   const total = plugins.data?.total ?? 0
   const totalPages = Math.max(1, Math.ceil(total / (plugins.data?.size || PAGE_SIZE)))
 
-  useEffect(() => {
-    if (plugins.isSuccess && page >= totalPages) {
-      void navigate({ search: previous => ({ ...previous, page: totalPages > 1 ? totalPages - 1 : undefined }), replace: true })
-    }
-  }, [navigate, page, plugins.isSuccess, totalPages])
+  // 与「我的技能」同一套越界回落：拿到本页数据后若页码已不存在，退回最后一页。
+  const fallBackToLastPage = useCallback((next: number | undefined) => {
+    void navigate({ search: previous => ({ ...previous, page: next }), replace: true })
+  }, [navigate])
+  useClampOverflowPage({
+    page,
+    totalPages,
+    ready: plugins.isSuccess && !plugins.isFetching,
+    onOverflow: fallBackToLastPage,
+  })
 
   // 手动重试发布（design §5.2）：成功后重拉「我的插件」；失败按错误码取文案，不解析 message。
   const retryPublish = useMutation({
@@ -217,78 +232,99 @@ export function MyPluginsPage() {
           const hidden = lifecycle === 'HIDDEN'
           // 与技能侧同源：作者被移出 TEAM 空间后只剩查看与安装，管理入口整块不渲染。
           const ownerReadOnly = item.managementState?.ownerReadOnly === true
+          const title = item.displayName ?? item.packageName ?? item.slug ?? ''
+          // 没有已上架版本时按「能证实的事实」分档，不再一律说「待审核」（见 pluginDraftPhase 注释）。
+          const draftPhase = lifecycle === 'PENDING' ? pluginDraftPhase(item) : null
+          const badgeStatus = draftPhase ?? lifecycle
+          // 已隐藏 / 已归档由治理动作决定，市场是否收录已不是作者能改的事；此时不显示索引状态，
+          // 否则「已隐藏」旁边挂一个「已收录」会自相矛盾。
+          const indexStatus = lifecycle === 'HIDDEN' || lifecycle === 'ARCHIVED' ? null : pluginIndexStatus(item)
           return item.namespace && item.slug && (
-          <li key={`${item.namespace}/${item.slug}`} className="space-y-3 rounded-xl border bg-card p-4 sm:px-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 flex-1 basis-48">
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* 已上架 / 未上架都进详情页：未上架走同一个路由，由后端按作者身份返回 OWNER_PREVIEW（草稿态）。 */}
-                  <Link className="break-all font-medium hover:underline" to="/plugins/$namespace/$slug" params={{ namespace: item.namespace, slug: item.slug }}>
-                    {item.packageName ?? item.slug}
-                  </Link>
-                  <span className="badge-soft bg-muted text-foreground">
-                    {t(lifecycle === 'PUBLISHED' && item.statusKey
-                      ? item.statusKey : `plugin.visibility.namespaceList.status.${lifecycle}`)}
-                  </span>
-                </div>
-                <p className="mt-1 break-words text-sm text-muted-foreground">
-                  @{item.namespace} · {item.publishedVersion?.version ?? '—'} · {t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {item.status && !ownerReadOnly && (
-                  <>
-                    <PluginLifecycleControl namespace={item.namespace} slug={item.slug}
-                      name={item.packageName ?? item.slug} status={item.status} canManage />
-                    <PluginGovernanceControl pluginId={item.id} namespace={item.namespace} slug={item.slug}
-                      name={item.packageName ?? item.slug} status={item.status} hidden={hidden}
-                      canGovern={superAdmin} />
-                  </>
-                )}
-              </div>
-            </div>
-            {lifecycle === 'PUBLISHED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
-            {ownerReadOnly && <p role="status" className="text-sm text-muted-foreground">{t('plugin.detail.ownerReadOnly')}</p>}
-            {!hidden && item.awaitingPublishVersion && (
-              <div className="w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {/* 作者可见的等待面（design §4.6 附表）：阶段 + 版本；非成员永远看不到这里。 */}
-                  <span className="text-muted-foreground">
-                    {t('plugin.review.awaitingPublish')} · {item.awaitingPublishVersion}
-                  </span>
-                  {!ownerReadOnly && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={retryPublish.isPending}
-                      onClick={() => startRetry(item)}
-                    >
-                      {t('plugin.review.publishRetry')}
-                    </Button>
-                  )}
-                </div>
-                {/* 脱敏原因：publishError 是稳定错误码，文案一律经 plugin-error-codes 的映射表。 */}
-                {item.publishError && (
-                  <div className="mt-1 text-muted-foreground">
-                    <p>
-                      {t('plugin.review.awaitingPublishReason', {
-                        reason: t(resolvePluginError(item.publishError).i18nKey),
-                      })}
-                    </p>
-                    {/* 有下一步动作的失败（版本冲突）补一句指引，与技能侧发布页的
-                        「标题 + 说明」两行结构一致；无指引的失败只留上面一行。 */}
-                    {pluginPublishHintKey(item.publishError) && (
-                      <p className="mt-0.5">
-                        {t(pluginPublishHintKey(item.publishError) as string)}
-                      </p>
+          <li key={`${item.namespace}/${item.slug}`}>
+            <DashboardItemCard
+              avatar={<SkillAvatar name={title} url={pluginAvatarPath(item.avatarUrl)} seed={`${item.namespace}/${item.slug}`} size="h-8 w-8 text-xs" />}
+              titleText={title}
+              title={<Link className="block truncate rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                to="/plugins/$namespace/$slug"
+                params={{ namespace: item.namespace, slug: item.slug }}
+                search={{ returnTo: toRouterPath(window.location.pathname, window.location.search) }}>
+                {title}
+              </Link>}
+              status={<StatusPill tone={lifecycleTone(badgeStatus)} className="shrink-0">
+                {draftPhase
+                  ? t(draftPhase === 'DRAFT' ? 'plugin.pages.draftStatus' : `plugin.review.publishState.${draftPhase === 'PUBLISH_FAILED' ? 'FAILED' : 'PUBLISHING'}`)
+                  : lifecycle === 'PUBLISHED' && item.statusKey
+                    ? t(item.statusKey)
+                    : t(`plugin.visibility.namespaceList.status.${lifecycle}`)}
+              </StatusPill>}
+              actions={item.status && !ownerReadOnly ? <>
+                <PluginLifecycleControl namespace={item.namespace} slug={item.slug}
+                  name={title} status={item.status} canManage />
+                <PluginGovernanceControl pluginId={item.id} namespace={item.namespace} slug={item.slug}
+                  name={title} status={item.status} hidden={hidden} canGovern={superAdmin} />
+              </> : undefined}
+              // 插件摘要按 PRD 可以是 null：空摘要不占位，避免整行被一行空白撑高。
+              summary={item.summary?.trim() ? item.summary : undefined}
+              summaryTitle={item.summary?.trim() ? item.summary : undefined}
+              meta={<>
+                <DashboardItemMeta className={styles.coordinate} title={`@${item.namespace}/${item.slug}`}
+                  icon={<Package aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />}>
+                  @{item.namespace}/{item.slug}
+                </DashboardItemMeta>
+                <span className={`${styles.version} truncate font-mono`}>{item.publishedVersion?.version ?? '—'}</span>
+                <DashboardItemMeta className={styles.downloads} title={t('plugin.pages.copies', { count: item.promptCopyCount ?? 0 })}
+                  icon={<Copy aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />}>
+                  {formatCompactCount(item.promptCopyCount ?? 0)}
+                </DashboardItemMeta>
+                {indexStatus && <StatusPill tone={indexStatus === 'listed' ? 'success' : 'warning'}
+                  title={t('plugin.visibility.indexStatus.label')}>
+                  {t(pluginIndexStatusKey(indexStatus))}
+                </StatusPill>}
+              </>}
+            >
+              {lifecycle === 'PUBLISHED' && item.noticeKey && <p className="text-sm text-muted-foreground">{t(item.noticeKey)}</p>}
+              {ownerReadOnly && <p role="status" className="text-sm text-muted-foreground">{t('plugin.detail.ownerReadOnly')}</p>}
+              {!hidden && item.awaitingPublishVersion && (
+                <div className="w-full rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {/* 作者可见的等待面（design §4.6 附表）：阶段 + 版本；非成员永远看不到这里。 */}
+                    <span className="text-muted-foreground">
+                      {t('plugin.review.awaitingPublish')} · {item.awaitingPublishVersion}
+                    </span>
+                    {!ownerReadOnly && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={retryPublish.isPending}
+                        onClick={() => startRetry(item)}
+                      >
+                        {t('plugin.review.publishRetry')}
+                      </Button>
                     )}
                   </div>
-                )}
-                {retryError?.key === `${item.namespace}/${item.slug}` && (
-                  <p role="alert" className="mt-1 text-destructive">{retryError.message}</p>
-                )}
-              </div>
-            )}
+                  {/* 脱敏原因：publishError 是稳定错误码，文案一律经 plugin-error-codes 的映射表。 */}
+                  {item.publishError && (
+                    <div className="mt-1 text-muted-foreground">
+                      <p>
+                        {t('plugin.review.awaitingPublishReason', {
+                          reason: t(resolvePluginError(item.publishError).i18nKey),
+                        })}
+                      </p>
+                      {/* 有下一步动作的失败（版本冲突）补一句指引，与技能侧发布页的
+                          「标题 + 说明」两行结构一致；无指引的失败只留上面一行。 */}
+                      {pluginPublishHintKey(item.publishError) && (
+                        <p className="mt-0.5">
+                          {t(pluginPublishHintKey(item.publishError) as string)}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  {retryError?.key === `${item.namespace}/${item.slug}` && (
+                    <p role="alert" className="mt-1 text-destructive">{retryError.message}</p>
+                  )}
+                </div>
+              )}
+            </DashboardItemCard>
           </li>
           )
         })}

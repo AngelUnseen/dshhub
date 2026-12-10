@@ -308,6 +308,10 @@ public class MySkillAppService {
         if (filter == MySkillFilter.ARCHIVED) {
             return skill.getStatus() == com.scb.dshhub.domain.skill.SkillStatus.ARCHIVED;
         }
+        // ALL = 非隐藏的全部，含归档：与不带关键词的 ALL 快查询保持同一口径。
+        if (filter == MySkillFilter.ALL) {
+            return true;
+        }
         if (skill.getStatus() == com.scb.dshhub.domain.skill.SkillStatus.ARCHIVED) {
             return false;
         }

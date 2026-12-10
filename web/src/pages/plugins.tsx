@@ -12,6 +12,7 @@ import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import { isPluginMarketSort, type PluginMarketSearch, type PluginMarketSort } from '@/features/plugin/plugin-market-search'
 import { EmptyState } from '@/shared/components/empty-state'
 import { SkeletonList } from '@/shared/components/skeleton-loader'
+import { toRouterPath } from '@/shared/lib/base-path'
 import { Button, buttonVariants } from '@/shared/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
@@ -172,7 +173,12 @@ export function PluginsPage() {
                 <li key={key} className="min-w-0">
                   <PluginMarketCard
                     item={item}
-                    onOpen={() => void navigate({ to: '/plugins/$namespace/$slug', params: { namespace: item.namespace!, slug: item.slug! } })}
+                    returnTo={toRouterPath(window.location.pathname, window.location.search)}
+                    onOpen={() => void navigate({
+                      to: '/plugins/$namespace/$slug',
+                      params: { namespace: item.namespace!, slug: item.slug! },
+                      search: { returnTo: toRouterPath(window.location.pathname, window.location.search) },
+                    })}
                   />
                 </li>
               )

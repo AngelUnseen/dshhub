@@ -10,6 +10,7 @@ import { useNamespacePlugins } from '@/features/plugin/plugin-label-queries'
 import { EmptyState } from '@/shared/components/empty-state'
 import { Pagination } from '@/shared/components/pagination'
 import { SkeletonList } from '@/shared/components/skeleton-loader'
+import { toRouterPath } from '@/shared/lib/base-path'
 import { useNamespaceDetail } from '@/shared/hooks/use-namespace-queries'
 
 const PAGE_SIZE = 20
@@ -74,7 +75,12 @@ function NamespacePlugins({ namespace }: { namespace: string }) {
                   <div key={`${itemNamespace}/${itemSlug}`} className={`relative animate-fade-up delay-${Math.min(idx + 1, 6)}`}>
                     <PluginMarketCard
                       item={item}
-                      onOpen={() => void navigate({ to: '/plugins/$namespace/$slug', params: { namespace: itemNamespace, slug: itemSlug } })}
+                      returnTo={toRouterPath(window.location.pathname, window.location.search)}
+                      onOpen={() => void navigate({
+                        to: '/plugins/$namespace/$slug',
+                        params: { namespace: itemNamespace, slug: itemSlug },
+                        search: { returnTo: toRouterPath(window.location.pathname, window.location.search) },
+                      })}
                     />
                   </div>
                 )

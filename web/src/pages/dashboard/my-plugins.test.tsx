@@ -111,6 +111,17 @@ it('combines URL filters and returns to the first page when the status changes',
   ))
 })
 
+it('falls back to the last existing page when the URL page disappeared', async () => {
+  // 21 条 = 3 页；URL 停在 page=9，应被 replace 到第 3 页（page=2）。
+  initialSearch = { page: 9 }
+  fetchJsonMock.mockResolvedValue({ items: [makeItem()], total: 21, size: 10 })
+  renderPage()
+  await waitFor(() => expect(search.page).toBe(2))
+  await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
+    '/api/web/me/plugins?page=2&size=10', expect.anything(),
+  ))
+})
+
 it('空列表且没有任何筛选时说「还没有插件」，并给出发布引导语', async () => {
   initialSearch = {}
   renderPage()
@@ -161,6 +172,60 @@ it('状态筛选与「我的技能」共用同一份口径：超管不再多出�
   expect(screen.queryByRole('button', { name: 'mySkills.filters.PENDING_REVIEW' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'mySkills.filters.REJECTED' })).toBeNull()
   expect(screen.getByRole('button', { name: 'mySkills.filters.HIDDEN' })).toBeTruthy()
+})
+
+describe('My Plugins 与 My Skills 同形的卡片信息（P2 展示统一）', () => {
+  it('没有已上架版本时显示「未上架」而不是一律「待审核」，并说明未收录原因', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({ publishedVersion: null })]))
+    renderPage()
+    await screen.findByText('plugin.pages.draftStatus')
+    expect(screen.getByText('plugin.visibility.indexStatus.noListedVersion')).toBeTruthy()
+    // 「待审核」是错的：摘要响应拿不到版本审核状态，不能把草稿 / 在审 / 在发混成一句。
+    expect(screen.queryByText('plugin.visibility.namespaceList.status.PENDING')).toBeNull()
+  })
+
+  it('已上架且公开的插件显示「已收录」', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({
+      status: 'ACTIVE',
+      visibility: 'PUBLIC',
+      namespaceIsPublic: true,
+      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
+      statusKey: 'plugin.visibility.status.published',
+    })]))
+    renderPage()
+    await screen.findByText('plugin.visibility.status.published')
+    expect(screen.getByText('plugin.visibility.indexStatus.listed')).toBeTruthy()
+  })
+
+  it('已上架但可见范围非公开 / 空间私有时给出对应的未收录原因', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([
+      makeItem({ visibility: 'NAMESPACE_ONLY', publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' } }),
+      makeItem({ slug: 'private-space', namespaceIsPublic: false, publishedVersion: { id: 2, version: '1.0.0', status: 'PUBLISHED' } }),
+    ]))
+    renderPage()
+    await screen.findByText('plugin.visibility.indexStatus.notPublic')
+    expect(screen.getByText('plugin.visibility.indexStatus.privateNamespace')).toBeTruthy()
+  })
+
+  it('等待发布的插件按发布阶段显示「发布中」/「发布失败」', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([
+      makeItem({ awaitingPublishVersion: '1.0.0' }),
+      makeItem({ slug: 'broken', awaitingPublishVersion: '1.1.0', publishError: 'PLUGIN_NPM_UNAUTHORIZED' }),
+    ]))
+    renderPage()
+    await screen.findByText('plugin.review.publishState.PUBLISHING')
+    expect(screen.getByText('plugin.review.publishState.FAILED')).toBeTruthy()
+  })
+
+  it('已隐藏的插件不显示索引状态，避免「已隐藏」旁边挂着「已收录」', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({
+      hidden: true,
+      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
+    })]))
+    renderPage()
+    await screen.findByText('plugin.visibility.namespaceList.status.HIDDEN')
+    expect(screen.queryByText(/plugin\.visibility\.indexStatus\./)).toBeNull()
+  })
 })
 
 describe('My Plugins publish-chain visibility (tasks.md T13)', () => {

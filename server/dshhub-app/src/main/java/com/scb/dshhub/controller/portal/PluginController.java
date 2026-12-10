@@ -14,10 +14,14 @@ import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginVersionResponse;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Set;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +36,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginController extends BaseApiController {
+
+    /** 正文类型：Markdown 原文按纯文本下发（与技能侧文件正文同一形态，前端直接 fetchText）。 */
+    private static final MediaType TEXT_PLAIN_UTF8 = new MediaType("text", "plain", StandardCharsets.UTF_8);
 
     private final PluginQueryService pluginQueryService;
     private final PluginLabelAppService pluginLabelAppService;
@@ -92,6 +99,35 @@ public class PluginController extends BaseApiController {
                 detail.manualInstallCommand(),
                 pluginPublicUrlBuilder.detailUrl(namespace, detail.slug()));
         return ok("response.success.read", response);
+    }
+
+    /**
+     * 获取指定版本的文件内容（插件侧只保留 README 快照，{@code path} 只认包根 README 名）。
+     *
+     * <p>与技能侧 {@code GET /{ns}/{slug}/versions/{version}/file?path=} 完全同形——同一段路径、
+     * 同一个 {@code path} query param、同一响应形态（纯文本、no-store、不进详情包）。没有 README
+     * 时回 204：「这个版本没写 README」是正常结果，不是错误。
+     */
+    @GetMapping("/{namespace}/{slug}/versions/{version}/file")
+    public ResponseEntity<byte[]> getPluginFile(
+            @PathVariable String namespace,
+            @PathVariable String slug,
+            @PathVariable String version,
+            @RequestParam("path") String path,
+            @RequestAttribute(value = "userId", required = false) String userId,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        Map<Long, NamespaceRole> namespaceRoles = userNsRoles != null ? userNsRoles : Map.of();
+        Set<String> platformRoles = principal == null || principal.platformRoles() == null
+                ? Set.of() : principal.platformRoles();
+
+        return pluginQueryService.readPluginFile(namespace, slug, version, path,
+                        userId, namespaceRoles, platformRoles)
+                .map(content -> ResponseEntity.ok()
+                        .header(HttpHeaders.CACHE_CONTROL, "no-store, must-revalidate")
+                        .contentType(TEXT_PLAIN_UTF8)
+                        .body(content.getBytes(StandardCharsets.UTF_8)))
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     /**

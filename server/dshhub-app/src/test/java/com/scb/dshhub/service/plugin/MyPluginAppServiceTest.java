@@ -132,22 +132,40 @@ class MyPluginAppServiceTest {
     }
 
     @Test
-    void allInMemoryPathExcludesHiddenAndArchived() {
+    void allInMemoryPathExcludesHiddenButKeepsArchived() {
         Plugin hidden = plugin(1L, PluginStatus.ACTIVE, true, true);
         Plugin hiddenOnly = plugin(2L, PluginStatus.ACTIVE, true);
         Plugin archived = plugin(3L, PluginStatus.ARCHIVED, false);
         Plugin visible = plugin(4L, PluginStatus.ACTIVE, false);
         when(visible.getSlug()).thenReturn("dsh-keyword");
+        when(archived.getSlug()).thenReturn("dsh-keyword-legacy");
         when(queries.findOwnPlugins("owner", "keyword", null))
                 .thenReturn(List.of(hidden, hiddenOnly, archived, visible));
-        when(projections.projectForOwnerSummary(visible)).thenReturn(projection(null, null));
         when(queries.getAwaitingPublication(List.of(hidden, hiddenOnly, archived, visible))).thenReturn(Map.of());
-        when(queries.getPluginSummaries(List.of(visible), "owner")).thenReturn(List.of(summary(4L)));
-        when(queries.getAwaitingPublication(List.of(visible))).thenReturn(Map.of());
+        when(queries.getPluginSummaries(List.of(archived, visible), "owner"))
+                .thenReturn(List.of(summary(3L), summary(4L)));
+        when(queries.getAwaitingPublication(List.of(archived, visible))).thenReturn(Map.of());
 
         var page = service.listMyPlugins("owner", 0, 10, "ALL", "keyword", null, Set.of());
 
-        assertThat(page.items()).containsExactly(managed(4L));
+        // ALL 含归档，与不带关键词的 ALL 快查询同口径：搜索不应让归档项消失。
+        assertThat(page.items()).containsExactly(managed(3L), managed(4L));
+        assertThat(page.total()).isEqualTo(2);
+    }
+
+    @Test
+    void lifecycleFiltersStillExcludeArchivedPlugins() {
+        Plugin archived = plugin(1L, PluginStatus.ARCHIVED, false, true);
+        Plugin published = plugin(2L, PluginStatus.ACTIVE, false, true);
+        when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(archived, published));
+        when(projections.projectForOwnerSummary(published)).thenReturn(projection("PUBLISHED", null));
+        when(queries.getAwaitingPublication(List.of(archived, published))).thenReturn(Map.of());
+        when(queries.getPluginSummaries(List.of(published), "owner")).thenReturn(List.of(summary(2L)));
+        when(queries.getAwaitingPublication(List.of(published))).thenReturn(Map.of());
+
+        var page = service.listMyPlugins("owner", 0, 10, "PUBLISHED", Set.of());
+
+        assertThat(page.items()).containsExactly(managed(2L));
         assertThat(page.total()).isEqualTo(1);
     }
 

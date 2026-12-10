@@ -442,22 +442,30 @@
   border-radius: 9999px;
 }
 
-/* ─── Status pills ─── */
+/* ─── Status pills ───
+   控制台列表（我的技能 / 我的插件）共用的生命周期标签。四档色调由
+   `shared/lib/lifecycle-status.ts` 单点决定，页面不再各自映射颜色：
+   同一状态在两个页面必须是同一个颜色，否则用户会把同一件事读成两种处境。 */
 .status-pill {
   display: inline-flex;
   align-items: center;
-  margin-left: 5px;
-  padding: 4px 18px;
-  font-size: 12px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 10px;
   font-weight: 500;
-  border-radius: 9999px;
-  color: white;
+  line-height: 20px;
+  white-space: nowrap;
 }
 
-.status-pill--published { background: #16a34a; }
-.status-pill--review { background: #c2410c; }
-.status-pill--archived { background: #6b7280; }
-.status-pill--rejected { background: #dc2626; }
+.status-pill--neutral { color: #666670; background: #f1f2f4; }
+.status-pill--success { color: #357548; background: #eef7f0; }
+.status-pill--warning { color: #8b631f; background: #fff5e6; }
+.status-pill--danger { color: #a64d46; background: #fff0ef; }
+
+.dark .status-pill--neutral { color: #b9b9c2; background: #303039; }
+.dark .status-pill--success { color: #97d5ac; background: #193329; }
+.dark .status-pill--warning { color: #e7bf78; background: #3b2d19; }
+.dark .status-pill--danger { color: #efa49b; background: #402625; }
 
 /* ─── Role pill ─── */
 .role-pill {

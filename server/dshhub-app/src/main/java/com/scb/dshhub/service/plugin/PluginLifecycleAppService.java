@@ -8,6 +8,7 @@ import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
@@ -190,16 +191,20 @@ public class PluginLifecycleAppService {
     public LifecycleMutationResponse submitForReview(String namespaceSlug,
                                                            String pluginSlug,
                                                            String version,
+                                                           String targetVisibility,
                                                            String userId,
                                                            Map<Long, NamespaceRole> userNamespaceRoles,
+                                                           java.util.Set<String> platformRoles,
                                                            AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
         PluginVersion submitted = pluginGovernanceService.submitForReview(
                 plugin,
                 pluginVersion,
+                requireTargetVisibility(targetVisibility),
                 userId,
                 normalizeRoles(userNamespaceRoles),
+                platformRoles == null ? java.util.Set.of() : platformRoles,
                 auditContext.clientIp(),
                 auditContext.userAgent(),
                 requestIdAccessor.current()
@@ -215,6 +220,8 @@ public class PluginLifecycleAppService {
                                                           String version,
                                                           String userId,
                                                           Map<Long, NamespaceRole> userNamespaceRoles,
+                                                          java.util.Set<String> platformRoles,
+                                                          java.util.Set<String> tokenCapabilities,
                                                           AuditRequestContext auditContext) {
         Plugin plugin = findPlugin(namespaceSlug, pluginSlug);
         PluginVersion pluginVersion = findVersion(plugin.getId(), version);
@@ -223,6 +230,8 @@ public class PluginLifecycleAppService {
                 pluginVersion,
                 userId,
                 normalizeRoles(userNamespaceRoles),
+                platformRoles == null ? java.util.Set.of() : platformRoles,
+                tokenCapabilities,
                 auditContext.clientIp(),
                 auditContext.userAgent(),
                 requestIdAccessor.current()
@@ -230,6 +239,22 @@ public class PluginLifecycleAppService {
         pluginIndexService.rebuild();
         return new LifecycleMutationResponse(plugin.getId(), pluginVersion.getId(), "CONFIRM_PUBLISH",
                 confirmed.getStatus().name());
+    }
+
+    /** 与技能侧 {@code SkillVisibility.valueOf(targetVisibility)} 同一条解析；非法值一律 400。 */
+    private PluginVisibility requireTargetVisibility(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new DomainBadRequestException("plugin.error.visibilityInvalid");
+        }
+        for (PluginVisibility candidate : PluginVisibility.values()) {
+            if (candidate == PluginVisibility.PRIVATE) {
+                continue;
+            }
+            if (candidate.name().equalsIgnoreCase(raw.trim())) {
+                return candidate;
+            }
+        }
+        throw new DomainBadRequestException("plugin.error.visibilityInvalid");
     }
 
     /**

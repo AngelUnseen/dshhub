@@ -13,6 +13,17 @@ public interface ReviewTaskRepository {
     default List<ReviewTask> findByAvatarCandidateIdAndStatus(Long candidateId, ReviewTaskStatus status) { return List.of(); }
     Optional<ReviewTask> findBySkillIdAndRequestedVisibilityIsNotNullAndStatus(Long skillId, ReviewTaskStatus status);
     boolean existsBySkillIdAndRequestedVisibilityIsNotNullAndStatus(Long skillId, ReviewTaskStatus status);
+
+    /**
+     * 插件侧的同一道闸门：按插件 id 查「待审的可见范围申请」。
+     *
+     * <p>与技能侧命名同构（{@code subjectId} 是插件 id，{@code pluginRequestedVisibility}
+     * 是插件专用列），因此不会把「版本提审」误判成「范围申请」。
+     */
+    default boolean existsBySubjectIdAndPluginRequestedVisibilityIsNotNullAndStatus(
+            Long subjectId, ReviewTaskStatus status) {
+        return false;
+    }
     ReviewTask save(ReviewTask reviewTask);
     Optional<ReviewTask> findById(Long id);
     Optional<ReviewTask> findBySkillVersionIdAndStatus(Long skillVersionId, ReviewTaskStatus status);

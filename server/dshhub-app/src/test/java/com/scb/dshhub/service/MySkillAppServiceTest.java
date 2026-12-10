@@ -337,6 +337,40 @@ class MySkillAppServiceTest {
     }
 
     @Test
+    void listMySkills_keywordPathKeepsArchivedSkillsInAllView() {
+        Skill active = createSkill(1L, 101L, "alpha-tool", "user-1");
+        Skill archived = createSkill(2L, 101L, "alpha-legacy", "user-1");
+        archived.setStatus(SkillStatus.ARCHIVED);
+
+        given(skillRepository.findByOwnerId("user-1")).willReturn(List.of(active, archived));
+        given(skillVersionRepository.findBySkillId(1L)).willReturn(List.of());
+        given(namespaceRepository.findByIdIn(List.of(101L))).willReturn(List.of(namespace(101L, "team-ai")));
+
+        var result = service.listMySkills("user-1", 0, 10, null, "alpha", null, Set.of("USER"));
+
+        // ALL 含归档，与不带关键词的 ALL 快查询同口径：搜索不应让归档项消失。
+        assertThat(result.total()).isEqualTo(2);
+        assertThat(result.items()).extracting("slug")
+                .containsExactlyInAnyOrder("alpha-tool", "alpha-legacy");
+    }
+
+    @Test
+    void listMySkills_archivedFilterStillExcludesActiveSkills() {
+        Skill active = createSkill(1L, 101L, "alpha-tool", "user-1");
+        Skill archived = createSkill(2L, 101L, "alpha-legacy", "user-1");
+        archived.setStatus(SkillStatus.ARCHIVED);
+
+        given(skillRepository.findByOwnerId("user-1")).willReturn(List.of(active, archived));
+        given(skillVersionRepository.findBySkillId(2L)).willReturn(List.of());
+        given(namespaceRepository.findByIdIn(List.of(101L))).willReturn(List.of(namespace(101L, "team-ai")));
+
+        var result = service.listMySkills("user-1", 0, 10, "ARCHIVED", null, null, Set.of("USER"));
+
+        assertThat(result.total()).isEqualTo(1);
+        assertThat(result.items()).extracting("slug").containsExactly("alpha-legacy");
+    }
+
+    @Test
     void listMySkills_filtersByNamespaceSlug() {
         Skill aiSkill = createSkill(1L, 101L, "ai-tool", "user-1");
         Skill mlSkill = createSkill(2L, 102L, "ml-tool", "user-1");

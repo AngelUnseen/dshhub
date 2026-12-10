@@ -619,6 +619,7 @@
     "coordinateCopyFailed": "复制技能坐标失败，请重试。",
     "compareVersions": "版本比较",
     "downloadCount": "下载次数",
+    "loadFailed": "无法加载技能列表。",
     "retry": "重试",
     "filterLabel": "技能筛选",
     "statusFilterLabel": "按状态筛选",
@@ -2148,6 +2149,7 @@
     "settings": "发布设置",
     "cardPreview": "使用者卡片预览",
     "confirmDetails": "确认提交信息",
+    "confirmVisibilityLine": "可见性：{{value}}",
     "backToEdit": "返回编辑",
     "readingOverview": "正在读取包内说明…",
     "overviewPreviewUnavailable": "无法预览包内说明。可以编辑概述或重新选择技能包；提交仍由服务端校验。",
@@ -3972,6 +3974,28 @@
       "noMatchingVersions": "没有符合条件的版本",
       "error": "操作失败，请重试。"
     },
+    "delete": {
+      "dangerTitle": "危险操作",
+      "dangerHint": "删除后插件、版本与制品一并清除，包名会被释放，无法恢复。",
+      "deletePlugin": "删除插件",
+      "processing": "处理中…",
+      "confirmTitle": "删除插件？",
+      "confirmDescription": "即将彻底删除 {plugin}。此操作不可撤销。",
+      "continue": "继续删除",
+      "inputTitle": "确认删除插件",
+      "inputDescription": "请输入插件标识 {slug} 以确认删除。",
+      "warning": "删除后插件、全部版本、提交记录、扫描报告与对象存储制品都会被清除。",
+      "inputPlaceholder": "输入插件标识",
+      "final": "彻底删除",
+      "errorTitle": "删除失败",
+      "successTitle": "插件已删除",
+      "successDescription": "「{plugin}」已从插件市场移除。",
+      "versionConfirmTitle": "删除版本？",
+      "versionConfirmDescription": "即将彻底删除版本 v{version}。此操作不可撤销。",
+      "versionSuccessTitle": "版本已删除",
+      "versionSuccessDescription": "版本 v{version} 已删除。",
+      "versionErrorTitle": "删除版本失败"
+    },
     "detail": {
       "status": {
         "ACTIVE": "正常",
@@ -3984,7 +4008,20 @@
       "governanceTitle": "平台治理",
       "ownerReadOnly": "你已不在该空间，只能查看和安装自己的插件，不能修改。",
       "authorLabel": "作者 {{name}}",
+      "readmeUnavailableTitle": "文档暂不可用",
+      "readmeUnavailable": "该版本的 README 没能加载出来，稍后重试或直接查看安装提示词。",
+      "readmeTitle": "README",
+      "expandReadme": "展开全部",
+      "collapseReadme": "收起",
+      "deleteVersion": "删除版本",
       "back": "返回上一页",
+      "loginRequired": "需要登录",
+      "loginRequiredDesc": "该插件为私有插件，请登录后查看详情",
+      "loginButton": "登录",
+      "notFound": "插件不存在",
+      "notFoundDesc": "该插件可能已被删除或从未存在",
+      "accessDenied": "访问被拒绝",
+      "accessDeniedDesc": "您没有权限查看该插件",
       "tabOverview": "概述",
       "tabVersions": "版本",
       "version": "版本",
@@ -4014,6 +4051,7 @@
         "SCANNING": "扫描中",
         "SCAN_FAILED": "扫描未通过",
         "SCAN_PASSED": "扫描通过，待上架",
+        "UPLOADED": "扫描通过，待确认发布",
         "PENDING_REVIEW": "等待审核",
         "APPROVED": "已通过，待上架",
         "PUBLISHING": "上架中",
@@ -4085,6 +4123,7 @@
       "market": "插件市场",
       "mine": "我的插件",
       "mineDescription": "管理你发布的插件",
+      "draftStatus": "未上架",
       "publishNew": "发布新插件",
       "filterLabel": "插件筛选",
       "mineEmpty": "还没有插件",
@@ -4165,6 +4204,7 @@
       "labelDetachSuccessDescription": "插件标签已更新。"
     },
     "scan": {
+      "reportUnavailable": "扫描报告暂时无法加载。",
       "verdict": {
         "clear": "未检出风险信号",
         "review": "需确认",
@@ -4256,20 +4296,6 @@
         "missingSummary": "还有必填项未完成：",
         "submitting": "提交中…"
       },
-      "confirm": {
-        "title": "确认提交信息",
-        "displayName": "显示名称",
-        "packageVersion": "包名与版本",
-        "visibility": "可见范围",
-        "summary": "简介",
-        "reviewNote": "审核说明",
-        "backToEdit": "返回编辑",
-        "publish": "确认发布",
-        "versionPending": "（服务端解析）",
-        "packagePending": "（待填写来源）",
-        "summaryPending": "提交后由服务端解析包内说明",
-        "namePending": "（未填写）"
-      },
       "result": {
         "submitting": {
           "title": "正在提交",
@@ -4279,15 +4305,16 @@
           "title": "提交已受理",
           "description": "当前状态：{{status}}。扫描与上架在后台进行，完成后可在「我的插件」查看。",
           "receiptHint": "状态由服务器按版本更新，无需停留在本页。",
-          "retryHint": "上一次上架未成功，可到「我的插件」重试。"
+          "retryHint": "上一次上架未成功，可到「我的插件」重试。",
+          "failedDescription": "本版本未上架。请到「我的插件」查看原因，处理后重新提交。"
         },
         "error": {
           "title": "提交未成功"
         },
         "actions": {
           "submitting": "提交中…",
-          "myPlugins": "去我的插件",
-          "returnToForm": "返回表单",
+          "myPlugins": "返回我的插件",
+          "viewSubmission": "查看本次提交",
           "retry": "重试"
         }
       },
@@ -4339,6 +4366,12 @@
       "publishArtifactMissing": "该版本制品已不存在，请重新提交该版本",
       "stagedPackageMismatch": "暂存包内容与记录的 sha512 不一致，已阻止浏览并告警",
       "visibilityWidenPending": "v1 不支持放宽可见范围，如需放宽请重新提交",
+      "previewKeyInvalid": "提交凭证格式无效，请重新选择插件包。",
+      "previewNotFound": "找不到该次预检的制品，请重新选择插件包。",
+      "previewOwnershipMismatch": "该制品不属于当前账号，请重新选择插件包。",
+      "previewExpired": "提交凭证已过期，请重新选择插件包。",
+      "previewReferenced": "该制品已被提交的版本引用，无法撤销。",
+      "previewWarningsUnconfirmed": "请先确认包体大小提示后再提交。",
       "gitFieldNotSupported": "本期不支持子目录，请将插件包置于仓库根目录",
       "gitHostNotAllowed": "该 Git 仓库地址不在允许范围内",
       "gitUnreachable": "无法连接该 Git 仓库，请稍后重试",

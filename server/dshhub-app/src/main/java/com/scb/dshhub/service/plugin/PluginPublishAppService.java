@@ -18,9 +18,13 @@ import com.scb.dshhub.domain.plugin.preview.PluginPreview;
 import com.scb.dshhub.domain.plugin.preview.PluginPreviewMetadata;
 import com.scb.dshhub.domain.plugin.preview.PluginPreviewRepository;
 import com.scb.dshhub.domain.plugin.preview.PluginPreviewSourceType;
+import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
+import com.scb.dshhub.domain.review.ReviewSubjectType;
+import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.domain.review.ReviewTaskStatus;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
@@ -76,7 +80,9 @@ public class PluginPublishAppService {
     private final PluginVersionRepository versions;
     private final PluginPreviewRepository previews;
     private final PluginPublishAccessGuard accessGuard;
+    private final PluginGovernanceService governance;
     private final PluginVisibilityQueryRepository visibilityRequests;
+    private final ReviewTaskRepository reviewTasks;
     private final ObjectStorageService objectStorage;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
@@ -87,7 +93,9 @@ public class PluginPublishAppService {
                                    PluginVersionRepository versions,
                                    PluginPreviewRepository previews,
                                    PluginPublishAccessGuard accessGuard,
+                                   PluginGovernanceService governance,
                                    PluginVisibilityQueryRepository visibilityRequests,
+                                   ReviewTaskRepository reviewTasks,
                                    ObjectStorageService objectStorage,
                                    AuditLogService auditLogService,
                                    RequestIdAccessor requestIdAccessor,
@@ -97,7 +105,9 @@ public class PluginPublishAppService {
         this.versions = Objects.requireNonNull(versions);
         this.previews = Objects.requireNonNull(previews);
         this.accessGuard = Objects.requireNonNull(accessGuard);
+        this.governance = Objects.requireNonNull(governance);
         this.visibilityRequests = visibilityRequests;
+        this.reviewTasks = Objects.requireNonNull(reviewTasks);
         this.objectStorage = Objects.requireNonNull(objectStorage);
         this.auditLogService = Objects.requireNonNull(auditLogService);
         this.requestIdAccessor = Objects.requireNonNull(requestIdAccessor);
@@ -115,11 +125,14 @@ public class PluginPublishAppService {
     @Transactional
     public PluginSubmitAccepted publish(PluginPublishCommand command, String actorId,
                                         Map<Long, NamespaceRole> namespaceRoles,
+                                        Set<String> platformRoles,
                                         AuditRequestContext auditContext) {
         Namespace namespace = accessGuard.requireWritableNamespace(command.namespaceSlug(), actorId,
                 namespaceRoles);
         PluginVisibility visibility = requireVisibility(command.visibility());
         String fileId = requirePreviewKey(command.fileId());
+        // 与技能侧 SkillPublishService 的 isSuperAdmin 同义：直发是提交时身份，落成版本上的标记。
+        boolean autoPublish = platformRoles != null && platformRoles.contains("SUPER_ADMIN");
 
         PluginPreview preview = previews.findByTarballKeyForUpdate(fileId)
                 .orElseThrow(() -> previewError("plugin.error.previewNotFound",
@@ -143,15 +156,50 @@ public class PluginPublishAppService {
             return replay(bound.get());
         }
 
-        Long pluginId = checkPackageNameAvailability(preview.getPackageName(), namespace.getId());
-        if (pluginId != null) {
-            versions.findByPluginIdAndVersion(pluginId, preview.getVersion())
-                    .ifPresent(existing -> {
-                        throw bumpVersion(preview, existing.getStatus().name());
-                    });
+        // 同空间已有该包名时返回聚合本身，后续「撤回旧待审 / 替换同坐标版本」都要用它。
+        Plugin owner = checkPackageNameAvailability(preview.getPackageName(), namespace.getId());
+        Long pluginId = owner == null ? null : owner.getId();
+        if (owner != null) {
+            // 与技能侧 SkillReviewSubmitService 同一条闸门：存在待审的可见范围申请时，
+            // 不接受新版本——否则批准时会拿到一个已经换过的版本指针。
+            assertNoPendingVisibility(pluginId);
+            // 顺序与技能侧 SkillPublishService 一致：先撤回旧的待审版本（6c），再判同坐标（7）。
+            // 反过来的话，重传一个正在待审的同名版本会先撞 409，而技能侧允许它被替换。
+            withdrawPendingVersions(pluginId, actorId);
+            Optional<PluginVersion> existing = versions.findByPluginIdAndVersion(pluginId, preview.getVersion());
+            if (existing.isPresent()) {
+                PluginVersion matched = existing.get();
+                // 已对外存在过的坐标绝不被顶替；只有四个「从未发布」的状态可原地复用（技能侧同集合）。
+                if (!PluginGovernanceService.isReplaceableAtPublish(matched.getStatus())) {
+                    throw bumpVersion(preview, matched.getStatus().name());
+                }
+                governance.replaceUnpublishedVersion(owner, matched, actorId, requestIdAccessor.current());
+            }
         }
         return createVersion(preview, metadata, namespace, pluginId, visibility, command, actorId,
-                auditContext);
+                autoPublish, auditContext);
+    }
+
+    /** 与技能侧 {@code SkillVisibilityService#assertNoPendingVisibility} 同名同义。 */
+    private void assertNoPendingVisibility(Long pluginId) {
+        if (visibilityRequests != null && visibilityRequests.pending(pluginId).isPresent()) {
+            throw new DomainConflictException("plugin.visibility.pending");
+        }
+    }
+
+    /** 与技能侧 {@code SkillGovernanceService#withdrawPendingVersion} 同义：撤回并删除待审任务。 */
+    private void withdrawPendingVersions(Long pluginId, String actorId) {
+        for (PluginVersion pending : versions.findByPluginIdAndStatus(pluginId,
+                PluginVersionStatus.PENDING_REVIEW)) {
+            reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
+                            ReviewSubjectType.PLUGIN_VERSION, pending.getId(), ReviewTaskStatus.PENDING)
+                    .ifPresent(reviewTasks::delete);
+            pending.withdrawReview();
+            versions.save(pending);
+            auditLogService.record(actorId, "REVIEW_WITHDRAW", "PLUGIN_VERSION", pending.getId(),
+                    requestIdAccessor.current(), null, null,
+                    toJson(Map.of("version", pending.getVersion(), "reason", "superseded_by_publish")));
+        }
     }
 
     /**
@@ -217,7 +265,7 @@ public class PluginPublishAppService {
     private PluginSubmitAccepted createVersion(PluginPreview preview, PluginPreviewMetadata metadata,
                                                Namespace namespace, Long pluginId,
                                                PluginVisibility visibility, PluginPublishCommand command,
-                                               String actorId,
+                                               String actorId, boolean autoPublish,
                                                AuditRequestContext auditContext) {
         String slug = PluginSlugRules.fromPackageName(preview.getPackageName());
         PluginSourceType sourceType = preview.getSourceType() == PluginPreviewSourceType.GIT
@@ -241,6 +289,9 @@ public class PluginPublishAppService {
             }
             created = PluginVersion.newSubmission(plugin.getId(), preview.getVersion(), sourceType,
                     submissionSource, actorId);
+            // 与技能侧同构：受理时的可见范围就是本次版本请求的范围，审核通过时写回容器。
+            created.setRequestedVisibility(visibility);
+            created.setAutoPublish(autoPublish);
             created.setSourcePayload(PluginSubmitPayload.withPresentation(
                     payloadFor(preview, metadata, visibility),
                     presented.displayNameOverride(), presented.shortDescriptionOverride(),
@@ -370,17 +421,18 @@ public class PluginPublishAppService {
     /**
      * 包名占用两分支：已被归档的插件占用 / 已被其他空间收录。
      *
-     * @return 同空间已存在时返回其 id（新版本），未占用返回 {@code null}
+     * <p>直接返回聚合而不是 id：受理分支随后要做「撤回旧待审 + 替换同坐标版本」，
+     * 两处都需要这个 {@code Plugin}，返回 id 会逼出一次多余的 {@code findById}，
+     * 而那次查询的空分支只能现造一个前端没注册的错误码。
+     *
+     * @return 同空间已存在时返回该插件（新版本），未占用返回 {@code null}
      */
-    private Long checkPackageNameAvailability(String packageName, Long namespaceId) {
+    private Plugin checkPackageNameAvailability(String packageName, Long namespaceId) {
         Optional<Plugin> existing = plugins.findLockedActiveByPackageName(packageName);
         if (existing.isEmpty()) {
             return null;
         }
         Plugin plugin = existing.get();
-        if (visibilityRequests != null && visibilityRequests.pending(plugin.getId()).isPresent()) {
-            throw new DomainConflictException("error.skill.visibility.pending");
-        }
         if (plugin.getStatus() == PluginStatus.ARCHIVED) {
             throw new DomainConflictException("plugin.error.packageNameArchived",
                     "PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED", details("packageName", packageName));
@@ -390,7 +442,7 @@ public class PluginPublishAppService {
                     "PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN", details("packageName", packageName,
                     "ownerNamespace", plugin.getNamespaceId()));
         }
-        return plugin.getId();
+        return plugin;
     }
 
     /** 不同 fileId、同 {@code name@version}：版本号没升，不是冲突也不是幂等，是用户要改版本号。 */

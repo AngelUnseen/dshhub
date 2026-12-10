@@ -180,28 +180,27 @@ class PluginRereleaseAppServiceTest {
         PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
         PluginIndexStateRepository indexStates = mock(PluginIndexStateRepository.class);
         PluginRepository plugins = mock(PluginRepository.class);
-        NamespaceRepository namespaces = mock(NamespaceRepository.class);
-        NamespaceMemberRepository namespaceMembers = mock(NamespaceMemberRepository.class);
         when(reports.save(any(PluginScanReport.class))).thenAnswer(invocation -> {
             PluginScanReport saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", REPORT_ID);
             return saved;
         });
         when(indexStates.findById((short) 1)).thenReturn(Optional.of(PluginIndexState.seeded()));
-        Namespace namespaceRow = globalNamespace();
-        org.springframework.data.domain.Page<Object> noMembers = org.springframework.data.domain.Page.empty();
-        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespaceRow));
-        when(namespaceMembers.findByNamespaceId(anyLong(), any())).thenReturn((org.springframework.data.domain.Page) noMembers);
         when(versions.findDispatchableScans(any(Instant.class), eq(5))).thenReturn(List.of(rereleased));
         when(versions.findByIdForUpdate(NEW_VERSION_ID)).thenReturn(Optional.of(rereleased));
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
 
+        ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
+        when(reviewTasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         PluginVersionStateService stateService = new PluginVersionStateService(plugins, versions,
-                publicationTasks, reports, mock(PluginScanWaiverRepository.class), indexStates, namespaces,
-                namespaceMembers, mock(PluginIconStorePort.class), auditLogService, mock(RequestIdAccessor.class),
-                new PluginSubmitRetryPolicy(5), clock, mock(ReviewTaskRepository.class),
+                publicationTasks, reports, mock(PluginScanWaiverRepository.class), indexStates,
+                mock(PluginIconStorePort.class), auditLogService, mock(RequestIdAccessor.class),
+                new PluginSubmitRetryPolicy(5), clock, reviewTasks,
                 mock(org.springframework.context.ApplicationEventPublisher.class));
 
+        // 与技能侧同构：公开版本本来要审核；这里用 SUPER_ADMIN 直发覆盖，
+        // 以便验证「扫描 → 代发」这一段本身不被审核队列改变。
+        rereleased.setAutoPublish(true);
         assertThat(stateService.claimVersionScanBatch("worker-1", 5)).containsExactly(rereleased);
         assertThat(rereleased.getStatus()).isEqualTo(PluginVersionStatus.SCANNING);
         assertThat(rereleased.getScanAttempt()).isEqualTo(1);
@@ -211,7 +210,7 @@ class PluginRereleaseAppServiceTest {
         stateService.completeVersionScan(NEW_VERSION_ID, 1,
                 staged(rereleased), report, new PluginScanDecision().judge(report));
 
-        // 上传型来源免审：进入 PUBLISHING 并登记持久化代发任务，全链路没有任何提交单参与。
+        // 直发入口：上传型来源进入 PUBLISHING 并登记持久化代发任务，全链路没有任何提交单参与。
         assertThat(rereleased.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(rereleased.getScanVerdict()).isEqualTo(PluginScanVerdict.CLEAR);
         verify(publicationTasks).save(org.mockito.ArgumentMatchers.argThat(

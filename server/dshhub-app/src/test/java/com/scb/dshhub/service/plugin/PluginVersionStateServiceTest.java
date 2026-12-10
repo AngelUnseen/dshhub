@@ -12,10 +12,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.audit.AuditLogService;
-import com.scb.dshhub.domain.namespace.Namespace;
-import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
-import com.scb.dshhub.domain.namespace.NamespaceRepository;
-import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
@@ -55,7 +51,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
-import org.springframework.data.domain.Page;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
@@ -84,8 +79,6 @@ class PluginVersionStateServiceTest {
     private PluginScanReportRepository reports;
     private PluginScanWaiverRepository waivers;
     private PluginIndexStateRepository indexStates;
-    private NamespaceRepository namespaces;
-    private NamespaceMemberRepository namespaceMembers;
     private ReviewTaskRepository reviewTasks;
     private AuditLogService auditLogService;
     private PluginVersionStateService service;
@@ -98,8 +91,6 @@ class PluginVersionStateServiceTest {
         reports = mock(PluginScanReportRepository.class);
         waivers = mock(PluginScanWaiverRepository.class);
         indexStates = mock(PluginIndexStateRepository.class);
-        namespaces = mock(NamespaceRepository.class);
-        namespaceMembers = mock(NamespaceMemberRepository.class);
         reviewTasks = mock(ReviewTaskRepository.class);
         auditLogService = mock(AuditLogService.class);
 
@@ -113,8 +104,8 @@ class PluginVersionStateServiceTest {
         when(indexStates.findById((short) 1)).thenReturn(Optional.of(PluginIndexState.seeded()));
 
         service = new PluginVersionStateService(plugins, versions, publicationTasks, reports, waivers,
-                indexStates, namespaces, namespaceMembers, mock(PluginIconStorePort.class),
-                auditLogService, mock(RequestIdAccessor.class), new PluginSubmitRetryPolicy(5), clock,
+                indexStates, mock(PluginIconStorePort.class), auditLogService,
+                mock(RequestIdAccessor.class), new PluginSubmitRetryPolicy(5), clock,
                 reviewTasks, mock(org.springframework.context.ApplicationEventPublisher.class));
     }
 
@@ -160,7 +151,6 @@ class PluginVersionStateServiceTest {
         TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of("install-script"), Map.of(),
                 "fingerprint", "tool", 2, 5L);
         when(waivers.findByFingerprint("demo", "1.0.0", "fingerprint")).thenReturn(Optional.of(effectiveWaiver()));
-        reviewRequiredNamespace();
 
         service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.NPM), report,
                 new PluginScanDecision().judge(report));
@@ -172,9 +162,29 @@ class PluginVersionStateServiceTest {
     }
 
     @Test
-    @DisplayName("a waived RED in a review-free namespace queues the upload publication")
-    void waivedRedWithoutReviewQueuesPublication() {
+    @DisplayName("a waived RED on a PRIVATE version stops at UPLOADED and waits for confirm-publish")
+    void waivedRedOnPrivateVersionWaitsForConfirmation() {
+        PluginVersion version = scanningVersion(PluginSubmitSource.ZIP, PluginVisibility.PRIVATE);
+        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of("install-script"), Map.of(),
+                "fingerprint", "tool", 2, 5L);
+        when(waivers.findByFingerprint("demo", "1.0.0", "fingerprint")).thenReturn(Optional.of(effectiveWaiver()));
+
+        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.ZIP), report,
+                new PluginScanDecision().judge(report));
+
+        // 与技能侧同构：私有版本扫描通过只是可确认，不代表已上架。
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.UPLOADED);
+        assertThat(version.isScanWaived()).isTrue();
+        verify(publicationTasks, never()).save(any());
+        verify(reviewTasks, never()).save(any());
+        verify(indexStates, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("a waived RED with SUPER_ADMIN auto publish still queues the upload publication")
+    void waivedRedWithAutoPublishQueuesPublication() {
         PluginVersion version = scanningVersion(PluginSubmitSource.ZIP);
+        version.setAutoPublish(true);
         TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of("install-script"), Map.of(),
                 "fingerprint", "tool", 2, 5L);
         when(waivers.findByFingerprint("demo", "1.0.0", "fingerprint")).thenReturn(Optional.of(effectiveWaiver()));
@@ -188,9 +198,10 @@ class PluginVersionStateServiceTest {
     }
 
     @Test
-    @DisplayName("CLEAR + npm lists the version and marks the index dirty in the same transaction")
-    void clearNpmListsImmediately() {
+    @DisplayName("CLEAR + npm with SUPER_ADMIN auto publish lists the version in the same transaction")
+    void clearNpmAutoPublishListsImmediately() {
         PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
+        version.setAutoPublish(true);
         TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
                 "fingerprint", "tool", 2, 5L);
 
@@ -281,9 +292,10 @@ class PluginVersionStateServiceTest {
     }
 
     @Test
-    @DisplayName("CLEAR + git also schedules a publication task：索引只出现 npm 来源，git 由平台代发")
-    void clearGitQueuesPublication() {
+    @DisplayName("CLEAR + git with SUPER_ADMIN auto publish schedules a publication task")
+    void clearGitAutoPublishQueuesPublication() {
         PluginVersion version = scanningVersion(PluginSubmitSource.GIT);
+        version.setAutoPublish(true);
         TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
                 "fingerprint", "tool", 2, 5L);
 
@@ -296,9 +308,10 @@ class PluginVersionStateServiceTest {
     }
 
     @Test
-    @DisplayName("CLEAR + upload schedules a durable publication task and does not list yet")
-    void clearUploadQueuesPublication() {
+    @DisplayName("CLEAR + upload with SUPER_ADMIN auto publish schedules a durable publication task")
+    void clearUploadAutoPublishQueuesPublication() {
         PluginVersion version = scanningVersion(PluginSubmitSource.ZIP);
+        version.setAutoPublish(true);
         TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
                 "fingerprint", "tool", 2, 5L);
 
@@ -311,12 +324,27 @@ class PluginVersionStateServiceTest {
     }
 
     @Test
+    @DisplayName("CLEAR on a PRIVATE version stops at UPLOADED without review or publication")
+    void clearPrivateVersionWaitsForConfirmation() {
+        PluginVersion version = scanningVersion(PluginSubmitSource.ZIP, PluginVisibility.PRIVATE);
+        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
+                "fingerprint", "tool", 2, 5L);
+
+        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.ZIP), report,
+                new PluginScanDecision().judge(report));
+
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.UPLOADED);
+        verify(publicationTasks, never()).save(any());
+        verify(reviewTasks, never()).save(any());
+        verify(indexStates, never()).save(any());
+    }
+
+    @Test
     @DisplayName("a review-required CLEAR enqueues a frozen version review instead of listing")
     void reviewRequiredClearCreatesTheReviewTask() {
         PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
         TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
                 "fingerprint", "tool", 2, 5L);
-        reviewRequiredNamespace();
 
         service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.NPM), report,
                 new PluginScanDecision().judge(report));
@@ -475,7 +503,11 @@ class PluginVersionStateServiceTest {
     // ---- helpers ----
 
     private Plugin plugin() {
-        Plugin plugin = new Plugin(NAMESPACE_ID, "demo", "demo", "user-1", PluginVisibility.PUBLIC);
+        return plugin(PluginVisibility.PUBLIC);
+    }
+
+    private Plugin plugin(PluginVisibility visibility) {
+        Plugin plugin = new Plugin(NAMESPACE_ID, "demo", "demo", "user-1", visibility);
         ReflectionTestUtils.setField(plugin, "id", PLUGIN_ID);
         return plugin;
     }
@@ -491,11 +523,14 @@ class PluginVersionStateServiceTest {
 
     /** A version claimed for its first scan attempt, as the worker would see it. */
     private PluginVersion scanningVersion(PluginSubmitSource source) {
+        return scanningVersion(source, PluginVisibility.PUBLIC);
+    }
+
+    private PluginVersion scanningVersion(PluginSubmitSource source, PluginVisibility visibility) {
         PluginVersion version = draftVersion(source);
         version.claimScan(Instant.now(), java.time.Duration.ofMinutes(5), "worker-1");
         when(versions.findByIdForUpdate(VERSION_ID)).thenReturn(Optional.of(version));
-        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin()));
-        globalNamespace();
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin(visibility)));
         return version;
     }
 
@@ -506,23 +541,6 @@ class PluginVersionStateServiceTest {
         version.finishScan(attempt, false);
         version.queueInternalPublication();
         return version;
-    }
-
-    private void globalNamespace() {
-        Namespace namespace = mock(Namespace.class);
-        when(namespace.getType()).thenReturn(NamespaceType.GLOBAL);
-        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
-    }
-
-    /** TEAM with more than one member reviews every version, per {@code PluginSubmitRouting}. */
-    @SuppressWarnings("unchecked")
-    private void reviewRequiredNamespace() {
-        Namespace namespace = mock(Namespace.class);
-        when(namespace.getType()).thenReturn(NamespaceType.TEAM);
-        when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
-        Page<Object> members = mock(Page.class);
-        when(members.getTotalElements()).thenReturn(3L);
-        when(namespaceMembers.findByNamespaceId(eq(NAMESPACE_ID), any())).thenReturn((Page) members);
     }
 
     private PluginScanWaiver effectiveWaiver() {

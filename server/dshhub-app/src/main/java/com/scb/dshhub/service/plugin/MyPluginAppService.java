@@ -249,14 +249,22 @@ public class MyPluginAppService {
     }
 
     /**
-     * 生命周期筛选：归档独占一档；其余筛选排除隐藏与归档。
+     * 生命周期筛选：归档独占一档；ALL 包含归档（与「我的技能」同口径），
+     * 其余筛选排除隐藏与归档。
      * 「待审」不再读插件状态，而是「还没有已上架版本 + 存在待审/待发版本」。
      */
     private boolean matchesFilter(Plugin plugin, MyPluginFilter filter, Map<Long, PluginVersion> awaiting) {
         if (filter == MyPluginFilter.ARCHIVED) {
             return plugin.getStatus() == PluginStatus.ARCHIVED;
         }
-        if (plugin.isHidden() || plugin.getStatus() == PluginStatus.ARCHIVED) {
+        if (plugin.isHidden()) {
+            return false;
+        }
+        // ALL = 非隐藏的全部，含归档：否则带关键词的 ALL 会比不带关键词的 ALL 少几条。
+        if (filter == MyPluginFilter.ALL) {
+            return true;
+        }
+        if (plugin.getStatus() == PluginStatus.ARCHIVED) {
             return false;
         }
 

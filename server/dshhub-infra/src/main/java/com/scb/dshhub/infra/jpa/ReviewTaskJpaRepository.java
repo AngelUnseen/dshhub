@@ -33,6 +33,10 @@ public interface ReviewTaskJpaRepository extends JpaRepository<ReviewTask, Long>
     Optional<ReviewTask> findBySubjectTypeAndSubjectVersionIdAndStatus(
             ReviewSubjectType subjectType, Long subjectVersionId, ReviewTaskStatus status);
 
+    @Override
+    boolean existsBySubjectIdAndPluginRequestedVisibilityIsNotNullAndStatus(
+            Long subjectId, ReviewTaskStatus status);
+
     Page<ReviewTask> findBySubmittedByAndStatus(String submittedBy, ReviewTaskStatus status, Pageable pageable);
 
     @Override

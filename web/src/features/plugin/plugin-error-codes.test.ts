@@ -5,6 +5,7 @@ import {
   PLUGIN_ERROR_UNKNOWN_I18N_KEY,
   PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS,
   isKnownPluginErrorCode,
+  pluginBumpVersionHintKey,
   pluginPublishHintKey,
   pluginVersionExistsHintKey,
   resolvePluginError,
@@ -12,9 +13,9 @@ import {
 } from './plugin-error-codes'
 
 describe('T01 frozen errorCode set (§7.4.1)', () => {
-  it('contains exactly 48 synchronous codes plus 3 asynchronous scan codes', () => {
-    expect(PLUGIN_ERROR_CODES).toHaveLength(51)
-    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(51)
+  it('contains exactly 55 synchronous codes plus 3 asynchronous scan codes', () => {
+    expect(PLUGIN_ERROR_CODES).toHaveLength(58)
+    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(58)
     expect(PLUGIN_ERROR_CODES.slice(-3)).toEqual([
       'PLUGIN_SCAN_RED_LINE',
       'PLUGIN_SCAN_FAILED',
@@ -23,7 +24,9 @@ describe('T01 frozen errorCode set (§7.4.1)', () => {
   })
 
   it('uses the PLUGIN_{FAMILY}_{REASON} naming rule', () => {
-    const families = ['VALIDATION', 'CONFLICT', 'GIT', 'NPM', 'ARCHIVE', 'FILE', 'AUTH', 'RATE', 'SCAN']
+    const families = [
+      'VALIDATION', 'CONFLICT', 'GIT', 'NPM', 'ARCHIVE', 'FILE', 'AUTH', 'RATE', 'PREVIEW', 'SCAN',
+    ]
     for (const code of PLUGIN_ERROR_CODES) {
       expect(code).toMatch(/^PLUGIN_([A-Z]+)_[A-Z0-9_]+$/)
       const family = code.split('_')[1]
@@ -106,6 +109,48 @@ describe('T01 frozen errorCode set (§7.4.1)', () => {
     expect(resolvePluginError('PLUGIN_CONFLICT_VERSION_EXISTS').i18nKey).toBe('plugin.error.versionExists.title')
     expect(resolvePluginError('PLUGIN_CONFLICT_VERSION_EXISTS').guidance).toBe('BUMP_VERSION')
     expect(isKnownPluginErrorCode('PLUGIN_CONFLICT_VERSION_EXISTS')).toBe(true)
+  })
+
+  it('treats the accept-time bump code as the same product copy as versionExists', () => {
+    // 服务端受理时抛的是 `PLUGIN_CONFLICT_BUMP_VERSION`（包坐标不可替换），
+    // 与上游坐标占用的 `PLUGIN_CONFLICT_VERSION_EXISTS` 是同一句产品文案（PRD §6.4）。
+    // 不登记它 → 用户只会看到「操作未完成，请稍后重试或联系管理员」，丢掉"改版本号"这一步。
+    expect(resolvePluginError('PLUGIN_CONFLICT_BUMP_VERSION')).toEqual({
+      errorCode: 'PLUGIN_CONFLICT_BUMP_VERSION',
+      i18nKey: 'plugin.error.versionExists.title',
+      guidance: 'BUMP_VERSION',
+      known: true,
+    })
+  })
+
+  it('gives every preview ticket code its own copy instead of the generic fallback', () => {
+    const previewCodes = [
+      'PLUGIN_PREVIEW_KEY_INVALID',
+      'PLUGIN_PREVIEW_NOT_FOUND',
+      'PLUGIN_PREVIEW_OWNERSHIP_MISMATCH',
+      'PLUGIN_PREVIEW_EXPIRED',
+      'PLUGIN_PREVIEW_REFERENCED',
+      'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED',
+    ] as const
+    const keys = new Set<string>()
+    for (const code of previewCodes) {
+      const resolved = resolvePluginError(code)
+      expect(resolved.known, `${code} must be registered`).toBe(true)
+      expect(resolved.i18nKey).toMatch(/^plugin\.error\.preview/)
+      expect(resolved.guidance).toBe('NONE')
+      keys.add(resolved.i18nKey)
+    }
+    // 六条各有一句，不能靠同一个通用键糊过去。
+    expect(keys.size).toBe(previewCodes.length)
+  })
+
+  it('routes the bump-version next step by submission source, never leaving the author without one', () => {
+    expect(pluginBumpVersionHintKey('git')).toBe('plugin.error.versionExists.hint')
+    expect(pluginBumpVersionHintKey('npm')).toBe('plugin.error.versionExists.npmHint')
+    // zip / folder 作者手上没有仓库，唯一动作是改包内 package.json 的 version。
+    for (const bundled of ['zip', 'folder', undefined, null, '']) {
+      expect(pluginBumpVersionHintKey(bundled)).toBe('plugin.error.versionExists.publishHint')
+    }
   })
 })
 

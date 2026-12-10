@@ -17,6 +17,7 @@ import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService.Ver
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
 import com.scb.dshhub.domain.plugin.service.PluginLabelService;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 
@@ -277,6 +278,76 @@ public class PluginQueryService {
                 gitSource ? headline.getGitUrl() : null,
                 gitSource ? headline.getGitCommit() : null,
                 manualInstallCommand);
+    }
+
+    /**
+     * 读取指定版本的概述正文（README）。
+     *
+     * <p>端点形状与技能侧完全同形：{@code GET /{ns}/{slug}/versions/{version}/file?path=README.md}
+     * （见 {@code SkillController#getFileContent}）。插件版本只保留 README 快照（提交 / 物化时按
+     * {@code PluginPackageInspector#MAX_README_CHARS} 截断入库），不落其余文件，因此：
+     * <ul>
+     *   <li>{@code path} 必须是包根 README 的候选名字（与 {@code PackageArchive#findReadme} 同一组，
+     *       大小写不敏感），其余路径一律按「文件不存在」回 404——不假装能读任意文件；</li>
+     *   <li>版本不可见（未上架且调用方管不了）时与技能侧 {@code assertPreviewAccessible} 同口径回 400。</li>
+     * </ul>
+     *
+     * <p>权限与详情同一套闸门且同序（空间 → 插件 → 归档 → 可见性），能拿到正文的人与能看到详情的人
+     * 是同一批人。
+     *
+     * @return README 正文；包内没有 README 时为 {@code empty}，控制器据此回 204，前端按「无 README」
+     *         空态渲染，不编内容
+     */
+    @Transactional(readOnly = true)
+    public Optional<String> readPluginFile(String namespaceSlug,
+                                           String pluginSlug,
+                                           String version,
+                                           String path,
+                                           String userId,
+                                           Map<Long, NamespaceRole> namespaceRoles,
+                                           Set<String> platformRoles) {
+        Namespace namespace = findNamespace(namespaceSlug);
+        Plugin plugin = resolveVisiblePlugin(namespace.getId(), pluginSlug, userId);
+
+        if (namespace.getStatus() == NamespaceStatus.ARCHIVED
+                && !isNamespaceMember(namespace.getId(), userId, namespaceRoles)) {
+            throw new DomainForbiddenException("error.namespace.archived", namespaceSlug);
+        }
+        if (!pluginVisibilityChecker.canAccess(plugin, userId, namespaceRoles, platformRoles)) {
+            throw new DomainForbiddenException("error.plugin.access.denied", pluginSlug);
+        }
+
+        PluginVersion versionRow = pluginVersionRepository
+                .findByPluginIdAndVersion(plugin.getId(), version)
+                .orElseThrow(() -> new DomainNotFoundException("error.plugin.version.notFound", version));
+        // 与技能侧 assertPreviewAccessible 同口径：已上架版本人人可读，其余版本只有能管理的人可读。
+        if (versionRow.getStatus() != PluginVersionStatus.PUBLISHED
+                && !canManageRestrictedPlugin(plugin, userId, namespaceRoles)) {
+            throw new DomainBadRequestException("error.plugin.version.notPublished", version);
+        }
+        if (!isReadmePath(path)) {
+            throw new DomainNotFoundException("error.plugin.fileNotFound", path);
+        }
+        return Optional.ofNullable(blankToNull(versionRow.getReadmeSnapshot()));
+    }
+
+    /**
+     * 包根 README 的候选文件名，与 {@code PackageArchive#findReadme} 同一组规则（大小写不敏感，
+     * 只认包根一层）；{@code path} 只允许这一组名字，避免把「读 README」伪装成「读任意文件」。
+     */
+    private static final List<String> README_FILE_NAMES = List.of(
+            "README.md", "body.md", "README.markdown", "README", "body", "README.txt", "readme.txt");
+
+    private static boolean isReadmePath(String path) {
+        if (path == null || path.isBlank()) {
+            return false;
+        }
+        String normalized = path.strip();
+        // 只认包根：带目录分隔符、或以 / 开头的一律不是 README（与快照的取数位置一致）。
+        if (normalized.indexOf('/') >= 0 || normalized.indexOf('\\') >= 0) {
+            return false;
+        }
+        return README_FILE_NAMES.stream().anyMatch(name -> name.equalsIgnoreCase(normalized));
     }
 
     /**

@@ -11,6 +11,8 @@ type PluginSummary = components['schemas']['PluginSummaryResponse']
 interface PluginMarketCardProps {
   item: PluginSummary
   onOpen: () => void
+  /** 来源页地址：详情页的返回按钮据此原路回去（与技能卡同一约定）。 */
+  returnTo?: string
 }
 
 /**
@@ -21,7 +23,7 @@ interface PluginMarketCardProps {
  * 按确定版本生成），标题缺省回落 npm 包名。插件当前没有收藏能力，卡片只保留一个链接与
  * 整卡点击这条鼠标便捷路径。
  */
-export function PluginMarketCard({ item, onOpen }: PluginMarketCardProps) {
+export function PluginMarketCard({ item, onOpen, returnTo }: PluginMarketCardProps) {
   const { t } = useTranslation()
   const title = item.displayName ?? item.packageName ?? item.slug ?? ''
   const version = item.publishedVersion?.version
@@ -42,6 +44,7 @@ export function PluginMarketCard({ item, onOpen }: PluginMarketCardProps) {
             className="rounded-sm hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             to="/plugins/$namespace/$slug"
             params={{ namespace: item.namespace ?? '', slug: item.slug ?? '' }}
+            search={returnTo ? { returnTo } : undefined}
           >
             {title}
           </Link>

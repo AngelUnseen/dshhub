@@ -11,12 +11,15 @@ let gitFields: { gitUrl?: string | null; gitCommit?: string | null }
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
-  // 详情页与技能侧同形后带返回按钮：只断言不点击，给一个可调用的桩即可。
+  // 详情页与技能侧同形后带返回按钮：来源由 returnTo 决定，这里给空 search 走默认回市场分支。
+  useSearch: () => ({}),
   useNavigate: () => vi.fn(),
 }))
 vi.mock('@tanstack/react-query', async importOriginal => ({
   ...await importOriginal<typeof import('@tanstack/react-query')>(),
   useMutation: () => ({ isPending: false, mutate: vi.fn() }),
+  // 重试发布成功后页面会失效插件缓存；本文件不挂 Provider，这里给一个可调用的桩。
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 vi.mock('react-i18next', async importOriginal => ({
   ...await importOriginal<typeof import('react-i18next')>(),
@@ -28,6 +31,17 @@ vi.mock('react-i18next', async importOriginal => ({
   }),
 }))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: null, hasRole: () => false }) }))
+// 概述正文与技能侧同一分工：正文单独取（/versions/{v}/file?path=README.md），这里不需要正文。
+vi.mock('@/features/plugin/plugin-readme-queries', () => ({
+  usePluginReadme: () => ({ isPending: false, isError: false, data: '' }),
+}))
+// 删除入口在无管理身份时不会渲染，但仍要避开 API 客户端（含 i18n 初始化）的传递依赖。
+vi.mock('@/features/plugin/plugin-delete', () => ({
+  DELETABLE_VERSION_STATUSES: [],
+  canDeletePluginVersion: () => false,
+  deletePlugin: vi.fn(),
+  deletePluginVersion: vi.fn(),
+}))
 vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () => null }))
 vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
 vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({ PluginVisibilityDialog: () => null }))

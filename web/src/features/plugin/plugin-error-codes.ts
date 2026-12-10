@@ -3,7 +3,8 @@
  * （tasks.md T01 第 4 项，design §7.4.1 与 §16 S22）。
  *
  * 规则：
- * - 同步错误码（原 49 条 + 后补 `PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING`）+ 3 条异步扫描终态码；
+ * - 同步错误码 55 条 + 3 条异步扫描终态码，共 58 条，与服务端
+ *   `PluginMarketContract#ERROR_CODES` 逐条对齐（差集必须为空，见 `plugin-error-codes-parity.test.ts`）；
  *   发布后名称冻结，只能新增、不能改名。
  *   黑名单 / 软删 / 释放包名三条随能力下线一并删除（V10004），归档冲突补齐一条。
  * - 分支只能读 `errorCode`；`guidance` 由本文件的码→动作表给出（服务端不下发）。
@@ -23,8 +24,9 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_VALIDATION_VERSION_MISMATCH',
   'PLUGIN_VALIDATION_REPORT_DETAILS_REQUIRED',
   'PLUGIN_VALIDATION_VISIBILITY_INVALID',
-    // B. 冲突（10 条）
+    // B. 冲突（11 条）
   'PLUGIN_CONFLICT_VERSION_EXISTS',
+  'PLUGIN_CONFLICT_BUMP_VERSION',
   'PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN',
   'PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED',
   'PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT',
@@ -67,6 +69,14 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_RATE_SUBMIT_LIMITED',
   'PLUGIN_RATE_REPORT_LIMITED',
   'PLUGIN_RATE_SCAN_LIMITED',
+    // G. 预检制品（6 条）——`POST /plugins/preview` 冻结的 `fileId` 在受理时可能已失效。
+    // 六条都是「重新选包」一类，没有可点拨的动作按钮，guidance 一律 NONE。
+  'PLUGIN_PREVIEW_KEY_INVALID',
+  'PLUGIN_PREVIEW_NOT_FOUND',
+  'PLUGIN_PREVIEW_OWNERSHIP_MISMATCH',
+  'PLUGIN_PREVIEW_EXPIRED',
+  'PLUGIN_PREVIEW_REFERENCED',
+  'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED',
     // 异步扫描终态错误码（3 条）
   'PLUGIN_SCAN_RED_LINE',
   'PLUGIN_SCAN_FAILED',
@@ -105,6 +115,10 @@ const CODE_TO_I18N_KEY: Readonly<Record<PluginErrorCode, string>> = {
   PLUGIN_VALIDATION_REPORT_DETAILS_REQUIRED: 'plugin.error.reportDetailsRequired',
   PLUGIN_VALIDATION_VISIBILITY_INVALID: 'plugin.error.visibilityInvalid',
   PLUGIN_CONFLICT_VERSION_EXISTS: 'plugin.error.versionExists.title',
+  // 受理时"版本号没升"与上面的"该版本已存在"是同一句产品文案（PRD §6.4），
+  // 但服务端是两个码：`PLUGIN_CONFLICT_VERSION_EXISTS` 来自上游坐标占用，
+  // `PLUGIN_CONFLICT_BUMP_VERSION` 来自本地同坐标不可替换（已上架 / 代发中）。
+  PLUGIN_CONFLICT_BUMP_VERSION: 'plugin.error.versionExists.title',
   PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN: 'plugin.error.packageNameTaken',
   PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED: 'plugin.error.packageNameArchived',
   PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT: 'plugin.error.submissionInFlight',
@@ -143,6 +157,12 @@ const CODE_TO_I18N_KEY: Readonly<Record<PluginErrorCode, string>> = {
   PLUGIN_RATE_SUBMIT_LIMITED: 'plugin.error.submitRateLimited',
   PLUGIN_RATE_REPORT_LIMITED: 'plugin.error.reportRateLimited',
   PLUGIN_RATE_SCAN_LIMITED: 'plugin.error.scanRateLimited',
+  PLUGIN_PREVIEW_KEY_INVALID: 'plugin.error.previewKeyInvalid',
+  PLUGIN_PREVIEW_NOT_FOUND: 'plugin.error.previewNotFound',
+  PLUGIN_PREVIEW_OWNERSHIP_MISMATCH: 'plugin.error.previewOwnershipMismatch',
+  PLUGIN_PREVIEW_EXPIRED: 'plugin.error.previewExpired',
+  PLUGIN_PREVIEW_REFERENCED: 'plugin.error.previewReferenced',
+  PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED: 'plugin.error.previewWarningsUnconfirmed',
   PLUGIN_SCAN_RED_LINE: 'plugin.error.scanRedLine',
   PLUGIN_SCAN_FAILED: 'plugin.error.scanFailed',
   PLUGIN_SCAN_INVALID_REPORT: 'plugin.error.scanInvalidReport',
@@ -159,6 +179,7 @@ const CODE_TO_GUIDANCE: Readonly<Record<PluginErrorCode, PluginErrorGuidance>> =
   PLUGIN_VALIDATION_REPORT_DETAILS_REQUIRED: 'NONE',
   PLUGIN_VALIDATION_VISIBILITY_INVALID: 'NONE',
   PLUGIN_CONFLICT_VERSION_EXISTS: 'BUMP_VERSION',
+  PLUGIN_CONFLICT_BUMP_VERSION: 'BUMP_VERSION',
   PLUGIN_CONFLICT_PACKAGE_NAME_TAKEN: 'CONTACT_OWNER',
   PLUGIN_CONFLICT_PACKAGE_NAME_ARCHIVED: 'CONTACT_ADMIN',
   PLUGIN_CONFLICT_SUBMISSION_IN_FLIGHT: 'NONE',
@@ -197,6 +218,12 @@ const CODE_TO_GUIDANCE: Readonly<Record<PluginErrorCode, PluginErrorGuidance>> =
   PLUGIN_RATE_SUBMIT_LIMITED: 'RETRY_LATER',
   PLUGIN_RATE_REPORT_LIMITED: 'RETRY_LATER',
   PLUGIN_RATE_SCAN_LIMITED: 'RETRY_LATER',
+  PLUGIN_PREVIEW_KEY_INVALID: 'NONE',
+  PLUGIN_PREVIEW_NOT_FOUND: 'NONE',
+  PLUGIN_PREVIEW_OWNERSHIP_MISMATCH: 'NONE',
+  PLUGIN_PREVIEW_EXPIRED: 'NONE',
+  PLUGIN_PREVIEW_REFERENCED: 'NONE',
+  PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED: 'NONE',
   PLUGIN_SCAN_RED_LINE: 'NONE',
   PLUGIN_SCAN_FAILED: 'RETRY_LATER',
   PLUGIN_SCAN_INVALID_REPORT: 'NONE',
@@ -265,12 +292,33 @@ export function pluginVersionExistsHintKey(sourceType: unknown): string {
  *
  * 只有"版本冲突"这一类有下一步动作；registry 5xx / 401 之类靠重试，不给指引。
  */
+const VERSION_EXISTS_PUBLISH_HINT_KEY = 'plugin.error.versionExists.publishHint'
+
 const PLUGIN_PUBLISH_HINT_BY_CODE: Partial<Record<PluginErrorCode, string>> = {
-  PLUGIN_CONFLICT_VERSION_EXISTS: 'plugin.error.versionExists.publishHint',
+  PLUGIN_CONFLICT_VERSION_EXISTS: VERSION_EXISTS_PUBLISH_HINT_KEY,
 }
 
 /** `errorCode → 代发失败指引键`；没有可执行指引时返回 `null`（调用方不渲染第二行）。 */
 export function pluginPublishHintKey(errorCode: unknown): string | null {
   if (typeof errorCode !== 'string' || !isKnownPluginErrorCode(errorCode)) return null
   return PLUGIN_PUBLISH_HINT_BY_CODE[errorCode] ?? null
+}
+
+/**
+ * **受理**冲突面「该版本已存在，请改用新的版本号」的可执行指引键。
+ *
+ * 与 {@link pluginVersionExistsHintKey} 的分工：那个函数的兜底返回的是**标题**（供只需要一句话的
+ * 调用方），本函数必须给出**下一步动作**，所以三档都是动作句：
+ * - `git`：在仓库里升版本号再提交（作者有仓库可改）；
+ * - `npm`：去上游 npm 发新版本再提交（作者没有仓库可改，不能复用 git 那句）；
+ * - `zip` / folder（以及来源缺失）：改包内 `package.json` 的 version 再重传。
+ *
+ * 为什么 zip 能复用 `publishHint`：那句写的正是"改 `package.json` 里的 version 后重新提交"，
+ * 与代发失败面同一条动作，不需要第四份文案。
+ */
+export function pluginBumpVersionHintKey(sourceType: unknown): string {
+  if (typeof sourceType === 'string' && sourceType in PLUGIN_VERSION_EXISTS_HINT_I18N_KEYS) {
+    return pluginVersionExistsHintKey(sourceType)
+  }
+  return VERSION_EXISTS_PUBLISH_HINT_KEY
 }

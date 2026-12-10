@@ -27,6 +27,7 @@ interface FakeItemProps {
 
 const namespaces = vi.hoisted(() => vi.fn())
 const zipFolder = vi.hoisted(() => vi.fn())
+const navigate = vi.hoisted(() => vi.fn())
 
 vi.mock('@/shared/hooks/use-namespace-queries', () => ({
   useMyNamespaces: (...args: unknown[]) => namespaces(...args),
@@ -35,13 +36,17 @@ vi.mock('@/features/publish/folder-zip', () => ({ packageFolderAsZip: (...args: 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
   useSearch: () => ({ namespace: 'team-a' }),
+  useNavigate: () => navigate,
 }))
 vi.mock('react-i18next', async () => ({
   ...await vi.importActual<typeof import('react-i18next')>('react-i18next'),
-  // 只展开 `status`：结果面板用它拼「当前状态」，其余键原样回传即可。
+  // 展开 status（结果面板的阶段）与 value（确认弹窗的可见性行），其余键原样回传。
   useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) =>
-      options && typeof options.status === 'string' ? `${key}:${options.status}` : key,
+    t: (key: string, options?: Record<string, unknown>) => {
+      if (options && typeof options.status === 'string') return `${key}:${options.status}`
+      if (options && typeof options.value === 'string') return `${key}:${options.value}`
+      return key
+    },
   }),
 }))
 vi.mock('@/shared/ui/select', () => ({
@@ -133,6 +138,7 @@ beforeEach(() => {
   publishResponse = () => envelope(ACCEPTED, 202)
   fetchMock.mockClear()
   zipFolder.mockReset()
+  navigate.mockClear()
   namespaces.mockReset()
   namespaces.mockReturnValue({
     data: [{ slug: 'team-a', displayName: 'Team A' }],
@@ -200,7 +206,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     })
   })
 
-  it('renders the accepted receipt without leaking versionId or pollAfterMs', async () => {
+  it('renders the accepted receipt with the submitted coordinate and no versionId leak', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
     await dropZip()
@@ -209,13 +215,74 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
 
     await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.title')).toBeTruthy())
-    // 结果面板把受理状态拼进描述；mock 的 t 只展开 status，所以这里能同时看到 stage 键。
+    // 结果面板把受理状态拼进描述；mock 的 t 只展开 status 与 value。
     expect(screen.getByText('plugin.submit.result.accepted.description:plugin.submit.progress.stage.DRAFT')).toBeTruthy()
+    // 坐标与技能侧同排版：包名只取主体段，不重复 scope。
+    expect(screen.getByTestId('plugin-result-coordinate').textContent).toBe('@team-a/demo · 1.2.3')
+    expect(screen.getByRole('button', { name: 'plugin.submit.result.actions.viewSubmission' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'plugin.submit.result.actions.myPlugins' })).toBeTruthy()
     expect(screen.queryByText('4242')).toBeNull()
     expect(screen.queryByText('2000')).toBeNull()
     expect(screen.queryByText('plugin.submit.progress.versionId')).toBeNull()
     expect(screen.queryByText('plugin.submit.progress.pollAfter')).toBeNull()
+  })
+
+  it('opens the plugin detail for this submission regardless of version status', async () => {
+    mount()
+    await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
+
+    await waitForReady(() => expect(screen.getByTestId('plugin-result-coordinate')).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: 'plugin.submit.result.actions.viewSubmission' }))
+    expect(navigate).toHaveBeenCalledWith({
+      to: '/plugins/$namespace/$slug',
+      params: { namespace: 'team-a', slug: 'demo' },
+    })
+  })
+
+  it('keeps the accepted receipt for a PUBLISHED status, with the skill published wording', async () => {
+    publishResponse = () => envelope({ ...ACCEPTED, status: 'PUBLISHED' }, 202)
+    mount()
+    await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
+
+    await waitForReady(() => expect(screen.getByText('publish.result.accepted.PUBLISHED.title')).toBeTruthy())
+    expect(screen.getByRole('button', { name: 'plugin.submit.result.actions.viewSubmission' })).toBeTruthy()
+  })
+
+  it('turns a failed stage into an alert instead of a neutral「已受理」', async () => {
+    publishResponse = () => envelope({ ...ACCEPTED, status: 'SCAN_FAILED', guidance: 'RETRY' }, 202)
+    mount()
+    await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
+
+    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.SCAN_FAILED')).toBeTruthy())
+    expect(screen.getByText('plugin.submit.result.accepted.failedDescription')).toBeTruthy()
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(screen.getByText('plugin.submit.result.accepted.retryHint')).toBeTruthy()
+  })
+
+  it('falls back to the neutral unrecognized wording for an unknown status', async () => {
+    publishResponse = () => envelope({ ...ACCEPTED, status: 'SOMETHING_NEW' }, 202)
+    mount()
+    await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
+
+    await waitForReady(() => expect(screen.getByText('publish.result.accepted.unrecognized.title')).toBeTruthy())
+    // 原始英文枚举不再摊到用户面前。
+    expect(screen.queryByText('SOMETHING_NEW')).toBeNull()
   })
 
   it('blocks Next with a clickable missing-field summary when the namespace is cleared', async () => {
@@ -256,7 +323,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
       .toMatchObject({ confirmWarnings: ['ENTRY_COUNT_LARGE'] })
   })
 
-  it('keeps the confirm dialog visibility row in sync with the submitted body', async () => {
+  it('keeps the confirm dialog visibility line in sync with the submitted body', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
     await dropZip()
@@ -266,13 +333,33 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.change(visibilitySelect, { target: { value: 'NAMESPACE_ONLY' } })
 
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
-    expect(screen.getByTestId('plugin-confirm-visibility').textContent)
-      .toContain('publish.visibilityOptions.namespaceOnly')
+    expect(screen.getByTestId('plugin-confirm-dialog').textContent)
+      .toContain('publish.confirmVisibilityLine:publish.visibilityOptions.namespaceOnly')
 
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
     await waitForReady(() => expect(callsTo('/publish')).toHaveLength(1))
     expect(JSON.parse(String(callsTo('/publish')[0][1]?.body)))
       .toMatchObject({ visibility: 'NAMESPACE_ONLY' })
+  })
+
+  it('says「仅登录用户可见」in the confirm dialog for a GLOBAL space, matching the settings panel', async () => {
+    namespaces.mockReturnValue({
+      data: [{ slug: 'team-a', displayName: 'Team A', type: 'GLOBAL' }],
+      isPending: false,
+      isError: false,
+      isSuccess: true,
+    })
+    mount()
+    await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+
+    const visibilitySelect = document.querySelectorAll('select')[1] as HTMLSelectElement
+    fireEvent.change(visibilitySelect, { target: { value: 'NAMESPACE_ONLY' } })
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+
+    expect(screen.getByTestId('plugin-confirm-dialog').textContent)
+      .toContain('publish.confirmVisibilityLine:publish.visibilityOptions.loggedInUsersOnly')
   })
 
   it('surfaces a failed publish as a result panel with the stable error code', async () => {

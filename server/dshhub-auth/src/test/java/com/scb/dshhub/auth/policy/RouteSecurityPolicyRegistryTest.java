@@ -583,8 +583,10 @@ class RouteSecurityPolicyRegistryTest {
                 "/dsh/install/index.md",
                 "/api/v1/plugins/team/foo",
                 "/api/v1/plugins/team/foo/versions",
+                "/api/v1/plugins/team/foo/versions/1.0.0/file",
                 "/api/v1/plugins/team/foo/labels",
                 "/api/web/plugins/team/foo",
+                "/api/web/plugins/team/foo/versions/1.0.0/file",
                 "/api/web/plugins/team/foo/labels")) {
             assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                     registry.accessLevel("GET", anonymous), "public plugin read must stay anonymous: " + anonymous);

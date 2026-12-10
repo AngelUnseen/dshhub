@@ -30,6 +30,7 @@ function submitPackage() {
   fireEvent.click(screen.getByRole('button', { name: 'publish.nextConfirm' }))
   const confirmation = screen.queryByRole('dialog', { name: 'publish.confirmDetails' })
   if (confirmation) fireEvent.click(Array.from(confirmation.querySelectorAll('button')).find(button => button.textContent === 'publish.confirm')!)
+  return confirmation
 }
 import { SkillPublishPage } from './publish'
 import { ApiError } from '@/api/client'
@@ -50,11 +51,15 @@ describe('Publish avatar submission', () => {
     const publish = screen.getByRole('button', { name: 'publish.nextConfirm' })
     expect(publish.getAttribute('data-analytics-id')).toBe('skill.publish.request')
     expect(document.querySelector('[data-analytics-id="skill.avatar.save"]')).toBeNull()
-    submitPackage()
+    const confirmation = submitPackage()
     await waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(1))
+    // 确认/取消埋点属于第二步「确认提交信息」弹窗；告警弹窗是补充确认，不重复计数。
+    // 用属性选择器而不是角色名：确认后按钮进入 pending 态，文案换成 dialog.processing。
+    expect(confirmation).not.toBeNull()
+    expect(confirmation!.querySelector('[data-analytics-id="skill.publish.confirm"]')).not.toBeNull()
+    expect(confirmation!.querySelector('[data-analytics-id="skill.publish.cancel"]')).not.toBeNull()
     const confirm = await screen.findByRole('button', { name: 'publish.warningConfirmContinue' })
-    expect(confirm.getAttribute('data-analytics-id')).toBe('skill.publish.confirm')
-    expect(screen.getByRole('button', { name: 'publish.warningConfirmCancel' }).getAttribute('data-analytics-id')).toBe('skill.publish.cancel')
+    expect(confirm.getAttribute('data-analytics-id')).toBeNull()
     fireEvent.click(confirm)
     await waitFor(() => expect(mocks.publish).toHaveBeenCalledTimes(2))
     expect(mocks.publish.mock.calls.map(([input]) => input.confirmWarnings)).toEqual([false, true])
@@ -79,8 +84,6 @@ describe('Publish avatar submission', () => {
     fireEvent.click(screen.getByText('choose package'))
     submitPackage()
     const cancel = await screen.findByRole('button', { name: 'publish.warningConfirmCancel' })
-    expect(cancel.getAttribute('data-analytics-id')).toBe('skill.publish.cancel')
-    expect(screen.getByRole('button', { name: 'Close' }).getAttribute('data-analytics-id')).toBe('skill.publish.cancel')
     fireEvent.click(cancel)
     await waitFor(() => expect(screen.queryByRole('button', { name: 'publish.warningConfirmContinue' })).toBeNull())
     expect(mocks.publish).toHaveBeenCalledTimes(1)

@@ -59,6 +59,52 @@ export function pluginLifecycle(plugin: {
   return plugin.publishedVersion ? 'PUBLISHED' : 'PENDING'
 }
 
+/**
+ * 没有已上架版本时的在途阶段。
+ *
+ * <p>列表里此前把这类插件一律标成「待审核」，但「我的插件」拿不到版本审核状态：摘要响应只下发
+ * `awaitingPublishVersion`（上传型来源的 PUBLISHING / PUBLISH_FAILED）与 `publishError`。
+ * 硬把三者都说成「待审核」会让作者以为在等审核、实际在等发布或已经发布失败。
+ * 因此只按能证实的事实分档，「还在审 / 刚上传」一律落到 `DRAFT`（未上架），
+ * 不猜一个更细的状态。
+ */
+export type PluginDraftPhase = 'DRAFT' | 'PUBLISHING' | 'PUBLISH_FAILED'
+
+export function pluginDraftPhase(plugin: {
+  awaitingPublishVersion?: string | null
+  publishError?: string | null
+}): PluginDraftPhase {
+  if (plugin.publishError) return 'PUBLISH_FAILED'
+  if (plugin.awaitingPublishVersion) return 'PUBLISHING'
+  return 'DRAFT'
+}
+
+/**
+ * 插件头像地址 → 交给 `SkillAvatar` 的入参。
+ *
+ * <p>插件详情的 `avatarUrl` 是服务端下发的绝对地址，而 `SkillAvatar` 会按部署 base path 再补一次
+ * 前缀；直接把绝对地址传进去会在子路径部署下被拼成 `/dshhub/https://...`。同源地址因此收敛成
+ * 路径再交出去（前缀由组件统一补），非同源地址（例如独立对象存储）原样返回。
+ */
+export function pluginAvatarPath(url?: string | null): string | null {
+  if (!url) return null
+  try {
+    const parsed = new URL(url, window.location.origin)
+    return parsed.origin === window.location.origin ? `${parsed.pathname}${parsed.search}` : url
+  } catch {
+    return url
+  }
+}
+
+/**
+ * 头像占位的首字符：与技能侧同样取名称首字母，但跳过前导的 `@` / 连字符等非文字字符
+ * （包名形态的名称会以 `@` 开头，直接取首字符会渲染成一个孤零零的 `@`）。
+ */
+export function pluginAvatarInitial(name: string): string {
+  const trimmed = name.trim()
+  return trimmed.replace(/^[^\p{L}\p{N}]+/u, '') || trimmed
+}
+
 export function PluginCopyButton({ value, prompt = false, onCopied }: { value: string | (() => string | Promise<string>); prompt?: boolean; onCopied?: () => void }) {
   const { t } = useTranslation()
   const [copied, copy] = useCopyToClipboard()

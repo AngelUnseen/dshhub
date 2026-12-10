@@ -619,6 +619,7 @@
     "coordinateCopyFailed": "Could not copy the coordinate. Try again.",
     "compareVersions": "Compare versions",
     "downloadCount": "Downloads",
+    "loadFailed": "Could not load skills.",
     "retry": "Retry",
     "filterLabel": "Skill filters",
     "statusFilterLabel": "Filter by status",
@@ -2150,6 +2151,7 @@
     "settings": "Publishing settings",
     "cardPreview": "Skill card preview",
     "confirmDetails": "Confirm submission",
+    "confirmVisibilityLine": "Visibility: {{value}}",
     "backToEdit": "Back to editing",
     "readingOverview": "Reading package introduction…",
     "overviewPreviewUnavailable": "Package introduction cannot be previewed. Edit the overview or choose the package again; the server still validates submissions.",
@@ -3974,6 +3976,28 @@
       "noMatchingVersions": "No matching versions",
       "error": "The action failed. Try again."
     },
+    "delete": {
+      "dangerTitle": "Danger zone",
+      "dangerHint": "Deleting removes the plugin, its versions and artifacts, and frees the package name. This cannot be undone.",
+      "deletePlugin": "Delete plugin",
+      "processing": "Processing…",
+      "confirmTitle": "Delete this plugin?",
+      "confirmDescription": "This will permanently delete {plugin}. This action cannot be undone.",
+      "continue": "Continue",
+      "inputTitle": "Confirm plugin deletion",
+      "inputDescription": "Type the plugin slug {slug} to confirm.",
+      "warning": "The plugin, all versions, submissions, scan reports and stored artifacts will be removed.",
+      "inputPlaceholder": "Plugin slug",
+      "final": "Delete permanently",
+      "errorTitle": "Delete failed",
+      "successTitle": "Plugin deleted",
+      "successDescription": "\"{plugin}\" has been removed from the market.",
+      "versionConfirmTitle": "Delete this version?",
+      "versionConfirmDescription": "This will permanently delete v{version}. This action cannot be undone.",
+      "versionSuccessTitle": "Version deleted",
+      "versionSuccessDescription": "v{version} has been deleted.",
+      "versionErrorTitle": "Failed to delete version"
+    },
     "detail": {
       "status": {
         "ACTIVE": "Active",
@@ -3986,7 +4010,20 @@
       "governanceTitle": "Platform governance",
       "ownerReadOnly": "You are no longer a member of this space. You can view and install your plugins, but cannot modify them.",
       "authorLabel": "By {{name}}",
+      "readmeUnavailableTitle": "Documentation unavailable",
+      "readmeUnavailable": "The README for this version could not be loaded. Try again later or use the install prompt below.",
+      "readmeTitle": "README",
+      "expandReadme": "Expand",
+      "collapseReadme": "Collapse",
+      "deleteVersion": "Delete version",
       "back": "Back",
+      "loginRequired": "Login Required",
+      "loginRequiredDesc": "This plugin is private. Please login to view details.",
+      "loginButton": "Login",
+      "notFound": "Plugin not found",
+      "notFoundDesc": "This plugin may have been deleted or never existed",
+      "accessDenied": "Access Denied",
+      "accessDeniedDesc": "You don't have permission to view this plugin",
       "tabOverview": "Overview",
       "tabVersions": "Versions",
       "version": "Version",
@@ -4016,6 +4053,7 @@
         "SCANNING": "Scanning",
         "SCAN_FAILED": "Scan failed",
         "SCAN_PASSED": "Scan passed, awaiting publish",
+        "UPLOADED": "Scan passed, awaiting your confirmation",
         "PENDING_REVIEW": "Awaiting review",
         "APPROVED": "Approved, awaiting publish",
         "PUBLISHING": "Publishing",
@@ -4087,6 +4125,7 @@
       "market": "Plugin market",
       "mine": "My plugins",
       "mineDescription": "Manage your published plugins",
+      "draftStatus": "Not listed",
       "publishNew": "Publish New Plugin",
       "filterLabel": "Plugin filters",
       "mineEmpty": "No plugins yet",
@@ -4167,6 +4206,7 @@
       "labelDetachSuccessDescription": "The plugin labels were updated."
     },
     "scan": {
+      "reportUnavailable": "The scan report is unavailable right now.",
       "verdict": {
         "clear": "No risk signals detected",
         "review": "Needs confirmation",
@@ -4258,20 +4298,6 @@
         "missingSummary": "Still required:",
         "submitting": "Submitting…"
       },
-      "confirm": {
-        "title": "Confirm submission details",
-        "displayName": "Display name",
-        "packageVersion": "Package and version",
-        "visibility": "Visibility",
-        "summary": "Summary",
-        "reviewNote": "Review note",
-        "backToEdit": "Back to edit",
-        "publish": "Confirm publish",
-        "versionPending": "(resolved by the server)",
-        "packagePending": "(source not filled in)",
-        "summaryPending": "The package summary is parsed by the server after submission",
-        "namePending": "(not filled in)"
-      },
       "result": {
         "submitting": {
           "title": "Submitting",
@@ -4281,15 +4307,16 @@
           "title": "Submission accepted",
           "description": "Current status: {{status}}. Scanning and listing run in the background; check \"My plugins\" later.",
           "receiptHint": "The server updates the status per version, so you can leave this page.",
-          "retryHint": "The previous listing attempt failed. Retry from \"My plugins\"."
+          "retryHint": "The previous listing attempt failed. Retry from \"My plugins\".",
+          "failedDescription": "This version is not listed. Check the reason in \"My plugins\" and submit again after fixing it."
         },
         "error": {
           "title": "Submission failed"
         },
         "actions": {
           "submitting": "Submitting…",
-          "myPlugins": "Go to my plugins",
-          "returnToForm": "Back to form",
+          "myPlugins": "Back to my plugins",
+          "viewSubmission": "View this submission",
           "retry": "Retry"
         }
       },
@@ -4341,6 +4368,12 @@
       "publishArtifactMissing": "The artifact no longer exists; please submit this version again",
       "stagedPackageMismatch": "Staged package bytes do not match the recorded sha512; browsing was blocked and an alert was raised",
       "visibilityWidenPending": "Widening visibility is not supported in v1; please submit again",
+      "previewKeyInvalid": "The submission ticket is malformed. Choose the package again.",
+      "previewNotFound": "The artifact from that preview no longer exists. Choose the package again.",
+      "previewOwnershipMismatch": "That artifact belongs to a different account. Choose the package again.",
+      "previewExpired": "The submission ticket has expired. Choose the package again.",
+      "previewReferenced": "That artifact is already referenced by a submitted version and cannot be revoked.",
+      "previewWarningsUnconfirmed": "Confirm the package size warnings before submitting.",
       "gitFieldNotSupported": "Sub-directories are not supported in this release; place the plugin package at the repository root",
       "gitHostNotAllowed": "This Git host is not allowed",
       "gitUnreachable": "The Git repository cannot be reached; please retry later",

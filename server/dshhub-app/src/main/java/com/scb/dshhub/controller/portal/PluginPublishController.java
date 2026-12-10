@@ -118,7 +118,7 @@ public class PluginPublishController extends BaseApiController {
                 request.visibility(), request.confirmWarnings(), request.displayName(),
                 request.shortDescription(), request.overview());
         PluginSubmitAccepted accepted = publishService.publish(command, principal.userId(), userNsRoles,
-                AuditRequestContext.from(httpRequest));
+                principal.platformRoles(), AuditRequestContext.from(httpRequest));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(responseFactory().ok("response.success.accepted",
                         new PluginSubmissionAcceptedResponse(accepted.versionId(), accepted.status(),

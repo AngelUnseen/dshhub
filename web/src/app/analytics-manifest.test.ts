@@ -37,7 +37,9 @@ describe('frontend semantic marker source contract', () => {
   it('retains the original eight meanings and explicit meaningful cancellation categories', () => {
     for (const id of ['search.query.submit', 'skill.card.open', 'skill.detail.render', 'skill.download.request', 'skill.command.copy', 'skill.prompt.copy', 'skill.publish.request', 'skill.publish.confirm', 'skill.publish.cancel', 'skill.delete.cancel', 'review.reject.cancel', 'suite.draft.cancel']) expect(ids.has(id)).toBe(true)
     expect(manifest.sites.filter(site => site.ids?.includes('skill.detail.render')).map(site => [site.file, site.host, site.event])).toEqual([['web/src/pages/skill-detail.tsx', 'div', 'structural']])
-    expect(manifest.sites.some(site => site.host === 'ConfirmDialog' && site.prop === 'cancelAnalyticsId' && site.ids?.includes('skill.publish.cancel'))).toBe(true)
+    // 发布确认弹窗收敛成共享组件后，id 挂在 `PublishConfirmDialog` 宿主上，
+    // 由它在内部转发给 `ConfirmDialog`；语义仍是「发布确认/取消」，没有第三条弹窗。
+    expect(manifest.sites.some(site => site.host === 'PublishConfirmDialog' && site.prop === 'cancelAnalyticsId' && site.ids?.includes('skill.publish.cancel'))).toBe(true)
   })
 
   it('has no guessed business defaults in generic UI and forwards only caller-scoped props', () => {

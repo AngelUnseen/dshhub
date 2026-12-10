@@ -47,6 +47,24 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/PluginVersionList' }
 
+  # 与技能侧 `GET /api/v1/skills/{ns}/{slug}/versions/{version}/file?path=` **逐段同形**
+  # （`docs/06-api-design.md` 同一张表），前端 `usePluginReadme` 也照技能侧 `useSkillReadme` 调用。
+  # 插件版本只保留 README 快照（提交 / 物化时入库），因此 `path` 只认包根 README 候选名；
+  # 其余路径按「文件不存在」回 404，不假装能读任意文件。
+  /api/v1/plugins/{namespace}/{slug}/versions/{version}/file:
+    get:
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/Namespace' }
+        - { $ref: '#/components/parameters/Slug' }
+        - { name: version, in: path, required: true, schema: { type: string } }
+        - { name: path, in: query, required: true, schema: { type: string }, description: 包根 README 候选名（`README.md` 等） }
+      responses:
+        '200': { description: 'README 正文（`text/plain; charset=utf-8`，`Cache-Control: no-store`）' }
+        '204': { description: 该版本包内没有 README——正常结果，前端按「无 README」空态渲染 }
+        '400': { description: 版本未上架且调用方无管理权限（与技能侧 `assertPreviewAccessible` 同口径） }
+        '404': { description: 插件不存在 / 版本不存在 / `path` 不是包根 README 名 }
+
   /api/v1/plugins/{namespace}/{slug}/versions/{version}/security-scan:
     get:
       security: []

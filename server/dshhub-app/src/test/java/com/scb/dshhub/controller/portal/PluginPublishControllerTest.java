@@ -58,7 +58,7 @@ class PluginPublishControllerTest {
     @Test
     @DisplayName("publish：身份、路径空间、可见范围与确认项原样转发，202 + guidance 透传")
     void publishForwardsCommandAndMapsAccepted() {
-        when(publishService.publish(any(), eq("author"), any(), any()))
+        when(publishService.publish(any(), eq("author"), any(), any(), any()))
                 .thenReturn(PluginSubmitAccepted.of(42L));
 
         ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> response =
@@ -78,7 +78,7 @@ class PluginPublishControllerTest {
     @Test
     @DisplayName("publish：幂等重放带上 RETRY guidance，状态取版本行当前值而不是 DRAFT")
     void publishPropagatesReplayGuidance() {
-        when(publishService.publish(any(), any(), any(), any()))
+        when(publishService.publish(any(), any(), any(), any(), any()))
                 .thenReturn(PluginSubmitAccepted.replay(7L,
                         com.scb.dshhub.domain.plugin.PluginVersionStatus.PUBLISH_FAILED));
 

@@ -45,9 +45,12 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     @Query("select p from Plugin p where p.createdBy = :createdBy order by p.updatedAt desc nulls last, p.id desc")
     Page<Plugin> findByCreatedBy(@Param("createdBy") String createdBy, Pageable pageable);
 
+    /**
+     * 「我的插件」ALL 视图：与「我的技能」同口径——只排除隐藏，归档仍留在全部里，
+     * 归档独占的是 ARCHIVED 筛选，不是 ALL。
+     */
     @Override
     @Query("select p from Plugin p where p.ownerId = :ownerId and p.hidden = false "
-            + "and p.status <> com.scb.dshhub.domain.plugin.PluginStatus.ARCHIVED "
             + "order by p.updatedAt desc nulls last, p.id desc")
     Page<Plugin> findByOwnerId(@Param("ownerId") String ownerId, Pageable pageable);
 }

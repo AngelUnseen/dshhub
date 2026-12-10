@@ -3,8 +3,6 @@ package com.scb.dshhub.domain.plugin.submit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.scb.dshhub.domain.namespace.NamespaceType;
-import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
 import java.time.Duration;
@@ -82,18 +80,11 @@ class PluginSubmitRulesTest {
     }
 
     @Test
-    void personalSpaceSkipsReviewWhileMultiMemberTeamSpaceRequiresIt() {
-        assertThat(PluginSubmitRouting.requiresReview(NamespaceType.TEAM, 1L)).isFalse();
-        assertThat(PluginSubmitRouting.requiresReview(NamespaceType.TEAM, 3L)).isTrue();
-        assertThat(PluginSubmitRouting.requiresReview(NamespaceType.GLOBAL, 9L)).isFalse();
-
-        assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.NPM, false)).isEqualTo(PluginVersionStatus.PUBLISHED);
-        assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.ZIP, false)).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.ZIP, true)).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
-        assertThat(PluginSubmitRouting.nextStatusAfterScanPassed(
-                PluginSubmitSource.GIT, true)).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
+    void visibilityAloneDecidesWhetherReviewIsRequired() {
+        // 与技能侧完全一致：公开与空间内需要审核，私有免审；
+        // 空间类型与成员数不参与判定，团队空间里的私有插件不再被误送审。
+        assertThat(PluginSubmitRouting.requiresReview(PluginVisibility.PUBLIC)).isTrue();
+        assertThat(PluginSubmitRouting.requiresReview(PluginVisibility.NAMESPACE_ONLY)).isTrue();
+        assertThat(PluginSubmitRouting.requiresReview(PluginVisibility.PRIVATE)).isFalse();
     }
 }

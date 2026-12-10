@@ -6,6 +6,8 @@ import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
+import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
@@ -28,6 +30,7 @@ import com.scb.dshhub.storage.ObjectStorageService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -51,6 +54,7 @@ public class PluginGovernanceService {
 
     private final PluginRepository pluginRepository;
     private final PluginVersionRepository pluginVersionRepository;
+    private final PluginPublicationTaskRepository publicationTasks;
     private final PluginScanReportRepository pluginScanReportRepository;
     private final PluginScanWaiverRepository pluginScanWaiverRepository;
     private final ReviewTaskRepository reviewTaskRepository;
@@ -60,6 +64,7 @@ public class PluginGovernanceService {
 
     public PluginGovernanceService(PluginRepository pluginRepository,
                                    PluginVersionRepository pluginVersionRepository,
+                                   PluginPublicationTaskRepository publicationTasks,
                                    PluginScanReportRepository pluginScanReportRepository,
                                    PluginScanWaiverRepository pluginScanWaiverRepository,
                                    ReviewTaskRepository reviewTaskRepository,
@@ -68,6 +73,7 @@ public class PluginGovernanceService {
                                    ObjectStorageService objectStorageService) {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
+        this.publicationTasks = publicationTasks;
         this.pluginScanReportRepository = pluginScanReportRepository;
         this.pluginScanWaiverRepository = pluginScanWaiverRepository;
         this.reviewTaskRepository = reviewTaskRepository;
@@ -136,6 +142,67 @@ public class PluginGovernanceService {
         if (pluginVersionRepository.findByPluginId(plugin.getId()).size() <= 1) {
             throw new DomainBadRequestException("plugin.error.versionDeleteLastVersion", version.getVersion());
         }
+        purgeVersionArtifacts(plugin, version);
+        auditLogService.record(actorUserId, "DELETE_PLUGIN_VERSION", "PLUGIN_VERSION", version.getId(), requestId,
+                clientIp, userAgent, AuditDetail.of("version", version.getVersion()));
+    }
+
+    /**
+     * 与技能侧 {@code SkillPublishService#REPLACEABLE_VERSION_STATUSES} 逐字一致的四个状态。
+     *
+     * <p>技能侧的含义是「已上传/已产生扫描结论但从未对外发布过」，这些版本的坐标可以原地重用来承载
+     * 一次新提交。插件侧多出的 {@code PENDING_REVIEW} / {@code PUBLISHING} / {@code PUBLISH_FAILED}
+     * 刻意不在集合内：前者的待审任务由受理链路先撤回（{@code withdrawPendingVersions}）再落到
+     * {@code UPLOADED}，后两者已经有制品在路上或已进过私服；{@code PUBLISHED} / {@code YANKED}
+     * 则是对外存在过的坐标，绝不允许被顶替。
+     */
+    private static final Set<PluginVersionStatus> REPLACEABLE_VERSION_STATUSES = Set.of(
+            PluginVersionStatus.DRAFT,
+            PluginVersionStatus.SCAN_FAILED,
+            PluginVersionStatus.UPLOADED,
+            PluginVersionStatus.REJECTED);
+
+    /** 与技能侧同名判据：该状态下的同名版本可以被新提交替换，而不是抛版本冲突。 */
+    public static boolean isReplaceableAtPublish(PluginVersionStatus status) {
+        return REPLACEABLE_VERSION_STATUSES.contains(status);
+    }
+
+    /**
+     * 与技能侧 {@code SkillPublishService#deleteReplaceableVersionArtifacts} 同名同义：
+     * 受理新版本前，把占用同一坐标的历史版本及其制品清掉，让 {@code name@version} 可以重新写入。
+     *
+     * <p>与 {@link #deleteVersion} 的两处区别都是有意的：
+     * <ul>
+     *   <li>不做「最后一个版本」限制——替换场景下旧版本被删后紧接着就建新版本，
+     *       按删除语义拦住会让「重传同名未发布版本」永远失败；</li>
+     *   <li>不重复判定生命周期权限——调用方 {@code PluginPublishAppService} 已在受理入口
+     *       校验过空间写权限，此处再查一次需要额外传入角色集合而无新信息。</li>
+     * </ul>
+     */
+    @Transactional
+    public void replaceUnpublishedVersion(Plugin plugin,
+                                          PluginVersion version,
+                                          String actorUserId,
+                                          String requestId) {
+        if (!isReplaceableAtPublish(version.getStatus())) {
+            // 防御性兜底：调用方本应先判定并给出带 existingStatus 的 409，走到这里说明判定与删除脱节。
+            throw new DomainConflictException("plugin.error.bumpVersion", "PLUGIN_CONFLICT_BUMP_VERSION",
+                    Map.of("version", version.getVersion(), "existingStatus", version.getStatus().name()));
+        }
+        purgeVersionArtifacts(plugin, version);
+        // 删除制品属治理动作，AGENTS.md 要求发布/删除链路保留审计。技能侧靠受理事件留痕，
+        // 插件侧另有独立删除动作，故单独记一条，便于事后回答「这个坐标的旧包去哪了」。
+        auditLogService.record(actorUserId, "PLUGIN_VERSION_REPLACED", "PLUGIN_VERSION", version.getId(),
+                requestId, null, null, AuditDetail.of("version", version.getVersion()));
+    }
+
+    /**
+     * 版本行与其制品的物理清理：解除扫描报告外键、解开 latest 指针、删暂存包与版本行。
+     *
+     * <p>{@code plugin_publication_task} 由 {@code ON DELETE CASCADE} 带走，不在此显式删除，
+     * 与既有删除路径一致。
+     */
+    private void purgeVersionArtifacts(Plugin plugin, PluginVersion version) {
         reviewTaskRepository.deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, version.getId());
         // fk_plugin_version_scan_report 阻止先删报告：先断开版本的报告指针，再删报告行。
         version.detachScanReport();
@@ -156,8 +223,6 @@ public class PluginGovernanceService {
         deleteStorageAfterCommit(version.getTarballKey() == null
                 ? List.of() : List.of(version.getTarballKey()));
         pluginVersionRepository.delete(version);
-        auditLogService.record(actorUserId, "DELETE_PLUGIN_VERSION", "PLUGIN_VERSION", version.getId(), requestId,
-                clientIp, userAgent, AuditDetail.of("version", version.getVersion()));
     }
 
     /**
@@ -249,20 +314,32 @@ public class PluginGovernanceService {
     }
 
     /**
-     * 提交版本审核：把撤回后停在 {@code UPLOADED} 的版本重新送审。
+     * 提交版本审核：与技能侧 {@code SkillReviewSubmitService#submitForReview} 同义。
+     *
+     * <p>提审同时声明目标可见范围：请求值写在版本上，审核通过时由
+     * {@code PluginReviewDecisionService} 写回容器。版本必须已扫描通过
+     * （{@code UPLOADED}）——插件的 {@code DRAFT} 表示尚未扫描，与技能侧的历史
+     * {@code DRAFT} 不是同一件事，因此不允许从这里跳入审核队列。
      */
     @Transactional
     public PluginVersion submitForReview(Plugin plugin,
                                          PluginVersion version,
+                                         PluginVisibility targetVisibility,
                                          String actorUserId,
                                          Map<Long, NamespaceRole> userNamespaceRoles,
+                                         Set<String> platformRoles,
                                          String clientIp,
                                          String userAgent,
                                          String requestId) {
-        assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles);
+        assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles, platformRoles);
+        assertNoPendingVisibility(plugin.getId());
         if (version.getStatus() != PluginVersionStatus.UPLOADED) {
             throw new DomainBadRequestException("plugin.error.versionSubmitNotScanned", version.getVersion());
         }
+        if (!version.getPluginId().equals(plugin.getId())) {
+            throw new DomainBadRequestException("error.plugin.version.mismatch");
+        }
+        version.setRequestedVisibility(targetVisibility);
         version.markAwaitingReview();
         pluginVersionRepository.save(version);
         ReviewTask task = reviewTaskRepository.save(ReviewTask.forPluginVersion(version.getId(), plugin.getId(),
@@ -270,36 +347,65 @@ public class PluginGovernanceService {
         eventPublisher.publishEvent(new PluginReviewSubmittedEvent(task.getId(), plugin.getNamespaceId(),
                 plugin.getPackageName(), version.getVersion(), Instant.now()));
         auditLogService.record(actorUserId, "SUBMIT_REVIEW", "PLUGIN_VERSION", version.getId(), requestId,
-                clientIp, userAgent, AuditDetail.of("version", version.getVersion()));
+                clientIp, userAgent, AuditDetail.builder()
+                        .put("version", version.getVersion())
+                        .put("targetVisibility", targetVisibility == null ? null : targetVisibility.name())
+                        .build());
         return version;
     }
 
     /**
-     * 确认版本发布：私有插件无需审核，把扫描通过的版本立即送入代发队列。
+     * 确认版本发布：与技能侧 {@code SkillReviewSubmitService#confirmPublish} 同义。
+     *
+     * <p>{@code PRIVATE} 版本无需审核，扫描通过后停在 {@code UPLOADED}；作者显式确认后
+     * 才真正上架一次。上传型来源（zip/folder/git）先进内部代发队列，npm 来源本来就在源上，
+     * 直接落 {@code PUBLISHED} 并前移指针。这与「重试失败代发」是两件事，后者走
+     * {@code PluginPublishRetryService}。
      */
     @Transactional
     public PluginVersion confirmPublish(Plugin plugin,
                                         PluginVersion version,
                                         String actorUserId,
                                         Map<Long, NamespaceRole> userNamespaceRoles,
+                                        Set<String> platformRoles,
+                                        Set<String> tokenCapabilities,
                                         String clientIp,
                                         String userAgent,
                                         String requestId) {
-        assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles);
+        PluginTokenCapabilityPolicy.require(tokenCapabilities, PluginTokenCapabilityPolicy.PUBLISH_PRIVATE);
+        assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles, platformRoles);
+        assertNoPendingVisibility(plugin.getId());
         if (plugin.getVisibility() != PluginVisibility.PRIVATE) {
             throw new DomainBadRequestException("plugin.error.confirmNotPrivate");
         }
-        if (version.getStatus() != PluginVersionStatus.PUBLISH_FAILED) {
+        if (version.getStatus() != PluginVersionStatus.UPLOADED) {
             throw new DomainBadRequestException("plugin.error.versionConfirmNotUploaded", version.getVersion());
         }
-        if (!version.getSubmissionSource().requiresPublication()) {
-            throw new DomainConflictException("plugin.error.publishNotRetryable", "PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE", Map.of());
+        if (!version.getPluginId().equals(plugin.getId())) {
+            throw new DomainBadRequestException("error.plugin.version.mismatch");
         }
-        version.queuePublishRetry(actorUserId);
-        pluginVersionRepository.save(version);
+        Instant now = Instant.now();
+        if (version.getSubmissionSource().requiresPublication()) {
+            version.queueInternalPublication();
+            pluginVersionRepository.save(version);
+            publicationTasks.save(new PluginPublicationTask(version.getId(), now));
+        } else {
+            version.markPublished(now);
+            plugin.pointToLatestVersion(version.getId());
+            pluginRepository.save(plugin);
+            pluginVersionRepository.save(version);
+        }
         auditLogService.record(actorUserId, "CONFIRM_PUBLISH", "PLUGIN_VERSION", version.getId(), requestId,
                 clientIp, userAgent, AuditDetail.of("version", version.getVersion()));
         return version;
+    }
+
+    /** 与技能侧 {@code SkillVisibilityService#assertNoPendingVisibility} 同名同义。 */
+    private void assertNoPendingVisibility(Long pluginId) {
+        if (reviewTaskRepository.existsBySubjectIdAndPluginRequestedVisibilityIsNotNullAndStatus(
+                pluginId, ReviewTaskStatus.PENDING)) {
+            throw new DomainConflictException("plugin.visibility.pending");
+        }
     }
 
     /**
@@ -360,11 +466,20 @@ public class PluginGovernanceService {
     public void assertCanManageLifecycle(Plugin plugin,
                                          String actorUserId,
                                          Map<Long, NamespaceRole> userNamespaceRoles) {
+        assertCanManageLifecycle(plugin, actorUserId, userNamespaceRoles, Set.of());
+    }
+
+    /** 与技能侧 {@code SkillReviewSubmitService#assertCanManageLifecycle} 同一条判定。 */
+    public void assertCanManageLifecycle(Plugin plugin,
+                                         String actorUserId,
+                                         Map<Long, NamespaceRole> userNamespaceRoles,
+                                         Set<String> platformRoles) {
         NamespaceRole namespaceRole = userNamespaceRoles != null
                 ? userNamespaceRoles.get(plugin.getNamespaceId()) : null;
         boolean canManage = plugin.getOwnerId().equals(actorUserId)
                 || namespaceRole == NamespaceRole.ADMIN
-                || namespaceRole == NamespaceRole.OWNER;
+                || namespaceRole == NamespaceRole.OWNER
+                || (platformRoles != null && platformRoles.contains("SUPER_ADMIN"));
         if (!canManage) {
             throw new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of());
         }

@@ -10,15 +10,18 @@ import { copyToClipboard } from '@/shared/lib/clipboard'
 import { SkillVersionCompareContent } from '@/features/skill/skill-version-compare-content'
 import { rememberMySkillsScroll, readMySkillsScroll, takeMySkillsScroll } from './my-skills-scroll'
 import { Button } from '@/shared/ui/button'
-import { Card } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { EmptyState } from '@/shared/components/empty-state'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
+import { DashboardItemCard, DashboardItemMeta } from '@/shared/components/dashboard-item-card'
 import { DashboardPageHeader } from '@/shared/components/dashboard-page-header'
 import { Pagination } from '@/shared/components/pagination'
+import { StatusPill } from '@/shared/components/status-pill'
+import { lifecycleTone } from '@/shared/lib/lifecycle-status'
 import { useArchiveSkill, useUnarchiveSkill, useWithdrawSkillReview } from '@/shared/hooks/use-skill-queries'
 import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
+import { useClampOverflowPage } from '@/shared/hooks/use-clamp-page'
 import { useMySkills, useSubmitPromotion } from '@/shared/hooks/use-user-queries'
 import { useRestoreHiddenSkill } from '@/features/admin/use-admin-skills'
 import { getHeadlineVersion, getPublishedVersion, getOwnerPreviewVersion, hasPendingOwnerPreview } from '@/shared/lib/skill-lifecycle'
@@ -63,10 +66,14 @@ export function MySkillsPage() {
   const { t } = useTranslation()
   const { hasRole, user } = useAuth()
 
+  // 筛选项先算出来，URL 里残留当前角色不可用的筛选（例如非超管的 HIDDEN）要退化成「全部」，
+  // 与「我的插件」同口径，否则同一深链在两个页面会得到不同结果。
+  const availableFilters = getMySkillFilters(hasRole('SUPER_ADMIN'))
+
   // The URL is the source of truth for page / filter / namespace / keyword so the
   // search context survives navigating into a skill and back via the returnTo link.
   const page = search.page ?? 0
-  const filter = (search.filter as MySkillFilter) ?? 'ALL'
+  const filter: MySkillFilter = availableFilters.find(value => value === search.filter) ?? 'ALL'
   const namespaceFilter = search.namespace ?? ''
   const keyword = search.q ?? ''
 
@@ -99,7 +106,7 @@ export function MySkillsPage() {
     setKeywordInput(keyword)
   }, [keyword])
 
-  const { data: skillPage, isLoading } = useMySkills({
+  const { data: skillPage, isLoading, isFetching, isError, refetch } = useMySkills({
     page,
     size: PAGE_SIZE,
     filter: filter === 'ALL' ? undefined : filter,
@@ -110,7 +117,17 @@ export function MySkillsPage() {
 
   const skills = skillPage?.items ?? []
   const totalPages = skillPage ? Math.max(Math.ceil(skillPage.total / skillPage.size), 1) : 1
-  const availableFilters = getMySkillFilters(hasRole('SUPER_ADMIN'))
+  // 与「我的插件」同一套越界回落：归档 / 隐藏最后一条后页码可能已不存在，
+  // 不退回去就会「共 N 个」配一个空列表。
+  const fallBackToLastPage = useCallback((next: number | undefined) => {
+    updateSearch({ page: next }, { replace: true })
+  }, [updateSearch])
+  useClampOverflowPage({
+    page,
+    totalPages,
+    ready: Boolean(skillPage) && !isFetching,
+    onOverflow: fallBackToLastPage,
+  })
   const canRestoreHidden = filter === 'HIDDEN' && hasRole('SUPER_ADMIN')
   const hasActiveSearch = keyword.trim() !== '' || namespaceFilter !== ''
   const hasActiveFilters = hasActiveSearch || filter !== 'ALL'
@@ -203,34 +220,6 @@ export function MySkillsPage() {
       return t('skillDetail.versionStatusUploaded')
     }
     return status
-  }
-
-  const resolveStatusClassName = (status?: string) => {
-    if (status === 'HIDDEN') {
-      return 'status-pill'
-    }
-    if (status === 'ARCHIVED') {
-      return 'status-pill'
-    }
-    if (status === 'PENDING_REVIEW') {
-      return `status-pill ${styles.statusReview}`
-    }
-    if (status === 'PUBLISHED') {
-      return `status-pill ${styles.statusPublished}`
-    }
-    if (status === 'REJECTED') {
-      return `status-pill ${styles.statusRejected}`
-    }
-    if (status === 'SCANNING') {
-      return `status-pill ${styles.statusReview}`
-    }
-    if (status === 'SCAN_FAILED') {
-      return `status-pill ${styles.statusRejected}`
-    }
-    if (status === 'UPLOADED') {
-      return `status-pill ${styles.statusReview}`
-    }
-    return 'status-pill'
   }
 
   const handleArchiveSkill = async () => {
@@ -342,6 +331,15 @@ export function MySkillsPage() {
     }
   }
 
+  if (isError && !skillPage) {
+    return (
+      <div className="space-y-3" role="alert">
+        <p className="text-sm text-muted-foreground">{t('mySkills.loadFailed')}</p>
+        <Button size="sm" variant="outline" onClick={() => void refetch()}>{t('mySkills.retry')}</Button>
+      </div>
+    )
+  }
+
   if (isLoading) {
     return (
       <div className="space-y-4 animate-fade-up">
@@ -394,6 +392,10 @@ export function MySkillsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem data-analytics-id="skill.owned.namespace" value={ALL_NAMESPACES_VALUE}>{t('mySkills.namespaceFilterAll')}</SelectItem>
+                {/* 与「我的插件」一致：URL 里的命名空间已不在下拉候选里时仍要能显示出来。 */}
+                {namespaceFilter && !(namespaceOptions ?? []).some((ns: { id: number; slug: string }) => ns.slug === namespaceFilter) && (
+                  <SelectItem data-analytics-id="skill.owned.namespace" value={namespaceFilter}>@{namespaceFilter}</SelectItem>
+                )}
                 {(namespaceOptions ?? []).map((ns: { id: number; slug: string }) => (
                   <SelectItem data-analytics-id="skill.owned.namespace" key={ns.id} value={ns.slug}>
                     @{ns.slug}
@@ -468,133 +470,126 @@ export function MySkillsPage() {
               if (preview?.version) detailSearch.set('version', preview.version)
 
               return (
-                <Card key={skill.id} data-analytics-id={hidden ? undefined : 'skill.owned.open'}
-                  className={`${styles.skillCard} relative border-border/70 hover:shadow-none ${hidden ? '' : 'cursor-pointer hover:border-border'}`}
-                  onClick={hidden ? undefined : openDetail}>
-                  <div className="flex items-start gap-3">
-                    <SkillAvatar name={displayName} url={skill.avatarUrl} seed={`${skill.namespace}/${skill.slug}`} size="h-8 w-8 text-xs" />
-                    <div className={`${styles.cardContent} min-w-0 flex-1`}>
-                      <div className={`${styles.cardHeader} flex items-start justify-between gap-3`}>
-                        <div className={`${styles.titleGroup} flex min-w-0 flex-1 items-center gap-3`}>
-                          <h3 className={`${styles.skillTitle} min-w-0 flex-1 truncate`} title={displayName}>
-                            {hidden ? displayName : <a href={withBasePath(`/space/${skill.namespace}/${encodeURIComponent(skill.slug)}?${detailSearch}`)}
-                              className="block truncate rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                              onClick={event => {
-                                event.stopPropagation()
-                                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-                                event.preventDefault()
-                                openDetail()
-                              }}>{displayName}</a>}
-                          </h3>
-                          {mainStatus && <span className={`${resolveStatusClassName(mainStatus)} ${styles.status} shrink-0`}>
-                            {hasPendingPreview && publishedVersion && mainStatus === 'PENDING_REVIEW'
-                              ? t('mySkills.statusUpdatePendingReview') : resolveStatusLabel(mainStatus)}
-                          </span>}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2" onClick={event => event.stopPropagation()}>
-                          {writable && skill.status !== 'ARCHIVED' && <Button data-analytics-id="skill.update.open" size="sm" variant="outline"
-                            className={`${styles.updateButton} ${styles.desktopUpdate}`} onClick={event => {
-                              event.stopPropagation()
-                              handleUpdateSkill(skill.namespace, skill.slug, displayName, skill.visibility ?? 'PUBLIC')
-                            }}><Upload aria-hidden="true" className="h-4 w-4" />{t('mySkills.update')}</Button>}
-                          {/* Keep the menu nonmodal so a new Dialog owns the focus trap during the handoff. */}
-                          <DropdownMenu modal={false}>
-                            <DropdownMenuTrigger asChild>
-                              <Button size="icon" variant="outline" className={styles.moreButton}
-                                title={t('mySkills.moreActions')} aria-label={t('mySkills.moreActionsFor', { skill: displayName })}
-                                onClick={event => { event.stopPropagation(); compareTrigger.current = event.currentTarget }}
-                                onKeyDown={event => { compareTrigger.current = event.currentTarget }}>
-                                <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className={styles.moreMenu} onClick={event => event.stopPropagation()}
-                              onCloseAutoFocus={event => { if (compareTarget || visibilityTarget || archiveTarget || unarchiveTarget || withdrawTarget || promotionTarget || restoreHiddenTarget) event.preventDefault() }}>
-                              {!hidden && <DropdownMenuItem onSelect={() => deferMenuNavigation(openDetail)}><Eye aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.viewDetail')}</DropdownMenuItem>}
-                              <DropdownMenuItem onSelect={async () => {
-                                try { await copyToClipboard(coordinate); toast.success(t('mySkills.coordinateCopied')) }
-                                catch { toast.error(t('mySkills.coordinateCopyFailed')) }
-                              }}><Copy aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.copyCoordinate')}</DropdownMenuItem>
-                              {!hidden && <DropdownMenuItem onSelect={() => {
-                                setCompareVersions({ from: '', to: '' })
-                                setCompareTarget({ namespace: skill.namespace, slug: skill.slug, name: displayName })
-                              }}><GitCompareArrows aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.compareVersions')}</DropdownMenuItem>}
-                              {writable && skill.status !== 'ARCHIVED' && <DropdownMenuItem data-analytics-id="skill.update.open" className={styles.mobileUpdate}
-                                onSelect={() => deferMenuNavigation(() => handleUpdateSkill(skill.namespace, skill.slug, displayName, skill.visibility ?? 'PUBLIC'))}>
-                                <Upload aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.update')}
-                              </DropdownMenuItem>}
-                              {skill.managementState?.promotionRole && relatedNamespace && relatedSlug && <DropdownMenuItem data-analytics-id="skill.related.open" onSelect={() => deferMenuNavigation(() => handleSkillClick(relatedNamespace, relatedSlug))}>
-                                <ArrowUpRight aria-hidden="true" className="mr-2 h-4 w-4" />{t(skill.managementState?.promotionRole === 'TEAM_SOURCE' ? 'mySkills.viewGlobalCopy' : 'mySkills.viewTeamSource')}
-                              </DropdownMenuItem>}
-                              {canChangeVisibility && <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.visibility.open" disabled={hasPendingPreview}
-                                onSelect={() => setVisibilityTarget({ namespace: skill.namespace, slug: skill.slug, visibility: skill.visibility ?? 'PUBLIC' })}>
-                                <Eye aria-hidden="true" className="mr-2 h-4 w-4" />{t('skillVisibility.title')}
-                              </DropdownMenuItem></>}
-                              {writable && (hasPendingPreview && ownerPreviewVersion ? <DropdownMenuItem data-analytics-id="skill.review.withdraw" onSelect={() => setWithdrawTarget({ namespace: skill.namespace, slug: skill.slug, name: displayName, version: ownerPreviewVersion.version })}>
-                                <Undo2 aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.withdrawReview')}
-                              </DropdownMenuItem> : skill.canSubmitPromotion && publishedVersion ? <DropdownMenuItem data-analytics-id={skill.managementState?.promotionRole === 'TEAM_SOURCE' ? 'skill.promotion.update.request' : 'skill.promotion.create.request'}
-                                onSelect={() => setPromotionTarget({ skillId: skill.id, versionId: publishedVersion.id, name: displayName, version: publishedVersion.version })}>
-                                <Globe aria-hidden="true" className="mr-2 h-4 w-4" />{t(skill.managementState?.promotionRole === 'TEAM_SOURCE' ? 'mySkills.updateGlobalVersion' : 'mySkills.promoteToGlobal')}
-                              </DropdownMenuItem> : skill.status === 'ARCHIVED' ? <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.unarchive.request" onSelect={() => setUnarchiveTarget({ namespace: skill.namespace, slug: skill.slug, name: displayName })}>
-                                <RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.unarchive')}
-                              </DropdownMenuItem></> : publishedVersion ? <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.archive.request" className={styles.dangerAction} onSelect={() => setArchiveTarget({ namespace: skill.namespace, slug: skill.slug, name: displayName })}>
-                                <Archive aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.archive')}
-                              </DropdownMenuItem></> : null)}
-                              {canRestoreHidden && <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.restore.request" onSelect={() => setRestoreHiddenTarget({ skillId: skill.id, name: displayName })}>
-                                <RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.restoreHidden')}
-                              </DropdownMenuItem></>}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </div>
-                      </div>
-                      <p title={summary?.trim() ? summary : undefined}
-                        className={`${styles.description} truncate text-muted-foreground`}>{summary?.trim() ? summary : t('mySkills.noSummary')}</p>
-                      <div className={`${styles.metadata} flex items-center text-muted-foreground`}>
-                        <span className={`${styles.metadataItem} ${styles.coordinate}`} title={coordinate}><Package aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" /><span className="truncate">{coordinate}</span></span>
-                        <span className={`${styles.metadataItem} ${styles.visibility}`} title={t('skillVisibility.current', { visibility: t(`skillVisibility.${skill.visibility ?? 'PUBLIC'}`) })}>
-                          {skill.visibility === 'PRIVATE' ? <LockKeyhole aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />
-                            : skill.visibility === 'NAMESPACE_ONLY' ? <Users aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />
-                              : <Globe aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />}
-                          <span className="truncate">{visibilityLabel}</span>
-                        </span>
-                        {versionLabel && <span className={`${styles.version} truncate ${preview && publishedVersion ? styles.pendingVersion : 'font-mono'}`}>{versionLabel}</span>}
-                        <span className={`${styles.metadataItem} ${styles.downloads}`} title={t('mySkills.downloadCount')}><Download aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />{formatCompactCount(skill.downloadCount)}</span>
-                        {/* Portal overlays also bubble through the card React tree. */}
-                        <span className="contents" onClick={event => event.stopPropagation()}>
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <button type="button" className={styles.infoButton} aria-label={t('mySkills.metadataDetailsFor', { skill: displayName })}>
-                              <Info aria-hidden="true" className="h-[13px] w-[13px] shrink-0" />
-                              <span className="truncate">{managementNotes[0] ?? t('mySkills.metadataDetails')}</span>
-                              {managementNotes.length > 1 && <span className="shrink-0">+{managementNotes.length - 1}</span>}
-                            </button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>{t('mySkills.metadataDetails')}</DialogTitle>
-                              <DialogDescription className="break-words [overflow-wrap:anywhere]">{displayName}</DialogDescription>
-                            </DialogHeader>
-                            <div className="space-y-3 text-sm [overflow-wrap:anywhere]">
-                              <p className="font-mono">{coordinate}</p>
-                              <p>{summary?.trim() ? summary : t('mySkills.noSummary')}</p>
-                              <p>{t('skillVisibility.current', { visibility: t(`skillVisibility.${skill.visibility ?? 'PUBLIC'}`) })}</p>
-                              {versionLabel && <p>{versionLabel}</p>}
-                              <p>{t('mySkills.downloadCount')}: {skill.downloadCount}</p>
-                              {managementNotes.map(note => <p key={note} role="status">{note}</p>)}
-                            </div>
-                          </DialogContent>
-                        </Dialog>
-                        </span>
-                        {skill.status === 'ACTIVE' && !hidden && <SkillAvatarManager namespace={skill.namespace} slug={skill.slug} previewOnly compactPreview />}
-                      </div>
-                    </div>
-                  </div>
-                </Card>
+                <DashboardItemCard key={skill.id} dense interactive={!hidden}
+                  analyticsId={hidden ? undefined : 'skill.owned.open'}
+                  className="relative border-border/70 hover:shadow-none"
+                  onClick={hidden ? undefined : openDetail}
+                  avatar={<SkillAvatar name={displayName} url={skill.avatarUrl} seed={`${skill.namespace}/${skill.slug}`} size="h-8 w-8 text-xs" />}
+                  titleText={displayName}
+                  title={hidden ? displayName : <a href={withBasePath(`/space/${skill.namespace}/${encodeURIComponent(skill.slug)}?${detailSearch}`)}
+                    className="block truncate rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={event => {
+                      event.stopPropagation()
+                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                      event.preventDefault()
+                      openDetail()
+                    }}>{displayName}</a>}
+                  status={mainStatus ? <StatusPill tone={lifecycleTone(mainStatus)} className="shrink-0">
+                    {hasPendingPreview && publishedVersion && mainStatus === 'PENDING_REVIEW'
+                      ? t('mySkills.statusUpdatePendingReview') : resolveStatusLabel(mainStatus)}
+                  </StatusPill> : undefined}
+                  actions={<>
+                    {writable && skill.status !== 'ARCHIVED' && <Button data-analytics-id="skill.update.open" size="sm" variant="outline"
+                      className={`${styles.updateButton} ${styles.desktopUpdate}`} onClick={event => {
+                        event.stopPropagation()
+                        handleUpdateSkill(skill.namespace, skill.slug, displayName, skill.visibility ?? 'PUBLIC')
+                      }}><Upload aria-hidden="true" className="h-4 w-4" />{t('mySkills.update')}</Button>}
+                    {/* Keep the menu nonmodal so a new Dialog owns the focus trap during the handoff. */}
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <Button size="icon" variant="outline" className={styles.moreButton}
+                          title={t('mySkills.moreActions')} aria-label={t('mySkills.moreActionsFor', { skill: displayName })}
+                          onClick={event => { event.stopPropagation(); compareTrigger.current = event.currentTarget }}
+                          onKeyDown={event => { compareTrigger.current = event.currentTarget }}>
+                          <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className={styles.moreMenu} onClick={event => event.stopPropagation()}
+                        onCloseAutoFocus={event => { if (compareTarget || visibilityTarget || archiveTarget || unarchiveTarget || withdrawTarget || promotionTarget || restoreHiddenTarget) event.preventDefault() }}>
+                        {!hidden && <DropdownMenuItem onSelect={() => deferMenuNavigation(openDetail)}><Eye aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.viewDetail')}</DropdownMenuItem>}
+                        <DropdownMenuItem onSelect={async () => {
+                          try { await copyToClipboard(coordinate); toast.success(t('mySkills.coordinateCopied')) }
+                          catch { toast.error(t('mySkills.coordinateCopyFailed')) }
+                        }}><Copy aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.copyCoordinate')}</DropdownMenuItem>
+                        {!hidden && <DropdownMenuItem onSelect={() => {
+                          setCompareVersions({ from: '', to: '' })
+                          setCompareTarget({ namespace: skill.namespace, slug: skill.slug, name: displayName })
+                        }}><GitCompareArrows aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.compareVersions')}</DropdownMenuItem>}
+                        {writable && skill.status !== 'ARCHIVED' && <DropdownMenuItem data-analytics-id="skill.update.open" className={styles.mobileUpdate}
+                          onSelect={() => deferMenuNavigation(() => handleUpdateSkill(skill.namespace, skill.slug, displayName, skill.visibility ?? 'PUBLIC'))}>
+                          <Upload aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.update')}
+                        </DropdownMenuItem>}
+                        {skill.managementState?.promotionRole && relatedNamespace && relatedSlug && <DropdownMenuItem data-analytics-id="skill.related.open" onSelect={() => deferMenuNavigation(() => handleSkillClick(relatedNamespace, relatedSlug))}>
+                          <ArrowUpRight aria-hidden="true" className="mr-2 h-4 w-4" />{t(skill.managementState?.promotionRole === 'TEAM_SOURCE' ? 'mySkills.viewGlobalCopy' : 'mySkills.viewTeamSource')}
+                        </DropdownMenuItem>}
+                        {canChangeVisibility && <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.visibility.open" disabled={hasPendingPreview}
+                          onSelect={() => setVisibilityTarget({ namespace: skill.namespace, slug: skill.slug, visibility: skill.visibility ?? 'PUBLIC' })}>
+                          <Eye aria-hidden="true" className="mr-2 h-4 w-4" />{t('skillVisibility.title')}
+                        </DropdownMenuItem></>}
+                        {writable && (hasPendingPreview && ownerPreviewVersion ? <DropdownMenuItem data-analytics-id="skill.review.withdraw" onSelect={() => setWithdrawTarget({ namespace: skill.namespace, slug: skill.slug, name: displayName, version: ownerPreviewVersion.version })}>
+                          <Undo2 aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.withdrawReview')}
+                        </DropdownMenuItem> : skill.canSubmitPromotion && publishedVersion ? <DropdownMenuItem data-analytics-id={skill.managementState?.promotionRole === 'TEAM_SOURCE' ? 'skill.promotion.update.request' : 'skill.promotion.create.request'}
+                          onSelect={() => setPromotionTarget({ skillId: skill.id, versionId: publishedVersion.id, name: displayName, version: publishedVersion.version })}>
+                          <Globe aria-hidden="true" className="mr-2 h-4 w-4" />{t(skill.managementState?.promotionRole === 'TEAM_SOURCE' ? 'mySkills.updateGlobalVersion' : 'mySkills.promoteToGlobal')}
+                        </DropdownMenuItem> : skill.status === 'ARCHIVED' ? <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.unarchive.request" onSelect={() => setUnarchiveTarget({ namespace: skill.namespace, slug: skill.slug, name: displayName })}>
+                          <RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.unarchive')}
+                        </DropdownMenuItem></> : publishedVersion ? <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.archive.request" className={styles.dangerAction} onSelect={() => setArchiveTarget({ namespace: skill.namespace, slug: skill.slug, name: displayName })}>
+                          <Archive aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.archive')}
+                        </DropdownMenuItem></> : null)}
+                        {canRestoreHidden && <><DropdownMenuSeparator /><DropdownMenuItem data-analytics-id="skill.restore.request" onSelect={() => setRestoreHiddenTarget({ skillId: skill.id, name: displayName })}>
+                          <RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" />{t('mySkills.restoreHidden')}
+                        </DropdownMenuItem></>}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </>}
+                  summary={summary?.trim() ? summary : t('mySkills.noSummary')}
+                  summaryTitle={summary?.trim() ? summary : undefined}
+                  meta={<>
+                    <DashboardItemMeta className={styles.coordinate} title={coordinate}
+                      icon={<Package aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />}>{coordinate}</DashboardItemMeta>
+                    <DashboardItemMeta className={styles.visibility}
+                      title={t('skillVisibility.current', { visibility: t(`skillVisibility.${skill.visibility ?? 'PUBLIC'}`) })}
+                      icon={skill.visibility === 'PRIVATE' ? <LockKeyhole aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />
+                        : skill.visibility === 'NAMESPACE_ONLY' ? <Users aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />
+                          : <Globe aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />}>{visibilityLabel}</DashboardItemMeta>
+                    {versionLabel && <span className={`${styles.version} truncate ${preview && publishedVersion ? styles.pendingVersion : 'font-mono'}`}>{versionLabel}</span>}
+                    <DashboardItemMeta className={styles.downloads} title={t('mySkills.downloadCount')}
+                      icon={<Download aria-hidden="true" strokeWidth={1.65} className="h-[13px] w-[13px] shrink-0" />}>{formatCompactCount(skill.downloadCount)}</DashboardItemMeta>
+                    {/* Portal overlays also bubble through the card React tree. */}
+                    <span className="contents" onClick={event => event.stopPropagation()}>
+                      <Dialog>
+                        <DialogTrigger asChild>
+                          <button type="button" className={styles.infoButton} aria-label={t('mySkills.metadataDetailsFor', { skill: displayName })}>
+                            <Info aria-hidden="true" className="h-[13px] w-[13px] shrink-0" />
+                            <span className="truncate">{managementNotes[0] ?? t('mySkills.metadataDetails')}</span>
+                            {managementNotes.length > 1 && <span className="shrink-0">+{managementNotes.length - 1}</span>}
+                          </button>
+                        </DialogTrigger>
+                        <DialogContent>
+                          <DialogHeader>
+                            <DialogTitle>{t('mySkills.metadataDetails')}</DialogTitle>
+                            <DialogDescription className="break-words [overflow-wrap:anywhere]">{displayName}</DialogDescription>
+                          </DialogHeader>
+                          <div className="space-y-3 text-sm [overflow-wrap:anywhere]">
+                            <p className="font-mono">{coordinate}</p>
+                            <p>{summary?.trim() ? summary : t('mySkills.noSummary')}</p>
+                            <p>{t('skillVisibility.current', { visibility: t(`skillVisibility.${skill.visibility ?? 'PUBLIC'}`) })}</p>
+                            {versionLabel && <p>{versionLabel}</p>}
+                            <p>{t('mySkills.downloadCount')}: {skill.downloadCount}</p>
+                            {managementNotes.map(note => <p key={note} role="status">{note}</p>)}
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+                    </span>
+                    {skill.status === 'ACTIVE' && !hidden && <SkillAvatarManager namespace={skill.namespace} slug={skill.slug} previewOnly compactPreview />}
+                  </>}
+                />
               )
             })}
           </div>
 
           {skillPage.total > PAGE_SIZE ? (
-            <Pagination analyticsId="skill.owned.paginate" page={page} totalPages={totalPages} onPageChange={(next) => updateSearch({ page: next })} />
+            <Pagination analyticsId="skill.owned.paginate" page={Math.min(page, totalPages - 1)} totalPages={totalPages} onPageChange={(next) => updateSearch({ page: next })} />
           ) : null}
         </>
       ) : (

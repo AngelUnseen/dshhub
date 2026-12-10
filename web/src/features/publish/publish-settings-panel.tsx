@@ -13,6 +13,7 @@
 
 import { useTranslation } from 'react-i18next'
 import { useMyNamespaces } from '@/shared/hooks/use-namespace-queries'
+import { visibilityOptionLabelKey } from './visibility-label'
 import { Label } from '@/shared/ui/label'
 import {
   Select,
@@ -89,10 +90,8 @@ export function PublishSettingsPanel({
   const namespaces = useMyNamespaces()
   const spaces = namespaces.data ?? []
   const selected = spaces.find(space => space.slug === namespace)
-  // GLOBAL 空间没有「空间成员」这层，NAMESPACE_ONLY 对它等于「仅登录用户可见」。
-  const namespaceOnlyLabel = selected?.type === 'GLOBAL'
-    ? t('publish.visibilityOptions.loggedInUsersOnly')
-    : t('publish.visibilityOptions.namespaceOnly')
+  // GLOBAL 空间没有「空间成员」这层：判定收敛在 visibilityOptionLabelKey，确认弹窗共用同一处。
+  const namespaceOnlyLabel = t(visibilityOptionLabelKey('NAMESPACE_ONLY', selected?.type))
   const visibilityHelpId = `${visibilityFieldId}-help`
 
   return (

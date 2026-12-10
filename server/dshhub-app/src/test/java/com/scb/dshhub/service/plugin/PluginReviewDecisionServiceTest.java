@@ -233,6 +233,36 @@ class PluginReviewDecisionServiceTest {
     }
 
     @Test
+    @DisplayName("审核通过把版本请求的可见范围写回容器（与技能侧 ReviewService 同一条落点）")
+    void approvalAppliesTheRequestedVisibility() {
+        ReviewTask task = task();
+        Plugin plugin = mock(Plugin.class);
+        PluginVersion version = mock(PluginVersion.class);
+        PluginScanReport report = mock(PluginScanReport.class);
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugin.getId()).thenReturn(PLUGIN_ID);
+        when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
+        when(plugin.getStatus()).thenReturn(com.scb.dshhub.domain.plugin.PluginStatus.ACTIVE);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(version.getId()).thenReturn(VERSION_ID);
+        when(version.getPluginId()).thenReturn(PLUGIN_ID);
+        when(version.getScanReportId()).thenReturn(REPORT_ID);
+        when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
+        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
+        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.NPM);
+        when(version.getRequestedVisibility())
+                .thenReturn(com.scb.dshhub.domain.plugin.PluginVisibility.NAMESPACE_ONLY);
+        when(requestIds.current()).thenReturn("request-test");
+
+        service.decide(task, true, null, "admin",
+                Map.of(NAMESPACE_ID, NamespaceRole.ADMIN), Set.of(), null);
+
+        // 范围是审批结论，与上架结果解耦：npm 直发时容器在同一事务内换成目标范围。
+        verify(plugin).setVisibility(com.scb.dshhub.domain.plugin.PluginVisibility.NAMESPACE_ONLY);
+        verify(plugins).save(plugin);
+    }
+
+    @Test
     @DisplayName("拒绝路径不变：REJECTED 终态，无撤包动作")
     void rejectionIsTerminalWithoutAnyPackageUndo() {
         ReviewTask task = task();
