@@ -132,7 +132,7 @@ export function SkillsPage() {
       {isAuthenticated && (
         <div className="flex flex-wrap justify-end gap-2">
           <Link className={buttonVariants({ variant: 'outline' })} to="/dashboard/skills">{t('sidebar.mySkills')}</Link>
-          <Link className={buttonVariants()} to="/dashboard/publish">{t('nav.publish')}</Link>
+          <Link className={buttonVariants()} to="/skills/publish">{t('nav.publish')}</Link>
         </div>
       )}
       <MarketSearchControls query={queryInput} onQueryChange={setQueryInput} onSearch={handleSearch}

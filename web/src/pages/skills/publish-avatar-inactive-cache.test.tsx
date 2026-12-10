@@ -17,7 +17,7 @@ vi.mock('@/features/skill/skill-avatar-editor', () => ({
 vi.mock('@/shared/lib/navigate-after-overlays', () => ({ navigateAfterOverlays: (callback: () => void) => callback() }))
 vi.mock('@/shared/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/shared/hooks/use-skill-queries', async () => ({ ...await vi.importActual<typeof import('@/shared/hooks/use-skill-queries')>('@/shared/hooks/use-skill-queries'), useSkillDetail: () => ({ data: undefined }) }))
-import { PublishPage } from './publish'
+import { SkillPublishPage } from './publish'
 
 describe('avatar-only removal refreshes inactive display caches', () => {
   afterEach(() => { cleanup(); Object.values(api).forEach(mock => mock.mockReset()) })
@@ -40,7 +40,7 @@ describe('avatar-only removal refreshes inactive display caches', () => {
       expect(client.getQueryData(myKey)).toEqual({ items: [{ slug: 'foo', avatarUrl: null }] })
       expect(client.getQueryData(detailKey)).toEqual({ slug: 'foo', avatarUrl: null })
     })
-    render(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     await waitFor(() => expect(api.status).toHaveBeenCalled())
     fireEvent.click(screen.getByText('remove draft'))
     fireEvent.click(screen.getByRole('button', { name: 'publish.saveAvatar' }))

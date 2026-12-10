@@ -1,7 +1,7 @@
 /**
  * 插件发布页（design §10.2、§4.1、S25）。
  *
- * 版式以技能发布页 `/dashboard/publish` 为基准：
+ * 版式以技能发布页 `/skills/publish` 为基准：
  * - 页头只有标题 + 副标题（没有返回、没有右侧动作）；
  * - 左列是三个独立 grid item：来源 / 基本信息 / 自动解析，`gap-y-10`，只有「自动解析」前有分隔线；
  * - 右栏 sticky「发布设置」与技能页共用 `PublishSettingsPanel`；
@@ -26,7 +26,6 @@ import { PresentationEditor } from '@/features/publish/presentation-editor'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { ConfirmSubmitDialog, type ConfirmSubmitSummary } from '@/features/plugin/confirm-submit-dialog'
 import { PluginSubmitResult, type PluginSubmitState } from '@/features/plugin/plugin-submit-result'
-import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import {
   describeSubmissionError,
   previewPlugin,
@@ -63,7 +62,7 @@ function formatBytes(bytes: number): string {
 }
 
 /** 发布页（T09 负责路由挂载；本组件不注册路由）。 */
-export function PluginSubmitPage() {
+export function PluginPublishPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const search = useSearch({ strict: false })
@@ -110,23 +109,16 @@ export function PluginSubmitPage() {
     setPreviewStatus('reading')
     setPreviewError(undefined)
     try {
-      const outcome = await previewPlugin(input.kind === 'zip'
+      const result = await previewPlugin(input.kind === 'zip'
         ? { sourceType: 'zip', packageFile: input.file }
         : { sourceType: 'git', gitUrl: input.url })
       if (current !== generation.current) return
-      if (!outcome.ok) {
-        // git 的检查报告是 200 + ok=false：按稳定码取文案，不读 message。
-        setPreviewStatus('error')
-        const resolved = outcome.errorCode ? resolvePluginError(outcome.errorCode) : null
-        setPreviewError(t(resolved?.known ? resolved.i18nKey : 'plugin.submit.preview.failed'))
-        return
-      }
-      setPreview(outcome)
+      setPreview(result)
       setPreviewStatus('ready')
       // 包内自带的展示信息只做预填建议；用户改过之后就不再覆盖。
-      if (!displayNameEdited.current) setDisplayName(outcome.presentation.displayName ?? outcome.packageName)
-      if (!shortDescriptionEdited.current) setShortDescription(outcome.presentation.shortDescription ?? '')
-      if (!overviewEdited.current) setOverview(outcome.presentation.overview ?? '')
+      if (!displayNameEdited.current) setDisplayName(result.presentation.displayName ?? result.packageName)
+      if (!shortDescriptionEdited.current) setShortDescription(result.presentation.shortDescription ?? '')
+      if (!overviewEdited.current) setOverview(result.presentation.overview ?? '')
     } catch (cause) {
       if (current !== generation.current) return
       const descriptor = describeSubmissionError(cause)

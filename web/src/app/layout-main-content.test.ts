@@ -23,7 +23,7 @@ describe('getAppMainContentLayout', () => {
   it.each([
     '/skills', '/github', '/suites', '/suites/team/example', '/space/acme/demo',
     '/space/acme/demo/compare', '/namespaces/acme', '/notifications', '/privacy',
-    '/reset-password', '/device', '/dashboard/publish', '/dashboard/plugins/submit',
+    '/reset-password', '/device', '/skills/publish', '/plugins/publish',
   ])('gives %s the shared public frame without console navigation', (pathname) => {
     expect(getAppMainContentLayout(pathname)).toEqual({
       mainClassName: DEFAULT_MAIN_CLASS_NAME,

@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PluginSubmitPage } from '@/pages/dashboard/plugin-submit'
+import { PluginPublishPage } from '@/pages/plugins/publish'
 
 const namespaces = vi.hoisted(() => vi.fn())
 const zipFolder = vi.hoisted(() => vi.fn())
@@ -37,14 +37,19 @@ function envelope(body: unknown) {
   return { ok: true, status: 200, json: async () => ({ code: 0, msg: 'ok', data: body }) } as unknown as Response
 }
 
+/** 预检只有一种成功形态：git 检查失败按 4xx/5xx 信封返回，不再包成 200 + ok=false。 */
+function errorEnvelope(status: number, errorCode: string) {
+  return {
+    ok: false,
+    status,
+    json: async () => ({ code: status, msg: errorCode, errorCode }),
+  } as unknown as Response
+}
+
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
   if (url.includes('/api/web/plugins/preview') && init?.method === 'POST') {
-    return envelope({
-      ok: false, fileId: null, sha512: null, packageName: null, version: null, sourceType: 'git',
-      entryCount: 0, uncompressedBytes: 0, warnings: [], checks: {}, resolved: null,
-      errorCode: 'PLUGIN_GIT_AUTH_FAILED',
-    })
+    return errorEnvelope(502, 'PLUGIN_GIT_AUTH_FAILED')
   }
   if (/\/api\/web\/plugins\/[^/]+\/publish$/.test(url) && init?.method === 'POST') {
     return envelope({ versionId: 1, status: 'DRAFT', pollAfterMs: 2000, guidance: null })
@@ -54,7 +59,7 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><PluginSubmitPage /></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><PluginPublishPage /></QueryClientProvider>)
 }
 
 beforeEach(() => {

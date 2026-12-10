@@ -58,7 +58,7 @@ pages/dashboard/plugin-submit.tsx
 
 1. **两块都常驻右栏、滚动不消失**（`lg:sticky lg:top-24`），与技能发布页同构——命名空间与可见范围是"提交到哪、给谁看"的决策，不该滚出视野。数据源：命名空间可选项与禁用态来自 `usePluginSubmitCapability`（§10.1 能力开关），可见范围是提交 DTO 的 `visibility`（§7.3）。
 2. **可见范围必选、无留空**：UI 可预选「公开」，但**必须作为显式入参提交**——服务端不兜底（§7.3、§7.4.1 `PLUGIN_VALIDATION_VISIBILITY_INVALID`）。三档标签**复用技能侧既有键**（`publish.visibilityOptions.public` / `.namespaceOnly` / `.private`）与设置区标题键（`publish.settings`），插件侧只新增说明句 `plugin.visibility.notice.*`（§10.5），不新造同义词。
-3. **不复用技能发布页的路由契约**：插件提交页有自己的路由，`dashboardPublishRoute.validateSearch` 的 6 个查询参数一个都不动（§10.1 回归红线第 1 条、§16 回归表第 1 行）。
+3. **不复用技能发布页的路由契约**：插件提交页有自己的路由，`skillPublishRoute.validateSearch` 的 6 个查询参数一个都不动（§10.1 回归红线第 1 条、§16 回归表第 1 行）。
 
 pages/dashboard/my-plugins.tsx
 ├── MyPluginsHeader             (标题 + `PluginSubmitButton`；与市场页头、空间 tab 页头**同一组件同一态**)

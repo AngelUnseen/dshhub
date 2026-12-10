@@ -1,7 +1,7 @@
 /**
  * 发布页右栏「发布设置」——技能页与插件页共用同一份实现。
  *
- * 之前两页各写一遍：技能页内联在 `pages/dashboard/publish.tsx`，插件页是
+ * 之前两页各写一遍：技能页内联在 `pages/skills/publish.tsx`，插件页是
  * `features/plugin/publish-settings.tsx`。差异只有文案键与「是否显示可见范围提示」，
  * 结构、间距、加载态、空值行为全部应当一致，所以收敛成一个组件。
  *

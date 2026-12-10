@@ -76,9 +76,9 @@ vi.mock('@/api/client', () => ({
   },
 }))
 
-import { PublishPage } from './publish'
+import { SkillPublishPage } from './publish'
 
-describe('PublishPage', () => {
+describe('SkillPublishPage', () => {
   beforeEach(() => {
     selectRecords.length = 0
     useSearchMock.mockReturnValue({
@@ -88,7 +88,7 @@ describe('PublishPage', () => {
   })
 
   it('prefills namespace and visibility from route search params', () => {
-    renderToStaticMarkup(createElement(PublishPage))
+    renderToStaticMarkup(createElement(SkillPublishPage))
 
     expect(selectRecords[0]?.value).toBe('team-ai')
     expect(selectRecords[1]?.value).toBe('PRIVATE')
@@ -97,13 +97,13 @@ describe('PublishPage', () => {
   it('falls back to public visibility when search params are missing', () => {
     useSearchMock.mockReturnValue({})
 
-    renderToStaticMarkup(createElement(PublishPage))
+    renderToStaticMarkup(createElement(SkillPublishPage))
 
     expect(selectRecords[0]?.value).toBe('__select_namespace__')
     expect(selectRecords[1]?.value).toBe('PUBLIC')
   })
 
   it('exports a named component function', () => {
-    expect(typeof PublishPage).toBe('function')
+    expect(typeof SkillPublishPage).toBe('function')
   })
 })

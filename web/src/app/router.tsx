@@ -103,7 +103,7 @@ const PrivacyPolicyPage = createLazyRouteComponent(() => import('@/pages/privacy
 const SkillsPage = createLazyRouteComponent(() => import('@/pages/skills'), 'SkillsPage')
 const PluginsPage = createLazyRouteComponent(() => import('@/pages/plugins'), 'PluginsPage')
 const MyPluginsPage = createLazyRouteComponent(() => import('@/pages/dashboard/my-plugins'), 'MyPluginsPage')
-const PluginSubmitPage = createLazyRouteComponent(() => import('@/pages/dashboard/plugin-submit'), 'PluginSubmitPage')
+const PluginPublishPage = createLazyRouteComponent(() => import('@/pages/plugins/publish'), 'PluginPublishPage')
 const NamespacePluginsPage = createLazyRouteComponent(() => import('@/pages/dashboard/namespace-plugins'), 'NamespacePluginsPage')
 const PluginDetailPage = createLazyRouteComponent(() => import('@/pages/plugin-detail'), 'PluginDetailPage')
 const SuitesPage = createLazyRouteComponent(() => import('@/pages/suites'), 'SuitesPage')
@@ -117,7 +117,7 @@ const dashboardRouteOptions = { silentFallback: true } satisfies LazyRouteOption
 
 const DashboardPage = createLazyRouteComponent(() => import('@/pages/dashboard'), 'DashboardPage', dashboardRouteOptions)
 const MySkillsPage = createLazyRouteComponent(() => import('@/pages/dashboard/my-skills'), 'MySkillsPage', dashboardRouteOptions)
-const PublishPage = createLazyRouteComponent(() => import('@/pages/dashboard/publish'), 'PublishPage', dashboardRouteOptions)
+const SkillPublishPage = createLazyRouteComponent(() => import('@/pages/skills/publish'), 'SkillPublishPage', dashboardRouteOptions)
 const SuiteCreatePage = createLazyRouteComponent(
   () => import('@/pages/dashboard/suite-editor'),
   'SuiteCreatePage',
@@ -421,14 +421,14 @@ const myPluginsPageRoute = createRoute({
   component: MyPluginsPage,
 })
 
-const pluginSubmitPageRoute = createRoute({
+const pluginPublishRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: 'dashboard/plugins/submit',
+  path: 'plugins/publish',
   beforeLoad: requireAuth,
   validateSearch: (search: Record<string, unknown>): { namespace?: string } => ({
     namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace : undefined,
   }),
-  component: PluginSubmitPage,
+  component: PluginPublishPage,
 })
 
 const namespacePluginsPageRoute = createRoute({
@@ -438,9 +438,9 @@ const namespacePluginsPageRoute = createRoute({
   component: NamespacePluginsPage,
 })
 
-const dashboardPublishRoute = createRoute({
+const skillPublishRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: 'dashboard/publish',
+  path: 'skills/publish',
   beforeLoad: requireAuth,
   validateSearch: (search: Record<string, unknown>): {
     namespace?: string
@@ -461,7 +461,7 @@ const dashboardPublishRoute = createRoute({
       ? search.resubmitVersion
       : undefined,
   }),
-  component: PublishPage,
+  component: SkillPublishPage,
 })
 
 const dashboardSuiteCreateRoute = createRoute({
@@ -796,9 +796,9 @@ const routeTree = rootRoute.addChildren([
   dashboardRoute,
   dashboardSkillsRoute,
   myPluginsPageRoute,
-  pluginSubmitPageRoute,
+  pluginPublishRoute,
   namespacePluginsPageRoute,
-  dashboardPublishRoute,
+  skillPublishRoute,
   dashboardSuitesRoute,
   dashboardSuiteManagementRoute,
   dashboardSuitePublishingTaskRoute,

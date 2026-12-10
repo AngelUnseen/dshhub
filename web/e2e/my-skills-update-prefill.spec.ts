@@ -46,7 +46,7 @@ test.describe('My Skills Update Prefill (Real API)', () => {
     try {
       const namespace = await builder.ensureWritableNamespace()
 
-      await page.goto(`/dashboard/publish?namespace=${encodeURIComponent(namespace.slug)}&visibility=internal`)
+      await page.goto(`/skills/publish?namespace=${encodeURIComponent(namespace.slug)}&visibility=internal`)
       await expect(page.getByRole('heading', { name: 'Publish Skill' })).toBeVisible()
       await expect(page.locator('#namespace')).toContainText(`@${namespace.slug}`)
       await expect(page.locator('#visibility')).toContainText('Public')

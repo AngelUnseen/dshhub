@@ -31,7 +31,7 @@ function submitPackage() {
   const confirmation = screen.queryByRole('dialog', { name: 'publish.confirmDetails' })
   if (confirmation) fireEvent.click(Array.from(confirmation.querySelectorAll('button')).find(button => button.textContent === 'publish.confirm')!)
 }
-import { PublishPage } from './publish'
+import { SkillPublishPage } from './publish'
 import { ApiError } from '@/api/client'
 import { toast } from '@/shared/lib/toast'
 
@@ -42,7 +42,7 @@ describe('Publish avatar submission', () => {
   it('separates avatar-only save intent from package publishing, including warning confirmation', async () => {
     mocks.publish.mockRejectedValueOnce(new ApiError('Pre-publish warnings require confirmation before publishing: synthetic warning', 400))
       .mockResolvedValueOnce({ namespace: 'team', slug: 'foo', version: '1.1', status: 'PENDING_REVIEW' })
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     const avatar = screen.getByRole('button', { name: 'publish.saveAvatar' })
     expect(avatar.getAttribute('data-analytics-id')).toBe('skill.avatar.save')
     expect(document.querySelector('[data-analytics-id="skill.publish.request"]')).toBeNull()
@@ -62,7 +62,7 @@ describe('Publish avatar submission', () => {
 
   it('blocks both package and avatar-only updates when the server says the owner is read-only', () => {
     mocks.ownerReadOnly = true
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     expect(screen.getByText('mySkills.ownerReadOnly')).toBeTruthy()
     fireEvent.click(screen.getByText('image uploaded'))
     expect(screen.getByRole('button', { name: 'publish.saveAvatar' }).hasAttribute('disabled')).toBe(true)
@@ -75,7 +75,7 @@ describe('Publish avatar submission', () => {
 
   it('marks warning abandonment without confirming or publishing again', async () => {
     mocks.publish.mockRejectedValueOnce(new ApiError('Pre-publish warnings require confirmation before publishing: synthetic warning', 400))
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('choose package'))
     submitPackage()
     const cancel = await screen.findByRole('button', { name: 'publish.warningConfirmCancel' })
@@ -90,7 +90,7 @@ describe('Publish avatar submission', () => {
 
   it('refreshes permissions after an avatar API rejects a stale page, without a success notification', async () => {
     mocks.submit.mockRejectedValue(new ApiError('Forbidden', 403))
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('image uploaded'))
     fireEvent.click(screen.getByRole('button', { name: 'publish.saveAvatar' }))
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
@@ -103,7 +103,7 @@ describe('Publish avatar submission', () => {
 
   it('blocks publishing a selected image until staged upload completes', async () => {
     mocks.publish.mockResolvedValue({ namespace: 'team', slug: 'foo', version: '1.1', status: 'PENDING_REVIEW' })
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('choose package'))
     fireEvent.click(screen.getByText('image pending'))
     expect(screen.getByRole('button', { name: 'publish.nextConfirm' }).hasAttribute('disabled')).toBe(true)
@@ -115,7 +115,7 @@ describe('Publish avatar submission', () => {
 
   it('preserves the uploaded reference after a failed skill submission so retry does not reupload', async () => {
     mocks.publish.mockRejectedValueOnce(new Error('package invalid')).mockResolvedValueOnce({ namespace: 'team', slug: 'foo', version: '1.1', status: 'PUBLISHED' })
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('choose package'))
     const avatarControl = screen.getByText('image uploaded')
     fireEvent.click(avatarControl)
@@ -133,7 +133,7 @@ describe('Publish avatar submission', () => {
 
   it('sends removal only with the successful update request, not while editing', async () => {
     mocks.publish.mockResolvedValue({ namespace: 'team', slug: 'foo', version: '1.1', status: 'PENDING_REVIEW' })
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('remove draft'))
     expect(mocks.publish).not.toHaveBeenCalled()
     fireEvent.click(screen.getByText('choose package'))
@@ -143,18 +143,18 @@ describe('Publish avatar submission', () => {
 
   it('keeps the existing avatar by default when updating only skill content', async () => {
     mocks.publish.mockResolvedValue({ namespace: 'team', slug: 'foo', version: '1.1', status: 'PENDING_REVIEW' })
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('choose package'))
     submitPackage()
     await waitFor(() => expect(mocks.publish).toHaveBeenCalledWith(expect.objectContaining({ avatarAction: 'KEEP', avatarUploadId: undefined, expectedSlug: 'foo' })))
   })
   it('clears the avatar draft when navigating to another skill in the same namespace', async () => {
     mocks.publish.mockResolvedValue({ namespace: 'team', slug: 'bar', version: '1.1', status: 'PENDING_REVIEW' })
-    const view = render(<PublishPage />)
+    const view = render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('choose package'))
     fireEvent.click(screen.getByText('remove draft'))
     mocks.search.updateSkill = 'bar'
-    view.rerender(<PublishPage />)
+    view.rerender(<SkillPublishPage />)
     fireEvent.click(screen.getByText('choose package'))
     submitPackage()
     await waitFor(() => expect(mocks.publish).toHaveBeenCalledWith(expect.objectContaining({ avatarAction: 'KEEP', avatarUploadId: undefined, expectedSlug: 'bar' })))
@@ -162,7 +162,7 @@ describe('Publish avatar submission', () => {
 
   it('saves only an avatar through the existing API, without publishing a version, then refreshes caches', async () => {
     mocks.submit.mockResolvedValue({ candidateStatus: 'PENDING' })
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     expect(screen.getByRole('button', { name: 'publish.saveAvatar' }).hasAttribute('disabled')).toBe(true)
     fireEvent.click(screen.getByText('image uploaded'))
     fireEvent.click(screen.getByRole('button', { name: 'publish.saveAvatar' }))
@@ -179,7 +179,7 @@ describe('Publish avatar submission', () => {
     mocks.submit.mockReturnValue(new Promise<void>(resolve => { finish = resolve }))
     let finishRefresh!: () => void
     mocks.refresh.mockReturnValue(new Promise<void>(resolve => { finishRefresh = resolve }))
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('image uploaded'))
     fireEvent.click(screen.getByRole('button', { name: 'publish.saveAvatar' }))
     fireEvent.click(screen.getByRole('button', { name: 'publish.publishing' }))
@@ -193,7 +193,7 @@ describe('Publish avatar submission', () => {
 
   it('keeps an avatar-only upload reference after failure so it can be retried', async () => {
     mocks.submit.mockRejectedValueOnce(new Error('503')).mockResolvedValueOnce({ candidateStatus: 'PENDING' })
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('image uploaded'))
     fireEvent.click(screen.getByRole('button', { name: 'publish.saveAvatar' }))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'publish.publishing' })).toBeNull())
@@ -205,7 +205,7 @@ describe('Publish avatar submission', () => {
 
   it('removes only after save and does not create a skill version', async () => {
     mocks.remove.mockResolvedValue(undefined)
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('remove draft'))
     expect(mocks.remove).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'publish.saveAvatar' }))
@@ -216,7 +216,7 @@ describe('Publish avatar submission', () => {
   it.each(['create', 'resubmit'])('still requires a package for %s', mode => {
     mocks.search.updateSkill = ''
     if (mode === 'resubmit') mocks.search.resubmitSkill = 'foo'
-    render(<PublishPage />)
+    render(<SkillPublishPage />)
     fireEvent.click(screen.getByText('image uploaded'))
     fireEvent.click(screen.getByRole('button', {name:'publish.nextConfirm'}))
     expect(mocks.publish).not.toHaveBeenCalled()

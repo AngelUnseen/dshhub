@@ -23,7 +23,7 @@
 
 **`/dashboard/publish` 是回归红线（handover 缺口 #7）**：插件提交是**新页面**（`/dashboard/plugins/submit`），`/dashboard/publish` 保持"发布技能"语义不变，本变更只在它的入口区加一个指向插件提交的次按钮。硬约束：
 
-1. 不改 `dashboardPublishRoute.validateSearch` 的 6 个查询参数：`namespace`、`visibility`、`updateName`、`updateSkill`、`resubmitSkill`、`resubmitVersion`（`web/src/app/router.tsx:390` 起的 `validateSearch`）。这些深链来自"更新技能/重新提交"按钮，任何改名或收窄都会让既有入口静默失效。
+1. 不改 `skillPublishRoute.validateSearch` 的 6 个查询参数：`namespace`、`visibility`、`updateName`、`updateSkill`、`resubmitSkill`、`resubmitVersion`（`web/src/app/router.tsx:390` 起的 `validateSearch`）。这些深链来自"更新技能/重新提交"按钮，任何改名或收窄都会让既有入口静默失效。
 2. 不改该路由的 `beforeLoad: requireAuth`、不改 `pages/dashboard/publish.tsx` 的提交链路；新增入口按钮**只做导航**，不读写上述参数（避免与"更新技能"预填逻辑互相污染）。
 3. 回归项写进 §16 末尾的「改造前行为回归保护」表（第 1 条），逐一构造这 6 个参数的深链，断言页面预填与自动化行为与改造前一致。
 

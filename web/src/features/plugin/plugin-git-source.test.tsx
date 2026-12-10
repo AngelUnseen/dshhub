@@ -11,7 +11,7 @@ import type { ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PluginSubmitPage } from '@/pages/dashboard/plugin-submit'
+import { PluginPublishPage } from '@/pages/plugins/publish'
 
 const namespaces = vi.hoisted(() => vi.fn())
 const zipFolder = vi.hoisted(() => vi.fn())
@@ -43,51 +43,52 @@ function envelope(body: unknown) {
   return { ok: true, status: 200, json: async () => ({ code: 0, msg: 'ok', data: body }) } as unknown as Response
 }
 
-const GIT_FAILURE = {
-  ok: false,
-  fileId: null,
-  sha512: null,
-  packageName: null,
-  version: null,
-  sourceType: 'git',
-  entryCount: 0,
-  uncompressedBytes: 0,
-  warnings: [],
-  checks: { urlParsed: true, hostAllowed: false, dnsSafe: false, handshakeOk: false,
-    hostKeyVerified: false, authOk: false, repoExists: false, defaultBranchFound: false },
-  resolved: null,
-  errorCode: 'PLUGIN_GIT_HOST_NOT_ALLOWED',
+/** 预检只有一种成功形态：失败按 4xx/5xx 信封返回，不再包成 200 + ok=false。 */
+type PreviewReply =
+  | { kind: 'ok'; body: unknown }
+  | { kind: 'error'; status: number; errorCode: string }
+
+const GIT_ERROR: PreviewReply = { kind: 'error', status: 400, errorCode: 'PLUGIN_GIT_HOST_NOT_ALLOWED' }
+
+const GIT_OK: PreviewReply = {
+  kind: 'ok',
+  body: {
+    fileId: 'preview-key-git',
+    sha512: 'b'.repeat(64),
+    packageName: '@team/git-demo',
+    version: '2.0.0',
+    sourceType: 'git',
+    entryCount: 8,
+    uncompressedBytes: 4096,
+    warnings: [],
+    resolved: { branch: 'main', commit: 'abcdef1234567890' },
+  },
 }
 
-const GIT_OK = {
-  ok: true,
-  fileId: 'preview-key-git',
-  sha512: 'b'.repeat(64),
-  packageName: '@team/git-demo',
-  version: '2.0.0',
-  sourceType: 'git',
-  entryCount: 8,
-  uncompressedBytes: 4096,
-  warnings: [],
-  checks: {},
-  resolved: { branch: 'main', commit: 'abcdef1234567890' },
-  errorCode: null,
+const ZIP_OK: PreviewReply = {
+  kind: 'ok',
+  body: {
+    ...(GIT_OK.body as Record<string, unknown>),
+    fileId: 'preview-key-zip',
+    packageName: '@team/folder-demo',
+    sourceType: 'zip',
+    resolved: null,
+  },
 }
 
-const ZIP_OK = {
-  ...GIT_OK,
-  fileId: 'preview-key-zip',
-  packageName: '@team/folder-demo',
-  sourceType: 'zip',
-  resolved: null,
-}
-
-let previewBody: unknown = GIT_FAILURE
+let previewReply: PreviewReply = GIT_ERROR
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
   if (url.includes('/api/web/plugins/preview') && init?.method === 'POST') {
-    return envelope(previewBody)
+    if (previewReply.kind === 'error') {
+      return {
+        ok: false,
+        status: previewReply.status,
+        json: async () => ({ code: previewReply.status, msg: previewReply.errorCode, errorCode: previewReply.errorCode }),
+      } as unknown as Response
+    }
+    return envelope(previewReply.body)
   }
   if (/\/api\/web\/plugins\/[^/]+\/publish$/.test(url) && init?.method === 'POST') {
     return envelope({ versionId: 1, status: 'DRAFT', pollAfterMs: 2000, guidance: null })
@@ -104,11 +105,11 @@ function previewCalls() {
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><PluginSubmitPage /></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><PluginPublishPage /></QueryClientProvider>)
 }
 
 beforeEach(() => {
-  previewBody = GIT_FAILURE
+  previewReply = GIT_ERROR
   fetchMock.mockClear()
   zipFolder.mockReset()
   namespaces.mockReset()
@@ -156,7 +157,7 @@ describe('T14 Git / folder source panels', () => {
   })
 
   it('shows the resolved branch and commit after a successful git preview', async () => {
-    previewBody = GIT_OK
+    previewReply = GIT_OK
     mount()
     await waitFor(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
@@ -172,7 +173,7 @@ describe('T14 Git / folder source panels', () => {
   })
 
   it('folder packaging joins the same preview chain as a ZIP', async () => {
-    previewBody = ZIP_OK
+    previewReply = ZIP_OK
     const zipped = new File(['zip'], 'folder.zip', { type: 'application/zip' })
     zipFolder.mockResolvedValue(zipped)
     mount()

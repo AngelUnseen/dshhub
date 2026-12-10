@@ -9051,12 +9051,7 @@ export interface components {
             /** Format: int64 */
             uncompressedBytes?: number;
             warnings?: string[];
-            ok?: boolean;
-            checks?: {
-                [key: string]: boolean;
-            };
             resolved?: components["schemas"]["Resolved"];
-            errorCode?: string;
             presentation?: components["schemas"]["Presentation"];
         };
         Presentation: {

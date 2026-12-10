@@ -21,7 +21,7 @@ vi.mock('@/features/publish/upload-zone', () => ({ UploadZone: ({ onFileSelect }
 vi.mock('@/features/skill/skill-avatar-manager', () => ({ SkillAvatarManager: () => null }))
 vi.mock('@/features/skill/skill-avatar-editor', () => ({ KEEP_AVATAR: { action: 'KEEP', ready: true }, SkillAvatarEditor: () => null }))
 vi.mock('@/shared/lib/toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-import { PublishPage } from './publish'
+import { SkillPublishPage } from './publish'
 import { ApiError } from '@/api/client'
 import { toast } from '@/shared/lib/toast'
 
@@ -33,7 +33,7 @@ describe.each(['update', 'resubmit'])('%s package rejection refreshes current pe
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } })
     api.detail.mockResolvedValueOnce({ ownerReadOnly: false }).mockResolvedValue({ ownerReadOnly })
     api.publish.mockRejectedValue(new ApiError('Localized package rejection', 400))
-    render(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    render(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     await waitFor(() => expect(api.detail).toHaveBeenCalledTimes(1))
     fireEvent.click(screen.getByText('choose package'))
     const submit = screen.getByRole('button', { name: 'publish.nextConfirm' })

@@ -38,10 +38,10 @@ import { toast } from '@/shared/lib/toast'
 import { refreshSkillPermissionsAfterForbidden } from '@/features/skill/refresh-skill-permissions'
 import { ApiError, skillAvatarApi } from '@/api/client'
 
-export function PublishPage() {
+export function SkillPublishPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const search = useSearch({ from: '/dashboard/publish' })
+  const search = useSearch({ from: '/skills/publish' })
   const prefill = normalizePublishPrefill(search)
   const updateSlug = typeof search.updateSkill === 'string' ? search.updateSkill : prefill.resubmitSkill
   const isUpdate = !!search.updateSkill && !prefill.resubmitSkill

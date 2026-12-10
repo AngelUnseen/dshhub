@@ -24,12 +24,12 @@ describe('regression guard 6: home/navigation baseline (activation T09)', () => 
   })
 
   it('keeps the footer publish link reachable', () => {
-    expect(layoutSource).toContain('to="/dashboard/publish"')
+    expect(layoutSource).toContain('to="/skills/publish"')
     expect(layoutSource).toContain('skill.publish.open')
   })
 
   it('does not expose a plugin submit entry in global navigation', () => {
-    expect(layoutSource).not.toContain('/dashboard/plugins/submit')
+    expect(layoutSource).not.toContain('/plugins/publish')
     expect(layoutSource).not.toContain('plugin.submit.action.next')
   })
 })

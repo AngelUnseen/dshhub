@@ -19,7 +19,7 @@ export const SPLIT_AUTH_PATHS = ['/login', '/register'] as const
  * 技能发布页与插件提交页都是"填一屏、按下一步"的单任务页，左栏导航会挤掉表单宽度，
  * 因此统一走公共框架：页内自带返回入口与页头，不渲染控制台侧栏。
  */
-export const SIDEBAR_FREE_CONSOLE_PATHS = ['/dashboard/publish', '/dashboard/plugins/submit'] as const
+export const SIDEBAR_FREE_CONSOLE_PATHS = ['/skills/publish', '/plugins/publish'] as const
 
 interface AppMainContentLayout {
   mainClassName: string

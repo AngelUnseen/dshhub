@@ -381,7 +381,7 @@ function LandingIntroduction() {
             </p>
 
             <div className="mb-8 flex flex-wrap gap-3">
-              {presentationItemVisible(settings, 'hero', 'primaryAction') && <Link data-analytics-id="skill.publish.open" to="/dashboard/publish" className="btn-pill btn-pill-primary">
+              {presentationItemVisible(settings, 'hero', 'primaryAction') && <Link data-analytics-id="skill.publish.open" to="/skills/publish" className="btn-pill btn-pill-primary">
                 {text('hero', 'primaryActionLabel')}
               </Link>}
               {presentationItemVisible(settings, 'hero', 'secondaryAction') && <Link data-analytics-id="navigation.skills.open"

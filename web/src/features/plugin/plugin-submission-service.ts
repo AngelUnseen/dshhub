@@ -42,7 +42,6 @@ export interface PluginPreviewPresentation {
 
 /** 预检成功的冻结制品；`fileId` 是不透明键，客户端只原样回传。 */
 export interface PluginPreviewResult {
-  ok: true
   fileId: string
   sha512: string | null
   packageName: string
@@ -57,19 +56,6 @@ export interface PluginPreviewResult {
   /** 包内自带的标题 / 简介 / 概览，仅作预填建议。 */
   presentation: PluginPreviewPresentation
 }
-
-/**
- * 预检失败报告。`ok=false` 也是 200：这是「检查没通过」，不是「请求失败」。
- *
- * 目前只有 git 侧会产生（`PLUGIN_GIT_*` 一族），zip 侧的失败一律走 4xx/5xx 异常。
- */
-export interface PluginPreviewFailure {
-  ok: false
-  checks: Record<string, boolean>
-  errorCode: string | null
-}
-
-export type PluginPreviewOutcome = PluginPreviewResult | PluginPreviewFailure
 
 /** 预检入参：两个来源互斥，调用方保证只填一个。 */
 export interface PluginPreviewRequest {
@@ -150,8 +136,11 @@ export function describeSubmissionError(error: unknown): PluginSubmissionErrorDe
  *
  * **不带空间**：预检只冻结制品，写权限在 publish 时校验。因此「选完包就解析」是合法的，
  * 与技能侧「选包即解析」的节奏一致。
+ *
+ * **失败一律抛 {@link ApiError}**：预检只有一种成功形态，git 的 `PLUGIN_GIT_*` 与
+ * zip 的结构性错误都走 4xx/5xx，调用方统一经 `describeSubmissionError` 取文案与动作。
  */
-export async function previewPlugin(request: PluginPreviewRequest): Promise<PluginPreviewOutcome> {
+export async function previewPlugin(request: PluginPreviewRequest): Promise<PluginPreviewResult> {
   const form = new FormData()
   form.append('sourceType', request.sourceType)
   if (request.sourceType === 'zip') {
@@ -167,23 +156,17 @@ export async function previewPlugin(request: PluginPreviewRequest): Promise<Plug
     headers: getCsrfHeaders(),
     body: form,
   })
-  return previewOutcome(payload)
+  return toPreviewResult(payload)
 }
 
-function previewOutcome(payload: PreviewWire): PluginPreviewOutcome {
-  if (!payload?.ok) {
-    return {
-      ok: false,
-      checks: (payload?.checks ?? {}) as Record<string, boolean>,
-      errorCode: payload?.errorCode ?? null,
-    }
-  }
+/** 形状校验：服务端契约漂移时宁可报错，也不把 `undefined` 写进表单。 */
+function toPreviewResult(payload: PreviewWire): PluginPreviewResult {
   if (typeof payload.fileId !== 'string' || payload.fileId.length === 0
-    || typeof payload.packageName !== 'string' || typeof payload.version !== 'string') {
+    || typeof payload.packageName !== 'string' || payload.packageName.length === 0
+    || typeof payload.version !== 'string' || payload.version.length === 0) {
     throw new Error('Invalid plugin preview response')
   }
   return {
-    ok: true,
     fileId: payload.fileId,
     sha512: payload.sha512 ?? null,
     packageName: payload.packageName,

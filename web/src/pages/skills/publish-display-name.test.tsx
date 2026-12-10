@@ -28,7 +28,7 @@ function submitPackage() {
   if (confirmation) fireEvent.click(Array.from(confirmation.querySelectorAll('button')).find(button => button.textContent === 'publish.confirm')!)
 }
 vi.mock('@/features/publish/presentation-editor', () => ({ PresentationEditor: ({ open, value, onApply, onCancel }: { open: boolean; value: string; onApply: (value: string) => void; onCancel: () => void }) => open ? <div><textarea aria-label="overview-draft" defaultValue={value} /><button onClick={() => onApply((document.querySelector('[aria-label="overview-draft"]') as HTMLTextAreaElement).value)}>apply-overview</button><button onClick={onCancel}>cancel-overview</button></div> : null }))
-import { PublishPage } from './publish'
+import { SkillPublishPage } from './publish'
 
 function restoreField(index: number) {
   fireEvent.click(screen.getAllByRole('button', { name: 'publish.form.restore' })[index])
@@ -37,7 +37,7 @@ function restoreField(index: number) {
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+  render(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
   return client
 }
 function select(name: string) {
@@ -244,11 +244,11 @@ describe('implicit presentation editing and resource isolation', () => {
     searchParams.value.updateSkill='a'
     preview.mockResolvedValue({...metadata('Title'),overview:'# Package overview'})
     const client=new QueryClient({defaultOptions:{queries:{retry:false}}})
-    const view=render(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    const view=render(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     await waitFor(() => expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('A summary'))
     fireEvent.change(screen.getByLabelText('publish.shortDescription'),{target:{value:'A edited draft'}})
     searchParams.value.updateSkill='b'
-    view.rerender(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    view.rerender(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     await waitFor(() => expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('B summary'))
     expect(screen.queryByDisplayValue('A edited draft')).toBeNull()
   })
@@ -257,12 +257,12 @@ describe('implicit presentation editing and resource isolation', () => {
     searchParams.value.updateSkill='late'
     preview.mockResolvedValue({...metadata('Title'),shortDescription:'Package summary',overview:'# Package overview'})
     const client=new QueryClient({defaultOptions:{queries:{retry:false}}})
-    const view=render(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    const view=render(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     select('late.zip')
     await screen.findByRole('heading',{name:'Package overview'})
     fireEvent.change(screen.getByLabelText('publish.shortDescription'),{target:{value:'My draft'}})
     snapshots.values.late={version:'1.0.0',parsedMetadataJson:JSON.stringify({shortDescriptionOverride:'Late custom',overviewOverride:'# Late overview'})}
-    view.rerender(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    view.rerender(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('My draft')
   })
 
@@ -293,11 +293,11 @@ describe('folder packaging resource boundary', () => {
     zipFolder.mockReturnValue(new Promise(resolve => { finish = resolve }))
     searchParams.value.updateSkill = 'old'
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const view = render(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    const view = render(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     fireEvent.click(screen.getByText('select-folder'))
     await waitFor(() => expect(zipFolder).toHaveBeenCalledTimes(1))
     searchParams.value.updateSkill = 'new'
-    view.rerender(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    view.rerender(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     finish(new File(['zip'], 'old-resource.zip'))
     await new Promise(resolve => setTimeout(resolve, 20))
     expect(preview).not.toHaveBeenCalled()
@@ -326,11 +326,11 @@ describe('cached and in-flight package resource identity', () => {
     searchParams.value.namespace = 'ns-a'
     searchParams.value.updateSkill = 'old'
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const view = render(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    const view = render(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     await waitFor(() => expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('A old summary'))
     searchParams.value.namespace = 'ns-b'
     searchParams.value.updateSkill = 'shared'
-    view.rerender(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    view.rerender(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     await waitFor(() => expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('B shared summary'))
     expect(screen.getByRole('heading', { name: 'B shared overview' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Wrong namespace overview' })).toBeNull()
@@ -346,11 +346,11 @@ describe('cached and in-flight package resource identity', () => {
     preview.mockReturnValue(new Promise(resolve => { finish = resolve }))
     searchParams.value.updateSkill = 'old'
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const view = render(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    const view = render(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     select('old-pending.zip')
     await waitFor(() => expect(preview).toHaveBeenCalledTimes(1))
     searchParams.value.updateSkill = 'new'
-    view.rerender(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    view.rerender(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     await act(async () => { finish(metadata('Late old package title')) })
     expect((screen.getByLabelText('publish.displayName') as HTMLInputElement).value).toBe('')
     expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('')
@@ -391,7 +391,7 @@ describe('restore confirmation focus and resource lifecycle', () => {
     searchParams.value.updateSkill = 'before'
     preview.mockResolvedValue({ ...metadata('Title'), overview: '# Package overview' })
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const view = render(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    const view = render(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     select('closing.zip')
     await screen.findByRole('heading', { name: 'Package overview' })
     fireEvent.change(screen.getByLabelText('publish.shortDescription'), { target: { value: 'Before draft' } })
@@ -399,7 +399,7 @@ describe('restore confirmation focus and resource lifecycle', () => {
     expect(screen.getByRole('dialog')).toBeTruthy()
     if (mode === 'readonly') permissions.ownerReadOnly = true
     else searchParams.value.updateSkill = 'after'
-    view.rerender(<QueryClientProvider client={client}><PublishPage /></QueryClientProvider>)
+    view.rerender(<QueryClientProvider client={client}><SkillPublishPage /></QueryClientProvider>)
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(publish).not.toHaveBeenCalled()
   })

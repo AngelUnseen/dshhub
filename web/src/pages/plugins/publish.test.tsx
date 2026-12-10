@@ -11,7 +11,7 @@ import type { ReactNode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PluginSubmitPage } from './plugin-submit'
+import { PluginPublishPage } from './publish'
 
 interface FakeSelectProps {
   value?: string
@@ -60,7 +60,6 @@ vi.mock('@/shared/ui/select', () => ({
 }))
 
 const PREVIEW = {
-  ok: true,
   fileId: 'preview-key-1',
   sha512: 'a'.repeat(64),
   packageName: '@team/demo',
@@ -69,7 +68,6 @@ const PREVIEW = {
   entryCount: 42,
   uncompressedBytes: 2048,
   warnings: [] as string[],
-  checks: {},
   resolved: null,
   presentation: {
     displayName: '@team/demo',
@@ -114,7 +112,7 @@ function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(
     <QueryClientProvider client={client}>
-      <PluginSubmitPage />
+      <PluginPublishPage />
     </QueryClientProvider>,
   )
 }
