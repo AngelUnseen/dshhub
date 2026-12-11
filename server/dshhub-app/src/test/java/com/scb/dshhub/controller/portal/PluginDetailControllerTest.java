@@ -22,11 +22,8 @@ import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
-import com.scb.dshhub.dto.PluginScanReportResponse;
-import com.scb.dshhub.dto.PluginScanSummaryResponse;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
-import com.scb.dshhub.service.plugin.PluginScanSummaryService;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
 import java.time.Instant;
 import java.util.List;
@@ -54,7 +51,6 @@ class PluginDetailControllerTest {
     @MockBean private PluginQueryService query;
     @MockBean private PluginLabelAppService labels;
     @MockBean private PluginSearchAppService pluginSearch;
-    @MockBean private PluginScanSummaryService scanSummaryService;
     @MockBean private NamespaceMemberRepository namespaceMembers;
 
     @Test
@@ -166,28 +162,6 @@ class PluginDetailControllerTest {
                 .andExpect(status().isBadRequest());
     }
 
-    @Test
-    void scanSummaryAndReportUseTheGlobalNoStoreHeader() throws Exception {
-        when(scanSummaryService.userSummary(eq("team"), eq("demo"), eq("2.0.0"), any(), any(), any()))
-                .thenReturn(PluginScanSummaryResponse.succeeded());
-        var evidence = new PluginScanReportResponse(9L, 77L, 1, "SUCCESS", "review",
-                mapper.createArrayNode(), mapper.createArrayNode(), mapper.createObjectNode(), mapper.createObjectNode(),
-                false, "dsh-trust-check", 2, "fingerprint", "sha512", 1200, null, Instant.EPOCH);
-        when(scanSummaryService.governanceReport(eq(9L), eq("reviewer"), any(), any()))
-                .thenReturn(evidence);
-        var principal = new PlatformPrincipal("reviewer", "Reviewer", "reviewer@example.com",
-                null, "session", Set.of("SUPER_ADMIN"));
-        var auth = new UsernamePasswordAuthenticationToken(principal, null,
-                List.of(new SimpleGrantedAuthority("ROLE_USER")));
-
-        mvc.perform(get("/api/v1/plugins/team/demo/versions/2.0.0/security-scan"))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))))
-                .andExpect(jsonPath("$.data.scanStatus").value(PluginScanSummaryResponse.SUCCEEDED));
-        mvc.perform(get("/api/v1/plugins/scan-reports/9")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/v1/plugins/scan-reports/9").with(authentication(auth)))
-                .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))))
-                .andExpect(jsonPath("$.data.verdict").value("review"));
-    }
+    // 扫描结论的 HTTP 面已迁到 /security-audit（见 PluginSecurityAuditControllerTest）；
+    // 详情控制器不再暴露任何扫描摘要或报告路由。
 }

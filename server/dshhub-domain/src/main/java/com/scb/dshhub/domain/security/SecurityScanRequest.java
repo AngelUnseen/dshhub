@@ -4,8 +4,8 @@ import java.util.Map;
 
 public record SecurityScanRequest(
         String scanId,
-        Long skillVersionId,
-        String skillPackagePath,
+        Long versionId,
+        String packagePath,
         Map<String, String> scanOptions
 ) {
 }

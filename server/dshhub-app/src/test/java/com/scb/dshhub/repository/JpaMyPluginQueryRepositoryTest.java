@@ -55,7 +55,9 @@ import org.junit.jupiter.api.Test;
  */
 class JpaMyPluginQueryRepositoryTest {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = new ObjectMapper()
+            // 与运行时同口径：updatedAt 是 java.time 类型，缺 JSR-310 模块会在序列化时直接抛错。
+            .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
 
     private NamespaceRepository namespaces;
     private PluginVersionRepository versions;
@@ -156,7 +158,7 @@ class JpaMyPluginQueryRepositoryTest {
         assertThat(keys).containsExactlyInAnyOrder("id", "namespace", "slug", "packageName", "displayName",
                 "summary", "avatarUrl", "author", "status", "publishedVersion", "promptCopyCount",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "hidden",
-                "headlineVersion", "resolutionMode");
+                "headlineVersion", "resolutionMode", "updatedAt");
         assertThat(card.headlineVersion()).isEqualTo(card.publishedVersion());
         assertThat(card.ownerPreviewVersion()).isNull();
         assertThat(card.resolutionMode()).isEqualTo("PUBLISHED");
@@ -291,7 +293,7 @@ class JpaMyPluginQueryRepositoryTest {
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey",
                 "promptCopyCount", "displayName", "summary", "avatarUrl", "author", "publishedVersion",
                 "awaitingPublishVersion", "publishError", "hidden", "managementState",
-                "headlineVersion", "ownerPreviewVersion", "resolutionMode");
+                "headlineVersion", "ownerPreviewVersion", "resolutionMode", "updatedAt");
         assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict", "capabilities",
                 "redLineCodes", "title", "description", "repositoryUrl");
     }

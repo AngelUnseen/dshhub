@@ -11,6 +11,7 @@ import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
 import com.scb.dshhub.dto.PluginDetailResponse;
 import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
+import com.scb.dshhub.dto.PluginPresentationResponse;
 import com.scb.dshhub.dto.PluginVersionResponse;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
@@ -99,6 +100,23 @@ public class PluginController extends BaseApiController {
                 detail.manualInstallCommand(),
                 pluginPublicUrlBuilder.detailUrl(namespace, detail.slug()));
         return ok("response.success.read", response);
+    }
+
+    /**
+     * 读取指定版本冻结的展示覆盖（自定义简介 / 概览）。
+     *
+     * <p>发布页「更新插件」时用它回填上一个已上架版本的自定义内容：新包只提供包内建议，
+     * 作者先前写过的简介与概览不能因为换包就丢失。权限与 {@code /file} 同一套闸门——
+     * 能读 README 的人才能读这份覆盖。
+     */
+    @GetMapping("/{namespace}/{slug}/versions/{version}/presentation")
+    public ApiResponse<PluginPresentationResponse> presentation(
+            @PathVariable String namespace, @PathVariable String slug, @PathVariable String version,
+            @RequestAttribute(value = "userId", required = false) String userId,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        return ok("response.success.read", pluginQueryService.readPluginPresentation(namespace, slug, version, userId,
+                roles == null ? Map.of() : roles, principal == null || principal.platformRoles() == null ? Set.of() : principal.platformRoles()));
     }
 
     /**

@@ -50,17 +50,22 @@ public class PluginPublishAppService {
     public PluginSubmitAccepted publish(PluginPublishCommand command, String actorId,
                                         Map<Long, NamespaceRole> namespaceRoles,
                                         Set<String> platformRoles,
+                                        Set<String> tokenCapabilities,
                                         AuditRequestContext auditContext) {
         Namespace namespace = accessGuard.requireWritableNamespace(command.namespaceSlug(), actorId,
                 namespaceRoles);
         PluginVisibility visibility = requireVisibility(command.visibility());
         assertAvatarCommand(command);
         PluginPackageIntakeService.Prepared pkg = intake.prepare(command.packageCommand());
+        if ((command.expectedSlug() != null && !command.expectedSlug().equals(com.scb.dshhub.domain.plugin.validation.PluginSlugRules.fromPackageName(pkg.packageName())))
+                || (command.expectedPackageName() != null && !command.expectedPackageName().equals(pkg.packageName()))) {
+            throw new DomainBadRequestException("error.badRequest");
+        }
         assertWarningsConfirmed(pkg.warnings(), command.confirmedWarnings());
         // 与技能侧 SkillPublishService 的 isSuperAdmin 同义：直发是提交时身份，落成版本上的标记。
         boolean autoPublish = platformRoles != null && platformRoles.contains("SUPER_ADMIN");
         return acceptService.accept(pkg, command, namespace, visibility, actorId, autoPublish,
-                auditContext);
+                tokenCapabilities, auditContext);
     }
 
     /**

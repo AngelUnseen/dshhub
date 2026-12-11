@@ -55,11 +55,22 @@ it('explains the failure in the sidebar card for other errors', async () => {
   expect(await screen.findByText('plugin.scan.reportUnavailable')).toBeTruthy()
 })
 
-it('renders the verdict and the evidence whitelisted in the report', async () => {
-  fetchJson.mockResolvedValue({ verdict: 'review', report: { findings: [] } })
+it('renders the latest audit verdict and its findings', async () => {
+  fetchJson.mockResolvedValue([
+    { id: 9, verdict: 'SUSPICIOUS', findings: [{ ruleId: 'install-script' }] },
+  ])
   renderReport()
 
   expect(await screen.findByText('review.scanSummary')).toBeTruthy()
+  // 统一审计的 SUSPICIOUS 投影回治理侧沿用多年的 "review" 文案键。
   expect(screen.getByText('plugin.scan.verdict.review')).toBeTruthy()
   expect(screen.getByText('reviewWorkbench.viewScanEvidence')).toBeTruthy()
+})
+
+it('renders nothing when the version has audits but no usable verdict', async () => {
+  fetchJson.mockResolvedValue([])
+  const { container } = renderReport()
+
+  await waitFor(() => expect(fetchJson).toHaveBeenCalled())
+  await waitFor(() => expect(container.textContent).toBe(''))
 })

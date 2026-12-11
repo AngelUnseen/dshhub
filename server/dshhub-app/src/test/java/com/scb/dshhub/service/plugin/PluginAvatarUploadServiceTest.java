@@ -165,6 +165,63 @@ class PluginAvatarUploadServiceTest {
         verify(iconStore, never()).put(anyString(), any(byte[].class), anyString());
     }
 
+    @Test
+    void independentSaveConsumesUploadAndUsesANewIconKey() {
+        PluginAvatarUpload upload = upload(ACTOR, Instant.now().plusSeconds(60));
+        when(uploads.findLockedById(UPLOAD_ID)).thenReturn(Optional.of(upload));
+        when(storage.getObject(OBJECT_KEY)).thenReturn(new ByteArrayInputStream(IMAGE));
+        when(iconStore.put(anyString(), any(byte[].class), eq("image/png"))).thenReturn("dsh/icons/new.png");
+        Plugin plugin = plugin();
+        service.applyIndependent(plugin, "team", ACTOR, UPLOAD_ID, mock(PluginStorageDeletionCompensationService.class));
+        assertThat(plugin.getActiveAvatarId()).isEqualTo("dsh/icons/new.png");
+        assertThat(upload.getObjectKey()).isNull();
+        assertThatThrownBy(() -> service.applyIndependent(plugin, "team", ACTOR, UPLOAD_ID, mock(PluginStorageDeletionCompensationService.class)))
+                .isInstanceOf(DomainConflictException.class);
+    }
+
+    @Test
+    void independentSaveRejectsOtherUploadersAndExpiredUploads() {
+        when(uploads.findLockedById(UPLOAD_ID)).thenReturn(Optional.of(upload("other", Instant.now().plusSeconds(60))));
+        assertThatThrownBy(() -> service.applyIndependent(plugin(), "team", ACTOR, UPLOAD_ID, mock(PluginStorageDeletionCompensationService.class)))
+                .isInstanceOf(DomainForbiddenException.class);
+        when(uploads.findLockedById(UPLOAD_ID)).thenReturn(Optional.of(upload(ACTOR, Instant.now().minusSeconds(60))));
+        assertThatThrownBy(() -> service.applyIndependent(plugin(), "team", ACTOR, UPLOAD_ID, mock(PluginStorageDeletionCompensationService.class)))
+                .isInstanceOf(DomainBadRequestException.class);
+        verify(iconStore, never()).put(anyString(), any(byte[].class), anyString());
+    }
+
+    @Test
+    void independentSaveCleansNewObjectOnRollbackAndStagesOnCommit() {
+        for (int status : new int[] {0, 1}) {
+            PluginAvatarUpload upload = upload(ACTOR, Instant.now().plusSeconds(60));
+            when(uploads.findLockedById(UPLOAD_ID)).thenReturn(Optional.of(upload));
+            when(storage.getObject(OBJECT_KEY)).thenReturn(new ByteArrayInputStream(IMAGE));
+            when(iconStore.put(anyString(), any(byte[].class), eq("image/png"))).thenReturn("dsh/icons/new.png");
+            org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+            try {
+                service.applyIndependent(plugin(), "team", ACTOR, UPLOAD_ID, mock(PluginStorageDeletionCompensationService.class));
+                verify(storage, never()).deleteObject(status == 0 ? OBJECT_KEY : "dsh/icons/new.png");
+                var callbacks = org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations();
+                callbacks.forEach(callback -> callback.afterCompletion(status));
+                verify(storage).deleteObject(status == 0 ? OBJECT_KEY : "dsh/icons/new.png");
+            } finally {
+                org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+                org.mockito.Mockito.clearInvocations(storage);
+            }
+        }
+    }
+
+    @Test
+    void listedVersionCanRemoveTheCurrentAvatarWithoutConsumingAnUpload() {
+        PluginVersion version = version(42L);
+        version.setSourcePayload(java.util.Map.of("avatarAction", "REMOVE"));
+        Plugin plugin = plugin();
+        plugin.setActiveAvatarId("dsh/icons/old.png");
+        service.activate(version, plugin);
+        assertThat(plugin.getActiveAvatarId()).isNull();
+        verify(iconStore, never()).put(anyString(), any(byte[].class), anyString());
+    }
+
     private static PluginAvatarUpload upload(String actor, Instant expiresAt) {
         return new PluginAvatarUpload(UPLOAD_ID, actor, OBJECT_KEY, "sha", expiresAt);
     }

@@ -611,7 +611,21 @@ export interface SkillDeleteResult {
   deleted?: boolean
 }
 
-export type PluginVersionReview = components['schemas']['PluginVersionReview']
+/**
+ * 审核详情的插件版本视图。
+ *
+ * <p>生成类型尚未重新生成：后端已把扫描字段移出详情，改为一个 {@code visibilityChange} 派生状态，
+ * 因此这里先把手写的增量叠上去，组件不会去读已下线的字段。
+ * 服务端可用时执行 {@code npm run generate-api} 后可以删掉这段扩展。
+ */
+export type PluginVersionReview = components['schemas']['PluginVersionReview'] & {
+  visibilityChange?: {
+    previousVisibility: string | null
+    requestedVisibility: string
+    scanStatus: 'PENDING' | 'PASSED' | 'FAILED'
+    scanPassed: boolean
+  } | null
+}
 
 export interface ReviewTask {
   displayName?: string | null

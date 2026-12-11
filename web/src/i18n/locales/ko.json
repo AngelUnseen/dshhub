@@ -686,6 +686,20 @@
     },
     "publishSkill": "스킬 게시"
   },
+  "myPlugins": {
+    "emptyTitle": "아직 플러그인이 없습니다",
+    "emptyDescription": "첫 플러그인을 게시해 보세요",
+    "emptySearchTitle": "일치하는 플러그인이 없습니다",
+    "emptySearchDescription": "키워드를 조정하거나 네임스페이스를 전환해 보세요",
+    "emptyFilteredTitle": "이 필터에 맞는 플러그인이 없습니다",
+    "emptyFilteredDescription": {
+      "PENDING_REVIEW": "현재 검토 대기 중인 플러그인이 없습니다.",
+      "PUBLISHED": "현재 게시된 플러그인이 없습니다.",
+      "REJECTED": "현재 반려된 플러그인이 없습니다.",
+      "ARCHIVED": "현재 보관된 플러그인이 없습니다.",
+      "HIDDEN": "현재 숨겨진 플러그인이 없습니다."
+    }
+  },
   "myNamespaces": {
     "title": "내 네임스페이스",
     "subtitle": "네임스페이스와 팀을 관리하세요",
@@ -3975,7 +3989,23 @@
       "coordinateCopied": "플러그인 좌표를 복사했습니다",
       "coordinateCopyFailed": "플러그인 좌표를 복사하지 못했습니다. 다시 시도해 주세요.",
       "metadataDetails": "플러그인 정보",
-      "metadataDetailsFor": "“{{plugin}}”의 전체 정보 보기"
+      "metadataDetailsFor": "“{{plugin}}”의 전체 정보 보기",
+      "ownerReadOnly": "더 이상 이 네임스페이스에 속하지 않아 직접 게시한 플러그인을 보거나 설치할 수만 있고 수정할 수는 없습니다.",
+      "archiveConfirmTitle": "플러그인 보관",
+      "archiveConfirmDescription": "보관하면 일반 사용자가 “{{plugin}}”을(를) 볼 수 없고 내려받을 수도 없습니다. 계속할까요?",
+      "archiveSuccessTitle": "플러그인이 보관되었습니다",
+      "archiveSuccessDescription": "“{{plugin}}”이(가) 보관되었습니다.",
+      "archiveErrorTitle": "플러그인 보관 실패",
+      "unarchiveConfirmTitle": "플러그인 복원",
+      "unarchiveConfirmDescription": "복원하면 “{{plugin}}”이(가) 다시 공개되고 새 버전을 게시할 수 있습니다.",
+      "unarchiveSuccessTitle": "플러그인이 복원되었습니다",
+      "unarchiveSuccessDescription": "“{{plugin}}”이(가) 복원되어 새 버전을 게시할 수 있습니다.",
+      "unarchiveErrorTitle": "플러그인 복원 실패",
+      "restoreHiddenConfirmTitle": "숨김 플러그인 복원",
+      "restoreHiddenConfirmDescription": "복원하면 “{{plugin}}”이(가) 일반 사용자가 보는 제품 진입점에 다시 나타납니다.",
+      "restoreHiddenSuccessTitle": "플러그인이 다시 표시됩니다",
+      "restoreHiddenSuccessDescription": "“{{plugin}}”이(가) 숨김 플러그인 목록에서 제거되었습니다.",
+      "restoreHiddenErrorTitle": "숨김 플러그인 복원 실패"
     },
     "governance": {
       "manage": "플러그인 관리",
@@ -4133,7 +4163,8 @@
         "chooseFile": "열어 볼 파일을 선택하세요.",
         "retry": "다시 시도",
         "folderSummary": "파일 {{count}}개 · {{size}}"
-      }
+      },
+      "scanStatus": "검사 상태"
     },
     "versionState": {
       "DRAFT": "초안",
@@ -4163,18 +4194,6 @@
       "draftStatus": "미등록",
       "publishNew": "새 플러그인 게시",
       "filterLabel": "플러그인 필터",
-      "mineEmpty": "아직 플러그인이 없습니다",
-      "mineEmptyDescription": "첫 플러그인을 게시해 보세요",
-      "mineEmptySearchTitle": "일치하는 플러그인이 없습니다",
-      "mineEmptySearchDescription": "키워드를 조정하거나 네임스페이스를 전환해 보세요",
-      "mineEmptyFilteredTitle": "이 필터에 맞는 플러그인이 없습니다",
-      "mineEmptyFilteredDescription": {
-        "PENDING_REVIEW": "현재 검토 대기 중인 플러그인이 없습니다.",
-        "PUBLISHED": "현재 게시된 플러그인이 없습니다.",
-        "REJECTED": "현재 반려된 플러그인이 없습니다.",
-        "ARCHIVED": "현재 보관된 플러그인이 없습니다.",
-        "HIDDEN": "현재 숨겨진 플러그인이 없습니다."
-      },
       "resultCount": "플러그인 {{count}}개",
       "list": "플러그인 목록",
       "index": "인덱스 소스",
@@ -4297,6 +4316,16 @@
     "submit": {
       "title": "플러그인 제출",
       "subtitle": "DSHHub에 플러그인 업로드",
+      "loadingTarget": "플러그인 정보를 불러오는 중…",
+      "targetUnavailable": "업데이트할 플러그인을 불러올 수 없습니다. 다시 시도하세요.",
+      "targetMismatch": "{{name}}에 해당하는 플러그인 패키지를 선택하세요.",
+      "updateTitle": "플러그인 업데이트",
+      "updateSubtitle": "아바타를 별도로 저장하거나 삭제하면 즉시 적용됩니다. 패키지를 업로드하면 새 버전이 게시됩니다.",
+      "updateNamePlaceholder": "현재 이름: {{name}}",
+      "avatar": {
+        "title": "플러그인 아바타",
+        "optionalTitle": "플러그인 아바타(선택 사항)"
+      },
       "source": {
         "title": "플러그인 소스",
         "required": "플러그인 패키지를 업로드하거나 저장소 주소를 입력하세요.",
@@ -4461,15 +4490,6 @@
         "public": "인덱스에 포함: DSH에서 검색 가능",
         "namespaceOnly": "인덱스에 포함되지 않습니다. 해당 네임스페이스 멤버만 사이트에서 볼 수 있습니다",
         "private": "인덱스에 포함되지 않습니다. 작성자만 볼 수 있습니다"
-      },
-      "indexStatus": {
-        "notPublic": "인덱스 미포함: 공개 범위가 아닙니다",
-        "label": "인덱스 상태",
-        "listed": "포함됨",
-        "pending": "재구축 대기",
-        "privateNamespace": "미포함: 비공개 네임스페이스",
-        "redLine": "미포함: 최신 버전에 레드라인 발견",
-        "noListedVersion": "미포함: 등록된 버전 없음"
       },
       "change": {
         "confirm": "공개 범위를 {{scope}}(으)로 좁히면 즉시 적용됩니다. 넓히려면 다시 제출하세요.",

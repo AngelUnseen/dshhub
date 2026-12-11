@@ -88,7 +88,7 @@ public final class PluginIndexAssembler {
      * @param input 站点文案 + 标签词表 + 已过滤的插件
      * @param ctx 本次构建的探测上下文
      * @return 待序列化的文档
-     * @throws IndexValidationError#buildFailure 版本级致命问题（来源不可判定 / 上架时间缺失 / 指纹不符）
+     * @throws IndexValidationError#buildFailure 版本级致命问题（来源不可判定 / 上架时间缺失）
      */
     public DshIndexDocument assemble(PluginIndexInput input, ProbeContext ctx) {
         Objects.requireNonNull(input, "input must not be null");
@@ -126,11 +126,8 @@ public final class PluginIndexAssembler {
             if (source == null) {
                 continue;
             }
-            if (fingerprintMismatch(version, row.reportTarballSha512())) {
-                errors.add(IndexValidationError.of(IndexValidationError.RULE_SHA512_MATCH,
-                        "SHA512_MISMATCH", packageName + "@" + version.getVersion()));
-                continue;
-            }
+            // RULE_SHA512_MATCH 保留在规则表里（编号不可变），但不再由索引侧产出：
+            // 扫描结论不进索引，制品指纹改在扫描消费侧与 {@code plugin_version.sha512} 比对。
             // 领域层是 Instant，索引契约（versions[].publishTimestamp）仍是 Unix 秒：只在这一层折算。
             versions.add(new DshIndexVersion(version.getVersion(), version.getPublishedAt().getEpochSecond(),
                     blankToNull(version.getEnginesDsh()), source));
@@ -189,15 +186,6 @@ public final class PluginIndexAssembler {
         errors.add(IndexValidationError.of(IndexValidationError.RULE_SOURCE_RESOLVED,
                 "SOURCE_UNKNOWN", packageName + "@" + version.getVersion()));
         return null;
-    }
-
-    private boolean fingerprintMismatch(PluginVersion version, String reportTarballSha512) {
-        String recorded = version.getSha512();
-        if (recorded == null || recorded.isBlank()
-                || reportTarballSha512 == null || reportTarballSha512.isBlank()) {
-            return false;
-        }
-        return !recorded.equals(reportTarballSha512);
     }
 
     /**

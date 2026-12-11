@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -98,6 +98,7 @@ export function PluginDetailPage() {
   // 可见范围交给服务端：作者在草稿态也要看到自己的版本历史，只有真正无权的人才会拿到 404。
   const versions = usePluginVersions(namespace, slug, Boolean(detail.data))
   const versionRows = versions.data ?? []
+  useEffect(() => { if (search.version) document.getElementById('plugin-version-' + search.version)?.scrollIntoView?.({block:'center'}) }, [search.version, versions.data])
   // 扫描报告在草稿态指向待上架的那一份，上架后才是最新已上架版本（headline 在两种口径下都等于它）。
   const scanVersion = isDraft ? ownerPreviewVersion?.version : publishedVersion?.version
   // 与技能详情页同口径：状态徽标只认 status 一个字段，hidden 不参与展示、只用于动作门控。
@@ -404,7 +405,7 @@ export function PluginDetailPage() {
           </div>
         )}
 
-        <Tabs defaultValue="overview">
+        <Tabs key={search.version} defaultValue={search.version ? "versions" : "overview"}>
           <TabsList className="max-w-full flex-wrap h-auto">
             <TabsTrigger data-analytics-id="plugin.overview.tab" value="overview">{t('plugin.detail.tabOverview')}</TabsTrigger>
             <TabsTrigger data-analytics-id="plugin.versions.tab" value="versions">{t('plugin.detail.tabVersions')}</TabsTrigger>
@@ -475,7 +476,7 @@ export function PluginDetailPage() {
                     // 「当前版本」由详情认定的版本比对得出（技能侧同做法），不再由接口下发 latest 标志。
                     const isCurrentVersion = (publishedVersion?.version ?? headlineVersion?.version) === version.version
                     return (
-                      <div key={version.id ?? version.version} className="py-5 first:pt-0 last:pb-0">
+                      <div id={'plugin-version-' + version.version} key={version.id ?? version.version} className={cn("py-5 first:pt-0 last:pb-0", search.version === version.version && "rounded-lg bg-muted/40 px-3 ring-1 ring-border")}>
                         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-2">
                           <span className="font-semibold font-heading text-foreground flex items-center gap-2 flex-wrap min-w-0">
                             <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-sm font-mono">

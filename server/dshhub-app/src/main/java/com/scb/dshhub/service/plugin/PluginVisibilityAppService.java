@@ -14,6 +14,10 @@ import com.scb.dshhub.domain.namespace.*;
 import com.scb.dshhub.domain.plugin.*;
 import com.scb.dshhub.domain.plugin.service.*;
 import com.scb.dshhub.domain.review.*;
+import com.scb.dshhub.domain.security.ScannerType;
+import com.scb.dshhub.domain.security.SecurityAudit;
+import com.scb.dshhub.domain.security.SecurityAuditRepository;
+import com.scb.dshhub.domain.security.SecuritySubjectType;
 import com.scb.dshhub.domain.shared.exception.*;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.repository.PluginVisibilityQueryRepository;
@@ -36,17 +40,19 @@ public class PluginVisibilityAppService {
     private final PluginVersionRepository versions;
     private final ReviewTaskRepository reviews;
     private final PluginVisibilityQueryRepository pending;
-    private final PluginGovernanceService governance;
+    private final SecurityAuditRepository audits;
     private final PluginIndexService index;
     private final AuditLogService audit;
     private final RequestIdAccessor requestId;
     private final Clock clock;
     public PluginVisibilityAppService(NamespaceRepository namespaces, PluginRepository plugins,
                                       PluginVersionRepository versions, ReviewTaskRepository reviews, PluginVisibilityQueryRepository pending,
-                                      PluginGovernanceService governance, PluginIndexService index, AuditLogService audit,
+                                      SecurityAuditRepository audits,
+                                      PluginIndexService index, AuditLogService audit,
                                       RequestIdAccessor requestId, Clock clock) {
         this.namespaces = namespaces; this.plugins = plugins; this.versions = versions;
-        this.reviews = reviews; this.pending = pending; this.governance = governance;
+        this.reviews = reviews; this.pending = pending;
+        this.audits = audits;
         this.index = index; this.audit = audit; this.requestId = requestId; this.clock = clock;
     }
     public record VisibilityResponse(PluginVisibility visibility, PluginVisibility requestedVisibility, Long reviewTaskId) {}
@@ -67,8 +73,13 @@ public class PluginVisibilityAppService {
             apply(plugin, target, userId, reason, context);
             return response(plugin);
         }
-        var report = requireReport(plugin, version);
-        ReviewTask task = reviews.save(ReviewTask.forPluginVisibility(plugin, version, target, report.getId(), userId));
+        // 与技能侧同一条衔接：可见性变更单绑定"最近一次扫描任务"，审批时凭 taskId 回查审计。
+        ReviewTask task = ReviewTask.forPluginVisibility(plugin, version, target, userId);
+        audits.findLatestActiveByVersionIdAndSubjectTypeAndScannerType(version.getId(),
+                        SecuritySubjectType.PLUGIN_VERSION, ScannerType.PLUGIN_SCANNER)
+                .map(SecurityAudit::getTaskId)
+                .ifPresent(task::setVisibilityScanTaskId);
+        reviews.save(task);
         record(plugin, userId, "PLUGIN_VISIBILITY_REQUESTED", target, reason, context, task.getId());
         return new VisibilityResponse(plugin.getVisibility(), target, task.getId());
     }
@@ -105,18 +116,22 @@ public class PluginVisibilityAppService {
             throw new DomainConflictException("plugin.visibility.stale");
         if (!Objects.equals(task.getNamespaceId(), plugin.getNamespaceId()) || !Objects.equals(version.getPluginId(), plugin.getId()))
             throw new DomainConflictException("plugin.visibility.stale");
-        var report = requireReport(plugin, version);
-        if (!Objects.equals(report.getId(), task.getPluginVisibilityScanReportId()))
-            throw new DomainConflictException("plugin.visibility.scanIncomplete");
         if (pending.hasPendingContent(plugin)) throw new DomainConflictException("plugin.visibility.pending");
+        if (!hasSafeScan(task, version)) throw new DomainConflictException("plugin.visibility.scanIncomplete");
         apply(plugin, task.getPluginRequestedVisibility(), actor, null, context, task.getId());
     }
-    private com.scb.dshhub.domain.plugin.scan.PluginScanReport requireReport(Plugin plugin, PluginVersion version) {
-        try {
-            return governance.requireAllowedReport(plugin, version);
-        } catch (DomainConflictException rejectedReport) {
-            throw new DomainConflictException("plugin.visibility.scanIncomplete");
+    /** 与技能侧 {@code SkillVisibilityService#safeScan} 同一判定：扫过、未失败、结论为安全。 */
+    private boolean hasSafeScan(ReviewTask task, PluginVersion version) {
+        if (task.getVisibilityScanTaskId() == null) {
+            return false;
         }
+        return audits.findLatestActiveByVersionIdAndSubjectTypeAndScannerType(version.getId(),
+                        SecuritySubjectType.PLUGIN_VERSION, ScannerType.PLUGIN_SCANNER)
+                .filter(audit -> task.getVisibilityScanTaskId().equals(audit.getTaskId()))
+                .filter(audit -> audit.getScannedAt() != null
+                        && audit.getFailureReason() == null
+                        && Boolean.TRUE.equals(audit.getIsSafe()))
+                .isPresent();
     }
 
     private Plugin load(String namespace, String slug, String userId,

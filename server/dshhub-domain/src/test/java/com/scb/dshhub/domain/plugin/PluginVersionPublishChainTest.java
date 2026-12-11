@@ -168,9 +168,7 @@ class PluginVersionPublishChainTest {
     private PluginVersion uploaded() {
         PluginVersion version = PluginVersion.newSubmission(1L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, "author");
-        int attempt = version.beginScan();
-        version.attachScanReport(11L, PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         return version;
     }
 

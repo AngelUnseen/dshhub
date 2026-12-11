@@ -1,48 +1,41 @@
 import { useTranslation } from 'react-i18next'
 import type { PluginVersionReview } from '@/api/types'
-import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Card } from '@/shared/ui/card'
 
-function formatReport(report: string) {
-  try {
-    return JSON.stringify(JSON.parse(report), null, 2)
-  } catch {
-    return report
-  }
-}
-
+/**
+ * 审核页的插件专属字段块。
+ *
+ * <p>与技能侧审核详情同构：<b>不内联扫描证据</b>。证据与裁决走版本的审计接口
+ * （{@code /versions/{version}/security-audit}），管理区由 {@code PluginScanReport} 渲染；
+ * 这里只保留版本自身的事实，以及可见性变更单的扫描状态——那一支不显示状态就解释不了 409。
+ */
 export function PluginReviewFields({ details }: { details: PluginVersionReview }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const change = details.visibilityChange
 
-  const rows = [
-    ...(details.requestedVisibility ? [
-      [t('plugin.visibility.change.previous'), t(`skillVisibility.${details.previousVisibility}`)],
-      [t('plugin.visibility.change.requested'), t(`skillVisibility.${details.requestedVisibility}`)],
-    ] : []),
+  const rows: Array<[string, string | null | undefined]> = [
     [t('plugin.review.packageName'), details.packageName],
     [t('review.version'), details.version],
     [t('plugin.review.sha512'), details.tarballSha512],
-    [t('plugin.review.scanFingerprint'), details.scanFingerprint],
-    [t('plugin.scan.toolVersion', { version: details.scanToolVersion ?? '—' }), null],
-    [t('plugin.scan.scannedAt', { time: details.scannedAt ? formatLocalDateTime(details.scannedAt, i18n.language) : '—' }), null],
-    [t('review.scanSummary'), details.verdict && t(`plugin.scan.verdict.${details.verdict}`, { defaultValue: details.verdict })],
-    [t('plugin.review.capabilities'), details.capabilities?.map(code => t(`plugin.scan.capability.${code}`, { defaultValue: code })).join(', ')],
-    [t('plugin.review.redLines'), details.redLines?.map(code => t(`plugin.scan.redLine.${code}`, { defaultValue: code })).join(', ')],
   ]
+  if (change) {
+    rows.push(
+      [t('plugin.visibility.change.previous'), t(`skillVisibility.${change.previousVisibility}`)],
+      [t('plugin.visibility.change.requested'), t(`skillVisibility.${change.requestedVisibility}`)],
+      [t('plugin.review.scanStatus'), change.scanStatus],
+    )
+  }
 
-  return <Card className="p-4">
-    <dl className="grid gap-4 sm:grid-cols-2">
-      {rows.map(([label, value]) => (
-        <div key={label} className="min-w-0">
-          <dt className="text-sm text-muted-foreground">{label}</dt>
-          {value !== null && <dd className="break-all text-sm">{value || '—'}</dd>}
-        </div>
-      ))}
-    </dl>
-    {details.report && <details className="mt-4">
-      <summary className="cursor-pointer font-medium">{t('reviewWorkbench.viewScanEvidence')}</summary>
-      {details.reportTruncated && <p role="note" className="text-sm">{t('plugin.review.reportTruncated')}</p>}
-      <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap break-all text-xs">{formatReport(details.report)}</pre>
-    </details>}
-  </Card>
+  return (
+    <Card className="p-4">
+      <dl className="grid gap-4 sm:grid-cols-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            {value !== null && value !== undefined && <dd className="break-all text-sm">{value || '—'}</dd>}
+          </div>
+        ))}
+      </dl>
+    </Card>
+  )
 }

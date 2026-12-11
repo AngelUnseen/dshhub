@@ -116,7 +116,7 @@ class SecurityAuditControllerTest {
         given(skillVersionRepository.findById(42L)).willReturn(java.util.Optional.of(skillVersion(42L, 8L)));
         given(skillRepository.findById(8L)).willReturn(java.util.Optional.of(skill(8L, "reviewer-1")));
 
-        given(securityAuditRepository.findLatestActiveByVersionId(42L)).willReturn(List.of(audit));
+        given(securityAuditRepository.findLatestActiveByVersionIdAndSubjectType(42L, com.scb.dshhub.domain.security.SecuritySubjectType.SKILL_VERSION)).willReturn(List.of(audit));
 
         mockMvc.perform(get("/api/v1/skills/8/versions/42/security-audit")
                         .with(auth("reviewer-1"))
@@ -144,7 +144,7 @@ class SecurityAuditControllerTest {
                 """.trim());
         given(skillVersionRepository.findById(42L)).willReturn(java.util.Optional.of(skillVersion(42L, 8L)));
         given(skillRepository.findById(8L)).willReturn(java.util.Optional.of(skill(8L, "reviewer-1")));
-        given(securityAuditRepository.findLatestActiveByVersionId(42L)).willReturn(List.of(audit));
+        given(securityAuditRepository.findLatestActiveByVersionIdAndSubjectType(42L, com.scb.dshhub.domain.security.SecuritySubjectType.SKILL_VERSION)).willReturn(List.of(audit));
 
         mockMvc.perform(get("/api/v1/skills/8/versions/42/security-audit")
                         .with(auth("reviewer-1"))
@@ -158,7 +158,7 @@ class SecurityAuditControllerTest {
     void getSecurityAudit_returnsEmptyListWhenAuditMissing() throws Exception {
         given(skillVersionRepository.findById(42L)).willReturn(java.util.Optional.of(skillVersion(42L, 8L)));
         given(skillRepository.findById(8L)).willReturn(java.util.Optional.of(skill(8L, "reviewer-1")));
-        given(securityAuditRepository.findLatestActiveByVersionId(42L)).willReturn(List.of());
+        given(securityAuditRepository.findLatestActiveByVersionIdAndSubjectType(42L, com.scb.dshhub.domain.security.SecuritySubjectType.SKILL_VERSION)).willReturn(List.of());
 
         mockMvc.perform(get("/api/v1/skills/8/versions/42/security-audit")
                         .with(auth("reviewer-1"))
@@ -206,7 +206,7 @@ class SecurityAuditControllerTest {
         audit.setFindingsCount(0);
         given(skillVersionRepository.findById(42L)).willReturn(java.util.Optional.of(skillVersion(42L, 8L)));
         given(skillRepository.findById(8L)).willReturn(java.util.Optional.of(skill(8L, "owner-1")));
-        given(securityAuditRepository.findLatestActiveByVersionId(42L)).willReturn(List.of(audit));
+        given(securityAuditRepository.findLatestActiveByVersionIdAndSubjectType(42L, com.scb.dshhub.domain.security.SecuritySubjectType.SKILL_VERSION)).willReturn(List.of(audit));
         given(namespaceMemberRepository.findByUserId("team-admin"))
                 .willReturn(List.of(new NamespaceMember(5L, "team-admin", NamespaceRole.ADMIN)));
 

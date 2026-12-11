@@ -6,19 +6,31 @@ import type { components } from '@/api/generated/schema'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { getPluginVersionsQueryKey } from '@/shared/hooks/query-keys'
 import { Button } from '@/shared/ui/button'
-import { DropdownMenuItem } from '@/shared/ui/dropdown-menu'
-import { Archive, EyeOff, RotateCcw } from 'lucide-react'
 import { resolvePluginError } from './plugin-error-codes'
 import { pluginLabelQueryKeys } from './plugin-label-queries'
 
 type Action = 'HIDE' | 'RESTORE' | 'YANK' | 'ARCHIVE' | 'UNARCHIVE'
 const prefix = 'plugin.governance.'
 
-function useAction(namespace: string, slug: string, pluginId: number | undefined, onSuccess?: () => void) {
+export interface PluginGovernanceAction {
+  action: Action
+  namespace: string
+  slug: string
+  pluginId?: number
+  version?: string
+}
+
+/**
+ * 生命周期 / 治理动作的唯一实现：端点、失效键、错误文案都只此一份。
+ *
+ * <p>显式的 {@code namespace}/{@code slug} 随变量传入，是因为「我的插件」把确认弹窗提到了
+ * 页面级——弹窗打开时才知道作用于哪一行，绑定在组件上的 mutation 无法覆盖这种情况。
+ */
+export function usePluginGovernanceAction() {
   const client = useQueryClient()
-  const path = [namespace, slug].map(encodeURIComponent).join('/')
   return useMutation({
-    mutationFn: ({ action, version }: { action: Action; version?: string }) => {
+    mutationFn: ({ action, namespace, slug, pluginId, version }: PluginGovernanceAction) => {
+      const path = [namespace, slug].map(encodeURIComponent).join('/')
       // 平台治理端点按插件 ID 寻址（与技能侧 /admin/skills/{skillId}/hide 同构）；其余动作仍按空间 + slug。
       const url = action === 'YANK' ? `${WEB_API_PREFIX}/plugins/${path}/versions/${encodeURIComponent(version ?? '')}/yank`
         : action === 'ARCHIVE' || action === 'UNARCHIVE' ? `${WEB_API_PREFIX}/plugins/${path}/${action.toLowerCase()}`
@@ -29,7 +41,7 @@ function useAction(namespace: string, slug: string, pluginId: number | undefined
         ...(action === 'UNARCHIVE' ? {} : { body: JSON.stringify({ reason: '' } satisfies components['schemas']['AdminPluginActionRequest']) }),
       })
     },
-    onSuccess: async () => {
+    onSuccess: async (_data, { namespace, slug }) => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['plugins', 'owned'] }),
         client.invalidateQueries({ queryKey: pluginLabelQueryKeys.namespace(namespace) }),
@@ -38,7 +50,6 @@ function useAction(namespace: string, slug: string, pluginId: number | undefined
         // 版本历史现在由 GET /versions 单独提供（不再内联在详情里），撤版后必须一起失效。
         client.invalidateQueries({ queryKey: getPluginVersionsQueryKey(namespace, slug) }),
       ])
-      onSuccess?.()
     },
   })
 }
@@ -56,7 +67,7 @@ function PluginActionButton({ namespace, slug, pluginId, name, action }: {
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const mutation = useAction(namespace, slug, pluginId)
+  const mutation = usePluginGovernanceAction()
   return <>
     <Button size="sm" variant="outline" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + action)}</Button>
     <ConfirmDialog open={open} onOpenChange={setOpen}
@@ -65,75 +76,9 @@ function PluginActionButton({ namespace, slug, pluginId, name, action }: {
       confirmText={t(prefix + action)}
       variant={action === 'ARCHIVE' || action === 'HIDE' ? 'destructive' : 'default'}
       closeOnConfirm={false}
-      onConfirm={async () => { try { await mutation.mutateAsync({ action }); setOpen(false) } catch { /* Error is shown in the dialog. */ } }} />
-  </>
-}
-
-/**
- * 菜单形态的生命周期 / 治理动作，「我的插件」行内「更多」菜单用。
- *
- * <p>与 {@link PluginLifecycleControl} / {@link PluginGovernanceControl} 共用同一个 {@code useAction}：
- * 动作、端点、确认弹窗、错误文案都只有一份，列表只是换了触发形态（按钮 → 菜单项），
- * 与技能侧行内菜单同形。展示门槛也逐条照抄：归档只在有已上架版本时出现，
- * 隐藏 / 恢复只归平台超管，已归档插件没有下架维度。
- */
-export function PluginManageMenuItems({ namespace, slug, pluginId, name, status, hidden = false,
-  canManage, canGovern, hasPublishedVersion }: {
-  namespace: string; slug: string; pluginId?: number; name: string; status: string | undefined; hidden?: boolean
-  canManage: boolean; canGovern: boolean; hasPublishedVersion: boolean
-}) {
-  return <>
-    {canManage && (status === 'ARCHIVED'
-      ? <PluginActionMenuItem namespace={namespace} slug={slug} name={name} action="UNARCHIVE"
-          icon={<RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" />} />
-      : hasPublishedVersion
-        ? <PluginActionMenuItem namespace={namespace} slug={slug} name={name} action="ARCHIVE"
-            icon={<Archive aria-hidden="true" className="mr-2 h-4 w-4" />} />
-        : null)}
-    {canGovern && status !== 'ARCHIVED' && (
-      <PluginActionMenuItem namespace={namespace} slug={slug} pluginId={pluginId} name={name}
-        action={hidden ? 'RESTORE' : 'HIDE'}
-        icon={hidden ? <RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" />
-          : <EyeOff aria-hidden="true" className="mr-2 h-4 w-4" />} />
-    )}
-  </>
-}
-
-/**
- * 单个菜单项：点开后仍需一次确认，与技能侧危险动作的交互一致。
- *
- * <p>埋点 id 必须写成字面量（{@code analytics-manifest.mjs} 拒绝动态值），
- * 因此这里按动作给出条件三元，而不是调用方传前缀拼字符串。
- */
-function PluginActionMenuItem({ namespace, slug, pluginId, name, action, icon }: {
-  namespace: string; slug: string; pluginId?: number; name: string; action: Action; icon: React.ReactNode
-}) {
-  const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const mutation = useAction(namespace, slug, pluginId)
-  return <>
-    <DropdownMenuItem
-      data-analytics-id={action === 'ARCHIVE' ? 'plugin.owned.archive.request'
-        : action === 'UNARCHIVE' ? 'plugin.owned.unarchive.request'
-          : action === 'HIDE' ? 'plugin.owned.hide.request'
-            : 'plugin.owned.restore.request'}
-      className="text-destructive"
-      onSelect={() => { mutation.reset(); setOpen(true) }}>{icon}{t(prefix + action)}</DropdownMenuItem>
-    <ConfirmDialog open={open} onOpenChange={setOpen}
-      confirmAnalyticsId={action === 'ARCHIVE' ? 'plugin.owned.archive.confirm'
-        : action === 'UNARCHIVE' ? 'plugin.owned.unarchive.confirm'
-          : action === 'HIDE' ? 'plugin.owned.hide.confirm'
-            : 'plugin.owned.restore.confirm'}
-      cancelAnalyticsId={action === 'ARCHIVE' ? 'plugin.owned.archive.cancel'
-        : action === 'UNARCHIVE' ? 'plugin.owned.unarchive.cancel'
-          : action === 'HIDE' ? 'plugin.owned.hide.cancel'
-            : 'plugin.owned.restore.cancel'}
-      title={t(prefix + action)}
-      description={<>{name}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
-      confirmText={t(prefix + action)}
-      variant={action === 'ARCHIVE' || action === 'HIDE' ? 'destructive' : 'default'}
-      closeOnConfirm={false}
-      onConfirm={async () => { try { await mutation.mutateAsync({ action }); setOpen(false) } catch { /* Error is shown in the dialog. */ } }} />
+      onConfirm={async () => {
+        try { await mutation.mutateAsync({ action, namespace, slug, pluginId }); setOpen(false) } catch { /* Error is shown in the dialog. */ }
+      }} />
   </>
 }
 
@@ -173,12 +118,14 @@ export function PluginVersionYankButton({ namespace, slug, version, onSuccess }:
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const mutation = useAction(namespace, slug, undefined, onSuccess)
+  const mutation = usePluginGovernanceAction()
   return <>
     <Button size="sm" variant="destructive" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + 'YANK')}</Button>
     <ConfirmDialog open={open} onOpenChange={setOpen} title={t(prefix + 'YANK')}
       description={<>{version}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
       confirmText={t(prefix + 'YANK')} variant="destructive" closeOnConfirm={false}
-      onConfirm={async () => { try { await mutation.mutateAsync({ action: 'YANK', version }); setOpen(false) } catch { /* Error is shown in the dialog. */ } }} />
+      onConfirm={async () => {
+        try { await mutation.mutateAsync({ action: 'YANK', namespace, slug, version }, { onSuccess }); setOpen(false) } catch { /* Error is shown in the dialog. */ }
+      }} />
   </>
 }

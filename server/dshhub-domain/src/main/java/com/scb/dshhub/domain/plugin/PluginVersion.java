@@ -1,6 +1,5 @@
 package com.scb.dshhub.domain.plugin;
 
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import jakarta.persistence.Column;
@@ -97,18 +96,6 @@ public class PluginVersion {
     @Column(name = "avatar_object_key", length = 512)
     private String avatarObjectKey;
 
-    @Column(name = "scan_attempt", nullable = false)
-    private int scanAttempt;
-
-    @Column(name = "scan_lease_owner", length = 64)
-    private String scanLeaseOwner;
-
-    @Column(name = "scan_lease_until")
-    private Instant scanLeaseUntil;
-
-    @Column(name = "scan_next_attempt_at")
-    private Instant scanNextAttemptAt;
-
     @Column(name = "published_at")
     private Instant publishedAt;
 
@@ -131,15 +118,6 @@ public class PluginVersion {
 
     @Column(name = "submission_source", nullable = false, length = 8)
     private String submissionSource;
-
-    @Column(name = "scan_verdict", length = 16)
-    private String scanVerdict;
-
-    @Column(name = "scan_report_id")
-    private Long scanReportId;
-
-    @Column(name = "scan_waived", nullable = false)
-    private boolean scanWaived;
 
     @Column(name = "publish_attempt", nullable = false)
     private int publishAttempt;
@@ -175,7 +153,6 @@ public class PluginVersion {
         this.createdBy = Objects.requireNonNull(createdBy, "createdBy must not be null");
         this.status = PluginVersionStatus.DRAFT;
         this.publishAttempt = 0;
-        this.scanWaived = false;
     }
 
     public static PluginVersion newSubmission(Long pluginId, String version, PluginSourceType sourceType,
@@ -313,40 +290,12 @@ public class PluginVersion {
         this.avatarObjectKey = avatarObjectKey;
     }
 
-    public int getScanAttempt() {
-        return scanAttempt;
-    }
-
-    public String getScanLeaseOwner() {
-        return scanLeaseOwner;
-    }
-
-    public Instant getScanLeaseUntil() {
-        return scanLeaseUntil;
-    }
-
-    public Instant getScanNextAttemptAt() {
-        return scanNextAttemptAt;
-    }
-
     public PluginVersionStatus getStatus() {
         return status;
     }
 
     public PluginSubmitSource getSubmissionSource() {
         return PluginSubmitSource.fromDbValue(submissionSource);
-    }
-
-    public PluginScanVerdict getScanVerdict() {
-        return scanVerdict == null ? null : PluginScanVerdict.fromDbValue(scanVerdict);
-    }
-
-    public Long getScanReportId() {
-        return scanReportId;
-    }
-
-    public boolean isScanWaived() {
-        return scanWaived;
     }
 
     public int getPublishAttempt() {
@@ -442,86 +391,40 @@ public class PluginVersion {
         this.totalSize = totalSize;
     }
 
-    /** New submissions start with a durable version before scanning is dispatched. */
-    public int beginScan() {
+    /**
+     * Acceptance start state. Mirrors {@code SkillVersion#setStatus}: the caller decides
+     * PENDING_REVIEW / UPLOADED from the requested visibility before the scan is triggered.
+     */
+    public void setStatus(PluginVersionStatus status) {
+        this.status = Objects.requireNonNull(status, "status must not be null");
+    }
+
+    /** Enters SCANNING for the round triggered by acceptance. Round identity lives in the audit. */
+    public void beginScan() {
         requireStatus(PluginVersionStatus.DRAFT, PluginVersionStatus.SCAN_FAILED,
-                PluginVersionStatus.UPLOADED);
-        this.scanAttempt += 1;
+                PluginVersionStatus.UPLOADED, PluginVersionStatus.PENDING_REVIEW);
         this.status = PluginVersionStatus.SCANNING;
-        this.scanNextAttemptAt = null;
-        return scanAttempt;
     }
 
-    /** Claim one due scan under a database row lock; an expired lease starts a new attempt. */
-    public int claimScan(Instant now, java.time.Duration lease, String owner) {
-        Objects.requireNonNull(now, "now must not be null");
-        Objects.requireNonNull(lease, "lease must not be null");
-        requireNonBlank(owner, "owner");
-        if (status == PluginVersionStatus.SCANNING) {
-            if (scanLeaseUntil == null || scanLeaseUntil.isAfter(now)) {
-                throw new DomainConflictException("PLUGIN_SCAN_LEASE_ACTIVE", id);
-            }
-        } else {
-            requireStatus(PluginVersionStatus.DRAFT, PluginVersionStatus.SCAN_FAILED);
-            if (scanNextAttemptAt != null && scanNextAttemptAt.isAfter(now)) {
-                throw new DomainConflictException("PLUGIN_SCAN_NOT_DUE", id);
-            }
-        }
-        scanAttempt += 1;
-        status = PluginVersionStatus.SCANNING;
-        scanNextAttemptAt = null;
-        scanLeaseOwner = owner;
-        scanLeaseUntil = now.plus(lease);
-        return scanAttempt;
-    }
-
-    public void scheduleScanRetry(int expectedAttempt, Instant due) {
-        Objects.requireNonNull(due, "due must not be null");
-        failScan(expectedAttempt);
-        scanNextAttemptAt = due;
-    }
-
-    /** A scanner execution failure is distinct from a completed red-line judgement. */
-    public void failScan(int expectedAttempt) {
+    /**
+     * Completes the current scan round. Mirrors the skill side: a private version returns to
+     * {@code UPLOADED} instead of the review queue, and the verdict is not consulted.
+     */
+    public void completeScan(boolean needsReview) {
         requireStatus(PluginVersionStatus.SCANNING);
-        requireScanAttempt(expectedAttempt);
+        this.status = needsReview ? PluginVersionStatus.PENDING_REVIEW : PluginVersionStatus.UPLOADED;
+    }
+
+    /** A scan attempt that ended without a result. */
+    public void failScan() {
+        requireStatus(PluginVersionStatus.SCANNING);
         this.status = PluginVersionStatus.SCAN_FAILED;
-        this.scanLeaseOwner = null;
-        this.scanLeaseUntil = null;
-    }
-
-    /** Completed scanning leaves the artifact staged when review or a waiver blocks release. */
-    public void finishScan(int expectedAttempt, boolean needsReview) {
-        requireStatus(PluginVersionStatus.SCANNING);
-        requireScanAttempt(expectedAttempt);
-        if (scanVerdict == null || scanReportId == null) {
-            throw new IllegalStateException("a completed scan requires an attached report and verdict");
-        }
-        this.status = getScanVerdict() == PluginScanVerdict.RED || !needsReview
-                ? PluginVersionStatus.UPLOADED : PluginVersionStatus.PENDING_REVIEW;
-        this.scanLeaseOwner = null;
-        this.scanLeaseUntil = null;
-    }
-
-    public void requestReviewAfterWaiver() {
-        requireStatus(PluginVersionStatus.UPLOADED);
-        if (getScanVerdict() != PluginScanVerdict.RED || !scanWaived) {
-            throw new DomainConflictException("PLUGIN_SCAN_RED_NOT_WAIVED", id);
-        }
-        this.status = PluginVersionStatus.PENDING_REVIEW;
-    }
-
-    private void requireScanAttempt(int expectedAttempt) {
-        if (expectedAttempt < 1 || scanAttempt != expectedAttempt) {
-            throw new DomainConflictException("PLUGIN_SCAN_STALE_ATTEMPT", expectedAttempt);
-        }
     }
 
     /** Review approval and review-free uploads both enter the same internal publication queue. */
     public void queueInternalPublication() {
         requireStatus(PluginVersionStatus.PENDING_REVIEW, PluginVersionStatus.UPLOADED,
                 PluginVersionStatus.PUBLISH_FAILED);
-        requireReleaseAllowed();
         this.status = PluginVersionStatus.PUBLISHING;
         this.publishError = null;
         this.nextAttemptAt = Instant.now(Clock.systemUTC());
@@ -537,14 +440,12 @@ public class PluginVersion {
 
     public void markAwaitingReview() {
         requireStatus(PluginVersionStatus.UPLOADED);
-        requireReleaseAllowed();
         this.status = PluginVersionStatus.PENDING_REVIEW;
     }
 
     public void markPublished(Instant publishedAt) {
         requireStatus(PluginVersionStatus.PUBLISHING, PluginVersionStatus.PENDING_REVIEW,
                 PluginVersionStatus.UPLOADED);
-        requireReleaseAllowed();
         this.status = PluginVersionStatus.PUBLISHED;
         this.publishedAt = Objects.requireNonNull(publishedAt, "publishedAt must not be null");
         this.publishError = null;
@@ -598,34 +499,9 @@ public class PluginVersion {
         this.status = PluginVersionStatus.YANKED;
     }
 
-    public void attachScanReport(Long reportId, PluginScanVerdict verdict) {
-        this.scanReportId = Objects.requireNonNull(reportId, "reportId must not be null");
-        this.scanVerdict = verdict == null ? null : verdict.dbValue();
-        // A waiver belongs to a report fingerprint. A new report must prove it again.
-        this.scanWaived = false;
-    }
-
-    /** Breaks the report reference before a whole-plugin delete removes submissions and their reports. */
-    public void detachScanReport() {
-        this.scanReportId = null;
-    }
-
-    /**
-     * 标记"该版本的红线裁决已被有效放行"（冗余派生列，真源是 {@code plugin_scan_waiver}）。
-     * 只有 red 可能为真——{@code ck_plugin_version_waived} 会拒绝其他组合。
-     */
-    public void markWaivedRed() {
-        if (getScanVerdict() != PluginScanVerdict.RED) {
-            throw new IllegalStateException("only a red verdict can be waived");
-        }
-        this.scanWaived = true;
-    }
-
-    /** 只检查版本自身；索引生成还必须同时检查父插件是否对外发布。 */
+    /** 只检查版本自身；索引生成还必须同时检查父插件是否对外发布。扫描结论不参与收录判定。 */
     public boolean isIndexable() {
-        return status == PluginVersionStatus.PUBLISHED
-                && scanVerdict != null
-                && (!PluginScanVerdict.fromDbValue(scanVerdict).blocksIndex() || scanWaived);
+        return status == PluginVersionStatus.PUBLISHED;
     }
 
     /** 索引生成使用的完整检查：父插件对外发布且父 id 与本版本匹配。 */
@@ -643,12 +519,6 @@ public class PluginVersion {
             }
         }
         throw new DomainConflictException("PLUGIN_VERSION_STATUS_CONFLICT", this.status);
-    }
-
-    private void requireReleaseAllowed() {
-        if (getScanVerdict() == PluginScanVerdict.RED && !scanWaived) {
-            throw new DomainConflictException("PLUGIN_SCAN_RED_NOT_WAIVED", id);
-        }
     }
 
     private static void requireNonBlank(String value, String field) {

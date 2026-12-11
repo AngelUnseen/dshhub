@@ -27,10 +27,20 @@ vi.mock('react-i18next', async (importOriginal) => ({
 }))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: currentUser }) }))
 vi.mock('@/features/plugin/plugin-submit-button', () => ({ PluginSubmitButton: () => null }))
-vi.mock('@/api/client', async (importOriginal) => ({
-  ...await importOriginal<typeof import('@/api/client')>(),
-  fetchJson: (...args: unknown[]) => fetchJsonMock(...(args as [])),
-}))
+vi.mock('@/api/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/client')>()
+  return {
+    ...actual,
+    fetchJson: (...args: unknown[]) => fetchJsonMock(...(args as [])),
+    // 「我的插件」现在走 useMyPlugins → meApi.getPlugins；URL 仍由同一个构造函数产出，
+    // 断言继续按完整地址核对参数顺序。
+    meApi: {
+      ...actual.meApi,
+      getPlugins: (params: unknown, signal?: AbortSignal) =>
+        fetchJsonMock(`/api/web/me/plugins?${actual.buildMyPluginsQuery(params as never)}`, { signal }),
+    },
+  }
+})
 vi.mock('@/features/plugin/plugin-publish', () => ({
   retryPluginPublish: (...args: unknown[]) => retryPublishMock(...(args as [])),
   describePublishRetryError: (error: unknown) => {
@@ -101,7 +111,7 @@ it('combines URL filters and returns to the first page when the status changes',
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
     '/api/web/me/plugins?page=1&size=10&filter=PUBLISHED&q=dev+tool&namespace=team', expect.anything(),
   ))
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.owned.filters.PENDING_REVIEW' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'plugin.owned.filters.PENDING_REVIEW' }))
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
     '/api/web/me/plugins?page=0&size=10&filter=PENDING_REVIEW&q=dev+tool&namespace=team', expect.anything(),
   ))
@@ -125,8 +135,8 @@ it('falls back to the last existing page when the URL page disappeared', async (
 it('空列表且没有任何筛选时说「还没有插件」，并给出发布引导语', async () => {
   initialSearch = {}
   renderPage()
-  await screen.findByText('plugin.pages.mineEmpty')
-  expect(screen.getByText('plugin.pages.mineEmptyDescription')).toBeTruthy()
+  await screen.findByText('myPlugins.emptyTitle')
+  expect(screen.getByText('myPlugins.emptyDescription')).toBeTruthy()
   // 没有筛选就没有可清的东西：空态不给「清除筛选」。
   expect(screen.queryByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' })).toBeNull()
 })
@@ -134,31 +144,33 @@ it('空列表且没有任何筛选时说「还没有插件」，并给出发布�
 it('有关键词时给「未找到匹配的插件」与清除入口', async () => {
   initialSearch = { q: 'zzz-no-such-plugin' }
   renderPage()
-  await screen.findByText('plugin.pages.mineEmptySearchTitle')
-  expect(screen.getByText('plugin.pages.mineEmptySearchDescription')).toBeTruthy()
+  await screen.findByText('myPlugins.emptySearchTitle')
+  expect(screen.getByText('myPlugins.emptySearchDescription')).toBeTruthy()
   expect(screen.getAllByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' }).length).toBeGreaterThan(0)
 })
 
 it('只有状态筛选时按筛选说明空列表', async () => {
   initialSearch = { filter: 'PUBLISHED' }
   renderPage()
-  await screen.findByText('plugin.pages.mineEmptyFilteredTitle')
-  expect(screen.getByText('plugin.pages.mineEmptyFilteredDescription.PUBLISHED')).toBeTruthy()
-  expect(screen.queryByText('plugin.pages.mineEmpty')).toBeNull()
+  await screen.findByText('myPlugins.emptyFilteredTitle')
+  expect(screen.getByText('myPlugins.emptyFilteredDescription.PUBLISHED')).toBeTruthy()
+  expect(screen.queryByText('myPlugins.emptyTitle')).toBeNull()
 })
 
 it('只有状态筛选时空态不再重复给「清除筛选」，入口只留在筛选面板', async () => {
   initialSearch = { filter: 'PUBLISHED' }
   renderPage()
-  await screen.findByText('plugin.pages.mineEmptyFilteredTitle')
+  await screen.findByText('myPlugins.emptyFilteredTitle')
   // 「我的技能」同形：空态只在有关键词/命名空间时给清除入口。
   expect(screen.getAllByRole('button', { name: 'plugin.visibility.namespaceList.clearFilters' })).toHaveLength(1)
 })
 
 it('加载态用与「我的技能」相同的骨架屏占位', () => {
   fetchJsonMock.mockReturnValue(new Promise(() => {}))
-  renderPage()
-  expect(screen.getByRole('status', { name: 'common.loading' })).toBeTruthy()
+  const { container } = renderPage()
+  // 与技能侧同一段 JSX：三行 h-24 的 shimmer 占位，不带额外的 role/aria 包装。
+  expect(container.querySelectorAll('.animate-shimmer')).toHaveLength(3)
+  expect(screen.queryByRole('status')).toBeNull()
 })
 
 it('状态筛选与「我的技能」共用同一份口径：超管不再多出待审核/已拒绝', async () => {
@@ -169,42 +181,46 @@ it('状态筛选与「我的技能」共用同一份口径：超管不再多出�
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
     '/api/web/me/plugins?page=0&size=10', expect.anything(),
   ))
+  // 与「我的技能」同形：首屏加载整页骨架，等筛选面板出来再做判断。
+  await screen.findByRole('button', { name: 'plugin.owned.filters.HIDDEN' })
   expect(screen.queryByRole('button', { name: 'plugin.owned.filters.PENDING_REVIEW' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'plugin.owned.filters.REJECTED' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'plugin.owned.filters.HIDDEN' })).toBeTruthy()
 })
 
 describe('My Plugins 与 My Skills 同形的卡片信息（P2 展示统一）', () => {
-  it('没有已上架版本时显示「未上架」而不是一律「待审核」，并说明未收录原因', async () => {
+  it('没有已上架版本时显示「未上架」而不是一律「待审核」', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({ publishedVersion: null })]))
     renderPage()
     await screen.findByText('plugin.pages.draftStatus')
-    expect(screen.getByText('plugin.visibility.indexStatus.noListedVersion')).toBeTruthy()
-    // 「待审核」是错的：摘要响应拿不到版本审核状态，不能把草稿 / 在审 / 在发混成一句。
+    //「待审核」是错的：摘要响应拿不到版本审核状态，不能把草稿 / 在审 / 在发混成一句。
     expect(screen.queryByText('plugin.visibility.namespaceList.status.PENDING')).toBeNull()
   })
 
-  it('已上架且公开的插件显示「已收录」', async () => {
+  it('待审可见范围申请与技能侧同形：挂在信息按钮的管理说明上', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({
-      status: 'ACTIVE',
-      visibility: 'PUBLIC',
-      namespaceIsPublic: true,
-      publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
-      statusKey: 'plugin.visibility.status.published',
+      managementState: { ownerReadOnly: false, requestedVisibility: 'PUBLIC' },
+      publishedVersion: { id: 1, version: '1.0.0', status: 'PUBLISHED' },
+      ownerPreviewVersion: { id: 2, version: '1.1.0', status: 'PENDING_REVIEW' },
     })]))
     renderPage()
-    await screen.findByText('plugin.visibility.status.published')
-    expect(screen.getByText('plugin.visibility.indexStatus.listed')).toBeTruthy()
+    // 技能侧同一句话：skillVisibility.pendingList（申请公开 · 审核中，批准前保持当前范围）。
+    await screen.findByText('skillVisibility.pendingList(skillVisibility.PUBLIC)')
   })
 
-  it('已上架但可见范围非公开 / 空间私有时给出对应的未收录原因', async () => {
+  it('卡片不再渲染市场可见性/索引状态字段：技能侧没有这一项，插件侧同样不显示', async () => {
     fetchJsonMock.mockResolvedValue(pageOf([
-      makeItem({ visibility: 'NAMESPACE_ONLY', publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' } }),
-      makeItem({ slug: 'private-space', namespaceIsPublic: false, publishedVersion: { id: 2, version: '1.0.0', status: 'PUBLISHED' } }),
+      makeItem({ status: 'ACTIVE', visibility: 'PUBLIC', namespaceIsPublic: true,
+        publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
+        statusKey: 'plugin.visibility.status.published' }),
+      makeItem({ slug: 'ns-only', visibility: 'NAMESPACE_ONLY',
+        publishedVersion: { id: 2, version: '1.0.0', status: 'PUBLISHED' } }),
+      makeItem({ slug: 'private-space', namespaceIsPublic: false,
+        publishedVersion: { id: 3, version: '1.0.0', status: 'PUBLISHED' } }),
     ]))
     renderPage()
-    await screen.findByText('plugin.visibility.indexStatus.notPublic')
-    expect(screen.getByText('plugin.visibility.indexStatus.privateNamespace')).toBeTruthy()
+    await screen.findByText('plugin.visibility.status.published')
+    expect(screen.queryByText(/plugin\.visibility\.marketStatus\./)).toBeNull()
+    expect(screen.queryByText(/plugin\.visibility\.indexStatus\./)).toBeNull()
   })
 
   it('等待发布的插件按发布阶段显示「发布中」/「发布失败」', async () => {
@@ -217,22 +233,25 @@ describe('My Plugins 与 My Skills 同形的卡片信息（P2 展示统一）', 
     expect(screen.getByText('plugin.review.publishState.FAILED')).toBeTruthy()
   })
 
-  it('已隐藏的插件不显示索引状态，避免「已隐藏」旁边挂着「已收录」', async () => {
+  it('已隐藏的插件仍按「已隐藏」徽标展示，不额外给可见性字段', async () => {
+    // 「已隐藏」是超管的治理视图：与技能侧一样由当前筛推导，行上的 hidden 字段不再单独驱动展示。
+    initialSearch = { filter: 'HIDDEN' }
+    currentUser = { userId: 'admin-1', platformRoles: ['SUPER_ADMIN'] }
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({
       hidden: true,
       publishedVersion: { id: 1, version: '2.0.0', status: 'PUBLISHED' },
     })]))
     renderPage()
     await screen.findByText('plugin.visibility.namespaceList.status.HIDDEN')
-    expect(screen.queryByText(/plugin\.visibility\.indexStatus\./)).toBeNull()
+    expect(screen.queryByText(/plugin\.visibility\.marketStatus\./)).toBeNull()
   })
 })
 
 describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
   it('does not offer the platform HIDDEN filter to non-superadmins', async () => {
     renderPage()
+    await screen.findByRole('button', { name: 'plugin.owned.filters.ALL' })
     expect(screen.queryByRole('button', { name: 'plugin.owned.filters.HIDDEN' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'plugin.owned.filters.ALL' })).toBeTruthy()
   })
 
   it('shows the awaiting-publish block with the queued version for upload-sourced plugins', async () => {
@@ -287,6 +306,8 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
   })
 
   it('shows the hidden badge with priority even when the plugin is still published', async () => {
+    initialSearch = { filter: 'HIDDEN' }
+    currentUser = { userId: 'admin-1', platformRoles: ['SUPER_ADMIN'] }
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({
       status: 'ACTIVE',
       hidden: true,
@@ -351,6 +372,8 @@ describe('与「我的技能」同形的行内结构', () => {
     expect(screen.getByText('@team/demo')).toBeTruthy()
 
     cleanup()
+    initialSearch = { filter: 'HIDDEN' }
+    currentUser = { userId: 'admin-1', platformRoles: ['SUPER_ADMIN'] }
     fetchJsonMock.mockResolvedValue(pageOf([makeItem({
       publishedVersion: { id: 1, version: '1.0.0', status: 'PUBLISHED' },
       hidden: true,

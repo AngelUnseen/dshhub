@@ -64,7 +64,7 @@ class RedissonScanTaskProducerLoggingTest {
         ));
 
         assertThat(loggedMessages()).anyMatch(message -> message.contains(
-                "Published scan task: taskId=task-1, versionId=42, bundleKey=packages/8/42/bundle.zip, hasSkillPath=false"
+                "Published scan task: taskId=task-1, versionId=42, bundleKey=packages/8/42/bundle.zip, hasPackagePath=false"
         ));
     }
 

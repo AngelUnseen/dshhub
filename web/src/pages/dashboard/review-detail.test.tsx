@@ -269,17 +269,15 @@ describe('ReviewDetailPage', () => {
 
   afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-  it('shows frozen plugin evidence and uses the server decision permission', () => {
+  it('shows the plugin version facts and uses the server decision permission', () => {
     const data = {
       id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
       version: '1.2.0', subjectVersionId: 42, status: 'PENDING', canReview: true,
       submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
     }
     useReviewPluginDetailMock.mockReturnValue({ data: {
-      versionId: 42, report: '{"evidence":[]}',
-      packageName: '@example/demo-plugin', version: '1.2.0', tarballSha512: 'sha512-of-staged-package',
-      scanFingerprint: 'scan-fingerprint', scanToolVersion: '1.0.0', scannedAt: '2026-03-19T00:00:01Z',
-      verdict: 'clear', capabilities: ['network'], redLines: [],
+      versionId: 42, packageName: '@example/demo-plugin', version: '1.2.0',
+      tarballSha512: 'sha512-of-staged-package', visibilityChange: null,
     } })
     useReviewDetailMock.mockReturnValue({ data, isLoading: false })
     const { rerender } = render(<ReviewDetailPage />)
@@ -287,8 +285,6 @@ describe('ReviewDetailPage', () => {
     expect(screen.getByRole('note').textContent).toBe('plugin.review.notListed')
     expect(screen.getByText('@example/demo-plugin')).toBeTruthy()
     expect(screen.getByText('sha512-of-staged-package')).toBeTruthy()
-    expect(screen.getByText('scan-fingerprint')).toBeTruthy()
-    expect(screen.getByText(/"evidence": \[\]/)).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'plugin.review.files.title' }))
     expect(useQueryMock).toHaveBeenCalledWith(expect.objectContaining({
       queryKey: ['plugin-review-files', 42], enabled: true,

@@ -13,10 +13,6 @@ import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
 import com.scb.dshhub.domain.plugin.index.PluginIndexVersionRow;
 import com.scb.dshhub.domain.plugin.PluginLabel;
 import com.scb.dshhub.domain.plugin.PluginLabelRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.scan.PluginScanWaiver;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
@@ -69,7 +65,6 @@ public class PluginIndexQueryRepository {
     private final PluginLabelRepository pluginLabels;
     private final LabelDefinitionRepository labelDefinitions;
     private final LabelTranslationRepository labelTranslations;
-    private final PluginScanReportRepository scanReports;
     private final PluginNamespaceContexts namespaceContexts;
     private final PluginOwnerDisplayNames ownerDisplayNames;
 
@@ -79,7 +74,6 @@ public class PluginIndexQueryRepository {
                                       PluginLabelRepository pluginLabels,
                                       LabelDefinitionRepository labelDefinitions,
                                       LabelTranslationRepository labelTranslations,
-                                      PluginScanReportRepository scanReports,
                                       PluginNamespaceContexts namespaceContexts,
                                       PluginOwnerDisplayNames ownerDisplayNames) {
         this.entityManager = Objects.requireNonNull(entityManager, "entityManager must not be null");
@@ -88,7 +82,6 @@ public class PluginIndexQueryRepository {
         this.pluginLabels = Objects.requireNonNull(pluginLabels, "pluginLabels must not be null");
         this.labelDefinitions = Objects.requireNonNull(labelDefinitions, "labelDefinitions must not be null");
         this.labelTranslations = Objects.requireNonNull(labelTranslations, "labelTranslations must not be null");
-        this.scanReports = Objects.requireNonNull(scanReports, "scanReports must not be null");
         this.namespaceContexts = Objects.requireNonNull(namespaceContexts,
                 "namespaceContexts must not be null");
         this.ownerDisplayNames = Objects.requireNonNull(ownerDisplayNames,
@@ -156,14 +149,6 @@ public class PluginIndexQueryRepository {
 
         List<Long> pluginIds = indexable.stream().map(Plugin::getId).toList();
         Map<Long, List<PluginVersion>> versionsByPlugin = loadVersions(pluginIds);
-        List<Long> versionIds = versionsByPlugin.values().stream().flatMap(List::stream).map(PluginVersion::getId).toList();
-        Map<Long, PluginScanReport> latestReports = versionIds.isEmpty() ? Map.of() : scanReports.findLatestSucceededByVersionIdIn(versionIds).stream()
-                .collect(java.util.stream.Collectors.toMap(PluginScanReport::getPluginVersionId, java.util.function.Function.identity()));
-        List<String> redFingerprints = latestReports.values().stream().filter(r -> r.getVerdict() == PluginScanVerdict.RED)
-                .map(PluginScanReport::getFingerprint).filter(Objects::nonNull).distinct().toList();
-        List<PluginScanWaiver> effectiveWaivers = redFingerprints.isEmpty() ? List.of() : entityManager.createQuery(
-                "select w from PluginScanWaiver w where w.fingerprint in :fingerprints and w.revokedAt is null and w.revokedBy is null", PluginScanWaiver.class)
-                .setParameter("fingerprints", redFingerprints).getResultList();
         Map<Long, String> primaryCategoryByPlugin = loadPrimaryCategories(pluginIds);
         Map<String, String> ownerNames = ownerDisplayNames.resolve(
                 indexable.stream().map(Plugin::getOwnerId).toList());
@@ -172,15 +157,15 @@ public class PluginIndexQueryRepository {
         for (Plugin plugin : indexable) {
             List<PluginVersion> listedVersions = versionsByPlugin.getOrDefault(plugin.getId(), List.of());
             if (listedVersions.isEmpty() || listedVersions.stream().filter(v -> Objects.equals(v.getId(), plugin.getLatestVersionId()))
-                    .noneMatch(v -> allowedReport(plugin, v, latestReports.get(v.getId()), effectiveWaivers))) {
+                    .noneMatch(PluginVersion::isIndexable)) {
                 // 0 个 PUBLISHED 版本 → 整个插件不进索引（versions 不能为空）。
                 continue;
             }
             Namespace namespace = namespacesById.get(plugin.getNamespaceId());
             List<PluginIndexVersionRow> rows = new ArrayList<>(listedVersions.size());
             for (PluginVersion version : listedVersions) {
-                PluginScanReport report = latestReports.get(version.getId());
-                if (allowedReport(plugin, version, report, effectiveWaivers)) rows.add(new PluginIndexVersionRow(version, report.getTarballSha512()));
+                // 扫描结论只进审计，不再决定版本是否可收录（与技能侧一致）。
+                if (version.isIndexable()) rows.add(new PluginIndexVersionRow(version));
             }
             entries.add(new PluginIndexEntry(plugin, namespace.getSlug(), namespace.getDisplayName(),
                     ownerNames.get(plugin.getOwnerId()), primaryCategoryByPlugin.get(plugin.getId()),
@@ -258,13 +243,5 @@ public class PluginIndexQueryRepository {
         Map<Long, String> result = new HashMap<>();
         primary.forEach((pluginId, definition) -> result.put(pluginId, definition.getSlug()));
         return result;
-    }
-
-    private boolean allowedReport(Plugin plugin, PluginVersion version, PluginScanReport report, List<PluginScanWaiver> waivers) {
-        if (report == null || report.getVerdict() == null) return false;
-        if (report.getVerdict() != PluginScanVerdict.RED) return true;
-        return report.getFingerprint() != null && waivers.stream().anyMatch(waiver -> waiver.isEffective()
-                && plugin.getPackageName().equals(waiver.getPackageName()) && version.getVersion().equals(waiver.getVersion())
-                && report.getFingerprint().equals(waiver.getFingerprint()));
     }
 }

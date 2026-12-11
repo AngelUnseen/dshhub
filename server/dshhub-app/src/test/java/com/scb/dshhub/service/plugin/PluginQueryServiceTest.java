@@ -183,6 +183,26 @@ class PluginQueryServiceTest {
     }
 
     @Test
+    void presentationComesFromTheRequestedVersionOverrides() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+        versions.findByPluginId(10L).stream().filter(row -> "1.1.0".equals(row.getVersion()))
+                .forEach(row -> row.setSourcePayload(Map.of("presentation", Map.of("shortDescription", "Custom summary", "overview", "# Custom"))));
+        var result = service.readPluginPresentation("team-a", "hello", "1.1.0", null, Map.of(), Set.of());
+        assertThat(result.shortDescription()).isEqualTo("Custom summary");
+        assertThat(result.overview()).isEqualTo("# Custom");
+    }
+
+    @Test
+    @DisplayName("没有自定义覆盖的版本回空值，不拿当前包内容或 README 顶替")
+    void presentationDoesNotFallBackToPackageContent() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+        // 这个版本没有 README 快照、也没有 presentation：两个字段都必须为空。
+        var result = service.readPluginPresentation("team-a", "hello", "1.1.0", null, Map.of(), Set.of());
+        assertThat(result.shortDescription()).isNull();
+        assertThat(result.overview()).isNull();
+    }
+
+    @Test
     @DisplayName("未上架版本只对能管理的人可读；看不到详情的人也拿不到正文")
     void fileReusesTheDetailAccessGates() {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);
@@ -192,6 +212,8 @@ class PluginQueryServiceTest {
 
         assertThatThrownBy(() -> service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
                 null, Map.of(), Set.of()))
+                .isInstanceOf(DomainForbiddenException.class);
+        assertThatThrownBy(() -> service.readPluginPresentation("team-a", "hello", "1.1.0", null, Map.of(), Set.of()))
                 .isInstanceOf(DomainForbiddenException.class);
     }
 
@@ -423,7 +445,6 @@ class PluginQueryServiceTest {
         PluginVersion publishing = new PluginVersion(10L, "2.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(publishing, "id", 30L);
-        publishing.attachScanReport(3L, null);
         when(versions.findByPluginId(10L)).thenReturn(List.of(listedVersion(20L, 10L, "1.0.0", 1_700_000_000L),
                 publishing));
         // 非管理者走仓储层的状态过滤（与技能侧 findBySkillIdAndStatus 同一写法）。
@@ -796,9 +817,6 @@ class PluginQueryServiceTest {
     }
 
     private static void completeScan(PluginVersion version, Long reportId) {
-        int attempt = version.beginScan();
-        version.attachScanReport(reportId,
-                com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
     }
 }

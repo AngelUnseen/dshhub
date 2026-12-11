@@ -697,6 +697,20 @@
     },
     "publishSkill": "Publish Skill"
   },
+  "myPlugins": {
+    "emptyTitle": "No plugins yet",
+    "emptyDescription": "Start publishing your first plugin",
+    "emptySearchTitle": "No matching plugins",
+    "emptySearchDescription": "Try adjusting your keyword or switching namespace",
+    "emptyFilteredTitle": "No plugins match this filter",
+    "emptyFilteredDescription": {
+      "PENDING_REVIEW": "There are no plugins waiting for review right now.",
+      "PUBLISHED": "There are no published plugins right now.",
+      "REJECTED": "There are no rejected plugins right now.",
+      "ARCHIVED": "There are no archived plugins right now.",
+      "HIDDEN": "There are no hidden plugins right now."
+    }
+  },
   "myNamespaces": {
     "title": "My Namespaces",
     "subtitle": "Manage your namespaces and teams",
@@ -3977,7 +3991,23 @@
       "coordinateCopied": "Plugin coordinate copied",
       "coordinateCopyFailed": "Failed to copy the plugin coordinate. Please try again.",
       "metadataDetails": "Plugin info",
-      "metadataDetailsFor": "View full details for “{{plugin}}”"
+      "metadataDetailsFor": "View full details for “{{plugin}}”",
+      "ownerReadOnly": "You are no longer in this namespace, so you can only view and install the plugins you published; changes are disabled.",
+      "archiveConfirmTitle": "Archive plugin",
+      "archiveConfirmDescription": "After archiving, regular users can no longer see or download “{{plugin}}”. Continue?",
+      "archiveSuccessTitle": "Plugin archived",
+      "archiveSuccessDescription": "“{{plugin}}” has been archived.",
+      "archiveErrorTitle": "Failed to archive plugin",
+      "unarchiveConfirmTitle": "Restore plugin",
+      "unarchiveConfirmDescription": "After restoring, “{{plugin}}” becomes visible again and can receive new versions.",
+      "unarchiveSuccessTitle": "Plugin restored",
+      "unarchiveSuccessDescription": "“{{plugin}}” is restored and can publish new versions again.",
+      "unarchiveErrorTitle": "Failed to restore plugin",
+      "restoreHiddenConfirmTitle": "Restore hidden plugin",
+      "restoreHiddenConfirmDescription": "After restoring, “{{plugin}}” returns to the product entry points regular users can see.",
+      "restoreHiddenSuccessTitle": "Plugin shown again",
+      "restoreHiddenSuccessDescription": "“{{plugin}}” has been removed from the hidden plugin list.",
+      "restoreHiddenErrorTitle": "Failed to restore hidden plugin"
     },
     "governance": {
       "manage": "Manage plugin",
@@ -4135,7 +4165,8 @@
         "chooseFile": "Select a file to view it.",
         "retry": "Retry",
         "folderSummary": "{{count}} files · {{size}}"
-      }
+      },
+      "scanStatus": "Scan status"
     },
     "versionState": {
       "DRAFT": "Draft",
@@ -4165,18 +4196,6 @@
       "draftStatus": "Not listed",
       "publishNew": "Publish New Plugin",
       "filterLabel": "Plugin filters",
-      "mineEmpty": "No plugins yet",
-      "mineEmptyDescription": "Start publishing your first plugin",
-      "mineEmptySearchTitle": "No matching plugins",
-      "mineEmptySearchDescription": "Try adjusting your keyword or switching namespace",
-      "mineEmptyFilteredTitle": "No plugins match this filter",
-      "mineEmptyFilteredDescription": {
-        "PENDING_REVIEW": "There are no plugins waiting for review right now.",
-        "PUBLISHED": "There are no published plugins right now.",
-        "REJECTED": "There are no rejected plugins right now.",
-        "ARCHIVED": "There are no archived plugins right now.",
-        "HIDDEN": "There are no hidden plugins right now."
-      },
       "resultCount": "Plugins: {{count}}",
       "list": "Plugins",
       "index": "Index source",
@@ -4299,6 +4318,16 @@
     "submit": {
       "title": "Submit a plugin",
       "subtitle": "Upload a plugin to DSHHub",
+      "loadingTarget": "Loading plugin…",
+      "targetUnavailable": "Unable to load the plugin to update. Please retry.",
+      "targetMismatch": "Choose a plugin package belonging to {{name}}.",
+      "updateTitle": "Update plugin",
+      "updateSubtitle": "Save or remove the avatar independently with immediate effect, or upload a package to publish a new version.",
+      "updateNamePlaceholder": "Current name: {{name}}",
+      "avatar": {
+        "title": "Plugin avatar",
+        "optionalTitle": "Plugin avatar (optional)"
+      },
       "source": {
         "title": "Plugin source",
         "required": "Upload a plugin package or enter a repository URL.",
@@ -4463,15 +4492,6 @@
         "public": "Enters the index: searchable in DSH",
         "namespaceOnly": "Not in the index: only namespace members can see it on this site",
         "private": "Not in the index: only the author can see it"
-      },
-      "indexStatus": {
-        "notPublic": "Not included: the visibility scope is not public",
-        "label": "Index status",
-        "listed": "Indexed",
-        "pending": "Pending rebuild",
-        "privateNamespace": "Excluded: private namespace",
-        "redLine": "Excluded: latest version has a red-line finding",
-        "noListedVersion": "Excluded: no listed version"
       },
       "change": {
         "confirm": "Narrowing visibility to {{scope}} takes effect immediately. Submit again to widen visibility.",

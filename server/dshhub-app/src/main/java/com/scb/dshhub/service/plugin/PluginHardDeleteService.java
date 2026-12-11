@@ -8,7 +8,8 @@ import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
+import com.scb.dshhub.domain.security.SecurityScanService;
+import com.scb.dshhub.domain.security.SecuritySubjectType;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.metrics.DSHHubMetrics;
@@ -31,7 +32,7 @@ public class PluginHardDeleteService {
     private final PluginRepository pluginRepository;
     private final PluginVersionRepository pluginVersionRepository;
     private final PluginFileRepository pluginFileRepository;
-    private final PluginScanReportRepository scanReportRepository;
+    private final SecurityScanService securityScanService;
     private final ReviewTaskRepository reviewTaskRepository;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
@@ -41,7 +42,7 @@ public class PluginHardDeleteService {
 
     public PluginHardDeleteService(PluginRepository pluginRepository, PluginVersionRepository pluginVersionRepository,
                                    PluginFileRepository pluginFileRepository,
-                                   PluginScanReportRepository scanReportRepository,
+                                   SecurityScanService securityScanService,
                                    ReviewTaskRepository reviewTaskRepository,
                                    AuditLogService auditLogService, RequestIdAccessor requestIdAccessor,
                                    ObjectStorageService objectStorageService,
@@ -50,7 +51,7 @@ public class PluginHardDeleteService {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
         this.pluginFileRepository = pluginFileRepository;
-        this.scanReportRepository = scanReportRepository;
+        this.securityScanService = securityScanService;
         this.reviewTaskRepository = reviewTaskRepository;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
@@ -72,14 +73,11 @@ public class PluginHardDeleteService {
             }
             pluginFileRepository.deleteByVersionId(version.getId());
             reviewTaskRepository.deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, version.getId());
-            // fk_plugin_version_scan_report 阻止先删报告：先断开版本的报告指针再删报告行。
-            version.detachScanReport();
+            // 与技能侧硬删除同一条收尾：审计行随版本一起物理删除，不留下无主的扫描记录。
+            securityScanService.hardDeleteByVersionId(version.getId(), SecuritySubjectType.PLUGIN_VERSION);
             pluginVersionRepository.save(version);
         }
         pluginVersionRepository.flush();
-        for (PluginVersion version : versions) {
-            scanReportRepository.detachVersion(version.getId());
-        }
         storageKeys.add(plugin.getActiveAvatarId());
 
         plugin.clearLatestVersion();

@@ -16,10 +16,10 @@ import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
 import com.scb.dshhub.domain.plugin.PluginLabelRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
@@ -69,7 +69,7 @@ class S23IndexVisibilityFilterTest {
         when(typedQuery.setMaxResults(anyInt())).thenReturn(typedQuery);
         repository = new PluginIndexQueryRepository(entityManager, namespaces, versions,
                 mock(PluginLabelRepository.class), mock(LabelDefinitionRepository.class),
-                mock(LabelTranslationRepository.class), successfulReports(),
+                mock(LabelTranslationRepository.class),
                 new PluginNamespaceContexts(), mock(PluginOwnerDisplayNames.class));
     }
 
@@ -165,27 +165,13 @@ class S23IndexVisibilityFilterTest {
         PluginVersion row = new PluginVersion(pluginId, version, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
-        promoteToPublished(row, id, publishTimestamp);
+        promoteToPublished(row, publishTimestamp);
         return row;
     }
 
-    /** A listed row must walk the real lifecycle: a PUBLISHED version always carries a verdict. */
-    private static void promoteToPublished(PluginVersion version, Long reportId, long publishTimestamp) {
-        int attempt = version.beginScan();
-        version.attachScanReport(reportId + 100_000L, PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+    /** A listed row must walk the real lifecycle; scan conclusions are not part of the index. */
+    private static void promoteToPublished(PluginVersion version, long publishTimestamp) {
+        version.setStatus(PluginVersionStatus.UPLOADED);
         version.markPublished(Instant.ofEpochSecond(publishTimestamp));
-    }
-    private static PluginScanReportRepository successfulReports() {
-        var reports = mock(PluginScanReportRepository.class);
-        when(reports.findLatestSucceededByVersionIdIn(org.mockito.ArgumentMatchers.anyList())).thenAnswer(call -> {
-            java.util.List<Long> ids = call.getArgument(0);
-            return ids.stream().map(id -> {
-                return com.scb.dshhub.domain.plugin.scan.PluginScanReport.forVersion(id, 1,
-                        com.scb.dshhub.domain.plugin.scan.ScanReportStatus.SUCCESS,
-                        com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR, "test", 2);
-            }).toList();
-        });
-        return reports;
     }
 }

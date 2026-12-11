@@ -3,15 +3,17 @@ package com.scb.dshhub.domain.plugin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.ScanReportStatus;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
-import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
+/**
+ * 版本状态机里与扫描相关的那一段。
+ *
+ * <p>扫描轮次、租约、重试与裁决都已迁到 {@code security_audit} / {@code scan_task_outbox}，
+ * 版本行只剩"进 SCANNING / 出 SCANNING"两个动作，与技能侧同形。
+ */
 class PluginVersionTargetLifecycleTest {
 
     private PluginVersion newVersion() {
@@ -20,62 +22,65 @@ class PluginVersionTargetLifecycleTest {
     }
 
     @Test
-    void scanFailureCanRetryWithoutBecomingAReviewDecision() {
+    void scanFailureIsTerminalUntilTheVersionReentersScanning() {
         PluginVersion version = newVersion();
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.DRAFT);
-        int firstAttempt = version.beginScan();
-        version.failScan(firstAttempt);
+
+        version.beginScan();
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCANNING);
+
+        version.failScan();
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_FAILED);
-        int secondAttempt = version.beginScan();
-        version.attachScanReport(9L, PluginScanVerdict.CLEAR);
-        assertThatThrownBy(() -> version.finishScan(firstAttempt, true))
-                .isInstanceOf(DomainConflictException.class);
-        version.finishScan(secondAttempt, true);
+
+        // 重扫入口与技能侧一致：SCAN_FAILED 可以重新进入 SCANNING。
+        version.beginScan();
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCANNING);
+    }
+
+    @Test
+    void aCompletedScanWithoutReviewLeavesTheVersionUploaded() {
+        PluginVersion version = newVersion();
+        version.beginScan();
+
+        version.completeScan(false);
+
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.UPLOADED);
+    }
+
+    @Test
+    void aCompletedScanThatNeedsReviewEntersTheQueue() {
+        PluginVersion version = newVersion();
+        version.beginScan();
+
+        version.completeScan(true);
+
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
     }
 
     @Test
-    void scanLeaseExpiryStartsANewAttemptAndFencesTheOldResult() {
+    void scanCompletionOutsideScanningIsRejected() {
         PluginVersion version = newVersion();
-        Instant now = Instant.parse("2026-12-06T00:00:00Z");
-        int first = version.claimScan(now, Duration.ofMinutes(5), "worker-1");
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCANNING);
-        assertThatThrownBy(() -> version.claimScan(now.plusSeconds(1), Duration.ofMinutes(5), "worker-2"))
+        assertThatThrownBy(() -> version.completeScan(false))
                 .isInstanceOf(DomainConflictException.class);
-
-        int second = version.claimScan(now.plus(Duration.ofMinutes(5)), Duration.ofMinutes(5), "worker-2");
-        assertThat(second).isEqualTo(first + 1);
-        assertThatThrownBy(() -> version.failScan(first)).isInstanceOf(DomainConflictException.class);
-        version.scheduleScanRetry(second, now.plus(Duration.ofMinutes(7)));
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_FAILED);
-        assertThat(version.getScanLeaseOwner()).isNull();
-        assertThat(version.getScanNextAttemptAt()).isEqualTo(now.plus(Duration.ofMinutes(7)));
-        assertThatThrownBy(() -> version.claimScan(now.plus(Duration.ofMinutes(6)),
-                Duration.ofMinutes(5), "worker-3")).isInstanceOf(DomainConflictException.class);
-        assertThat(version.claimScan(now.plus(Duration.ofMinutes(7)),
-                Duration.ofMinutes(5), "worker-3")).isEqualTo(second + 1);
+        assertThatThrownBy(version::failScan)
+                .isInstanceOf(DomainConflictException.class);
     }
 
     @Test
-    void redLineStaysUploadedAndBlocksPublication() {
+    void aRedLineVerdictNoLongerBlocksPublication() {
+        // 扫描结论只进审计：待审版本可以直接进代发队列，没有任何裁决闸门。
         PluginVersion version = newVersion();
-        int attempt = version.beginScan();
-        version.attachScanReport(9L, PluginScanVerdict.RED);
-        version.finishScan(attempt, true);
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.UPLOADED);
-        assertThatThrownBy(version::queueInternalPublication)
-                .isInstanceOf(DomainConflictException.class);
-        version.markWaivedRed();
+        version.setStatus(PluginVersionStatus.PENDING_REVIEW);
+
         version.queueInternalPublication();
+
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
     }
 
     @Test
     void publicationFailureRequiresExplicitRetry() {
         PluginVersion version = newVersion();
-        int attempt = version.beginScan();
-        version.attachScanReport(9L, PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         version.queueInternalPublication();
         version.failPublication("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
@@ -87,26 +92,14 @@ class PluginVersionTargetLifecycleTest {
     }
 
     @Test
-    void waivedRedCanBeIndexedOnlyAfterItIsPublished() {
+    void onlyAPublishedVersionIsIndexable() {
         PluginVersion version = newVersion();
-        int attempt = version.beginScan();
-        version.attachScanReport(9L, PluginScanVerdict.RED);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         assertThat(version.isIndexable()).isFalse();
-        version.markWaivedRed();
+
         version.queueInternalPublication();
         version.markPublished(Instant.ofEpochMilli(123L));
-        assertThat(version.isIndexable()).isTrue();
-    }
 
-    @Test
-    void versionOwnedReportCarriesOnlyTheVersionId() {
-        PluginScanReport report = PluginScanReport.forVersion(42L, 2, ScanReportStatus.SUCCESS,
-                PluginScanVerdict.RED, "scanner", 1);
-        assertThat(report.getPluginVersionId()).isEqualTo(42L);
-        assertThat(report.getAttemptNo()).isEqualTo(2);
-        assertThatThrownBy(() -> PluginScanReport.forVersion(42L, 3, ScanReportStatus.FAILED,
-                PluginScanVerdict.CLEAR, "scanner", 1))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(version.isIndexable()).isTrue();
     }
 }

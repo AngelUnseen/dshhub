@@ -6,6 +6,8 @@ import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
+import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillVisibility;
 import java.util.Optional;
@@ -15,10 +17,13 @@ import org.springframework.stereotype.Component;
 /**
  * Single owner of the team-only automatic publication scope rules.
  *
- * <p>The permission covers only ordinary submissions that keep a Skill team-only: the first
- * publication of a new Skill directly as {@code NAMESPACE_ONLY}, or a new version of a Skill that is
- * already {@code NAMESPACE_ONLY}. Any visibility change, including an upload whose target differs
- * from the Skill's current visibility, is out of scope. Specialized workflows never call this policy.
+ * <p>The permission covers only ordinary submissions that keep the subject team-only: the first
+ * publication of a new subject directly as {@code NAMESPACE_ONLY}, or a new version of a subject
+ * that is already {@code NAMESPACE_ONLY}. Any visibility change, including an upload whose target
+ * differs from the current visibility, is out of scope. Specialized workflows never call this policy.
+ *
+ * <p>Skills and plugins share these rules; only the aggregations differ, so each subject type has
+ * its own overload. Neither overload knows anything about scanning or review decisions.
  */
 @Component
 public class TeamAutoPublicationPolicy {
@@ -48,6 +53,30 @@ public class TeamAutoPublicationPolicy {
             return Optional.empty();
         }
         if (!submitterId.equals(skill.getOwnerId())) {
+            return Optional.empty();
+        }
+        return activeGrant(namespace.getId(), submitterId);
+    }
+
+    /**
+     * Plugin counterpart of the Skill overload: same capability, same scope, same owner rule.
+     *
+     * @param maySubmit whether the accepted request carried submit capability; the route policy
+     *                  decides this before the domain is reached
+     */
+    public Optional<UUID> grantForSubmission(Namespace namespace,
+                                             Plugin plugin,
+                                             boolean newPlugin,
+                                             PluginVisibility targetVisibility,
+                                             String submitterId,
+                                             boolean maySubmit) {
+        if (!maySubmit || targetVisibility != PluginVisibility.NAMESPACE_ONLY || !isActiveTeam(namespace)) {
+            return Optional.empty();
+        }
+        if (!newPlugin && plugin.getVisibility() != PluginVisibility.NAMESPACE_ONLY) {
+            return Optional.empty();
+        }
+        if (!submitterId.equals(plugin.getOwnerId())) {
             return Optional.empty();
         }
         return activeGrant(namespace.getId(), submitterId);

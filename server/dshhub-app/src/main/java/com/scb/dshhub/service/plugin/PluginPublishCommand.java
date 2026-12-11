@@ -38,11 +38,18 @@ public record PluginPublishCommand(String namespaceSlug,
                                    String shortDescription,
                                    String overview,
                                    AvatarAction avatarAction,
-                                   String avatarUploadId) {
+                                   String avatarUploadId, String expectedSlug, String expectedPackageName) {
 
-    /** 插件发布页只提供「沿用/替换」：新增时没有移除按钮，与技能新增页一致。 */
+    public PluginPublishCommand(String namespaceSlug, String sourceType, String originalFilename, byte[] bytes, String gitUrl, String visibility, List<String> confirmedWarnings, String displayName, String shortDescription, String overview, AvatarAction avatarAction, String avatarUploadId) {
+        this(namespaceSlug, sourceType, originalFilename, bytes, gitUrl, visibility, confirmedWarnings, displayName, shortDescription, overview, avatarAction, avatarUploadId, null, null);
+    }
+
+    /**
+     * 头像动作。{@code REMOVE} 只在「更新现有插件」出现，且必须冻结进版本：
+     * 上架时清空 {@code active_avatar_id}，并压住包内图标的兜底，否则删除会被新包图标覆盖。
+     */
     public enum AvatarAction {
-        KEEP, REPLACE
+        KEEP, REPLACE, REMOVE
     }
 
     public PluginPublishCommand {

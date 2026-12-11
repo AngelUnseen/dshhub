@@ -629,8 +629,18 @@ export interface PluginAvatarUploadStaged {
   expiresAt: string
 }
 
-/** 插件发布页选填头像：只暂存到私有键，受理时随 publish 消费。 */
+/** 插件头像先暂存；可随版本消费，也可独立保存或删除当前头像。 */
 export const pluginAvatarApi = {
+  submit(namespace: string, slug: string, uploadId: string): Promise<void> {
+    return fetchJson<void>(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/avatar`, {
+      method: 'POST', headers: getCsrfHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ uploadId }),
+    })
+  },
+  delete(namespace: string, slug: string): Promise<void> {
+    return fetchJson<void>(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/avatar`, {
+      method: 'DELETE', headers: getCsrfHeaders(),
+    })
+  },
   stage(file: Blob): Promise<PluginAvatarUploadStaged> {
     const body = new FormData()
     body.append('file', file, 'avatar.png')
@@ -1537,6 +1547,17 @@ export const governanceApi = {
   },
 }
 
+export type MyPluginsQuery = { page?: number; size?: number; filter?: string; q?: string; namespace?: string }
+
+/** 参数顺序固定为 page/size/filter/q/namespace：列表查询与日志里的 URL 都按这个顺序核对。 */
+export function buildMyPluginsQuery(params: MyPluginsQuery = {}): string {
+  const searchParams = new URLSearchParams({ page: String(params.page ?? 0), size: String(params.size ?? 10) })
+  if (params.filter) searchParams.set('filter', params.filter)
+  if (params.q) searchParams.set('q', params.q)
+  if (params.namespace) searchParams.set('namespace', params.namespace)
+  return searchParams.toString()
+}
+
 export const meApi = {
   async getSkills(params?: { page?: number; size?: number; filter?: string; q?: string; namespace?: string }): Promise<{ items: SkillSummary[]; total: number; page: number; size: number }> {
     const searchParams = new URLSearchParams()
@@ -1600,6 +1621,16 @@ export const meApi = {
     }
 
     return items
+  },
+
+  /** 「我的插件」列表：与 getSkills 同形，筛选/关键字/命名空间都走同一组 query 参数。 */
+  async getPlugins(
+    params: MyPluginsQuery = {},
+    signal?: AbortSignal,
+  ): Promise<components['schemas']['PageResponsePluginSummaryResponse']> {
+    return fetchJson<components['schemas']['PageResponsePluginSummaryResponse']>(
+      `${WEB_API_PREFIX}/me/plugins?${buildMyPluginsQuery(params)}`, { signal },
+    )
   },
 }
 

@@ -16,9 +16,12 @@ import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.validation.PluginSlugRules;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
+import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.domain.review.ReviewTaskStatus;
+import com.scb.dshhub.domain.security.SecurityScanService;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.observability.RequestIdAccessor;
@@ -58,6 +61,10 @@ public class PluginVersionAcceptService {
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final ObjectMapper objectMapper;
+    private final SecurityScanService securityScanService;
+    private final PluginVersionStateService versionState;
+    private final com.scb.dshhub.domain.review.TeamAutoPublicationPolicy teamAutoPublicationPolicy;
+    private final org.springframework.context.ApplicationEventPublisher events;
 
     public PluginVersionAcceptService(PluginRepository plugins,
                                       PluginVersionRepository versions,
@@ -68,7 +75,11 @@ public class PluginVersionAcceptService {
                                       PluginVersionArtifactWriter artifactWriter,
                                       AuditLogService auditLogService,
                                       RequestIdAccessor requestIdAccessor,
-                                      ObjectMapper objectMapper) {
+                                      ObjectMapper objectMapper,
+                                      SecurityScanService securityScanService,
+                                      PluginVersionStateService versionState,
+                                      com.scb.dshhub.domain.review.TeamAutoPublicationPolicy teamAutoPublicationPolicy,
+                                      org.springframework.context.ApplicationEventPublisher events) {
         this.plugins = Objects.requireNonNull(plugins);
         this.versions = Objects.requireNonNull(versions);
         this.governance = Objects.requireNonNull(governance);
@@ -79,6 +90,10 @@ public class PluginVersionAcceptService {
         this.auditLogService = Objects.requireNonNull(auditLogService);
         this.requestIdAccessor = Objects.requireNonNull(requestIdAccessor);
         this.objectMapper = Objects.requireNonNull(objectMapper);
+        this.securityScanService = Objects.requireNonNull(securityScanService);
+        this.versionState = Objects.requireNonNull(versionState);
+        this.teamAutoPublicationPolicy = Objects.requireNonNull(teamAutoPublicationPolicy);
+        this.events = Objects.requireNonNull(events);
     }
 
     /**
@@ -91,6 +106,7 @@ public class PluginVersionAcceptService {
                                        PluginVisibility visibility,
                                        String actorId,
                                        boolean autoPublish,
+                                       java.util.Set<String> tokenCapabilities,
                                        AuditRequestContext auditContext) {
         // 同空间已有该包名时返回聚合本身：后续「撤回旧待审 / 替换同坐标版本」都要用它。
         Plugin owner = checkPackageNameAvailability(pkg.packageName(), namespace.getId());
@@ -112,7 +128,7 @@ public class PluginVersionAcceptService {
             }
         }
         return createVersion(pkg, command, namespace, owner == null ? null : owner.getId(),
-                visibility, actorId, autoPublish, auditContext);
+                visibility, actorId, autoPublish, tokenCapabilities, auditContext);
     }
 
     /** 与技能侧 {@code SkillVisibilityService#assertNoPendingVisibility} 同名同义。 */
@@ -182,6 +198,22 @@ public class PluginVersionAcceptService {
         }
     }
 
+    /** Scanner coordinates: npm uses {@code name@version}, git pins the frozen commit. */
+    private static java.util.Map<String, String> scanOptions(PluginPackageIntakeService.Prepared pkg,
+                                                             boolean git) {
+        java.util.Map<String, String> options = new java.util.LinkedHashMap<>();
+        options.put("packageName", pkg.packageName());
+        options.put("version", pkg.version());
+        if (git) {
+            String url = pkg.repositoryUrl() == null ? "" : pkg.repositoryUrl();
+            String commit = pkg.gitCommit() == null ? "" : pkg.gitCommit();
+            options.put("spec", url + "@" + commit);
+        } else {
+            options.put("spec", pkg.packageName() + "@" + pkg.version());
+        }
+        return options;
+    }
+
     private PluginSubmitAccepted createVersion(PluginPackageIntakeService.Prepared pkg,
                                                PluginPublishCommand command,
                                                Namespace namespace,
@@ -189,6 +221,7 @@ public class PluginVersionAcceptService {
                                                PluginVisibility visibility,
                                                String actorId,
                                                boolean autoPublish,
+                                               java.util.Set<String> tokenCapabilities,
                                                AuditRequestContext auditContext) {
         String slug = PluginSlugRules.fromPackageName(pkg.packageName());
         boolean git = pkg.source() == PluginSubmitSource.GIT;
@@ -198,7 +231,12 @@ public class PluginVersionAcceptService {
         PluginMetadata presented = presentationOf(
                 new PluginMetadata(pkg.packageName(), null, pkg.version(), null, Map.of()), command);
 
+        // 与技能侧 SkillPublishService 同一条口径：null 表示会话（非 API token），恒可提交。
+        boolean maySubmit = tokenCapabilities == null
+                || tokenCapabilities.contains(com.scb.dshhub.domain.skill.service.SkillTokenCapabilityPolicy.SUBMIT);
+
         PluginVersion created;
+        java.util.UUID autoPublicationGrant = null;
         try {
             Plugin plugin = pluginId == null
                     ? plugins.save(new Plugin(namespace.getId(), slug, pkg.packageName(),
@@ -209,8 +247,21 @@ public class PluginVersionAcceptService {
             if (pluginId == null) {
                 applyInitialPresentation(plugin, presented, pkg);
             }
+            // 与技能侧 SkillPublishService 同一条资格捕获：只有普通单插件、目标仍是
+            // NAMESPACE_ONLY 的提交才可能免审直发；直发（SUPER_ADMIN）与范围变更都不在内。
+            if (!autoPublish) {
+                autoPublicationGrant = teamAutoPublicationPolicy.grantForSubmission(
+                                namespace, plugin, pluginId == null, visibility, actorId, maySubmit)
+                        .orElse(null);
+            }
             created = PluginVersion.newSubmission(plugin.getId(), pkg.version(), sourceType,
                     submissionSource, actorId);
+            // 与技能侧同一条起点规则：直发 PUBLISHED、PRIVATE 停 UPLOADED、其余等审核。
+            // 扫描会在受理事务末尾触发，非直发版本随即进入 SCANNING。
+            if (!autoPublish) {
+                created.setStatus(visibility == PluginVisibility.PRIVATE
+                        ? PluginVersionStatus.UPLOADED : PluginVersionStatus.PENDING_REVIEW);
+            }
             // 与技能侧同构：受理时的可见范围就是本次版本请求的范围，审核通过时写回容器。
             created.setRequestedVisibility(visibility);
             created.setAutoPublish(autoPublish);
@@ -224,6 +275,11 @@ public class PluginVersionAcceptService {
                 created.setGitResolvedAt(pkg.gitResolvedAt());
             } else {
                 created.setNpmRegistry("");
+            }
+            if (command.avatarAction() == PluginPublishCommand.AvatarAction.REMOVE) {
+                var payload = new java.util.LinkedHashMap<String, Object>(created.getSourcePayload());
+                payload.put("avatarAction", "REMOVE");
+                created.setSourcePayload(payload);
             }
             created = versions.save(created);
             versions.flush();
@@ -253,6 +309,19 @@ public class PluginVersionAcceptService {
 
         recordAccepted(created, pkg, namespace.getId(), created.getAvatarObjectKey() != null,
                 auditContext);
+
+        // 元数据快照在受理时冻结：扫描完成不再需要重新读包（与技能侧解析即落库同义）。
+        created = versionState.freezeMetadataSnapshot(created, PluginMetadataJson.toJson(presented));
+
+        if (autoPublish) {
+            versionState.releaseDirectlyAtAcceptance(created.getId());
+        } else if (visibility != PluginVisibility.PRIVATE) {
+            versionState.openReviewIfNeeded(created.getId(), namespace.getId(),
+                    autoPublicationGrant, maySubmit);
+        }
+
+        securityScanService.triggerScan(created.getId(), written.tarballKey(), actorId,
+                scanOptions(pkg, git));
         return PluginSubmitAccepted.of(created.getId());
     }
 

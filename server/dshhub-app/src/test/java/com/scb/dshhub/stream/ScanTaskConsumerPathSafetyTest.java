@@ -20,11 +20,13 @@ class ScanTaskConsumerPathSafetyTest {
 
     @Test
     void cleanupTempPath_ignoresPathsOutsideScanTempDirectory() throws Exception {
+        SecurityScanner scanner = org.mockito.Mockito.mock(SecurityScanner.class);
+        org.mockito.Mockito.when(scanner.getScannerType()).thenReturn("skill-scanner");
         ScanTaskConsumer consumer = new ScanTaskConsumer(
                 org.mockito.Mockito.mock(RedissonClient.class),
                 "scan-stream",
                 "scan-group",
-                org.mockito.Mockito.mock(SecurityScanner.class),
+                scanner,
                 org.mockito.Mockito.mock(SecurityScanService.class),
                 org.mockito.Mockito.mock(SkillVersionRepository.class),
                 org.mockito.Mockito.mock(ScanTaskProducer.class),

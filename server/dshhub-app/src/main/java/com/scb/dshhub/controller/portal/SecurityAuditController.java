@@ -1,14 +1,13 @@
 package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.security.ScannerType;
 import com.scb.dshhub.domain.security.SecurityAudit;
 import com.scb.dshhub.domain.security.SecurityAuditRepository;
-import com.scb.dshhub.domain.security.SecurityFinding;
+import com.scb.dshhub.domain.security.SecuritySubjectType;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.skill.Skill;
@@ -19,6 +18,7 @@ import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.SecurityAuditResponse;
+import com.scb.dshhub.service.SecurityAuditResponses;
 import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.SecurityScanRetryAppService;
@@ -32,7 +32,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -121,13 +120,11 @@ public class SecurityAuditController extends BaseApiController {
                     .map(List::of)
                     .orElse(List.of());
         } else {
-            audits = securityAuditRepository.findLatestActiveByVersionId(versionId);
+            audits = securityAuditRepository.findLatestActiveByVersionIdAndSubjectType(
+                    versionId, SecuritySubjectType.SKILL_VERSION);
         }
 
-        List<SecurityAuditResponse> responses = audits.stream()
-                .map(this::toResponse)
-                .toList();
-        return ok("security_audit.found", responses);
+        return ok("security_audit.found", SecurityAuditResponses.of(audits, objectMapper));
     }
 
     /**
@@ -151,38 +148,4 @@ public class SecurityAuditController extends BaseApiController {
         return skillVisibilityChecker.canAccess(skill, principal.userId(), namespaceRoles);
     }
 
-    /**
-     * 转换安全审计响应。
-     */
-    private SecurityAuditResponse toResponse(SecurityAudit audit) {
-        return new SecurityAuditResponse(
-                audit.getId(),
-                audit.getScanId(),
-                audit.getScannerType().getValue(),
-                audit.getVerdict(),
-                audit.getIsSafe(),
-                audit.getMaxSeverity(),
-                audit.getFindingsCount(),
-                deserializeFindings(audit.getFindings()),
-                audit.getScanDurationSeconds(),
-                audit.getFailureReason(),
-                audit.getScannedAt(),
-                audit.getCreatedAt()
-        );
-    }
-
-    /**
-     * 解析安全扫描发现。
-     */
-    private List<SecurityFinding> deserializeFindings(String findingsJson) {
-        if (findingsJson == null || findingsJson.isBlank()) {
-            return Collections.emptyList();
-        }
-        try {
-            return objectMapper.readValue(findingsJson, new TypeReference<List<SecurityFinding>>() {
-            });
-        } catch (Exception ignored) {
-            return Collections.emptyList();
-        }
-    }
 }

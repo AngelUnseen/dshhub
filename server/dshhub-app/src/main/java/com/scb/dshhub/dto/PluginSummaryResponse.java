@@ -3,6 +3,7 @@ package com.scb.dshhub.dto;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import com.scb.dshhub.domain.plugin.PluginStatus;
+import java.time.Instant;
 import java.util.List;
 
 /**
@@ -39,6 +40,8 @@ import java.util.List;
  *        与技能侧同名字段同义：待审 / 发布中 / 发布失败 / 已拒绝都从这里读，不再另发扁平字段
  * @param resolutionMode 版本解析口径 {@code PUBLISHED} / {@code OWNER_PREVIEW} / {@code NONE}；
  *        与技能侧同名同义，前端据此判断"当前看到的是公开版本还是作者预览"
+ * @param updatedAt 插件最后更新时间（{@code @PreUpdate} 统一维护）；与技能侧
+ *        {@code SkillSummaryResponse#updatedAt} 同位置同用途——市场卡片底部用它渲染时间行
  */
 public record PluginSummaryResponse(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long id,
                                     String namespace,
@@ -62,7 +65,8 @@ public record PluginSummaryResponse(@Schema(requiredMode = Schema.RequiredMode.R
                                     @JsonInclude(JsonInclude.Include.NON_NULL) ManagementState managementState,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) PluginLifecycleVersionResponse headlineVersion,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) PluginLifecycleVersionResponse ownerPreviewVersion,
-                                    @JsonInclude(JsonInclude.Include.NON_NULL) String resolutionMode) {
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) String resolutionMode,
+                                    Instant updatedAt) {
 
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
             String summary, String avatarUrl, String author, PluginStatus status,
@@ -70,7 +74,7 @@ public record PluginSummaryResponse(@Schema(requiredMode = Schema.RequiredMode.R
             boolean namespaceIsPublic, String statusKey, String noticeKey, List<LabelDto> labels) {
         this(id, namespace, slug, packageName, displayName, summary, avatarUrl, author, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
-                null, null, false, null, null, null, null);
+                null, null, false, null, null, null, null, null);
     }
 
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
@@ -80,32 +84,45 @@ public record PluginSummaryResponse(@Schema(requiredMode = Schema.RequiredMode.R
             String awaitingPublishVersion, String publishError) {
         this(id, namespace, slug, packageName, displayName, summary, avatarUrl, author, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
-                awaitingPublishVersion, publishError, false, null, null, null, null);
+                awaitingPublishVersion, publishError, false, null, null, null, null, null);
     }
 
     public PluginSummaryResponse withLabels(List<LabelDto> labels) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, avatarUrl, author,
                 status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
                 statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, managementState,
-                headlineVersion, ownerPreviewVersion, resolutionMode);
+                headlineVersion, ownerPreviewVersion, resolutionMode, updatedAt);
     }
 
     public PluginSummaryResponse withManagementState(ManagementState state) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, avatarUrl, author,
                 status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
                 statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, state,
-                headlineVersion, ownerPreviewVersion, resolutionMode);
+                headlineVersion, ownerPreviewVersion, resolutionMode, updatedAt);
     }
 
     /**
      * 作者工作区投影，与技能侧 {@code SkillSummaryResponse.ManagementState} 同形同义。
      *
-     * <p>只收「我的插件」用得到、且公开发现链路不该看到的字段：{@code ownerReadOnly} 表达
-     * 「作者已不在该 TEAM 空间，写权被回收」（判定见 {@code PluginOwnerAccessPolicy#isReadOnly}）。
-     * 技能侧还带 {@code requestedVisibility} / {@code reviewTaskId} / {@code promotionRole} /
-     * 关联坐标——插件没有推广概念，可见范围申请目前只在详情页处理，故不在此发。
+     * <p>字段逐项对齐技能侧：
+     * <ul>
+     *   <li>{@code requestedVisibility}：待审版本申请的目标可见范围（取 {@code review_task}
+     *       上 {@code plugin_requested_visibility} 非空且 {@code PENDING} 的那条），列表据此显示
+     *       「待审可见范围：…」；</li>
+     *   <li>{@code reviewTaskId}：同一条审核任务的主键，与技能侧同名同义，供后续深链定位；</li>
+     *   <li>{@code ownerReadOnly}：「作者已不在该 TEAM 空间，写权被回收」
+     *       （判定见 {@code PluginOwnerAccessPolicy#isReadOnly}）。</li>
+     * </ul>
+     *
+     * <p>技能侧还带 {@code promotionRole} 与关联坐标（{@code relatedNamespace} / {@code relatedSlug}）。
+     * 插件**没有推广模型**：{@code plugin} 实体没有 {@code source_plugin_id} 之类的副本关系，
+     * 也没有 promotion 记录，因此这三个字段在插件侧不存在，不是遗漏。
      */
     @Schema(name = "PluginManagementState")
-    public record ManagementState(boolean ownerReadOnly) {
+    public record ManagementState(String requestedVisibility, Long reviewTaskId, boolean ownerReadOnly) {
+        /** 只读降级：其余管理字段为空。 */
+        public ManagementState(boolean ownerReadOnly) {
+            this(null, null, ownerReadOnly);
+        }
     }
 }

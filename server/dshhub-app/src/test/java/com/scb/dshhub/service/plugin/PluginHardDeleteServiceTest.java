@@ -16,8 +16,9 @@ import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
+import com.scb.dshhub.domain.security.SecurityScanService;
+import com.scb.dshhub.domain.security.SecuritySubjectType;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.metrics.DSHHubMetrics;
 import com.scb.dshhub.observability.RequestIdAccessor;
@@ -34,7 +35,7 @@ class PluginHardDeleteServiceTest {
     @Mock PluginRepository plugins;
     @Mock PluginVersionRepository versions;
     @Mock PluginFileRepository files;
-    @Mock PluginScanReportRepository reports;
+    @Mock SecurityScanService securityScanService;
     @Mock ReviewTaskRepository reviews;
     @Mock AuditLogService audit;
     @Mock RequestIdAccessor requestId;
@@ -55,17 +56,17 @@ class PluginHardDeleteServiceTest {
         when(file.getStorageKey()).thenReturn("plugins/11/package.json");
         when(files.findByVersionId(11L)).thenReturn(List.of(file));
 
-        new PluginHardDeleteService(plugins, versions, files, reports, reviews, audit, requestId, storage, compensation, metrics)
+        new PluginHardDeleteService(plugins, versions, files, securityScanService, reviews, audit, requestId, storage, compensation, metrics)
                 .hardDeletePlugin(plugin, "global", "admin", null, null);
 
         verify(reviews).deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, 11L);
-        verify(version).detachScanReport();
+        // 审计行随版本一起物理删除（与技能侧硬删除同一收尾）。
+        verify(securityScanService).hardDeleteByVersionId(11L, SecuritySubjectType.PLUGIN_VERSION);
         verify(plugin).clearLatestVersion();
 
-        // fk_plugin_version_scan_report：先断指针并 flush，再物理删报告行。
-        InOrder order = inOrder(versions, reports, plugins);
+        InOrder order = inOrder(securityScanService, versions, plugins);
+        order.verify(securityScanService).hardDeleteByVersionId(11L, SecuritySubjectType.PLUGIN_VERSION);
         order.verify(versions).flush();
-        order.verify(reports).detachVersion(11L);
         order.verify(plugins).delete(plugin);
         verify(storage).deleteObjects(org.mockito.ArgumentMatchers.argThat(
                 keys -> keys.contains("plugin-packages/11/package.tgz")
@@ -87,7 +88,7 @@ class PluginHardDeleteServiceTest {
                 .when(storage).deleteObjects(org.mockito.ArgumentMatchers.anyList());
 
         // 事务已提交：清理失败不得回抛，但必须留下 error 日志、失败指标与补偿记录（对齐技能侧）。
-        new PluginHardDeleteService(plugins, versions, files, reports, reviews, audit, requestId, storage, compensation, metrics)
+        new PluginHardDeleteService(plugins, versions, files, securityScanService, reviews, audit, requestId, storage, compensation, metrics)
                 .hardDeletePlugin(plugin, "global", "admin", null, null);
 
         verify(storage).deleteObjects(org.mockito.ArgumentMatchers.anyList());
@@ -109,7 +110,7 @@ class PluginHardDeleteServiceTest {
                 .when(compensation).recordFailure(any(), any(), any(), anyList(), any());
 
         // 补偿记录自身失败仍不能回抛：此时业务事务已提交，回抛只会污染调用方。
-        new PluginHardDeleteService(plugins, versions, files, reports, reviews, audit, requestId, storage, compensation, metrics)
+        new PluginHardDeleteService(plugins, versions, files, securityScanService, reviews, audit, requestId, storage, compensation, metrics)
                 .hardDeletePlugin(plugin, "global", "admin", null, null);
 
         verify(compensation).recordFailure(any(), any(), any(), anyList(), any());

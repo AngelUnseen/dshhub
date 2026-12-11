@@ -81,7 +81,9 @@ export interface PluginPublishRequest {
   shortDescription?: string
   overview?: string
   /** 头像动作：与技能侧同名字段（`KEEP` 沿用；`REPLACE` 必须带 uploadId）。 */
-  avatarAction?: 'KEEP' | 'REPLACE'
+  expectedSlug?: string
+  expectedPackageName?: string
+  avatarAction?: 'KEEP' | 'REPLACE' | 'REMOVE'
   avatarUploadId?: string
 }
 
@@ -199,6 +201,8 @@ export async function publishPlugin(request: PluginPublishRequest): Promise<Plug
   const form = new FormData()
   form.append('sourceType', request.sourceType)
   form.append('visibility', request.visibility)
+  if (request.expectedSlug) form.append('expectedSlug', request.expectedSlug)
+  if (request.expectedPackageName) form.append('expectedPackageName', request.expectedPackageName)
   if (request.sourceType === 'git') {
     form.append('gitUrl', request.gitUrl ?? '')
   } else {

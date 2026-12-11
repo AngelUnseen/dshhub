@@ -26,14 +26,7 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.scan.PluginScanWaiver;
-import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.scan.ScanReportStatus;
-import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
+import com.scb.dshhub.domain.security.SecurityVerdict;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
@@ -68,7 +61,6 @@ class PluginVersionStateServiceTest {
     private static final long PLUGIN_ID = 31L;
     private static final long VERSION_ID = 41L;
     private static final long NAMESPACE_ID = 1L;
-    private static final long REPORT_ID = 88L;
     private static final String SHA512 = "sha512-value";
 
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-25T10:00:00Z"), ZoneOffset.UTC);
@@ -76,11 +68,10 @@ class PluginVersionStateServiceTest {
     private PluginRepository plugins;
     private PluginVersionRepository versions;
     private PluginPublicationTaskRepository publicationTasks;
-    private PluginScanReportRepository reports;
-    private PluginScanWaiverRepository waivers;
     private PluginIndexStateRepository indexStates;
     private ReviewTaskRepository reviewTasks;
     private AuditLogService auditLogService;
+    private org.springframework.context.ApplicationEventPublisher events;
     private PluginVersionStateService service;
 
     @BeforeEach
@@ -88,336 +79,87 @@ class PluginVersionStateServiceTest {
         plugins = mock(PluginRepository.class);
         versions = mock(PluginVersionRepository.class);
         publicationTasks = mock(PluginPublicationTaskRepository.class);
-        reports = mock(PluginScanReportRepository.class);
-        waivers = mock(PluginScanWaiverRepository.class);
         indexStates = mock(PluginIndexStateRepository.class);
         reviewTasks = mock(ReviewTaskRepository.class);
         auditLogService = mock(AuditLogService.class);
+        events = mock(org.springframework.context.ApplicationEventPublisher.class);
 
         when(reviewTasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(reports.findByVersionIdAndAttempt(anyLong(), anyInt())).thenReturn(Optional.empty());
-        when(reports.save(any(PluginScanReport.class))).thenAnswer(invocation -> {
-            PluginScanReport saved = invocation.getArgument(0);
-            ReflectionTestUtils.setField(saved, "id", REPORT_ID);
-            return saved;
-        });
         when(indexStates.findById((short) 1)).thenReturn(Optional.of(PluginIndexState.seeded()));
 
-        service = new PluginVersionStateService(plugins, versions, publicationTasks, reports, waivers,
+        service = new PluginVersionStateService(plugins, versions, publicationTasks,
                 indexStates, mock(PluginIconStorePort.class), mock(PluginAvatarUploadService.class),
                 auditLogService,
                 mock(RequestIdAccessor.class), new PluginSubmitRetryPolicy(5), clock,
-                reviewTasks, mock(org.springframework.context.ApplicationEventPublisher.class));
+                reviewTasks, events);
     }
 
-    // ---- 扫描轮次 ----
+    // ---- 扫描轮次（统一运行时：结论进审计，版本只做状态迁移） ----
 
     @Test
-    void scanClaimAdvancesTheAttemptUnderALease() {
-        PluginVersion version = draftVersion(PluginSubmitSource.NPM);
-        when(versions.findDispatchableScans(any(Instant.class), eq(3))).thenReturn(List.of(version));
-
-        assertThat(service.claimVersionScanBatch("worker-1", 3)).containsExactly(version);
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCANNING);
-        assertThat(version.getScanAttempt()).isEqualTo(1);
-        assertThat(version.getScanLeaseOwner()).isEqualTo("worker-1");
-        verify(versions).flush();
-    }
-
-    @Test
-    @DisplayName("RED without a waiver persists evidence, stays UPLOADED and creates no work")
-    void redWithoutWaiverStaysUploaded() {
+    @DisplayName("a clear scan on a reviewable version waits for review")
+    void clearScanOnReviewableVersionWaitsForReview() {
         PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of("install-script"), Map.of(),
-                "fingerprint", "tool", 2, 5L);
 
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.NPM), report,
-                new PluginScanDecision().judge(report));
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.UPLOADED);
-        assertThat(version.getScanReportId()).isEqualTo(REPORT_ID);
-        assertThat(version.getScanVerdict()).isEqualTo(PluginScanVerdict.RED);
-        verify(reports).save(Mockito.argThat(row -> row.getPluginVersionId().equals(VERSION_ID)
-                && row.getAttemptNo() == 1
-                && row.getVerdict() == PluginScanVerdict.RED));
-        verify(publicationTasks, never()).save(any());
-        verify(reviewTasks, never()).save(any());
-        verify(indexStates, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("a waived RED in a review-required namespace stops at PENDING_REVIEW")
-    void waivedRedInReviewNamespaceWaitsForReview() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of("install-script"), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-        when(waivers.findByFingerprint("demo", "1.0.0", "fingerprint")).thenReturn(Optional.of(effectiveWaiver()));
-
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.NPM), report,
-                new PluginScanDecision().judge(report));
+        service.completeScan(VERSION_ID, response(SecurityVerdict.SAFE));
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
-        assertThat(version.isScanWaived()).isTrue();
-        verify(reviewTasks).save(any(ReviewTask.class));
-        verify(publicationTasks, never()).save(any());
     }
 
     @Test
-    @DisplayName("a waived RED on a PRIVATE version stops at UPLOADED and waits for confirm-publish")
-    void waivedRedOnPrivateVersionWaitsForConfirmation() {
+    @DisplayName("a clear scan on a private version returns to UPLOADED")
+    void clearScanOnPrivateVersionReturnsToUploaded() {
         PluginVersion version = scanningVersion(PluginSubmitSource.ZIP, PluginVisibility.PRIVATE);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of("install-script"), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-        when(waivers.findByFingerprint("demo", "1.0.0", "fingerprint")).thenReturn(Optional.of(effectiveWaiver()));
 
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.ZIP), report,
-                new PluginScanDecision().judge(report));
+        service.completeScan(VERSION_ID, response(SecurityVerdict.SAFE));
 
-        // 与技能侧同构：私有版本扫描通过只是可确认，不代表已上架。
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.UPLOADED);
-        assertThat(version.isScanWaived()).isTrue();
-        verify(publicationTasks, never()).save(any());
         verify(reviewTasks, never()).save(any());
-        verify(indexStates, never()).save(any());
     }
 
     @Test
-    @DisplayName("a waived RED with SUPER_ADMIN auto publish still queues the upload publication")
-    void waivedRedWithAutoPublishQueuesPublication() {
+    @DisplayName("a blocked verdict no longer gates the transition")
+    void blockedVerdictNoLongerGatesTheTransition() {
+        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
+
+        service.completeScan(VERSION_ID, response(SecurityVerdict.BLOCKED));
+
+        // 红线只进审计，不再阻断审核队列（技能侧同款语义）。
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
+    }
+
+    @Test
+    @DisplayName("a direct-published version keeps its publication state during the audit")
+    void directPublishKeepsItsState() {
         PluginVersion version = scanningVersion(PluginSubmitSource.ZIP);
         version.setAutoPublish(true);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of("install-script"), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-        when(waivers.findByFingerprint("demo", "1.0.0", "fingerprint")).thenReturn(Optional.of(effectiveWaiver()));
+        version.setStatus(PluginVersionStatus.PUBLISHING);
 
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.ZIP), report,
-                new PluginScanDecision().judge(report));
+        service.completeScan(VERSION_ID, response(SecurityVerdict.SAFE));
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        verify(publicationTasks).save(Mockito.argThat(task -> task.getPluginVersionId().equals(VERSION_ID)));
-        verify(indexStates, never()).save(any());
+        verify(publicationTasks, never()).save(any());
     }
 
     @Test
-    @DisplayName("CLEAR + npm with SUPER_ADMIN auto publish lists the version in the same transaction")
-    void clearNpmAutoPublishListsImmediately() {
+    @DisplayName("a failed attempt moves the version to SCAN_FAILED")
+    void failScanMovesTheVersionToScanFailed() {
         PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-        version.setAutoPublish(true);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
 
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.NPM), report,
-                new PluginScanDecision().judge(report));
+        service.failScan(VERSION_ID, "scanner offline");
+
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_FAILED);
+    }
+
+    @Test
+    @DisplayName("a settled version ignores a late round")
+    void settledVersionIgnoresALateRound() {
+        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
+        version.setStatus(PluginVersionStatus.PUBLISHED);
+
+        service.completeScan(VERSION_ID, response(SecurityVerdict.SAFE));
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
-        assertThat(version.getPublishedAt()).isNotNull();
-        verify(publicationTasks, never()).save(any());
-        verify(indexStates).save(any(PluginIndexState.class));
-    }
-
-    @Test
-    @DisplayName("the presentation typed on the publish page becomes the snapshot override")
-    void portalPresentationFromSourcePayloadBecomesTheOverride() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.ZIP);
-        version.setSourcePayload(PluginSubmitPayload.withPresentation(
-                PluginSubmitPayload.archive("demo.zip", PluginVisibility.PUBLIC),
-                "门户标题", "门户简介", "# 门户概览"));
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-        when(versions.findPublishedByPluginIdIn(List.of(PLUGIN_ID))).thenReturn(List.of());
-
-        service.completeVersionScan(VERSION_ID, 1,
-                staged(PluginSubmitSource.ZIP,
-                        "{\"name\":\"demo\",\"description\":\"包内描述\",\"frontmatter\":{}}"),
-                report, new PluginScanDecision().judge(report));
-
-        // 受理时填的展示信息必须赢过包内值，否则用户改了名字却在市场上看到包名。
-        assertThat(version.getParsedMetadataJson())
-                .contains("\"displayNameOverride\":\"门户标题\"")
-                .contains("\"shortDescriptionOverride\":\"门户简介\"")
-                .contains("\"overviewOverride\":\"# 门户概览\"");
-    }
-
-    @Test
-    @DisplayName("a new version inherits the portal presentation of the version already listed")
-    void newVersionInheritsPresentationFromTheLatestPublishedVersion() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-        when(versions.findPublishedByPluginIdIn(List.of(PLUGIN_ID)))
-                .thenReturn(List.of(publishedVersion("0.9.0",
-                        "{\"name\":\"demo\",\"shortDescriptionOverride\":\"门户简介\",\"overviewOverride\":\"门户概览\"}")));
-
-        service.completeVersionScan(VERSION_ID, 1,
-                staged(PluginSubmitSource.NPM, "{\"name\":\"demo\",\"description\":\"包内描述\"}"),
-                report, new PluginScanDecision().judge(report));
-
-        assertThat(version.getParsedMetadataJson())
-                .contains("\"shortDescriptionOverride\":\"门户简介\"")
-                .contains("\"overviewOverride\":\"门户概览\"")
-                .contains("\"presentationInheritedFrom\":\"0.9.0\"");
-    }
-
-    @Test
-    @DisplayName("a package that declares its own overview is not overwritten by inheritance")
-    void packageDeclaredOverviewBlocksInheritance() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-        when(versions.findPublishedByPluginIdIn(List.of(PLUGIN_ID)))
-                .thenReturn(List.of(publishedVersion("0.9.0",
-                        "{\"name\":\"demo\",\"shortDescriptionOverride\":\"门户简介\"}")));
-
-        service.completeVersionScan(VERSION_ID, 1,
-                staged(PluginSubmitSource.NPM,
-                        "{\"name\":\"demo\",\"frontmatter\":{\"dsh\":{\"overview\":\"包内概览\"}}}"),
-                report, new PluginScanDecision().judge(report));
-
-        // 没有继承发生就不重写快照：原样落库，避免为了补 null 键把作者写的内容重新序列化一遍。
-        assertThat(version.getParsedMetadataJson())
-                .isEqualTo("{\"name\":\"demo\",\"frontmatter\":{\"dsh\":{\"overview\":\"包内概览\"}}}")
-                .doesNotContain("门户简介");
-    }
-
-    @Test
-    @DisplayName("with no listed predecessor the snapshot is written as parsed")
-    void noPredecessorLeavesTheSnapshotUntouched() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.NPM), report,
-                new PluginScanDecision().judge(report));
-
-        assertThat(version.getParsedMetadataJson()).isEqualTo("{\"name\":\"demo\"}");
-    }
-
-    @Test
-    @DisplayName("CLEAR + git with SUPER_ADMIN auto publish schedules a publication task")
-    void clearGitAutoPublishQueuesPublication() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.GIT);
-        version.setAutoPublish(true);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.GIT), report,
-                new PluginScanDecision().judge(report));
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        verify(publicationTasks).save(Mockito.argThat(task -> task.getPluginVersionId().equals(VERSION_ID)));
-        verify(indexStates, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("CLEAR + upload with SUPER_ADMIN auto publish schedules a durable publication task")
-    void clearUploadAutoPublishQueuesPublication() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.ZIP);
-        version.setAutoPublish(true);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.ZIP), report,
-                new PluginScanDecision().judge(report));
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        verify(publicationTasks).save(Mockito.argThat(task -> task.getPluginVersionId().equals(VERSION_ID)));
-        verify(indexStates, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("CLEAR on a PRIVATE version stops at UPLOADED without review or publication")
-    void clearPrivateVersionWaitsForConfirmation() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.ZIP, PluginVisibility.PRIVATE);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.ZIP), report,
-                new PluginScanDecision().judge(report));
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.UPLOADED);
-        verify(publicationTasks, never()).save(any());
-        verify(reviewTasks, never()).save(any());
-        verify(indexStates, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("a review-required CLEAR enqueues a frozen version review instead of listing")
-    void reviewRequiredClearCreatesTheReviewTask() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-
-        service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.NPM), report,
-                new PluginScanDecision().judge(report));
-
-        ArgumentCaptor<ReviewTask> task = ArgumentCaptor.forClass(ReviewTask.class);
-        verify(reviewTasks).save(task.capture());
-        assertThat(task.getValue().getSubjectType()).isEqualTo(ReviewSubjectType.PLUGIN_VERSION);
-        assertThat(task.getValue().getSubjectId()).isEqualTo(PLUGIN_ID);
-        assertThat(task.getValue().getSubjectVersionId()).isEqualTo(VERSION_ID);
-        assertThat(task.getValue().getSubjectVersion()).isEqualTo("1.0.0");
-        assertThat(task.getValue().getSubmittedBy()).isEqualTo("user-1");
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
-        verify(indexStates, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("an expired callback cannot append a report to the current attempt")
-    void expiredScanCannotAppendAReport() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-        version.failScan(1);
-        version.beginScan();
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-
-        assertThatThrownBy(() -> service.completeVersionScan(VERSION_ID, 1, staged(PluginSubmitSource.NPM),
-                report, new PluginScanDecision().judge(report)))
-                .hasMessage("PLUGIN_SCAN_STALE_ATTEMPT");
-        verify(reports, never()).save(any());
-        assertThat(version.getScanAttempt()).isEqualTo(2);
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCANNING);
-    }
-
-    @Test
-    @DisplayName("a callback carrying different bytes than the accepted package is rejected")
-    void coordinateMismatchIsRejected() {
-        scanningVersion(PluginSubmitSource.NPM);
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint", "tool", 2, 5L);
-        StagedPackage tampered = new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.NPM,
-                PluginSubmitSource.NPM, null, "plugin/staging/41/package.tgz", 7L, "other-sha",
-                null, null, "{}", null, null, null);
-
-        assertThatThrownBy(() -> service.completeVersionScan(VERSION_ID, 1, tampered, report,
-                new PluginScanDecision().judge(report)))
-                .hasMessage("PLUGIN_VERSION_COORDINATE_MISMATCH");
-        verify(reports, never()).save(any());
-    }
-
-    @Test
-    @DisplayName("a scan failure stores a FAILED report with no verdict")
-    void scanFailureStoresFailedReportWithoutVerdict() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-
-        service.failVersionScan(VERSION_ID, 1, "PLUGIN_SCAN_FAILED", "scanner offline", null);
-
-        ArgumentCaptor<PluginScanReport> captor = ArgumentCaptor.forClass(PluginScanReport.class);
-        verify(reports).save(captor.capture());
-        assertThat(captor.getValue().getStatus()).isEqualTo(ScanReportStatus.FAILED);
-        assertThat(captor.getValue().getVerdict()).isNull();
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_FAILED);
-    }
-
-    @Test
-    @DisplayName("a retryable scan failure keeps the attempt budget open")
-    void retryableScanFailureSchedulesTheNextAttempt() {
-        PluginVersion version = scanningVersion(PluginSubmitSource.NPM);
-        Instant retryAt = Instant.now(clock).plusSeconds(2);
-
-        service.failVersionScan(VERSION_ID, 1, "PLUGIN_SCAN_TIMEOUT", "timeout", retryAt);
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.SCAN_FAILED);
-        assertThat(version.getScanNextAttemptAt()).isEqualTo(retryAt);
     }
 
     // ---- 代发任务 ----
@@ -479,7 +221,6 @@ class PluginVersionStateServiceTest {
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
         assertThat(version.getPublishError()).isEqualTo("PLUGIN_NPM_UNAUTHORIZED");
-        assertThat(version.getScanVerdict()).isEqualTo(PluginScanVerdict.CLEAR);
         verify(auditLogService).record(eq("user-1"), eq("PLUGIN_PUBLISH_FAILED"), eq("PLUGIN_VERSION"),
                 eq(VERSION_ID), any(), any(), any(), any());
     }
@@ -501,6 +242,44 @@ class PluginVersionStateServiceTest {
         verify(publicationTasks).save(task);
     }
 
+    // ---- 受理建审任务（团队免审资格捕获） ----
+
+    @Test
+    @DisplayName("受理时冻结团队免审资格：任务带上 grant，且不向审核员播报")
+    void openReviewCapturesTeamGrantSilently() {
+        PluginVersion version = draftVersion(PluginSubmitSource.NPM);
+        version.setStatus(PluginVersionStatus.PENDING_REVIEW);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(plugins.findLockedById(PLUGIN_ID))
+                .thenReturn(Optional.of(plugin(PluginVisibility.NAMESPACE_ONLY)));
+        java.util.UUID grant = java.util.UUID.randomUUID();
+
+        service.openReviewIfNeeded(VERSION_ID, NAMESPACE_ID, grant, true);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(ReviewTask.class);
+        verify(reviewTasks).save(saved.capture());
+        assertThat(saved.getValue().getAutoPublicationGrantId()).isEqualTo(grant);
+        assertThat(saved.getValue().hasActiveAutoPublicationEligibility()).isTrue();
+        assertThat(saved.getValue().getSubjectType())
+                .isEqualTo(com.scb.dshhub.domain.review.ReviewSubjectType.PLUGIN_VERSION);
+        // 有资格的任务只有降级到人工时才播报，免得审核员看到一条注定不会待办的通知。
+        verify(events, never()).publishEvent(any());
+    }
+
+    @Test
+    @DisplayName("没有资格的任务照旧播报审核提交事件")
+    void openReviewWithoutGrantAnnounces() {
+        PluginVersion version = draftVersion(PluginSubmitSource.NPM);
+        version.setStatus(PluginVersionStatus.PENDING_REVIEW);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(plugins.findLockedById(PLUGIN_ID))
+                .thenReturn(Optional.of(plugin(PluginVisibility.NAMESPACE_ONLY)));
+
+        service.openReviewIfNeeded(VERSION_ID, NAMESPACE_ID);
+
+        verify(events).publishEvent(any(com.scb.dshhub.domain.event.PluginReviewSubmittedEvent.class));
+    }
+
     // ---- helpers ----
 
     private Plugin plugin() {
@@ -511,6 +290,12 @@ class PluginVersionStateServiceTest {
         Plugin plugin = new Plugin(NAMESPACE_ID, "demo", "demo", "user-1", visibility);
         ReflectionTestUtils.setField(plugin, "id", PLUGIN_ID);
         return plugin;
+    }
+
+    private static com.scb.dshhub.domain.security.SecurityScanResponse response(
+            SecurityVerdict verdict) {
+        return new com.scb.dshhub.domain.security.SecurityScanResponse("scan-1", verdict, 0,
+                null, List.of(), 1.0, "fingerprint");
     }
 
     private PluginVersion draftVersion(PluginSubmitSource source) {
@@ -529,7 +314,7 @@ class PluginVersionStateServiceTest {
 
     private PluginVersion scanningVersion(PluginSubmitSource source, PluginVisibility visibility) {
         PluginVersion version = draftVersion(source);
-        version.claimScan(Instant.now(), java.time.Duration.ofMinutes(5), "worker-1");
+        version.beginScan();
         when(versions.findByIdForUpdate(VERSION_ID)).thenReturn(Optional.of(version));
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin(visibility)));
         return version;
@@ -537,17 +322,9 @@ class PluginVersionStateServiceTest {
 
     private PluginVersion queuedVersion(PluginSubmitSource source) {
         PluginVersion version = draftVersion(source);
-        int attempt = version.beginScan();
-        version.attachScanReport(REPORT_ID, PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         version.queueInternalPublication();
         return version;
-    }
-
-    private PluginScanWaiver effectiveWaiver() {
-        PluginScanWaiver waiver = new PluginScanWaiver("demo", "1.0.0", "fingerprint", "admin", "accepted risk");
-        ReflectionTestUtils.setField(waiver, "id", 5L);
-        return waiver;
     }
 
     private StagedPackage staged(PluginSubmitSource source) {

@@ -21,6 +21,27 @@ The publish flow changes are:
 
 Frontend is intentionally out of scope here. The frontend should fetch audit details through the dedicated backend API instead of expecting scanner data inside existing review detail payloads.
 
+### Plugin versions share this runtime
+
+Plugin versions are scanned by the same machinery, with two differences and no third:
+
+- the artifact is the tarball frozen at acceptance (no bundle build step), and the staged file is
+  compared against `plugin_version.sha512` before it is handed to the scanner;
+- the scanner speaks the Trust Scan protocol through `PluginScannerAdapter`, which projects its
+  report to the same `SecurityVerdict` domain (`red line → BLOCKED`, capabilities → `SUSPICIOUS`,
+  otherwise `SAFE`).
+
+Everything else is identical: acceptance writes a `security_audit` row per round
+(`subject_type = 'PLUGIN_VERSION'`) and a `scan_task_outbox` row in the same transaction, the
+shared `ScanTaskConsumer` performs the scan, and the verdict lives only in `security_audit`.
+`plugin_scan_report` / `plugin_scan_waiver` and the `scan_*` columns on `plugin_version` were
+retired with `V10016`; readers go through the audit table.
+
+The verdict is advisory for plugins too: a red-line result is recorded and visible through the
+audit API, but it does not block review, publication or indexing — the same behaviour the skill
+chain has. Approving a version in `SCANNING` is still rejected
+(`review.approve.scan_in_progress`), and `SCAN_FAILED` remains reviewable.
+
 ## Runtime Modes
 
 Two runtime modes are supported:
@@ -152,7 +173,15 @@ Backend audit data is available from:
 
 ```text
 GET /api/v1/skills/{skillId}/versions/{versionId}/security-audit
+POST /api/v1/skills/{skillId}/versions/{versionId}/security-audit/retry
+
+GET /api/v1/plugins/{namespace}/{slug}/versions/{version}/security-audit
+POST /api/v1/plugins/{namespace}/{slug}/versions/{version}/security-audit/retry
 ```
+
+The plugin surface returns the same payload shape and the same deny rule: a caller who cannot read
+the version gets `404`, never a distinguishable `403`. `retry` accepts only `SCAN_FAILED` (an active
+`SCANNING` round is answered idempotently) and reuses the stored artifact.
 
 Response fields include:
 

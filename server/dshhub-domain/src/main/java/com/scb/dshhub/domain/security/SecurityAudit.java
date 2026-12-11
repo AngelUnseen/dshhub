@@ -23,8 +23,15 @@ public class SecurityAudit {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "skill_version_id", nullable = false)
-    private Long skillVersionId;
+    @Column(name = "version_id", nullable = false)
+    private Long versionId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "subject_type", nullable = false, length = 20)
+    private SecuritySubjectType subjectType = SecuritySubjectType.SKILL_VERSION;
+
+    @Column(name = "fingerprint", length = 128)
+    private String fingerprint;
 
     @Column(name = "task_id", length = 100)
     private String taskId;
@@ -71,12 +78,17 @@ public class SecurityAudit {
     protected SecurityAudit() {
     }
 
-    public SecurityAudit(Long skillVersionId, ScannerType scannerType) {
-        this(skillVersionId, scannerType, null);
+    public SecurityAudit(Long versionId, ScannerType scannerType) {
+        this(versionId, SecuritySubjectType.SKILL_VERSION, scannerType, null);
     }
 
-    public SecurityAudit(Long skillVersionId, ScannerType scannerType, String taskId) {
-        this.skillVersionId = skillVersionId;
+    public SecurityAudit(Long versionId, ScannerType scannerType, String taskId) {
+        this(versionId, SecuritySubjectType.SKILL_VERSION, scannerType, taskId);
+    }
+
+    public SecurityAudit(Long versionId, SecuritySubjectType subjectType, ScannerType scannerType, String taskId) {
+        this.versionId = versionId;
+        this.subjectType = subjectType == null ? SecuritySubjectType.SKILL_VERSION : subjectType;
         this.scannerType = scannerType;
         this.taskId = taskId;
         this.verdict = SecurityVerdict.SUSPICIOUS;
@@ -94,8 +106,20 @@ public class SecurityAudit {
         return id;
     }
 
-    public Long getSkillVersionId() {
-        return skillVersionId;
+    public Long getVersionId() {
+        return versionId;
+    }
+
+    public SecuritySubjectType getSubjectType() {
+        return subjectType;
+    }
+
+    public String getFingerprint() {
+        return fingerprint;
+    }
+
+    public void setFingerprint(String fingerprint) {
+        this.fingerprint = fingerprint;
     }
 
     public String getScanId() {

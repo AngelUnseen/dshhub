@@ -2,7 +2,7 @@ package com.scb.dshhub.config;
 
 import com.scb.dshhub.domain.security.ScanTaskProducer;
 import com.scb.dshhub.domain.security.SecurityScanService;
-import com.scb.dshhub.domain.security.SecurityScanner;
+import com.scb.dshhub.domain.security.SecurityScannerRegistry;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.observability.MessageObservationSupport;
 import com.scb.dshhub.storage.ObjectStorageService;
@@ -54,7 +54,7 @@ public class RedisStreamConfig {
 
     @Bean
     public ScanTaskConsumer scanTaskConsumer(RedissonClient redissonClient,
-                                             SecurityScanner securityScanner,
+                                             SecurityScannerRegistry securityScannerRegistry,
                                              SecurityScanService securityScanService,
                                              SkillVersionRepository skillVersionRepository,
                                              ScanTaskProducer scanTaskProducer,
@@ -65,7 +65,7 @@ public class RedisStreamConfig {
                 redissonClient,
                 streamKey,
                 groupName,
-                securityScanner,
+                securityScannerRegistry,
                 securityScanService,
                 skillVersionRepository,
                 scanTaskProducer,

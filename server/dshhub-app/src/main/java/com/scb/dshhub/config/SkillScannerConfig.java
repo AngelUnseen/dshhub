@@ -2,6 +2,7 @@ package com.scb.dshhub.config;
 
 import com.scb.dshhub.domain.security.ScanTaskProducer;
 import com.scb.dshhub.domain.security.SecurityScanner;
+import com.scb.dshhub.domain.security.SecurityScannerRegistry;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.WebClientHttpClient;
 import com.scb.dshhub.infra.scanner.ScanOptions;
@@ -83,6 +84,16 @@ public class SkillScannerConfig {
                                            SkillScannerProperties properties) {
         ScanOptions scanOptions = buildScanOptions(properties);
         return new SkillScannerAdapter(skillScannerService, properties.getMode(), scanOptions);
+    }
+
+    /**
+     * Resolves the adapter per scan task. Every {@link SecurityScanner} bean declares its own
+     * scanner type, so adding the plugin adapter needs no change here.
+     */
+    @Bean
+    public SecurityScannerRegistry securityScannerRegistry(
+            org.springframework.beans.factory.ObjectProvider<SecurityScanner> scanners) {
+        return new SecurityScannerRegistry(scanners.orderedStream().toList());
     }
 
     private ScanOptions buildScanOptions(SkillScannerProperties properties) {

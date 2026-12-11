@@ -32,15 +32,15 @@ public class SkillScannerAdapter implements SecurityScanner {
 
     @Override
     public SecurityScanResponse scan(SecurityScanRequest request) {
-        log.info("Starting security scan for versionId={}, mode={}", request.skillVersionId(), scanMode);
+        log.info("Starting security scan for versionId={}, mode={}", request.versionId(), scanMode);
         try {
             SkillScannerApiResponse apiResponse = MODE_LOCAL.equalsIgnoreCase(scanMode)
-                    ? skillScannerService.scanDirectory(request.skillPackagePath(), scanOptions)
-                    : skillScannerService.scanUpload(Path.of(request.skillPackagePath()), scanOptions);
+                    ? skillScannerService.scanDirectory(request.packagePath(), scanOptions)
+                    : skillScannerService.scanUpload(Path.of(request.packagePath()), scanOptions);
             return mapToResponse(apiResponse);
         } catch (HttpClientException e) {
             log.error("Security scan failed for versionId={}, status={}",
-                    request.skillVersionId(), e.getStatusCode());
+                    request.versionId(), e.getStatusCode());
             throw new SecurityScanException("Security scan request failed",
                     new HttpClientException(e.getStatusCode(), null));
         }

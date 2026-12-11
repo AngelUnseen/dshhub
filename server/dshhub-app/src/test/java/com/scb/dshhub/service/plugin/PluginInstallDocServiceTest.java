@@ -14,6 +14,7 @@ import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.SitePresentationResponse;
 import com.scb.dshhub.dto.SitePresentationSection;
@@ -242,9 +243,7 @@ class PluginInstallDocServiceTest {
     }
 
     private static void completeScan(PluginVersion version) {
-        int attempt = version.beginScan();
-        version.attachScanReport(1L, com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
     }
 
     private static SitePresentationService sitePresentation(String siteName) {

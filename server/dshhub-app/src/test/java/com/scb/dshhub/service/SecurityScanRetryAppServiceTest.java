@@ -42,6 +42,9 @@ class SecurityScanRetryAppServiceTest {
     @Mock private SecurityScanService securityScanService;
     @Mock private ObjectStorageService objectStorageService;
     @Mock private AuditLogService auditLogService;
+    @Mock private com.scb.dshhub.domain.plugin.PluginRepository pluginRepository;
+    @Mock private com.scb.dshhub.domain.plugin.PluginVersionRepository pluginVersionRepository;
+    @Mock private com.scb.dshhub.domain.namespace.NamespaceRepository namespaceRepository;
 
     private SecurityScanRetryAppService service;
     private Skill skill;
@@ -54,7 +57,10 @@ class SecurityScanRetryAppServiceTest {
                 securityAuditRepository,
                 securityScanService,
                 objectStorageService,
-                auditLogService
+                auditLogService,
+                pluginRepository,
+                pluginVersionRepository,
+                namespaceRepository
         );
         skill = skill(8L, "owner-1");
         version = version(42L, SkillVersionStatus.SCAN_FAILED);

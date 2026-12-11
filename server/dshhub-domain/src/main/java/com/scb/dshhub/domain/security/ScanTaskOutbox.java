@@ -27,8 +27,11 @@ public class ScanTaskOutbox {
     private String taskId;
     @Column(name = "version_id", nullable = false)
     private Long versionId;
-    @Column(name = "skill_path", length = 1000)
-    private String skillPath;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "subject_type", nullable = false, length = 20)
+    private SecuritySubjectType subjectType = SecuritySubjectType.SKILL_VERSION;
+    @Column(name = "package_path", length = 1000)
+    private String packagePath;
     @Column(name = "bundle_key", length = 1000)
     private String bundleKey;
     @Column(name = "publisher_id", length = 255)
@@ -58,7 +61,9 @@ public class ScanTaskOutbox {
     public ScanTaskOutbox(ScanTask task) {
         this.taskId = task.taskId();
         this.versionId = task.versionId();
-        this.skillPath = task.skillPath();
+        this.subjectType = task.subjectType() == null
+                ? SecuritySubjectType.SKILL_VERSION : task.subjectType();
+        this.packagePath = task.packagePath();
         this.bundleKey = task.bundleKey();
         this.publisherId = task.publisherId();
         this.metadata = task.metadata() == null ? Map.of() : Map.copyOf(task.metadata());
@@ -78,8 +83,8 @@ public class ScanTaskOutbox {
     }
 
     public ScanTask toScanTask() {
-        return new ScanTask(taskId, versionId, skillPath, bundleKey, publisherId,
-                createdAt.toEpochMilli(), metadata == null ? Map.of() : Map.copyOf(metadata));
+        return new ScanTask(taskId, versionId, packagePath, bundleKey, publisherId,
+                createdAt.toEpochMilli(), metadata == null ? Map.of() : Map.copyOf(metadata), subjectType);
     }
 
     public boolean claim(Instant now, Duration lease) {

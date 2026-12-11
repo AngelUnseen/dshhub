@@ -7,6 +7,9 @@ import com.scb.dshhub.domain.security.SecurityScanRequest;
 import com.scb.dshhub.domain.security.SecurityScanResponse;
 import com.scb.dshhub.domain.security.SecurityScanService;
 import com.scb.dshhub.domain.security.SecurityScanner;
+import com.scb.dshhub.domain.security.SecurityScannerRegistry;
+import com.scb.dshhub.domain.security.SecuritySubjectType;
+import com.scb.dshhub.domain.security.SecuritySubjectType;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.observability.MessageObservationSupport;
@@ -26,6 +29,7 @@ import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -35,7 +39,18 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
     private static final Duration MAX_CLOCK_SKEW = Duration.ofMinutes(5);
 
     private final RedissonClient redissonClient;
-    private final SecurityScanner securityScanner;
+    private final SecurityScannerRegistry scanners;
+
+    /**
+     * Optional: only the plugin branch needs it, to prove the staged tarball is the one that was
+     * accepted. Missing dependency degrades to "no digest check" instead of failing startup.
+     */
+    private com.scb.dshhub.domain.plugin.PluginVersionRepository pluginVersions;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPluginVersions(com.scb.dshhub.domain.plugin.PluginVersionRepository repository) {
+        this.pluginVersions = repository;
+    }
     private final SecurityScanService securityScanService;
     private final SkillVersionRepository skillVersionRepository;
     private final ScanTaskProducer scanTaskProducer;
@@ -47,7 +62,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
     public ScanTaskConsumer(RedissonClient redissonClient,
                             String streamKey,
                             String groupName,
-                            SecurityScanner securityScanner,
+                            SecurityScannerRegistry scanners,
                             SecurityScanService securityScanService,
                             SkillVersionRepository skillVersionRepository,
                             ScanTaskProducer scanTaskProducer,
@@ -55,7 +70,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
                             MessageObservationSupport messageObservationSupport) {
         super(redissonClient, streamKey, groupName, messageObservationSupport);
         this.redissonClient = redissonClient;
-        this.securityScanner = securityScanner;
+        this.scanners = scanners;
         this.securityScanService = securityScanService;
         this.skillVersionRepository = skillVersionRepository;
         this.scanTaskProducer = scanTaskProducer;
@@ -68,7 +83,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
     public ScanTaskConsumer(RedissonClient redissonClient,
                             String streamKey,
                             String groupName,
-                            SecurityScanner securityScanner,
+                            SecurityScannerRegistry scanners,
                             SecurityScanService securityScanService,
                             SkillVersionRepository skillVersionRepository,
                             ScanTaskProducer scanTaskProducer,
@@ -92,7 +107,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
                 messageObservationSupport
         );
         this.redissonClient = redissonClient;
-        this.securityScanner = securityScanner;
+        this.scanners = scanners;
         this.securityScanService = securityScanService;
         this.skillVersionRepository = skillVersionRepository;
         this.scanTaskProducer = scanTaskProducer;
@@ -103,6 +118,44 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
         }
         this.maxUnavailableAge = maxUnavailableAge;
         this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /** Convenience constructor for a deployment with a single scanner. */
+    public ScanTaskConsumer(RedissonClient redissonClient,
+                            String streamKey,
+                            String groupName,
+                            SecurityScanner securityScanner,
+                            SecurityScanService securityScanService,
+                            SkillVersionRepository skillVersionRepository,
+                            ScanTaskProducer scanTaskProducer,
+                            ObjectStorageService objectStorageService,
+                            MessageObservationSupport messageObservationSupport) {
+        this(redissonClient, streamKey, groupName, new SecurityScannerRegistry(List.of(securityScanner)),
+                securityScanService, skillVersionRepository, scanTaskProducer, objectStorageService,
+                messageObservationSupport);
+    }
+
+    /** Convenience constructor for a deployment with a single scanner. */
+    public ScanTaskConsumer(RedissonClient redissonClient,
+                            String streamKey,
+                            String groupName,
+                            SecurityScanner securityScanner,
+                            SecurityScanService securityScanService,
+                            SkillVersionRepository skillVersionRepository,
+                            ScanTaskProducer scanTaskProducer,
+                            ObjectStorageService objectStorageService,
+                            boolean reclaimEnabled,
+                            Duration reclaimMinIdle,
+                            int reclaimBatchSize,
+                            Duration reclaimInterval,
+                            int maxRetryAttempts,
+                            Duration maxUnavailableAge,
+                            Clock clock,
+                            MessageObservationSupport messageObservationSupport) {
+        this(redissonClient, streamKey, groupName, new SecurityScannerRegistry(List.of(securityScanner)),
+                securityScanService, skillVersionRepository, scanTaskProducer, objectStorageService,
+                reclaimEnabled, reclaimMinIdle, reclaimBatchSize, reclaimInterval, maxRetryAttempts,
+                maxUnavailableAge, clock, messageObservationSupport);
     }
 
     @Override
@@ -174,16 +227,22 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
         try {
             String scannerTypeValue = data.getOrDefault("scannerType", ScannerType.SKILL_SCANNER.getValue());
             ScannerType scannerType = ScannerType.fromValue(scannerTypeValue);
+            SecuritySubjectType subjectType = SecuritySubjectType.fromValue(
+                    data.getOrDefault("subjectType", SecuritySubjectType.SKILL_VERSION.name()));
+            // Messages published before the rename still carry the legacy key.
+            String packagePath = data.containsKey("packagePath")
+                    ? data.get("packagePath") : data.get("skillPath");
             return new ScanTaskPayload(
                     data.get("taskId"),
                     Long.valueOf(versionId),
-                    blankToNull(data.get("skillPath")),
+                    blankToNull(packagePath),
                     blankToNull(data.get("bundleKey")),
                     scannerType,
+                    subjectType,
                     parseRetryCount(data),
                     parseCreatedAtMillis(messageId, data.get("createdAtMillis"))
             );
-        } catch (NumberFormatException e) {
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }
@@ -235,10 +294,13 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
     }
 
     private void executeScan(ScanTaskPayload payload) {
-        String skillPath = resolveWorkingSkillPath(payload);
+        String packagePath = resolveWorkingPackagePath(payload);
         SecurityScanRequest request = new SecurityScanRequest(
-                payload.taskId(), payload.versionId(), skillPath, Map.of());
-        SecurityScanResponse response = securityScanner.scan(request);
+                payload.taskId(), payload.versionId(), packagePath, Map.of());
+        SecurityScanner scanner = scanners.find(payload.scannerType())
+                .orElseThrow(() -> new SecurityScanException(
+                        "No security scanner configured for " + payload.scannerType().getValue()));
+        SecurityScanResponse response = scanner.scan(request);
         securityScanService.processScanResult(
                 payload.taskId(), payload.versionId(), payload.scannerType(), response);
     }
@@ -287,14 +349,15 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
             scanTaskProducer.publishScanTask(new ScanTask(
                     payload.taskId(),
                     payload.versionId(),
-                    payload.skillPath(),
+                    payload.packagePath(),
                     payload.bundleKey(),
                     null,
                     System.currentTimeMillis(),
                     Map.of(
                             "retryCount", String.valueOf(retryCount),
                             "scannerType", payload.scannerType().getValue()
-                    )
+                    ),
+                    payload.subjectType()
             ));
         } catch (RuntimeException exception) {
             // The original stream entry remains pending for reclaim. Do not expose a
@@ -303,22 +366,26 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
         }
     }
 
-    private String resolveWorkingSkillPath(ScanTaskPayload payload) {
+    private String resolveWorkingPackagePath(ScanTaskPayload payload) {
         if (payload.bundleKey() == null) {
-            if (payload.skillPath() == null || payload.skillPath().isBlank()) {
-                throw new IllegalStateException("Security scan task missing skillPath and bundleKey");
+            if (payload.packagePath() == null || payload.packagePath().isBlank()) {
+                throw new IllegalStateException("Security scan task missing packagePath and bundleKey");
             }
-            payload.markWorkingSkillPath(payload.skillPath());
-            return payload.skillPath();
+            payload.markWorkingSkillPath(payload.packagePath());
+            return payload.packagePath();
         }
 
         try {
             Files.createDirectories(SCAN_TEMP_DIR);
-            Path tempFile = Files.createTempFile(SCAN_TEMP_DIR, payload.versionId() + "-", ".zip");
+            // Plugin artifacts are tarballs, skill bundles are zips; the scanner reads the bytes,
+            // but the suffix keeps the multipart filename honest.
+            String suffix = payload.subjectType() == SecuritySubjectType.PLUGIN_VERSION ? ".tgz" : ".zip";
+            Path tempFile = Files.createTempFile(SCAN_TEMP_DIR, payload.versionId() + "-", suffix);
             payload.markWorkingSkillPath(tempFile.toString());
             try (InputStream inputStream = objectStorageService.getObject(payload.bundleKey())) {
                 Files.copy(inputStream, tempFile, StandardCopyOption.REPLACE_EXISTING);
             }
+            verifyArtifactDigest(payload, tempFile);
             log.debug("Staged security scan bundle: taskId={}, versionId={}, bundleKey={}, tempPath={}",
                     payload.taskId(), payload.versionId(), payload.bundleKey(), tempFile);
             return tempFile.toString();
@@ -330,20 +397,55 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
         }
     }
 
+    /**
+     * "The scan covered the artifact that was published": the accepted tarball digest is frozen on
+     * the version row, so a mismatch means the object under the key changed underneath us. Failing
+     * closed here is the only safe answer — retrying will not repair a corrupted object.
+     */
+    private void verifyArtifactDigest(ScanTaskPayload payload, Path tempFile) throws Exception {
+        if (payload.subjectType() != SecuritySubjectType.PLUGIN_VERSION || pluginVersions == null) {
+            return;
+        }
+        String expected = pluginVersions.findById(payload.versionId())
+                .map(com.scb.dshhub.domain.plugin.PluginVersion::getSha512)
+                .orElse(null);
+        if (expected == null || expected.isBlank()) {
+            // npm/git sources are scanned from the registry/checkout, not from a stored tarball.
+            return;
+        }
+        String actual = java.util.HexFormat.of().formatHex(digest(tempFile));
+        if (!expected.equalsIgnoreCase(actual)) {
+            throw new IllegalStateException(
+                    "Security scan artifact digest mismatch: versionId=" + payload.versionId());
+        }
+    }
+
+    private static byte[] digest(Path file) throws Exception {
+        var md = java.security.MessageDigest.getInstance("SHA-512");
+        try (var in = Files.newInputStream(file)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                md.update(buffer, 0, read);
+            }
+        }
+        return md.digest();
+    }
+
     private void cleanupRetryTempPath(ScanTaskPayload payload) {
         if (payload.bundleKey() != null) {
             cleanupTempPath(payload.workingSkillPath());
         }
     }
 
-    private void cleanupTempPath(String skillPath) {
-        if (skillPath == null || skillPath.isBlank()) {
+    private void cleanupTempPath(String packagePath) {
+        if (packagePath == null || packagePath.isBlank()) {
             return;
         }
         try {
-            Path path = Paths.get(skillPath).toAbsolutePath().normalize();
+            Path path = Paths.get(packagePath).toAbsolutePath().normalize();
             if (!path.startsWith(SCAN_TEMP_DIR)) {
-                log.warn("Skipping cleanup for path outside scan temp directory: {}", skillPath);
+                log.warn("Skipping cleanup for path outside scan temp directory: {}", packagePath);
                 return;
             }
             if (Files.isDirectory(path)) {
@@ -360,7 +462,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
             }
         } catch (Exception e) {
             log.warn("Failed to cleanup temp path: {}, errorType={}",
-                    skillPath, e.getClass().getSimpleName());
+                    packagePath, e.getClass().getSimpleName());
         }
     }
 
@@ -420,39 +522,55 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
     protected static final class ScanTaskPayload {
         private final String taskId;
         private final Long versionId;
-        private final String skillPath;
+        private final String packagePath;
         private final String bundleKey;
         private final ScannerType scannerType;
+        private final SecuritySubjectType subjectType;
         private final int retryCount;
         private final long createdAtMillis;
         private String workingSkillPath;
         private boolean cleanupEnabled = true;
 
-        protected ScanTaskPayload(String taskId, Long versionId, String skillPath, String bundleKey, ScannerType scannerType) {
-            this(taskId, versionId, skillPath, bundleKey, scannerType, 0, System.currentTimeMillis());
+        protected ScanTaskPayload(String taskId, Long versionId, String packagePath, String bundleKey, ScannerType scannerType) {
+            this(taskId, versionId, packagePath, bundleKey, scannerType, SecuritySubjectType.SKILL_VERSION, 0,
+                    System.currentTimeMillis());
         }
 
         protected ScanTaskPayload(String taskId,
                                   Long versionId,
-                                  String skillPath,
+                                  String packagePath,
                                   String bundleKey,
                                   ScannerType scannerType,
                                   int retryCount) {
-            this(taskId, versionId, skillPath, bundleKey, scannerType, retryCount, System.currentTimeMillis());
+            this(taskId, versionId, packagePath, bundleKey, scannerType, SecuritySubjectType.SKILL_VERSION,
+                    retryCount, System.currentTimeMillis());
         }
 
         protected ScanTaskPayload(String taskId,
                                   Long versionId,
-                                  String skillPath,
+                                  String packagePath,
                                   String bundleKey,
                                   ScannerType scannerType,
                                   int retryCount,
                                   long createdAtMillis) {
+            this(taskId, versionId, packagePath, bundleKey, scannerType, SecuritySubjectType.SKILL_VERSION,
+                    retryCount, createdAtMillis);
+        }
+
+        protected ScanTaskPayload(String taskId,
+                                  Long versionId,
+                                  String packagePath,
+                                  String bundleKey,
+                                  ScannerType scannerType,
+                                  SecuritySubjectType subjectType,
+                                  int retryCount,
+                                  long createdAtMillis) {
             this.taskId = taskId;
             this.versionId = versionId;
-            this.skillPath = skillPath;
+            this.packagePath = packagePath;
             this.bundleKey = bundleKey;
             this.scannerType = scannerType;
+            this.subjectType = subjectType == null ? SecuritySubjectType.SKILL_VERSION : subjectType;
             this.retryCount = retryCount;
             this.createdAtMillis = createdAtMillis;
         }
@@ -465,8 +583,8 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
             return versionId;
         }
 
-        protected String skillPath() {
-            return skillPath;
+        protected String packagePath() {
+            return packagePath;
         }
 
         protected String bundleKey() {
@@ -475,6 +593,10 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
 
         protected ScannerType scannerType() {
             return scannerType;
+        }
+
+        protected SecuritySubjectType subjectType() {
+            return subjectType;
         }
 
         protected int retryCount() {
@@ -493,7 +615,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
             if (!cleanupEnabled) {
                 return null;
             }
-            return workingSkillPath != null ? workingSkillPath : skillPath;
+            return workingSkillPath != null ? workingSkillPath : packagePath;
         }
 
         protected void skipCleanup() {
@@ -508,7 +630,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
             if (bundleKey != null) {
                 return "bundleKey:" + bundleKey;
             }
-            return "skillPath:" + skillPath;
+            return "packagePath:" + packagePath;
         }
     }
 }

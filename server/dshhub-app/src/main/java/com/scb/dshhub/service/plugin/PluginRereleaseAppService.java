@@ -8,6 +8,7 @@ import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.archive.AssembledTarball;
@@ -59,6 +60,8 @@ public class PluginRereleaseAppService {
     private final TarGzPackageReader tarGzPackageReader;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
+    private com.scb.dshhub.domain.security.SecurityScanService securityScanService;
+    private PluginVersionStateService versionState;
 
     public PluginRereleaseAppService(PluginGovernanceService pluginGovernanceService,
                                      PluginVersionRepository pluginVersionRepository,
@@ -132,12 +135,34 @@ public class PluginRereleaseAppService {
                 artifactWriter.write(rereleased.getId(), repacked.bytes(), archive);
         rereleased.recordArtifact(written.tarballKey(), written.tarballSizeBytes(),
                 written.sha512(), written.fileCount(), written.totalSize());
+        // 与首次受理同一条起点：PRIVATE 停 UPLOADED、其余等审核，随后交给统一扫描运行时。
+        rereleased.setStatus(plugin.getVisibility() == PluginVisibility.PRIVATE
+                ? PluginVersionStatus.UPLOADED : PluginVersionStatus.PENDING_REVIEW);
         pluginVersionRepository.save(rereleased);
+        if (versionState != null) {
+            versionState.openReviewIfNeeded(rereleased.getId(), plugin.getNamespaceId());
+        }
+        if (securityScanService != null) {
+            securityScanService.triggerScan(rereleased.getId(), written.tarballKey(), actorUserId,
+                    java.util.Map.of("packageName", plugin.getPackageName(), "version", target,
+                            "spec", plugin.getPackageName() + "@" + target));
+        }
         auditLogService.record(actorUserId, "RERELEASE_PLUGIN_VERSION", "PLUGIN_VERSION", rereleased.getId(),
                 requestIdAccessor.current(), auditContext.clientIp(), auditContext.userAgent(),
                 AuditDetail.builder().put("sourceVersion", source.getVersion()).put("targetVersion", target)
                         .put("sourceVersionId", source.getId()).build());
         return rereleased;
+    }
+
+    /** Optional so the re-release logic stays unit-testable without the scan runtime. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSecurityScanService(com.scb.dshhub.domain.security.SecurityScanService service) {
+        this.securityScanService = service;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setVersionState(PluginVersionStateService service) {
+        this.versionState = service;
     }
 
     /** 把重建出的整包解成逐文件视图；解包失败属于内部错误，不是用户输入问题。 */

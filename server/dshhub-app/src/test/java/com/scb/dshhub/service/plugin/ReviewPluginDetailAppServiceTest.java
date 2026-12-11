@@ -27,9 +27,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
+import com.scb.dshhub.domain.security.SecurityAuditRepository;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
@@ -90,7 +88,7 @@ class ReviewPluginDetailAppServiceTest {
     private static final Map<Long, NamespaceRole> ADMIN_ROLES = Map.of(NAMESPACE_ID, NamespaceRole.ADMIN);
 
     private final PluginRepository plugins = mock(PluginRepository.class);
-    private final PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
+    private final SecurityAuditRepository audits = mock(SecurityAuditRepository.class);
     private final ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
     private final ReviewPermissionChecker reviewPermissions = mock(ReviewPermissionChecker.class);
@@ -111,10 +109,10 @@ class ReviewPluginDetailAppServiceTest {
     void setUp() {
         var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
                 Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
-        service = new ReviewPluginDetailAppService(versions, reviewTasks, plugins, reports,
+        service = new ReviewPluginDetailAppService(versions, reviewTasks, plugins,
                 namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
-                requestIds, meters, CLOCK);
+                requestIds, meters, CLOCK, mock(SecurityAuditRepository.class));
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
@@ -142,17 +140,9 @@ class ReviewPluginDetailAppServiceTest {
     }
 
     @Test
-    void assemblesPluginDetailsFromTheReviewedVersionAndItsScanReport() {
+    void assemblesPluginDetailsWithoutInliningScanEvidence() {
         var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author");
-        var report = mock(PluginScanReport.class);
         when(version.getSha512()).thenReturn(sha512(ARCHIVE));
-        when(version.getScanReportId()).thenReturn(15L);
-        when(reports.findById(15L)).thenReturn(Optional.of(report));
-        when(report.getVerdict()).thenReturn(PluginScanVerdict.REVIEW);
-        when(report.getCapabilities()).thenReturn("[{\"name\":\"filesystem\"}]");
-        when(report.getRedLineCodes()).thenReturn("[{\"code\":\"example-rule\"}]");
-        when(report.getReport()).thenReturn("{}");
-        when(report.isReportTruncated()).thenReturn(true);
 
         var namespace = new Namespace("team", "Team", "owner");
         var platformRoles = Set.of("SKILL_ADMIN");
@@ -168,11 +158,8 @@ class ReviewPluginDetailAppServiceTest {
         assertThat(detail.version()).isEqualTo("1.0.0");
         assertThat(detail.tarballSha512()).isEqualTo(sha512(ARCHIVE));
         assertThat(detail.versionId()).isEqualTo(VERSION_ID);
-        assertThat(detail.verdict()).isEqualTo("review");
-        assertThat(detail.capabilities()).containsExactly("filesystem");
-        assertThat(detail.redLines()).containsExactly("example-rule");
-        assertThat(detail.report()).isEqualTo("{}");
-        assertThat(detail.reportTruncated()).isTrue();
+        // 扫描证据只有审计接口一个出口；普通版本审核不带任何扫描字段。
+        assertThat(detail.visibilityChange()).isNull();
         verifyNoInteractions(storage, archive);
     }
 
@@ -186,7 +173,7 @@ class ReviewPluginDetailAppServiceTest {
 
         assertThrows(DomainForbiddenException.class,
                 () -> service.getReviewPluginDetail(REVIEW_ID, "outsider", Map.of()));
-        verifyNoInteractions(plugins, reports);
+        verifyNoInteractions(plugins, audits);
     }
 
     @Test
@@ -201,7 +188,7 @@ class ReviewPluginDetailAppServiceTest {
 
         assertThrows(DomainNotFoundException.class,
                 () -> service.getReviewPluginDetail(REVIEW_ID, "author", Map.of()));
-        verifyNoInteractions(plugins, reports);
+        verifyNoInteractions(plugins, audits);
     }
 
     @ParameterizedTest

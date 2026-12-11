@@ -63,7 +63,7 @@ public class JpaReviewQueueQueryRepository implements ReviewQueueQueryRepository
     static final String CURRENT_SCAN = """
             LEFT JOIN LATERAL (
                 SELECT audit.verdict, audit.is_safe, audit.scanned_at, audit.failure_reason
-                FROM security_audit audit WHERE audit.skill_version_id = version.id
+                FROM security_audit audit WHERE audit.version_id = version.id
                   AND audit.scanner_type = 'SKILL_SCANNER' AND audit.deleted_at IS NULL
                 ORDER BY audit.created_at DESC, audit.id DESC LIMIT 1
             ) scan ON TRUE

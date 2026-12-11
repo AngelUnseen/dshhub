@@ -15,10 +15,6 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
@@ -57,8 +53,6 @@ public class PluginGovernanceService {
     private final PluginVersionRepository pluginVersionRepository;
     private final PluginFileRepository pluginFileRepository;
     private final PluginPublicationTaskRepository publicationTasks;
-    private final PluginScanReportRepository pluginScanReportRepository;
-    private final PluginScanWaiverRepository pluginScanWaiverRepository;
     private final ReviewTaskRepository reviewTaskRepository;
     private final AuditLogService auditLogService;
     private final ApplicationEventPublisher eventPublisher;
@@ -68,8 +62,6 @@ public class PluginGovernanceService {
                                    PluginVersionRepository pluginVersionRepository,
                                    PluginFileRepository pluginFileRepository,
                                    PluginPublicationTaskRepository publicationTasks,
-                                   PluginScanReportRepository pluginScanReportRepository,
-                                   PluginScanWaiverRepository pluginScanWaiverRepository,
                                    ReviewTaskRepository reviewTaskRepository,
                                    AuditLogService auditLogService,
                                    ApplicationEventPublisher eventPublisher,
@@ -78,8 +70,6 @@ public class PluginGovernanceService {
         this.pluginVersionRepository = pluginVersionRepository;
         this.pluginFileRepository = pluginFileRepository;
         this.publicationTasks = publicationTasks;
-        this.pluginScanReportRepository = pluginScanReportRepository;
-        this.pluginScanWaiverRepository = pluginScanWaiverRepository;
         this.reviewTaskRepository = reviewTaskRepository;
         this.auditLogService = auditLogService;
         this.eventPublisher = eventPublisher;
@@ -208,11 +198,8 @@ public class PluginGovernanceService {
      */
     private void purgeVersionArtifacts(Plugin plugin, PluginVersion version) {
         reviewTaskRepository.deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, version.getId());
-        // fk_plugin_version_scan_report 阻止先删报告：先断开版本的报告指针，再删报告行。
-        version.detachScanReport();
         pluginVersionRepository.save(version);
         pluginVersionRepository.flush();
-        pluginScanReportRepository.detachVersion(version.getId());
         // FK 约束阻止删除版本行：latest_version_id 还指向它时，必须先解开引用并 flush。
         if (version.getId().equals(plugin.getLatestVersionId())) {
             PluginVersion latest = listed(plugin).stream().findFirst().orElse(null);
@@ -452,22 +439,6 @@ public class PluginGovernanceService {
         auditLogService.record(actorUserId, "UNHIDE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, null);
         return plugin;
-    }
-
-    /**
-     * 恢复 npm 来源版本前的扫描闸门：恢复前仍要求裁决可放行，供可见性变更复用。
-     * 调用方都已有事务（{@code PluginVisibilityAppService}），这里不再单独开启。
-     */
-    public PluginScanReport requireAllowedReport(Plugin plugin, PluginVersion version) {
-        PluginScanReport report = pluginScanReportRepository.findLatestSucceededByVersionId(version.getId())
-                .orElseThrow(() -> new DomainConflictException("plugin.error.versionNotYankable"));
-        if (report.getVerdict() == PluginScanVerdict.RED && (report.getFingerprint() == null
-                || pluginScanWaiverRepository.findByFingerprint(
-                        plugin.getPackageName(), version.getVersion(), report.getFingerprint())
-                .filter(waiver -> waiver.isEffective()).isEmpty())) {
-            throw new DomainConflictException("plugin.error.versionNotYankable");
-        }
-        return report;
     }
 
     /**

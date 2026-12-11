@@ -8,6 +8,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
@@ -49,9 +50,7 @@ class PluginIndexValidatorTest {
     }
 
     private static void publish(PluginVersion version) {
-        int attempt = version.beginScan();
-        version.attachScanReport(1L, PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         version.markPublished(Instant.ofEpochSecond(PUBLISHED_AT));
     }
 
@@ -282,25 +281,8 @@ class PluginIndexValidatorTest {
         assertThat(rules(assembler.validate(wrong))).contains(14);
     }
 
-    @Test
-    @DisplayName("15. 版本指纹与最新成功报告不一致 → 构建失败")
-    void rule15_sha512Mismatch() {
-        Plugin plugin = new Plugin(1L, "bar", "bar", "author-1", PluginVisibility.PUBLIC);
-        plugin.pointToLatestVersion(1L);
-        PluginVersion entity = new PluginVersion(1L, "1.0.0", PluginSourceType.GIT,
-                PluginSubmitSource.FOLDER, "author-1");
-        entity.setSha512("recorded-sha512");
-        publish(entity);
-        PluginIndexEntry entry = new PluginIndexEntry(plugin, "team", "团队", "作者甲", null, null,
-                List.of(new PluginIndexVersionRow(entity, "different-sha512")));
-
-        try {
-            assembler.assemble(new PluginIndexInput(title(), null, List.of(), List.of(entry)), ctx());
-            org.junit.jupiter.api.Assertions.fail("expected a build failure carrying V15");
-        } catch (LocalizedDomainException e) {
-            assertThat(rules(IndexValidationError.violationsOf(e))).contains(15);
-        }
-    }
+    // 规则 15（指纹一致）保留在规则表里以保证编号稳定，但不再由索引侧产出：扫描结论不进索引，
+    // 制品指纹改在扫描消费侧与 plugin_version.sha512 比对，因此这里不再有对应用例。
 
     @Test
     @DisplayName("16. 来源不可解析（Unavailable）→ 构建失败，不写占位、不降级")

@@ -37,14 +37,15 @@ public class RedissonScanTaskProducer implements ScanTaskProducer {
         Map<String, String> fields = new HashMap<>();
         fields.put("taskId", task.taskId());
         fields.put("versionId", String.valueOf(task.versionId()));
-        if (task.skillPath() != null && !task.skillPath().isBlank()) {
-            fields.put("skillPath", task.skillPath());
+        if (task.packagePath() != null && !task.packagePath().isBlank()) {
+            fields.put("packagePath", task.packagePath());
         }
         if (task.bundleKey() != null && !task.bundleKey().isBlank()) {
             fields.put("bundleKey", task.bundleKey());
         }
         fields.put("publisherId", task.publisherId() != null ? task.publisherId() : "");
         fields.put("createdAtMillis", String.valueOf(task.createdAtMillis()));
+        fields.put("subjectType", task.subjectType().name());
         if (task.metadata() != null) {
             fields.putAll(task.metadata());
         }
@@ -58,7 +59,7 @@ public class RedissonScanTaskProducer implements ScanTaskProducer {
                 RedisStreamMessageCarrier.ADAPTER,
                 () -> stream.add(StreamAddArgs.entries(fields))
         );
-        log.info("Published scan task: taskId={}, versionId={}, bundleKey={}, hasSkillPath={}, recordId={}",
-                task.taskId(), task.versionId(), task.bundleKey(), task.skillPath() != null && !task.skillPath().isBlank(), messageId);
+        log.info("Published scan task: taskId={}, versionId={}, bundleKey={}, hasPackagePath={}, recordId={}",
+                task.taskId(), task.versionId(), task.bundleKey(), task.packagePath() != null && !task.packagePath().isBlank(), messageId);
     }
 }

@@ -37,9 +37,8 @@ class PluginReviewResponseTest {
         ReviewTaskResponse task = new ReviewTaskResponse(
                 91L, null, "team", null, "1.0.0", "PENDING", "author", "Author",
                 null, null, null, null, null, "PLUGIN_VERSION", 21L, 31L, "example-plugin");
-        var review = new PluginVersionReview(
-                "@team/example-plugin", "1.0.0", "sha512", "fingerprint", "1.0",
-                Instant.parse("2026-12-01T00:00:00Z"), "CLEAR", List.of("shell"), List.of(), 42L, "{}", false);
+        // 审核详情不再内联扫描证据（只有可见性变更单带一个派生状态）。
+        var review = new PluginVersionReview("@team/example-plugin", "1.0.0", "sha512", 42L, null);
         Object response = switch (surface) {
             case QUEUE -> {
                 when(workflow.listReviewQueue("PENDING", null, "", null, null, 0, 20, "DESC", "author", Map.of()))

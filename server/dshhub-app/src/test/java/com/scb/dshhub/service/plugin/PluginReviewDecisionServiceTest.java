@@ -23,8 +23,6 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -50,25 +48,25 @@ class PluginReviewDecisionServiceTest {
     private static final long NAMESPACE_ID = 7L;
     private static final long PLUGIN_ID = 21L;
     private static final long VERSION_ID = 31L;
-    private static final long REPORT_ID = 41L;
     private static final long TASK_ID = 91L;
 
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
-    private final PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
     private final com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository publicationTasks =
             mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class);
     private final PluginIndexService index = mock(PluginIndexService.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
+    private final com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks =
+            mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final PluginReviewDecisionService service =
-            new PluginReviewDecisionService(plugins, versions, reports,
+            new PluginReviewDecisionService(plugins, versions,
                     publicationTasks,
                     index, audit, requestIds, mapper,
                     namespaces, new ReviewPermissionChecker(), mock(PluginVisibilityAppService.class),
-                    mock(PluginAvatarUploadService.class));
+                    mock(PluginAvatarUploadService.class), reviewTasks);
 
     @BeforeEach
     void loadTeamNamespace() {
@@ -89,7 +87,7 @@ class PluginReviewDecisionServiceTest {
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_AUTH_NO_PERMISSION");
         assertThat(failure.messageCode()).isEqualTo("plugin.error.noPermission");
         assertThat(task.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
-        verifyNoInteractions(plugins, versions, reports, audit, index);
+        verifyNoInteractions(plugins, versions, audit, index);
     }
 
     @ParameterizedTest
@@ -100,16 +98,12 @@ class PluginReviewDecisionServiceTest {
         ReviewTask task = task();
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
-        PluginScanReport report = mock(PluginScanReport.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
-        when(version.getScanReportId()).thenReturn(REPORT_ID);
-        when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
         when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
@@ -139,7 +133,6 @@ class PluginReviewDecisionServiceTest {
         ReviewTask task = task();
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
-        PluginScanReport report = mock(PluginScanReport.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -147,9 +140,6 @@ class PluginReviewDecisionServiceTest {
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
-        when(version.getScanReportId()).thenReturn(REPORT_ID);
-        when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
         when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.NPM);
         when(requestIds.current()).thenReturn("request-test");
 
@@ -174,16 +164,12 @@ class PluginReviewDecisionServiceTest {
         ReviewTask task = task();
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
-        PluginScanReport report = mock(PluginScanReport.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
-        when(version.getScanReportId()).thenReturn(REPORT_ID);
-        when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
         when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.GIT);
         when(requestIds.current()).thenReturn("request-test");
 
@@ -205,16 +191,12 @@ class PluginReviewDecisionServiceTest {
         ReviewTask task = task();
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
-        PluginScanReport report = mock(PluginScanReport.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
-        when(version.getScanReportId()).thenReturn(REPORT_ID);
-        when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
         when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
@@ -239,7 +221,6 @@ class PluginReviewDecisionServiceTest {
         ReviewTask task = task();
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
-        PluginScanReport report = mock(PluginScanReport.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -247,9 +228,6 @@ class PluginReviewDecisionServiceTest {
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
-        when(version.getScanReportId()).thenReturn(REPORT_ID);
-        when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
         when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.NPM);
         when(version.getRequestedVisibility())
                 .thenReturn(com.scb.dshhub.domain.plugin.PluginVisibility.NAMESPACE_ONLY);
@@ -269,16 +247,12 @@ class PluginReviewDecisionServiceTest {
         ReviewTask task = task();
         Plugin plugin = mock(Plugin.class);
         PluginVersion version = mock(PluginVersion.class);
-        PluginScanReport report = mock(PluginScanReport.class);
         when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
-        when(version.getScanReportId()).thenReturn(REPORT_ID);
-        when(reports.findById(REPORT_ID)).thenReturn(Optional.of(report));
-        when(report.getPluginVersionId()).thenReturn(VERSION_ID);
         when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.ZIP);
         when(requestIds.current()).thenReturn("request-test");
 
@@ -287,6 +261,97 @@ class PluginReviewDecisionServiceTest {
         verify(version).reject("PLUGIN_REVIEW_REJECTED");
         verify(index, never()).rebuild();
         verify(version, never()).markPublished(any(Instant.class));
+    }
+
+    @Test
+    @DisplayName("免审直发（npm）：条件更新成功即 SYSTEM_AUTOMATIC 通过并直接上架")
+    void automaticApprovalListsNpmVersion() throws Exception {
+        ReviewTask task = task();
+        Plugin plugin = mock(Plugin.class);
+        PluginVersion version = mock(PluginVersion.class);
+        when(reviewTasks.updateStatusWithVersion(eq(TASK_ID), eq(ReviewTaskStatus.APPROVED), isNull(), isNull(), eq(1)))
+                .thenReturn(1);
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugin.getId()).thenReturn(PLUGIN_ID);
+        when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(version.getId()).thenReturn(VERSION_ID);
+        when(version.getPluginId()).thenReturn(PLUGIN_ID);
+        when(version.getStatus()).thenReturn(com.scb.dshhub.domain.plugin.PluginVersionStatus.PENDING_REVIEW);
+        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.NPM);
+        when(requestIds.current()).thenReturn("request-test");
+
+        boolean approved = service.approveAutomatically(task, VERSION_ID, "scan-1");
+
+        assertThat(approved).isTrue();
+        assertThat(task.getStatus()).isEqualTo(ReviewTaskStatus.APPROVED);
+        assertThat(task.getDecisionMethod()).isEqualTo(com.scb.dshhub.domain.review.ReviewDecisionMethod.SYSTEM_AUTOMATIC);
+        assertThat(task.getDecisionScanTaskId()).isEqualTo("scan-1");
+        verify(reviewTasks).recordDecision(TASK_ID,
+                com.scb.dshhub.domain.review.ReviewDecisionMethod.SYSTEM_AUTOMATIC, "scan-1");
+        verify(version).markPublished(any(Instant.class));
+        verify(index).rebuild();
+        var actions = ArgumentCaptor.forClass(String.class);
+        verify(audit, Mockito.times(2)).record(eq("system"), actions.capture(),
+                eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), anyString());
+        assertThat(actions.getAllValues()).containsExactly(
+                "PLUGIN_REVIEW_APPROVED", "PLUGIN_VERSION_LISTED");
+    }
+
+    @Test
+    @DisplayName("免审直发命中代发队列：git 版本只登记内部代发，不直接上架")
+    void automaticApprovalQueuesUploadedVersion() {
+        ReviewTask task = task();
+        Plugin plugin = mock(Plugin.class);
+        PluginVersion version = mock(PluginVersion.class);
+        when(reviewTasks.updateStatusWithVersion(anyLong(), eq(ReviewTaskStatus.APPROVED), isNull(), isNull(), any()))
+                .thenReturn(1);
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(plugin.getId()).thenReturn(PLUGIN_ID);
+        when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(version.getId()).thenReturn(VERSION_ID);
+        when(version.getPluginId()).thenReturn(PLUGIN_ID);
+        when(version.getStatus()).thenReturn(com.scb.dshhub.domain.plugin.PluginVersionStatus.PENDING_REVIEW);
+        when(version.getSubmissionSource()).thenReturn(PluginSubmitSource.GIT);
+
+        assertThat(service.approveAutomatically(task, VERSION_ID, "scan-1")).isTrue();
+
+        verify(version).queueInternalPublication();
+        verify(version, never()).markPublished(any(Instant.class));
+        verify(index, never()).rebuild();
+        verify(publicationTasks).save(any(com.scb.dshhub.domain.plugin.PluginPublicationTask.class));
+    }
+
+    @Test
+    @DisplayName("并发人工决定抢走状态：条件更新落空即返回 false，不写任何副作用")
+    void automaticApprovalLosesRace() {
+        ReviewTask task = task();
+        PluginVersion version = mock(PluginVersion.class);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(version.getStatus()).thenReturn(com.scb.dshhub.domain.plugin.PluginVersionStatus.PENDING_REVIEW);
+        when(reviewTasks.updateStatusWithVersion(anyLong(), any(), any(), any(), any())).thenReturn(0);
+
+        assertThat(service.approveAutomatically(task, VERSION_ID, "scan-1")).isFalse();
+
+        assertThat(task.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
+        verifyNoInteractions(index, publicationTasks);
+        verify(plugins, never()).findLockedById(anyLong());
+        verify(audit, never()).record(any(), anyString(), anyString(), anyLong(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("版本已不待审（例如人工已通过）：免审直发直接放弃")
+    void automaticApprovalRequiresPendingVersion() {
+        ReviewTask task = task();
+        PluginVersion version = mock(PluginVersion.class);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(version.getStatus()).thenReturn(com.scb.dshhub.domain.plugin.PluginVersionStatus.PUBLISHING);
+
+        assertThat(service.approveAutomatically(task, VERSION_ID, "scan-1")).isFalse();
+
+        verify(reviewTasks, never()).updateStatusWithVersion(anyLong(), any(), any(), any(), any());
+        verifyNoInteractions(index, publicationTasks);
     }
 
     private static ReviewTask task() {

@@ -32,7 +32,7 @@ export interface PluginSubmissionSnapshot {
 
 export type PluginSubmitState =
   | { kind: 'submitting' }
-  | { kind: 'accepted'; result: PluginSubmissionAccepted; submitted: PluginSubmissionSnapshot }
+  | { kind: 'accepted'; result: PluginSubmissionAccepted; submitted: PluginSubmissionSnapshot; hadPublishedVersion?: boolean }
   | { kind: 'error'; descriptor: PluginSubmissionErrorDescriptor }
 
 export interface PluginSubmitResultProps {
@@ -141,6 +141,7 @@ export function PluginSubmitResult({
             {title}
           </h2>
           <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{description}</p>
+          {state.kind === 'accepted' && state.hadPublishedVersion && phase !== 'PUBLISHED' && <p className="mt-2 text-sm text-muted-foreground">{t('publish.result.previousPublished')}</p>}
           {nextStep && (
             <p data-testid="plugin-result-next-step" className="mt-2 break-words text-sm leading-6 text-muted-foreground">
               {nextStep}

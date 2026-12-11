@@ -28,6 +28,7 @@ interface FakeItemProps {
 const namespaces = vi.hoisted(() => vi.fn())
 const zipFolder = vi.hoisted(() => vi.fn())
 const navigate = vi.hoisted(() => vi.fn())
+const routeSearch = vi.hoisted(() => ({ value: { namespace: 'team-a' } as Record<string, string> }))
 
 vi.mock('@/shared/hooks/use-namespace-queries', () => ({
   useMyNamespaces: (...args: unknown[]) => namespaces(...args),
@@ -40,12 +41,13 @@ vi.mock('@/features/skill/skill-avatar-editor', () => ({
     <>
       <button type="button" onClick={() => onChange({ action: 'REPLACE', ready: false })}>avatar pending</button>
       <button type="button" onClick={() => onChange({ action: 'REPLACE', ready: true, uploadId: 'private-ref' })}>avatar uploaded</button>
+      <button type="button" onClick={() => onChange({ action: 'REMOVE', ready: true })}>avatar removed</button>
     </>
   ),
 }))
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
-  useSearch: () => ({ namespace: 'team-a' }),
+  useSearch: () => routeSearch.value,
   useNavigate: () => navigate,
 }))
 vi.mock('react-i18next', async () => ({
@@ -102,6 +104,7 @@ function envelope(body: unknown, status = 200) {
 }
 
 let previewBody: unknown = PREVIEW
+let targetBody: Record<string, unknown> = { id: 1, slug: 'demo', packageName: '@team/demo', avatarUrl: '/avatar.png' }
 let publishResponse: () => Response = () => envelope(ACCEPTED, 202)
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -112,6 +115,13 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
   if (/\/api\/web\/plugins\/[^/]+\/publish$/.test(url) && init?.method === 'POST') {
     return publishResponse()
   }
+  if (url.endsWith('/api/web/plugins/team-a/demo/versions/1.0.0/presentation')) {
+    return envelope({ shortDescription: '历史自定义简介', overview: '# 历史概览' })
+  }
+  if (url.endsWith('/api/web/plugins/team-a/demo')) {
+    return envelope(targetBody)
+  }
+  if (url.endsWith('/api/web/plugins/team-a/demo/avatar')) return envelope(null)
   throw new Error(`unexpected fetch: ${url}`)
 })
 
@@ -143,7 +153,9 @@ async function dropZip(name = 'demo.zip') {
 }
 
 beforeEach(() => {
+  routeSearch.value = { namespace: 'team-a' }
   previewBody = PREVIEW
+  targetBody = { id: 1, slug: 'demo', packageName: '@team/demo', avatarUrl: '/avatar.png' }
   publishResponse = () => envelope(ACCEPTED, 202)
   fetchMock.mockClear()
   zipFolder.mockReset()
@@ -163,6 +175,80 @@ afterEach(() => {
 })
 
 describe('plugin submit page: two-step flow on the preview contract', () => {
+  it.each(['avatar uploaded', 'avatar removed'])('saves %s independently without a package or publishing a version', async action => {
+    routeSearch.value = { namespace: 'team-a', updatePlugin: 'demo' }
+    mount()
+    await waitForReady(() => expect(screen.getByRole('button', { name: 'publish.saveAvatar' })).toBeTruthy())
+    fireEvent.click(screen.getByRole('button', { name: action }))
+    await waitForReady(() => expect((screen.getByRole('button', { name: 'publish.saveAvatar' }) as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(screen.getByRole('button', { name: 'publish.saveAvatar' }))
+    await waitForReady(() => expect(navigate).toHaveBeenCalledWith({ to: '/dashboard/plugins' }))
+    const avatarCall = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/demo/avatar'))
+    expect(avatarCall?.[1]?.method).toBe(action === 'avatar removed' ? 'DELETE' : 'POST')
+    if (action === 'avatar uploaded') expect(JSON.parse(String(avatarCall?.[1]?.body))).toEqual({ uploadId: 'private-ref' })
+    expect(callsTo('/publish')).toHaveLength(0)
+    expect(callsTo('/preview')).toHaveLength(0)
+  })
+
+  it('rejects a different plugin package in update mode', async () => {
+    routeSearch.value = { namespace: 'team-a', updatePlugin: 'demo' }
+    previewBody = { ...PREVIEW, packageName: '@other/unrelated' }
+    mount()
+    await dropZip()
+    await waitForReady(() => expect(screen.getByText('plugin.submit.targetMismatch')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    expect(screen.queryByTestId('plugin-confirm-dialog')).toBeNull()
+    expect(callsTo('/publish')).toHaveLength(0)
+  })
+
+  it('requires the short description and overview before confirmation', async () => {
+    previewBody = { ...PREVIEW, presentation: { displayName: 'Demo', shortDescription: '', overview: '' } }
+    mount()
+    await dropZip()
+    await waitForReady(() => expect(screen.getByLabelText('plugin.submit.displayName').getAttribute('disabled')).toBeNull())
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    expect(screen.queryByTestId('plugin-confirm-dialog')).toBeNull()
+    expect(screen.getByLabelText('publish.shortDescription').getAttribute('aria-invalid')).toBe('true')
+    expect(screen.getByRole('button', { name: 'publish.overview' })).toBeTruthy()
+  })
+
+  it('inherits the previous version custom presentation instead of the new package text', async () => {
+    routeSearch.value = { namespace: 'team-a', updatePlugin: 'demo' }
+    targetBody = {
+      id: 1, slug: 'demo', packageName: '@team/demo', avatarUrl: '/avatar.png',
+      publishedVersion: { version: '1.0.0' },
+    }
+    mount()
+    // 历史版本的自定义内容先回填，并标记为「已自定义」：换包不会把它冲成新包的包内文案。
+    await waitForReady(() => expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('历史自定义简介'))
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+    expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('历史自定义简介')
+    expect(screen.getAllByText('publish.form.customized').length).toBeGreaterThan(0)
+
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
+    await waitForReady(() => expect(callsTo('/publish')).toHaveLength(1))
+    const body = callsTo('/publish')[0][1]?.body as FormData
+    // 继承的内容按显式覆盖提交，新版本才不会丢作者写过的简介与概览。
+    expect(body.get('shortDescription')).toBe('历史自定义简介')
+    expect(body.get('overview')).toBe('# 历史概览')
+    // 更新目标保护：同时带上预期坐标，服务端据此拒绝换包发布。
+    expect(body.get('expectedSlug')).toBe('demo')
+    expect(body.get('expectedPackageName')).toBe('@team/demo')
+  })
+
+  it('preserves custom short descriptions when replacing the package', async () => {
+    mount()
+    await dropZip()
+    await waitForReady(() => expect(screen.getByLabelText('publish.shortDescription').textContent).toBe(PREVIEW.presentation.shortDescription))
+    fireEvent.change(screen.getByLabelText('publish.shortDescription'), { target: { value: 'My custom summary' } })
+    previewBody = { ...PREVIEW, presentation: { ...PREVIEW.presentation, shortDescription: 'New package summary' } }
+    const replacement = new File(['replacement'], 'replacement.zip', { type: 'application/zip' })
+    await act(async () => { fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [replacement] } }) })
+    await waitForReady(() => expect(screen.getByLabelText('publish.shortDescription').textContent).toBe('My custom summary'))
+    expect(screen.getByText('publish.form.customized')).toBeTruthy()
+  })
   it('offers exactly two sources (git / package) and no npm field', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
@@ -210,8 +296,8 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(body.getAll('confirmWarnings')).toEqual([])
     // 展示三项随受理一起提交：包内自带值作为预填，用户不改就原样回传。
     expect(body.get('displayName')).toBe('@team/demo')
-    expect(body.get('shortDescription')).toBe('来自包内的一句话简介')
-    expect(body.get('overview')).toBe('# 概览\n\n来自包内 README。')
+    expect(body.get('shortDescription')).toBeNull()
+    expect(body.get('overview')).toBeNull()
     // 头像默认沿用：不传 uploadId，服务端不会动已生效头像。
     expect(body.get('avatarAction')).toBe('KEEP')
     expect(body.get('avatarUploadId')).toBeNull()
@@ -273,6 +359,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(navigate).toHaveBeenCalledWith({
       to: '/plugins/$namespace/$slug',
       params: { namespace: 'team-a', slug: 'demo' },
+      search: { version: '1.2.3' },
     })
   })
 

@@ -249,8 +249,8 @@ class JpaReviewQueueQueryRepositoryTest {
                                                 POSTGRES.getUsername(), POSTGRES.getPassword());
                                              var statement = connection.prepareStatement("""
                                                 INSERT INTO security_audit
-                                                    (skill_version_id, task_id, scanner_type, verdict, is_safe)
-                                                VALUES (?, ?, 'SKILL_SCANNER', 'SUSPICIOUS', false)
+                                                    (version_id, subject_type, task_id, scanner_type, verdict, is_safe)
+                                                VALUES (?, 'SKILL_VERSION', ?, 'SKILL_SCANNER', 'SUSPICIOUS', false)
                                                 """)) {
                                             statement.setLong(1, review.getSkillVersionId());
                                             statement.setString(2, java.util.UUID.randomUUID().toString());
@@ -278,7 +278,7 @@ class JpaReviewQueueQueryRepositoryTest {
             try (var connection = java.sql.DriverManager.getConnection(POSTGRES.getJdbcUrl(),
                     POSTGRES.getUsername(), POSTGRES.getPassword()); var statement = connection.createStatement()) {
                 statement.executeUpdate("DELETE FROM review_task WHERE id = " + review.getId());
-                statement.executeUpdate("DELETE FROM security_audit WHERE skill_version_id = " + review.getSkillVersionId());
+                statement.executeUpdate("DELETE FROM security_audit WHERE version_id = " + review.getSkillVersionId());
                 statement.executeUpdate("DELETE FROM skill_version WHERE id = " + review.getSkillVersionId());
                 statement.executeUpdate("DELETE FROM skill WHERE id = " + review.getSubjectId());
                 statement.executeUpdate("DELETE FROM namespace WHERE id = " + team.getId());

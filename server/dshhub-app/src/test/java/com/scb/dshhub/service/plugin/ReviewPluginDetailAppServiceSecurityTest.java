@@ -26,7 +26,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
+import com.scb.dshhub.domain.security.SecurityAuditRepository;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
@@ -112,10 +112,9 @@ class ReviewPluginDetailAppServiceSecurityTest {
         when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         service = new ReviewPluginDetailAppService(versions, reviewTasks, plugins,
-                mock(PluginScanReportRepository.class),
                 namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
-                requestIds, meters, CLOCK);
+                requestIds, meters, CLOCK, mock(SecurityAuditRepository.class));
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);

@@ -126,8 +126,12 @@ export function SkillAvatarEditor({
     },
   })
 
-  return <section className="space-y-2" aria-label={t('skillAvatar.title')}>
-    <h2 className="text-sm font-medium">{t('skillAvatar.optionalTitle')}</h2>
+  // 区块标题按复用场景取词：插件发布页不能继续叫「技能头像」。
+  const titleKey = variant === 'plugin' ? 'plugin.submit.avatar.title' : 'skillAvatar.title'
+  const optionalTitleKey = variant === 'plugin' ? 'plugin.submit.avatar.optionalTitle' : 'skillAvatar.optionalTitle'
+
+  return <section className="space-y-2" aria-label={t(titleKey)}>
+    <h2 className="text-sm font-medium">{t(optionalTitleKey)}</h2>
     <div {...getRootProps()} data-analytics-id={disabled || state === 'UPLOADING' ? undefined : (variant === 'plugin' ? 'plugin.avatar.file.drop' : 'skill.avatar.file.drop')} data-analytics-event="drop" className="flex items-center gap-3">
       {state === 'READY' && previewUrl ? <img src={buildApiUrl(previewUrl)} alt={t('skillAvatar.cropPreview')} className="h-16 w-16 shrink-0 rounded-lg object-cover" />
         : <SkillAvatar name={name} url={state === 'REMOVE' ? null : currentUrl} size="h-16 w-16 shrink-0 text-xl" />}

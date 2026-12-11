@@ -52,6 +52,9 @@ class TeamAutoPublicationServiceTest {
     private static final Long TASK_ID = 700L;
     private static final String MEMBER = "publisher";
     private static final String SCAN = "scan-task-1";
+    private static final Long PLUGIN_ID = 17L;
+    private static final Long PLUGIN_VERSION_ID = 170L;
+    private static final Long PLUGIN_TASK_ID = 1700L;
 
     @Mock private ReviewTaskRepository tasks;
     @Mock private NamespaceRepository namespaces;
@@ -64,6 +67,9 @@ class TeamAutoPublicationServiceTest {
     @Mock private ReviewService reviewService;
     @Mock private AuditLogService auditLogService;
     @Mock private EntityManager entityManager;
+    @Mock private com.scb.dshhub.domain.plugin.PluginRepository plugins;
+    @Mock private com.scb.dshhub.domain.plugin.PluginVersionRepository pluginVersions;
+    @Mock private PluginAutoPublicationPort pluginAutoPublication;
 
     private TeamAutoPublicationService service;
     private Namespace namespace;
@@ -78,6 +84,8 @@ class TeamAutoPublicationServiceTest {
     void setUp() throws Exception {
         service = new TeamAutoPublicationService(tasks, namespaces, skills, versions, audits, users,
                 new TeamAutoPublicationPolicy(members), handoff, reviewService, auditLogService, entityManager);
+        service.setPluginRepositories(plugins, pluginVersions);
+        service.setPluginAutoPublication(pluginAutoPublication);
         namespace = new Namespace("team", "Team", "owner");
         setId(namespace, NAMESPACE_ID);
         member = new NamespaceMember(NAMESPACE_ID, MEMBER, NamespaceRole.MEMBER);
@@ -224,6 +232,113 @@ class TeamAutoPublicationServiceTest {
 
         verify(auditLogService, never()).record(any(), eq("TEAM_AUTO_PUBLICATION_APPROVE"), any(), any(),
                 any(), any(), any(), any());
+    }
+
+    // ---- 插件分支：同一套资格规则，放行动作交给 PluginAutoPublicationPort ----
+
+    private com.scb.dshhub.domain.plugin.Plugin plugin;
+    private com.scb.dshhub.domain.plugin.PluginVersion pluginVersion;
+    private ReviewTask pluginTask;
+    private SecurityAudit pluginAudit;
+
+    private void givenEligiblePluginSubmission() throws Exception {
+        plugin = new com.scb.dshhub.domain.plugin.Plugin(NAMESPACE_ID, "sample-plugin",
+                "dsh-plugin-sample", MEMBER, com.scb.dshhub.domain.plugin.PluginVisibility.NAMESPACE_ONLY);
+        setId(plugin, PLUGIN_ID);
+        pluginVersion = com.scb.dshhub.domain.plugin.PluginVersion.newSubmission(PLUGIN_ID, "1.0.0",
+                com.scb.dshhub.domain.plugin.PluginSourceType.NPM,
+                com.scb.dshhub.domain.plugin.submit.PluginSubmitSource.NPM, MEMBER);
+        setId(pluginVersion, PLUGIN_VERSION_ID);
+        pluginVersion.setStatus(com.scb.dshhub.domain.plugin.PluginVersionStatus.PENDING_REVIEW);
+        pluginVersion.setRequestedVisibility(com.scb.dshhub.domain.plugin.PluginVisibility.NAMESPACE_ONLY);
+        pluginTask = ReviewTask.forPluginVersion(PLUGIN_VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", MEMBER);
+        setId(pluginTask, PLUGIN_TASK_ID);
+        pluginTask.captureAutoPublicationEligibility(member.getTeamAutoPublicationGrantId(), true);
+        pluginAudit = new SecurityAudit(PLUGIN_VERSION_ID,
+                com.scb.dshhub.domain.security.SecuritySubjectType.PLUGIN_VERSION,
+                ScannerType.PLUGIN_SCANNER, SCAN);
+        pluginAudit.setVerdict(SecurityVerdict.SAFE);
+        pluginAudit.setIsSafe(true);
+        pluginAudit.setScannedAt(Instant.now());
+
+        when(tasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
+                ReviewSubjectType.PLUGIN_VERSION, PLUGIN_VERSION_ID, ReviewTaskStatus.PENDING))
+                .thenReturn(Optional.of(pluginTask));
+        when(tasks.findBySubjectTypeAndSubjectIdAndStatus(
+                ReviewSubjectType.PLUGIN_VERSION, PLUGIN_ID, ReviewTaskStatus.PENDING))
+                .thenReturn(List.of(pluginTask));
+        when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
+        when(pluginVersions.findById(PLUGIN_VERSION_ID)).thenReturn(Optional.of(pluginVersion));
+        when(audits.findLatestActiveByVersionIdAndSubjectTypeAndScannerType(PLUGIN_VERSION_ID,
+                com.scb.dshhub.domain.security.SecuritySubjectType.PLUGIN_VERSION,
+                ScannerType.PLUGIN_SCANNER)).thenReturn(Optional.of(pluginAudit));
+        when(pluginAutoPublication.approveAutomatically(pluginTask, PLUGIN_VERSION_ID, SCAN)).thenReturn(true);
+    }
+
+    @Test
+    void pluginSafeRoundWithMatchingGrantApprovesThroughThePluginPort() throws Exception {
+        givenEligiblePluginSubmission();
+
+        service.onCurrentPluginScanCompleted(PLUGIN_VERSION_ID, SCAN, SecurityVerdict.SAFE);
+
+        verify(pluginAutoPublication).approveAutomatically(pluginTask, PLUGIN_VERSION_ID, SCAN);
+        verify(auditLogService).record(isNull(), eq("TEAM_AUTO_PUBLICATION_APPROVE"), eq("REVIEW_TASK"),
+                eq(PLUGIN_TASK_ID), isNull(), isNull(), isNull(), anyString());
+        verify(handoff, never()).handOff(any());
+    }
+
+    @Test
+    void pluginNonSafeVerdictFallsBackToNormalReview() throws Exception {
+        givenEligiblePluginSubmission();
+
+        for (SecurityVerdict verdict : List.of(SecurityVerdict.SUSPICIOUS, SecurityVerdict.DANGEROUS,
+                SecurityVerdict.BLOCKED)) {
+            service.onCurrentPluginScanCompleted(PLUGIN_VERSION_ID, SCAN, verdict);
+        }
+
+        verify(pluginAutoPublication, never()).approveAutomatically(any(), any(), any());
+        verify(handoff, org.mockito.Mockito.times(3)).handOff(pluginTask);
+    }
+
+    @Test
+    void pluginScanFailureFallsBackOnlyWhenTheVersionLandedOnScanFailed() throws Exception {
+        givenEligiblePluginSubmission();
+
+        service.onCurrentPluginScanFailed(PLUGIN_VERSION_ID, SCAN);
+        verify(handoff, never()).handOff(any());
+
+        pluginVersion.setStatus(com.scb.dshhub.domain.plugin.PluginVersionStatus.SCAN_FAILED);
+        service.onCurrentPluginScanFailed(PLUGIN_VERSION_ID, SCAN);
+        verify(handoff).handOff(pluginTask);
+    }
+
+    @Test
+    void pluginEligibilityLossBlocksApproval() throws Exception {
+        givenEligiblePluginSubmission();
+
+        plugin.hide(MEMBER);
+        service.onCurrentPluginScanCompleted(PLUGIN_VERSION_ID, SCAN, SecurityVerdict.SAFE);
+        plugin.show(MEMBER);
+
+        pluginVersion.setRequestedVisibility(com.scb.dshhub.domain.plugin.PluginVisibility.PUBLIC);
+        service.onCurrentPluginScanCompleted(PLUGIN_VERSION_ID, SCAN, SecurityVerdict.SAFE);
+        pluginVersion.setRequestedVisibility(com.scb.dshhub.domain.plugin.PluginVisibility.NAMESPACE_ONLY);
+
+        member.revokeTeamAutoPublication();
+        service.onCurrentPluginScanCompleted(PLUGIN_VERSION_ID, SCAN, SecurityVerdict.SAFE);
+
+        verify(pluginAutoPublication, never()).approveAutomatically(any(), any(), any());
+        verify(handoff, org.mockito.Mockito.times(3)).handOff(pluginTask);
+    }
+
+    @Test
+    void pluginBranchStaysSilentWhenThePortIsNotWired() throws Exception {
+        givenEligiblePluginSubmission();
+        service.setPluginAutoPublication(null);
+
+        service.onCurrentPluginScanCompleted(PLUGIN_VERSION_ID, SCAN, SecurityVerdict.SAFE);
+
+        verify(handoff, never()).handOff(any());
     }
 
     private void setId(Object entity, Long id) throws Exception {

@@ -138,6 +138,9 @@ public class MyPluginAppService {
         if (normalizedFilter != MyPluginFilter.HIDDEN) {
             Map<Long, Plugin> pluginsById = pluginPage.getContent().stream()
                     .collect(java.util.stream.Collectors.toMap(Plugin::getId, plugin -> plugin));
+            // 待审可见范围申请：与技能侧同一张 review_task、同一份口径，一页一次批量回查。
+            Map<Long, PluginSummaryResponse.ManagementState> states =
+                    myPluginQueryRepository.getPendingVisibilityRequests(pluginPage.getContent());
             items = items.stream().map(item -> {
                 Plugin plugin = pluginsById.get(item.id());
                 // 只读降级与技能侧同源：作者被移出 TEAM 空间后，「我的插件」只展示不给改。
@@ -145,7 +148,10 @@ public class MyPluginAppService {
                         && pluginOwnerAccessPolicy.isReadOnly(plugin, userId, platformRoles);
                 // 待发布版本（awaitingPublishVersion / publishError）由查询仓储从同一份生命周期投影写入，
                 // 这里不再二次查询补写：两处来源迟早给出互相矛盾的版本号。
-                return item.withManagementState(new PluginSummaryResponse.ManagementState(readOnly));
+                var state = states.get(item.id());
+                return item.withManagementState(new PluginSummaryResponse.ManagementState(
+                        state == null ? null : state.requestedVisibility(),
+                        state == null ? null : state.reviewTaskId(), readOnly));
             }).toList();
         }
 

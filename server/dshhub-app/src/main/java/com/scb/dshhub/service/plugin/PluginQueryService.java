@@ -20,6 +20,8 @@ import com.scb.dshhub.domain.plugin.service.PluginLabelService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.dto.PluginPresentationResponse;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -306,6 +308,42 @@ public class PluginQueryService {
                                            String userId,
                                            Map<Long, NamespaceRole> namespaceRoles,
                                            Set<String> platformRoles) {
+        PluginVersion versionRow = assertVersionReadable(namespaceSlug, pluginSlug, version, userId,
+                namespaceRoles, platformRoles);
+        if (!isReadmePath(path)) {
+            throw new DomainNotFoundException("error.plugin.fileNotFound", path);
+        }
+        return Optional.ofNullable(blankToNull(versionRow.getReadmeSnapshot()));
+    }
+
+    /**
+     * 读取指定版本冻结的展示覆盖（自定义简介 / 概览）。
+     *
+     * <p>与 {@link #readPluginFile} 复用同一套权限闸门：能读正文的人才能读这份覆盖，
+     * 未上架版本同样只对能管理的人开放。返回值只来自该版本的 {@code sourcePayload.presentation}，
+     * 不回落到当前包内容——「这个版本当时写了什么」是版本事实，不是现在的包事实。
+     *
+     * @return 该版本的自定义简介与概览；没有覆盖的字段为 {@code null}
+     */
+    @Transactional(readOnly = true)
+    public PluginPresentationResponse readPluginPresentation(String namespace, String slug,
+            String version, String actor, Map<Long, NamespaceRole> roles, Set<String> platformRoles) {
+        PluginVersion row = assertVersionReadable(namespace, slug, version, actor, roles, platformRoles);
+        Map<String, String> presentation = PluginSubmitPayload.presentation(row.getSourcePayload());
+        return new PluginPresentationResponse(presentation.get("shortDescription"), presentation.get("overview"));
+    }
+
+    /**
+     * 版本的读权限闸门：空间 → 插件 → 归档 → 可见性 → 版本可见性，与详情同序。
+     *
+     * <p>正文（README）与展示覆盖都走这一处，避免两条读路径各写一份判据而漂移。
+     */
+    private PluginVersion assertVersionReadable(String namespaceSlug,
+                                                String pluginSlug,
+                                                String version,
+                                                String userId,
+                                                Map<Long, NamespaceRole> namespaceRoles,
+                                                Set<String> platformRoles) {
         Namespace namespace = findNamespace(namespaceSlug);
         Plugin plugin = resolveVisiblePlugin(namespace.getId(), pluginSlug, userId);
 
@@ -325,19 +363,16 @@ public class PluginQueryService {
                 && !canManageRestrictedPlugin(plugin, userId, namespaceRoles)) {
             throw new DomainBadRequestException("error.plugin.version.notPublished", version);
         }
-        if (!isReadmePath(path)) {
-            throw new DomainNotFoundException("error.plugin.fileNotFound", path);
-        }
-        return Optional.ofNullable(blankToNull(versionRow.getReadmeSnapshot()));
+        return versionRow;
     }
+
+    private static final List<String> README_FILE_NAMES = List.of(
+            "README.md", "body.md", "README.markdown", "README", "body", "README.txt", "readme.txt");
 
     /**
      * 包根 README 的候选文件名，与 {@code PackageArchive#findReadme} 同一组规则（大小写不敏感，
      * 只认包根一层）；{@code path} 只允许这一组名字，避免把「读 README」伪装成「读任意文件」。
      */
-    private static final List<String> README_FILE_NAMES = List.of(
-            "README.md", "body.md", "README.markdown", "README", "body", "README.txt", "readme.txt");
-
     private static boolean isReadmePath(String path) {
         if (path == null || path.isBlank()) {
             return false;

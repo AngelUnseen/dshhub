@@ -34,6 +34,11 @@ public interface ReviewTaskRepository {
             ReviewSubjectType subjectType, Long subjectVersionId, ReviewTaskStatus status) {
         throw new UnsupportedOperationException("Typed review subjects are not supported by this repository");
     }
+    /** All pending tasks of one container (Skill or Plugin), used for supersession fences. */
+    default List<ReviewTask> findBySubjectTypeAndSubjectIdAndStatus(
+            ReviewSubjectType subjectType, Long subjectId, ReviewTaskStatus status) {
+        throw new UnsupportedOperationException("Typed review subjects are not supported by this repository");
+    }
     Page<ReviewTask> findByStatus(ReviewTaskStatus status, Pageable pageable);
     Page<ReviewTask> findByNamespaceIdAndStatus(Long namespaceId, ReviewTaskStatus status, Pageable pageable);
     Page<ReviewTask> findBySubmittedByAndStatus(String submittedBy, ReviewTaskStatus status, Pageable pageable);

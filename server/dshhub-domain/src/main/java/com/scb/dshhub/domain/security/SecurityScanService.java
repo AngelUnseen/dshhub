@@ -24,6 +24,7 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -44,10 +45,23 @@ public class SecurityScanService {
     private final boolean enabled;
     private com.scb.dshhub.domain.skill.service.SkillDownloadService bundles;
     private TeamAutoPublicationService teamAutoPublication;
+    private com.scb.dshhub.domain.plugin.PluginVersionRepository pluginVersions;
+    private com.scb.dshhub.domain.plugin.scan.PluginScanLifecyclePort pluginScanLifecycle;
 
     @Autowired(required = false)
     public void setTeamAutoPublication(@Lazy TeamAutoPublicationService service) {
         this.teamAutoPublication = service;
+    }
+
+    @Autowired(required = false)
+    public void setPluginVersions(com.scb.dshhub.domain.plugin.PluginVersionRepository repository) {
+        this.pluginVersions = repository;
+    }
+
+    @Autowired(required = false)
+    public void setPluginScanLifecycle(
+            @Lazy com.scb.dshhub.domain.plugin.scan.PluginScanLifecyclePort lifecycle) {
+        this.pluginScanLifecycle = lifecycle;
     }
 
     @Autowired
@@ -119,10 +133,70 @@ public class SecurityScanService {
         return scanTask;
     }
 
+    /**
+     * Enqueues a scan for an already accepted plugin version. The artifact is the immutable tarball
+     * frozen at acceptance, so no materialisation happens here — unlike the skill side, which may
+     * still need to build a scan bundle.
+     */
+    @Transactional
+    public void triggerScan(Long pluginVersionId,
+                            String tarballObjectKey,
+                            String publisherId,
+                            Map<String, String> scanOptions) {
+        if (!enabled) {
+            log.debug("Security scanner disabled, skipping plugin trigger for versionId={}", pluginVersionId);
+            return;
+        }
+        if (pluginVersions == null) {
+            throw new IllegalStateException("Plugin scan runtime is not configured");
+        }
+        com.scb.dshhub.domain.plugin.PluginVersion version = pluginVersions.findById(pluginVersionId)
+                .orElseThrow(() -> new IllegalStateException("PluginVersion not found: " + pluginVersionId));
+
+        Map<String, String> metadata = new LinkedHashMap<>();
+        if (scanOptions != null) {
+            metadata.putAll(scanOptions);
+        }
+        metadata.put("scannerType", ScannerType.PLUGIN_SCANNER.getValue());
+        ScanTask scanTask = new ScanTask(
+                UUID.randomUUID().toString(),
+                pluginVersionId,
+                null,
+                tarballObjectKey,
+                publisherId,
+                System.currentTimeMillis(),
+                metadata,
+                SecuritySubjectType.PLUGIN_VERSION
+        );
+        auditRepository.save(new SecurityAudit(pluginVersionId, SecuritySubjectType.PLUGIN_VERSION,
+                ScannerType.PLUGIN_SCANNER, scanTask.taskId()));
+        if (scanTaskOutboxRepository != null) {
+            scanTaskOutboxRepository.save(new ScanTaskOutbox(scanTask));
+        } else {
+            TransactionCommitCallbacks.afterCommitOrNow(() -> scanTaskProducer.publishScanTask(scanTask));
+        }
+        // A direct-publish version keeps its status: the scan is a post-publication audit, like the
+        // skill side's auto-publish flow. Everything else moves to SCANNING for this round.
+        if (version.getStatus() != com.scb.dshhub.domain.plugin.PluginVersionStatus.PUBLISHED
+                && !version.isAutoPublish()) {
+            version.beginScan();
+            pluginVersions.save(version);
+        }
+    }
+
     @Transactional
     public void triggerScan(Long versionId, List<PackageEntry> entries, String publisherId) {
+        triggerScan(SecuritySubjectType.SKILL_VERSION, versionId, entries, publisherId);
+    }
+
+    @Transactional
+    public void triggerScan(SecuritySubjectType subjectType,
+                            Long versionId,
+                            List<PackageEntry> entries,
+                            String publisherId) {
         if (!enabled) {
-            log.debug("Security scanner disabled, skipping trigger for versionId={}", versionId);
+            log.debug("Security scanner disabled, skipping trigger for subject={}, versionId={}",
+                    subjectType, versionId);
             return;
         }
 
@@ -144,14 +218,16 @@ public class SecurityScanService {
                 bundleKey,
                 publisherId,
                 System.currentTimeMillis(),
-                Map.of("scannerType", ScannerType.SKILL_SCANNER.getValue())
+                Map.of("scannerType", ScannerType.SKILL_SCANNER.getValue()),
+                subjectType
         );
         persistScanAttempt(version, scanTask);
     }
 
     private void persistScanAttempt(SkillVersion version, ScanTask scanTask) {
         // A new record preserves prior scan history while identifying this attempt independently.
-        auditRepository.save(new SecurityAudit(version.getId(), ScannerType.SKILL_SCANNER, scanTask.taskId()));
+        auditRepository.save(new SecurityAudit(version.getId(), scanTask.subjectType(),
+                ScannerType.SKILL_SCANNER, scanTask.taskId()));
         if (scanTaskOutboxRepository != null) {
             scanTaskOutboxRepository.save(new ScanTaskOutbox(scanTask));
         } else {
@@ -181,7 +257,7 @@ public class SecurityScanService {
     @Transactional
     public boolean processUndispatchableScan(String taskId, Long versionId, ScannerType scannerType, String reason) {
         boolean attemptExists = auditRepository.findByTaskId(taskId)
-                .filter(candidate -> candidate.getSkillVersionId().equals(versionId))
+                .filter(candidate -> candidate.getVersionId().equals(versionId))
                 .filter(candidate -> candidate.getScannerType() == scannerType)
                 .isPresent();
         if (!attemptExists) {
@@ -194,14 +270,21 @@ public class SecurityScanService {
     @Transactional
     public void processScanFailure(String taskId, Long versionId, ScannerType scannerType, String reason) {
         SecurityAudit audit = auditRepository.findByTaskId(taskId)
-                .filter(candidate -> candidate.getSkillVersionId().equals(versionId))
+                .filter(candidate -> candidate.getVersionId().equals(versionId))
                 .filter(candidate -> candidate.getScannerType() == scannerType)
                 .orElseThrow(() -> new IllegalStateException("SecurityAudit not found for taskId=" + taskId));
         if (audit.getScannedAt() != null) {
             return;
         }
-        if (teamAutoPublication != null) {
+        // Team auto-publication serializes with grant revocation for both subject types; the lock
+        // order is namespace -> container -> version, so plugin and skill ids never mix.
+        if (teamAutoPublication != null && scannerType == ScannerType.SKILL_SCANNER) {
             teamAutoPublication.lockForScanCompletion(versionId, audit);
+            if (audit.getScannedAt() != null) {
+                return;
+            }
+        } else if (teamAutoPublication != null && scannerType == ScannerType.PLUGIN_SCANNER) {
+            teamAutoPublication.lockForPluginScanCompletion(versionId, audit);
             if (audit.getScannedAt() != null) {
                 return;
             }
@@ -214,6 +297,15 @@ public class SecurityScanService {
                 .map(latest -> taskId.equals(latest.getTaskId()))
                 .orElse(false);
         if (!currentAttempt) {
+            return;
+        }
+        if (scannerType == ScannerType.PLUGIN_SCANNER) {
+            if (pluginScanLifecycle != null) {
+                pluginScanLifecycle.failScan(versionId, reason);
+            }
+            if (teamAutoPublication != null) {
+                teamAutoPublication.onCurrentPluginScanFailed(versionId, taskId);
+            }
             return;
         }
         skillVersionRepository.findById(versionId)
@@ -233,7 +325,7 @@ public class SecurityScanService {
                                   ScannerType scannerType,
                                   SecurityScanResponse response) {
         SecurityAudit audit = auditRepository.findByTaskId(taskId)
-                .filter(candidate -> candidate.getSkillVersionId().equals(versionId))
+                .filter(candidate -> candidate.getVersionId().equals(versionId))
                 .filter(candidate -> candidate.getScannerType() == scannerType)
                 .orElseThrow(() -> new IllegalStateException(
                         "SecurityAudit not found for taskId=" + taskId));
@@ -241,15 +333,19 @@ public class SecurityScanService {
             // A redelivered or replayed result for a settled round must not change any state.
             return;
         }
-        if (teamAutoPublication != null) {
+        // Team auto-publication serializes with grant revocation for both subject types; the lock
+        // order is namespace -> container -> version, so plugin and skill ids never mix.
+        if (teamAutoPublication != null && scannerType == ScannerType.SKILL_SCANNER) {
             teamAutoPublication.lockForScanCompletion(versionId, audit);
             if (audit.getScannedAt() != null) {
                 return;
             }
+        } else if (teamAutoPublication != null && scannerType == ScannerType.PLUGIN_SCANNER) {
+            teamAutoPublication.lockForPluginScanCompletion(versionId, audit);
+            if (audit.getScannedAt() != null) {
+                return;
+            }
         }
-        SkillVersion version = skillVersionRepository.findById(versionId)
-                .orElseThrow(() -> new IllegalStateException("SkillVersion not found: " + versionId));
-
         audit.setScanId(response.scanId());
         audit.setVerdict(response.verdict());
         audit.setIsSafe(response.verdict() == SecurityVerdict.SAFE);
@@ -264,6 +360,19 @@ public class SecurityScanService {
                 .findLatestActiveByVersionIdAndScannerType(versionId, scannerType)
                 .map(latest -> taskId.equals(latest.getTaskId()))
                 .orElse(false);
+        if (scannerType == ScannerType.PLUGIN_SCANNER) {
+            // Plugin versions share the audit row and the round fence; the transition and the
+            // follow-up work stay on the plugin side.
+            if (currentAttempt && pluginScanLifecycle != null) {
+                pluginScanLifecycle.completeScan(versionId, response);
+                if (teamAutoPublication != null) {
+                    teamAutoPublication.onCurrentPluginScanCompleted(versionId, taskId, response.verdict());
+                }
+            }
+            return;
+        }
+        SkillVersion version = skillVersionRepository.findById(versionId)
+                .orElseThrow(() -> new IllegalStateException("SkillVersion not found: " + versionId));
         // A late result is retained on its own audit round but cannot complete a newer attempt.
         boolean completedCurrentRound = currentAttempt && version.getStatus() == SkillVersionStatus.SCANNING;
         if (completedCurrentRound) {
@@ -346,17 +455,27 @@ public class SecurityScanService {
      */
     @Transactional
     public void softDeleteByVersionId(Long versionId) {
+        softDeleteByVersionId(versionId, SecuritySubjectType.SKILL_VERSION);
+    }
+
+    /**
+     * Soft delete all audit records for one scan subject. Version identifiers are only unique
+     * inside their own subject, so the subject type is required to avoid touching the other table.
+     */
+    @Transactional
+    public void softDeleteByVersionId(Long versionId, SecuritySubjectType subjectType) {
         if (scanTaskOutboxRepository != null) {
             scanTaskOutboxRepository.deleteByVersionId(versionId);
         }
-        List<SecurityAudit> audits = auditRepository.findAllActiveBySkillVersionId(versionId);
+        List<SecurityAudit> audits = auditRepository.findAllActiveByVersionIdAndSubjectType(versionId, subjectType);
         if (audits.isEmpty()) {
-            log.debug("No active security audits to soft-delete for versionId={}", versionId);
+            log.debug("No active security audits to soft-delete for subject={}, versionId={}", subjectType, versionId);
             return;
         }
         audits.forEach(SecurityAudit::markAsDeleted);
         auditRepository.saveAll(audits);
-        log.info("Soft deleted {} security audit(s) for versionId={}", audits.size(), versionId);
+        log.info("Soft deleted {} security audit(s) for subject={}, versionId={}",
+                audits.size(), subjectType, versionId);
     }
 
     /**
@@ -365,7 +484,13 @@ public class SecurityScanService {
      */
     @Transactional
     public void hardDeleteByVersionId(Long versionId) {
-        auditRepository.deleteBySkillVersionId(versionId);
+        hardDeleteByVersionId(versionId, SecuritySubjectType.SKILL_VERSION);
+    }
+
+    /** Physically deletes every audit record and outbox row of one scan subject. */
+    @Transactional
+    public void hardDeleteByVersionId(Long versionId, SecuritySubjectType subjectType) {
+        auditRepository.deleteByVersionIdAndSubjectType(versionId, subjectType);
         if (scanTaskOutboxRepository != null) {
             scanTaskOutboxRepository.deleteByVersionId(versionId);
         }

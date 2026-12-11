@@ -39,22 +39,33 @@ class PluginPublishAppServiceTest {
     private final Namespace namespace = mock(Namespace.class);
 
     @Test
+    void rejectsChangedUpdateTargetBeforeAccepting() {
+        when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
+        when(intake.prepare(any())).thenReturn(prepared(List.of()));
+        PluginPublishCommand command = new PluginPublishCommand("team", "zip", "demo.zip", new byte[]{1}, null,
+                "PUBLIC", List.of(), null, null, null, PluginPublishCommand.AvatarAction.KEEP, null, "different", "different");
+        assertThatThrownBy(() -> service.publish(command, "author", Map.of(), Set.of(), null, null))
+                .isInstanceOf(DomainBadRequestException.class);
+        verifyNoInteractions(acceptService);
+    }
+
+    @Test
     @DisplayName("通过全部闸门后委派受理：可见范围归一化、超管直发标记随命令下传")
     void delegatesToAcceptWithNormalisedVisibility() {
         when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
         when(intake.prepare(any())).thenReturn(prepared(List.of()));
         when(acceptService.accept(any(), any(), eq(namespace), eq(PluginVisibility.PUBLIC),
-                eq("author"), eq(true), any())).thenReturn(PluginSubmitAccepted.of(9L));
+                eq("author"), eq(true), any(), any())).thenReturn(PluginSubmitAccepted.of(9L));
 
         PluginSubmitAccepted accepted = service.publish(
                 command("public", List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
-                "author", Map.of(), Set.of("SUPER_ADMIN"), null);
+                "author", Map.of(), Set.of("SUPER_ADMIN"), Set.of("skill:submit"), null);
 
         assertThat(accepted.versionId()).isEqualTo(9L);
         ArgumentCaptor<PluginPackageIntakeService.Prepared> captor =
                 ArgumentCaptor.forClass(PluginPackageIntakeService.Prepared.class);
         verify(acceptService).accept(captor.capture(), any(), eq(namespace),
-                eq(PluginVisibility.PUBLIC), eq("author"), eq(true), any());
+                eq(PluginVisibility.PUBLIC), eq("author"), eq(true), eq(Set.of("skill:submit")), any());
         assertThat(captor.getValue().packageName()).isEqualTo("dsh-plugin-demo");
     }
 
@@ -65,7 +76,7 @@ class PluginPublishAppServiceTest {
 
         assertThatThrownBy(() -> service.publish(
                 command(null, List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
-                "author", Map.of(), Set.of(), null))
+                "author", Map.of(), Set.of(), null, null))
                 .isInstanceOf(DomainBadRequestException.class)
                 .hasMessageContaining("plugin.error.visibilityInvalid");
 
@@ -79,7 +90,7 @@ class PluginPublishAppServiceTest {
 
         assertThatThrownBy(() -> service.publish(
                 command("PRIVATE", List.of(), PluginPublishCommand.AvatarAction.REPLACE, null),
-                "author", Map.of(), Set.of(), null))
+                "author", Map.of(), Set.of(), null, null))
                 .isInstanceOf(DomainBadRequestException.class);
 
         verifyNoInteractions(intake);
@@ -93,12 +104,12 @@ class PluginPublishAppServiceTest {
 
         assertThatThrownBy(() -> service.publish(
                 command("PUBLIC", List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
-                "author", Map.of(), Set.of(), null))
+                "author", Map.of(), Set.of(), null, null))
                 .isInstanceOf(DomainBadRequestException.class)
                 .hasMessageContaining("plugin.error.warningsUnconfirmed");
 
         verify(acceptService, never()).accept(any(), any(), any(), any(), any(), any(Boolean.class),
-                any());
+                any(), any());
     }
 
     @Test
@@ -107,16 +118,16 @@ class PluginPublishAppServiceTest {
         when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
         when(intake.prepare(any())).thenReturn(prepared(List.of("ENTRY_COUNT_LARGE")));
         when(acceptService.accept(any(), any(), any(), eq(PluginVisibility.NAMESPACE_ONLY),
-                any(), eq(false), any())).thenReturn(PluginSubmitAccepted.of(11L));
+                any(), eq(false), any(), any())).thenReturn(PluginSubmitAccepted.of(11L));
 
         PluginSubmitAccepted accepted = service.publish(
                 command("NAMESPACE_ONLY", List.of("ENTRY_COUNT_LARGE"),
                         PluginPublishCommand.AvatarAction.REPLACE, "upload-1"),
-                "author", Map.of(), Set.of("USER"), null);
+                "author", Map.of(), Set.of("USER"), null, null);
 
         assertThat(accepted.versionId()).isEqualTo(11L);
         verify(acceptService).accept(any(), any(), any(), eq(PluginVisibility.NAMESPACE_ONLY),
-                eq("author"), eq(false), any());
+                eq("author"), eq(false), any(), any());
     }
 
     private PluginPublishCommand command(String visibility,

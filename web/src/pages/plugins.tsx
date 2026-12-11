@@ -142,12 +142,13 @@ export function PluginsPage() {
         </div>
       ) : items.length ? (
         <>
-          <ul className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {/* 容器与技能市场同一套：div + grid（不用 ul/li），断点与 20px 行间距逐项一致。 */}
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {items.map(item => {
               if (!item.namespace || !item.slug) return null
               const key = `${item.namespace}/${item.slug}`
               return (
-                <li key={key} className="min-w-0">
+                <div key={key} className="min-w-0">
                   <PluginMarketCard
                     item={item}
                     returnTo={toRouterPath(window.location.pathname, window.location.search)}
@@ -157,10 +158,10 @@ export function PluginsPage() {
                       search: { returnTo: toRouterPath(window.location.pathname, window.location.search) },
                     })}
                   />
-                </li>
+                </div>
               )
             })}
-          </ul>
+          </div>
           <div ref={sentinel} className="flex min-h-16 flex-wrap items-center justify-center gap-3 py-4 text-sm text-muted-foreground">
             {market.isFetchingNextPage ? (
               <span role="status" className="inline-flex items-center gap-2">

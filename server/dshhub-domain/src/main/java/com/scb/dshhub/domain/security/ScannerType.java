@@ -11,6 +11,11 @@ public enum ScannerType {
     SKILL_SCANNER("skill-scanner"),
 
     /**
+     * Trust Scan - plugin package analysis
+     */
+    PLUGIN_SCANNER("plugin-scanner"),
+
+    /**
      * Reserved for future scanner integrations
      */
     CUSTOM("custom");

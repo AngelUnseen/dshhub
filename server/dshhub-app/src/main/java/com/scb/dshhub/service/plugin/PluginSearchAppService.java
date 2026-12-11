@@ -178,7 +178,10 @@ public class PluginSearchAppService {
                 firstNonBlank(ownerNames.get(plugin.getOwnerId()), namespace.getDisplayName()),
                 plugin.getStatus(), publishedVersion,
                 plugin.getPromptCopyCount(), plugin.getVisibility().name(), context.isPublic(),
-                decision.statusKey(), decision.noticeKey(), null);
+                decision.statusKey(), decision.noticeKey(), null,
+                // 市场卡片底部时间行与技能侧同源：读插件自身的最后更新时间。
+                // 其余与「我的插件」不同源的字段（在途版本、隐藏、管理投影）市场链路恒为空。
+                null, null, plugin.isHidden(), null, null, null, null, plugin.getUpdatedAt());
     }
 
     private static String blankToNull(String value) {

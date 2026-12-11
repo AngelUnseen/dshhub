@@ -194,7 +194,7 @@ class ScanTaskConsumerTest {
 
         consumer.invokeProcessBusiness(payload);
 
-        Path downloadedPackage = Path.of(securityScanner.lastRequest.skillPackagePath());
+        Path downloadedPackage = Path.of(securityScanner.lastRequest.packagePath());
         assertThat(downloadedPackage).startsWith(SCAN_TEMP_DIR);
         assertThat(Files.readAllBytes(downloadedPackage)).isEqualTo(packageBytes);
         assertThat(objectStorageService.lastGetKey).isEqualTo("packages/8/42/bundle.zip");

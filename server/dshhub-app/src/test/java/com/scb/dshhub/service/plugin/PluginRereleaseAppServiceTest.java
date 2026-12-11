@@ -33,12 +33,7 @@ import com.scb.dshhub.domain.plugin.archive.PluginPackageRebuildService;
 import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
 import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
@@ -147,12 +142,13 @@ class PluginRereleaseAppServiceTest {
 
     @Test
     @DisplayName("a rerelease creates a DRAFT version and stages it under the version id")
-    void rereleaseCreatesADraftVersionStagedByVersionId() {
+    void rereleaseCreatesAReviewableVersionStagedByVersionId() {
         PluginVersion rereleased = service.rerelease(plugin, sourceVersion, "1.0.1", "user-1",
                 Map.of(NAMESPACE_ID, NamespaceRole.OWNER), auditContext);
 
         assertThat(rereleased.getId()).isEqualTo(NEW_VERSION_ID);
-        assertThat(rereleased.getStatus()).isEqualTo(PluginVersionStatus.DRAFT);
+        // 起点不再停在 DRAFT：与首次受理一致，公开版本直接等审核（随后由统一运行时扫描）。
+        assertThat(rereleased.getStatus()).isEqualTo(PluginVersionStatus.PENDING_REVIEW);
         assertThat(rereleased.getVersion()).isEqualTo("1.0.1");
         assertThat(rereleased.getPluginId()).isEqualTo(PLUGIN_ID);
         assertThat(rereleased.getCreatedBy()).isEqualTo("user-1");
@@ -187,51 +183,14 @@ class PluginRereleaseAppServiceTest {
     }
 
     @Test
-    @DisplayName("the rereleased version is claimed by the version scan worker and queues the publication")
-    void theRereleasedVersionWalksTheVersionRuntime() {
+    @DisplayName("the rereleased version starts where acceptance starts: reviewable, scan deferred")
+    void theRereleasedVersionStartsReviewable() {
         PluginVersion rereleased = service.rerelease(plugin, sourceVersion, "1.0.1", "user-1",
                 Map.of(NAMESPACE_ID, NamespaceRole.OWNER), auditContext);
 
-        PluginPublicationTaskRepository publicationTasks = mock(PluginPublicationTaskRepository.class);
-        PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
-        PluginIndexStateRepository indexStates = mock(PluginIndexStateRepository.class);
-        PluginRepository plugins = mock(PluginRepository.class);
-        when(reports.save(any(PluginScanReport.class))).thenAnswer(invocation -> {
-            PluginScanReport saved = invocation.getArgument(0);
-            ReflectionTestUtils.setField(saved, "id", REPORT_ID);
-            return saved;
-        });
-        when(indexStates.findById((short) 1)).thenReturn(Optional.of(PluginIndexState.seeded()));
-        when(versions.findDispatchableScans(any(Instant.class), eq(5))).thenReturn(List.of(rereleased));
-        when(versions.findByIdForUpdate(NEW_VERSION_ID)).thenReturn(Optional.of(rereleased));
-        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
-
-        ReviewTaskRepository reviewTasks = mock(ReviewTaskRepository.class);
-        when(reviewTasks.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        PluginVersionStateService stateService = new PluginVersionStateService(plugins, versions,
-                publicationTasks, reports, mock(PluginScanWaiverRepository.class), indexStates,
-                mock(PluginIconStorePort.class), mock(PluginAvatarUploadService.class),
-                auditLogService, mock(RequestIdAccessor.class),
-                new PluginSubmitRetryPolicy(5), clock, reviewTasks,
-                mock(org.springframework.context.ApplicationEventPublisher.class));
-
-        // 与技能侧同构：公开版本本来要审核；这里用 SUPER_ADMIN 直发覆盖，
-        // 以便验证「扫描 → 代发」这一段本身不被审核队列改变。
-        rereleased.setAutoPublish(true);
-        assertThat(stateService.claimVersionScanBatch("worker-1", 5)).containsExactly(rereleased);
-        assertThat(rereleased.getStatus()).isEqualTo(PluginVersionStatus.SCANNING);
-        assertThat(rereleased.getScanAttempt()).isEqualTo(1);
-
-        TrustCheckReport report = TrustCheckReport.ok(null, List.of(), List.of(), Map.of(),
-                "fingerprint-1", "skillguard", 2, 12L);
-        stateService.completeVersionScan(NEW_VERSION_ID, 1,
-                staged(rereleased), report, new PluginScanDecision().judge(report));
-
-        // 直发入口：上传型来源进入 PUBLISHING 并登记持久化代发任务，全链路没有任何提交单参与。
-        assertThat(rereleased.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(rereleased.getScanVerdict()).isEqualTo(PluginScanVerdict.CLEAR);
-        verify(publicationTasks).save(org.mockito.ArgumentMatchers.argThat(
-                task -> task.getPluginVersionId().equals(NEW_VERSION_ID)));
+        // 扫描由统一运行时在受理事务内触发（本用例未装配扫描器），重新发布只负责复制行与制品。
+        assertThat(rereleased.getStatus()).isNotEqualTo(PluginVersionStatus.DRAFT);
+        assertThat(rereleased.getStatus()).isNotEqualTo(PluginVersionStatus.SCANNING);
     }
 
     @Test
@@ -413,9 +372,7 @@ class PluginRereleaseAppServiceTest {
         PluginVersion row = PluginVersion.newSubmission(PLUGIN_ID, version, PluginSourceType.NPM,
                 source, "author-1");
         ReflectionTestUtils.setField(row, "id", id);
-        int attempt = row.beginScan();
-        row.attachScanReport(REPORT_ID, PluginScanVerdict.CLEAR);
-        row.finishScan(attempt, false);
+        row.setStatus(PluginVersionStatus.UPLOADED);
         if (source.requiresPublication()) {
             row.queueInternalPublication();
         }

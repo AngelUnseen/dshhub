@@ -171,9 +171,7 @@ class PluginPublishRetryServiceTest {
         PluginVersion rejected = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, AUTHOR);
         ReflectionTestUtils.setField(rejected, "id", VERSION_ID);
-        int scanAttempt = rejected.beginScan();
-        rejected.attachScanReport(1L, com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
-        rejected.finishScan(scanAttempt, false);
+        rejected.setStatus(PluginVersionStatus.UPLOADED);
         rejected.markAwaitingReview();
         rejected.reject("PLUGIN_REVIEW_REJECTED");
         when(versions.findByPluginIdAndVersion(PLUGIN_ID, "1.0.0")).thenReturn(Optional.of(rejected));
@@ -209,9 +207,7 @@ class PluginPublishRetryServiceTest {
         PluginVersion zipVersion = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, AUTHOR);
         ReflectionTestUtils.setField(zipVersion, "id", VERSION_ID);
-        int scanAttempt = zipVersion.beginScan();
-        zipVersion.attachScanReport(1L, com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
-        zipVersion.finishScan(scanAttempt, false);
+        zipVersion.setStatus(PluginVersionStatus.UPLOADED);
         zipVersion.markAwaitingReview();
         zipVersion.queueInternalPublication();
         return zipVersion;

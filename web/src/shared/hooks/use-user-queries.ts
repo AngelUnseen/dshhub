@@ -39,6 +39,18 @@ export function useMySkills(params: { page?: number; size?: number; filter?: str
   })
 }
 
+/**
+ * 「我的插件」列表：与 {@link useMySkills} 同口径（同一组参数、同样保留上一页数据）。
+ * 查询键前缀 `['plugins','owned']` 与治理/发布/头像等写操作的失效前缀一致。
+ */
+export function useMyPlugins(params: { page?: number; size?: number; filter?: string; q?: string; namespace?: string } = {}) {
+  return useQuery({
+    queryKey: ['plugins', 'owned', params],
+    queryFn: ({ signal }) => meApi.getPlugins(params, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
 export function useMyStars(enabled = true) {
   return useQuery({
     queryKey: ['skills', 'stars'],

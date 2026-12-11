@@ -22,13 +22,6 @@ import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
-import com.scb.dshhub.domain.plugin.scan.PluginScanDecision;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
-import com.scb.dshhub.domain.plugin.scan.ScanReportStatus;
-import com.scb.dshhub.domain.plugin.scan.TrustCheckReport;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRouting;
 import com.scb.dshhub.domain.review.ReviewTask;
@@ -37,7 +30,6 @@ import com.scb.dshhub.observability.RequestIdAccessor;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -54,19 +46,15 @@ import org.springframework.transaction.annotation.Transactional;
  * （读暂存包、扫描、代发）刻意留在事务外，否则一次 120s 的扫描会一直占着数据库连接。
  */
 @Service
-public class PluginVersionStateService {
+public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.scan.PluginScanLifecyclePort {
     @org.springframework.beans.factory.annotation.Autowired
     private com.scb.dshhub.repository.PluginVisibilityQueryRepository visibilityRequests;
 
     private static final Logger log = LoggerFactory.getLogger(PluginVersionStateService.class);
 
-    private static final int MAX_REPORT_JSON_CHARS = 1_000_000;
-
     private final PluginRepository plugins;
     private final PluginVersionRepository versions;
     private final PluginPublicationTaskRepository publicationTasks;
-    private final PluginScanReportRepository reports;
-    private final PluginScanWaiverRepository waivers;
     private final PluginIndexStateRepository indexStates;
     private final PluginIconStorePort iconStore;
     private final PluginAvatarUploadService avatarUploads;
@@ -81,8 +69,6 @@ public class PluginVersionStateService {
     public PluginVersionStateService(PluginRepository plugins,
                                      PluginVersionRepository versions,
                                      PluginPublicationTaskRepository publicationTasks,
-                                     PluginScanReportRepository reports,
-                                     PluginScanWaiverRepository waivers,
                                      PluginIndexStateRepository indexStates,
                                      PluginIconStorePort iconStore,
                                      PluginAvatarUploadService avatarUploads,
@@ -95,8 +81,6 @@ public class PluginVersionStateService {
         this.plugins = plugins;
         this.versions = versions;
         this.publicationTasks = publicationTasks;
-        this.reports = reports;
-        this.waivers = waivers;
         this.indexStates = indexStates;
         this.iconStore = iconStore;
         this.avatarUploads = avatarUploads;
@@ -108,157 +92,123 @@ public class PluginVersionStateService {
         this.events = events;
     }
 
-    /** Version-owned scan claim; the query uses SKIP LOCKED across worker replicas. */
+    /**
+     * Opens the review task for a version that still needs one. Same rule as the skill side:
+     * direct publish and private versions never get a task.
+     */
     @Transactional
-    public List<PluginVersion> claimVersionScanBatch(String owner, int batchSize) {
-        Instant now = Instant.now(clock);
-        List<PluginVersion> due = versions.findDispatchableScans(now, Math.max(batchSize, 1));
-        for (PluginVersion version : due) {
-            version.claimScan(now, Duration.ofMinutes(5), owner);
-            versions.save(version);
-        }
-        versions.flush();
-        return due;
+    public void openReviewIfNeeded(Long versionId, Long namespaceId) {
+        openReviewIfNeeded(versionId, namespaceId, null, false);
     }
 
-    /** Commit report, verdict, review/publication work and distribution pointer atomically by version. */
+    /**
+     * Opens the review task and captures team-only automatic publication eligibility on it.
+     *
+     * <p>Same shape as {@code SkillPublishService}: an eligible task does not announce itself, because
+     * it only reaches the queue if automatic approval falls back. The grant is a snapshot taken at
+     * submission; revocation after this point is handled by the handoff, not by rewriting the task.
+     */
     @Transactional
-    public void completeVersionScan(Long versionId, int expectedAttempt, StagedPackage staged,
-                                    TrustCheckReport report, PluginScanDecision.ScanJudgement judgement) {
-        PluginVersion version = requireScanVersion(versionId);
-        assertVersionScanAttempt(version, expectedAttempt);
-        if (judgement.isError()) {
-            throw new IllegalArgumentException("scanner execution errors must use failVersionScan");
-        }
+    public void openReviewIfNeeded(Long versionId, Long namespaceId,
+                                   java.util.UUID autoPublicationGrantId, boolean maySubmit) {
+        PluginVersion version = requireVersion(versionId);
         Plugin plugin = plugins.findLockedById(version.getPluginId())
-                .orElseThrow(() -> new IllegalStateException("plugin disappeared during scan"));
-        requireAvailablePackage(plugin, plugin.getNamespaceId());
-        if (!plugin.getPackageName().equals(staged.packageName())
-                || !version.getVersion().equals(staged.version())
-                || !staged.sha512().equals(version.getSha512())) {
-            throw new com.scb.dshhub.domain.shared.exception.DomainConflictException(
-                    "PLUGIN_VERSION_COORDINATE_MISMATCH", versionId);
-        }
-        PluginScanReport scanReport = PluginScanReport.forVersion(versionId, expectedAttempt,
-                ScanReportStatus.SUCCESS, judgement.verdict(),
-                report.toolVersion() == null || report.toolVersion().isBlank() ? "unknown" : report.toolVersion(),
-                Math.max(1, report.schemaVersion()));
-        scanReport.setFingerprint(report.fingerprint());
-        scanReport.setTarballSha512(staged.sha512());
-        scanReport.setDurationMs((int) Math.min(report.durationMs(), Integer.MAX_VALUE));
-        scanReport.setCapabilities(toJson(report.capabilities() == null ? List.of() : report.capabilities()));
-        scanReport.setRedLineCodes(toJson(report.redLineCodes() == null ? List.of() : report.redLineCodes()));
-        scanReport.setSummary(toJson(report.summary()));
-        Map<String, Object> document = reportDocument(report, judgement);
-        String reportJson = toJson(document);
-        boolean truncated = reportJson.length() > MAX_REPORT_JSON_CHARS;
-        if (truncated) {
-            document.remove("scannerEvidence");
-            reportJson = toJson(document);
-        }
-        scanReport.setReport(reportJson.length() <= MAX_REPORT_JSON_CHARS ? reportJson : "{}", truncated);
-        Long reportId = reports.save(scanReport).getId();
-        version.attachScanReport(reportId, judgement.verdict());
-        version.setTarballKey(staged.tarballKey());
-        version.setTarballSizeBytes(staged.sizeBytes());
-        version.setReadmeSnapshot(staged.readmeSnapshot());
-        version.setParsedMetadataJson(snapshotWithInheritedPresentation(version, staged.parsedMetadataJson()));
-        version.setEnginesDsh(staged.enginesDsh());
-        boolean waived = judgement.isRed() && report.fingerprint() != null
-                && waivers.findByFingerprint(plugin.getPackageName(), version.getVersion(), report.fingerprint())
-                .filter(waiver -> waiver.isEffective()).isPresent();
-        if (waived) {
-            version.markWaivedRed();
-        }
-        // 与技能侧 SkillPublishService 同一条判据：可见范围决定是否送审；
-        // SUPER_ADMIN 直发只是覆盖「本应送审」的那一半，不是另一套可见性规则。
-        boolean reviewRequired = requiresReview(plugin) && !version.isAutoPublish();
-        version.finishScan(expectedAttempt, reviewRequired);
-        if (judgement.isRed() && !waived) {
-            versions.save(version);
-            recordVersion(version.getCreatedBy(), "PLUGIN_SCAN_RED", versionId,
-                    Map.of("version", version.getVersion(), "reportId", reportId));
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared while opening review"));
+        if (version.isAutoPublish() || !requiresReview(plugin)) {
             return;
         }
-        if (reviewRequired) {
-            if (version.getStatus() == PluginVersionStatus.UPLOADED) {
-                version.requestReviewAfterWaiver();
-            }
-            versions.save(version);
-            ReviewTask task = reviewTasks.save(ReviewTask.forPluginVersion(versionId,
-                    plugin.getId(), plugin.getNamespaceId(), version.getVersion(), version.getCreatedBy()));
-            events.publishEvent(new PluginReviewSubmittedEvent(task.getId(), plugin.getNamespaceId(),
+        ReviewTask task = ReviewTask.forPluginVersion(versionId, plugin.getId(),
+                namespaceId, version.getVersion(), version.getCreatedBy());
+        if (autoPublicationGrantId != null) {
+            task.captureAutoPublicationEligibility(autoPublicationGrantId, maySubmit);
+        }
+        ReviewTask saved = reviewTasks.save(task);
+        if (autoPublicationGrantId == null) {
+            events.publishEvent(new PluginReviewSubmittedEvent(saved.getId(), namespaceId,
                     plugin.getPackageName(), version.getVersion(), Instant.now(clock)));
-            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_AWAITING_REVIEW", versionId,
-                    Map.of("version", version.getVersion(), "reportId", reportId));
-            return;
         }
-        if (!version.isAutoPublish()) {
-            // 免审（PRIVATE）：与技能侧 confirm-publish 之前的状态一致——停在 UPLOADED，
-            // 代发与上架都不在这里发生；只有作者显式确认后同一份制品才进入队列。
-            versions.save(version);
-            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_UPLOADED", versionId,
-                    Map.of("version", version.getVersion(), "reportId", reportId));
-            return;
-        }
-        releaseWithoutReview(version, plugin, versionId, reportId, staged);
     }
 
-    /** 免审直发（{@code SUPER_ADMIN}）：与技能侧 autoPublish 同义，只跳过审核，不跳过代发。 */
-    private void releaseWithoutReview(PluginVersion version, Plugin plugin, Long versionId, Long reportId,
-                                      StagedPackage staged) {
+    /**
+     * Direct publish at acceptance. The scan that follows is a post-publication audit, so the
+     * version must be released before it — same order as the skill side's auto-publish flow.
+     */
+    @Transactional
+    public void releaseDirectlyAtAcceptance(Long versionId) {
+        PluginVersion version = requireVersion(versionId);
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during acceptance"));
+        requireAvailablePackage(plugin, plugin.getNamespaceId());
         if (version.getSubmissionSource().requiresPublication()) {
             version.queueInternalPublication();
             versions.save(version);
             publicationTasks.save(new PluginPublicationTask(versionId, Instant.now(clock)));
             recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_PUBLISH_SCHEDULED", versionId,
-                    Map.of("version", version.getVersion(), "reportId", reportId));
+                    Map.of("version", version.getVersion()));
             return;
         }
         version.markPublished(Instant.now(clock));
         versions.save(version);
         plugin.pointToLatestVersion(versionId);
         applyListedPresentation(plugin, version);
-        // 用户选填头像优先：上架这一刻才复制进公开图标存储；包内图标只在没有头像时兜底。
         avatarUploads.activate(version, plugin);
-        if (staged.hasIcon() && plugin.getActiveAvatarId() == null) {
-            String avatarKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
-                    staged.iconBytes(), staged.iconContentType());
-            plugin.setActiveAvatarId(avatarKey);
-        }
         plugins.save(plugin);
         markIndexDirty();
         recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_LISTED", versionId,
-                Map.of("version", version.getVersion(), "reportId", reportId));
-    }
-    @Transactional
-    public void failVersionScan(Long versionId, int expectedAttempt, String errorCode,
-                                String sanitizedDetail, Instant retryAt) {
-        PluginVersion version = requireScanVersion(versionId);
-        assertVersionScanAttempt(version, expectedAttempt);
-        if (reports.findByVersionIdAndAttempt(versionId, expectedAttempt).isEmpty()) {
-            PluginScanReport report = PluginScanReport.forVersion(versionId, expectedAttempt,
-                    ScanReportStatus.FAILED, null, "n/a", 1);
-            report.setErrorMessage(truncate(errorCode + ": " + sanitizedDetail, 2000));
-            report.setTarballSha512(version.getSha512());
-            reports.save(report);
-        }
-        if (retryAt == null) {
-            version.failScan(expectedAttempt);
-        } else {
-            version.scheduleScanRetry(expectedAttempt, retryAt);
-        }
-        versions.save(version);
-        recordVersion(version.getCreatedBy(), retryAt == null ? "PLUGIN_SCAN_FAILED" : "PLUGIN_SCAN_RETRY",
-                versionId, Map.of("version", version.getVersion(), "errorCode", errorCode));
+                Map.of("version", version.getVersion()));
     }
 
-    private static void assertVersionScanAttempt(PluginVersion version, int expectedAttempt) {
-        if (version.getStatus() != PluginVersionStatus.SCANNING
-                || expectedAttempt < 1 || version.getScanAttempt() != expectedAttempt) {
-            throw new com.scb.dshhub.domain.shared.exception.DomainConflictException(
-                    "PLUGIN_SCAN_STALE_ATTEMPT", expectedAttempt);
+    /**
+     * Shared-runtime completion callback. The audit row is already written by
+     * {@code SecurityScanService}; this keeps the version transition and the review follow-up in
+     * one transaction. The verdict is deliberately not consulted — it only lives in the audit.
+     */
+    @Override
+    @Transactional
+    public void completeScan(Long versionId, com.scb.dshhub.domain.security.SecurityScanResponse response) {
+        PluginVersion version = requireScanVersion(versionId);
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared during scan"));
+        requireAvailablePackage(plugin, plugin.getNamespaceId());
+
+        boolean reviewRequired = requiresReview(plugin) && !version.isAutoPublish();
+        // Only the round that still owns the version may move it; a direct-publish version keeps
+        // its publication state and only gains the audit.
+        if (version.getStatus() == PluginVersionStatus.SCANNING) {
+            version.completeScan(reviewRequired);
         }
+        versions.save(version);
+
+        if (reviewRequired && version.getStatus() == PluginVersionStatus.PENDING_REVIEW) {
+            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_AWAITING_REVIEW", versionId,
+                    Map.of("version", version.getVersion()));
+            return;
+        }
+        if (!version.isAutoPublish()) {
+            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_UPLOADED", versionId,
+                    Map.of("version", version.getVersion()));
+            return;
+        }
+        // Direct publish: the version was already released at acceptance, the scan is only an audit.
+        recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_LISTED", versionId,
+                Map.of("version", version.getVersion()));
+    }
+
+    @Override
+    @Transactional
+    public void failScan(Long versionId, String failureReason) {
+        PluginVersion version = requireScanVersion(versionId);
+        if (version.getStatus() != PluginVersionStatus.SCANNING) {
+            return;
+        }
+        version.failScan();
+        versions.save(version);
+        recordVersion(version.getCreatedBy(), "PLUGIN_SCAN_FAILED", versionId,
+                Map.of("version", version.getVersion(), "errorCode", sanitize(failureReason)));
+    }
+
+    private static String sanitize(String value) {
+        return value == null ? "PLUGIN_SCAN_FAILED" : truncate(value, 64);
     }
 
     @Transactional
@@ -332,7 +282,7 @@ public class PluginVersionStateService {
         applyListedPresentation(plugin, version);
         // 代发完成同样是「真正上架」：头像在这里落到公开图标存储。
         avatarUploads.activate(version, plugin);
-        if (staged != null && staged.hasIcon() && plugin.getActiveAvatarId() == null) {
+        if (staged != null && staged.hasIcon() && plugin.getActiveAvatarId() == null && !"REMOVE".equals(version.getSourcePayload().get("avatarAction"))) {
             String avatarKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                     staged.iconBytes(), staged.iconContentType());
             plugin.setActiveAvatarId(avatarKey);
@@ -399,6 +349,13 @@ public class PluginVersionStateService {
      * <p>继承落在扫描完成、快照首次写库的这一刻：这是 {@code parsed_metadata_json} 的唯一写入点，
      * 换到别的层会让同一份元数据被写两次。
      */
+    /** Freezes the parsed metadata snapshot, inheriting presentation from the previous release. */
+    @Transactional
+    public PluginVersion freezeMetadataSnapshot(PluginVersion version, String parsedMetadataJson) {
+        version.setParsedMetadataJson(snapshotWithInheritedPresentation(version, parsedMetadataJson));
+        return versions.save(version);
+    }
+
     private String snapshotWithInheritedPresentation(PluginVersion version, String parsedMetadataJson) {
         PluginMetadata parsed = PluginMetadataJson.fromJson(parsedMetadataJson);
         if (parsed == null) {
@@ -480,27 +437,6 @@ public class PluginVersionStateService {
         } catch (RuntimeException e) {
             log.warn("Failed to mark the plugin index dirty: {}", e.getClass().getSimpleName());
         }
-    }
-
-    private Map<String, Object> reportDocument(TrustCheckReport report,
-                                               PluginScanDecision.ScanJudgement judgement) {
-        Map<String, Object> document = new LinkedHashMap<>();
-        document.put("schemaVersion", report.schemaVersion());
-        document.put("toolVersion", report.toolVersion());
-        document.put("errors", report.errors());
-        document.put("capabilities", report.capabilities());
-        document.put("redLines", report.redLineCodes());
-        document.put("summary", report.summary());
-        document.put("fingerprint", report.fingerprint());
-        document.put("outcome", judgement.outcome().name());
-        if (report.evidenceJson() != null) {
-            try {
-                document.put("scannerEvidence", objectMapper.readTree(report.evidenceJson()));
-            } catch (JsonProcessingException exception) {
-                throw new IllegalStateException("Invalid scanner evidence JSON", exception);
-            }
-        }
-        return document;
     }
 
     private String toJson(Object value) {

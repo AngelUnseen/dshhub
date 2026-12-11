@@ -20,8 +20,6 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReport;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
@@ -84,7 +82,6 @@ public class ReviewPluginDetailAppService {
     private final PluginVersionRepository pluginVersionRepository;
     private final ReviewTaskRepository reviewTaskRepository;
     private final PluginRepository pluginRepository;
-    private final PluginScanReportRepository pluginScanReportRepository;
     private final NamespaceRepository namespaceRepository;
     private final ReviewPermissionChecker reviewPermissionChecker;
     private final RbacService rbacService;
@@ -99,12 +96,12 @@ public class ReviewPluginDetailAppService {
     private final RequestIdAccessor requestIdAccessor;
     private final MeterRegistry meterRegistry;
     private final Clock clock;
+    private final com.scb.dshhub.domain.security.SecurityAuditRepository audits;
     private final ExecutorService readExecutor;
 
     public ReviewPluginDetailAppService(PluginVersionRepository pluginVersionRepository,
                                         ReviewTaskRepository reviewTaskRepository,
                                         PluginRepository pluginRepository,
-                                        PluginScanReportRepository pluginScanReportRepository,
                                         NamespaceRepository namespaceRepository,
                                         ReviewPermissionChecker reviewPermissionChecker,
                                         RbacService rbacService,
@@ -117,11 +114,11 @@ public class ReviewPluginDetailAppService {
                                         AuditLogService auditLogService, ObjectMapper objectMapper,
                                         RequestIdAccessor requestIdAccessor,
                                         MeterRegistry meterRegistry,
-                                        Clock clock) {
+                                        Clock clock,
+                                        com.scb.dshhub.domain.security.SecurityAuditRepository audits) {
         this.pluginVersionRepository = pluginVersionRepository;
         this.reviewTaskRepository = reviewTaskRepository;
         this.pluginRepository = pluginRepository;
-        this.pluginScanReportRepository = pluginScanReportRepository;
         this.namespaceRepository = namespaceRepository;
         this.reviewPermissionChecker = reviewPermissionChecker;
         this.rbacService = rbacService;
@@ -136,6 +133,7 @@ public class ReviewPluginDetailAppService {
         this.requestIdAccessor = requestIdAccessor;
         this.meterRegistry = meterRegistry;
         this.clock = clock;
+        this.audits = audits;
         this.readExecutor = Executors.newVirtualThreadPerTaskExecutor();
     }
 
@@ -167,16 +165,8 @@ public class ReviewPluginDetailAppService {
         }
 
         PluginVersion version = version(task);
-        PluginScanReport report = task.getPluginRequestedVisibility() == null ? report(version)
-                : pluginScanReportRepository.findById(task.getPluginVisibilityScanReportId())
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewId));
         return new PluginVersionReview(plugin(task).getPackageName(), version.getVersion(),
-                version.getSha512(),
-                report.getFingerprint(), report.getToolVersion(), report.getCreatedAt(),
-                report.getVerdict().dbValue(), summary(report.getCapabilities()), summary(report.getRedLineCodes()),
-                version.getId(), report.getReport(), report.isReportTruncated(),
-                task.getPluginPreviousVisibility() == null ? null : task.getPluginPreviousVisibility().name(),
-                task.getPluginRequestedVisibility() == null ? null : task.getPluginRequestedVisibility().name());
+                version.getSha512(), version.getId(), visibilityChange(task, version));
     }
 
     private PluginVersion version(ReviewTask task) {
@@ -189,9 +179,22 @@ public class ReviewPluginDetailAppService {
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
     }
 
-    private PluginScanReport report(PluginVersion version) {
-        return pluginScanReportRepository.findById(version.getScanReportId())
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", version.getId()));
+    /** 与技能侧 {@code ReviewSkillDetailAppService#visibilityChange} 同一条推导。 */
+    private PluginVersionReview.VisibilityChange visibilityChange(ReviewTask task, PluginVersion version) {
+        if (task.getPluginRequestedVisibility() == null) {
+            return null;
+        }
+        var scan = audits.findLatestActiveByVersionIdAndSubjectTypeAndScannerType(version.getId(),
+                com.scb.dshhub.domain.security.SecuritySubjectType.PLUGIN_VERSION,
+                com.scb.dshhub.domain.security.ScannerType.PLUGIN_SCANNER)
+                .filter(audit -> java.util.Objects.equals(task.getVisibilityScanTaskId(), audit.getTaskId()));
+        String status = scan.isEmpty() ? "FAILED"
+                : scan.get().getScannedAt() == null ? "PENDING"
+                : scan.get().getFailureReason() == null
+                        && Boolean.TRUE.equals(scan.get().getIsSafe()) ? "PASSED" : "FAILED";
+        return new PluginVersionReview.VisibilityChange(
+                task.getPluginPreviousVisibility() == null ? null : task.getPluginPreviousVisibility().name(),
+                task.getPluginRequestedVisibility().name(), status, "PASSED".equals(status));
     }
 
     private List<String> summary(String json) {

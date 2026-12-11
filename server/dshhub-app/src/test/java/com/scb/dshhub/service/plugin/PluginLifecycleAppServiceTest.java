@@ -26,9 +26,6 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.scan.PluginScanReportRepository;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
-import com.scb.dshhub.domain.plugin.scan.PluginScanWaiverRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
@@ -48,8 +45,6 @@ class PluginLifecycleAppServiceTest {
     private final NamespaceRepository namespaces = mock(NamespaceRepository.class);
     private final PluginRepository plugins = mock(PluginRepository.class);
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
-    private final PluginScanReportRepository reports = mock(PluginScanReportRepository.class);
-    private final PluginScanWaiverRepository waivers = mock(PluginScanWaiverRepository.class);
     private final PluginIndexService index = mock(PluginIndexService.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final com.scb.dshhub.domain.review.ReviewTaskRepository reviewTasks =
@@ -64,7 +59,7 @@ class PluginLifecycleAppServiceTest {
     private final com.scb.dshhub.domain.plugin.service.PluginGovernanceService governance =
             new com.scb.dshhub.domain.plugin.service.PluginGovernanceService(plugins, versions,
                     mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class), publicationTasks,
-                    reports, waivers, reviewTasks, audit, events, objectStorage);
+                    reviewTasks, audit, events, objectStorage);
     private final PluginRereleaseAppService rerelease = new PluginRereleaseAppService(governance, versions,
             objectStorage,
             new com.scb.dshhub.domain.plugin.archive.PluginPackageRebuildService(
@@ -234,7 +229,6 @@ class PluginLifecycleAppServiceTest {
         assertThat(plugin.getUpdatedBy()).isEqualTo("root");
         // 恢复不是重新发布：不重算 latest 指针、不重校验扫描报告。
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
-        verifyNoInteractions(reports);
         verify(audit).record(eq("root"), eq("UNHIDE_PLUGIN"), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), nullable(String.class));
     }
@@ -264,7 +258,6 @@ class PluginLifecycleAppServiceTest {
 
         assertThat(result.action()).isEqualTo("DELETE_VERSION");
         assertThat(result.versionId()).isEqualTo(4L);
-        verify(reports).detachVersion(4L);
         verify(versions).delete(rejected);
     }
 
@@ -384,15 +377,12 @@ class PluginLifecycleAppServiceTest {
         PluginVersion version = PluginVersion.newSubmission(2L, number, PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, "author");
         ReflectionTestUtils.setField(version, "id", id);
-        int attempt = version.beginScan();
-        version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         return version;
     }
 
     private PluginVersion listed(String number, long id) {
         PluginVersion version = version(number, id);
-        version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
         version.markPublished(Instant.ofEpochMilli(id));
         when(versions.findByPluginIdAndVersion(2L, number)).thenReturn(Optional.of(version));
         return version;
@@ -402,9 +392,7 @@ class PluginLifecycleAppServiceTest {
         PluginVersion version = PluginVersion.newSubmission(2L, number, PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author");
         ReflectionTestUtils.setField(version, "id", id);
-        int attempt = version.beginScan();
-        version.attachScanReport(id + 10, PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         return version;
     }
 }

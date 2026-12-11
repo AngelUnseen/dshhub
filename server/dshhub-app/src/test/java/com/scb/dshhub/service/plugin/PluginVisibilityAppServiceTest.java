@@ -38,10 +38,11 @@ class PluginVisibilityAppServiceTest {
     private final com.scb.dshhub.domain.plugin.PluginVersionRepository versions = mock(com.scb.dshhub.domain.plugin.PluginVersionRepository.class);
     private final com.scb.dshhub.domain.review.ReviewTaskRepository reviews = mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class);
     private final com.scb.dshhub.repository.PluginVisibilityQueryRepository pending = mock(com.scb.dshhub.repository.PluginVisibilityQueryRepository.class);
-    private final com.scb.dshhub.domain.plugin.service.PluginGovernanceService governance =
-            mock(com.scb.dshhub.domain.plugin.service.PluginGovernanceService.class);
+    private final com.scb.dshhub.domain.security.SecurityAuditRepository audits =
+            mock(com.scb.dshhub.domain.security.SecurityAuditRepository.class);
     private final PluginVisibilityAppService service =
-            new PluginVisibilityAppService(namespaces, plugins, versions, reviews, pending, governance, index, audit, requestId, clock);
+            new PluginVisibilityAppService(namespaces, plugins, versions, reviews, pending, audits, index,
+                    audit, requestId, clock);
     private final AuditRequestContext context = new AuditRequestContext("127.0.0.1", "test");
 
     @ParameterizedTest
@@ -69,14 +70,13 @@ class PluginVisibilityAppServiceTest {
     @Test
     void expansionCreatesBoundReviewWithoutChangingScope() {
         Plugin plugin = givenPlugin(PluginVisibility.PRIVATE);
-        var report = mock(com.scb.dshhub.domain.plugin.scan.PluginScanReport.class);
-        when(report.getId()).thenReturn(8L);
-        when(governance.requireAllowedReport(eq(plugin), any())).thenReturn(report);
+        givenLatestAudit("scan-task-1");
         when(reviews.save(any())).thenAnswer(call -> call.getArgument(0));
         service.change("team", "hello", PluginVisibility.PUBLIC, null, "author", Map.of(), Set.of(), context);
         assertThat(plugin.getVisibility()).isEqualTo(PluginVisibility.PRIVATE);
+        // 与技能侧同形：变更单绑定"最近一次扫描任务"，审批时凭 taskId 回查审计。
         verify(reviews).save(org.mockito.ArgumentMatchers.argThat(task -> task.getPluginRequestedVisibility() == PluginVisibility.PUBLIC
-                && task.getPluginVisibilityScanReportId().equals(8L) && task.getSubjectVersionId().equals(3L)));
+                && "scan-task-1".equals(task.getVisibilityScanTaskId()) && task.getSubjectVersionId().equals(3L)));
         verifyNoInteractions(index);
     }
 
@@ -102,7 +102,7 @@ class PluginVisibilityAppServiceTest {
     void stalePublishedVersionCannotBeApproved() {
         Plugin plugin = givenPlugin(PluginVisibility.PRIVATE);
         var version = versions.findById(3L).orElseThrow();
-        var task = com.scb.dshhub.domain.review.ReviewTask.forPluginVisibility(plugin, version, PluginVisibility.PUBLIC, 8L, "author");
+        var task = com.scb.dshhub.domain.review.ReviewTask.forPluginVisibility(plugin, version, PluginVisibility.PUBLIC, "author");
         when(plugins.findLockedById(2L)).thenReturn(Optional.of(plugin));
         plugin.pointToLatestVersion(4L);
         var newer = mock(com.scb.dshhub.domain.plugin.PluginVersion.class);
@@ -118,12 +118,11 @@ class PluginVisibilityAppServiceTest {
     void approvalChangesScopeAndAuditsBoundRequestWithoutPublishingVersion() {
         Plugin plugin = givenPlugin(PluginVisibility.PRIVATE);
         var version = versions.findById(3L).orElseThrow();
-        var task = com.scb.dshhub.domain.review.ReviewTask.forPluginVisibility(plugin, version, PluginVisibility.PUBLIC, 8L, "author");
+        var task = com.scb.dshhub.domain.review.ReviewTask.forPluginVisibility(plugin, version, PluginVisibility.PUBLIC, "author");
         ReflectionTestUtils.setField(task, "id", 19L);
         when(plugins.findLockedById(2L)).thenReturn(Optional.of(plugin));
-        var report = mock(com.scb.dshhub.domain.plugin.scan.PluginScanReport.class);
-        when(report.getId()).thenReturn(8L);
-        when(governance.requireAllowedReport(plugin, version)).thenReturn(report);
+        givenLatestAudit("scan-task-1");
+        task.setVisibilityScanTaskId("scan-task-1");
         service.approve(task, "reviewer", context);
         assertThat(plugin.getVisibility()).isEqualTo(PluginVisibility.PUBLIC);
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
@@ -132,6 +131,19 @@ class PluginVisibilityAppServiceTest {
         verify(audit).record(eq("reviewer"), eq("PLUGIN_VISIBILITY_CHANGED"), eq("PLUGIN"), eq(2L), any(),
                 eq("127.0.0.1"), eq("test"), org.mockito.ArgumentMatchers.contains("\"reviewTaskId\":19"));
         org.mockito.Mockito.verify(versions, org.mockito.Mockito.never()).save(any());
+    }
+
+    /** 最近一次插件扫描审计：已扫描、无失败、结论为安全。 */
+    private void givenLatestAudit(String taskId) {
+        var audit = mock(com.scb.dshhub.domain.security.SecurityAudit.class);
+        when(audit.getTaskId()).thenReturn(taskId);
+        when(audit.getScannedAt()).thenReturn(clock.instant());
+        when(audit.getFailureReason()).thenReturn(null);
+        when(audit.getIsSafe()).thenReturn(true);
+        when(audits.findLatestActiveByVersionIdAndSubjectTypeAndScannerType(3L,
+                com.scb.dshhub.domain.security.SecuritySubjectType.PLUGIN_VERSION,
+                com.scb.dshhub.domain.security.ScannerType.PLUGIN_SCANNER))
+                .thenReturn(Optional.of(audit));
     }
 
     private Plugin givenPlugin(PluginVisibility visibility) {

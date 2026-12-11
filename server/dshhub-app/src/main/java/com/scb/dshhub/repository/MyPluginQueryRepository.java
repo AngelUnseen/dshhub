@@ -26,4 +26,11 @@ public interface MyPluginQueryRepository {
     List<PluginSummaryResponse> getHiddenPluginSummaries(List<Plugin> plugins);
 
     Map<Long, PluginVersion> getAwaitingPublication(List<Plugin> plugins);
+
+    /**
+     * 「我的插件」行内管理说明用：每个插件当前 {@code PENDING} 的可见范围申请
+     * （目标范围 + 审核任务 id），与技能侧 {@code MySkillQueryRepository#getManagementStates} 同形。
+     * 没有待审申请的插件不出现在返回的 Map 里。
+     */
+    Map<Long, PluginSummaryResponse.ManagementState> getPendingVisibilityRequests(List<Plugin> plugins);
 }

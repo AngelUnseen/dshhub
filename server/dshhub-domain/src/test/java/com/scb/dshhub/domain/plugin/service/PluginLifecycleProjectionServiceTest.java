@@ -186,9 +186,7 @@ class PluginLifecycleProjectionServiceTest {
                 PluginSubmitSource.NPM, OWNER);
         setField(row, "id", id);
         setField(row, "createdAt", Instant.ofEpochSecond(publishTimestamp));
-        int attempt = row.beginScan();
-        row.attachScanReport(id + 100, PluginScanVerdict.CLEAR);
-        row.finishScan(attempt, false);
+        row.setStatus(PluginVersionStatus.UPLOADED);
         row.markPublished(Instant.ofEpochSecond(publishTimestamp));
         return row;
     }

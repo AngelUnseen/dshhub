@@ -696,6 +696,20 @@
     },
     "publishSkill": "发布技能"
   },
+  "myPlugins": {
+    "emptyTitle": "还没有插件",
+    "emptyDescription": "开始发布你的第一个插件吧",
+    "emptySearchTitle": "未找到匹配的插件",
+    "emptySearchDescription": "试试调整关键字或切换命名空间",
+    "emptyFilteredTitle": "当前筛选下没有插件",
+    "emptyFilteredDescription": {
+      "PENDING_REVIEW": "当前没有处于待审核状态的插件。",
+      "PUBLISHED": "当前没有已上架的插件。",
+      "REJECTED": "当前没有已拒绝的插件。",
+      "ARCHIVED": "当前没有已归档的插件。",
+      "HIDDEN": "当前没有已隐藏的插件。"
+    }
+  },
   "myNamespaces": {
     "title": "我的命名空间",
     "subtitle": "管理你的命名空间和团队",
@@ -3975,7 +3989,23 @@
       "coordinateCopied": "插件坐标已复制",
       "coordinateCopyFailed": "复制插件坐标失败，请重试。",
       "metadataDetails": "插件信息",
-      "metadataDetailsFor": "查看“{{plugin}}”的完整信息"
+      "metadataDetailsFor": "查看“{{plugin}}”的完整信息",
+      "ownerReadOnly": "你已不在该空间，只能查看和安装自己发布的插件，不能修改。",
+      "archiveConfirmTitle": "确认归档插件",
+      "archiveConfirmDescription": "归档后普通用户将无法看到或下载“{{plugin}}”，确定继续吗？",
+      "archiveSuccessTitle": "插件已归档",
+      "archiveSuccessDescription": "“{{plugin}}”已归档。",
+      "archiveErrorTitle": "归档插件失败",
+      "unarchiveConfirmTitle": "确认恢复插件",
+      "unarchiveConfirmDescription": "恢复后“{{plugin}}”会重新对外可见，并允许继续发布新版本。",
+      "unarchiveSuccessTitle": "插件已恢复",
+      "unarchiveSuccessDescription": "“{{plugin}}”已恢复，可继续发布新版本。",
+      "unarchiveErrorTitle": "恢复插件失败",
+      "restoreHiddenConfirmTitle": "确认恢复隐藏插件",
+      "restoreHiddenConfirmDescription": "恢复后“{{plugin}}”会重新进入普通用户可见的产品入口。",
+      "restoreHiddenSuccessTitle": "插件已恢复显示",
+      "restoreHiddenSuccessDescription": "“{{plugin}}”已从隐藏插件列表移除。",
+      "restoreHiddenErrorTitle": "恢复隐藏插件失败"
     },
     "governance": {
       "manage": "治理操作",
@@ -4133,7 +4163,8 @@
         "chooseFile": "选择一个文件查看",
         "retry": "重试",
         "folderSummary": "{{count}} 个文件 · {{size}}"
-      }
+      },
+      "scanStatus": "扫描状态"
     },
     "versionState": {
       "DRAFT": "草稿",
@@ -4163,18 +4194,6 @@
       "draftStatus": "未上架",
       "publishNew": "发布新插件",
       "filterLabel": "插件筛选",
-      "mineEmpty": "还没有插件",
-      "mineEmptyDescription": "开始发布你的第一个插件吧",
-      "mineEmptySearchTitle": "未找到匹配的插件",
-      "mineEmptySearchDescription": "试试调整关键字或切换命名空间",
-      "mineEmptyFilteredTitle": "当前筛选下没有插件",
-      "mineEmptyFilteredDescription": {
-        "PENDING_REVIEW": "当前没有处于待审核状态的插件。",
-        "PUBLISHED": "当前没有已上架的插件。",
-        "REJECTED": "当前没有已拒绝的插件。",
-        "ARCHIVED": "当前没有已归档的插件。",
-        "HIDDEN": "当前没有已隐藏的插件。"
-      },
       "resultCount": "{{count}} 个插件",
       "list": "插件列表",
       "index": "索引源",
@@ -4297,6 +4316,16 @@
     "submit": {
       "title": "提交插件",
       "subtitle": "上传插件到 DSHHub",
+      "loadingTarget": "正在读取插件信息…",
+      "targetUnavailable": "无法读取要更新的插件，请重试。",
+      "targetMismatch": "请选择属于 {{name}} 的插件包。",
+      "updateTitle": "更新插件",
+      "updateSubtitle": "头像可单独保存或删除，立即生效；上传插件包将发布新版本。",
+      "updateNamePlaceholder": "当前名称：{{name}}",
+      "avatar": {
+        "title": "插件头像",
+        "optionalTitle": "插件头像（选填）"
+      },
       "source": {
         "title": "插件来源",
         "required": "请上传插件包或填写仓库地址。",
@@ -4461,15 +4490,6 @@
         "public": "进入索引源：DSH 可搜到",
         "namespaceOnly": "不会进入索引源：DSH 搜不到，仅该命名空间成员在站内可见",
         "private": "不会进入索引源：DSH 搜不到，仅作者本人可见"
-      },
-      "indexStatus": {
-        "notPublic": "未收录：可见范围非公开",
-        "label": "索引状态",
-        "listed": "已收录",
-        "pending": "待重建",
-        "privateNamespace": "未收录：空间为私有",
-        "redLine": "未收录：最新版本裁决为有红线",
-        "noListedVersion": "未收录：无已上架版本"
       },
       "change": {
         "confirm": "将可见范围缩窄为「{{scope}}」后立即生效。如需放宽，请重新提交。",

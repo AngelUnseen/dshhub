@@ -332,7 +332,8 @@ const pluginDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/plugins/$namespace/$slug',
   // 与技能详情页同形：来源页随 returnTo 进地址，返回按钮据此原路回去；不合法值一律丢弃。
-  validateSearch: (search: Record<string, unknown>): { returnTo?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { returnTo?: string; version?: string } => ({
+    version: typeof search.version === 'string' && search.version ? search.version : undefined,
     returnTo: typeof search.returnTo === 'string'
       && search.returnTo.startsWith('/')
       && !search.returnTo.startsWith('//')
@@ -434,8 +435,18 @@ const pluginPublishRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'dashboard/plugins/publish',
   beforeLoad: requireAuth,
-  validateSearch: (search: Record<string, unknown>): { namespace?: string } => ({
+  // 与技能发布页同一套深链口径：`updatePlugin` / `updateName` / `visibility` 由「我的插件」的
+  // 更新按钮带入，发布页据此进入"更新插件"模式并预填当前值。
+  validateSearch: (search: Record<string, unknown>): {
+    namespace?: string
+    visibility?: string
+    updateName?: string
+    updatePlugin?: string
+  } => ({
     namespace: typeof search.namespace === 'string' && search.namespace ? search.namespace : undefined,
+    visibility: typeof search.visibility === 'string' && search.visibility ? search.visibility : undefined,
+    updateName: typeof search.updateName === 'string' && search.updateName ? search.updateName : undefined,
+    updatePlugin: typeof search.updatePlugin === 'string' && search.updatePlugin ? search.updatePlugin : undefined,
   }),
   component: PluginPublishPage,
 })

@@ -110,6 +110,8 @@ public class PluginPublishController extends BaseApiController {
             @RequestParam(value = "overview", required = false) String overview,
             @RequestParam(value = "avatarAction", required = false) String avatarAction,
             @RequestParam(value = "avatarUploadId", required = false) String avatarUploadId,
+            @RequestParam(value = "expectedSlug", required = false) String expectedSlug,
+            @RequestParam(value = "expectedPackageName", required = false) String expectedPackageName,
             @AuthenticationPrincipal PlatformPrincipal principal,
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
             HttpServletRequest httpRequest)
@@ -119,9 +121,10 @@ public class PluginPublishController extends BaseApiController {
                 packageFile == null ? null : packageFile.getOriginalFilename(),
                 packageFile == null ? null : packageFile.getBytes(), gitUrl, visibility,
                 confirmWarnings, displayName, shortDescription, overview,
-                parseAvatarAction(avatarAction), avatarUploadId);
+                parseAvatarAction(avatarAction), avatarUploadId, expectedSlug, expectedPackageName);
         PluginSubmitAccepted accepted = publishService.publish(command, principal.userId(), userNsRoles,
-                principal.platformRoles(), AuditRequestContext.from(httpRequest));
+                principal.platformRoles(), principal.tokenCapabilities(),
+                AuditRequestContext.from(httpRequest));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(responseFactory().ok("response.success.accepted",
                         new PluginSubmissionAcceptedResponse(accepted.versionId(), accepted.status(),

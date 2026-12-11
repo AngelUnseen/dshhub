@@ -99,6 +99,7 @@ Token 错误保留原信封并增加 `errorCode`、`errorArgs`：缺能力为
 | GET | `/api/v1/skills` | 搜索/列表（匿名仅返回 PUBLIC 技能） |
 | GET | `/api/v1/plugins`、`/api/web/plugins` | 搜索插件市场的公开插件，支持关键词、标签、排序和分页 |
 | GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/file?path=...` | 读取插件版本的 README 正文（与技能侧同形；插件版本只保留 README 快照，`path` 只认包根 README 名，无 README 回 204） |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/presentation` | 读取该版本冻结的自定义简介与概览（发布页更新时回填历史自定义内容）；权限与 `/file` 同一套闸门，未上架版本只对能管理的人开放；没有覆盖的字段为 `null`，不回落到包内容 |
 | GET | `/api/v1/skills/{namespace}/{slug}` | 技能详情（PUBLIC 匿名可访问） |
 | GET | `/api/v1/skills/{namespace}/{slug}/versions` | 版本列表 |
 | GET | `/api/v1/skills/{namespace}/{slug}/versions/{version}` | 版本详情 |
@@ -665,3 +666,18 @@ Parts:
 生成两份独立的 OpenAPI spec：
 - `openapi-native.json`：dshhub Native API，用于前端 SDK 生成
 - `openapi-compat-clawhub.json`：ClawHub 兼容层 API，用于兼容性测试和文档
+
+### 插件头像独立维护
+
+- `POST /api/web/plugins/{namespace}/{slug}/avatar`：JSON 请求体为 `{ "uploadId": "..." }`，消费当前用户通过 `/plugins/avatar-uploads` 暂存的未过期、未消费头像，直接替换当前头像。
+- `DELETE /api/web/plugins/{namespace}/{slug}/avatar`：清除当前头像；无头像时重复调用成功，不重复记录删除审计。
+- 两个接口同时提供 `/api/v1/plugins` 前缀，沿用统一响应信封。仅插件所有者可操作；沿用团队退出后的只读约束，归档或隐藏的插件不可操作。
+- 独立操作不创建插件版本或审核任务，成功后立即生效，分别记录 `PLUGIN_AVATAR_SAVED`、`PLUGIN_AVATAR_REMOVED` 审计并标记插件索引需要刷新。随新版本提交的头像仍在版本上架后生效。
+- 保存使用新的不可变图标对象键；数据库事务失败时清理新对象，成功后清理已消费的私有暂存，清理失败进入现有插件对象清理补偿通道。清除头像不删除历史版本资产。
+
+### 插件更新发布的目标保护与头像动作
+
+- `POST /api/web/plugins/{namespace}/publish` 新增两个可选参数：`expectedSlug`、`expectedPackageName`。带任一参数时，服务端在解析包之后、受理之前比对包坐标，不一致直接 400，不创建版本、不落对象——用于防止「更新 A 插件」时误传 B 的包。
+- `avatarAction` 增加 `REMOVE`：只允许在更新场景出现，且与 `avatarUploadId` 互斥（`REPLACE` 必须带、其余必须不带）。
+- `REMOVE` 冻结在版本上（`sourcePayload.avatarAction = REMOVE`），在该版本上架（同步上架 / 审核通过直接上架 / 代发完成）时清空 `plugin.active_avatar_id`，并抑制包内图标的兜底写入；否则删除会被新包的图标立刻覆盖回来。
+- 版本详情与版本列表仍不解释 `avatarAction`：它只影响上架那一刻的头像落点，不是版本展示字段。

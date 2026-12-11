@@ -235,7 +235,8 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 plugin.isHidden(),
                 // 作者工作区投影由应用服务按身份补（见 MyPluginAppService）。
                 null,
-                headlineVersion, ownerPreviewVersion, resolutionMode);
+                headlineVersion, ownerPreviewVersion, resolutionMode,
+                plugin.getUpdatedAt());
     }
 
     /**
@@ -284,6 +285,37 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
         Map<Long, PluginVersion> result = new LinkedHashMap<>();
         for (PluginVersion version : versions.findAwaitingPublicationByPluginIdIn(ids)) {
             result.putIfAbsent(version.getPluginId(), version);
+        }
+        return result;
+    }
+
+    /**
+     * 待审可见范围申请：直接读 {@code review_task}（插件范围走独立列 {@code plugin_requested_visibility}），
+     * 与技能侧同一张表同一口径；同一插件若有多条（正常不会再出现，唯一索引只允许一条 PENDING），
+     * 取 id 最大的那条。
+     */
+    @Override
+    public Map<Long, PluginSummaryResponse.ManagementState> getPendingVisibilityRequests(List<Plugin> plugins) {
+        if (plugins.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = plugins.stream().map(Plugin::getId).toList();
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = entityManager.createNativeQuery("""
+                SELECT pv.plugin_id, rt.plugin_requested_visibility, rt.id
+                FROM review_task rt
+                JOIN plugin_version pv ON pv.id = rt.subject_version_id
+                WHERE rt.subject_type = 'PLUGIN_VERSION' AND rt.status = 'PENDING'
+                  AND rt.plugin_requested_visibility IS NOT NULL
+                  AND pv.plugin_id IN (:ids)
+                ORDER BY rt.id DESC
+                """).setParameter("ids", ids).getResultList();
+        Map<Long, PluginSummaryResponse.ManagementState> result = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            Long pluginId = ((Number) row[0]).longValue();
+            // 只保留最新一条：ORDER BY rt.id DESC 后 putIfAbsent 即取最大值。
+            result.putIfAbsent(pluginId, new PluginSummaryResponse.ManagementState(
+                    (String) row[1], ((Number) row[2]).longValue(), false));
         }
         return result;
     }

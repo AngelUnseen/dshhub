@@ -9,6 +9,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
@@ -63,9 +64,7 @@ class PluginIndexAssemblerMappingTest {
     }
 
     private static void publish(PluginVersion version, long timestamp) {
-        int attempt = version.beginScan();
-        version.attachScanReport(1L, PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         version.markPublished(Instant.ofEpochSecond(timestamp));
     }
 

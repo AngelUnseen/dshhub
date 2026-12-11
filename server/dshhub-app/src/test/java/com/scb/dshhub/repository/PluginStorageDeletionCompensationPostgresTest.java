@@ -16,9 +16,9 @@ import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.domain.security.SecurityScanService;
 import com.scb.dshhub.infra.jpa.JpaPluginFileRepository;
 import com.scb.dshhub.infra.jpa.JpaPluginRepository;
-import com.scb.dshhub.infra.jpa.JpaPluginScanReportRepository;
 import com.scb.dshhub.infra.jpa.JpaPluginStorageDeletionCompensationRepositoryAdapter;
 import com.scb.dshhub.infra.jpa.JpaPluginVersionRepository;
 import com.scb.dshhub.infra.jpa.NamespaceJpaRepository;
@@ -98,7 +98,6 @@ class PluginStorageDeletionCompensationPostgresTest {
     @Autowired private JpaPluginRepository plugins;
     @Autowired private JpaPluginVersionRepository versions;
     @Autowired private JpaPluginFileRepository files;
-    @Autowired private JpaPluginScanReportRepository reports;
     @Autowired private ReviewTaskJpaRepository reviewTasks;
     @Autowired private NamespaceJpaRepository namespaces;
     @Autowired private PluginStorageDeletionCompensationService compensation;
@@ -108,13 +107,14 @@ class PluginStorageDeletionCompensationPostgresTest {
     @MockBean private AuditLogService audit;
     @MockBean private RequestIdAccessor requestId;
     @MockBean private DSHHubMetrics metrics;
+    @MockBean private com.scb.dshhub.domain.security.SecurityScanService securityScanService;
 
     private PluginHardDeleteService deletion;
 
     @BeforeEach
     void setUp() {
-        deletion = new PluginHardDeleteService(plugins, versions, files, reports, reviewTasks,
-                audit, requestId, storage, compensation, metrics);
+        deletion = new PluginHardDeleteService(plugins, versions, files, securityScanService,
+                reviewTasks, audit, requestId, storage, compensation, metrics);
     }
 
     @Test

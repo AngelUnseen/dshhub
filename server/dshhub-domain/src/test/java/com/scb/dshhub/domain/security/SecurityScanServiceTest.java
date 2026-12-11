@@ -76,7 +76,7 @@ class SecurityScanServiceTest {
         ScanTask task = service.scanPublishedVersion(version, "publisher-1");
         verify(bundles).ensureScanBundle(version);
         assertThat(task.bundleKey()).isEqualTo("packages/8/42/bundle.zip");
-        assertThat(task.skillPath()).isNull();
+        assertThat(task.packagePath()).isNull();
         assertThat(version.getStatus()).isEqualTo(SkillVersionStatus.PUBLISHED);
         verify(skillVersionRepository, never()).save(any());
         verify(scanTaskProducer).publishScanTask(task);
@@ -87,7 +87,7 @@ class SecurityScanServiceTest {
     void securityAudit_startsWithSuspiciousUnsafeDefaults() {
         SecurityAudit audit = new SecurityAudit(42L, ScannerType.SKILL_SCANNER);
 
-        assertThat(audit.getSkillVersionId()).isEqualTo(42L);
+        assertThat(audit.getVersionId()).isEqualTo(42L);
         assertThat(audit.getScannerType()).isEqualTo(ScannerType.SKILL_SCANNER);
         assertThat(audit.getVerdict()).isEqualTo(SecurityVerdict.SUSPICIOUS);
         assertThat(audit.getIsSafe()).isFalse();
@@ -118,12 +118,12 @@ class SecurityScanServiceTest {
 
         SecurityAudit audit = auditCaptor.getValue();
         ScanTask task = taskCaptor.getValue();
-        assertThat(audit.getSkillVersionId()).isEqualTo(42L);
+        assertThat(audit.getVersionId()).isEqualTo(42L);
         assertThat(audit.getScannerType()).isEqualTo(ScannerType.SKILL_SCANNER);
         assertThat(version.getStatus()).isEqualTo(SkillVersionStatus.SCANNING);
         assertThat(task.versionId()).isEqualTo(42L);
         assertThat(task.publisherId()).isEqualTo("publisher-1");
-        assertThat(task.skillPath()).contains("42");
+        assertThat(task.packagePath()).contains("42");
         assertThat(task.bundleKey()).isNull();
     }
 
@@ -155,7 +155,7 @@ class SecurityScanServiceTest {
 
         ScanTask task = taskCaptor.getValue();
         assertThat(task.versionId()).isEqualTo(42L);
-        assertThat(task.skillPath()).isNull();
+        assertThat(task.packagePath()).isNull();
         assertThat(task.bundleKey()).isEqualTo("packages/8/42/bundle.zip");
     }
 

@@ -59,14 +59,14 @@ class PluginPublishControllerTest {
     @Test
     @DisplayName("publish：multipart 翻译成命令后原样转发，202 + guidance 透传")
     void publishForwardsCommandAndMapsAccepted() throws Exception {
-        when(publishService.publish(any(), eq("author"), any(), any(), any()))
+        when(publishService.publish(any(), eq("author"), any(), any(), any(), any()))
                 .thenReturn(PluginSubmitAccepted.of(42L));
         MockMultipartFile file = new MockMultipartFile("package", "p.zip", "application/zip",
                 new byte[]{1, 2, 3});
 
         ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> response = controller.publish(
                 "team", "zip", file, null, "PUBLIC", List.of("ENTRY_COUNT_LARGE"), "标题", "简介",
-                "概览", "KEEP", null, principal, Map.of(), null);
+                "概览", "KEEP", null, null, null, principal, Map.of(), null);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         assertThat(response.getBody()).isNotNull();
@@ -74,7 +74,7 @@ class PluginPublishControllerTest {
 
         ArgumentCaptor<PluginPublishCommand> captor =
                 ArgumentCaptor.forClass(PluginPublishCommand.class);
-        verify(publishService).publish(captor.capture(), eq("author"), any(), any(), any());
+        verify(publishService).publish(captor.capture(), eq("author"), any(), any(), any(), any());
         PluginPublishCommand command = captor.getValue();
         assertThat(command.sourceType()).isEqualTo("zip");
         assertThat(command.bytes()).containsExactly(1, 2, 3);
@@ -91,7 +91,7 @@ class PluginPublishControllerTest {
 
         UnauthorizedException failure = assertThrows(UnauthorizedException.class,
                 () -> controller.publish("team", "zip", file, null, "PUBLIC", List.of(),
-                        null, null, null, null, null, null, Map.of(), null));
+                        null, null, null, null, null, null, null, null, Map.of(), null));
 
         assertThat(failure.status()).isEqualTo(HttpStatus.UNAUTHORIZED);
         assertThat(failure.messageCode()).isEqualTo("error.auth.required");

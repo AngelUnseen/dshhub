@@ -26,6 +26,7 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
@@ -310,9 +311,7 @@ class PluginPublicationWorkerTest {
         PluginVersion version = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM, source, "user-1");
         ReflectionTestUtils.setField(version, "id", VERSION_ID);
         version.setSha512("00".repeat(64));
-        int scanAttempt = version.beginScan();
-        version.attachScanReport(77L, PluginScanVerdict.CLEAR);
-        version.finishScan(scanAttempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         if (source != PluginSubmitSource.NPM) {
             version.markAwaitingReview();
             version.queueInternalPublication();

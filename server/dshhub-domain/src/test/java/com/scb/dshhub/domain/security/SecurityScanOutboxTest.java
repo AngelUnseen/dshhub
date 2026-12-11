@@ -47,7 +47,7 @@ class SecurityScanOutboxTest {
 
     @Test
     void softDeleteRemovesPendingOutboxEvenWhenNoActiveAuditExists() {
-        given(auditRepository.findAllActiveBySkillVersionId(42L)).willReturn(List.of());
+        given(auditRepository.findAllActiveByVersionIdAndSubjectType(42L, SecuritySubjectType.SKILL_VERSION)).willReturn(List.of());
         SecurityScanService service = new SecurityScanService(auditRepository, versionRepository, producer,
                 new ObjectMapper(), "upload", true, outboxRepository);
 

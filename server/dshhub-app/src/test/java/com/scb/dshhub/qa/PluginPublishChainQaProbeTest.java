@@ -306,9 +306,7 @@ class PluginPublishChainQaProbeTest {
     private static PluginVersion newVersion(PluginSubmitSource source) {
         PluginVersion version = PluginVersion.newSubmission(31L, "1.0.0", PluginSourceType.NPM,
                 source, "author");
-        int attempt = version.beginScan();
-        version.attachScanReport(41L, com.scb.dshhub.domain.plugin.scan.PluginScanVerdict.CLEAR);
-        version.finishScan(attempt, false);
+        version.setStatus(PluginVersionStatus.UPLOADED);
         return version;
     }
 

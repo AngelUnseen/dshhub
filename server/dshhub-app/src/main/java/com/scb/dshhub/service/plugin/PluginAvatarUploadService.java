@@ -42,8 +42,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  *       并写 {@code plugin.active_avatar_id}。</li>
  * </ol>
  *
- * <p>不做独立审核队列：头像随发布版本生效，版本被驳回 / 上架失败时头像不生效——
- * 与技能侧「暂存不等于生效」同义，只是消费目标从候选换成版本。
+ * <p>随版本提交的头像在上架后生效；作者也可独立保存或删除当前头像，直接生效，
+ * 不创建新版本或审核任务。
  */
 @Service
 public class PluginAvatarUploadService {
@@ -140,6 +140,10 @@ public class PluginAvatarUploadService {
      * 前端对无图插件本来就有首字母占位。
      */
     public void activate(PluginVersion version, Plugin plugin) {
+        if ("REMOVE".equals(version.getSourcePayload().get("avatarAction"))) {
+            plugin.setActiveAvatarId(null);
+            return;
+        }
         String sourceKey = version.getAvatarObjectKey();
         if (sourceKey == null || sourceKey.isBlank()) {
             return;
@@ -161,6 +165,47 @@ public class PluginAvatarUploadService {
         String stored = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
                 bytes, STORED_CONTENT_TYPE);
         plugin.setActiveAvatarId(stored);
+    }
+
+    /** Consume an upload directly; immutable keys avoid changing the old image on rollback. */
+    @Transactional
+    public void applyIndependent(Plugin plugin, String namespace, String actor, String uploadId,
+            PluginStorageDeletionCompensationService cleanup) {
+        PluginAvatarUpload upload = uploads.findLockedById(uploadId).orElseThrow(this::notFound);
+        requireUploader(upload, actor);
+        if (upload.getPluginVersionId() != null || upload.getObjectKey() == null)
+            throw new DomainConflictException("error.plugin.avatar.invalidUpload");
+        if (!upload.getExpiresAt().isAfter(Instant.now()))
+            throw new DomainBadRequestException("error.plugin.avatar.uploadExpired");
+        String source = upload.getObjectKey();
+        byte[] bytes;
+        try (InputStream stream = storage.getObject(source)) {
+            bytes = stream.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        String key = iconStore.put(PluginMarketContract.pluginKey("avatar:" + UUID.randomUUID()),
+                bytes, STORED_CONTENT_TYPE);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    String obsolete = status == STATUS_COMMITTED ? source : key;
+                    try {
+                        storage.deleteObject(obsolete);
+                    } catch (RuntimeException failure) {
+                        try {
+                            cleanup.recordFailure(plugin.getId(), namespace, plugin.getSlug(),
+                                    java.util.List.of(obsolete), "Avatar object cleanup failed");
+                        } catch (RuntimeException compensationFailure) {
+                            log.error("Plugin avatar cleanup compensation failed for plugin {}", plugin.getId());
+                        }
+                    }
+                }
+            });
+        }
+        upload.clearObjectKey();
+        plugin.setActiveAvatarId(key);
     }
 
     private void requireAuthenticated(String actor) {

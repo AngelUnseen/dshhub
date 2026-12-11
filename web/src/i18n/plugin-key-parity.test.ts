@@ -43,7 +43,6 @@ const VISIBILITY_NOTICE_KEYS = ['namespaceOnly', 'private', 'spacePrivate'] as c
 const VISIBILITY_REQUIRED_KEYS = [
   ...VISIBILITY_STATUS_KEYS.map((key) => `plugin.visibility.status.${key}`),
   ...VISIBILITY_NOTICE_KEYS.map((key) => `plugin.visibility.notice.${key}`),
-  'plugin.visibility.indexStatus.notPublic',
 ] as const
 
 const bundles = Object.fromEntries(LOCALES.map((locale) => [locale, loadKeys(locale)])) as Record<Locale, Set<string>>
