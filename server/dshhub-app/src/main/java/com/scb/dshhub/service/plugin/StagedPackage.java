@@ -18,7 +18,7 @@ public record StagedPackage(Long versionId,
                             PluginSourceType sourceType,
                             PluginSubmitSource submissionSource,
                             Path tarballPath,
-                            String stagedTarballKey,
+                            String tarballKey,
                             long sizeBytes,
                             String sha512,
                             String enginesDsh,
@@ -41,11 +41,11 @@ public record StagedPackage(Long versionId,
     /** 兼容既有 npm / zip / folder 调用方（无 Git 指纹）。 */
     public StagedPackage(Long versionId, String packageName, String version,
                          PluginSourceType sourceType, PluginSubmitSource submissionSource,
-                         Path tarballPath, String stagedTarballKey, long sizeBytes, String sha512,
+                         Path tarballPath, String tarballKey, long sizeBytes, String sha512,
                          String enginesDsh, String readmeSnapshot, String parsedMetadataJson,
                          byte[] iconBytes, String iconExtension, String iconContentType) {
         this(versionId, packageName, version, sourceType, submissionSource, tarballPath,
-                stagedTarballKey, sizeBytes, sha512, enginesDsh, readmeSnapshot, parsedMetadataJson,
+                tarballKey, sizeBytes, sha512, enginesDsh, readmeSnapshot, parsedMetadataJson,
                 iconBytes, iconExtension, iconContentType, null, null, null);
     }
 

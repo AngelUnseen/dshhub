@@ -52,5 +52,5 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     @Override
     @Query("select p from Plugin p where p.ownerId = :ownerId and p.hidden = false "
             + "order by p.updatedAt desc nulls last, p.id desc")
-    Page<Plugin> findByOwnerId(@Param("ownerId") String ownerId, Pageable pageable);
+    Page<Plugin> findVisibleByOwnerId(@Param("ownerId") String ownerId, Pageable pageable);
 }

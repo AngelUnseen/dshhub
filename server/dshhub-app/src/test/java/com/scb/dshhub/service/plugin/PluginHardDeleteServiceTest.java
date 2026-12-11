@@ -11,6 +11,8 @@ import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginFile;
+import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -31,6 +33,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class PluginHardDeleteServiceTest {
     @Mock PluginRepository plugins;
     @Mock PluginVersionRepository versions;
+    @Mock PluginFileRepository files;
     @Mock PluginScanReportRepository reports;
     @Mock ReviewTaskRepository reviews;
     @Mock AuditLogService audit;
@@ -46,11 +49,13 @@ class PluginHardDeleteServiceTest {
         when(plugin.getId()).thenReturn(7L);
         when(plugin.getActiveAvatarId()).thenReturn("plugin/icon/demo.png");
         when(version.getId()).thenReturn(11L);
-        when(version.getStagedTarballKey()).thenReturn("plugin/staging/11/package.tgz");
-        when(version.getTarballKey()).thenReturn("plugin/dist/11/package.tgz");
+        when(version.getTarballKey()).thenReturn("plugin-packages/11/package.tgz");
         when(versions.findByPluginId(7L)).thenReturn(List.of(version));
+        PluginFile file = org.mockito.Mockito.mock(PluginFile.class);
+        when(file.getStorageKey()).thenReturn("plugins/11/package.json");
+        when(files.findByVersionId(11L)).thenReturn(List.of(file));
 
-        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, compensation, metrics)
+        new PluginHardDeleteService(plugins, versions, files, reports, reviews, audit, requestId, storage, compensation, metrics)
                 .hardDeletePlugin(plugin, "global", "admin", null, null);
 
         verify(reviews).deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, 11L);
@@ -63,8 +68,8 @@ class PluginHardDeleteServiceTest {
         order.verify(reports).detachVersion(11L);
         order.verify(plugins).delete(plugin);
         verify(storage).deleteObjects(org.mockito.ArgumentMatchers.argThat(
-                keys -> keys.contains("plugin/staging/11/package.tgz")
-                        && keys.contains("plugin/dist/11/package.tgz")
+                keys -> keys.contains("plugin-packages/11/package.tgz")
+                        && keys.contains("plugins/11/package.json")
                         && keys.contains("plugin/icon/demo.png")));
         verify(audit).record(eq("admin"), eq("DELETE_PLUGIN"), eq("PLUGIN"), eq(7L),
                 isNull(), isNull(), isNull(), any());
@@ -82,7 +87,7 @@ class PluginHardDeleteServiceTest {
                 .when(storage).deleteObjects(org.mockito.ArgumentMatchers.anyList());
 
         // 事务已提交：清理失败不得回抛，但必须留下 error 日志、失败指标与补偿记录（对齐技能侧）。
-        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, compensation, metrics)
+        new PluginHardDeleteService(plugins, versions, files, reports, reviews, audit, requestId, storage, compensation, metrics)
                 .hardDeletePlugin(plugin, "global", "admin", null, null);
 
         verify(storage).deleteObjects(org.mockito.ArgumentMatchers.anyList());
@@ -104,7 +109,7 @@ class PluginHardDeleteServiceTest {
                 .when(compensation).recordFailure(any(), any(), any(), anyList(), any());
 
         // 补偿记录自身失败仍不能回抛：此时业务事务已提交，回抛只会污染调用方。
-        new PluginHardDeleteService(plugins, versions, reports, reviews, audit, requestId, storage, compensation, metrics)
+        new PluginHardDeleteService(plugins, versions, files, reports, reviews, audit, requestId, storage, compensation, metrics)
                 .hardDeletePlugin(plugin, "global", "admin", null, null);
 
         verify(compensation).recordFailure(any(), any(), any(), anyList(), any());

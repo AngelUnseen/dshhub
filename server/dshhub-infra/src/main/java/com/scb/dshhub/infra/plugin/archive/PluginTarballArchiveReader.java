@@ -26,9 +26,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.regex.Pattern;
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
@@ -38,14 +36,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
 
-    private static final int SAMPLE_BYTES = 8192;
+    private static final int SAMPLE_BYTES = PluginFileClassification.SAMPLE_BYTES;
     private static final String ROOT = "package/";
     private static final Pattern DOS_NAME = Pattern.compile("(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?");
-    private static final Pattern SENSITIVE = Pattern.compile(
-            "\\.env.*|\\.npmrc|\\.yarnrc.*|.*\\.(pem|key|p12|pfx|keystore)|id_rsa.*|id_ed25519.*|credentials.*|secrets.*");
-    private static final Set<String> BINARY_EXTENSIONS = Set.of(
-            "png", "jpg", "jpeg", "gif", "webp", "ico", "woff", "woff2", "ttf", "otf", "eot",
-            "wasm", "node", "so", "dll", "dylib", "zip", "tgz", "gz", "7z", "pdf", "mp4", "mp3");
 
     @Override
     public StagedFileListing readIndex(Path tarball, ArchiveLimits limits) {
@@ -162,25 +155,10 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
         return path;
     }
 
+    /** {@inheritDoc} 判定规则与逐文件读取共用 {@link PluginFileClassification}。 */
     @Override
     public BinaryVerdict detectBinary(byte[] head, String path) {
-        String lower = path.toLowerCase(Locale.ROOT);
-        String name = lower.substring(lower.lastIndexOf('/') + 1);
-        boolean sensitive = SENSITIVE.matcher(name).matches()
-                || lower.startsWith(".git/") || lower.contains("/.git/");
-        int dot = name.lastIndexOf('.');
-        int sampleLength = Math.min(head.length, SAMPLE_BYTES);
-        boolean binary = dot >= 0 && BINARY_EXTENSIONS.contains(name.substring(dot + 1));
-        for (int i = 0; i < sampleLength && !binary; i++) {
-            binary = head[i] == 0;
-        }
-        if (!binary) {
-            String decoded = new String(head, 0, sampleLength, StandardCharsets.UTF_8);
-            long replacements = decoded.chars().filter(c -> c == '\uFFFD').count();
-            binary = replacements * 20 > decoded.length();
-        }
-        return new BinaryVerdict(binary, sensitive,
-                binary ? "application/octet-stream" : "text/plain; charset=utf-8");
+        return PluginFileClassification.detect(head, path);
     }
 
     private static LocalizedDomainException unsafe(String reason) {

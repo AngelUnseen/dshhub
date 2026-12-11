@@ -4,7 +4,7 @@
  * 插件提交页（S25）行为契约。
  *
  * 与技能发布页同构：选完来源即解析（preview 不带空间），点「下一步」只是开确认弹窗，
- * 真正的写操作只有一次 `POST /plugins/{ns}/publish {fileId, visibility, confirmWarnings}`。
+ * 真正的写操作只有一次 `POST /plugins/{ns}/publish`（multipart，重新携带同一份来源）。
  */
 
 import type { ReactNode } from 'react'
@@ -75,7 +75,6 @@ vi.mock('@/shared/ui/select', () => ({
 }))
 
 const PREVIEW = {
-  fileId: 'preview-key-1',
   sha512: 'a'.repeat(64),
   packageName: '@team/demo',
   version: '1.2.3',
@@ -190,10 +189,10 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(screen.getByTestId('plugin-package-meta').textContent).toContain('1.2.3')
   })
 
-  it('sends zero publish on Next and exactly one on Confirm, carrying only fileId', async () => {
+  it('sends zero publish on Next and exactly one on Confirm, carrying the package again', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    const dropped = await dropZip()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
 
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
@@ -204,18 +203,18 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     await waitForReady(() => expect(callsTo('/publish')).toHaveLength(1))
     const [url, init] = callsTo('/publish')[0]
     expect(String(url)).toContain('/plugins/team-a/publish')
-    expect(JSON.parse(String(init?.body))).toEqual({
-      fileId: 'preview-key-1',
-      visibility: 'PUBLIC',
-      confirmWarnings: [],
-      // 展示三项随受理一起提交：包内自带值作为预填，用户不改就原样回传。
-      displayName: '@team/demo',
-      shortDescription: '来自包内的一句话简介',
-      overview: '# 概览\n\n来自包内 README。',
-      // 头像默认沿用：不传 uploadId，服务端不会动已生效头像。
-      avatarAction: 'KEEP',
-      avatarUploadId: null,
-    })
+    const body = init?.body as FormData
+    expect(body.get('sourceType')).toBe('zip')
+    expect(body.get('package')).toBe(dropped)
+    expect(body.get('visibility')).toBe('PUBLIC')
+    expect(body.getAll('confirmWarnings')).toEqual([])
+    // 展示三项随受理一起提交：包内自带值作为预填，用户不改就原样回传。
+    expect(body.get('displayName')).toBe('@team/demo')
+    expect(body.get('shortDescription')).toBe('来自包内的一句话简介')
+    expect(body.get('overview')).toBe('# 概览\n\n来自包内 README。')
+    // 头像默认沿用：不传 uploadId，服务端不会动已生效头像。
+    expect(body.get('avatarAction')).toBe('KEEP')
+    expect(body.get('avatarUploadId')).toBeNull()
   })
 
   it('blocks Next until the staged avatar finishes, then submits REPLACE with its uploadId', async () => {
@@ -235,8 +234,9 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(next)
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
     await waitForReady(() => expect(callsTo('/publish')).toHaveLength(1))
-    expect(JSON.parse(String(callsTo('/publish')[0][1]?.body)))
-      .toMatchObject({ avatarAction: 'REPLACE', avatarUploadId: 'private-ref' })
+    const body = callsTo('/publish')[0][1]?.body as FormData
+    expect(body.get('avatarAction')).toBe('REPLACE')
+    expect(body.get('avatarUploadId')).toBe('private-ref')
   })
 
   it('renders the accepted receipt with the submitted coordinate and no versionId leak', async () => {
@@ -352,8 +352,8 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'publish.warningConfirmContinue' }))
     await waitForReady(() => expect(callsTo('/publish')).toHaveLength(1))
-    expect(JSON.parse(String(callsTo('/publish')[0][1]?.body)))
-      .toMatchObject({ confirmWarnings: ['ENTRY_COUNT_LARGE'] })
+    const body = callsTo('/publish')[0][1]?.body as FormData
+    expect(body.getAll('confirmWarnings')).toEqual(['ENTRY_COUNT_LARGE'])
   })
 
   it('keeps the confirm dialog visibility line in sync with the submitted body', async () => {
@@ -371,8 +371,8 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
 
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
     await waitForReady(() => expect(callsTo('/publish')).toHaveLength(1))
-    expect(JSON.parse(String(callsTo('/publish')[0][1]?.body)))
-      .toMatchObject({ visibility: 'NAMESPACE_ONLY' })
+    const body = callsTo('/publish')[0][1]?.body as FormData
+    expect(body.get('visibility')).toBe('NAMESPACE_ONLY')
   })
 
   it('says「仅登录用户可见」in the confirm dialog for a GLOBAL space, matching the settings panel', async () => {

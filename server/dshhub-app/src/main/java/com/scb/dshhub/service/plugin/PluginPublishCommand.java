@@ -1,29 +1,37 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import java.util.List;
 
 /**
- * 受理命令：{@code POST /plugins/{ns}/publish} 的请求体翻译。
+ * 受理命令：{@code POST /plugins/{ns}/publish} 的 multipart 入参翻译。
  *
- * <p>只有七个字段，且<b>没有任何包坐标</b>：包名、版本、sha512、来源全部来自预检行。
- * 客户端即便夹带 {@code packageName} / {@code version}，也进不到这里——
- * 这是「受理只读预检冻结值」在类型上的保证，而不是运行期的一次字段校验。
+ * <p>与技能侧 {@code POST /skills/{ns}/publish} 同形：<b>一个请求同时携带字节与元信息</b>。
+ * 包坐标（包名 / 版本 / sha512 / commit）一律由服务端解析结果决定，客户端夹带也进不到这里——
+ * 这是「受理只认自己的解析结果」在类型上的保证，而不是运行期的一次字段校验。
  *
  * <p>展示三项（{@code displayName} / {@code shortDescription} / {@code overview}）是用户输入，
  * 与包坐标是两条独立来源：它们只影响市场里的标题与简介，不参与任何一致性校验。
  * 传 {@code null} 表示「沿用包内自带值」，不是「清空」。
  *
- * @param fileId             预检返回的裸对象键，原样回传
- * @param visibility         可见范围；缺失或非法一律 400，绝不兜底成 PUBLIC
- * @param confirmedWarnings  用户确认过的预检提示码
- * @param displayName        展示名；{@code null} 时回落包内 {@code dsh.displayName} 或包名
- * @param shortDescription   一句话简介；{@code null} 时回落包内 {@code description}
- * @param overview           详细概览（Markdown）；{@code null} 时回落包内 {@code dsh.overview} 或 README
- * @param avatarAction       头像动作；缺失按 {@link AvatarAction#KEEP} 处理（与技能侧同口径）
- * @param avatarUploadId     {@code REPLACE} 时必填的头像暂存 id
+ * @param namespaceSlug     目标空间
+ * @param sourceType        {@code zip} / {@code git}
+ * @param originalFilename  上传文件名，只用于日志与错误上下文
+ * @param bytes             zip 字节；git 来源为 {@code null}
+ * @param gitUrl            仓库地址；zip 来源为 {@code null}
+ * @param visibility        可见范围；缺失或非法一律 400，绝不兜底成 PUBLIC
+ * @param confirmedWarnings 用户确认过的提示码
+ * @param displayName       展示名；{@code null} 时回落包内 {@code dsh.displayName} 或包名
+ * @param shortDescription  一句话简介；{@code null} 时回落包内 {@code description}
+ * @param overview          详细概览（Markdown）；{@code null} 时回落包内 {@code dsh.overview} 或 README
+ * @param avatarAction      头像动作；缺失按 {@link AvatarAction#KEEP} 处理（与技能侧同口径）
+ * @param avatarUploadId    {@code REPLACE} 时必填的头像暂存 id
  */
 public record PluginPublishCommand(String namespaceSlug,
-                                   String fileId,
+                                   String sourceType,
+                                   String originalFilename,
+                                   byte[] bytes,
+                                   String gitUrl,
                                    String visibility,
                                    List<String> confirmedWarnings,
                                    String displayName,
@@ -42,10 +50,10 @@ public record PluginPublishCommand(String namespaceSlug,
         avatarAction = avatarAction == null ? AvatarAction.KEEP : avatarAction;
     }
 
-    /** 未带展示字段的旧调用方（含测试）用这个工厂，语义等同「全部沿用包内值、头像不变」。 */
-    public static PluginPublishCommand of(String namespaceSlug, String fileId, String visibility,
-                                          List<String> confirmedWarnings) {
-        return new PluginPublishCommand(namespaceSlug, fileId, visibility, confirmedWarnings,
-                null, null, null, AvatarAction.KEEP, null);
+    /** 把入参翻译成包来源；来源类型非法时在这里就 400。 */
+    public PluginPackageCommand packageCommand() {
+        return PluginPackageCommand.parseSourceType(sourceType) == PluginSubmitSource.GIT
+                ? PluginPackageCommand.git(gitUrl)
+                : PluginPackageCommand.zip(originalFilename, bytes);
     }
 }

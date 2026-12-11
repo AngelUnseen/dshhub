@@ -6,6 +6,7 @@ import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
@@ -54,6 +55,7 @@ public class PluginGovernanceService {
 
     private final PluginRepository pluginRepository;
     private final PluginVersionRepository pluginVersionRepository;
+    private final PluginFileRepository pluginFileRepository;
     private final PluginPublicationTaskRepository publicationTasks;
     private final PluginScanReportRepository pluginScanReportRepository;
     private final PluginScanWaiverRepository pluginScanWaiverRepository;
@@ -64,6 +66,7 @@ public class PluginGovernanceService {
 
     public PluginGovernanceService(PluginRepository pluginRepository,
                                    PluginVersionRepository pluginVersionRepository,
+                                   PluginFileRepository pluginFileRepository,
                                    PluginPublicationTaskRepository publicationTasks,
                                    PluginScanReportRepository pluginScanReportRepository,
                                    PluginScanWaiverRepository pluginScanWaiverRepository,
@@ -73,6 +76,7 @@ public class PluginGovernanceService {
                                    ObjectStorageService objectStorageService) {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
+        this.pluginFileRepository = pluginFileRepository;
         this.publicationTasks = publicationTasks;
         this.pluginScanReportRepository = pluginScanReportRepository;
         this.pluginScanWaiverRepository = pluginScanWaiverRepository;
@@ -220,8 +224,15 @@ public class PluginGovernanceService {
             pluginRepository.save(plugin);
             pluginRepository.flush();
         }
-        deleteStorageAfterCommit(version.getTarballKey() == null
-                ? List.of() : List.of(version.getTarballKey()));
+        // 整包与逐文件对象两批键；行必须先删（plugin_file 有指向版本的外键）。
+        List<String> storageKeys = new java.util.ArrayList<>();
+        if (version.getTarballKey() != null) {
+            storageKeys.add(version.getTarballKey());
+        }
+        pluginFileRepository.findByVersionId(version.getId())
+                .forEach(file -> storageKeys.add(file.getStorageKey()));
+        pluginFileRepository.deleteByVersionId(version.getId());
+        deleteStorageAfterCommit(storageKeys);
         pluginVersionRepository.delete(version);
     }
 

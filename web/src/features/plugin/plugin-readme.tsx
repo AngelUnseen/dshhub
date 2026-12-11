@@ -5,8 +5,8 @@ import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { cn } from '@/shared/lib/utils'
 import { Button } from '@/shared/ui/button'
 
-/** 折叠阈值：与技能详情页概述同一量级（超出视口的一段就收起，交给「展开全部」）。 */
-const README_MAX_HEIGHT = 560
+/** 折叠阈值直接复用技能详情页概述的判定（桌面 720px / 移动端 60% 视口），两个页面不留两套规则。 */
+import { getOverviewCollapseMaxHeight, shouldCollapseOverview } from '@/features/skill/overview-collapse'
 
 /**
  * 插件概述正文：headline 版本的 README 快照（Markdown 原文），与技能详情页概述同一呈现方式。
@@ -19,17 +19,27 @@ export function PluginReadme({ content }: { content: string }) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
   const [collapsible, setCollapsible] = useState(false)
+  const [maxHeight, setMaxHeight] = useState(() => (
+    typeof window === 'undefined' ? 720 : getOverviewCollapseMaxHeight(window.innerWidth, window.innerHeight)
+  ))
   const contentRef = useRef<HTMLDivElement | null>(null)
 
   useLayoutEffect(() => {
     const element = contentRef.current
     if (!element) return
-    const measure = () => setCollapsible(element.scrollHeight > README_MAX_HEIGHT + 80)
+    // 与技能侧同一套响应式判定：视口变化会改变可折叠高度，图片异步加载也会改变内容高度。
+    const measure = () => {
+      setMaxHeight(getOverviewCollapseMaxHeight(window.innerWidth, window.innerHeight))
+      setCollapsible(shouldCollapseOverview(element.scrollHeight, window.innerWidth, window.innerHeight))
+    }
     measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
+    window.addEventListener('resize', measure)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(element)
+    return () => {
+      window.removeEventListener('resize', measure)
+      observer?.disconnect()
+    }
   }, [content])
 
   const collapsed = collapsible && !expanded
@@ -40,7 +50,7 @@ export function PluginReadme({ content }: { content: string }) {
         ref={contentRef}
         data-testid="plugin-readme"
         className={cn('relative overflow-hidden', collapsed && 'rounded-2xl')}
-        style={collapsed ? { maxHeight: `${README_MAX_HEIGHT}px` } : undefined}
+        style={collapsed ? { maxHeight: `${maxHeight}px` } : undefined}
       >
         <MarkdownRenderer content={content} />
         {collapsed && (

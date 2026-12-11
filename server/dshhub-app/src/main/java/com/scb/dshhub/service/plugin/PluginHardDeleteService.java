@@ -3,6 +3,8 @@ package com.scb.dshhub.service.plugin;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginFile;
+import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -28,6 +30,7 @@ public class PluginHardDeleteService {
 
     private final PluginRepository pluginRepository;
     private final PluginVersionRepository pluginVersionRepository;
+    private final PluginFileRepository pluginFileRepository;
     private final PluginScanReportRepository scanReportRepository;
     private final ReviewTaskRepository reviewTaskRepository;
     private final AuditLogService auditLogService;
@@ -37,6 +40,7 @@ public class PluginHardDeleteService {
     private final DSHHubMetrics metrics;
 
     public PluginHardDeleteService(PluginRepository pluginRepository, PluginVersionRepository pluginVersionRepository,
+                                   PluginFileRepository pluginFileRepository,
                                    PluginScanReportRepository scanReportRepository,
                                    ReviewTaskRepository reviewTaskRepository,
                                    AuditLogService auditLogService, RequestIdAccessor requestIdAccessor,
@@ -45,6 +49,7 @@ public class PluginHardDeleteService {
                                    DSHHubMetrics metrics) {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
+        this.pluginFileRepository = pluginFileRepository;
         this.scanReportRepository = scanReportRepository;
         this.reviewTaskRepository = reviewTaskRepository;
         this.auditLogService = auditLogService;
@@ -60,9 +65,12 @@ public class PluginHardDeleteService {
         List<String> storageKeys = new ArrayList<>();
         List<PluginVersion> versions = pluginVersionRepository.findByPluginId(plugin.getId());
         for (PluginVersion version : versions) {
-            // 暂存键与分发键可能不是同一个对象：两个都要在提交后清理。
-            storageKeys.add(version.getStagedTarballKey());
+            // 整包与逐文件对象是两批键，都要在提交后清理；行先删，键后删。
             storageKeys.add(version.getTarballKey());
+            for (PluginFile file : pluginFileRepository.findByVersionId(version.getId())) {
+                storageKeys.add(file.getStorageKey());
+            }
+            pluginFileRepository.deleteByVersionId(version.getId());
             reviewTaskRepository.deleteBySubjectTypeAndSubjectVersionId(ReviewSubjectType.PLUGIN_VERSION, version.getId());
             // fk_plugin_version_scan_report 阻止先删报告：先断开版本的报告指针再删报告行。
             version.detachScanReport();

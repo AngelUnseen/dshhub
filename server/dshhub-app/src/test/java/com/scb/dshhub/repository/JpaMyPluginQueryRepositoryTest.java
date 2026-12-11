@@ -69,7 +69,8 @@ class JpaMyPluginQueryRepositoryTest {
         queryService = mock(PluginQueryService.class);
         repository = new JpaMyPluginQueryRepository(mock(EntityManager.class), namespaces, versions,
                 new PluginNamespaceContexts(), queryService,
-                new PluginOwnerDisplayNames(mock(UserAccountRepository.class)));
+                new PluginOwnerDisplayNames(mock(UserAccountRepository.class)),
+                new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions, MAPPER));
         when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of());
     }
 
@@ -149,9 +150,16 @@ class JpaMyPluginQueryRepositoryTest {
 
         Set<String> keys = keysOf(card);
         // id 按 PluginSummaryResponse 契约随条目下发（平台治理端点按 id 寻址）。
+        // headlineVersion / resolutionMode 与技能侧同位置同义；ownerPreviewVersion 为空时按
+        // NON_NULL 被省略——"headline 有值、preview 不出现"就是"只看到公开版本"，
+        // 这道断言就是防 owner 预览漏进卡片的锁。
         assertThat(keys).containsExactlyInAnyOrder("id", "namespace", "slug", "packageName", "displayName",
                 "summary", "avatarUrl", "author", "status", "publishedVersion", "promptCopyCount",
-                "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "hidden");
+                "visibility", "namespaceIsPublic", "statusKey", "noticeKey", "hidden",
+                "headlineVersion", "resolutionMode");
+        assertThat(card.headlineVersion()).isEqualTo(card.publishedVersion());
+        assertThat(card.ownerPreviewVersion()).isNull();
+        assertThat(card.resolutionMode()).isEqualTo("PUBLISHED");
         assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict",
                 "capabilities", "redLineCodes", "installPrompt", "repositoryUrl", "title", "description");
     }
@@ -261,7 +269,8 @@ class JpaMyPluginQueryRepositoryTest {
         when(awaiting.getPluginId()).thenReturn(1L);
         when(awaiting.getVersion()).thenReturn("2.0.0");
         when(awaiting.getPublishError()).thenReturn("publish.failed");
-        when(versions.findAwaitingPublicationByPluginIdIn(anyList())).thenReturn(List.of(awaiting));
+        when(awaiting.getStatus()).thenReturn(PluginVersionStatus.PUBLISHING);
+        when(versions.findByPluginIdIn(anyList())).thenReturn(List.of(awaiting));
         PageResponse<PluginSummaryResponse> page = ownPage(List.of(pending),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)), null, 0, 20);
 
@@ -281,7 +290,8 @@ class JpaMyPluginQueryRepositoryTest {
         assertThat(keys).containsExactlyInAnyOrder("id", "namespace", "slug", "packageName", "status",
                 "visibility", "namespaceIsPublic", "statusKey", "noticeKey",
                 "promptCopyCount", "displayName", "summary", "avatarUrl", "author", "publishedVersion",
-                "awaitingPublishVersion", "publishError", "hidden", "managementState");
+                "awaitingPublishVersion", "publishError", "hidden", "managementState",
+                "headlineVersion", "ownerPreviewVersion", "resolutionMode");
         assertThat(keys).doesNotContain("management", "viewCount", "verdict", "latestScanVerdict", "capabilities",
                 "redLineCodes", "title", "description", "repositoryUrl");
     }
@@ -297,7 +307,7 @@ class JpaMyPluginQueryRepositoryTest {
             Map<Long, Namespace> namespacesById, String keyword, int page, int size) {
         when(namespaces.findByIdIn(anyList())).thenReturn(new ArrayList<>(namespacesById.values()));
         var pluginRepository = mock(PluginRepository.class);
-        when(pluginRepository.findByOwnerId(any(), any())).thenReturn(
+        when(pluginRepository.findVisibleByOwnerId(any(), any())).thenReturn(
                 new PageImpl<>(plugins, PageRequest.of(page, size), plugins.size()));
         return new MyPluginAppService(pluginRepository, repository, mock(HiddenPluginQueryRepository.class),
                 mock(PluginLifecycleProjectionService.class), mock(NamespaceRepository.class),
@@ -313,6 +323,8 @@ class JpaMyPluginQueryRepositoryTest {
         when(listed.getPublishedAt()).thenReturn(Instant.ofEpochSecond(publishTimestamp));
         when(listed.getStatus()).thenReturn(PluginVersionStatus.PUBLISHED);
         when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of(listed));
+        // 摘要版本三件套由生命周期投影写入，投影读的是整页批量版本而不是"仅已上架"。
+        when(versions.findByPluginIdIn(anyList())).thenReturn(List.of(listed));
     }
 
     private Namespace namespace(Long id, String slug, NamespaceStatus status) {

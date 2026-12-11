@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { Archive, ArrowLeft, Clock, Globe, Lock, ShieldAlert, Terminal, Trash2, User, Users } from 'lucide-react'
+import { ArrowLeft, Clock, Globe, Lock, RefreshCw, ShieldAlert, Terminal, User, Users } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
-import { PluginGovernanceControl, PluginLifecycleControl, PluginVersionYankButton } from '@/features/plugin/plugin-governance-control'
+import { PluginGovernanceControl, PluginLifecycleControl } from '@/features/plugin/plugin-governance-control'
 import { PluginScanReport } from '@/features/plugin/plugin-scan-report'
 import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { InstallForDshButton } from '@/features/plugin/install-for-dsh-button'
@@ -28,8 +28,7 @@ import {
   PluginCopyButton,
 } from '@/features/plugin/plugin-page-display'
 import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
-import { canDeletePluginVersion } from '@/features/plugin/plugin-delete'
-import { PluginDeleteButton, PluginVersionDeleteButton } from '@/features/plugin/plugin-delete-controls'
+import { PluginDeleteButton } from '@/features/plugin/plugin-delete-controls'
 import { PluginReadme } from '@/features/plugin/plugin-readme'
 import { usePluginReadme } from '@/features/plugin/plugin-readme-queries'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
@@ -43,6 +42,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 
 /** 停在「待上架」的两种版本状态才有重试入口（服务端只接受这两个，其余恒 409）。 */
 const RETRYABLE_VERSION_STATUSES = ['APPROVED', 'SCAN_PASSED']
+
+/** 未发布预览的阶段徽标：只有这三种在途阶段需要提示，其余状态不占位。 */
+const REVIEW_FLOW_STATUSES = ['PENDING_REVIEW', 'SCANNING', 'SCAN_FAILED']
 
 /**
  * 从查询错误里取 HTTP 状态，只用于分错误页。
@@ -58,10 +60,10 @@ function errorStatus(error: unknown): number | undefined {
  * Detail page for one plugin.
  *
  * 版式与技能详情页（pages/skill-detail.tsx）同形：主栏承载「概述 / 版本」两个 Tab，
- * 右侧栏承载版本摘要、复制安装入口、在途版本、治理与标签。概述正文是 headline 版本的
- * README 快照（提交时入库），没有文件树，所以技能侧的「技能指令 / 文件」两个 Tab 在这里
- * 没有对应物；安装区按 PRD §5.1 只保留「当前版本 + 安装提示词 + 复制」，不展示等价命令
- * （避免两种装法并存），侧栏另有一条「复制给 DSH 安装」的快捷入口。
+ * 右侧栏按技能侧的顺序承载统计、安装、在途版本、扫描报告、标签、生命周期与治理。
+ * 概述正文是 headline 版本的 README 快照（提交时入库），没有文件树，所以技能侧的
+ * 「技能指令 / 文件」两个 Tab 在这里没有对应物；安装区按 PRD §5.1 只保留
+ * 「当前版本 + 安装提示词 + 复制」，不展示等价命令（避免两种装法并存）。
  */
 export function PluginDetailPage() {
   const { namespace, slug } = useParams({ from: '/plugins/$namespace/$slug' })
@@ -78,7 +80,7 @@ export function PluginDetailPage() {
   const coordinate = `${namespace}/${slug}`
   const labels = toPluginLabels(detail.data?.labels)
   // 与技能详情页（skill-detail.tsx）同口径：详情不再下发 canManageLabels，
-  // 标签面板的可见性由 canManageLifecycle 或超管身份决定。
+  // 标签面板的编辑权限由 canManageLifecycle 或超管身份决定（面板本身对所有人渲染）。
   const canManageLabels = Boolean(user && (detail.data?.canManageLifecycle || hasRole('SUPER_ADMIN')))
   // 版本三件套与技能详情页（skill-detail.tsx）同一读法：page 只读投影，不自己按口径拼版本。
   const headlineVersion = detail.data ? getPluginHeadlineVersion(detail.data) : null
@@ -87,9 +89,9 @@ export function PluginDetailPage() {
   // 出现按钮只会让 agent 去装一个还没发布的坐标。
   const copyableVersion = publishedVersion?.status === 'PUBLISHED' ? publishedVersion.version : null
   const ownerPreviewVersion = detail.data ? getPluginOwnerPreviewVersion(detail.data) : null
-  // 未上架插件的作者预览：与已上架分支共用同一套版式，只是没有安装信息、改由草稿横幅交代状态。
+  // 未上架插件的作者预览：与已上架分支共用同一套版式，只是没有安装信息、改由未发布预览卡交代状态。
   const isDraft = detail.data ? isPluginOwnerPreview(detail.data) : false
-  // 草稿口径下 headline 就是这份草稿（后端 projection 保证），横幅与重试都读它。
+  // 草稿口径下 headline 就是这份草稿（后端 projection 保证），预览卡与重试都读它。
   const draftVersion = isDraft ? ownerPreviewVersion?.version ?? headlineVersion?.version ?? null : null
   const draftStatus = isDraft ? ownerPreviewVersion?.status ?? headlineVersion?.status : undefined
   // 与技能侧同口径：版本历史由 GET /{namespace}/{slug}/versions 单独提供，不内联在详情响应里。
@@ -104,9 +106,11 @@ export function PluginDetailPage() {
     if (status === 'ACTIVE') return t('plugin.detail.status.ACTIVE')
     return status ?? ''
   }
-  // 审核流程徽标与技能侧同一判定：只有作者预览口径、且版本在审核 / 扫描中才提示。
-  const isReviewFlowPending = isDraft
-    && ['PENDING_REVIEW', 'SCANNING', 'SCAN_FAILED'].includes(headlineVersion?.status ?? '')
+  // 审核流程徽标与技能侧同一判定，但按实际阶段出文案：扫描中 / 扫描失败 / 审核中。
+  // 一律写「审核中」会和同页的预览卡（0.6.4 · 扫描失败）互相矛盾。
+  const reviewFlowStatus = isDraft && REVIEW_FLOW_STATUSES.includes(headlineVersion?.status ?? '')
+    ? headlineVersion?.status ?? null
+    : null
   // 可见性弹窗的置灰口径与服务端 PluginVisibilityQueryRepository.hasPendingWork() 对齐：
   // 只要有在途版本（草稿 / 扫描 / 待审核 / 发布中 / 发布失败）服务端就 409 plugin.visibility.pending，
   // 所以这里就按「有没有在途版本」判，不再只盯 PENDING_REVIEW 一档。
@@ -128,7 +132,10 @@ export function PluginDetailPage() {
     detail.data && user && ((!ownerReadOnly && detail.data.ownerId === user.userId) || hasRole('SUPER_ADMIN')),
   )
   const promptCopyCount = (detail.data?.promptCopyCount ?? 0) + (copies[coordinate] ?? 0)
-  const displayName = detail.data?.displayName ?? detail.data?.packageName ?? slug
+  const packageName = detail.data?.packageName
+  const displayName = detail.data?.displayName ?? packageName ?? slug
+  // 标题缺省取包名时，标题与坐标行是同一串字符：只把复制入口挂在标题旁，不再重复一整行。
+  const titleIsPackageName = Boolean(packageName && packageName === displayName)
   // 与技能详情页同口径：命名空间徽标按实际空间着色，global 空间与技能侧同为绿色。
   const namespaceBadgeType = namespace === 'global' ? 'GLOBAL' : 'TEAM'
   // 安装提示词由前端组装（服务端只给 packageName、已上架版本与 registry）：两处版本取同一个 coordinate，
@@ -214,7 +221,8 @@ export function PluginDetailPage() {
     const status = errorStatus(detail.error)
 
     // 与技能详情页同口径分三支：未登录撞到 403 先引导登录（带 returnTo 回本页），
-    // 404 是「不存在」，其余（含已登录的 403）是「无权访问」。
+    // 400 / 404 是「不存在」，其余（含已登录的 403）是「无权访问」。
+    // 技能页在这三种分支都不给重试入口，插件页跟着收敛，避免同一状态两个页面两种动作。
     if (status === 403 && !user) {
       return (
         <div className="text-center py-20 animate-fade-up">
@@ -225,7 +233,7 @@ export function PluginDetailPage() {
       )
     }
 
-    if (status === 404) {
+    if (status === 400 || status === 404) {
       return (
         <div className="text-center py-20 animate-fade-up">
           <h2 className="text-2xl font-bold font-heading mb-2">{t('plugin.detail.notFound')}</h2>
@@ -238,10 +246,6 @@ export function PluginDetailPage() {
       <div className="text-center py-20 animate-fade-up">
         <h2 className="text-2xl font-bold font-heading mb-2">{t('plugin.detail.accessDenied')}</h2>
         <p className="text-muted-foreground">{t('plugin.detail.accessDeniedDesc')}</p>
-        {/* 403 / 404 已各自成页；留在这里的可能是网络或 5xx，重试才有意义。 */}
-        <Button className="mt-6" variant="outline" size="sm" data-analytics-id="plugin.detail.retry" onClick={() => void detail.refetch()}>
-          {t('plugin.labels.retry')}
-        </Button>
       </div>
     )
   }
@@ -303,12 +307,12 @@ export function PluginDetailPage() {
                 {detail.data.visibility === 'NAMESPACE_ONLY' && t('publish.visibilityOptions.namespaceOnly')}
               </span>
             )}
-            {isReviewFlowPending && (
+            {reviewFlowStatus && (
               <span className="badge-soft bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
-                {t('plugin.versionState.PENDING_REVIEW')}
+                {t(`plugin.draft.stage.${reviewFlowStatus}`)}
               </span>
             )}
-            {!isReviewFlowPending && (isRejectedPreview || hasRejectedOwnerPreview) && detail.data.canManageLifecycle && (
+            {!reviewFlowStatus && (isRejectedPreview || hasRejectedOwnerPreview) && detail.data.canManageLifecycle && (
               <span className="badge-soft bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-300">
                 {t('plugin.detail.rejectedBadge')}
               </span>
@@ -320,11 +324,16 @@ export function PluginDetailPage() {
             <SkillAvatar name={pluginAvatarInitial(displayName)}
               url={pluginAvatarPath(detail.data.avatarUrl)} size="h-16 w-16 text-2xl" />
             <h1 className="text-balance break-words text-4xl font-bold font-heading text-foreground [overflow-wrap:anywhere]">{displayName}</h1>
+            {/* 标题就是包名时，坐标行没有新信息：复制入口直接挂在标题旁，不再重复整行包名。 */}
+            {titleIsPackageName && packageName && (
+              <CopyButton analyticsId="plugin.coordinate.copy" text={packageName}
+                ariaLabel={t('plugin.pages.copy')} className="shrink-0" />
+            )}
           </div>
-          {detail.data.packageName && (
+          {packageName && !titleIsPackageName && (
             <div className="flex min-w-0 items-center gap-2">
-              <code className="min-w-0 break-all text-sm text-muted-foreground">{detail.data.packageName}</code>
-              <CopyButton analyticsId="plugin.coordinate.copy" text={detail.data.packageName}
+              <code className="min-w-0 break-all text-sm text-muted-foreground">{packageName}</code>
+              <CopyButton analyticsId="plugin.coordinate.copy" text={packageName}
                 ariaLabel={t('plugin.pages.copy')} className="shrink-0" />
             </div>
           )}
@@ -343,29 +352,13 @@ export function PluginDetailPage() {
           )}
           <PluginHeaderLabels labels={labels}
             labelSearch={slug => ({ q: '', label: slug, sort: 'newest', page: 0 })} />
+          {/* 未发布预览：与技能详情页同一张卡（标题 + 说明），说明句就是技能侧那句
+              「仅现有预览权限范围内可见，公众仍看到已发布版本」；重试发布仍留在卡内，
+              这是插件链路独有的动作（技能侧的重试在版本 Tab）。 */}
           {isDraft && (
             <Card data-testid="plugin-draft-banner" className="border-amber-500/30 bg-amber-500/5 p-4 space-y-2 text-sm text-muted-foreground">
-              <div className="font-medium text-foreground">{t('plugin.draft.title')}</div>
-              {/* 固定口径文案：与审核页同一句，四语言齐平（PRD §6.5）。 */}
-              <p>{t('plugin.review.notListed')}</p>
-              {draftVersion && (
-                <p className="break-all font-mono text-foreground">
-                  {draftVersion}
-                  {' · '}
-                  {t(`plugin.draft.stage.${draftStatus}`)}
-                </p>
-              )}
-              {/* 审核驳回原因是审核任务上的原文，与技能详情页同源同展示方式。 */}
-              {hasRejectedOwnerPreview && (
-                <div className="rounded-xl border border-red-500/20 bg-background/80 p-3">
-                  <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                    {t('plugin.detail.rejectedFeedbackLabel')}
-                  </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">
-                    {reviewComment || t('plugin.detail.rejectedFeedbackFallback')}
-                  </p>
-                </div>
-              )}
+              <div className="font-medium text-foreground">{t('plugin.detail.unpublishedPreviewTitle')}</div>
+              <p>{t('plugin.detail.unpublishedPreviewDescription')}</p>
               {draftVersion && RETRYABLE_VERSION_STATUSES.includes(draftStatus ?? '') && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
@@ -385,11 +378,31 @@ export function PluginDetailPage() {
                   {retryErrorKey && <span role="alert" className="text-sm text-destructive">{t(retryErrorKey)}</span>}
                 </div>
               )}
-              {/* 可见范围在未上架时不可改（服务端 assertActive 要求已上架），这里只交代一句口径。 */}
-              <p>{t('plugin.draft.visibilityLocked')}</p>
+            </Card>
+          )}
+          {/* 驳回是审核结论，与技能侧同形单独成卡：红边框比塞进琥珀色预览卡更能说明严重性。 */}
+          {isDraft && hasRejectedOwnerPreview && (
+            <Card className="border-red-500/30 bg-red-500/5 p-4 text-sm text-muted-foreground">
+              <div className="font-medium text-foreground">{t('plugin.detail.rejectedFeedbackTitle')}</div>
+              <p className="mt-1">{t('plugin.detail.rejectedPreviewDescription')}</p>
+              <div className="mt-3 rounded-xl border border-red-500/20 bg-background/80 p-3">
+                <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                  {t('plugin.detail.rejectedFeedbackLabel')}
+                </div>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">
+                  {reviewComment || t('plugin.detail.rejectedFeedbackFallback')}
+                </p>
+              </div>
             </Card>
           )}
         </div>
+
+        {/* 与技能侧同形：只能看到未发布版本时补一条版本信息条，交代「现在看的是哪一版」。 */}
+        {isDraft && draftVersion && (
+          <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 px-4 py-3 text-sm">
+            <span>{t('plugin.detail.viewingUnpublishedVersion', { version: draftVersion })}</span>
+          </div>
+        )}
 
         <Tabs defaultValue="overview">
           <TabsList className="max-w-full flex-wrap h-auto">
@@ -397,69 +410,61 @@ export function PluginDetailPage() {
             <TabsTrigger data-analytics-id="plugin.versions.tab" value="versions">{t('plugin.detail.tabVersions')}</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="overview" className="mt-6">
-            <Card className="p-8 space-y-6">
-              {/* 概述正文就是 README（提交时快照、Markdown），与技能详情页概述同名同职责；
-                  正文单独取（懒加载），安装与 Git 来源作为其后两块事实，没有 README 时仍是页面的主体。
-                  PRD §5.1：安装区固定只有一个「复制提示词」，不展示等价命令（避免两种装法并存）。 */}
-              {/* 骨架只在真正取数时出现：没有可读版本时 query 是 disabled，isPending 恒 true，
-                  不能把它当成「加载中」（否则一版都没有的插件会永远转圈）。 */}
-              {readmeQuery.isPending && readmeQuery.isFetching && detail.data ? (
-                <div role="status" aria-label={t('plugin.detail.readmeTitle')} className="space-y-3">
-                  <div className="h-4 w-24 animate-shimmer rounded" />
-                  <div className="h-4 w-full animate-shimmer rounded" />
-                  <div className="h-4 w-5/6 animate-shimmer rounded" />
+          <TabsContent value="overview" className="mt-6 space-y-6">
+            {/* 概述与技能详情页同名同职责：正文就是 README（提交时快照、Markdown），
+                来源标签、无正文时的空态（含摘要）与「展开全文」折叠都按同一形态呈现。
+                安装区不在这里：PRD §5.1 只要一条提示词，位置与技能侧一样落在右侧栏。 */}
+            {readme ? (
+              <Card className="p-8 space-y-4">
+                <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                  {t('plugin.detail.documentationSource', { path: 'README.md' })}
                 </div>
-              ) : readme ? (
-                <section className="space-y-3">
-                  <h2 className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.readmeTitle')}</h2>
-                  <PluginReadme content={readme} />
-                </section>
-              ) : readmeQuery.isError ? (
-                // 与技能侧「文档不可用」同一块：正文取不到时如实说明，不拿摘要顶替正文。
-                <div>
-                  <div className="text-base font-semibold text-foreground">{t('plugin.detail.readmeUnavailableTitle')}</div>
-                  <p className="mt-2 text-sm text-muted-foreground">{t('plugin.detail.readmeUnavailable')}</p>
-                </div>
-              ) : null}
-              {copyableVersion && installPrompt ? (
-                <section className={cn('space-y-4', readme && 'border-t border-border/60 pt-6')}>
-                  <div className="flex items-center gap-2">
-                    <Terminal className="w-4 h-4 text-muted-foreground" />
-                    <h2 className="text-sm font-semibold font-heading text-foreground">{t('plugin.pages.install')}</h2>
-                  </div>
-                  {/* 安装块只认已上架版本：草稿没有可安装制品，提示词在草稿口径下也为空。 */}
-                  <div className="space-y-2">
-                    <p className="text-sm text-foreground">{t('plugin.pages.currentVersion', { version: copyableVersion })}</p>
-                    <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{installPrompt}</p>
-                    <PluginCopyButton value={resolveInstallPrompt.bind(null, installPrompt)} prompt
-                      onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
-                    <p className="text-sm text-muted-foreground">{t('plugin.pages.copies', { count: promptCopyCount })} · {t('plugin.pages.reference')}</p>
-                  </div>
-                </section>
-              ) : null}
-              {detail.data.gitCommit && (
-                <section data-testid="plugin-git-source" className="space-y-2 border-t border-border/60 pt-6">
-                  <h2 className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.source.git')}</h2>
-                  {detail.data.gitUrl && (
-                    <p className="break-all font-mono text-sm text-foreground">
-                      {t('plugin.detail.source.repo')}: {detail.data.gitUrl}
-                    </p>
-                  )}
-                  <p className="break-all font-mono text-sm text-foreground">
-                    {t('plugin.detail.source.commit')}: {detail.data.gitCommit}
-                  </p>
-                  <p className="text-sm text-muted-foreground">{t('plugin.detail.source.resolvedHint')}</p>
-                </section>
-              )}
-              {!readme && !readmeQuery.isPending && !readmeQuery.isError
-                && !installPrompt && !detail.data.gitCommit && (
+                <PluginReadme content={readme} />
+              </Card>
+            ) : readmeQuery.isPending && readmeQuery.isFetching ? (
+              // 骨架只在真正取数时出现：没有可读版本时 query 是 disabled，isPending 恒 true，
+              // 不能把它当成「加载中」（否则一版都没有的插件会永远转圈）。
+              <Card className="p-8 space-y-3" role="status" aria-label={t('plugin.detail.readmeTitle')}>
+                <div className="h-4 w-24 animate-shimmer rounded" />
+                <div className="h-4 w-full animate-shimmer rounded" />
+                <div className="h-4 w-5/6 animate-shimmer rounded" />
+              </Card>
+            ) : readmeQuery.isError ? (
+              // 与技能侧「文档不可用」同一块：正文取不到时如实说明，不拿摘要顶替正文。
+              <Card className="p-8 text-center">
+                <div className="text-base font-semibold text-foreground">{t('plugin.detail.readmeUnavailableTitle')}</div>
+                <p className="mt-2 text-sm text-muted-foreground">{t('plugin.detail.readmeUnavailable')}</p>
+              </Card>
+            ) : (
+              <Card className="p-8 space-y-4">
                 <div>
                   <div className="text-base font-semibold text-foreground">{t('plugin.detail.noSummaryTitle')}</div>
                   <p className="mt-2 text-sm text-muted-foreground">{t('plugin.detail.noSummaryDescription')}</p>
                 </div>
-              )}
-            </Card>
+                {detail.data.summary ? (
+                  <div className="rounded-xl border border-border/60 bg-secondary/20 p-4">
+                    <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                      {t('plugin.detail.summaryLabel')}
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-foreground">{detail.data.summary}</p>
+                  </div>
+                ) : null}
+              </Card>
+            )}
+            {detail.data.gitCommit && (
+              <Card data-testid="plugin-git-source" className="p-8 space-y-2">
+                <h2 className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.source.git')}</h2>
+                {detail.data.gitUrl && (
+                  <p className="break-all font-mono text-sm text-foreground">
+                    {t('plugin.detail.source.repo')}: {detail.data.gitUrl}
+                  </p>
+                )}
+                <p className="break-all font-mono text-sm text-foreground">
+                  {t('plugin.detail.source.commit')}: {detail.data.gitCommit}
+                </p>
+                <p className="text-sm text-muted-foreground">{t('plugin.detail.source.resolvedHint')}</p>
+              </Card>
+            )}
           </TabsContent>
 
           <TabsContent value="versions" className="mt-6">
@@ -502,18 +507,6 @@ export function PluginDetailPage() {
                                 {formatLocalDateTime(version.publishedAt, locale)}
                               </span>
                             )}
-                            {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE'
-                              && version.version && version.status === 'PUBLISHED' && (
-                              <PluginVersionYankButton namespace={namespace} slug={slug} version={version.version}
-                                onSuccess={() => void detail.refetch()} />
-                            )}
-                            {/* 与技能侧同口径：只有草稿 / 驳回 / 扫描失败 / 已上传的版本能彻底删除，
-                                已上架或审核中的版本要先撤下，服务端同样拒绝。 */}
-                            {user && detail.data.canManageLifecycle
-                              && version.version && canDeletePluginVersion(version.status) && (
-                              <PluginVersionDeleteButton namespace={namespace} slug={slug} version={version.version}
-                                onDeleted={() => { void detail.refetch(); void versions.refetch() }} />
-                            )}
                           </div>
                         </div>
                         {version.changelog && (
@@ -536,7 +529,7 @@ export function PluginDetailPage() {
         </Tabs>
       </div>
 
-      {/* Sidebar */}
+      {/* Sidebar —— 卡片与顺序对齐技能详情页：统计 → 安装 → 在途 → 扫描报告 → 标签 → 生命周期 → 治理 */}
       <aside className="w-full lg:w-80 flex-shrink-0 space-y-5">
         <Card className="p-5 space-y-5">
           <div className="flex items-center justify-between">
@@ -561,15 +554,31 @@ export function PluginDetailPage() {
           </div>
         </Card>
 
-        {/* 与技能侧同形：分发入口是侧栏里的独立整宽按钮，不塞进状态卡。
-            与「概述」里的安装块同源、同一条提示词；草稿态没有可安装制品，故不渲染。 */}
+        {/* 安装区：与技能侧「安装」卡同一位置（统计卡之后、动作按钮之前）。
+            PRD §5.1 只保留「当前版本 + 提示词 + 复制」，不展示等价命令。 */}
         {copyableVersion && installPrompt && (
-          <InstallForDshButton analyticsId="plugin.install.copy"
-            value={resolveInstallPrompt.bind(null, installPrompt)}
-            onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
+          <Card className="p-5 space-y-4">
+            <div className="flex items-center gap-2">
+              <Terminal className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.pages.install')}</span>
+            </div>
+            <div className="space-y-2">
+              <p className="text-sm text-foreground">{t('plugin.pages.currentVersion', { version: copyableVersion })}</p>
+              <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{installPrompt}</p>
+              <PluginCopyButton value={resolveInstallPrompt.bind(null, installPrompt)} prompt
+                onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
+              <p className="text-sm text-muted-foreground">{t('plugin.pages.copies', { count: promptCopyCount })} · {t('plugin.pages.reference')}</p>
+            </div>
+          </Card>
         )}
 
-        {/* 安装与来源留在「概述」正文：提示词需要横向空间，侧栏只放可扫读的状态与复制入口。 */}
+        {/* 与技能侧「安装 Agent」同形：按钮始终渲染，没有可安装制品（草稿 / 在途 / 已撤版）
+            或插件已归档时置灰，而不是整块消失——技能页同一状态也是灰按钮，两页动作位置一致。
+            与上面的安装卡同源、同一条提示词。 */}
+        <InstallForDshButton analyticsId="plugin.install.copy"
+          value={installPrompt ? resolveInstallPrompt.bind(null, installPrompt) : ''}
+          disabled={!installPrompt || detail.data.status === 'ARCHIVED'}
+          onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
 
         {/* 已上架插件仍可能带一个更新的在途版本：后端只对管理者（作者 + 空间管理员）下发它，
             与技能侧的「有版本待审核」同一情形——headline 不变，只多一张在途卡。 */}
@@ -590,29 +599,67 @@ export function PluginDetailPage() {
           </Card>
         )}
 
-        {/* 两张卡：归档归作者/空间管理员（生命周期），下架/恢复只归超管（平台治理）。
-            两件事权限与语义都不同，合在一张「治理操作」卡里会让作者看见自己点不动的按钮。 */}
+        {user && detail.data.canManageLifecycle && scanVersion && (
+          <PluginScanReport namespace={namespace} slug={slug} version={scanVersion} />
+        )}
+
+        {/* 与技能侧同形：标签面板对所有人渲染，非管理者看到的是只读现状。 */}
+        <PluginLabelPanel key={`label-panel/${user?.userId ?? 'anonymous'}/${namespace}/${slug}`} namespace={namespace} slug={slug}
+          labels={labels} canManage={canManageLabels} isSuperAdmin={hasRole('SUPER_ADMIN')} />
+
+        {/* 生命周期：与技能详情页同一张卡、同一信息顺序——提示语 → 三个信息盒
+            （当前公开版本 / 待审核版本 / 容器状态）→ 分隔线后的动作区。
+            删除权限比生命周期更窄（作者本人或超管），服务端同样只放这两种人。 */}
         {user && detail.data.canManageLifecycle && (
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <Archive className="w-4 h-4 text-muted-foreground" />
+              <RefreshCw className="w-4 h-4 text-muted-foreground" />
               <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.lifecycleTitle')}</span>
             </div>
-            <PluginLifecycleControl namespace={namespace} slug={slug} name={displayName}
-              status={detail.data.status} canManage />
-          </Card>
-        )}
-
-        {/* 彻底删除单独一张「危险操作」卡：权限口径与生命周期不同（作者本人或超管），
-            与技能详情页同一落点——两级确认，删完回来源列表。 */}
-        {user && canHardDeletePlugin && (
-          <Card className="p-5 space-y-3 border-destructive/30">
-            <div className="flex items-center gap-2">
-              <Trash2 className="w-4 h-4 text-destructive" />
-              <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.delete.dangerTitle')}</span>
+            <p className="text-sm text-muted-foreground">
+              {detail.data.status === 'ARCHIVED'
+                ? t('plugin.detail.archivedPublishHint')
+                : t('plugin.detail.lifecycleHint')}
+            </p>
+            <div className="space-y-3">
+              <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
+                <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                  {t('plugin.detail.lifecyclePublicVersionLabel')}
+                </div>
+                <div className="mt-2 text-sm font-semibold text-foreground">
+                  {publishedVersion ? `v${publishedVersion.version}` : t('plugin.detail.lifecycleNoPublishedVersion')}
+                </div>
+              </div>
+              <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
+                <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                  {t('plugin.detail.lifecyclePendingVersionLabel')}
+                </div>
+                <div className="mt-2 text-sm font-semibold text-foreground">
+                  {hasInFlightVersion && ownerPreviewVersion
+                    ? t('plugin.detail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
+                    : t('plugin.detail.lifecycleNoPendingVersion')}
+                </div>
+              </div>
+              <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
+                <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                  {t('plugin.detail.lifecycleContainerStateLabel')}
+                </div>
+                <div className="mt-2 text-sm font-semibold text-foreground">
+                  {resolvePluginStatusLabel(detail.data.status)}
+                </div>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground">{t('plugin.delete.dangerHint')}</p>
-            <PluginDeleteButton namespace={namespace} slug={slug} name={displayName} onDeleted={handlePluginDeleted} />
+            <div className="flex flex-col gap-3 border-t border-border/40 pt-3">
+              {detail.data.status === 'ACTIVE' && !detail.data.hidden && publishedVersion && (
+                <PluginVisibilityDialog key={user.userId + '/' + coordinate} namespace={namespace} slug={slug}
+                  visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasInFlightVersion} />
+              )}
+              <PluginLifecycleControl namespace={namespace} slug={slug} name={displayName}
+                status={detail.data.status} canManage hasPublishedVersion={Boolean(publishedVersion)} />
+              {canHardDeletePlugin && (
+                <PluginDeleteButton namespace={namespace} slug={slug} name={displayName} onDeleted={handlePluginDeleted} />
+              )}
+            </div>
           </Card>
         )}
 
@@ -625,22 +672,6 @@ export function PluginDetailPage() {
             <PluginGovernanceControl pluginId={detail.data.id} namespace={namespace} slug={slug} name={displayName}
               status={detail.data.status} hidden={detail.data.hidden} canGovern />
           </Card>
-        )}
-
-        {user && detail.data.canManageLifecycle && detail.data.status === 'ACTIVE' && !detail.data.hidden && publishedVersion && (
-          <PluginVisibilityDialog key={user.userId + '/' + coordinate} namespace={namespace} slug={slug}
-            visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasInFlightVersion} />
-        )}
-
-        {user && detail.data.canManageLifecycle && scanVersion && (
-          <PluginScanReport namespace={namespace} slug={slug} version={scanVersion} />
-        )}
-
-        {user && canManageLabels && (
-          // key 必须与上面可见性弹窗区分：两者都是 "userId/ns/slug"，同 key 的兄弟节点会让
-          // React 复用 fiber，弹窗该卸载时反而被留下（详情页 hidden 切换时可见）。
-          <PluginLabelPanel key={`label-panel/${user.userId}/${namespace}/${slug}`} namespace={namespace} slug={slug}
-            labels={labels} canManage isSuperAdmin={hasRole('SUPER_ADMIN')} />
         )}
       </aside>
     </div>

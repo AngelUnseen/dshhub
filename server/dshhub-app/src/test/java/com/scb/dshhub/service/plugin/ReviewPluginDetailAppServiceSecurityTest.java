@@ -96,6 +96,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
     private final PluginVersion version = mock(PluginVersion.class);
     private final ObjectStorageService storage = mock(ObjectStorageService.class);
     private final PluginArchiveReaderPort archive = mock(PluginArchiveReaderPort.class);
+    private final PluginStoredFileReader storedFiles = mock(PluginStoredFileReader.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
@@ -112,14 +113,14 @@ class ReviewPluginDetailAppServiceSecurityTest {
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         service = new ReviewPluginDetailAppService(versions, reviewTasks, plugins,
                 mock(PluginScanReportRepository.class),
-                namespaces, reviewPermissions, rbac, storage, archive,
+                namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
                 requestIds, meters, CLOCK);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
         when(version.getCreatedBy()).thenReturn("author");
-        when(version.getStagedTarballKey()).thenReturn(VERSION_KEY);
+        when(version.getTarballKey()).thenReturn(VERSION_KEY);
         when(storage.exists(VERSION_KEY)).thenReturn(true);
         stage(ARCHIVE);
         var entry = new StagedFileEntry(PATH, TEXT.length, false, false);
@@ -214,7 +215,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
     @CsvSource({"true", "false"})
     @DisplayName("S11: purged staged packages return 410 and the service holds no registry dependency")
     void purgedVersionNeverFallsBackToTheNpmRegistry(boolean dropKey) {
-        when(version.getStagedTarballKey()).thenReturn(dropKey ? null : VERSION_KEY);
+        when(version.getTarballKey()).thenReturn(dropKey ? null : VERSION_KEY);
         if (!dropKey) {
             when(storage.exists(VERSION_KEY)).thenReturn(false);
         }

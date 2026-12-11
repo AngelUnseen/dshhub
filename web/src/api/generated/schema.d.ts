@@ -2614,6 +2614,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/avatar-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["upload_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/avatar-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["upload_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notification-email-contact/verify": {
         parameters: {
             query?: never;
@@ -3563,7 +3595,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Upload a public branding image (PNG or JPEG, up to 2 MiB and 1024 pixels per side) */
-        post: operations["upload_2"];
+        post: operations["upload_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5933,6 +5965,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["scanReport_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/avatar-uploads/{uploadId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/avatar-uploads/{uploadId}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9036,6 +9100,8 @@ export interface components {
             displayName?: string;
             shortDescription?: string;
             overview?: string;
+            avatarAction?: string;
+            avatarUploadId?: string;
         };
         ApiResponsePluginSubmissionAcceptedResponse: {
             /** Format: int32 */
@@ -9095,6 +9161,26 @@ export interface components {
         Resolved: {
             branch?: string;
             commit?: string;
+        };
+        ApiResponsePluginAvatarUploadResponse: {
+            /** Format: int32 */
+            code?: number;
+            msg?: string;
+            data?: components["schemas"]["PluginAvatarUploadResponse"];
+            /** Format: date-time */
+            timestamp?: string;
+            requestId?: string;
+            errorCode?: string;
+            errorArgs?: string[];
+            details?: {
+                [key: string]: Record<string, never>;
+            };
+        };
+        PluginAvatarUploadResponse: {
+            uploadId: string;
+            previewUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         VerifyRequest: {
             code?: string;
@@ -17729,6 +17815,60 @@ export interface operations {
             };
         };
     };
+    upload_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginAvatarUploadResponse"];
+                };
+            };
+        };
+    };
+    upload_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginAvatarUploadResponse"];
+                };
+            };
+        };
+    };
     verify: {
         parameters: {
             query?: never;
@@ -19475,7 +19615,7 @@ export interface operations {
             };
         };
     };
-    upload_2: {
+    upload_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -23285,6 +23425,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePluginScanReportResponse"];
+                };
+            };
+        };
+    };
+    preview_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    preview_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
                 };
             };
         };

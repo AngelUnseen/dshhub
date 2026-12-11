@@ -41,7 +41,7 @@ class PluginVersionRuntimeMigrationTest {
             assertThat(jdbc.queryForObject("""
                     SELECT count(*) FROM information_schema.columns
                     WHERE table_name = 'plugin_version'
-                      AND column_name IN ('source_payload', 'staged_tarball_key', 'scan_attempt',
+                      AND column_name IN ('source_payload', 'tarball_key', 'scan_attempt',
                                           'scan_lease_owner', 'scan_lease_until')
                     """, Integer.class)).isEqualTo(5);
             assertThat(jdbc.queryForObject("""
@@ -61,6 +61,21 @@ class PluginVersionRuntimeMigrationTest {
             assertThat(jdbc.queryForObject("""
                     SELECT count(*) FROM information_schema.tables
                     WHERE table_name = 'plugin_submission'
+                    """, Integer.class)).isZero();
+
+            // V10013/V10014：逐文件清单与 skill_file 同列同形；预检存储与暂存键一并消失。
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM information_schema.columns
+                    WHERE table_name = 'plugin_file'
+                      AND column_name IN ('version_id', 'file_path', 'file_size', 'content_type',
+                                          'sha256', 'storage_key', 'created_at')
+                    """, Integer.class)).isEqualTo(7);
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM information_schema.columns
+                    WHERE table_name = 'plugin_version' AND column_name = 'staged_tarball_key'
+                    """, Integer.class)).isZero();
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM information_schema.tables WHERE table_name = 'plugin_preview'
                     """, Integer.class)).isZero();
             assertThat(jdbc.queryForObject("""
                     SELECT count(*) FROM information_schema.columns

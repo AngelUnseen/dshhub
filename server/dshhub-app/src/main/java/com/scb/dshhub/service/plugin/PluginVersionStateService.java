@@ -159,7 +159,7 @@ public class PluginVersionStateService {
         scanReport.setReport(reportJson.length() <= MAX_REPORT_JSON_CHARS ? reportJson : "{}", truncated);
         Long reportId = reports.save(scanReport).getId();
         version.attachScanReport(reportId, judgement.verdict());
-        version.setTarballKey(staged.stagedTarballKey());
+        version.setTarballKey(staged.tarballKey());
         version.setTarballSizeBytes(staged.sizeBytes());
         version.setReadmeSnapshot(staged.readmeSnapshot());
         version.setParsedMetadataJson(snapshotWithInheritedPresentation(version, staged.parsedMetadataJson()));

@@ -79,8 +79,13 @@ public class PluginVersion {
     @Column(name = "source_payload", nullable = false, columnDefinition = "jsonb")
     private String sourcePayload = "{}";
 
-    @Column(name = "staged_tarball_key", length = 512)
-    private String stagedTarballKey;
+    /** 成员文件数；与 {@code skill_version.file_count} 同义。 */
+    @Column(name = "file_count", nullable = false)
+    private int fileCount;
+
+    /** 成员文件未压缩总字节；与 {@code skill_version.total_size} 同义。 */
+    @Column(name = "total_size", nullable = false)
+    private long totalSize;
 
     /**
      * 本次发布引用的插件头像私有对象键（{@code plugin-avatars/uploads/{uuid}.png}）。
@@ -288,8 +293,14 @@ public class PluginVersion {
         return MetadataJson.parse(sourcePayload);
     }
 
-    public String getStagedTarballKey() {
-        return stagedTarballKey;
+    /** 成员文件数；未写入制品时为 0。 */
+    public int getFileCount() {
+        return fileCount;
+    }
+
+    /** 成员文件未压缩总字节；未写入制品时为 0。 */
+    public long getTotalSize() {
+        return totalSize;
     }
 
     /** 本次发布引用的插件头像私有对象键；未选填为 {@code null}。 */
@@ -416,8 +427,19 @@ public class PluginVersion {
         this.sourcePayload = MetadataJson.serialize(payload == null ? Map.of() : payload);
     }
 
-    public void setStagedTarballKey(String stagedTarballKey) {
-        this.stagedTarballKey = stagedTarballKey;
+    /**
+     * 登记本版本的制品：整包键、体积、指纹与文件统计一次写入。
+     *
+     * <p>与技能侧 {@code SkillPublishService} 写完对象后回写 {@code fileCount/totalSize/bundleReady}
+     * 同义：对象先落盘，行上只记结果，避免出现“行说有、对象没有”的中间态。
+     */
+    public void recordArtifact(String tarballKey, long tarballSizeBytes, String sha512,
+                               int fileCount, long totalSize) {
+        this.tarballKey = tarballKey;
+        this.tarballSizeBytes = tarballSizeBytes;
+        this.sha512 = sha512;
+        this.fileCount = fileCount;
+        this.totalSize = totalSize;
     }
 
     /** New submissions start with a durable version before scanning is dispatched. */

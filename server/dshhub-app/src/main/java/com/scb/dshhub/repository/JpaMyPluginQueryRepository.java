@@ -5,6 +5,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.domain.plugin.service.PluginNamespaceContext;
 import com.scb.dshhub.domain.plugin.service.PluginVisibilityPolicy;
 import com.scb.dshhub.domain.plugin.service.VisibilityDecision;
@@ -15,7 +16,6 @@ import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -34,9 +34,14 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
 
     /**
      * 关键词只匹配 slug / 显示名 / 简介，与市场口径一致：npm 包名不参与检索。
+     *
+     * <p>{@code p.hidden = false} 与 owner 快查询（{@code findVisibleByOwnerId}）同一条线：
+     * 隐藏是平台裁决，作者维度的任何筛选（含「已归档」）都不应再吐出被隐藏的插件——
+     * 与技能侧「先排除隐藏，再判归档」同一顺序。
      */
     private static final String OWN_FILTER = """
             from Plugin p where p.ownerId = :userId
+              and p.hidden = false
               and (:namespaceId is null or p.namespaceId = :namespaceId)
               and (:keyword = ''
                 or locate(:keyword, lower(coalesce(p.slug, ''))) > 0
@@ -87,16 +92,19 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
     private final PluginNamespaceContexts namespaceContexts;
     private final PluginQueryService queryService;
     private final PluginOwnerDisplayNames ownerDisplayNames;
+    private final PluginLifecycleProjectionService lifecycleProjection;
 
     public JpaMyPluginQueryRepository(EntityManager entityManager, NamespaceRepository namespaces,
             PluginVersionRepository versions, PluginNamespaceContexts namespaceContexts,
-            PluginQueryService queryService, PluginOwnerDisplayNames ownerDisplayNames) {
+            PluginQueryService queryService, PluginOwnerDisplayNames ownerDisplayNames,
+            PluginLifecycleProjectionService lifecycleProjection) {
         this.entityManager = entityManager;
         this.namespaces = namespaces;
         this.versions = versions;
         this.namespaceContexts = namespaceContexts;
         this.queryService = queryService;
         this.ownerDisplayNames = ownerDisplayNames;
+        this.lifecycleProjection = lifecycleProjection;
     }
 
     @Override
@@ -143,7 +151,9 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             return List.of();
         }
         Map<Long, Namespace> namespacesById = namespacesById(pageItems);
-        Map<Long, List<PluginVersion>> versionsByPlugin = loadPublishedVersions(pageItems);
+        // 整页一次批量投影，规则与 {@code projectForOwnerSummary} 同源；逐行回查会让一页退化成 N 次查询。
+        Map<Long, PluginLifecycleProjectionService.Projection> projections =
+                lifecycleProjection.projectForOwnerSummaries(pageItems);
         Map<String, String> ownerNames = ownerNames(pageItems);
         // 「我的插件」不看空间成员身份：只认作者本人，所以角色表为空（与技能侧同口径）。
         List<PluginSummaryResponse> items = new ArrayList<>(pageItems.size());
@@ -154,8 +164,7 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             }
             VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
                     namespaceContexts.contextOf(namespace), userId, Map.of(), Set.of());
-            items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision,
-                    ownerNames));
+            items.add(toSummary(plugin, namespace, projections.get(plugin.getId()), decision, ownerNames));
         }
         return items;
     }
@@ -166,9 +175,10 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             return List.of();
         }
         Map<Long, Namespace> namespacesById = namespacesById(pageItems);
-        Map<Long, List<PluginVersion>> versionsByPlugin = loadPublishedVersions(pageItems);
+        // 隐藏视图跨 owner 且只给 SUPER_ADMIN：只解析已上架版本，不解析作者预览，也不生成管理入口。
+        Map<Long, PluginLifecycleProjectionService.Projection> projections =
+                lifecycleProjection.projectPublishedSummaries(pageItems);
         Map<String, String> ownerNames = ownerNames(pageItems);
-        // 隐藏视图跨 owner 且只给 SUPER_ADMIN：不查发布等待态，也不生成管理入口。
         List<PluginSummaryResponse> items = new ArrayList<>(pageItems.size());
         for (Plugin plugin : pageItems) {
             Namespace namespace = namespacesById.get(plugin.getNamespaceId());
@@ -177,18 +187,34 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
             }
             VisibilityDecision decision = PluginVisibilityPolicy.evaluate(plugin,
                     namespaceContexts.contextOf(namespace), "governance", Map.of(), Set.of("SUPER_ADMIN"));
-            items.add(toSummary(plugin, namespace, versionsByPlugin.getOrDefault(plugin.getId(), List.of()), decision,
-                    ownerNames));
+            items.add(toSummary(plugin, namespace, projections.get(plugin.getId()), decision, ownerNames));
         }
         return items;
     }
 
-    private PluginSummaryResponse toSummary(Plugin plugin, Namespace namespace, List<PluginVersion> listedVersions,
+    /**
+     * 组装一行摘要：版本三件套（headline / published / ownerPreview）与 {@code resolutionMode}
+     * 全部来自同一份投影，作者可见的「待发布」扁平字段也由投影里的 in-flight 版本派生，
+     * 不再由应用服务二次查询补写——两处来源迟早会给出互相矛盾的版本号。
+     */
+    private PluginSummaryResponse toSummary(Plugin plugin, Namespace namespace,
+                                            PluginLifecycleProjectionService.Projection projection,
                                             VisibilityDecision decision, Map<String, String> ownerNames) {
         PluginNamespaceContext context = namespaceContexts.contextOf(namespace);
-        PluginVersion published = listedVersions.isEmpty() ? null : listedVersions.getFirst();
-        var publishedVersion = published == null ? null : new PluginLifecycleVersionResponse(
-                published.getId(), published.getVersion(), published.getStatus().name());
+        var publishedVersion = toPublicVersion(projection == null ? null : projection.publishedVersion());
+        var headlineVersion = toPublicVersion(projection == null ? null : projection.headlineVersion());
+        var ownerPreviewVersion = toOwnerVersion(projection == null ? null : projection.ownerPreviewVersion());
+        String resolutionMode = projection == null ? null : projection.resolutionMode().name();
+        // 等待发布只在「上传型来源正在代发」时有意义：PUBLISHING / PUBLISH_FAILED 之外一律不下发。
+        String awaitingVersion = null;
+        String publishError = null;
+        if (projection != null && projection.ownerPreviewVersion() != null) {
+            var preview = projection.ownerPreviewVersion();
+            if ("PUBLISHING".equals(preview.status()) || "PUBLISH_FAILED".equals(preview.status())) {
+                awaitingVersion = preview.version();
+                publishError = preview.publishError();
+            }
+        }
         return new PluginSummaryResponse(
                 plugin.getId(),
                 namespace.getSlug(),
@@ -205,10 +231,31 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 context.isPublic(),
                 decision.statusKey(),
                 decision.noticeKey(),
-                null, null, null,
+                null, awaitingVersion, publishError,
                 plugin.isHidden(),
                 // 作者工作区投影由应用服务按身份补（见 MyPluginAppService）。
-                null);
+                null,
+                headlineVersion, ownerPreviewVersion, resolutionMode);
+    }
+
+    /**
+     * 已上架 / 头条版本的下发形态：只带 {@code id / version / status}。
+     *
+     * <p>{@code publishAttempt} / {@code publishError} 是「代发失败」的操作者诊断信息，
+     * 只对在途版本有意义；挂到已上架版本上等于把私服报错抄进每一行公开卡片。
+     */
+    private static PluginLifecycleVersionResponse toPublicVersion(
+            PluginLifecycleProjectionService.VersionProjection version) {
+        return version == null ? null
+                : new PluginLifecycleVersionResponse(version.id(), version.version(), version.status());
+    }
+
+    /** 在途版本（owner 预览）：保留代发诊断字段，与技能侧的 ownerPreviewVersion 同用途。 */
+    private static PluginLifecycleVersionResponse toOwnerVersion(
+            PluginLifecycleProjectionService.VersionProjection version) {
+        return version == null ? null : new PluginLifecycleVersionResponse(
+                version.id(), version.version(), version.status(), version.displayName(), version.summary(),
+                version.publishAttempt(), version.publishError());
     }
 
     private Map<Long, Namespace> namespacesById(List<Plugin> plugins) {
@@ -220,21 +267,6 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
         for (Namespace namespace : namespaces.findByIdIn(ids)) {
             result.put(namespace.getId(), namespace);
         }
-        return result;
-    }
-
-    private Map<Long, List<PluginVersion>> loadPublishedVersions(List<Plugin> plugins) {
-        if (plugins.isEmpty()) {
-            return Map.of();
-        }
-        List<Long> ids = plugins.stream().map(Plugin::getId).toList();
-        Map<Long, List<PluginVersion>> result = new LinkedHashMap<>();
-        for (PluginVersion version : versions.findPublishedByPluginIdIn(ids)) {
-            result.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
-        }
-        result.values().forEach(list -> list.sort(Comparator
-                .comparing(PluginVersion::getPublishedAt, Comparator.nullsLast(Comparator.reverseOrder()))
-                .thenComparing(PluginVersion::getId, Comparator.reverseOrder())));
         return result;
     }
 

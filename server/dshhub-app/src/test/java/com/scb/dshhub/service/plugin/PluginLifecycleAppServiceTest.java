@@ -62,7 +62,8 @@ class PluginLifecycleAppServiceTest {
             mock(org.springframework.context.ApplicationEventPublisher.class);
     private final RequestIdAccessor requestId = mock(RequestIdAccessor.class);
     private final com.scb.dshhub.domain.plugin.service.PluginGovernanceService governance =
-            new com.scb.dshhub.domain.plugin.service.PluginGovernanceService(plugins, versions, publicationTasks,
+            new com.scb.dshhub.domain.plugin.service.PluginGovernanceService(plugins, versions,
+                    mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class), publicationTasks,
                     reports, waivers, reviewTasks, audit, events, objectStorage);
     private final PluginRereleaseAppService rerelease = new PluginRereleaseAppService(governance, versions,
             objectStorage,
@@ -72,6 +73,8 @@ class PluginLifecycleAppServiceTest {
                             new com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer())),
             new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2048, 200L * 1024L * 1024L,
                     50L * 1024L * 1024L, 4L * 1024L * 1024L, 200, 64L * 1024L * 1024L),
+            mock(PluginVersionArtifactWriter.class),
+            new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
             audit, requestId);
     private final PluginLifecycleAppService service = new PluginLifecycleAppService(namespaces, plugins, versions,
             governance, rerelease, index, requestId);

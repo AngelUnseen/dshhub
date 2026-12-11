@@ -18,7 +18,12 @@ public interface PluginRepository {
     List<Plugin> findByIdIn(List<Long> ids);
 
     Page<Plugin> findByCreatedBy(String createdBy, Pageable pageable);
-    Page<Plugin> findByOwnerId(String ownerId, Pageable pageable);
+
+    /**
+     * 「我的插件」ALL 视图的 owner 快查询：与技能侧
+     * {@code SkillRepository#findVisibleByOwnerId} 同名同义——只排除隐藏，归档仍留在全部里。
+     */
+    Page<Plugin> findVisibleByOwnerId(String ownerId, Pageable pageable);
 
     Plugin save(Plugin plugin);
     void flush();

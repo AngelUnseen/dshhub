@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.service.plugin.PluginStoredFileReader;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
 import com.scb.dshhub.domain.shared.exception.DomainUnauthenticatedException;
@@ -54,6 +55,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -88,6 +90,7 @@ public class ReviewPluginDetailAppService {
     private final RbacService rbacService;
     private final ObjectStorageService objectStorageService;
     private final PluginArchiveReaderPort pluginArchiveReaderPort;
+    private final PluginStoredFileReader storedFileReader;
     private final PluginStagedFileIndexCache pluginStagedFileIndexCache;
     private final PluginStagedFileProperties pluginStagedFileProperties;
     private final ArchiveLimits archiveLimits;
@@ -107,6 +110,7 @@ public class ReviewPluginDetailAppService {
                                         RbacService rbacService,
                                         ObjectStorageService objectStorageService,
                                         PluginArchiveReaderPort pluginArchiveReaderPort,
+                                        PluginStoredFileReader storedFileReader,
                                         PluginStagedFileIndexCache pluginStagedFileIndexCache,
                                         PluginStagedFileProperties pluginStagedFileProperties,
                                         ArchiveLimits archiveLimits,
@@ -123,6 +127,7 @@ public class ReviewPluginDetailAppService {
         this.rbacService = rbacService;
         this.objectStorageService = objectStorageService;
         this.pluginArchiveReaderPort = pluginArchiveReaderPort;
+        this.storedFileReader = storedFileReader;
         this.pluginStagedFileIndexCache = pluginStagedFileIndexCache;
         this.pluginStagedFileProperties = pluginStagedFileProperties;
         this.archiveLimits = archiveLimits;
@@ -232,12 +237,12 @@ public class ReviewPluginDetailAppService {
         long startedAt = clock.millis();
         requireEnabled();
         PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles, transport, Operation.LIST);
-        try (VerifiedTarball tarball = materializeVersion(version, Operation.LIST)) {
-            StagedFileListing listing = loadVersionListing(version, tarball.sha512(), tarball.path());
+        try (VersionContentSource source = openSource(version, Operation.LIST)) {
+            StagedFileListing listing = source.listing();
             meter("ok");
             auditVersion(Operation.LIST, userId, transport, versionId, versionDetail(versionId, startedAt)
                     .putAll(Map.of("result", "ok", "entryCount", listing.entryCount(),
-                            "sha512", shaPrefix(tarball.sha512()))));
+                            "sha512", shaPrefix(source.sha512()))));
             return listing;
         }
     }
@@ -249,8 +254,8 @@ public class ReviewPluginDetailAppService {
         requireEnabled();
         PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles, transport, Operation.TEXT);
         requireValidPath(path);
-        try (VerifiedTarball tarball = materializeVersion(version, Operation.TEXT)) {
-            StagedFileEntry entry = findEntry(loadVersionListing(version, tarball.sha512(), tarball.path()), path);
+        try (VersionContentSource source = openSource(version, Operation.TEXT)) {
+            StagedFileEntry entry = findEntry(source.listing(), path);
             if (entry.binary()) {
                 meter("binary");
                 auditVersion(Operation.TEXT, userId, transport, versionId, versionFileDetail(versionId, startedAt, entry)
@@ -263,8 +268,15 @@ public class ReviewPluginDetailAppService {
                         .putAll(Map.of("result", "limit")));
                 throw new DomainPayloadTooLargeException("plugin.error.stagedFileTooLarge", "PLUGIN_FILE_TOO_LARGE", Map.of("path", path, "actualBytes", entry.size(), "limitBytes", archiveLimits.maxTextBytes()));
             }
-            StagedEntryBytes content = withTimeout(pluginStagedFileProperties.readTimeout(),
-                    () -> pluginArchiveReaderPort.readEntry(tarball.path(), entry, archiveLimits), "readTimeout");
+            StagedEntryBytes content = readEntry(source, entry, version, userId, transport,
+                    Operation.TEXT, startedAt);
+            // 行内清单按路径判定，读取时再按内容复核：内容其实是二进制的，不按文本返回。
+            if ("application/octet-stream".equals(content.contentType())) {
+                meter("binary");
+                auditVersion(Operation.TEXT, userId, transport, versionId, versionFileDetail(versionId, startedAt, entry)
+                        .putAll(Map.of("result", "binary")));
+                return new StagedFilePayload(entry, null, true, "application/octet-stream");
+            }
             meter("text");
             auditVersion(Operation.TEXT, userId, transport, versionId, versionFileDetail(versionId, startedAt, entry)
                     .putAll(Map.of("result", "text")));
@@ -279,16 +291,16 @@ public class ReviewPluginDetailAppService {
         requireEnabled();
         PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles, transport, Operation.DOWNLOAD);
         requireValidPath(path);
-        try (VerifiedTarball tarball = materializeVersion(version, Operation.DOWNLOAD)) {
-            StagedFileEntry entry = findEntry(loadVersionListing(version, tarball.sha512(), tarball.path()), path);
+        try (VersionContentSource source = openSource(version, Operation.DOWNLOAD)) {
+            StagedFileEntry entry = findEntry(source.listing(), path);
             if (entry.size() > archiveLimits.maxEntryBytes()) {
                 meter("limit");
                 auditVersion(Operation.DOWNLOAD, userId, transport, versionId, versionFileDetail(versionId, startedAt, entry)
                         .putAll(Map.of("result", "limit")));
                 throw new DomainPayloadTooLargeException("plugin.error.stagedFileTooLarge", "PLUGIN_FILE_TOO_LARGE", Map.of("path", path, "actualBytes", entry.size(), "limitBytes", archiveLimits.maxEntryBytes()));
             }
-            StagedEntryBytes content = withTimeout(pluginStagedFileProperties.readTimeout(),
-                    () -> pluginArchiveReaderPort.readEntry(tarball.path(), entry, archiveLimits), "readTimeout");
+            StagedEntryBytes content = readEntry(source, entry, version, userId, transport,
+                    Operation.DOWNLOAD, startedAt);
             meter("ok");
             auditVersion(Operation.DOWNLOAD, userId, transport, versionId, versionFileDetail(versionId, startedAt, entry)
                     .putAll(Map.of("result", "ok")));
@@ -337,7 +349,7 @@ public class ReviewPluginDetailAppService {
                     ? new DomainUnauthenticatedException("plugin.error.unauthenticated", "PLUGIN_AUTH_UNAUTHENTICATED", Map.of())
                     : new DomainForbiddenException("plugin.error.noPermission", "PLUGIN_AUTH_NO_PERMISSION", Map.of());
         }
-        String key = version.getStagedTarballKey();
+        String key = version.getTarballKey();
         if (key == null || key.isBlank() || !objectStorageService.exists(key)) {
             auditVersionQuietly(operation, userId, transport, versionId,
                     versionDetail(versionId, clock.millis()).putAll(Map.of("result", "purged")));
@@ -383,6 +395,127 @@ public class ReviewPluginDetailAppService {
     // 一致性校验与暂存包物化（§7.6.4）
     // ------------------------------------------------------------------
 
+    // ------------------------------------------------------------------
+    // 内容源：优先读 plugin_file 行，历史版本回退整包
+    // ------------------------------------------------------------------
+
+    /**
+     * 选一条读路径。
+     *
+     * <p>行内读取只在版本有 {@code plugin_file} 行时可用（新受理的版本都有）。
+     * 历史版本（V10013 之前受理）只有整包，继续走 tarball，行为与升级前一致。
+     */
+    private VersionContentSource openSource(PluginVersion version, Operation operation) {
+        Optional<StagedFileListing> stored = storedFileReader.listing(version, archiveLimits);
+        if (stored.isPresent()) {
+            return new StoredContentSource(version, stored.get());
+        }
+        return new TarballContentSource(version, materializeVersion(version, operation));
+    }
+
+    /**
+     * 读单个文件；指纹不符时补一条审计再抛出 409（与整包路径同口径）。
+     */
+    private StagedEntryBytes readEntry(VersionContentSource source, StagedFileEntry entry,
+                                       PluginVersion version, String userId,
+                                       AuditRequestContext transport, Operation operation,
+                                       long startedAt) {
+        try {
+            return withTimeout(pluginStagedFileProperties.readTimeout(),
+                    () -> source.read(entry), "readTimeout");
+        } catch (DomainConflictException mismatch) {
+            if (!"PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH".equals(mismatch.errorCode())) {
+                throw mismatch;
+            }
+            meter("mismatch");
+            log.warn("Stored plugin file mismatch [versionId={}, path={}]", version.getId(),
+                    entry.path());
+            auditVersionQuietly(operation, userId, transport, version.getId(),
+                    versionFileDetail(version.getId(), startedAt, entry)
+                            .putAll(Map.of("result", "mismatch")));
+            throw mismatch;
+        }
+    }
+
+    /** 一次浏览请求的内容源；{@code close} 只对整包路径有实际动作（删临时目录）。 */
+    private interface VersionContentSource extends AutoCloseable {
+
+        StagedFileListing listing();
+
+        String sha512();
+
+        StagedEntryBytes read(StagedFileEntry entry);
+
+        @Override
+        void close();
+    }
+
+    private final class StoredContentSource implements VersionContentSource {
+
+        private final PluginVersion version;
+        private final StagedFileListing listing;
+
+        private StoredContentSource(PluginVersion version, StagedFileListing listing) {
+            this.version = version;
+            this.listing = listing;
+        }
+
+        @Override
+        public StagedFileListing listing() {
+            return listing;
+        }
+
+        @Override
+        public String sha512() {
+            return version.getSha512();
+        }
+
+        @Override
+        public StagedEntryBytes read(StagedFileEntry entry) {
+            return storedFileReader.read(version, entry, archiveLimits);
+        }
+
+        @Override
+        public void close() {
+            // 行内读取不产生临时文件。
+        }
+    }
+
+    private final class TarballContentSource implements VersionContentSource {
+
+        private final PluginVersion version;
+        private final VerifiedTarball tarball;
+        private StagedFileListing listing;
+
+        private TarballContentSource(PluginVersion version, VerifiedTarball tarball) {
+            this.version = version;
+            this.tarball = tarball;
+        }
+
+        @Override
+        public StagedFileListing listing() {
+            if (listing == null) {
+                listing = loadVersionListing(version, tarball.sha512(), tarball.path());
+            }
+            return listing;
+        }
+
+        @Override
+        public String sha512() {
+            return tarball.sha512();
+        }
+
+        @Override
+        public StagedEntryBytes read(StagedFileEntry entry) {
+            return pluginArchiveReaderPort.readEntry(tarball.path(), entry, archiveLimits);
+        }
+
+        @Override
+        public void close() {
+            tarball.close();
+        }
+    }
+
     private StagedFileListing loadVersionListing(PluginVersion version, String sha512,
                                                  Path tarball) {
         StagedFileListing cached = pluginStagedFileIndexCache.get(version.getId(), sha512,
@@ -414,7 +547,7 @@ public class ReviewPluginDetailAppService {
             throw new IllegalStateException("failed to prepare the staged file browsing workspace", failure);
         }
         String actualSha;
-        try (InputStream stream = objectStorageService.getObject(version.getStagedTarballKey());
+        try (InputStream stream = objectStorageService.getObject(version.getTarballKey());
              DigestInputStream digesting = new DigestInputStream(stream, sha512Digest())) {
             Files.copy(digesting, target, StandardCopyOption.REPLACE_EXISTING);
             actualSha = HexFormat.of().formatHex(digesting.getMessageDigest().digest());

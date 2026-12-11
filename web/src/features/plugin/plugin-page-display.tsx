@@ -31,6 +31,53 @@ export function getPluginOwnerPreviewVersion(plugin: PluginLifecycleCarrier): Pl
   return plugin.ownerPreviewVersion ?? null
 }
 
+/** 是否存在「比已上架版本更新的待审版本」；与技能侧 `hasPendingOwnerPreview` 同义。 */
+export function hasPluginPendingPreview(plugin: PluginLifecycleCarrier): boolean {
+  return plugin.ownerPreviewVersion?.status === 'PENDING_REVIEW'
+}
+
+/**
+ * 列表徽标文案 ← 版本状态。
+ *
+ * <p>与技能侧同一张判定表（`my-plugins` 与 `my-skills` 的徽标因此逐档对齐），
+ * 只补插件独有的三档：{@code PUBLISHING} / {@code PUBLISH_FAILED}（上传型来源代发）
+ * 与 {@code YANKED}。技能侧同步发布，不存在这三档。
+ *
+ * @param status 头条版本状态；{@code null} 表示这份插件还没有任何版本
+ * @param hasPublished 是否已有已上架版本——决定待审文案说「审核中」还是「更新待审核」
+ */
+export function pluginStatusLabelKey(status: string | null | undefined, hasPublished: boolean): string {
+  switch (status) {
+    case 'DRAFT':
+      return 'plugin.pages.draftStatus'
+    case 'SCANNING':
+      return 'mySkills.statusScanning'
+    case 'SCAN_FAILED':
+      return 'mySkills.statusScanFailed'
+    case 'UPLOADED':
+      return 'skillDetail.versionStatusUploaded'
+    case 'PENDING_REVIEW':
+      return hasPublished ? 'mySkills.statusUpdatePendingReview' : 'plugin.visibility.namespaceList.status.PENDING'
+    case 'PUBLISHING':
+      return 'plugin.review.publishState.PUBLISHING'
+    case 'PUBLISH_FAILED':
+      return 'plugin.review.publishState.FAILED'
+    case 'PUBLISHED':
+      return 'plugin.visibility.namespaceList.status.PUBLISHED'
+    case 'REJECTED':
+      return 'mySkills.statusRejected'
+    case 'YANKED':
+      return 'plugin.owned.statusYanked'
+    case 'HIDDEN':
+      return 'plugin.visibility.namespaceList.status.HIDDEN'
+    case 'ARCHIVED':
+      return 'plugin.visibility.namespaceList.status.ARCHIVED'
+    default:
+      // 没有任何版本：与技能侧「无可展示版本」同档，显示未上架而不是猜一个审核态。
+      return 'plugin.pages.draftStatus'
+  }
+}
+
 /**
  * 详情页当前展示的是「只有作者能看的草稿」——与技能侧
  * `isOwnerPreviewResolution` 同一判定：口径是 OWNER_PREVIEW 且 headline 不是已上架版本。

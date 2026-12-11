@@ -16,6 +16,7 @@ import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.infra.jpa.JpaPluginFileRepository;
 import com.scb.dshhub.infra.jpa.JpaPluginRepository;
 import com.scb.dshhub.infra.jpa.JpaPluginScanReportRepository;
 import com.scb.dshhub.infra.jpa.JpaPluginStorageDeletionCompensationRepositoryAdapter;
@@ -96,6 +97,7 @@ class PluginStorageDeletionCompensationPostgresTest {
 
     @Autowired private JpaPluginRepository plugins;
     @Autowired private JpaPluginVersionRepository versions;
+    @Autowired private JpaPluginFileRepository files;
     @Autowired private JpaPluginScanReportRepository reports;
     @Autowired private ReviewTaskJpaRepository reviewTasks;
     @Autowired private NamespaceJpaRepository namespaces;
@@ -111,13 +113,13 @@ class PluginStorageDeletionCompensationPostgresTest {
 
     @BeforeEach
     void setUp() {
-        deletion = new PluginHardDeleteService(plugins, versions, reports, reviewTasks,
+        deletion = new PluginHardDeleteService(plugins, versions, files, reports, reviewTasks,
                 audit, requestId, storage, compensation, metrics);
     }
 
     @Test
     void storageFailureAfterCommitLeavesRetriablePendingRecord() {
-        Plugin plugin = fixture("comp-pending", "plugin/dist/staged.tgz", "plugin/dist/published.tgz");
+        Plugin plugin = fixture("comp-pending", "plugin-packages/1/package.tgz");
         Long pluginId = plugin.getId();
         doThrow(new RuntimeException("s3 down")).when(storage).deleteObjects(anyList());
 
@@ -130,9 +132,10 @@ class PluginStorageDeletionCompensationPostgresTest {
         assertThat((String) row.get("namespace")).isEqualTo("comp-comp-pending");
         assertThat((String) row.get("slug")).isEqualTo("comp-pending");
         assertThat((String) row.get("storage_keys_json"))
-                .contains("plugin/dist/staged.tgz")
-                .contains("plugin/dist/published.tgz")
-                .contains("plugin/icon/comp-pending.png");
+                .contains("plugin-packages/1/package.tgz")
+                .contains("plugin/icon/comp-pending.png")
+                // 暂存键已下线：一个版本只有一个整包对象。
+                .doesNotContain("staged");
 
         // 第二轮重试成功后记录完成，避免同一批键被无限重试。
         doNothing().when(storage).deleteObjects(anyList());
@@ -140,14 +143,13 @@ class PluginStorageDeletionCompensationPostgresTest {
         assertThat((String) compensationRow(pluginId).get("status")).isEqualTo("COMPLETED");
         // 首次提交后清理一次，重试再清理一次：同一批键，共两次。
         verify(storage, times(2)).deleteObjects(List.of(
-                "plugin/dist/staged.tgz",
-                "plugin/dist/published.tgz",
+                "plugin-packages/1/package.tgz",
                 "plugin/icon/comp-pending.png"));
     }
 
     @Test
     void retryKeepsRecordPendingAndCountsAttemptWhenDeleteStillFails() {
-        Plugin plugin = fixture("comp-retry", "plugin/dist/retry.tgz", null);
+        Plugin plugin = fixture("comp-retry", "plugin-packages/2/package.tgz");
         Long pluginId = plugin.getId();
         doThrow(new RuntimeException("s3 down")).when(storage).deleteObjects(anyList());
 
@@ -174,7 +176,7 @@ class PluginStorageDeletionCompensationPostgresTest {
                 + "storage_keys_json FROM plugin_storage_delete_compensation WHERE plugin_id = ?", pluginId);
     }
 
-    private Plugin fixture(String slug, String tarballKey, String publishedTarballKey) {
+    private Plugin fixture(String slug, String tarballKey) {
         // namespace.created_by 是指向 user_account 的外键，先落账号再落空间。
         jdbc.update("insert into user_account(id, display_name) values (?, ?) on conflict (id) do nothing",
                 "owner", "owner");
@@ -186,8 +188,7 @@ class PluginStorageDeletionCompensationPostgresTest {
                     PluginSubmitSource.NPM, "owner");
             // ck_plugin_version_source_coherence：npm 来源必须带 registry 才算自洽。
             version.setNpmRegistry("https://registry.npmjs.org");
-            version.setStagedTarballKey(tarballKey);
-            version.setTarballKey(publishedTarballKey);
+            version.setTarballKey(tarballKey);
             versions.saveAndFlush(version);
             plugin.pointToLatestVersion(version.getId());
             plugin.setActiveAvatarId("plugin/icon/" + slug + ".png");

@@ -26,20 +26,21 @@ public final class PluginMarketContract {
     public static final int INDEX_GENERATION_DIGITS = 10;
     public static final String INDEX_POINTER_KEY = "dsh/index/current.json";
     public static final String ICON_KEY_PREFIX = "dsh/icons/";
-    public static final String STAGING_KEY_PREFIX = "plugin/staging/";
-    public static final String STAGING_KEY_SUFFIX = "/package.tgz";
+    /** 整包对象键前缀：`plugin-packages/{versionId}/package.tgz`。 */
+    public static final String PACKAGE_KEY_PREFIX = "plugin-packages/";
+    public static final String PACKAGE_KEY_SUFFIX = "/package.tgz";
 
     /**
-     * 预检对象键前缀（决策定稿 §一）。
+     * 成员文件对象键前缀：`plugins/{versionId}/{path}`。
      *
-     * <p>与 {@link #STAGING_KEY_PREFIX} 是两个不同的命名空间，<b>不可互换</b>：
-     * {@code plugin/staging/{versionId}/package.tgz} 是已受理版本的暂存物，
-     * {@code plugin/preview/{uuid}/package.tgz} 是尚未受理的预检物。
-     * publish 的 fileId 前缀白名单只接受后者——否则一个已存在的版本暂存物
-     * 可以被当成自己的预检包发布出去。
+     * <p>与 {@link #PACKAGE_KEY_PREFIX} 分开，是因为两者可能包含同名成员
+     * （包内真的有 {@code package.tgz} 时不能与整包撞键）。
+     *
+     * <p><b>键里没有 pluginId</b>：版本行可能先于插件行存在，归属在发布时才确定；
+     * 发布只改 {@code plugin_id}、不搬字节，因此键不能携带归属信息。删除按
+     * {@code plugin_file.storage_key} 逐条收集，不做前缀扫描。
      */
-    public static final String PREVIEW_KEY_PREFIX = "plugin/preview/";
-    public static final String PREVIEW_KEY_SUFFIX = "/package.tgz";
+    public static final String FILE_KEY_PREFIX = "plugins/";
 
         /** 指针对象的协议字段顺序（design §8.3），顺序不可调整。 */
     public static final List<String> INDEX_POINTER_FIELDS = List.of(
@@ -121,12 +122,7 @@ public final class PluginMarketContract {
             "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
             "PLUGIN_CONFLICT_BUMP_VERSION",
             "PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING",
-            // 两段式发布（决策定稿 §四）：fileId 五条校验的 400 族，加撤销与确认两条。
-            "PLUGIN_PREVIEW_KEY_INVALID",
-            "PLUGIN_PREVIEW_NOT_FOUND",
-            "PLUGIN_PREVIEW_OWNERSHIP_MISMATCH",
-            "PLUGIN_PREVIEW_EXPIRED",
-            "PLUGIN_PREVIEW_REFERENCED",
+            // 两段式发布：确认项仍然是「预检提示」，其余 5 条键校验随预检存储一并下线。
             "PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED",
             "PLUGIN_GIT_FIELD_NOT_SUPPORTED",
             "PLUGIN_GIT_HOST_NOT_ALLOWED",
@@ -209,38 +205,33 @@ public final class PluginMarketContract {
         return ICON_KEY_PREFIX + pluginKey + "." + extension;
     }
 
-    /** 生成暂存包对象键 `plugin/staging/{versionId}/package.tgz`。 */
-    public static String stagingObjectKey(String versionId) {
-        if (versionId == null || !versionId.matches("[A-Za-z0-9_-]+")) {
-            throw new IllegalArgumentException("unsupported versionId");
-        }
-        return STAGING_KEY_PREFIX + versionId + STAGING_KEY_SUFFIX;
-    }
-
-    /** 预检键里的 uuid 段必须是小写 UUID：只有这个形状才可能被路径穿越或前缀混淆。 */
-    private static final java.util.regex.Pattern PREVIEW_UUID =
-            java.util.regex.Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
-
-    /** 生成预检对象键 `plugin/preview/{uuid}/package.tgz`。 */
-    public static String previewObjectKey(String uuid) {
-        if (uuid == null || !PREVIEW_UUID.matcher(uuid).matches()) {
-            throw new IllegalArgumentException("unsupported preview uuid");
-        }
-        return PREVIEW_KEY_PREFIX + uuid + PREVIEW_KEY_SUFFIX;
+    /** 生成整包对象键 `plugin-packages/{versionId}/package.tgz`。 */
+    public static String tarballObjectKey(Long versionId) {
+        return PACKAGE_KEY_PREFIX + requireVersionId(versionId) + PACKAGE_KEY_SUFFIX;
     }
 
     /**
-     * 判断一个客户端回传的 fileId 是否是形态合法的预检键。
+     * 生成成员文件对象键 `plugins/{versionId}/{path}`。
      *
-     * <p>这里是<b>形态</b>校验，不是授权校验：命中只说明它长得像预检键，
-     * 是否属于当前用户与路径空间必须再查 {@code plugin_preview}（决策定稿 §四）。
+     * <p>路径由解包器规范化（POSIX 相对路径、无前导斜杠、无 {@code ..} 段），
+     * 这里只补最后一道形状校验：越界路径不生成键，而不是生成一个"看着像"的键。
      */
-    public static boolean isPreviewObjectKey(String key) {
-        if (key == null || !key.startsWith(PREVIEW_KEY_PREFIX) || !key.endsWith(PREVIEW_KEY_SUFFIX)) {
-            return false;
+    public static String fileObjectKey(Long versionId, String path) {
+        if (path == null || path.isBlank() || path.startsWith("/")) {
+            throw new IllegalArgumentException("plugin file path must be a relative path");
         }
-        String uuid = key.substring(PREVIEW_KEY_PREFIX.length(),
-                key.length() - PREVIEW_KEY_SUFFIX.length());
-        return PREVIEW_UUID.matcher(uuid).matches();
+        for (String segment : path.split("/")) {
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
+                throw new IllegalArgumentException("plugin file path must not contain empty or dotted segments");
+            }
+        }
+        return FILE_KEY_PREFIX + requireVersionId(versionId) + "/" + path;
+    }
+
+    private static String requireVersionId(Long versionId) {
+        if (versionId == null || versionId <= 0) {
+            throw new IllegalArgumentException("versionId must be positive");
+        }
+        return String.valueOf(versionId);
     }
 }

@@ -8,8 +8,9 @@
  * - 页脚只有一颗「下一步：确认」，缺项时点击跳焦到第一个缺失字段。
  *
  * 数据链路是两段式（决策定稿 §二）：
- * 1. 选完来源即 `POST /plugins/preview`（**不带空间**），拿到 `fileId` + 包坐标 + warnings；
- * 2. 点「确认发布」才 `POST /plugins/{ns}/publish`，请求体只有 `fileId / visibility / confirmWarnings`。
+ * 1. 选完来源即 `POST /plugins/preview`（**不带空间**），拿到包坐标 + 指纹 + warnings；
+ * 2. 点「确认发布」才 `POST /plugins/{ns}/publish`，**重新携带同一份来源**，
+ *    服务端重新解析后落库落对象——预检不留任何中间物。
  *
  * 页面不再调用 `/plugins/submissions` 与 `/plugins/git/preflight`——这两个端点在服务端不存在。
  */
@@ -200,7 +201,9 @@ export function PluginPublishPage() {
     try {
       const result = await publishPlugin({
         namespace,
-        fileId: preview.fileId,
+        sourceType,
+        packageFile,
+        gitUrl: gitUrl.trim(),
         visibility,
         confirmWarnings,
         displayName,

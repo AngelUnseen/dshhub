@@ -66,7 +66,8 @@ public class PluginGitPreviewSource {
                          long uncompressedBytes,
                          String displayName,
                          String shortDescription,
-                         String overview) {
+                         String overview,
+                         com.scb.dshhub.infra.plugin.archive.PackageArchive archive) {
 
         public Result {
             Objects.requireNonNull(tarball, "tarball");
@@ -126,7 +127,7 @@ public class PluginGitPreviewSource {
             return new Result(metadata.name(), metadata.version(), ref,
                     normalized.bytes(), normalized.sha512(), normalized.entryCount(),
                     normalized.uncompressedBytes(), presented.displayName(),
-                    presented.shortDescription(), overview);
+                    presented.shortDescription(), overview, archive);
         } finally {
             try (var paths = Files.walk(root)) {
                 paths.sorted(Comparator.reverseOrder()).forEach(path -> {

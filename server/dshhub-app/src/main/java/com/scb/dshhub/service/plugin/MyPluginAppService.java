@@ -126,7 +126,7 @@ public class MyPluginAppService {
         } else if (normalizedFilter == MyPluginFilter.ALL
                 && (keyword == null || keyword.isBlank())
                 && (namespace == null || namespace.isBlank())) {
-            pluginPage = pluginRepository.findByOwnerId(userId, PageRequest.of(page, size));
+            pluginPage = pluginRepository.findVisibleByOwnerId(userId, PageRequest.of(page, size));
         } else {
             pluginPage = filterPlugins(userId, page, size, normalizedFilter, keyword, namespace);
         }
@@ -136,18 +136,16 @@ public class MyPluginAppService {
                 : myPluginQueryRepository.getPluginSummaries(pluginPage.getContent(), userId);
 
         if (normalizedFilter != MyPluginFilter.HIDDEN) {
-            var awaitingVersions = myPluginQueryRepository.getAwaitingPublication(pluginPage.getContent());
             Map<Long, Plugin> pluginsById = pluginPage.getContent().stream()
                     .collect(java.util.stream.Collectors.toMap(Plugin::getId, plugin -> plugin));
             items = items.stream().map(item -> {
-                var awaiting = awaitingVersions.get(item.id());
                 Plugin plugin = pluginsById.get(item.id());
                 // 只读降级与技能侧同源：作者被移出 TEAM 空间后，「我的插件」只展示不给改。
                 boolean readOnly = plugin != null
                         && pluginOwnerAccessPolicy.isReadOnly(plugin, userId, platformRoles);
-                return item.withPublication(awaiting == null ? null : awaiting.getVersion(),
-                                awaiting == null ? null : awaiting.getPublishError())
-                        .withManagementState(new PluginSummaryResponse.ManagementState(readOnly));
+                // 待发布版本（awaitingPublishVersion / publishError）由查询仓储从同一份生命周期投影写入，
+                // 这里不再二次查询补写：两处来源迟早给出互相矛盾的版本号。
+                return item.withManagementState(new PluginSummaryResponse.ManagementState(readOnly));
             }).toList();
         }
 
@@ -254,13 +252,14 @@ public class MyPluginAppService {
      * 「待审」不再读插件状态，而是「还没有已上架版本 + 存在待审/待发版本」。
      */
     private boolean matchesFilter(Plugin plugin, MyPluginFilter filter, Map<Long, PluginVersion> awaiting) {
-        if (filter == MyPluginFilter.ARCHIVED) {
-            return plugin.getStatus() == PluginStatus.ARCHIVED;
-        }
+        // 与技能侧同一顺序：隐藏先排除，再判归档。隐藏是平台裁决，归档是作者治理终态；
+        // 隐藏的插件只能从 HIDDEN 视图（超管）看到，任何作者维度筛选都不应再吐出来。
         if (plugin.isHidden()) {
             return false;
         }
-        // ALL = 非隐藏的全部，含归档：否则带关键词的 ALL 会比不带关键词的 ALL 少几条。
+        if (filter == MyPluginFilter.ARCHIVED) {
+            return plugin.getStatus() == PluginStatus.ARCHIVED;
+        }
         if (filter == MyPluginFilter.ALL) {
             return true;
         }

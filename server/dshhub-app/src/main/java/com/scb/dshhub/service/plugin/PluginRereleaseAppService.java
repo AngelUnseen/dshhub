@@ -17,6 +17,8 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
+import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.storage.ObjectStorageService;
@@ -53,6 +55,8 @@ public class PluginRereleaseAppService {
     private final ObjectStorageService objectStorageService;
     private final PluginPackageRebuildService rebuildService;
     private final ArchiveLimits archiveLimits;
+    private final PluginVersionArtifactWriter artifactWriter;
+    private final TarGzPackageReader tarGzPackageReader;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
 
@@ -61,6 +65,8 @@ public class PluginRereleaseAppService {
                                      ObjectStorageService objectStorageService,
                                      PluginPackageRebuildService rebuildService,
                                      ArchiveLimits archiveLimits,
+                                     PluginVersionArtifactWriter artifactWriter,
+                                     TarGzPackageReader tarGzPackageReader,
                                      AuditLogService auditLogService,
                                      RequestIdAccessor requestIdAccessor) {
         this.pluginGovernanceService = pluginGovernanceService;
@@ -68,6 +74,8 @@ public class PluginRereleaseAppService {
         this.objectStorageService = objectStorageService;
         this.rebuildService = rebuildService;
         this.archiveLimits = archiveLimits;
+        this.artifactWriter = artifactWriter;
+        this.tarGzPackageReader = tarGzPackageReader;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
     }
@@ -109,8 +117,6 @@ public class PluginRereleaseAppService {
                 PluginSourceType.NPM, source.getSubmissionSource(), actorUserId);
         rereleased.setSourcePayload(PluginSubmitPayload.archive(target + ".tgz", plugin.getVisibility()));
         rereleased.setNpmRegistry("");
-        rereleased.setSha512(repacked.sha512());
-        rereleased.setTarballSizeBytes((long) repacked.size());
         // 重新发布是同一份内容的再次上架，说明跟随源版本——与技能侧 PromotionService 复制
         // changelog 同口径；这里不是新的发布输入，不另开后门让调用方改写。
         rereleased.setChangelog(source.getChangelog());
@@ -120,14 +126,12 @@ public class PluginRereleaseAppService {
         } catch (DataIntegrityViolationException conflict) {
             throw new DomainBadRequestException("plugin.error.versionExists", target);
         }
-        String stagedKey = PluginMarketContract.stagingObjectKey(String.valueOf(rereleased.getId()));
-        registerRollbackCleanup(stagedKey);
-        try (ByteArrayInputStream stream = new ByteArrayInputStream(repacked.bytes())) {
-            objectStorageService.putObject(stagedKey, stream, repacked.size(), "application/gzip");
-        } catch (IOException e) {
-            throw new IllegalStateException("failed to stage the rereleased package", e);
-        }
-        rereleased.setStagedTarballKey(stagedKey);
+        // 与首次受理同一条写入路径：按新的 versionId 写整包 + 逐文件，键不再带 staged 语义。
+        PackageArchive archive = unpack(repacked.bytes());
+        PluginVersionArtifactWriter.Written written =
+                artifactWriter.write(rereleased.getId(), repacked.bytes(), archive);
+        rereleased.recordArtifact(written.tarballKey(), written.tarballSizeBytes(),
+                written.sha512(), written.fileCount(), written.totalSize());
         pluginVersionRepository.save(rereleased);
         auditLogService.record(actorUserId, "RERELEASE_PLUGIN_VERSION", "PLUGIN_VERSION", rereleased.getId(),
                 requestIdAccessor.current(), auditContext.clientIp(), auditContext.userAgent(),
@@ -136,22 +140,19 @@ public class PluginRereleaseAppService {
         return rereleased;
     }
 
-    private void registerRollbackCleanup(String stagedKey) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            return;
-        }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
-                    try {
-                        objectStorageService.deleteObject(stagedKey);
-                    } catch (RuntimeException cleanupFailure) {
-                        log.warn("Failed to clean rolled-back rerelease staging object");
-                    }
-                }
+    /** 把重建出的整包解成逐文件视图；解包失败属于内部错误，不是用户输入问题。 */
+    private PackageArchive unpack(byte[] bytes) {
+        try {
+            java.nio.file.Path temp = java.nio.file.Files.createTempFile("dshhub-rerelease-", ".tgz");
+            try {
+                java.nio.file.Files.write(temp, bytes);
+                return tarGzPackageReader.read(temp, archiveLimits);
+            } finally {
+                java.nio.file.Files.deleteIfExists(temp);
             }
-        });
+        } catch (IOException e) {
+            throw new IllegalStateException("failed to unpack the rereleased package", e);
+        }
     }
 
     /**
@@ -162,8 +163,7 @@ public class PluginRereleaseAppService {
      * 只在扫描完成后才有值，用于兼容早期已扫版本。
      */
     private AssembledTarball repack(PluginVersion source, String targetVersion) {
-        String key = source.getStagedTarballKey() == null || source.getStagedTarballKey().isBlank()
-                ? source.getTarballKey() : source.getStagedTarballKey();
+        String key = source.getTarballKey();
         if (key == null || key.isBlank()) {
             throw new DomainConflictException("plugin.error.stagedPackagePurged");
         }

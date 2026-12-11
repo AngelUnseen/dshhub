@@ -72,7 +72,7 @@ class PluginVersionPublicationMaterializerTest {
         PluginVersion version = PluginVersion.newSubmission(1L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, "author");
         ReflectionTestUtils.setField(version, "id", 42L);
-        version.setStagedTarballKey("plugin/staging/42/package.tgz");
+        version.setTarballKey("plugin-packages/42/package.tgz");
         version.setSha512(NpmTarballNormalizer.sha512Hex(bytes));
         return version;
     }
@@ -81,7 +81,7 @@ class PluginVersionPublicationMaterializerTest {
     void materializationRejectsPackagesWithoutTheCordisPatchFile() throws Exception {
         // 预检放过、受理后才被绕过的包（或历史制品）不能在物化阶段进扫描与上架。
         byte[] bytes = tarball("demo", false);
-        when(storage.getObject("plugin/staging/42/package.tgz"))
+        when(storage.getObject("plugin-packages/42/package.tgz"))
                 .thenReturn(new ByteArrayInputStream(bytes));
         assertThatThrownBy(() -> materializer().materializeForScan(version(bytes), "demo"))
                 .isInstanceOf(LocalizedDomainException.class)
@@ -91,7 +91,7 @@ class PluginVersionPublicationMaterializerTest {
     @Test
     void publicationUsesVersionSnapshotWithoutSubmission() throws Exception {
         byte[] bytes = tarball("demo");
-        when(storage.getObject("plugin/staging/42/package.tgz"))
+        when(storage.getObject("plugin-packages/42/package.tgz"))
                 .thenReturn(new ByteArrayInputStream(bytes));
         StagedPackage staged = materializer().materializeForPublication(version(bytes), "demo");
         assertThat(staged.packageName()).isEqualTo("demo");
@@ -103,13 +103,13 @@ class PluginVersionPublicationMaterializerTest {
     void publicationRejectsChangedBytesAndCoordinates() throws Exception {
         byte[] accepted = tarball("demo");
         byte[] changed = tarball("other");
-        when(storage.getObject("plugin/staging/42/package.tgz"))
+        when(storage.getObject("plugin-packages/42/package.tgz"))
                 .thenAnswer(call -> new ByteArrayInputStream(changed));
         assertThatThrownBy(() -> materializer().materializeForPublication(version(accepted), "demo"))
                 .isInstanceOf(LocalizedDomainException.class)
                 .extracting("errorCode").isEqualTo("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH");
 
-        when(storage.getObject("plugin/staging/42/package.tgz"))
+        when(storage.getObject("plugin-packages/42/package.tgz"))
                 .thenAnswer(call -> new ByteArrayInputStream(changed));
         assertThatThrownBy(() -> materializer().materializeForPublication(version(changed), "demo"))
                 .isInstanceOf(LocalizedDomainException.class)
@@ -119,12 +119,12 @@ class PluginVersionPublicationMaterializerTest {
     @Test
     void scanReadsFrozenGitArtifactAndPreservesCommit() throws Exception {
         byte[] bytes = tarball("demo");
-        when(storage.getObject("plugin/staging/42/package.tgz"))
+        when(storage.getObject("plugin-packages/42/package.tgz"))
                 .thenReturn(new ByteArrayInputStream(bytes));
         PluginVersion git = PluginVersion.newSubmission(1L, "1.0.0", PluginSourceType.GIT,
                 PluginSubmitSource.GIT, "author");
         ReflectionTestUtils.setField(git, "id", 42L);
-        git.setStagedTarballKey("plugin/staging/42/package.tgz");
+        git.setTarballKey("plugin-packages/42/package.tgz");
         git.setSha512(NpmTarballNormalizer.sha512Hex(bytes));
         git.setGitUrl("https://git.example.com/team/demo.git");
         git.setGitCommit("a".repeat(40));
@@ -139,12 +139,12 @@ class PluginVersionPublicationMaterializerTest {
     @Test
     void scanReadsAcceptedNpmBytesWithoutRegistryDownload() throws Exception {
         byte[] bytes = tarball("demo");
-        when(storage.getObject("plugin/staging/42/package.tgz"))
+        when(storage.getObject("plugin-packages/42/package.tgz"))
                 .thenReturn(new ByteArrayInputStream(bytes));
         PluginVersion npm = PluginVersion.newSubmission(1L, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.NPM, "author");
         ReflectionTestUtils.setField(npm, "id", 42L);
-        npm.setStagedTarballKey("plugin/staging/42/package.tgz");
+        npm.setTarballKey("plugin-packages/42/package.tgz");
         npm.setSha512(NpmTarballNormalizer.sha512Hex(bytes));
 
         assertThat(materializer().materializeForScan(npm, "demo").sha512())

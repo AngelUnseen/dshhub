@@ -13,9 +13,10 @@ import {
 } from './plugin-error-codes'
 
 describe('T01 frozen errorCode set (§7.4.1)', () => {
-  it('contains exactly 55 synchronous codes plus 3 asynchronous scan codes', () => {
-    expect(PLUGIN_ERROR_CODES).toHaveLength(58)
-    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(58)
+  it('contains exactly 50 synchronous codes plus 3 asynchronous scan codes', () => {
+    // 预检不落中间物后，5 条「凭据失效」码随存储一并下线。
+    expect(PLUGIN_ERROR_CODES).toHaveLength(53)
+    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(53)
     expect(PLUGIN_ERROR_CODES.slice(-3)).toEqual([
       'PLUGIN_SCAN_RED_LINE',
       'PLUGIN_SCAN_FAILED',
@@ -123,25 +124,12 @@ describe('T01 frozen errorCode set (§7.4.1)', () => {
     })
   })
 
-  it('gives every preview ticket code its own copy instead of the generic fallback', () => {
-    const previewCodes = [
-      'PLUGIN_PREVIEW_KEY_INVALID',
-      'PLUGIN_PREVIEW_NOT_FOUND',
-      'PLUGIN_PREVIEW_OWNERSHIP_MISMATCH',
-      'PLUGIN_PREVIEW_EXPIRED',
-      'PLUGIN_PREVIEW_REFERENCED',
-      'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED',
-    ] as const
-    const keys = new Set<string>()
-    for (const code of previewCodes) {
-      const resolved = resolvePluginError(code)
-      expect(resolved.known, `${code} must be registered`).toBe(true)
-      expect(resolved.i18nKey).toMatch(/^plugin\.error\.preview/)
-      expect(resolved.guidance).toBe('NONE')
-      keys.add(resolved.i18nKey)
-    }
-    // 六条各有一句，不能靠同一个通用键糊过去。
-    expect(keys.size).toBe(previewCodes.length)
+  it('keeps the one remaining preview code on its own copy', () => {
+    // 预检不落任何中间物后，只剩「提示没确认」这一种可失败形态；其余 5 条凭据失效码已下线。
+    const resolved = resolvePluginError('PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED')
+    expect(resolved.known).toBe(true)
+    expect(resolved.i18nKey).toMatch(/^plugin\.error\.preview/)
+    expect(resolved.guidance).toBe('NONE')
   })
 
   it('routes the bump-version next step by submission source, never leaving the author without one', () => {

@@ -5,9 +5,11 @@ import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -98,6 +100,7 @@ class ReviewPluginDetailAppServiceTest {
     private final Plugin plugin = mock(Plugin.class);
     private final ObjectStorageService storage = mock(ObjectStorageService.class);
     private final PluginArchiveReaderPort archive = mock(PluginArchiveReaderPort.class);
+    private final PluginStoredFileReader storedFiles = mock(PluginStoredFileReader.class);
     private final AuditLogService audit = mock(AuditLogService.class);
     private final ObjectMapper mapper = new ObjectMapper();
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
@@ -109,7 +112,7 @@ class ReviewPluginDetailAppServiceTest {
         var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
                 Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
         service = new ReviewPluginDetailAppService(versions, reviewTasks, plugins, reports,
-                namespaces, reviewPermissions, rbac, storage, archive,
+                namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
                 requestIds, meters, CLOCK);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
@@ -117,7 +120,7 @@ class ReviewPluginDetailAppServiceTest {
         when(version.getPluginId()).thenReturn(PLUGIN_ID);
         when(version.getVersion()).thenReturn("1.0.0");
         when(version.getCreatedBy()).thenReturn("author");
-        when(version.getStagedTarballKey()).thenReturn(VERSION_KEY);
+        when(version.getTarballKey()).thenReturn(VERSION_KEY);
         when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getId()).thenReturn(PLUGIN_ID);
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
@@ -210,9 +213,9 @@ class ReviewPluginDetailAppServiceTest {
         // 无审核任务、非作者、非空间管理员：读不到别人的版本。
         verifyNoInteractions(archive);
 
-        when(version.getStagedTarballKey()).thenReturn(null);
+        when(version.getTarballKey()).thenReturn(null);
         assertStatus(410, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
-        when(version.getStagedTarballKey()).thenReturn(VERSION_KEY);
+        when(version.getTarballKey()).thenReturn(VERSION_KEY);
         when(storage.exists(VERSION_KEY)).thenReturn(false);
         assertStatus(410, () -> call(operation, ADMIN_ID, ADMIN_ROLES));
         verifyNoInteractions(archive);
@@ -303,6 +306,22 @@ class ReviewPluginDetailAppServiceTest {
         for (String serialized : auditDetail.getAllValues()) {
             assertThat(mapper.readTree(serialized).path("versionId").asLong()).isEqualTo(VERSION_ID);
         }
+    }
+    @Test
+    void browsingPrefersStoredFileRowsOverTheTarball() {
+        StagedFileListing stored = new StagedFileListing(VERSION_ID, null, CLOCK.instant(), 1,
+                (long) TEXT.length, LIMITS, List.of(new StagedFileEntry(PATH, TEXT.length, false, false)));
+        when(storedFiles.listing(version, LIMITS)).thenReturn(Optional.of(stored));
+        when(storedFiles.read(eq(version), any(), eq(LIMITS)))
+                .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain; charset=utf-8", false));
+
+        assertThat(service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null).entryCount()).isEqualTo(1);
+        assertThat(service.readVersionText(VERSION_ID, PATH, ADMIN_ID, ADMIN_ROLES, null).bytes())
+                .isEqualTo(TEXT);
+
+        // 有逐文件行时不再取整包：没有临时文件，也不解 tarball。
+        verify(storage, never()).getObject(anyString());
+        verifyNoInteractions(archive);
     }
 
     @Test

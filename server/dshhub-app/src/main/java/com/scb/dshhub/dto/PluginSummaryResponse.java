@@ -32,6 +32,13 @@ import java.util.List;
  * @param hidden 与 status 正交的隐藏标志；true 时前端「已隐藏」优先于状态文案
  * @param managementState 作者工作区投影；只在「我的插件」下发，市场与空间列表恒为 {@code null}。
  *        与技能侧 {@code SkillSummaryResponse#managementState} 同位置同用途——公开发现链路不带管理字段
+ * @param headlineVersion 头条版本：有已上架版本时等于 {@code publishedVersion}，否则取 owner 在途版本；
+ *        与技能侧 {@code SkillSummaryResponse#headlineVersion} 同形同义，列表徽标以它为准
+ * @param ownerPreviewVersion 比已上架版本更新的在途工作版本；**只对作者本人与空间管理者下发**，
+ *        市场与空间列表恒为 {@code null}（判定见 {@code PluginLifecycleProjectionService#projectForViewer}）。
+ *        与技能侧同名字段同义：待审 / 发布中 / 发布失败 / 已拒绝都从这里读，不再另发扁平字段
+ * @param resolutionMode 版本解析口径 {@code PUBLISHED} / {@code OWNER_PREVIEW} / {@code NONE}；
+ *        与技能侧同名同义，前端据此判断"当前看到的是公开版本还是作者预览"
  */
 public record PluginSummaryResponse(@Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long id,
                                     String namespace,
@@ -52,7 +59,10 @@ public record PluginSummaryResponse(@Schema(requiredMode = Schema.RequiredMode.R
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String awaitingPublishVersion,
                                     @JsonInclude(JsonInclude.Include.NON_NULL) String publishError,
                                     boolean hidden,
-                                    @JsonInclude(JsonInclude.Include.NON_NULL) ManagementState managementState) {
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) ManagementState managementState,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) PluginLifecycleVersionResponse headlineVersion,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) PluginLifecycleVersionResponse ownerPreviewVersion,
+                                    @JsonInclude(JsonInclude.Include.NON_NULL) String resolutionMode) {
 
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
             String summary, String avatarUrl, String author, PluginStatus status,
@@ -60,7 +70,7 @@ public record PluginSummaryResponse(@Schema(requiredMode = Schema.RequiredMode.R
             boolean namespaceIsPublic, String statusKey, String noticeKey, List<LabelDto> labels) {
         this(id, namespace, slug, packageName, displayName, summary, avatarUrl, author, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
-                null, null, false, null);
+                null, null, false, null, null, null, null);
     }
 
     public PluginSummaryResponse(Long id, String namespace, String slug, String packageName, String displayName,
@@ -70,25 +80,21 @@ public record PluginSummaryResponse(@Schema(requiredMode = Schema.RequiredMode.R
             String awaitingPublishVersion, String publishError) {
         this(id, namespace, slug, packageName, displayName, summary, avatarUrl, author, status,
                 publishedVersion, promptCopyCount, visibility, namespaceIsPublic, statusKey, noticeKey, labels,
-                awaitingPublishVersion, publishError, false, null);
-    }
-
-    public PluginSummaryResponse withPublication(String awaitingPublishVersion, String publishError) {
-        return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, avatarUrl, author,
-                status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, managementState);
+                awaitingPublishVersion, publishError, false, null, null, null, null);
     }
 
     public PluginSummaryResponse withLabels(List<LabelDto> labels) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, avatarUrl, author,
                 status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, managementState);
+                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, managementState,
+                headlineVersion, ownerPreviewVersion, resolutionMode);
     }
 
     public PluginSummaryResponse withManagementState(ManagementState state) {
         return new PluginSummaryResponse(id, namespace, slug, packageName, displayName, summary, avatarUrl, author,
                 status, publishedVersion, promptCopyCount, visibility, namespaceIsPublic,
-                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, state);
+                statusKey, noticeKey, labels, awaitingPublishVersion, publishError, hidden, state,
+                headlineVersion, ownerPreviewVersion, resolutionMode);
     }
 
     /**

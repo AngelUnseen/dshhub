@@ -18,6 +18,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
@@ -42,6 +43,9 @@ import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
+import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
@@ -70,7 +74,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * <p>旧实现建一条提交单、按提交单 ID 暂存，而新的扫描 worker 只认 {@code plugin_version}
  * 的到期行，于是重新发布出来的包<b>永远不会被扫描</b>。这里把修复后的链路钉死：
  * <ol>
- *   <li>落库的是 {@code DRAFT} 版本，暂存键是 {@code plugin/staging/{versionId}/package.tgz}；</li>
+ *   <li>落库的是 {@code DRAFT} 版本，整包键是 {@code plugin-packages/{versionId}/package.tgz}；</li>
  *   <li>该版本能被版本扫描 worker 直接认领并走完扫描，最终登记代发任务——全程不出现提交单；</li>
  *   <li>模板字节不可用、来源不可代发、目标版本已存在等失败都在写库之前给出稳定错误码。</li>
  * </ol>
@@ -82,7 +86,7 @@ class PluginRereleaseAppServiceTest {
     private static final long SOURCE_VERSION_ID = 41L;
     private static final long NEW_VERSION_ID = 77L;
     private static final long REPORT_ID = 88L;
-    private static final String SOURCE_KEY = "plugin/staging/41/package.tgz";
+    private static final String SOURCE_KEY = "plugin-packages/41/package.tgz";
     private static final String REPACKED_SHA512 =
             "b1946ac92492d2347c6235b4d2611184a5f5a7c3e0f6a2f1c8d0d9a1b2c3d4e5"
                     + "f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5";
@@ -97,6 +101,9 @@ class PluginRereleaseAppServiceTest {
     private ObjectStorageService storage;
     private PluginPackageRebuildService rebuildService;
     private AuditLogService auditLogService;
+    private PluginFileRepository files;
+    private PluginVersionArtifactWriter artifactWriter;
+    private TarGzPackageReader tarGzPackageReader;
     private PluginVersion sourceVersion;
     private Plugin plugin;
     private PluginRereleaseAppService service;
@@ -108,6 +115,11 @@ class PluginRereleaseAppServiceTest {
         storage = mock(ObjectStorageService.class);
         rebuildService = mock(PluginPackageRebuildService.class);
         auditLogService = mock(AuditLogService.class);
+        files = mock(PluginFileRepository.class);
+        artifactWriter = new PluginVersionArtifactWriter(storage, files);
+        tarGzPackageReader = mock(TarGzPackageReader.class);
+        when(tarGzPackageReader.read(any(java.nio.file.Path.class), any())).thenReturn(new PackageArchive(List.of(
+                new PackageArchive.File("package.json", "{}".getBytes()))));
 
         // 受理事务里同一实体保存两次：第一次拿自增 ID，第二次带暂存键。
         when(versions.save(any(PluginVersion.class))).thenAnswer(invocation -> {
@@ -129,6 +141,7 @@ class PluginRereleaseAppServiceTest {
         service = new PluginRereleaseAppService(governance, versions, storage, rebuildService,
                 new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L, 512L * 1024L, 10,
                         8L * 1024L * 1024L),
+                artifactWriter, tarGzPackageReader,
                 auditLogService, mock(RequestIdAccessor.class));
     }
 
@@ -146,17 +159,20 @@ class PluginRereleaseAppServiceTest {
         // 来源下拉取的是模板的提交来源：npm/git 不代发，上传型才代发。
         assertThat(rereleased.getSubmissionSource()).isEqualTo(PluginSubmitSource.ZIP);
         assertThat(rereleased.getSourceType()).isEqualTo(PluginSourceType.NPM);
-        assertThat(rereleased.getSha512()).isEqualTo(REPACKED_SHA512);
+        // 指纹由写出的字节重新算出，与装配结果同源但不由它转抄。
+        assertThat(rereleased.getSha512())
+                .isEqualTo(NpmTarballNormalizer.sha512Hex(REPACKED_BYTES));
         assertThat(rereleased.getTarballSizeBytes()).isEqualTo((long) REPACKED_BYTES.length);
-        // 关键断言：暂存键只能来自新版本 ID，不能来自任何“提交单”标识。
-        assertThat(rereleased.getStagedTarballKey())
-                .isEqualTo(PluginMarketContract.stagingObjectKey(String.valueOf(NEW_VERSION_ID)))
-                .isEqualTo("plugin/staging/77/package.tgz");
+        // 关键断言：键只来自新版本 ID，不能来自任何“提交单”标识。
+        assertThat(rereleased.getTarballKey())
+                .isEqualTo(PluginMarketContract.tarballObjectKey(NEW_VERSION_ID))
+                .isEqualTo("plugin-packages/77/package.tgz");
+        assertThat(rereleased.getFileCount()).isEqualTo(1);
 
-        verify(storage).putObject(eq("plugin/staging/77/package.tgz"), any(InputStream.class),
+        verify(storage).putObject(eq("plugin-packages/77/package.tgz"), any(InputStream.class),
                 eq((long) REPACKED_BYTES.length), eq("application/gzip"));
-        // 整个受理只写一个对象：暂存键来自版本 ID，不存在第二个“提交单视图”的写入。
-        verify(storage, org.mockito.Mockito.times(1)).putObject(anyString(), any(), anyLong(), anyString());
+        // 一次受理写 1 个整包 + N 个成员文件，与技能侧同形。
+        verify(storage, org.mockito.Mockito.times(2)).putObject(anyString(), any(), anyLong(), anyString());
     }
 
     @Test
@@ -250,7 +266,7 @@ class PluginRereleaseAppServiceTest {
             TransactionSynchronizationManager.clearSynchronization();
         }
 
-        verify(storage).deleteObject("plugin/staging/77/package.tgz");
+        verify(storage).deleteObject("plugin-packages/77/package.tgz");
     }
 
     @Test
@@ -351,7 +367,7 @@ class PluginRereleaseAppServiceTest {
     @Test
     @DisplayName("a purged template package stops the rerelease with a conflict")
     void aPurgedTemplateIsAConflict() {
-        sourceVersion.setStagedTarballKey(null);
+        sourceVersion.setTarballKey(null);
         sourceVersion.setTarballKey(null);
 
         assertThatThrownBy(() -> service.rerelease(plugin, sourceVersion, "1.0.1", "user-1",
@@ -389,7 +405,7 @@ class PluginRereleaseAppServiceTest {
     /** 模板版本必须是上传型来源（需要内部代发），且已上架。 */
     private PluginVersion publishedUploadVersion(long id, String version) {
         PluginVersion row = publishedVersion(id, version, PluginSubmitSource.ZIP);
-        row.setStagedTarballKey("plugin/staging/" + id + "/package.tgz");
+        row.setTarballKey("plugin-packages/" + id + "/package.tgz");
         return row;
     }
 
@@ -410,7 +426,7 @@ class PluginRereleaseAppServiceTest {
     private StagedPackage staged(PluginVersion version) {
         return new StagedPackage(version.getId(), plugin.getPackageName(), version.getVersion(),
                 PluginSourceType.NPM, version.getSubmissionSource(), null,
-                version.getStagedTarballKey(), version.getTarballSizeBytes(), version.getSha512(),
+                version.getTarballKey(), version.getTarballSizeBytes(), version.getSha512(),
                 null, null, "{\"name\":\"" + plugin.getPackageName() + "\"}", null, null, null);
     }
 

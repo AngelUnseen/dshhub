@@ -28,36 +28,36 @@ class PluginMarketContractTest {
                 PluginMarketContract.iconObjectKey("0c981653eb38f219", "svg"));
         assertEquals("dsh/icons/0c981653eb38f219.webp",
                 PluginMarketContract.iconObjectKey("0c981653eb38f219", "webp"));
-        assertEquals("plugin/staging/123/package.tgz", PluginMarketContract.stagingObjectKey("123"));
-        assertThrows(IllegalArgumentException.class, () -> PluginMarketContract.stagingObjectKey("../escape"));
+        assertEquals("plugin-packages/123/package.tgz", PluginMarketContract.tarballObjectKey(123L));
+        assertEquals("plugins/123/docs/guide.md",
+                PluginMarketContract.fileObjectKey(123L, "docs/guide.md"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.tarballObjectKey(null));
     }
 
     /**
-     * 预检键与暂存键必须是两个命名空间：publish 的前缀白名单只认 {@code plugin/preview/}，
-     * 认错就等于允许把别的版本的暂存物发布成自己的插件。
+     * 成员文件键与整包键必须是两个命名空间：包内真的有 {@code package.tgz} 时不能与整包撞键。
+     *
+     * <p>键里没有 pluginId 是刻意的：版本行可能先于插件行存在，发布只改归属、不搬字节。
      */
     @Test
-    void previewObjectKeyIsDistinctFromStagingKeyAndStrictlyShaped() {
-        String uuid = "0b9f8d3a-1c2e-4f5a-9b6c-7d8e9f0a1b2c";
-        assertEquals("plugin/preview/" + uuid + "/package.tgz",
-                PluginMarketContract.previewObjectKey(uuid));
+    void fileKeysAreSeparateFromTheTarballKeyAndRejectUnsafePaths() {
+        assertEquals("plugin-packages/7/package.tgz", PluginMarketContract.tarballObjectKey(7L));
+        assertEquals("plugins/7/package.tgz", PluginMarketContract.fileObjectKey(7L, "package.tgz"));
+        assertTrue(!PluginMarketContract.tarballObjectKey(7L)
+                .equals(PluginMarketContract.fileObjectKey(7L, "package.tgz")));
 
-        assertTrue(PluginMarketContract.isPreviewObjectKey(PluginMarketContract.previewObjectKey(uuid)));
-        // 暂存键不是预检键，反之亦然。
-        assertTrue(!PluginMarketContract.isPreviewObjectKey(PluginMarketContract.stagingObjectKey("123")));
-        assertEquals("plugin/staging/123/package.tgz", PluginMarketContract.stagingObjectKey("123"));
-
-        // 路径穿越 / 大写 / 少一段 / 前后缀不符，一律拒绝。
+        // 绝对路径 / 空段 / 点段一律拒绝生成键。
         assertThrows(IllegalArgumentException.class,
-                () -> PluginMarketContract.previewObjectKey("../staging/1"));
+                () -> PluginMarketContract.fileObjectKey(7L, "/etc/passwd"));
         assertThrows(IllegalArgumentException.class,
-                () -> PluginMarketContract.previewObjectKey("0B9F8D3A-1C2E-4F5A-9B6C-7D8E9F0A1B2C"));
+                () -> PluginMarketContract.fileObjectKey(7L, "../escape"));
         assertThrows(IllegalArgumentException.class,
-                () -> PluginMarketContract.previewObjectKey("0b9f8d3a-1c2e-4f5a"));
-        assertThrows(IllegalArgumentException.class, () -> PluginMarketContract.previewObjectKey(null));
-        assertTrue(!PluginMarketContract.isPreviewObjectKey(null));
-        assertTrue(!PluginMarketContract.isPreviewObjectKey("plugin/preview/../package.tgz"));
-        assertTrue(!PluginMarketContract.isPreviewObjectKey("plugin/preview/x/package.tgz"));
+                () -> PluginMarketContract.fileObjectKey(7L, "a//b"));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.fileObjectKey(7L, ""));
+        assertThrows(IllegalArgumentException.class,
+                () -> PluginMarketContract.fileObjectKey(null, "a.md"));
     }
 
     @Test
@@ -68,10 +68,11 @@ class PluginMarketContractTest {
     }
 
     @Test
-    void errorCodeSetHas55SynchronousAnd3AsynchronousCodes() {
-        assertEquals(55, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
+    void errorCodesStayWithinTheFrozenSynchronousAndAsynchronousFamilies() {
+        // 预检存储下线后，5 条「凭据失效」码随之删除：不再存在会失效的中间物。
+        assertEquals(50, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
         assertEquals(3, PluginMarketContract.ASYNC_SCAN_ERROR_CODES.size());
-        assertEquals(58, PluginMarketContract.ALL_ERROR_CODES.size());
+        assertEquals(53, PluginMarketContract.ALL_ERROR_CODES.size());
         for (String code : PluginMarketContract.ALL_ERROR_CODES) {
             assertTrue(code.matches("PLUGIN_[A-Z]+_[A-Z0-9_]+"), code);
         }

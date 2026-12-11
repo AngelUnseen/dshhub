@@ -97,6 +97,8 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
         packageName: 'demo',
         ownerId: 'author-1',
         ownerDisplayName: 'Alice',
+        // 摘要用于「无 README」空态里的摘要盒（与技能侧同一块）。
+        summary: 'Demo summary',
         promptCopyCount: 4,
         canManageLifecycle: manager && !readOnly,
         status: active ? 'ACTIVE' : 'ARCHIVED',
@@ -108,7 +110,7 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
         manualInstallCommand: 'npm install demo --registry ' + registry,
         // 版本三件套与后端投影同形：草稿口径下 headline 就是 ownerPreviewVersion。
         headlineVersion: draft
-          ? { id: 2, version: '0.1.0', status: 'APPROVED' }
+          ? { id: 2, version: '0.1.0', status: rejected ? 'REJECTED' : draftStage }
           : { id: 1, version: '2.0.0', status: 'PUBLISHED' },
         publishedVersion: draft ? null : { id: 1, version: '2.0.0', status: publishedStatus },
         ownerPreviewVersion: draft
@@ -182,22 +184,36 @@ it('renders the owner preview for an unpublished plugin without any install info
   render(<PluginDetailPage />)
 
   const banner = screen.getByTestId('plugin-draft-banner')
-  expect(banner.textContent).toContain('plugin.draft.title')
-  // 固定上架口径文案与审核页同一句（PRD §6.5）。
-  expect(banner.textContent).toContain('plugin.review.notListed')
-  expect(banner.textContent).toContain('0.1.0')
-  expect(banner.textContent).toContain('plugin.draft.stage.APPROVED')
-  expect(banner.textContent).toContain('plugin.draft.visibilityLocked')
+  // 与技能详情页同形：卡片标题换成「未公开版本预览」，不再自造「尚未上架」。
+  expect(banner.textContent).toContain('plugin.detail.unpublishedPreviewTitle')
+  // 卡片内文字与技能详情页同一句：只交代「公众仍看到已发布版本」，不再追加审核口径与可见范围说明。
+  expect(banner.textContent).toContain('plugin.detail.unpublishedPreviewDescription')
+  expect(banner.textContent).not.toContain('plugin.review.notListed')
+  expect(banner.textContent).not.toContain('plugin.draft.visibilityLocked')
+  // 与技能侧同形：版本号只在版本信息条上出现一次，不再在卡片里重复。
+  expect(screen.getByRole('status').textContent).toContain('plugin.detail.viewingUnpublishedVersion 0.1.0')
   // 与技能侧 SkillDetailDTO 同口径：详情不带发布失败码，横幅只交代阶段，不出现错误行。
   expect(banner.querySelector('[role="alert"]')).toBeNull()
-  // 未上架没有可安装制品：不渲染安装块，也不给复制给 DSH 安装的入口与可见性编辑入口。
+  // 未上架没有可安装制品：不渲染安装块，复制给 DSH 安装的按钮按技能侧口径置灰，可见性编辑入口不出现。
   expect(screen.queryByText('plugin.pages.currentVersion 2.0.0')).toBeNull()
-  expect(screen.queryByRole('button', { name: 'plugin.detail.copyForDsh.button' })).toBeNull()
+  expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
   expect(screen.getByText('Managed scan evidence')).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: 'plugin.review.publishRetry' }))
   expect(retryPublish).toHaveBeenCalledWith('team', 'demo', '0.1.0')
+})
+
+it('labels the in-flight stage by its real status instead of a blanket review label', () => {
+  // 扫描失败不等于「审核中」：徽标与预览卡同屏时必须说同一件事。
+  manager = true
+  draft = true
+  draftStage = 'SCAN_FAILED'
+  render(<PluginDetailPage />)
+
+  // 徽标文案取草稿阶段键（扫描中 / 扫描未通过 / 等待审核），不用治理侧的「安全扫描中」。
+  expect(screen.getByText('plugin.draft.stage.SCAN_FAILED')).toBeTruthy()
+  expect(screen.queryByText('plugin.draft.stage.PENDING_REVIEW')).toBeNull()
 })
 
 it('hides both copy-prompt buttons when the published version is not actually PUBLISHED', () => {
@@ -207,37 +223,38 @@ it('hides both copy-prompt buttons when the published version is not actually PU
   render(<PluginDetailPage />)
 
   expect(screen.queryByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'plugin.detail.copyForDsh.button' })).toBeNull()
+  // 技能侧在这一状态也是灰按钮而不是隐藏：插件页跟着置灰，动作位置不跳。
+  expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.queryByText(/dsh plugin --profile/)).toBeNull()
 })
 
-it('renders the reviewer feedback when the owner preview was rejected', () => {
+it('renders the reviewer feedback in its own card when the owner preview was rejected', () => {
   manager = true
   draft = true
   rejected = true
   render(<PluginDetailPage />)
 
-  const banner = screen.getByTestId('plugin-draft-banner')
-  expect(banner.textContent).toContain('plugin.draft.stage.REJECTED')
-  expect(banner.textContent).toContain('plugin.detail.rejectedFeedbackLabel')
+  // 与技能详情页同形：驳回结论单独成卡，不再塞进琥珀色预览卡。
+  expect(screen.getByText('plugin.detail.rejectedFeedbackTitle')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.rejectedPreviewDescription')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.rejectedFeedbackLabel')).toBeTruthy()
   // 审核原文直接展示，不再只给一句通用提示。
-  expect(banner.textContent).toContain('README 缺少安装说明')
+  expect(screen.getByText('README 缺少安装说明')).toBeTruthy()
   expect(screen.getByText('plugin.detail.rejectedBadge')).toBeTruthy()
 })
 
 it('labels the UPLOADED stage for a private version that passed the scan', () => {
   // PRIVATE 版本免审：扫描通过后停在 UPLOADED，等作者显式确认发布（技能侧 confirm-publish 同构）。
-  // 这个阶段此前在插件链路不可达，阶段文案缺键会让横幅显示原始 key，此处钉住四语言键的存在。
   manager = true
   draft = true
   draftStage = 'UPLOADED'
   render(<PluginDetailPage />)
 
-  const banner = screen.getByTestId('plugin-draft-banner')
-  expect(banner.textContent).toContain('plugin.draft.stage.UPLOADED')
-  // 免审不等于已上架：仍不给任何可安装制品与确认前的安装入口。
+  // 免审不等于已上架：仍不给任何可安装制品，复制入口与技能侧一致地置灰。
   expect(screen.queryByText('plugin.pages.currentVersion 2.0.0')).toBeNull()
-  expect(screen.queryByRole('button', { name: 'plugin.detail.copyForDsh.button' })).toBeNull()
+  expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(true)
+  // 该阶段不在审核流程徽标里，只在版本行上出现。
+  expect(screen.queryByText('plugin.versionState.UPLOADED')).toBeNull()
 })
 
 it('derives the header badge from status and never folds hidden into it', () => {
@@ -285,6 +302,30 @@ it('shows visibility editing only for eligible managed details', () => {
   expect(screen.getByRole('button', { name: 'Change visibility' })).toHaveProperty('disabled', true)
 })
 
+it('renders the lifecycle card with the same three information boxes as the skill page', () => {
+  manager = true
+  pending = true
+  render(<PluginDetailPage />)
+
+  // 与技能详情页同一张卡：提示语 + 当前公开版本 / 待审核版本 / 容器状态三个信息盒。
+  expect(screen.getByText('plugin.detail.lifecycleTitle')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.lifecycleHint')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.lifecyclePublicVersionLabel')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.lifecyclePendingVersionLabel')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.lifecyclePendingVersionValue 2.1.0')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.lifecycleContainerStateLabel')).toBeTruthy()
+})
+
+it('swaps the lifecycle hint for the restore guidance when the plugin is archived', () => {
+  manager = true
+  active = false
+  render(<PluginDetailPage />)
+
+  expect(screen.getByText('plugin.detail.archivedPublishHint')).toBeTruthy()
+  expect(screen.queryByText('plugin.detail.lifecycleHint')).toBeNull()
+  expect(screen.getByText('plugin.detail.lifecycleNoPendingVersion')).toBeTruthy()
+})
+
 it('shows the owner-read-only banner and drops every management entry', () => {
   // 服务端在只读时把 canManageLifecycle 一并扣成 false，页面只负责提示条。
   manager = true
@@ -294,12 +335,16 @@ it('shows the owner-read-only banner and drops every management entry', () => {
   expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
 })
 
-it('offers withdrawal beside the published version, never beside a yanked version', () => {
+it('keeps the version history read-only — no yank or delete entry', () => {
+  // PRD §5 详情页只留只读版本历史：逐版本的撤下 / 删除入口都收回到治理侧，页面不提供。
   manager = true
+  currentUserId = 'author-1'
   render(<PluginDetailPage />)
   openVersionsTab()
-  expect(screen.getByRole('button', { name: 'Yank 2.0.0' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Yank 1.0.0' })).toBeNull()
+
+  expect(screen.queryByRole('button', { name: 'Yank 2.0.0' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'plugin.delete.deleteVersion' })).toBeNull()
+  expect(screen.getAllByText('v2.0.0').length).toBeGreaterThan(0)
 })
 
 it('S19 renders one copy action for the latest version and read-only history', async () => {
@@ -394,13 +439,12 @@ it('asks an anonymous visitor to log in when the detail answers 403', () => {
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/login' }))
 })
 
-it('keeps a retry action for the remaining failures', () => {
+it('keeps no retry action on the remaining failures, same as the skill detail page', () => {
   detailError = Object.assign(new Error('boom'), { status: 500 })
   render(<PluginDetailPage />)
 
   expect(screen.getByText('plugin.detail.accessDenied')).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.labels.retry' }))
-  expect(refetch).toHaveBeenCalled()
+  expect(screen.queryByRole('button', { name: 'plugin.labels.retry' })).toBeNull()
 })
 
 it('renders the README as the overview body when the plugin package has one', () => {
@@ -411,11 +455,17 @@ it('renders the README as the overview body when the plugin package has one', ()
   expect(screen.getByTestId('plugin-readme').textContent).toContain('# Demo')
 })
 
-it('falls back to the install block when the package has no README', () => {
+it('falls back to the skill-style empty overview when the package has no README', () => {
   render(<PluginDetailPage />)
 
-  // 204 → 空串：不渲染 README 块，也不编一段摘要冒充正文。
+  // 204 → 空串：不渲染 README 块，也不编一段正文；与技能侧同形给空态卡 + 摘要盒。
   expect(screen.queryByTestId('plugin-readme')).toBeNull()
+  expect(screen.getByText('plugin.detail.noSummaryTitle')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.noSummaryDescription')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.summaryLabel')).toBeTruthy()
+  // 头部摘要 + 空态里的摘要盒，同一段文字出现两次是设计：空态需要给出可读的替代内容。
+  expect(screen.getAllByText('Demo summary')).toHaveLength(2)
+  // 安装信息不再借位到概述里，仍在右侧栏的安装卡。
   expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
 })
 
@@ -432,6 +482,7 @@ it('offers hard delete to the plugin owner and to platform admins only', () => {
 })
 
 it('offers version deletion only for deletable version states', () => {
+  // 版本行的删除入口已按技能侧收敛掉：只验证版本历史仍按契约展示，不再出现删除按钮。
   manager = true
   currentUserId = 'author-1'
   versionRows = [
@@ -441,7 +492,7 @@ it('offers version deletion only for deletable version states', () => {
   render(<PluginDetailPage />)
   openVersionsTab()
 
-  // 草稿可删，已上架可撤不可删（先撤下再删）。
-  expect(screen.getByRole('button', { name: 'plugin.delete.deleteVersion' })).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'Yank 2.0.0' })).toBeTruthy()
+  expect(screen.getByText('v0.2.0')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'plugin.delete.deleteVersion' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Yank 2.0.0' })).toBeNull()
 })

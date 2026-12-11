@@ -25,17 +25,27 @@ describe('plugin governance split', () => {
   afterEach(cleanup)
 
   it('gives the owner archive and unarchive, and nothing else', async () => {
-    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ACTIVE" canManage />)
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ACTIVE" canManage hasPublishedVersion />)
     expect(buttons()).toEqual([copy.ARCHIVE])
   })
 
   it('swaps archive for unarchive once the plugin is archived', async () => {
-    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ARCHIVED" canManage />)
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ARCHIVED" canManage hasPublishedVersion={false} />)
+    expect(buttons()).toEqual([copy.UNARCHIVE])
+  })
+
+  it('hides archive while there is nothing published, and always offers unarchive', async () => {
+    // 技能侧同一口径：没有可下架的公开版本时归档按钮不渲染（skill-detail.tsx / my-skills.tsx 同一条判定）。
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ACTIVE" canManage hasPublishedVersion={false} />)
+    expect(buttons()).toEqual([])
+    cleanup()
+    // 归档后恢复不看版本：已归档的容器必须能救回来。
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ARCHIVED" canManage hasPublishedVersion />)
     expect(buttons()).toEqual([copy.UNARCHIVE])
   })
 
   it('renders no lifecycle action without the manage capability', async () => {
-    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ACTIVE" canManage={false} />)
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ACTIVE" canManage={false} hasPublishedVersion />)
     expect(buttons()).toEqual([])
   })
 

@@ -9,9 +9,9 @@
  * 为什么不在这一层渲染任何 UI：提交页、我的插件、命名空间插件 tab 共用本层，
  * 样式与按钮在各页面自己的组件里，避免同一逻辑出现多份。
  *
- * 契约要点（决策定稿 §二）：
- * - preview **不带空间**，只回 `fileId` + 包坐标 + 指纹 + warnings；
- * - publish 只收 `fileId / visibility / confirmWarnings`，包名与版本一律取预检行。
+ * 契约要点：
+ * - preview **不带空间、不落任何中间物**，只回包坐标 + 指纹 + warnings；
+ * - publish **重新携带同一份来源**（multipart），包名与版本一律取服务端的解析结果。
  */
 
 import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
@@ -40,9 +40,8 @@ export interface PluginPreviewPresentation {
   overview: string | null
 }
 
-/** 预检成功的冻结制品；`fileId` 是不透明键，客户端只原样回传。 */
+/** 预检结果：只是「这个包是什么」，不携带任何凭据（服务端不保存中间物）。 */
 export interface PluginPreviewResult {
-  fileId: string
   sha512: string | null
   packageName: string
   version: string
@@ -65,13 +64,16 @@ export interface PluginPreviewRequest {
 }
 
 /**
- * 受理请求：包坐标一律不传（全部来自预检行），只传「用户选了什么」与「用户写了什么」。
+ * 受理请求：<b>重新携带包来源</b>，与技能侧一致。
  *
+ * 包坐标不传（全部由服务端解析结果决定），这里只传「用户选了什么来源」与「用户写了什么」。
  * 展示三项留空（`undefined` / 空串）表示沿用包内自带值，不是清空。
  */
 export interface PluginPublishRequest {
   namespace: string
-  fileId: string
+  sourceType: PluginSubmissionSourceType
+  packageFile?: File | null
+  gitUrl?: string
   visibility: PluginSubmissionVisibility
   /** 用户确认过的预检提示码；漏确认会被服务端 400 拒绝。 */
   confirmWarnings?: string[]
@@ -164,13 +166,11 @@ export async function previewPlugin(request: PluginPreviewRequest): Promise<Plug
 
 /** 形状校验：服务端契约漂移时宁可报错，也不把 `undefined` 写进表单。 */
 function toPreviewResult(payload: PreviewWire): PluginPreviewResult {
-  if (typeof payload.fileId !== 'string' || payload.fileId.length === 0
-    || typeof payload.packageName !== 'string' || payload.packageName.length === 0
+  if (typeof payload.packageName !== 'string' || payload.packageName.length === 0
     || typeof payload.version !== 'string' || payload.version.length === 0) {
     throw new Error('Invalid plugin preview response')
   }
   return {
-    fileId: payload.fileId,
     sha512: payload.sha512 ?? null,
     packageName: payload.packageName,
     version: payload.version,
@@ -190,27 +190,35 @@ function toPreviewResult(payload: PreviewWire): PluginPreviewResult {
 }
 
 /**
- * 受理一次发布：把 `fileId` 变成一个 `DRAFT` 版本，异步进入扫描。
+ * 受理一次发布：一个请求完成「上传 → 解析 → 建版本」，异步进入扫描。
  *
- * 幂等：同一个 `fileId` 重复受理会重放同一个版本，不会建第二个。
+ * 与预检同形：同一个 `sourceType`、同一份字节。服务端重新解析并重新计算指纹，
+ * 因此不存在「预览看到的包」与「发布的包」不是同一份的可能。
  */
 export async function publishPlugin(request: PluginPublishRequest): Promise<PluginSubmissionAccepted> {
+  const form = new FormData()
+  form.append('sourceType', request.sourceType)
+  form.append('visibility', request.visibility)
+  if (request.sourceType === 'git') {
+    form.append('gitUrl', request.gitUrl ?? '')
+  } else {
+    if (!request.packageFile) {
+      throw new Error('publish requires a package file')
+    }
+    form.append('package', request.packageFile)
+  }
+  for (const warning of request.confirmWarnings ?? []) {
+    form.append('confirmWarnings', warning)
+  }
+  if (request.displayName) form.append('displayName', request.displayName)
+  if (request.shortDescription) form.append('shortDescription', request.shortDescription)
+  if (request.overview) form.append('overview', request.overview)
+  if (request.avatarAction) form.append('avatarAction', request.avatarAction)
+  if (request.avatarUploadId) form.append('avatarUploadId', request.avatarUploadId)
+
   const payload = await fetchJson<AcceptedWire>(
     `${WEB_API_PREFIX}/plugins/${encodeURIComponent(request.namespace)}/publish`,
-    {
-      method: 'POST',
-      headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({
-        fileId: request.fileId,
-        visibility: request.visibility,
-        confirmWarnings: request.confirmWarnings ?? [],
-        displayName: request.displayName ?? null,
-        shortDescription: request.shortDescription ?? null,
-        overview: request.overview ?? null,
-        avatarAction: request.avatarAction ?? 'KEEP',
-        avatarUploadId: request.avatarUploadId ?? null,
-      }),
-    },
+    { method: 'POST', headers: getCsrfHeaders(), body: form },
   )
   if (typeof payload?.versionId !== 'number' || typeof payload?.status !== 'string') {
     throw new Error('Invalid plugin publish response')

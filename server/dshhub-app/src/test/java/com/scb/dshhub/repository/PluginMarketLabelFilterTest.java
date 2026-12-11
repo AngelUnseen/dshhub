@@ -106,6 +106,11 @@ class PluginMarketLabelFilterTest {
                 var pluginIds = (java.util.List<Long>) invocation.getArgument(0);
                 return pluginIds.contains(published.getPluginId()) ? List.of(published) : List.of();
             });
+            // 摘要里的版本三件套由整页投影读「全部版本」得出，与筛选判定用的同一份数据。
+            when(versions.findByPluginIdIn(anyList())).thenAnswer(invocation -> {
+                var pluginIds = (java.util.List<Long>) invocation.getArgument(0);
+                return pluginIds.contains(published.getPluginId()) ? List.of(published) : List.of();
+            });
             when(versions.findByPluginId(any())).thenReturn(List.of());
             when(versions.findAwaitingPublicationByPluginIdIn(anyList())).thenReturn(List.of());
             when(namespaces.findBySlug("sample")).thenReturn(java.util.Optional.of(namespace));
@@ -178,7 +183,9 @@ class PluginMarketLabelFilterTest {
                     org.springframework.data.domain.PageRequest.of(0, 10)).getTotalElements()).isZero();
             var workspace = new JpaMyPluginQueryRepository(session, namespaces, versions,
                     new PluginNamespaceContexts(), query,
-                    new PluginOwnerDisplayNames(mock(UserAccountRepository.class)));
+                    new PluginOwnerDisplayNames(mock(UserAccountRepository.class)),
+                    new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(
+                            versions, new com.fasterxml.jackson.databind.ObjectMapper()));
             // 「我的插件」同样不检索 npm 包名：`dsh-` 只出现在 packageName 上，应 0 命中。
             assertThat(workspace.findOwnPlugins("owner", "dsh-", null)).isEmpty();
             assertThat(workspace.findOwnPlugins("someone-else", "match", null)).isEmpty();

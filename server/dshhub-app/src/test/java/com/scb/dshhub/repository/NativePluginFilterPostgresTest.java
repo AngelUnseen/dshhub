@@ -7,8 +7,10 @@ import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.service.plugin.PluginNamespaceContexts;
 import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
@@ -16,12 +18,15 @@ import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.support.PostgresTestImage;
 import java.sql.Timestamp;
 import java.time.Instant;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -44,8 +49,21 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @ActiveProfiles("test")
 @Testcontainers(disabledWithoutDocker = true)
 @Import({JpaMyPluginQueryRepository.class, JpaHiddenPluginQueryRepository.class,
-        PluginNamespaceContexts.class, PluginOwnerDisplayNames.class})
+        PluginNamespaceContexts.class, PluginOwnerDisplayNames.class,
+        NativePluginFilterPostgresTest.ProjectionConfig.class})
 class NativePluginFilterPostgresTest {
+
+    /**
+     * 摘要投影是 {@code JpaMyPluginQueryRepository} 的构造依赖；{@code @DataJpaTest} 切片只装配
+     * JPA 仓储，不会扫描 domain 层的 {@code @Service}，也不带 Jackson 自动配置，因此显式给一份。
+     */
+    @TestConfiguration
+    static class ProjectionConfig {
+        @Bean
+        PluginLifecycleProjectionService pluginLifecycleProjectionService(PluginVersionRepository versions) {
+            return new PluginLifecycleProjectionService(versions, new ObjectMapper());
+        }
+    }
 
     @Container
     private static final PostgreSQLContainer<?> POSTGRES =
@@ -162,6 +180,25 @@ class NativePluginFilterPostgresTest {
                 .getContent()).extracting(Plugin::getSlug).containsExactly("cross-owner-hidden");
         assertThat(hiddenQueries.search("", other.getId(), PageRequest.of(0, 10))
                 .getTotalElements()).isEqualTo(1);
+    }
+
+    /**
+     * 「我的插件」owner 快查询：隐藏是平台裁决，任何作者维度筛选都不再吐出被隐藏的插件；
+     * 归档只是作者治理终态，仍留在结果里交给应用服务按 filter 判定。
+     * 与技能侧 {@code findVisibleByOwnerId} 同一口径。
+     */
+    @Test
+    void ownerFilterKeepsArchivedButDropsHidden() {
+        var team = namespace("owner-filter-native");
+        Instant base = Instant.parse("2026-01-01T00:00:00Z");
+        plugin("archived-visible", "owner", team.getId(), PluginStatus.ARCHIVED, false, base);
+        plugin("archived-hidden", "owner", team.getId(), PluginStatus.ARCHIVED, true, base.plusSeconds(1));
+        plugin("active-hidden", "owner", team.getId(), PluginStatus.ACTIVE, true, base.plusSeconds(2));
+        plugin("active-visible", "owner", team.getId(), PluginStatus.ACTIVE, false, base.plusSeconds(3));
+
+        assertThat(pendingQueries.findOwnPlugins("owner", null, null))
+                .extracting(Plugin::getSlug)
+                .containsExactlyInAnyOrder("archived-visible", "active-visible");
     }
 
     private Namespace namespace(String slug) {

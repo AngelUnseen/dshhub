@@ -136,6 +136,39 @@ public class PluginLifecycleProjectionService {
         return buildProjection(published, preview);
     }
 
+    /**
+     * 作者视角的<b>整页</b>投影：一次批量读入本页所有插件的版本，再按
+     * {@link #projectForOwnerSummary} 的同一套规则逐条解析。
+     *
+     * <p>存在意义只有一条：分页列表不能按行回查版本（一页 10 行会变成 10 次查询），
+     * 而判定规则必须与单条入口逐字一致，否则列表徽标与详情页会对不上。
+     *
+     * @param plugins 本页插件
+     * @return 插件 id → 投影；页内没有版本的插件也会得到全空的投影，调用方无需判空
+     */
+    public Map<Long, Projection> projectForOwnerSummaries(List<Plugin> plugins) {
+        if (plugins.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> ids = plugins.stream().map(Plugin::getId).filter(Objects::nonNull).distinct().toList();
+        Map<Long, List<PluginVersion>> versionsByPlugin = new HashMap<>();
+        for (PluginVersion version : pluginVersionRepository.findByPluginIdIn(ids)) {
+            versionsByPlugin.computeIfAbsent(version.getPluginId(), key -> new ArrayList<>()).add(version);
+        }
+
+        Map<Long, Projection> result = new HashMap<>();
+        for (Plugin plugin : plugins) {
+            List<PluginVersion> versions = versionsByPlugin.getOrDefault(plugin.getId(), List.of());
+            PluginVersion published = versions.stream()
+                    .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHED)
+                    .max(PUBLISHED_RECENCY)
+                    .orElse(null);
+            result.put(plugin.getId(), buildProjection(published,
+                    resolveNewerNonPublishedVersion(versions, published)));
+        }
+        return result;
+    }
+
     /** 隐藏治理视图：跨 owner 的一页插件，只批量解析已上架版本，不解析 owner 预览。 */
     public Map<Long, Projection> projectPublishedSummaries(List<Plugin> plugins) {
         if (plugins.isEmpty()) {
@@ -196,7 +229,16 @@ public class PluginLifecycleProjectionService {
      * 早于上架版本的拒绝 / 待审历史视为已结算，不参与筛选。
      */
     private PluginVersion resolveNewerNonPublishedVersion(Plugin plugin, PluginVersion publishedVersion) {
-        return pluginVersionRepository.findByPluginId(plugin.getId()).stream()
+        return resolveNewerNonPublishedVersion(pluginVersionRepository.findByPluginId(plugin.getId()), publishedVersion);
+    }
+
+    /**
+     * 单插件与整页投影共用的规则实现：只把比已上架版本更新的非 PUBLISHED / 非 YANKED 版本当作在途工作版本。
+     * 两处若各写一遍，列表与详情的徽标迟早会分叉。
+     */
+    private PluginVersion resolveNewerNonPublishedVersion(List<PluginVersion> versions,
+                                                         PluginVersion publishedVersion) {
+        return versions.stream()
                 .filter(version -> version.getStatus() != PluginVersionStatus.PUBLISHED
                         && version.getStatus() != PluginVersionStatus.YANKED)
                 .filter(version -> publishedVersion == null || RECENCY.compare(version, publishedVersion) > 0)

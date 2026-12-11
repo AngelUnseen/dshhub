@@ -105,7 +105,7 @@ public class PluginPackageMaterializer {
     private StagedPackage materializeAcceptedVersion(PluginVersion version, String packageName) {
         Path workDir = createWorkDir(version.getId());
         try {
-            String stagedKey = version.getStagedTarballKey();
+            String stagedKey = version.getTarballKey();
             if (stagedKey == null || stagedKey.isBlank()) {
                 throw new DomainGoneException("plugin.error.stagedPackagePurged", "PLUGIN_FILE_PACKAGE_PURGED", Map.of("purgedAt", "", "retentionDays", 0));
             }

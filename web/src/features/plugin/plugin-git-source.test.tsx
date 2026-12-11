@@ -54,7 +54,6 @@ const GIT_ERROR: PreviewReply = { kind: 'error', status: 400, errorCode: 'PLUGIN
 const GIT_OK: PreviewReply = {
   kind: 'ok',
   body: {
-    fileId: 'preview-key-git',
     sha512: 'b'.repeat(64),
     packageName: '@team/git-demo',
     version: '2.0.0',
@@ -70,7 +69,6 @@ const ZIP_OK: PreviewReply = {
   kind: 'ok',
   body: {
     ...(GIT_OK.body as Record<string, unknown>),
-    fileId: 'preview-key-zip',
     packageName: '@team/folder-demo',
     sourceType: 'zip',
     resolved: null,

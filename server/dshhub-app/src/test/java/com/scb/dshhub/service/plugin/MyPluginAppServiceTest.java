@@ -41,39 +41,35 @@ class MyPluginAppServiceTest {
     void unfilteredListUsesOwnerIdFastPathAndEnrichesPublicationState() {
         Plugin plugin = plugin(7L, PluginStatus.ACTIVE, false);
         PluginSummaryResponse summary = summary(7L);
-        PluginVersion awaiting = mock(PluginVersion.class);
         var pageable = PageRequest.of(1, 10);
-        when(plugins.findByOwnerId("owner", pageable))
+        when(plugins.findVisibleByOwnerId("owner", pageable))
                 .thenReturn(new PageImpl<>(List.of(plugin), pageable, 21));
         when(queries.getPluginSummaries(List.of(plugin), "owner")).thenReturn(List.of(summary));
-        when(queries.getAwaitingPublication(List.of(plugin))).thenReturn(Map.of(7L, awaiting));
-        when(awaiting.getVersion()).thenReturn("2.0.0");
-        when(awaiting.getPublishError()).thenReturn("publish.failed");
 
         var page = service.listMyPlugins("owner", 1, 10);
 
+        // 待发布版本由查询仓储从生命周期投影写入摘要，服务层不再二次补写。
         assertThat(page.items()).containsExactly(
-                summary.withPublication("2.0.0", "publish.failed")
-                        .withManagementState(new PluginSummaryResponse.ManagementState(false)));
+                summary.withManagementState(new PluginSummaryResponse.ManagementState(false)));
         assertThat(page.total()).isEqualTo(21);
         assertThat(page.page()).isEqualTo(1);
         assertThat(page.size()).isEqualTo(10);
         verify(queries, never()).findOwnPlugins(any(), any(), any());
+        verify(queries, never()).getAwaitingPublication(anyList());
     }
 
     @Test
     void invalidFilterFallsBackToAll() {
         Plugin plugin = plugin(7L, PluginStatus.ACTIVE, false);
         var pageable = PageRequest.of(0, 10);
-        when(plugins.findByOwnerId("owner", pageable))
+        when(plugins.findVisibleByOwnerId("owner", pageable))
                 .thenReturn(new PageImpl<>(List.of(plugin), pageable, 1));
         when(queries.getPluginSummaries(List.of(plugin), "owner")).thenReturn(List.of(summary(7L)));
-        when(queries.getAwaitingPublication(List.of(plugin))).thenReturn(Map.of());
 
         var page = service.listMyPlugins("owner", 0, 10, "NOT_A_FILTER", Set.of());
 
         assertThat(page.total()).isEqualTo(1);
-        verify(plugins).findByOwnerId("owner", pageable);
+        verify(plugins).findVisibleByOwnerId("owner", pageable);
         verify(queries, never()).findOwnPlugins(any(), any(), any());
     }
 
@@ -84,7 +80,6 @@ class MyPluginAppServiceTest {
         when(queries.findPendingPlugins("owner", null, null, pageable))
                 .thenReturn(new PageImpl<>(List.of(pending), pageable, 1));
         when(queries.getPluginSummaries(List.of(pending), "owner")).thenReturn(List.of(summary(1L)));
-        when(queries.getAwaitingPublication(List.of(pending))).thenReturn(Map.of());
 
         var page = service.listMyPlugins("owner", 0, 10, "PENDING_REVIEW", Set.of());
 
@@ -191,17 +186,19 @@ class MyPluginAppServiceTest {
     }
 
     @Test
-    void archivedFilterWinsOverHiddenFlag() {
-        Plugin archived = plugin(1L, PluginStatus.ARCHIVED, true);
+    void archivedFilterExcludesHiddenPluginsLikeSkillSide() {
+        // 隐藏 + 归档：只该出现在 HIDDEN 视图，不该被作者维度「已归档」筛选吐出来。
+        Plugin hiddenArchived = plugin(1L, PluginStatus.ARCHIVED, true);
+        Plugin archived = plugin(3L, PluginStatus.ARCHIVED, false, true);
         Plugin visible = plugin(2L, PluginStatus.ACTIVE, false, true);
-        when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(archived, visible));
-        when(queries.getAwaitingPublication(List.of(archived, visible))).thenReturn(Map.of());
-        when(queries.getPluginSummaries(List.of(archived), "owner")).thenReturn(List.of(summary(1L)));
+        when(queries.findOwnPlugins("owner", null, null)).thenReturn(List.of(hiddenArchived, archived, visible));
+        when(queries.getAwaitingPublication(List.of(hiddenArchived, archived, visible))).thenReturn(Map.of());
+        when(queries.getPluginSummaries(List.of(archived), "owner")).thenReturn(List.of(summary(3L)));
         when(queries.getAwaitingPublication(List.of(archived))).thenReturn(Map.of());
 
         var page = service.listMyPlugins("owner", 0, 10, "ARCHIVED", Set.of());
 
-        assertThat(page.items()).containsExactly(managed(1L));
+        assertThat(page.items()).containsExactly(managed(3L));
         assertThat(page.total()).isEqualTo(1);
         verify(projections, never()).projectForOwnerSummary(any());
     }
@@ -210,10 +207,9 @@ class MyPluginAppServiceTest {
     void formerTeamMemberIsProjectedReadOnlyOnTheOwnerWorkspace() {
         Plugin plugin = plugin(7L, PluginStatus.ACTIVE, false);
         var pageable = PageRequest.of(0, 10);
-        when(plugins.findByOwnerId("owner", pageable))
+        when(plugins.findVisibleByOwnerId("owner", pageable))
                 .thenReturn(new PageImpl<>(List.of(plugin), pageable, 1));
         when(queries.getPluginSummaries(List.of(plugin), "owner")).thenReturn(List.of(summary(7L)));
-        when(queries.getAwaitingPublication(List.of(plugin))).thenReturn(Map.of());
         when(ownerAccess.isReadOnly(plugin, "owner", Set.of())).thenReturn(true);
 
         var page = service.listMyPlugins("owner", 0, 10);

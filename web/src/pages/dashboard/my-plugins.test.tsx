@@ -101,7 +101,7 @@ it('combines URL filters and returns to the first page when the status changes',
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
     '/api/web/me/plugins?page=1&size=10&filter=PUBLISHED&q=dev+tool&namespace=team', expect.anything(),
   ))
-  fireEvent.click(screen.getByRole('button', { name: 'mySkills.filters.PENDING_REVIEW' }))
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.owned.filters.PENDING_REVIEW' }))
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
     '/api/web/me/plugins?page=0&size=10&filter=PENDING_REVIEW&q=dev+tool&namespace=team', expect.anything(),
   ))
@@ -169,9 +169,9 @@ it('状态筛选与「我的技能」共用同一份口径：超管不再多出�
   await waitFor(() => expect(fetchJsonMock).toHaveBeenCalledWith(
     '/api/web/me/plugins?page=0&size=10', expect.anything(),
   ))
-  expect(screen.queryByRole('button', { name: 'mySkills.filters.PENDING_REVIEW' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'mySkills.filters.REJECTED' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'mySkills.filters.HIDDEN' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'plugin.owned.filters.PENDING_REVIEW' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'plugin.owned.filters.REJECTED' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'plugin.owned.filters.HIDDEN' })).toBeTruthy()
 })
 
 describe('My Plugins 与 My Skills 同形的卡片信息（P2 展示统一）', () => {
@@ -231,8 +231,8 @@ describe('My Plugins 与 My Skills 同形的卡片信息（P2 展示统一）', 
 describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
   it('does not offer the platform HIDDEN filter to non-superadmins', async () => {
     renderPage()
-    expect(screen.queryByRole('button', { name: 'mySkills.filters.HIDDEN' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'mySkills.filters.ALL' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'plugin.owned.filters.HIDDEN' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'plugin.owned.filters.ALL' })).toBeTruthy()
   })
 
   it('shows the awaiting-publish block with the queued version for upload-sourced plugins', async () => {
@@ -322,5 +322,41 @@ describe('My Plugins publish-chain visibility (tasks.md T13)', () => {
     expect(alert.textContent).toBe('plugin.error.npmUnauthorized')
     // 失败不清空等待面：作者仍然看得见卡在哪一步。
     expect(screen.getByText(/plugin\.review\.awaitingPublish · 1\.0\.0/, { selector: 'span' })).toBeTruthy()
+  })
+})
+
+describe('与「我的技能」同形的行内结构', () => {
+  it('待审更新显示「更新待审核」与版本差异，并给出更新按钮与更多菜单', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({
+      headlineVersion: { id: 2, version: '2.0.0', status: 'PENDING_REVIEW' },
+      publishedVersion: { id: 1, version: '1.0.0', status: 'PUBLISHED' },
+      ownerPreviewVersion: { id: 2, version: '2.0.0', status: 'PENDING_REVIEW' },
+      resolutionMode: 'PUBLISHED',
+      statusKey: 'plugin.visibility.status.published',
+    })]))
+    renderPage()
+    // 待审更新与技能侧同一句话，不再退化成「未上架」。
+    await screen.findByText('mySkills.statusUpdatePendingReview')
+    expect(screen.getByText('mySkills.versionDifference(2.0.0|1.0.0)')).toBeTruthy()
+    expect(document.querySelector('[data-analytics-id="plugin.owned.update.open"]')).not.toBeNull()
+    expect(screen.getByRole('button', { name: 'mySkills.moreActionsFor(demo)' })).toBeTruthy()
+  })
+
+  it('整卡可点进详情，已隐藏的卡片不提供点击与埋点', async () => {
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({
+      publishedVersion: { id: 1, version: '1.0.0', status: 'PUBLISHED' },
+    })]))
+    renderPage()
+    await waitFor(() => expect(document.querySelector('[data-analytics-id="plugin.owned.open"]')).not.toBeNull())
+    expect(screen.getByText('@team/demo')).toBeTruthy()
+
+    cleanup()
+    fetchJsonMock.mockResolvedValue(pageOf([makeItem({
+      publishedVersion: { id: 1, version: '1.0.0', status: 'PUBLISHED' },
+      hidden: true,
+    })]))
+    renderPage()
+    await screen.findByText('plugin.visibility.namespaceList.status.HIDDEN')
+    expect(document.querySelector('[data-analytics-id="plugin.owned.open"]')).toBeNull()
   })
 })

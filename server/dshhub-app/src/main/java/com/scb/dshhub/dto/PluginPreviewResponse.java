@@ -3,21 +3,19 @@ package com.scb.dshhub.dto;
 import java.util.List;
 
 /**
- * {@code POST /api/v1|/api/web/plugins/preview} 的 200 载荷（决策定稿 §二）。
+ * {@code POST /api/v1|/api/web/plugins/preview} 的 200 载荷。
  *
  * <p>与技能侧预检同形：<b>只有一种成功形态</b>。检查不通过一律走 4xx/5xx 异常
  * （git 的 {@code PLUGIN_GIT_*} 一族由 {@code GitErrors} 决定状态码），
  * 不再用 {@code ok=false} 把失败包装成 200，也不在成功体里携带 {@code checks}/{@code errorCode}。
  *
- * <p>{@code fileId} 是不透明的裸对象键，客户端只负责原样回传，<b>不解析、不拼接</b>。
- * 服务端也不会把它写进日志、审计或错误体（决策定稿 §四「不外溢」）。
+ * <p><b>没有凭据字段</b>：预检只做解析，不落对象、不落表，因此没有可回传的 handle。
+ * 发布请求会重新携带字节并由服务端重新解析——两份结果由包的字节本身保证一致。
  *
- * @param fileId            受理凭据
  * @param warnings          需要用户确认的提示（{@code confirmWarnings}）；无提示时空数组
  * @param resolved          git 侧解析出的默认分支与 commit；zip 侧为 {@code null}
  */
-public record PluginPreviewResponse(String fileId,
-                                    String sha512,
+public record PluginPreviewResponse(String sha512,
                                     String packageName,
                                     String version,
                                     String sourceType,

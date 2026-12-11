@@ -69,13 +69,8 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_RATE_SUBMIT_LIMITED',
   'PLUGIN_RATE_REPORT_LIMITED',
   'PLUGIN_RATE_SCAN_LIMITED',
-    // G. 预检制品（6 条）——`POST /plugins/preview` 冻结的 `fileId` 在受理时可能已失效。
-    // 六条都是「重新选包」一类，没有可点拨的动作按钮，guidance 一律 NONE。
-  'PLUGIN_PREVIEW_KEY_INVALID',
-  'PLUGIN_PREVIEW_NOT_FOUND',
-  'PLUGIN_PREVIEW_OWNERSHIP_MISMATCH',
-  'PLUGIN_PREVIEW_EXPIRED',
-  'PLUGIN_PREVIEW_REFERENCED',
+    // G. 预检提示（1 条）——预检不落任何中间物，因此只剩「提示没确认」这一种可失败形态。
+    // 动作是先确认再重发，没有可点拨的按钮，guidance 为 NONE。
   'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED',
     // 异步扫描终态错误码（3 条）
   'PLUGIN_SCAN_RED_LINE',
@@ -157,11 +152,6 @@ const CODE_TO_I18N_KEY: Readonly<Record<PluginErrorCode, string>> = {
   PLUGIN_RATE_SUBMIT_LIMITED: 'plugin.error.submitRateLimited',
   PLUGIN_RATE_REPORT_LIMITED: 'plugin.error.reportRateLimited',
   PLUGIN_RATE_SCAN_LIMITED: 'plugin.error.scanRateLimited',
-  PLUGIN_PREVIEW_KEY_INVALID: 'plugin.error.previewKeyInvalid',
-  PLUGIN_PREVIEW_NOT_FOUND: 'plugin.error.previewNotFound',
-  PLUGIN_PREVIEW_OWNERSHIP_MISMATCH: 'plugin.error.previewOwnershipMismatch',
-  PLUGIN_PREVIEW_EXPIRED: 'plugin.error.previewExpired',
-  PLUGIN_PREVIEW_REFERENCED: 'plugin.error.previewReferenced',
   PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED: 'plugin.error.previewWarningsUnconfirmed',
   PLUGIN_SCAN_RED_LINE: 'plugin.error.scanRedLine',
   PLUGIN_SCAN_FAILED: 'plugin.error.scanFailed',
@@ -218,11 +208,6 @@ const CODE_TO_GUIDANCE: Readonly<Record<PluginErrorCode, PluginErrorGuidance>> =
   PLUGIN_RATE_SUBMIT_LIMITED: 'RETRY_LATER',
   PLUGIN_RATE_REPORT_LIMITED: 'RETRY_LATER',
   PLUGIN_RATE_SCAN_LIMITED: 'RETRY_LATER',
-  PLUGIN_PREVIEW_KEY_INVALID: 'NONE',
-  PLUGIN_PREVIEW_NOT_FOUND: 'NONE',
-  PLUGIN_PREVIEW_OWNERSHIP_MISMATCH: 'NONE',
-  PLUGIN_PREVIEW_EXPIRED: 'NONE',
-  PLUGIN_PREVIEW_REFERENCED: 'NONE',
   PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED: 'NONE',
   PLUGIN_SCAN_RED_LINE: 'NONE',
   PLUGIN_SCAN_FAILED: 'RETRY_LATER',
