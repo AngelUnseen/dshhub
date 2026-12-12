@@ -18,6 +18,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;

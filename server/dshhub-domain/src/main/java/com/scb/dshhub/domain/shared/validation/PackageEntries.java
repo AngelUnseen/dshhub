@@ -60,6 +60,88 @@ public final class PackageEntries {
                 "README", "body", "README.txt", "readme.txt");
     }
 
+    /**
+     * 打包工具携带的系统垃圾：{@code __MACOSX/} 整树、任意层级的 {@code .DS_Store} 与
+     * {@code ._*} 资源分叉文件。
+     *
+     * <p>zip 与 git 两条来源共用这一份判定：不跳过就会把 macOS 元数据当成包内容写进制品，
+     * 同一个仓库"填地址"和"传 zip"于是得到两个指纹。传入的路径应当已经归一化过。
+     */
+    public static boolean isSkippedMetadata(String path) {
+        if (path == null || path.isEmpty()) {
+            return false;
+        }
+        if (path.startsWith("__MACOSX/") || path.equals("__MACOSX")) {
+            return true;
+        }
+        int slash = path.lastIndexOf('/');
+        String fileName = slash < 0 ? path : path.substring(slash + 1);
+        return fileName.equals(".DS_Store") || fileName.startsWith("._");
+    }
+
+    /**
+     * 剥离只有一层的顶层目录：{@code my-plugin/package.json} → {@code package.json}。
+     *
+     * <p>插件包解包后用它：作者压缩「文件夹本身」是最常见的上传动作，
+     * 多出来的那层目录会让包根找不到清单、补丁与入口文件，还会被原样写进制品。
+     * 只有「所有条目都在同一个目录下」时才剥离，混装的包一律不动。
+     *
+     * @return 剥离后的清单；无需剥离时返回入参本身
+     */
+    public static List<PackageEntry> stripSingleRootDirectory(List<PackageEntry> entries) {
+        if (entries == null || entries.isEmpty()) {
+            return entries;
+        }
+        String prefix = singleRootPrefix(entries);
+        if (prefix == null) {
+            return entries;
+        }
+        return entries.stream()
+                .map(entry -> new PackageEntry(
+                        entry.path().substring(prefix.length()),
+                        entry.content(),
+                        entry.size(),
+                        entry.contentType()))
+                .toList();
+    }
+
+    /**
+     * 所有条目共有的唯一顶层目录前缀（带结尾 {@code /}）；没有或不止一层时返回 {@code null}。
+     *
+     * <p>只要有一条直接落在包根，就不再认为存在唯一顶层目录——那是一个混装的包，
+     * 剥离任何一层都会改变作者的原本结构。
+     */
+    public static String singleRootPrefix(List<PackageEntry> entries) {
+        if (entries == null || entries.isEmpty()) {
+            return null;
+        }
+        String prefix = null;
+        for (PackageEntry entry : entries) {
+            int slash = entry.path().indexOf('/');
+            if (slash <= 0) {
+                return null;
+            }
+            String segment = entry.path().substring(0, slash + 1);
+            if (prefix == null) {
+                prefix = segment;
+            } else if (!prefix.equals(segment)) {
+                return null;
+            }
+        }
+        return prefix;
+    }
+
+    /**
+     * 清单文件所在目录前缀（带结尾 {@code /}），根目录返回空串。
+     *
+     * <p>清单里的 {@code dsh.bundle.patch}、{@code main} 都是相对清单自身所在目录的，
+     * 不是相对归档根目录——两者在「没被剥离顶层目录」的包里并不相同。
+     */
+    public static String directoryOf(PackageEntry entry) {
+        int slash = entry.path().lastIndexOf('/');
+        return slash < 0 ? "" : entry.path().substring(0, slash + 1);
+    }
+
     public static int fileCount(List<PackageEntry> entries) {
         return entries.size();
     }

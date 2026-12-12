@@ -1,15 +1,20 @@
 package com.scb.dshhub.controller.support;
 
-import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
-import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackagePaths;
+import com.scb.dshhub.domain.shared.validation.PackageRawFile;
 import com.scb.dshhub.infra.plugin.archive.SafeZipExtractor;
-import com.scb.dshhub.service.plugin.PluginGitPreviewSource;
+import com.scb.dshhub.infra.plugin.git.GitRepositorySource;
+import com.scb.dshhub.infra.plugin.git.GitResolvedRef;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -17,15 +22,17 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 插件包来源提取：ZIP 读上传字节，Git 读默认分支的文件树。
+ * 插件包来源提取：把上传字节或仓库默认分支转成同一份包内文件清单。
  *
- * <p>与技能侧 {@link SkillPackageArchiveExtractor} 同角色：只负责「把包内的文件取出来」，
- * 不解析 {@code package.json}、不判定包是否合规——那些规则在
- * {@link com.scb.dshhub.service.plugin.PluginPackageValidator} 与
- * {@link com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser} 里，
- * 预览、受理、物化三条路径共用同一份，换入口不会得到不同结论。
+ * <p>与技能侧 {@link SkillPackageArchiveExtractor} 同角色、同结构：一个类里做完「取字节 →
+ * 逐条判定 → 构造 {@code PackageEntry}」，不解析 {@code package.json}、不判定包是否合规
+ * ——那些规则在 {@link com.scb.dshhub.domain.plugin.validation.PluginPackageValidator} 与
+ * {@link com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser} 里，预览、受理、物化三条路径共用同一份。
  *
- * <p>两条来源的差异只到「怎么拿到字节」为止，返回的 {@link ExtractionResult} 之后完全同形。
+ * <p><b>本类是唯一构造 {@code PackageEntry} 的地方。</b>zip 与 git 只负责把
+ * {@link PackageRawFile}（原始条目名 + 字节）交出来；路径归一化、系统垃圾跳过、
+ * {@code .git} 拒绝、资源上限、同名折叠与 MIME 全部收在 {@link #toEntries} 里：
+ * 同一个仓库"填地址"和"传 zip"必须得到同一份清单，否则会算出两个 sha512、两个制品。
  */
 @Component
 public class PluginPackageArchiveExtractor {
@@ -43,17 +50,14 @@ public class PluginPackageArchiveExtractor {
 
     private final SafeZipExtractor zipExtractor;
     private final ArchiveLimits archiveLimits;
-    private final PluginGitPreviewSource gitPreviewSource;
-    private final GitSourceConfig gitSourceConfig;
+    private final GitRepositorySource gitRepositorySource;
 
     public PluginPackageArchiveExtractor(SafeZipExtractor zipExtractor,
                                          ArchiveLimits archiveLimits,
-                                         PluginGitPreviewSource gitPreviewSource,
-                                         GitSourceConfig gitSourceConfig) {
+                                         GitRepositorySource gitRepositorySource) {
         this.zipExtractor = Objects.requireNonNull(zipExtractor);
         this.archiveLimits = Objects.requireNonNull(archiveLimits);
-        this.gitPreviewSource = Objects.requireNonNull(gitPreviewSource);
-        this.gitSourceConfig = gitSourceConfig == null ? GitSourceConfig.disabled() : gitSourceConfig;
+        this.gitRepositorySource = Objects.requireNonNull(gitRepositorySource);
     }
 
     /**
@@ -75,9 +79,10 @@ public class PluginPackageArchiveExtractor {
      */
     public ExtractionResult extract(byte[] bytes, String gitUrl) {
         if (gitUrl != null && !gitUrl.isBlank()) {
-            GitCloneUrl url = GitCloneUrl.parse(gitUrl, gitSourceConfig);
-            PluginGitPreviewSource.Result result = gitPreviewSource.preview(url);
-            return new ExtractionResult(result.entries(), url.canonicalUrl(), result.ref());
+            // 地址归一、白名单、预检、clone、临时目录、清理全在 infra；这里只拿结果。
+            GitRepositorySource.Export source = gitRepositorySource.export(gitUrl);
+            // 仓库根就是包根：不剥离顶层目录，剥离会让「根目录必须有 package.json」的判定漂移。
+            return new ExtractionResult(toEntries(source.files()), source.canonicalUrl(), source.ref());
         }
         if (bytes == null || bytes.length == 0) {
             throw new IllegalArgumentException("A plugin package file or a git repository URL is required");
@@ -87,8 +92,96 @@ public class PluginPackageArchiveExtractor {
                     "PLUGIN_ARCHIVE_TOO_LARGE",
                     Map.of("actualBytes", bytes.length, "limitBytes", MAX_UPLOAD_BYTES));
         }
-        return new ExtractionResult(
-                zipExtractor.extract(new ByteArrayInputStream(bytes), archiveLimits, bytes.length),
-                null, null);
+        List<PackageEntry> entries = PackageEntries.stripSingleRootDirectory(
+                // 与技能侧同一份归一化：「压缩文件夹本身」会多出一层顶层目录，不剥离的话
+                // 包根找不到 package.json / 补丁 / 入口文件，制品也会变成 package/<dir>/package.json。
+                toEntries(zipExtractor.read(new ByteArrayInputStream(bytes), archiveLimits, bytes.length)));
+        if (entries.isEmpty()) {
+            throw archiveUnsafe("EMPTY_ARCHIVE", "");
+        }
+        return new ExtractionResult(entries, null, null);
+    }
+
+    /**
+     * 原始条目 → 包内文件清单：<b>两条来源唯一的转换点</b>。
+     *
+     * <p>判定顺序固定，换来源不换结论：归一化 → 系统垃圾 → {@code .git}/{@code .gitmodules}
+     * → 条数 → 单文件 → 总量 → 同名折叠。同名条目保留先出现的那一份（与原先 zip 侧一致）。
+     */
+    private List<PackageEntry> toEntries(List<PackageRawFile> files) {
+        Map<String, PackageEntry> collected = new LinkedHashMap<>();
+        long totalBytes = 0L;
+        for (PackageRawFile file : files) {
+            String path = normalizeEntryPath(file.path());
+            if (PackageEntries.isSkippedMetadata(path)) {
+                continue;
+            }
+            if (path.equals(".git") || path.startsWith(".git/")) {
+                throw archiveUnsafe("GIT_DIRECTORY", path);
+            }
+            if (path.equals(".gitmodules")) {
+                throw archiveUnsafe("SUBMODULE", path);
+            }
+            if (collected.size() + 1 > archiveLimits.maxEntries()) {
+                throw limitExceeded("maxEntries", archiveLimits.maxEntries(), collected.size() + 1L);
+            }
+            byte[] content = file.bytes();
+            totalBytes += content.length;
+            if (content.length > archiveLimits.maxEntryBytes()) {
+                throw tooLarge(content.length, archiveLimits.maxEntryBytes());
+            }
+            if (totalBytes > archiveLimits.maxUncompressedBytes()) {
+                throw limitExceeded("maxUncompressedBytes", archiveLimits.maxUncompressedBytes(), totalBytes);
+            }
+            collected.putIfAbsent(path, new PackageEntry(path, content, content.length,
+                    PackageEntries.contentTypeOf(path)));
+        }
+        return new ArrayList<>(collected.values());
+    }
+
+    /**
+     * 条目名归一化 + 越界判定。
+     *
+     * <p>规则本体在 {@link PackagePaths}：反斜杠、{@code ./} 前缀、{@code //} 与结尾斜杠按打包
+     * 工具的书写习惯修正，只有真正越界（NUL、绝对路径、盘符、{@code ..}）才拒绝。这里只把
+     * 分类映射成本接口对外约定的 {@code reason}，不改判定。
+     */
+    private String normalizeEntryPath(String rawPath) {
+        try {
+            return PackagePaths.normalize(rawPath);
+        } catch (PackagePaths.UnsafePathException unsafePath) {
+            throw archiveUnsafe(reasonOf(unsafePath.reason()), sanitizeForMessage(rawPath));
+        }
+    }
+
+    /** {@link PackagePaths.Unsafe} → 已对外发布的 reason 名（前端按它做文案分支）。 */
+    private static String reasonOf(PackagePaths.Unsafe reason) {
+        return switch (reason) {
+            case EMPTY -> "EMPTY_ENTRY";
+            case NUL_BYTE -> "NUL_BYTE";
+            case ABSOLUTE -> "ABSOLUTE_PATH";
+            case DRIVE_OR_SCHEME -> "DOS_NAME";
+            case TRAVERSAL -> "PATH_TRAVERSAL";
+        };
+    }
+
+    private static String sanitizeForMessage(String rawPath) {
+        String truncated = rawPath.length() > 200 ? rawPath.substring(0, 200) : rawPath;
+        return truncated.replaceAll("[\\p{Cntrl}]", "?");
+    }
+
+    private LocalizedDomainException archiveUnsafe(String reason, String entryPath) {
+        return new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE",
+                Map.of("reason", reason, "entryPath", entryPath == null ? "" : entryPath));
+    }
+
+    private LocalizedDomainException tooLarge(long actual, long limit) {
+        return new DomainPayloadTooLargeException("plugin.error.archiveTooLarge", "PLUGIN_ARCHIVE_TOO_LARGE",
+                Map.of("actualBytes", actual, "limitBytes", limit));
+    }
+
+    private LocalizedDomainException limitExceeded(String limitName, long limitValue, long actualValue) {
+        return new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded", "PLUGIN_ARCHIVE_LIMIT_EXCEEDED",
+                Map.of("limit", limitName, "limitValue", limitValue, "actualValue", actualValue));
     }
 }

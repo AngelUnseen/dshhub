@@ -29,6 +29,15 @@ Controller 禁止注入或直接调用领域仓储与查询仓储，读写用例
 本地修改不顺带修复整个架构，也不据此继续增加 domain 到 infra/auth/search/storage 的依赖。
 新增跨模块访问检查 POM 和 import；业务确需改变边界时走设计评审并记录原因。
 
+### 边界变更记录
+
+| 变更 | 原因 | 结论 |
+|---|---|---|
+| Git 来源相关的值对象、配置与端口从 `domain/plugin/source` 整体迁到 `infra/plugin/git` | 领域层无任何业务代码消费 git 类型（唯一调用方是 app 的包提取）；`GitSourceConfig` 却在 domain 里引 Spring `@Value` 解析配置；`GitSourcePort` 是死代码；git 本质只是"仓库是否可达 + 导出文件"两项基础设施能力 | domain 不再出现任何 git 类型；对上层只暴露 `GitRepositorySource`（`check` + `export`），临时目录、clone、限时、遍历、清理全部收在 infra；`GitSourceResolver` 降为 infra 内部契约 |
+
+判定标准：若某外站能力的**唯一消费者**在 app 且值对象带框架注解（配置解析、序列化），按适配器放 infra；
+只有需要领域规则参与（如仓储、领域策略）时才在 domain 声明端口。
+
 用户身份在认证、API、权限、审计与 owner/reviewer/actor 字段保持 String，依据 [领域模型](../../../docs/02-domain-model.md)。
 不要推广为所有资源 ID 都是 String。
 

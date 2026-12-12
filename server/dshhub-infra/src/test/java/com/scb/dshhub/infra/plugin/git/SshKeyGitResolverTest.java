@@ -8,11 +8,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.source.GitErrors;
-import com.scb.dshhub.domain.plugin.source.GitPreflightResult;
-import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
-import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;

@@ -7,11 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.source.GitErrors;
-import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
-import com.scb.dshhub.domain.shared.validation.PackageEntries;
-import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageRawFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -74,10 +70,12 @@ class GitTreeAndNetworkPolicyQaProbeTest {
         Files.writeString(tree.resolve("package.json"), "{\"name\":\"qa\",\"version\":\"1.0.0\"}");
         Files.writeString(tree.resolve("index.js"), "console.log(1)");
 
-        List<PackageEntry> archive = GitTreeReader.read(tree, LIMITS);
-        assertTrue(PackageEntries.find(archive, "package.json").isPresent());
-        assertTrue(PackageEntries.find(archive, "index.js").isPresent());
-        assertTrue(PackageEntries.find(archive, ".git/config").isEmpty(), ".git 内部文件不得进入包");
+        // 读取器只交出原始条目；路径归一化与 .git 判定由抽取器统一做，这里只钉住"管件不进包"。
+        List<PackageRawFile> files = GitTreeReader.read(tree, LIMITS);
+        assertTrue(files.stream().anyMatch(file -> file.path().equals("package.json")));
+        assertTrue(files.stream().anyMatch(file -> file.path().equals("index.js")));
+        assertTrue(files.stream().noneMatch(file -> file.path().startsWith(".git/")),
+                ".git 内部文件不得进入包");
     }
 
     @Test

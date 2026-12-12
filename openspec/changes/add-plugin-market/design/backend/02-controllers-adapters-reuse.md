@@ -28,17 +28,24 @@ public interface NpmRegistryPort {
     RegistryProbe probeAnonymousRead();                                              // 启动自检：匿名能否 GET tarball
 }
 
-// domain/plugin/port/GitSourceResolver.java
-public interface GitSourceResolver {
-    GitTransport transport();                                          // 配置默认 ssh；v1 只装配 SSH_KEY，HTTPS_TOKEN 只留空实现
-    GitResolvedRef resolve(GitCloneUrl url);                           // ls-remote --symref → 默认分支 + 其 HEAD commit
-    Path exportTree(GitCloneUrl url, GitResolvedRef ref, Path target, Duration budget);
-    GitPreflightResult preflight(GitCloneUrl url);                     // ls-remote 级别，不克隆
+// infra/plugin/git/GitRepositorySource.java —— 对外只有两个能力：能不能取、把文件取出来
+public interface GitRepositorySource {
+    GitPreflightResult check(String repositoryUrl);          // ls-remote 级别，不克隆（可达性 + 默认分支 HEAD）
+    Export export(String repositoryUrl);                      // 内部先 check，再浅克隆 + 读树 + 清理
+    record Export(GitResolvedRef ref, String canonicalUrl, List<PackageRawFile> files) {}
 }
 
-// domain/plugin/GitCloneUrl.java —— 规范化后的克隆地址与原始输入分离，鉴权方式由它自身携带
+// infra/plugin/git/GitSourceResolver.java —— infra 内部的传输契约，不出本包
+public interface GitSourceResolver {
+    GitTransport transport();                                            // 配置默认 ssh；v1 只装配 SSH_KEY，HTTPS_TOKEN 只留空实现
+    GitResolvedRef resolve(GitCloneUrl url);                             // ls-remote --symref → 默认分支 + 其 HEAD commit
+    Path exportTree(GitCloneUrl url, GitResolvedRef ref, Path target, Duration budget);
+    GitPreflightResult preflight(GitCloneUrl url);                       // ls-remote 级别，不克隆
+}
+
+// infra/plugin/git/GitCloneUrl.java —— 规范化后的克隆地址与原始输入分离，鉴权方式由它自身携带
 public record GitCloneUrl(String scheme, String host, int port, String path, String canonicalUrl) {
-    static GitCloneUrl parse(String userInput, GitUrlMapping mapping);      // 接受 https://host/p.git 与 git@host:p.git，按配置归一
+    static GitCloneUrl parse(String userInput, GitSourceConfig config);   // 接受 https://host/p.git 与 git@host:p.git，按配置归一
 }
 
 // domain/plugin/port/PluginTrustScanPort.java
@@ -89,7 +96,7 @@ public record ArchiveLimits(int maxEntries, long maxUncompressedBytes, long maxE
 
 | 项 | 规则 |
 |---|---|
-| 端口与实现 | `GitSourceResolver`（domain 端口）；v1 装配 `SshKeyGitResolver`。`GitTransportSelector` 启动时装配唯一 bean，避免"两条路都能走"。HTTPS 实现在本变更里**不写**（不交付、不测），只保留端口形状 |
+| 端口与实现 | **整块 Git 能力归属 infra**（`infra/plugin/git`）：对外唯一形状 `GitRepositorySource`（`check` + `export`，返回 ref/canonicalUrl/文件清单），上层不再出现 `Path`、临时目录、JGit 类型；传输实现在同一个包内，`GitSourceResolver` 降为 infra 内部契约。v1 装配 `SshKeyGitResolver`，`GitTransportSelector` 启动时装配唯一传输，避免"两条路都能走"。HTTPS 实现在本变更里**不写**（不交付、不测），只保留形状 |
 | 身份 | **平台服务账号单一身份、只读**，不是每个用户。用户名/私钥都由配置提供，**用户不填任何 token / 私钥**（`PRD §6.4` 第 6 条把"表单里出现私钥/token"写成红线） |
 | 用户输入 | **只有一个仓库地址**。接受 `https://host/group/repo(.git)` 与 `git@host:group/repo.git` 两种写法，**不接受分支 / tag / commit** |
 | 取什么代码 | 一律取该仓库**默认分支的最新提交**：`ls-remote --symref` 读 `refs/remotes/origin/HEAD` 得默认分支 → `depth=1` 单分支浅克隆 → 读 `HEAD` 的 commit。**禁止**接受用户指定 ref/SHA（这同时消掉了 `allowReachableSHA1InWant` 那个坑） |

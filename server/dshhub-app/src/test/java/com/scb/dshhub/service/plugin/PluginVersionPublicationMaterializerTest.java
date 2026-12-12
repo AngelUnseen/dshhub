@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;

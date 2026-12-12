@@ -10,6 +10,7 @@ import com.scb.dshhub.domain.security.SecurityScanRequest;
 import com.scb.dshhub.domain.security.SecurityScanResponse;
 import com.scb.dshhub.domain.security.SecurityScanService;
 import com.scb.dshhub.domain.security.SecurityScanner;
+import com.scb.dshhub.domain.security.SecuritySubjectType;
 import com.scb.dshhub.domain.security.SecurityVerdict;
 import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVersionRepository;
@@ -159,6 +160,72 @@ class ScanTaskConsumerTest {
                         "scannerType", ScannerType.SKILL_SCANNER.getValue()
                 )
         ));
+    }
+
+    @Test
+    void handleMessage_passesScannerOptionsFromTheMessageToTheScanner() throws Exception {
+        Files.createDirectories(SCAN_TEMP_DIR);
+        Path tempDir = Files.createTempDirectory(SCAN_TEMP_DIR, "scan-task-consumer-options");
+        Files.writeString(tempDir.resolve("package.json"), "{\"name\":\"demo\",\"version\":\"1.0.0\"}");
+        StubSecurityScanner securityScanner = new StubSecurityScanner();
+        securityScanner.response = new SecurityScanResponse(
+                "scan-options", SecurityVerdict.SAFE, 0, "LOW", List.of(), 0.2);
+        TestableScanTaskConsumer consumer = new TestableScanTaskConsumer(
+                securityScanner,
+                new StubSecurityScanService(),
+                new InMemorySkillVersionRepository(),
+                new InMemoryScanTaskProducer(),
+                new InMemoryObjectStorageService()
+        );
+
+        // 插件扫描的坐标随消息 metadata 平铺下发；消费端必须原样交给适配器，
+        // 否则插件扫描请求连 multipart 正文都组不出来（历史 bug）。
+        consumer.handleMessage(new StreamMessageId(14, 0), Map.of(
+                "taskId", "task-options",
+                "versionId", "42",
+                "skillPath", tempDir.toString(),
+                "scannerType", ScannerType.SKILL_SCANNER.getValue(),
+                "packageName", "@scope/demo",
+                "version", "1.0.0",
+                "spec", "@scope/demo@1.0.0"
+        ));
+
+        assertThat(securityScanner.lastRequest.scanOptions()).containsOnly(
+                Map.entry("packageName", "@scope/demo"),
+                Map.entry("version", "1.0.0"),
+                Map.entry("spec", "@scope/demo@1.0.0"));
+    }
+
+    @Test
+    void retryMessage_preservesScannerOptions() {
+        InMemoryScanTaskProducer producer = new InMemoryScanTaskProducer();
+        TestableScanTaskConsumer consumer = new TestableScanTaskConsumer(
+                new StubSecurityScanner(),
+                new StubSecurityScanService(),
+                new InMemorySkillVersionRepository(),
+                producer,
+                new InMemoryObjectStorageService()
+        );
+        ScanTaskConsumer.ScanTaskPayload payload = new ScanTaskConsumer.ScanTaskPayload(
+                "task-options-retry",
+                77L,
+                "/tmp/retry",
+                null,
+                ScannerType.SKILL_SCANNER,
+                SecuritySubjectType.SKILL_VERSION,
+                0,
+                System.currentTimeMillis(),
+                Map.of("packageName", "@scope/demo", "version", "1.0.0", "spec", "@scope/demo@1.0.0")
+        );
+
+        consumer.invokeRetryMessage(payload, 1);
+
+        assertThat(producer.publishedTask.metadata())
+                .containsEntry("packageName", "@scope/demo")
+                .containsEntry("version", "1.0.0")
+                .containsEntry("spec", "@scope/demo@1.0.0")
+                .containsEntry("retryCount", "1")
+                .containsEntry("scannerType", ScannerType.SKILL_SCANNER.getValue());
     }
 
     @Test

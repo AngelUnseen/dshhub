@@ -110,8 +110,8 @@ class NpmRegistryHttpAdapterTest {
     }
 
     @Test
-    @DisplayName("publish remains fail-closed: no HTTP write protocol is implemented in this change")
-    void publishFailsClosed() {
+    @DisplayName("publish refuses a staged artifact that is missing before touching the network")
+    void publishRejectsMissingArtifact() {
         NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
                 new FakeHttpClient(objectMapper.createObjectNode()),
                 REGISTRY_URL, "svc-user", "svc-password");

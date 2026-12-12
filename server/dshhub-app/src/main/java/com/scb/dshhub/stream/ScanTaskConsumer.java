@@ -218,6 +218,15 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
         return "scanner";
     }
 
+    /**
+     * 消息里的保留键：它们是任务信封本身，其余键（如 {@code packageName} / {@code version} /
+     * {@code spec}）是扫描器选项，必须原样交给适配器。插件扫描的裁决与指纹都依赖它们，
+     * 早期版本把它们丢在这里，导致插件扫描请求连正文都组不出来。
+     */
+    private static final java.util.Set<String> RESERVED_MESSAGE_KEYS = java.util.Set.of(
+            "taskId", "versionId", "packagePath", "skillPath", "bundleKey", "publisherId",
+            "createdAtMillis", "subjectType", "scannerType", "retryCount");
+
     @Override
     protected ScanTaskPayload parsePayload(String messageId, Map<String, String> data) {
         String versionId = data.get("versionId");
@@ -240,11 +249,28 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
                     scannerType,
                     subjectType,
                     parseRetryCount(data),
-                    parseCreatedAtMillis(messageId, data.get("createdAtMillis"))
+                    parseCreatedAtMillis(messageId, data.get("createdAtMillis")),
+                    scanOptionsOf(data)
             );
         } catch (IllegalArgumentException e) {
             return null;
         }
+    }
+
+    private static Map<String, String> scanOptionsOf(Map<String, String> data) {
+        if (data == null || data.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, String> options = new java.util.LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : data.entrySet()) {
+            String key = entry.getKey();
+            String value = entry.getValue();
+            if (key == null || RESERVED_MESSAGE_KEYS.contains(key) || value == null || value.isBlank()) {
+                continue;
+            }
+            options.put(key, value);
+        }
+        return Map.copyOf(options);
     }
 
     @Override
@@ -295,8 +321,10 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
 
     private void executeScan(ScanTaskPayload payload) {
         String packagePath = resolveWorkingPackagePath(payload);
+        // 扫描器选项（插件侧的 packageName/version/spec）必须在受理时冻结、在消费时原样带上：
+        // 它们既进扫描请求正文，也是扫描报告与放行记录的对账坐标。
         SecurityScanRequest request = new SecurityScanRequest(
-                payload.taskId(), payload.versionId(), packagePath, Map.of());
+                payload.taskId(), payload.versionId(), packagePath, payload.scanOptions());
         SecurityScanner scanner = scanners.find(payload.scannerType())
                 .orElseThrow(() -> new SecurityScanException(
                         "No security scanner configured for " + payload.scannerType().getValue()));
@@ -346,6 +374,11 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
                 payload.sourceDescription());
         cleanupRetryTempPath(payload);
         try {
+            // 重试要原样带回扫描器选项：丢了 packageName/version/spec，插件扫描即便重试成功
+            // 也会拿不到坐标（早期实现只带 retryCount/scannerType 两个键）。
+            Map<String, String> metadata = new java.util.LinkedHashMap<>(payload.scanOptions());
+            metadata.put("retryCount", String.valueOf(retryCount));
+            metadata.put("scannerType", payload.scannerType().getValue());
             scanTaskProducer.publishScanTask(new ScanTask(
                     payload.taskId(),
                     payload.versionId(),
@@ -353,10 +386,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
                     payload.bundleKey(),
                     null,
                     System.currentTimeMillis(),
-                    Map.of(
-                            "retryCount", String.valueOf(retryCount),
-                            "scannerType", payload.scannerType().getValue()
-                    ),
+                    Map.copyOf(metadata),
                     payload.subjectType()
             ));
         } catch (RuntimeException exception) {
@@ -528,6 +558,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
         private final SecuritySubjectType subjectType;
         private final int retryCount;
         private final long createdAtMillis;
+        private final Map<String, String> scanOptions;
         private String workingSkillPath;
         private boolean cleanupEnabled = true;
 
@@ -565,6 +596,19 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
                                   SecuritySubjectType subjectType,
                                   int retryCount,
                                   long createdAtMillis) {
+            this(taskId, versionId, packagePath, bundleKey, scannerType, subjectType, retryCount,
+                    createdAtMillis, Map.of());
+        }
+
+        protected ScanTaskPayload(String taskId,
+                                  Long versionId,
+                                  String packagePath,
+                                  String bundleKey,
+                                  ScannerType scannerType,
+                                  SecuritySubjectType subjectType,
+                                  int retryCount,
+                                  long createdAtMillis,
+                                  Map<String, String> scanOptions) {
             this.taskId = taskId;
             this.versionId = versionId;
             this.packagePath = packagePath;
@@ -573,6 +617,7 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
             this.subjectType = subjectType == null ? SecuritySubjectType.SKILL_VERSION : subjectType;
             this.retryCount = retryCount;
             this.createdAtMillis = createdAtMillis;
+            this.scanOptions = scanOptions == null ? Map.of() : Map.copyOf(scanOptions);
         }
 
         protected String taskId() {
@@ -605,6 +650,10 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
 
         protected long createdAtMillis() {
             return createdAtMillis;
+        }
+
+        protected Map<String, String> scanOptions() {
+            return scanOptions;
         }
 
         protected void markWorkingSkillPath(String workingSkillPath) {

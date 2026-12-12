@@ -29,6 +29,7 @@ import { UploadZone } from '@/features/publish/upload-zone'
 import { PublishSettingsPanel } from '@/features/publish/publish-settings-panel'
 import { PublishConfirmDialog, type PublishConfirmSummary } from '@/features/publish/publish-confirm-dialog'
 import { PresentationEditor } from '@/features/publish/presentation-editor'
+import type { PresentationSource } from '@/features/publish/presentation-source'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { KEEP_AVATAR, SkillAvatarEditor, type AvatarEdit } from '@/features/skill/skill-avatar-editor'
 import { ApiError, fetchJson, WEB_API_PREFIX, pluginAvatarApi } from '@/api/client'
@@ -114,8 +115,12 @@ function PluginPublishForm() {
   // 更新模式不预填展示名：插件侧的展示名以新包 package.json 为准，预填会把旧名字当成
   // 显式覆盖一起提交（服务端会照收），等于阻止作者在新版本里改名。旧名字只作占位提示。
   const [displayName, setDisplayName] = useState('')
+  // 简介与概览都是「包内默认值 / 作者自定义」二选一：值分开存，展示时按来源取，
+  // 与技能发布页同一套口径（`presentation-source`）。换包不冲掉自定义内容。
   const [shortDescription, setShortDescription] = useState('')
   const [overview, setOverview] = useState('')
+  const [shortSource, setShortSource] = useState<PresentationSource>('package')
+  const [overviewSource, setOverviewSource] = useState<PresentationSource>('package')
   const [overviewEditorOpen, setOverviewEditorOpen] = useState(false)
   const [viewOverview, setViewOverview] = useState(false)
   const [restoreField, setRestoreField] = useState<'short' | 'overview' | null>(null)
@@ -132,8 +137,6 @@ function PluginPublishForm() {
   const [submitting, setSubmitting] = useState(false)
   const requestPending = useRef(false)
   const displayNameEdited = useRef(false)
-  const shortDescriptionEdited = useRef(false)
-  const overviewEdited = useRef(false)
   const sourceTouched = useRef({ short: false, overview: false })
   const editorOriginal = useRef('')
   const restoredFocus = useRef<string | null>(null)
@@ -153,8 +156,16 @@ function PluginPublishForm() {
   useEffect(() => {
     if (!history.data || historyInitialized.current) return
     historyInitialized.current = true
-    if (!sourceTouched.current.short && history.data.shortDescription != null) { shortDescriptionEdited.current = true; setShortDescription(history.data.shortDescription) }
-    if (!sourceTouched.current.overview && history.data.overview != null) { overviewEdited.current = true; setOverview(history.data.overview) }
+    // 上一版留下的是「作者写过的内容」，不是包内默认值：要按自定义来源回填，
+    // 否则换包时会被新包文案冲掉（与技能侧 `publishedOverrides` 同口径）。
+    if (!sourceTouched.current.short && history.data.shortDescription != null) {
+      setShortDescription(history.data.shortDescription)
+      setShortSource('custom')
+    }
+    if (!sourceTouched.current.overview && history.data.overview != null) {
+      setOverview(history.data.overview)
+      setOverviewSource('custom')
+    }
   }, [history.data])
   useEffect(() => {
     if (ownerReadOnly) { setOverviewEditorOpen(false); setConfirmOpen(false); setWarningOpen(false); setRestoreField(null); setViewOverview(false) }
@@ -164,11 +175,22 @@ function PluginPublishForm() {
 
   const sourceValue = sourceType === 'zip' ? packageFile?.name ?? '' : gitUrl.trim()
   const previewReady = previewStatus === 'ready' && preview !== null
+  /**
+   * 包内自带的简介 / 概览：服务端已经把概览按「`dsh.overview` → 根目录 README 正文」回落过了
+   * （Git 来源的包在浏览器里拿不到 README，回落只能由服务端做），所以这里直接取字段。
+   */
+  const packageShortDescription = preview?.shortDescription ?? preview?.description ?? ''
+  const packageOverview = preview?.overview ?? ''
+  const previewShortDescription = shortSource === 'custom' ? shortDescription : packageShortDescription
+  const previewOverview = overviewSource === 'custom' ? overview : packageOverview
+  /** 正在解析包体时概览还不可知：与技能页同一条「读取中」表达，不要先甩一个空态出来。 */
+  const readingOverview = overviewSource === 'package' && (previewStatus === 'reading' || isPackaging)
+  const overviewPreviewFailed = overviewSource === 'package' && previewStatus === 'error'
   const targetMismatch = isUpdate && preview !== null && (
     pluginSlugFromPackageName(preview.name) !== updateSlug
     || (!!target.data?.packageName && target.data.packageName !== preview.name))
-  const shortInvalid = !shortDescription.trim() || shortDescription.length > 200
-  const overviewInvalid = !stripMarkdownFrontmatter(overview).trim() || overview.length > 20000
+  const shortInvalid = !previewShortDescription.trim() || previewShortDescription.length > 200
+  const overviewInvalid = !stripMarkdownFrontmatter(previewOverview).trim() || previewOverview.length > 20000
   const targetUnavailable = isUpdate && (!target.isSuccess || ownerReadOnly)
   const avatarOnly = isUpdate && !sourceValue
   const canSaveAvatar = isUpdate && !targetUnavailable && avatarEdit.ready && avatarEdit.action !== 'KEEP' && !submitting
@@ -192,10 +214,9 @@ function PluginPublishForm() {
       if (current !== generation.current) return
       setPreview(result)
       setPreviewStatus('ready')
-      // 包内自带的展示信息只做预填建议；用户改过之后就不再覆盖。
+      // 展示名在包内是唯一来源，用户改过就不再覆盖；简介与概览按来源取值，
+      // 自定义内容留在 state 里等用户决定要不要恢复包内默认，因此这里不清空。
       if (!displayNameEdited.current) setDisplayName(result.displayName ?? result.name)
-      if (!shortDescriptionEdited.current) setShortDescription(result.shortDescription ?? '')
-      if (!overviewEdited.current) setOverview(result.overview ?? '')
     } catch (cause) {
       if (current !== generation.current) return
       const descriptor = describeSubmissionError(cause)
@@ -247,8 +268,9 @@ function PluginPublishForm() {
     setPreviewStatus('idle')
     setPreviewError(undefined)
     if (!displayNameEdited.current) setDisplayName('')
-    if (!shortDescriptionEdited.current) setShortDescription('')
-    if (!overviewEdited.current) setOverview('')
+    // 移除的是「包」，不是作者写过的内容：自定义来源保持原样（技能页同一条口径）。
+    if (shortSource === 'package') setShortDescription('')
+    if (overviewSource === 'package') setOverview('')
   }
 
   const handleSourceChange = (value: string) => {
@@ -285,8 +307,9 @@ function PluginPublishForm() {
         visibility,
         confirmWarnings,
         displayName,
-        shortDescription: shortDescriptionEdited.current ? shortDescription : undefined,
-        overview: overviewEdited.current ? overview : undefined,
+        // 只提交作者真正改过的两项：留空表示沿用包内（含 README 回落），不是清空。
+        shortDescription: shortSource === 'custom' ? shortDescription : undefined,
+        overview: overviewSource === 'custom' ? overview : undefined,
         expectedSlug: isUpdate ? updateSlug : undefined,
         expectedPackageName: isUpdate ? target.data?.packageName : undefined,
         avatarAction: avatarEdit.action,
@@ -622,7 +645,7 @@ function PluginPublishForm() {
                 id="plugin-short-description"
                 aria-label={t('publish.shortDescription')}
                 aria-required
-                value={shortDescription}
+                value={previewShortDescription}
                 maxLength={200}
                 disabled={submitting || ownerReadOnly}
                 aria-invalid={attempted && shortInvalid}
@@ -630,15 +653,17 @@ function PluginPublishForm() {
                 placeholder={t('plugin.submit.shortDescriptionPlaceholder')}
                 className="min-h-[120px]"
                 onChange={(event) => {
+                  // 首帧由包内值撑起来的 textarea 会先回调一次同值 change：那不是编辑。
+                  if (event.target.value === previewShortDescription) return
                   sourceTouched.current.short = true
-                  shortDescriptionEdited.current = true
                   setShortDescription(event.target.value)
+                  setShortSource('custom')
                 }}
               />
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>{t(shortDescriptionEdited.current ? 'publish.form.customized' : 'publish.form.packageContent')}</span>
-                {shortDescriptionEdited.current && <button type="button" className="underline-offset-4 hover:underline" disabled={!previewReady || submitting || ownerReadOnly} onClick={event => { restoreOpener.current = event.currentTarget; setRestoreField('short') }}><RotateCcw aria-hidden className="mr-1 inline h-3 w-3" />{t('publish.form.restore')}</button>}
-                <span className="tabular-nums">{shortDescription.length} / 200</span>
+                <span>{t(shortSource === 'custom' ? 'publish.form.customized' : 'publish.form.packageContent')}</span>
+                {shortSource === 'custom' && <button type="button" className="underline-offset-4 hover:underline" disabled={!previewReady || submitting || ownerReadOnly} onClick={event => { restoreOpener.current = event.currentTarget; setRestoreField('short') }}><RotateCcw aria-hidden className="mr-1 inline h-3 w-3" />{t('publish.form.restore')}</button>}
+                <span className="tabular-nums">{previewShortDescription.length} / 200</span>
               </div>
               {shortInvalid && previewReady && <p id="plugin-short-description-error" role={attempted ? 'alert' : 'status'} className={attempted ? 'text-sm text-destructive' : 'text-sm text-amber-700 dark:text-amber-400'}>{t('publish.source.shortRequired')}</p>}
             </div>
@@ -652,17 +677,21 @@ function PluginPublishForm() {
                   variant="outline"
                   size="sm"
                   data-testid="plugin-edit-overview"
-                  disabled={submitting || ownerReadOnly || readingHistory || previewStatus === 'reading'}
-                  onClick={() => { editorOriginal.current = overview; setOverviewEditorOpen(true) }}
+                  disabled={submitting || ownerReadOnly || readingHistory || readingOverview}
+                  onClick={() => { editorOriginal.current = previewOverview; setOverviewEditorOpen(true) }}
                 >
                   <Pencil className="mr-2 h-4 w-4" aria-hidden />
                   {t('publish.editOverview')}
                 </Button>
               </div>
               <div className="rounded-xl border border-border bg-background p-5 sm:p-6" aria-labelledby="plugin-overview-label" aria-describedby={overviewInvalid && previewReady ? 'plugin-overview-error' : undefined}>
-                {overview.trim() ? (
+                {readingOverview ? (
+                  <p role="status" className="py-5 text-sm text-muted-foreground">{t('publish.readingOverview')}</p>
+                ) : overviewPreviewFailed ? (
+                  <p role="status" className="py-5 text-sm text-muted-foreground">{t('publish.overviewPreviewUnavailable')}</p>
+                ) : previewOverview.trim() ? (
                   <div className="max-h-80 overflow-hidden [mask-image:linear-gradient(black_85%,transparent)]">
-                    <MarkdownRenderer content={overview} />
+                    <MarkdownRenderer content={previewOverview} />
                   </div>
                 ) : (
                   <div className="py-5">
@@ -672,9 +701,9 @@ function PluginPublishForm() {
                 )}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>{t(overviewEdited.current ? 'publish.form.customized' : 'publish.form.packageContent')}</span>
-                {overviewEdited.current && <button type="button" className="underline-offset-4 hover:underline" disabled={!previewReady || submitting || ownerReadOnly} onClick={event => { restoreOpener.current = event.currentTarget; setRestoreField('overview') }}><RotateCcw aria-hidden className="mr-1 inline h-3 w-3" />{t('publish.form.restore')}</button>}
-                {overview.trim() && (
+                <span>{t(overviewSource === 'custom' ? 'publish.form.customized' : 'publish.form.packageContent')}</span>
+                {overviewSource === 'custom' && <button type="button" className="underline-offset-4 hover:underline" disabled={!previewReady || submitting || ownerReadOnly} onClick={event => { restoreOpener.current = event.currentTarget; setRestoreField('overview') }}><RotateCcw aria-hidden className="mr-1 inline h-3 w-3" />{t('publish.form.restore')}</button>}
+                {previewOverview.trim() && (
                   <button
                     type="button"
                     className="underline-offset-4 hover:underline focus-visible:underline"
@@ -686,6 +715,7 @@ function PluginPublishForm() {
                 )}
               </div>
               {overviewInvalid && previewReady && <p id="plugin-overview-error" role={attempted ? 'alert' : 'status'} className={attempted ? 'text-sm text-destructive' : 'text-sm text-amber-700 dark:text-amber-400'}>{t('publish.source.overviewRequired')}</p>}
+              {overviewPreviewFailed && <Button type="button" variant="outline" size="sm" disabled={submitting || ownerReadOnly} onClick={retryPreview}>{t('publish.retryPackagePreview')}</Button>}
             </div>
           </section>
         </div>
@@ -736,12 +766,14 @@ function PluginPublishForm() {
           if (!previewReady || submitting || ownerReadOnly || !preview) return
           sourceTouched.current[restoreField === 'short' ? 'short' : 'overview'] = true
           restoredFocus.current = restoreField === 'short' ? 'plugin-short-description' : 'plugin-overview-label'
+          // 恢复 = 把来源切回包内，展示值随之重新派生（包内没有再回落到空态），
+          // 所以不再需要把包内值抄回 state。
           if (restoreField === 'short') {
-            shortDescriptionEdited.current = false
-            setShortDescription(preview.shortDescription ?? '')
+            setShortSource('package')
+            setShortDescription('')
           } else {
-            overviewEdited.current = false
-            setOverview(preview.overview ?? '')
+            setOverviewSource('package')
+            setOverview('')
           }
           setRestoreField(null)
         }}
@@ -753,14 +785,19 @@ function PluginPublishForm() {
         maxLength={20000}
         onApply={(value) => {
           if (ownerReadOnly || submitting) { setOverviewEditorOpen(false); return }
-          if (value !== editorOriginal.current) { sourceTouched.current.overview = true; overviewEdited.current = true; setOverview(value) }
+          // 编辑器里开局看到的是当前展示值（可能是 README 回落），改完才算「自定义」。
+          if (value !== editorOriginal.current) {
+            sourceTouched.current.overview = true
+            setOverview(value)
+            setOverviewSource('custom')
+          }
           setOverviewEditorOpen(false)
         }}
         onCancel={() => setOverviewEditorOpen(false)}
       />
 
       <Dialog open={viewOverview} onOpenChange={setViewOverview}>
-        <DialogContent className="w-[min(calc(100vw-2rem),56rem)]"><DialogTitle>{t('publish.overview')}</DialogTitle><MarkdownRenderer content={overview} /></DialogContent>
+        <DialogContent className="w-[min(calc(100vw-2rem),56rem)]"><DialogTitle>{t('publish.overview')}</DialogTitle><MarkdownRenderer content={previewOverview} /></DialogContent>
       </Dialog>
 
       <ConfirmDialog

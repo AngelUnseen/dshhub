@@ -6,17 +6,21 @@ import com.scb.dshhub.domain.shared.exception.DomainBadGatewayException;
 
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 
+import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.source.TarballRef;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.HttpClientException;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -25,13 +29,19 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
+import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -45,16 +55,22 @@ import org.springframework.stereotype.Component;
  *       {@code source_payload}，后续链路只调 {@link #downloadTarball(String, String, Path)}；</li>
  *   <li>{@link #downloadTarball} 只接受<b>精确版本</b>（不接受 range / dist-tag），并校验
  *       {@code dist.integrity}——否则"扫的字节"与"上游以为的字节"可能不是同一份；</li>
- *   <li>{@link #publish} 依赖尚未裁决的私服行为（design §14.2 Q1），因此<b>不做降级、不做静默通过</b>：
- *       直接以稳定错误码失败，交由状态机落 {@code PUBLISH_FAILED}，绝不假装代发成功。</li>
+ *   <li>{@link #publish} 走 npm 客户端同一条写协议（{@code PUT /{name}} + 内联
+ *       {@code _attachments}），因此 Verdaccio / Nexus / Artifactory / 自研私服<b>共用一份实现</b>：
+ *       差别只在地址前缀、鉴权方式与"重复发布"的状态码，三点都在下面按注册表能力收敛，而不是各写一套。</li>
  * </ol>
  *
- * <p>读取侧（元数据 GET 与 tarball 下载）强制匿名只读，绝不携带任何 Authorization 头
- * （PRD v2.22 §6.2 / design §11.4）；服务账号账密只用于写入请求头，不进日志 / 错误 / 提交快照。
+ * <p>写鉴权（§3.3）：优先用配置的静态令牌（{@code Bearer}），否则先试 {@code Basic}
+ * 账号密码——Verdaccio / Nexus / Artifactory 都接受它；若私服只认令牌（{@code 401}），
+ * 再走 {@code npm login} 等价的一次交换（{@code PUT /-/user/org.couchdb.user:<user>}）拿令牌重试一次，
+ * 令牌按 TTL 缓存。账号密码只落在请求头里，不进日志、错误信息、索引或提交快照。
  *
- * <p>registry 地址为空时所有调用 fail closed（design §14.2 Q1）：不猜默认值、不静默降级到
- * 公网 npm 或本地假地址。作为 Bean 时绑定 {@code pluginNpmHttpClient}；探测链路另有
- * {@code probeRegistryPort} 实例绑定专用短超时客户端，两者不可混用。
+ * <p>读取侧（元数据 GET 与 tarball 下载）仍然强制匿名只读，绝不携带任何 Authorization 头
+ * （PRD v2.22 §6.2 / design §11.4）。
+ *
+ * <p>registry 地址为空时所有调用 fail closed：不猜默认值、不静默降级到公网 npm。
+ * 作为 Bean 时绑定 {@code pluginNpmHttpClient}；探测链路另有 {@code probeRegistryPort}
+ * 实例绑定专用短超时客户端，两者不可混用。
  */
 @Component
 public class NpmRegistryHttpAdapter implements NpmRegistryPort {
@@ -66,23 +82,48 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     private static final String UNREACHABLE = "PLUGIN_NPM_REGISTRY_UNREACHABLE";
     private static final String PRERELEASE_ONLY = "PLUGIN_NPM_PRERELEASE_ONLY";
     private static final String PUBLISH_FAILED = "PLUGIN_NPM_REGISTRY_PUBLISH_FAILED";
+    private static final String CONFLICT = "PLUGIN_CONFLICT_VERSION_EXISTS";
+
+    /** {@code npm login} 的 legacy 端点；Verdaccio / Nexus / Artifactory 均实现。 */
+    private static final String LOGIN_PATH = "/-/user/org.couchdb.user:";
+    /** 代发是「一次 PUT 内联整包」，读超时不能沿用元数据 GET 的 15s。 */
+    private static final Duration PUBLISH_TIMEOUT = Duration.ofSeconds(120);
+    private static final Duration LOGIN_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
+    /** 令牌缓存有效期刻意短于私服自身 TTL：过期重登一次，代价远小于拿失效令牌连续发包。 */
+    private static final long TOKEN_TTL_MILLIS = Duration.ofMinutes(30).toMillis();
+    private static final int MAX_PACKAGE_JSON_BYTES = 4 * 1024 * 1024;
 
     private final HttpClient httpClient;
     private final String registryUrl;
     private final String registryUsername;
     private final String registryPassword;
+    private final String registryToken;
+    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+    private final AtomicReference<CachedToken> tokenCache = new AtomicReference<>();
 
+    public NpmRegistryHttpAdapter(
+            HttpClient httpClient,
+            String registryUrl,
+            String registryUsername,
+            String registryPassword) {
+        this(httpClient, registryUrl, registryUsername, registryPassword, "");
+    }
+
+    @Autowired
     public NpmRegistryHttpAdapter(
             @Qualifier("pluginNpmHttpClient") HttpClient httpClient,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
             @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
-            @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword) {
+            @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword,
+            @Value("${dshhub.plugin.npm.registry-token:}") String registryToken) {
         this.httpClient = httpClient;
         String trimmed = registryUrl == null ? "" : registryUrl.trim();
         this.registryUrl = trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
         // 只做 null 归一化，不去 trim 用户名/密码：密码中的空格可能是有意设置的。
         this.registryUsername = registryUsername == null ? "" : registryUsername;
         this.registryPassword = registryPassword == null ? "" : registryPassword;
+        this.registryToken = registryToken == null ? "" : registryToken.trim();
     }
 
     /** registry 地址未配置时一律 fail closed：不猜默认值、不静默降级到公网 npm。 */
@@ -172,16 +213,265 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     }
 
     /**
-     * 代发私服：私服选型与"同版本重复发布"语义尚未裁决（design §14.2 Q1），
-     * 因此本期 fail closed——不猜 2xx、不静默跳过。调用方据此落 {@code PUBLISH_FAILED}。
+     * 代发私服：把暂存的 tarball 以 npm 客户端同一条写协议推到 registry。
+     *
+     * <p>发布文档由<b>包内的 {@code package/package.json}</b> 展开而成——不是用提交页的表单值重建：
+     * 私服上架的版本文档就是 {@code npm install} 之后消费的那份元数据，缺字段等于把包发成残废。
+     * {@code dist} 三个值（{@code shasum} / {@code integrity} / {@code tarball}）按**本次真正上传的字节**
+     * 计算，与审批记录绑定的摘要同源。
+     *
+     * <p>重复发布（{@code 409}，或 Artifactory 那类用 {@code 403 cannot overwrite} 表达同一件事的私服）
+     * 统一抛 {@code PLUGIN_CONFLICT_VERSION_EXISTS}，由 {@code PluginPublicationWorker} 按
+     * "先 view 再决定" 收敛为已上架（design §4.4）——这里绝不静默吞掉冲突。
      */
     @Override
     public void publish(Path tarball, String packageName, String version) {
-        throw npmError(PUBLISH_FAILED, Map.of(
-                "status", 0,
-                "attempt", 0,
-                "maxAttempts", 0,
-                "retryable", false));
+        requireConfigured();
+        if (packageName == null || packageName.isBlank() || version == null || version.isBlank()) {
+            throw publishFailed("package coordinate is incomplete", 0);
+        }
+        if (tarball == null || !Files.isRegularFile(tarball)) {
+            throw publishFailed("staged tarball is missing", 0);
+        }
+        byte[] bytes;
+        JsonNode packageJson;
+        try {
+            bytes = Files.readAllBytes(tarball);
+            packageJson = readPackageJson(bytes);
+        } catch (IOException e) {
+            throw publishFailed("staged tarball is unreadable", 0);
+        }
+        String body = writeJson(publishDocument(packageJson, packageName, version, bytes));
+        String uri = registryUrl + "/" + encodePackageName(packageName);
+
+        HttpResponse response = send(uri, body, authHeaderValue(), PUBLISH_TIMEOUT);
+        if (response.status() == 401) {
+            // 只认 Basic 的私服第一次就成功；只认令牌的私服在这里用账号密码换令牌重试一次。
+            String token = loginAndCache();
+            if (!token.isBlank()) {
+                response = send(uri, body, "Bearer " + token, PUBLISH_TIMEOUT);
+            }
+        }
+        handlePublishResponse(response, packageName, version);
+    }
+
+    /**
+     * 读包内根 {@code package.json}（tarball 顶层目录固定为 {@code package/}）。
+     * 只读这一条条目：代发元数据必须以包内清单为准，不接受任何外部传入的版本描述。
+     */
+    JsonNode readPackageJson(byte[] tarballBytes) {
+        try (InputStream raw = new ByteArrayInputStream(tarballBytes);
+             GzipCompressorInputStream gzip = new GzipCompressorInputStream(raw);
+             TarArchiveInputStream tar = new TarArchiveInputStream(gzip)) {
+            TarArchiveEntry entry;
+            while ((entry = tar.getNextEntry()) != null) {
+                String name = entry.getName();
+                if (entry.isDirectory() || !name.startsWith("package/")) {
+                    continue;
+                }
+                String relative = name.substring("package/".length());
+                if (!"package.json".equals(relative)) {
+                    continue;
+                }
+                if (entry.getSize() > MAX_PACKAGE_JSON_BYTES) {
+                    throw publishFailed("package.json in the tarball is too large", 0);
+                }
+                byte[] content = tar.readNBytes((int) Math.max(entry.getSize(), 0));
+                return objectMapper.readTree(new String(content, StandardCharsets.UTF_8));
+            }
+        } catch (IOException e) {
+            throw publishFailed("package.json in the tarball is unreadable", 0);
+        }
+        throw publishFailed("package.json is missing from the tarball", 0);
+    }
+
+    /**
+     * npm 发布文档（registry 只认这一种形状）：
+     * {@code _id} + {@code dist-tags} + {@code versions[v]} + 内联 {@code _attachments}。
+     */
+    ObjectNode publishDocument(JsonNode packageJson, String packageName, String version, byte[] tarballBytes) {
+        String fileName = tarballFileName(packageName, version);
+        ObjectNode versionNode = packageJson != null && packageJson.isObject()
+                ? ((ObjectNode) packageJson).deepCopy()
+                : objectMapper.createObjectNode();
+        versionNode.put("name", packageName);
+        versionNode.put("version", version);
+        versionNode.put("_id", packageName + "@" + version);
+        ObjectNode dist = versionNode.putObject("dist");
+        dist.put("shasum", sha1Hex(tarballBytes));
+        dist.put("integrity", "sha512-" + sha512Base64(tarballBytes));
+        dist.put("tarball", registryUrl + "/" + encodePackageName(packageName) + "/-/" + fileName);
+
+        ObjectNode document = objectMapper.createObjectNode();
+        document.put("_id", packageName);
+        document.put("name", packageName);
+        document.put("description", packageJson == null ? "" : packageJson.path("description").asText(""));
+        document.putObject("dist-tags").put("latest", version);
+        document.putObject("versions").set(version, versionNode);
+        ObjectNode attachment = document.putObject("_attachments").putObject(fileName);
+        attachment.put("content_type", "application/octet-stream");
+        attachment.put("data", Base64.getEncoder().encodeToString(tarballBytes));
+        attachment.put("length", tarballBytes.length);
+        return document;
+    }
+
+    /** npm 的 tarball 文件名去作用域前缀：{@code @scope/pkg} → {@code pkg-1.0.0.tgz}。 */
+    static String tarballFileName(String packageName, String version) {
+        String unscoped = packageName.startsWith("@") && packageName.indexOf('/') > 0
+                ? packageName.substring(packageName.indexOf('/') + 1)
+                : packageName;
+        return unscoped + "-" + version + ".tgz";
+    }
+
+    private String authHeaderValue() {
+        if (!registryToken.isBlank()) {
+            return "Bearer " + registryToken;
+        }
+        CachedToken cached = tokenCache.get();
+        if (cached != null && cached.expiresAtMillis() > System.currentTimeMillis()) {
+            return "Bearer " + cached.value();
+        }
+        return authorizationHeaderValue();
+    }
+
+    /**
+     * {@code npm login} 等价交换：账号密码换一次性令牌。失败不抛错——调用方据此把
+     * 原始 401 报成 {@code PLUGIN_NPM_UNAUTHORIZED}，而不是"登录失败"这一层多余语义。
+     */
+    private String loginAndCache() {
+        if (registryUsername.isBlank() || registryPassword.isBlank()) {
+            return "";
+        }
+        String uri = registryUrl + LOGIN_PATH + URLEncoder.encode(registryUsername, StandardCharsets.UTF_8);
+        ObjectNode payload = objectMapper.createObjectNode();
+        payload.put("_id", "org.couchdb.user:" + registryUsername);
+        payload.put("name", registryUsername);
+        payload.put("password", registryPassword);
+        payload.put("type", "user");
+        payload.putArray("roles");
+        payload.put("date", Instant.now().toString());
+        HttpResponse response;
+        try {
+            response = send(uri, writeJson(payload), "", LOGIN_TIMEOUT);
+        } catch (LocalizedDomainException e) {
+            log.warn("npm login is unreachable: status=0");
+            return "";
+        }
+        if (response.status() < 200 || response.status() >= 300) {
+            log.warn("npm login rejected: status={}", response.status());
+            return "";
+        }
+        String token = "";
+        try {
+            token = objectMapper.readTree(response.body()).path("token").asText("");
+        } catch (IOException e) {
+            log.warn("npm login returned an unreadable body");
+        }
+        if (token.isBlank()) {
+            log.warn("npm login returned no token");
+            return "";
+        }
+        tokenCache.set(new CachedToken(token, System.currentTimeMillis() + TOKEN_TTL_MILLIS));
+        return token;
+    }
+
+    private HttpResponse send(String uri, String json, String authorization, Duration timeout) {
+        try {
+            // 写请求单独建客户端：不重定向（PUT 被 302 会静默变成 GET）、120s 读超时、
+            // 不沿用元数据 GET 的短预算，也不让大包体经过 WebClient 的 JSON 编解码缓冲。
+            java.net.http.HttpClient client = java.net.http.HttpClient.newBuilder()
+                    .connectTimeout(CONNECT_TIMEOUT)
+                    .followRedirects(java.net.http.HttpClient.Redirect.NEVER)
+                    .build();
+            java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest.newBuilder(URI.create(uri))
+                    .timeout(timeout)
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .PUT(java.net.http.HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
+            if (!authorization.isBlank()) {
+                builder.header("Authorization", authorization);
+            }
+            java.net.http.HttpResponse<String> response = client.send(builder.build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return new HttpResponse(response.statusCode(), response.body());
+        } catch (IOException e) {
+            log.warn("npm registry write failed: errorType={}", e.getClass().getSimpleName());
+            throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
+        }
+    }
+
+    private void handlePublishResponse(HttpResponse response, String packageName, String version) {
+        int status = response.status();
+        if (status >= 200 && status < 300) {
+            log.info("Plugin package published: name={}, version={}, status={}", packageName, version, status);
+            return;
+        }
+        log.warn("npm registry rejected the publication: status={}, name={}, version={}",
+                status, packageName, version);
+        if (status == 409 || (status == 403 && looksLikeDuplicate(response.body()))) {
+            throw npmError(CONFLICT, Map.of(
+                    "packageName", packageName, "version", version, "status", status));
+        }
+        if (status == 401 || status == 403) {
+            throw npmError(UNAUTHORIZED, Map.of("packageName", packageName, "status", status));
+        }
+        if (status >= 500) {
+            throw npmError(UNREACHABLE, Map.of(
+                    "registryHost", hostOfRegistry(), "retryable", true, "status", status));
+        }
+        throw publishFailed("registry rejected the publication document", status);
+    }
+
+    /**
+     * 有些私服（Artifactory 一类）用 {@code 403 + cannot overwrite} 表达"该版本已存在"，
+     * 与"没权限"共用一个状态码；只看正文里的措辞区分——判错方向的代价分别是
+     * "把可收敛的重复发当成凭据故障停机"和"把越权当冲突再 view 一次"，后者更好收场。
+     */
+    private static boolean looksLikeDuplicate(String body) {
+        if (body == null) {
+            return false;
+        }
+        String lower = body.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("already exist")
+                || lower.contains("already publish")
+                || lower.contains("cannot overwrite")
+                || lower.contains("not permitted to overwrite")
+                || lower.contains("overwrite")
+                || lower.contains("e409")
+                || lower.contains("conflict");
+    }
+
+    private LocalizedDomainException publishFailed(String reason, int status) {
+        return npmError(PUBLISH_FAILED, Map.of(
+                "status", status,
+                "retryable", false,
+                "reason", reason));
+    }
+
+    private String writeJson(JsonNode node) {
+        try {
+            return objectMapper.writeValueAsString(node);
+        } catch (IOException e) {
+            throw new IllegalStateException("failed to serialize the publish document", e);
+        }
+    }
+
+    private static String sha512Base64(byte[] bytes) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-512");
+            return Base64.getEncoder().encodeToString(digest.digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-512 is required for npm integrity", e);
+        }
+    }
+
+    private record CachedToken(String value, long expiresAtMillis) {
+    }
+
+    private record HttpResponse(int status, String body) {
     }
 
     private JsonNode fetchDocument(String packageName) {
@@ -209,12 +499,14 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     }
 
     private LocalizedDomainException npmError(String errorCode, Map<String, Object> details) {
-        // 状态由异常类型决定：包不存在是调用方的输入问题（400），我方凭据被拒是上游 502，
-        // 连不上是 503（可稍后重试）。details 只放机器可读上下文，不再自带 guidance 表。
+        // 状态由异常类型决定：包不存在是调用方的输入问题（400），凭据被拒是上游 502，
+        // 同版本已存在是 409（由 worker 收敛），连不上是 503（可稍后重试）。
         String messageCode = i18nKeyFor(errorCode);
         return switch (errorCode) {
             case PACKAGE_NOT_FOUND -> new DomainBadRequestException(messageCode, errorCode, details);
             case UNAUTHORIZED -> new DomainBadGatewayException(messageCode, errorCode, details);
+            case PUBLISH_FAILED -> new DomainBadGatewayException(messageCode, errorCode, details);
+            case CONFLICT -> new DomainConflictException(messageCode, errorCode, details);
             default -> new DomainUnavailableException(messageCode, errorCode, details);
         };
     }
@@ -225,6 +517,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
             case UNAUTHORIZED -> "plugin.error.npmUnauthorized";
             case UNREACHABLE -> "plugin.error.npmRegistryUnreachable";
             case PRERELEASE_ONLY -> "plugin.error.npmPrereleaseOnly";
+            case CONFLICT -> "plugin.error.versionExists";
             default -> "plugin.error.registryPublishFailed";
         };
     }

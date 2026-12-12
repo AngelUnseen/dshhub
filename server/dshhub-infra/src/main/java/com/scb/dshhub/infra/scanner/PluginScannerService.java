@@ -87,9 +87,11 @@ public class PluginScannerService {
         }
         MultiValueMap<String, Object> parts = new LinkedMultiValueMap<>();
         parts.add("package", new FileSystemResource(tarball));
-        parts.add("name", packageName);
-        parts.add("version", version);
-        parts.add("spec", spec);
+        // 空值绝不进 multipart：WebClient 会以 `'part' must not be null` 在发请求前失败，
+        // 那条异常还会被归类成"扫描器不可达"，把客户端缺参伪装成上游故障。
+        addPart(parts, "name", packageName);
+        addPart(parts, "version", version);
+        addPart(parts, "spec", spec);
         HttpHeaders headers = new HttpHeaders();
         headers.add(HttpHeaders.ACCEPT, "application/json");
 
@@ -103,6 +105,14 @@ public class PluginScannerService {
             throw scannerUnavailable("plugin scanner call failed");
         }
         return parse(payload);
+    }
+
+    private static void addPart(MultiValueMap<String, Object> parts, String name, String value) {
+        if (value == null || value.isBlank()) {
+            log.warn("Plugin scan request is missing the '{}' part", name);
+            return;
+        }
+        parts.add(name, value);
     }
 
     /**

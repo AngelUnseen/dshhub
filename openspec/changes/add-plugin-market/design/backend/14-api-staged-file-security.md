@@ -11,9 +11,16 @@
 
 | 层 | 时机 | 规则 |
 |---|---|---|
-| ① 物化阶段（已有，本次追加口径） | `PluginPackageMaterializer` 解包时 | 条目名规范化（POSIX 分隔符、折叠多余 `/`）后必须仍在包根内；**拒绝** `..` 段、以 `/` 开头、含盘符（`^[A-Za-z]:`）、含 NUL 字节、含反斜杠 `\` 变体；**符号链接/硬链接条目一律拒绝整包**（`plugin.error.archiveUnsafe`，同步 422），不接受"跳过链接继续"。理由：链接是唯一能让"包根内路径"指向包外的机制，放过它等于把前两层白做 |
+| ① 物化阶段（已有，本次追加口径） | `PluginPackageMaterializer` 解包时 | 条目名规范化后必须仍在包根内。规范化把打包工具的书写习惯**修正**掉（反斜杠按分隔符处理、折叠多余 `/`、剥离 `./` 前缀与结尾斜杠），只**拒绝**真正越界的形态：`..` 段、以 `/` 开头、含盘符（`^[A-Za-z]:`）、含 NUL 字节；**符号链接/硬链接条目一律拒绝整包**（`plugin.error.archiveUnsafe`，同步 422），不接受"跳过链接继续"。理由：链接是唯一能让"包根内路径"指向包外的机制，放过它等于把前两层白做；而反斜杠只是 Windows 压缩工具的写法，"右键压缩文件夹"不该整包失败 |
 | ② 请求白名单（本次新增） | `ReviewPluginDetailAppService.readText/openDownload` | 请求的 `path` 必须与清单中某一项**逐字节相等**（`String.equals`，大小写敏感）。实现上拿不到"目录 + 文件名拼接后 open"的路径——`PluginArchiveReaderPort` 只接受 `StagedFileEntry`，不接受任意字符串，从类型上消灭拼接 |
 | ③ 读取时复核 | `PluginArchiveReaderPort.readEntry` | 命中的条目在 tar 里的名字与请求的 `path` 再比一次；不一致即 400。这一层防的是"清单缓存被脏数据污染" |
+
+> **已知偏差（实测，未修）**：第 ① 层里"符号链接整包拒绝"在 **zip 上传来源目前不生效**。`SafeZipExtractor`
+> 用 `ZipArchiveInputStream` 流式读，只解析 local header，而 unix 属性位在 central directory 的
+> external attributes 中，`ZipArchiveEntry#isUnixSymlink()` 因此恒为 `false`（已用带 `UnixStat.LINK_FLAG`
+> 的条目实测确认）。`TarGzPackageReader`（物化）与 `GitTreeReader`（git 来源）的判定是真生效的。
+> 补齐需改读 central directory（`ZipFile.builder().setSeekableByteChannel(...)`），属安全语义变更，
+> 单独立项，不夹带在文件模型重构里。
 
 绕过口径（三个具体变体，必须都有测试）：
 

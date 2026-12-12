@@ -1,4 +1,4 @@
-package com.scb.dshhub.domain.plugin.source;
+package com.scb.dshhub.infra.plugin.git;
 
 /**
  * Git 来源的传输方式（design §3.4.1）。

@@ -1,6 +1,7 @@
 package com.scb.dshhub.infra.plugin.archive;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.domain.shared.validation.PackageRawFile;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.util.List;
@@ -26,8 +27,11 @@ import org.junit.jupiter.api.Test;
 /**
  * 安全解包与规范化（design §7.6 / §9.1）。
  *
- * <p>覆盖三类必须"整包拒绝"的输入：缺 {@code package/} 根、符号链接、路径穿越；
- * 以及 zip 侧的 {@code ..} / 反斜杠 / {@code .git} 目录。
+ * <p>tar 侧覆盖三类必须"整包拒绝"的输入：缺 {@code package/} 根、符号链接、特殊文件与路径穿越。
+ *
+ * <p>zip 侧只钉住读取器自己还拥有的两件事：压缩比上限与"原样交出条目名"。路径归一化、
+ * 系统垃圾跳过与 {@code .git} 拒绝已收归 {@code PluginPackageArchiveExtractor#toEntries}，
+ * 对应断言在 {@code PluginPackageArchiveExtractorTest}——规则搬家，证据跟着搬。
  */
 class PackageArchiveSecurityTest {
 
@@ -147,47 +151,29 @@ class PackageArchiveSecurityTest {
     }
 
     @Test
-    @DisplayName("zip extraction keeps package content and skips macOS metadata")
-    void zipExtractionSkipsMetadata() throws IOException {
-        byte[] zip = zip(Map.of(
-                "package.json", "{\"name\":\"demo\"}",
-                "index.js", "module.exports = 1;",
-                "__MACOSX/._package.json", "junk"));
+    @DisplayName("a zip whose expansion ratio blows up is rejected while reading")
+    void zipRejectsExpansionRatioBomb() throws IOException {
+        // 1 MiB 的零字节压缩后只有几百字节：压缩比闸门必须在读取时命中，而不是等整包进了堆再判。
+        String zeros = new String(new byte[1024 * 1024], StandardCharsets.ISO_8859_1);
+        byte[] zip = zip(Map.of("bomb.bin", zeros));
 
-        List<PackageEntry> archive = zipExtractor.extract(new ByteArrayInputStream(zip), LIMITS, zip.length);
-
-        assertThat(PackageEntries.fileCount(archive)).isEqualTo(2);
-        assertThat(PackageEntries.findRootFile(archive, "package.json")).isPresent();
+        assertThatThrownBy(() -> zipExtractor.read(new ByteArrayInputStream(zip), LIMITS, zip.length))
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
+                    assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED");
+                    assertThat(String.valueOf(error.details())).contains("maxRatio");
+                });
     }
 
     @Test
-    @DisplayName("zip path traversal, backslash names, absolute paths and .git are rejected")
-    void zipRejectsUnsafeNames() {
-        assertThatThrownBy(() -> zipExtractor.normalizeAndValidate("../escape.txt"))
-                .isInstanceOfSatisfying(LocalizedDomainException.class,
-                        error -> assertThat(String.valueOf(error.details())).contains("PATH_TRAVERSAL"));
-        assertThatThrownBy(() -> zipExtractor.normalizeAndValidate("lib\\index.js"))
-                .isInstanceOfSatisfying(LocalizedDomainException.class,
-                        error -> assertThat(String.valueOf(error.details())).contains("BACKSLASH"));
-        assertThatThrownBy(() -> zipExtractor.normalizeAndValidate("/etc/passwd"))
-                .isInstanceOfSatisfying(LocalizedDomainException.class,
-                        error -> assertThat(String.valueOf(error.details())).contains("ABSOLUTE_PATH"));
-        assertThatThrownBy(() -> zipExtractor.normalizeAndValidate("C:/windows/system32"))
-                .isInstanceOfSatisfying(LocalizedDomainException.class,
-                        error -> assertThat(String.valueOf(error.details())).contains("DOS_NAME"));
-        assertThat(zipExtractor.normalizeAndValidate("./lib//index.js")).isEqualTo("lib/index.js");
-    }
+    @DisplayName("a zip with no file entries is rejected instead of becoming an empty package")
+    void zipWithNoFilesIsRejected() throws IOException {
+        byte[] zip = zip(Map.of("empty/", ""));
 
-    @Test
-    @DisplayName("a .git directory inside the zip rejects the whole archive")
-    void zipRejectsGitDirectory() throws IOException {
-        byte[] zip = zip(Map.of(
-                "package.json", "{\"name\":\"demo\"}",
-                ".git/config", "[core]"));
-
-        assertThatThrownBy(() -> zipExtractor.extract(new ByteArrayInputStream(zip), LIMITS, zip.length))
-                .isInstanceOfSatisfying(LocalizedDomainException.class,
-                        error -> assertThat(String.valueOf(error.details())).contains("GIT_DIRECTORY"));
+        assertThatThrownBy(() -> zipExtractor.read(new ByteArrayInputStream(zip), LIMITS, zip.length))
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
+                    assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
+                    assertThat(String.valueOf(error.details())).contains("EMPTY_ARCHIVE");
+                });
     }
 
     private static byte[] tgz(Map<String, String> entries) throws IOException {
@@ -243,6 +229,18 @@ class PackageArchiveSecurityTest {
             special.setSize(0);
             tar.putArchiveEntry(special);
             tar.closeArchiveEntry();
+        }
+        return buffer.toByteArray();
+    }
+
+    private static byte[] zipWithJdkWriter(Map<String, String> entries) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(buffer)) {
+            for (Map.Entry<String, String> entry : new LinkedHashMap<>(entries).entrySet()) {
+                zip.putNextEntry(new java.util.zip.ZipEntry(entry.getKey()));
+                zip.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
+                zip.closeEntry();
+            }
         }
         return buffer.toByteArray();
     }

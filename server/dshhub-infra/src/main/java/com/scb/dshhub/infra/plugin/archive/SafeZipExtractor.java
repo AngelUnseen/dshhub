@@ -1,43 +1,41 @@
 package com.scb.dshhub.infra.plugin.archive;
 
-import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
-
-import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-
-
-import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
-
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.shared.validation.PackageEntries;
-import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.domain.shared.validation.PackageRawFile;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.apache.commons.compress.archivers.zip.ZipArchiveEntry;
 import org.apache.commons.compress.archivers.zip.ZipArchiveInputStream;
 import org.springframework.stereotype.Component;
 
 /**
- * zip 上传的安全解包（design §7.6 第一层）。
+ * zip 上传的安全读取（design §7.6 第一层）。
  *
- * <p>四条红线：路径穿越、绝对路径/盘符/反斜杠/NUL、符号链接或硬链接、超出资源上限。
- * 任一条命中都<b>整包拒绝</b>（不跳过继续、不截断），因为"跳过继续"会把恶意条目变成静默丢失。
+ * <p>只负责「物理安全」这三件事：符号链接整包拒绝、压缩比失控整包拒绝、读取时按资源上限
+ * 防爆内存。三条都必须边读边判——等条目进了堆再判就已经晚了。命中任一条都<b>整包拒绝</b>
+ * （不跳过继续、不截断），因为"跳过继续"会把恶意条目变成静默丢失。
+ *
+ * <p>路径归一化、系统垃圾跳过、{@code .git} 拒绝与
+ * {@link com.scb.dshhub.domain.shared.validation.PackageEntry} 构造<b>不在这里</b>：
+ * 它们由 {@code PluginPackageArchiveExtractor#toEntries} 统一做，git 来源与 zip 来源
+ * 才不会有第二套结论。本类产出 {@link PackageRawFile}——载体里原始的条目名与字节，
+ * 一个字都不改写（反斜杠、{@code ./} 前缀、{@code //} 留给转换层按 Windows 打包习惯修正）。
  */
 @Component
 public class SafeZipExtractor {
 
-    private static final Set<String> SKIPPED_PREFIXES = Set.of("__MACOSX/", ".DS_Store");
-
-    public List<PackageEntry> extract(InputStream zipStream, ArchiveLimits limits, long compressedBytes) {
+    public List<PackageRawFile> read(InputStream zipStream, ArchiveLimits limits, long compressedBytes) {
         if (limits == null) {
             throw new IllegalArgumentException("limits must not be null");
         }
-        Map<String, PackageEntry> collected = new LinkedHashMap<>();
+        List<PackageRawFile> files = new ArrayList<>();
         long totalBytes = 0L;
         try (ZipArchiveInputStream zip = new ZipArchiveInputStream(zipStream)) {
             ZipArchiveEntry entry;
@@ -46,38 +44,29 @@ public class SafeZipExtractor {
                 if (rawName == null || rawName.isBlank()) {
                     continue;
                 }
-                if (entry.isDirectory() || rawName.endsWith("/")) {
-                    continue;
-                }
-                if (isSkippedMetadata(rawName)) {
+                if (entry.isDirectory() || rawName.endsWith("/") || rawName.endsWith("\\")) {
                     continue;
                 }
                 if (entry.isUnixSymlink()) {
+                    // 注意（已实测）：流式读只解析 local header，unix 属性位在 central directory 里，
+                    // 所以对本类读到的条目这条判定目前不会命中——升级为真生效需要改读 central directory。
+                    // 保留判定并原样搬过来，是为了不丢这条红线，也避免"看着有检查其实没有"再被忽略。
                     throw unsafe("SYMLINK", rawName);
                 }
-                String path = normalizeAndValidate(rawName);
-                if (path.startsWith(".git/") || path.equals(".git")) {
-                    throw unsafe("GIT_DIRECTORY", path);
-                }
-                byte[] bytes = readEntry(zip, path, limits, totalBytes, compressedBytes);
+                byte[] bytes = readEntry(zip, rawName, limits, totalBytes, compressedBytes);
                 totalBytes += bytes.length;
-                if (collected.size() + 1 > limits.maxEntries()) {
-                    throw limitExceeded("maxEntries", limits.maxEntries(), collected.size() + 1);
+                if (files.size() + 1 > limits.maxEntries()) {
+                    throw limitExceeded("maxEntries", limits.maxEntries(), files.size() + 1);
                 }
-                collected.putIfAbsent(path, entryOf(path, bytes));
+                files.add(new PackageRawFile(rawName, bytes));
             }
         } catch (IOException e) {
             throw new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", "UNREADABLE", "entryPath", ""));
         }
-        if (collected.isEmpty()) {
+        if (files.isEmpty()) {
             throw new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", "EMPTY_ARCHIVE", "entryPath", ""));
         }
-        List<PackageEntry> files = new ArrayList<>(collected.values());
         return files;
-    }
-
-    private static PackageEntry entryOf(String path, byte[] bytes) {
-        return new PackageEntry(path, bytes, bytes.length, PackageEntries.contentTypeOf(path));
     }
 
     private byte[] readEntry(ZipArchiveInputStream zip, String path, ArchiveLimits limits,
@@ -104,51 +93,8 @@ public class SafeZipExtractor {
                         expanded / Math.max(compressedBytes, 1));
             }
         }
-        if (buffer.size() == 0) {
-            throw unsafe("EMPTY_ENTRY", path);
-        }
+        // 空文件是合法内容（占位文件、空的 .npmignore 都真实存在），不再整包拒绝。
         return buffer.toByteArray();
-    }
-
-    /**
-     * 条目名规范化 + 安全校验：POSIX 分隔、折叠 `//`、拒绝 `..` 段 / 前导 `/` /
-     * 盘符 / 反斜杠 / NUL。
-     */
-    public String normalizeAndValidate(String rawName) {
-        if (rawName.indexOf('\0') >= 0) {
-            throw unsafe("NUL_BYTE", sanitizeForMessage(rawName));
-        }
-        if (rawName.indexOf('\\') >= 0) {
-            throw unsafe("BACKSLASH", sanitizeForMessage(rawName));
-        }
-        if (rawName.startsWith("/")) {
-            throw unsafe("ABSOLUTE_PATH", rawName);
-        }
-        if (rawName.length() > 1 && rawName.charAt(1) == ':' && Character.isLetter(rawName.charAt(0))) {
-            throw unsafe("DOS_NAME", sanitizeForMessage(rawName));
-        }
-        String collapsed = rawName.replaceAll("/{2,}", "/");
-        while (collapsed.startsWith("./")) {
-            collapsed = collapsed.substring(2);
-        }
-        for (String segment : collapsed.split("/")) {
-            if (segment.equals("..")) {
-                throw unsafe("PATH_TRAVERSAL", sanitizeForMessage(rawName));
-            }
-        }
-        if (collapsed.isBlank()) {
-            throw unsafe("EMPTY_ENTRY", sanitizeForMessage(rawName));
-        }
-        return collapsed;
-    }
-
-    private boolean isSkippedMetadata(String rawName) {
-        for (String prefix : SKIPPED_PREFIXES) {
-            if (rawName.startsWith(prefix) || rawName.equals(prefix)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private String sanitizeForMessage(String rawName) {
@@ -157,7 +103,9 @@ public class SafeZipExtractor {
     }
 
     private LocalizedDomainException unsafe(String reason, String entryPath) {
-        return new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", reason, "entryPath", entryPath == null ? "" : entryPath));
+        return new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE",
+                Map.of("reason", reason,
+                        "entryPath", entryPath == null ? "" : sanitizeForMessage(entryPath)));
     }
 
     private LocalizedDomainException tooLarge(long actual, long limit) {

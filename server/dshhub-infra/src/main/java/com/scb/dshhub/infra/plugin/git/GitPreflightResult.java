@@ -1,4 +1,4 @@
-package com.scb.dshhub.domain.plugin.source;
+package com.scb.dshhub.infra.plugin.git;
 
 /**
  * Git 预检报告（design §7.2 / backend/10）。

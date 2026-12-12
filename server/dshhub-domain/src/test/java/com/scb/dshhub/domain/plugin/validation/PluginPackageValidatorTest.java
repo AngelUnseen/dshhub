@@ -1,14 +1,15 @@
-package com.scb.dshhub.service.plugin;
+package com.scb.dshhub.domain.plugin.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -17,11 +18,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 /**
- * 插件包内容校验：{@code dsh.bundle.patch}、补丁 YAML 结构、DSH 版本兼容性。
+ * 插件包内容校验：{@code dsh.bundle.patch}、补丁 YAML 结构、DSH 版本兼容性、入口文件。
  *
  * <p>断言的是规则本身，不看错误码——校验器只产出面向人的短句，错误码属于接口协议。
+ * 与技能侧 {@code SkillPackageValidatorTest} 同一层同一角色。
  */
 class PluginPackageValidatorTest {
+
+    private static final String MANIFEST = "{\"name\":\"example\",\"version\":\"1.0.0\","
+            + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}";
 
     private final PluginMetadataParser parser = new PluginMetadataParser();
     private final PluginPackageValidator validator = new PluginPackageValidator(parser);
@@ -245,5 +250,66 @@ class PluginPackageValidatorTest {
         long started = System.nanoTime();
         assertThat(validate(manifest, archive("p.yml", patch.toString())).passed()).isTrue();
         assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10));
+    }
+
+    @Test
+    void declaredPathsAreResolvedAgainstTheManifestDirectory() {
+        // 「压缩文件夹本身」会多一层顶层目录：清单里的 ./cordis.patch.yml 相对清单所在目录，
+        // 不相对归档根目录。两条入口（自解析 / 复用元数据）必须给出同一个结论。
+        List<PackageEntry> wrapped = List.of(
+                entry("my-plugin/package.json", MANIFEST.getBytes(StandardCharsets.UTF_8)),
+                entry("my-plugin/cordis.patch.yml", "- remove: demo\n".getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(validator.validate(wrapped).passed()).isTrue();
+        assertThat(validator.validate(wrapped, parser.parse(MANIFEST.getBytes(StandardCharsets.UTF_8)))
+                .passed()).isTrue();
+    }
+
+    @Test
+    void everyIndependentProblemIsReportedInOnePass() {
+        // 清单规则与条目结构问题互不依赖：一次请求里全部报出，不让作者改一个报一个。
+        List<PackageEntry> broken = new ArrayList<>();
+        broken.add(entry("package.json", MANIFEST.getBytes(StandardCharsets.UTF_8)));
+        broken.add(entry("assets", new byte[] {1}));
+        broken.add(entry("assets/logo.png", new byte[] {1}));
+
+        assertThat(validator.validate(broken).errors())
+                .anyMatch(error -> error.contains("file/directory conflict"))
+                .anyMatch(error -> error.contains("Missing bundle patch file"));
+    }
+
+    @Test
+    void manifestMustBeSpelledExactlyLowercase() {
+        List<PackageEntry> misspelled = List.of(
+                entry("Package.json", MANIFEST.getBytes(StandardCharsets.UTF_8)),
+                entry("cordis.patch.yml", "- remove: demo\n".getBytes(StandardCharsets.UTF_8)));
+
+        // 不能报成「缺少 package.json」：包里有清单，只是大小写装到 Linux 上就找不到了。
+        assertThat(validator.validate(misspelled).errors())
+                .anyMatch(error -> error.contains("must be spelled exactly 'package.json'"))
+                .noneMatch(error -> error.startsWith("Missing required file"));
+    }
+
+    @Test
+    void oneWrapperLevelIsToleratedEvenWithoutStripping() {
+        // 只有一层顶层目录时，清单里的路径相对清单自身所在目录——历史包（以及没经过
+        // 剥离的存量制品）就是这样，不能报成「文件缺失」。
+        List<PackageEntry> wrapped = List.of(
+                entry("dist/package.json", MANIFEST.getBytes(StandardCharsets.UTF_8)),
+                entry("dist/cordis.patch.yml", "- remove: demo\n".getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(validator.validate(wrapped).passed()).isTrue();
+    }
+
+    @Test
+    void requireValidReturnsTheParsedManifestSoPreviewDoesNotParseTwice() {
+        List<PackageEntry> archive = List.of(
+                entry("package.json", MANIFEST.getBytes(StandardCharsets.UTF_8)),
+                entry("cordis.patch.yml", "- remove: demo\n".getBytes(StandardCharsets.UTF_8)));
+
+        PluginMetadata metadata = validator.requireValid(archive);
+
+        assertThat(metadata.name()).isEqualTo("example");
+        assertThat(validator.requireValid(archive).version()).isEqualTo("1.0.0");
     }
 }

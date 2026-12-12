@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;

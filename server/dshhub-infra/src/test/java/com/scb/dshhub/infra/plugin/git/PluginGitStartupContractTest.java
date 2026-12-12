@@ -1,4 +1,4 @@
-package com.scb.dshhub.domain.plugin.source;
+package com.scb.dshhub.infra.plugin.git;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;

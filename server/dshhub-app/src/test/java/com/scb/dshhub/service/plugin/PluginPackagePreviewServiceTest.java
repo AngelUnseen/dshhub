@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
@@ -23,7 +25,7 @@ class PluginPackagePreviewServiceTest {
 
     private final PluginMetadataParser parser = new PluginMetadataParser();
     private final PluginPackagePreviewService service =
-            new PluginPackagePreviewService(new PluginPackageValidator(parser), parser);
+            new PluginPackagePreviewService(new PluginPackageValidator(parser));
 
     @Test
     void returnsTheSixPackageDefaults() {
@@ -108,14 +110,38 @@ class PluginPackagePreviewServiceTest {
     }
 
     @Test
-    void packageOverviewNeverFallsBackToReadmeBody() {
+    void overviewFallsBackToReadmeBodySoThePublishPageIsNotBlank() {
         var files = new ArrayList<>(packageFiles("""
                 {"name":"@team/demo","version":"1.0.0","dsh":{"bundle":{"patch":"./cordis.patch.yml"}}}
                 """, List.of(patch("- remove: demo\n"))));
         files.add(entry("README.md", "# README".getBytes(StandardCharsets.UTF_8)));
 
-        // 概览只认包内显式声明：README 的正文回退由客户端决定，预览不替它做主。
-        assertThat(service.preview(files).overview()).isNull();
+        // 概览与受理阶段同一条回落链（dsh.overview → README 正文）：发布页留空、详情页却有内容，
+        // 是作者最不能理解的一种自相矛盾。Git 来源拿不到本地文件，这一步只能由服务端做。
+        assertThat(service.preview(files).overview()).isEqualTo("# README");
+    }
+
+    @Test
+    void explicitPackageOverviewOutranksReadmeBody() {
+        var files = new ArrayList<>(packageFiles("""
+                {"name":"@team/demo","version":"1.0.0","dsh":{"bundle":{"patch":"./cordis.patch.yml"},
+                        "overview":"包内概览"}}
+                """, List.of(patch("- remove: demo\n"))));
+        files.add(entry("README.md", "# README".getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(service.preview(files).overview()).isEqualTo("包内概览");
+    }
+
+    @Test
+    void longReadmeIsCutToTheOverviewEditorLimit() {
+        String readme = "# 标题\n" + "正文".repeat(PluginMetadata.MAX_OVERVIEW_LENGTH);
+        var files = new ArrayList<>(packageFiles("""
+                {"name":"@team/demo","version":"1.0.0","dsh":{"bundle":{"patch":"./cordis.patch.yml"}}}
+                """, List.of(patch("- remove: demo\n"))));
+        files.add(entry("README.md", readme.getBytes(StandardCharsets.UTF_8)));
+
+        // README 允许 10 万字符、概览编辑器只收 2 万：透传原文会让用户一打开编辑器就撞校验。
+        assertThat(service.preview(files).overview()).hasSize(PluginMetadata.MAX_OVERVIEW_LENGTH);
     }
 
     private List<PackageEntry> packageWith(String manifest, PackageEntry... extra) {

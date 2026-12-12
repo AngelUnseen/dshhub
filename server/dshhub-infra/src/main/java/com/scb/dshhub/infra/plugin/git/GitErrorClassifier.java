@@ -2,7 +2,6 @@ package com.scb.dshhub.infra.plugin.git;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
-import com.scb.dshhub.domain.plugin.source.GitErrors;
 import java.util.Locale;
 
 /**

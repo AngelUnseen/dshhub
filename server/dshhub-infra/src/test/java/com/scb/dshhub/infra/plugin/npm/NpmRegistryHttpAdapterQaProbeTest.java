@@ -189,12 +189,12 @@ class NpmRegistryHttpAdapterQaProbeTest {
     }
 
     // ------------------------------------------------------------------
-    // 4. publish fail-closed + 零网络出站
+    // 4. publish 的前置失败必须在零网络出站下完成
     // ------------------------------------------------------------------
 
     @Test
-    @DisplayName("QA probe: publish throws PUBLISH_FAILED with zero HttpClient calls (no network egress)")
-    void publishIsFailClosedWithZeroOutboundCalls() {
+    @DisplayName("QA probe: publish of a missing artifact fails before any outbound call")
+    void publishFailsBeforeOutboundWhenArtifactIsMissing() {
         RecordingHttpClient client = new RecordingHttpClient(objectMapper.createObjectNode());
         NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
                 client, REGISTRY_URL, "svc-user", "svc-password");
@@ -206,8 +206,6 @@ class NpmRegistryHttpAdapterQaProbeTest {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
                     assertThat(error.details())
                             .containsEntry("status", 0)
-                            .containsEntry("attempt", 0)
-                            .containsEntry("maxAttempts", 0)
                             .containsEntry("retryable", false);
                 });
         assertThat(client.calls()).isEmpty();

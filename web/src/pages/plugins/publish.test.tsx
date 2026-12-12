@@ -209,6 +209,68 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(screen.getByRole('button', { name: 'publish.overview' })).toBeTruthy()
   })
 
+  it('prefills the overview from the package README instead of leaving the block blank', async () => {
+    // 服务端已按「dsh.overview → 根目录 README 正文」回落：README-only 的包不该卡在必填上。
+    previewBody = { ...PREVIEW, overview: '# README 概览\n\n来自 README 正文。' }
+    mount()
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+
+    expect(screen.getByText('来自 README 正文。')).toBeTruthy()
+    // 简介与概览两块都来自包内，所以「包内内容」标记出现两次。
+    expect(screen.getAllByText('publish.form.packageContent')).toHaveLength(2)
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    expect(screen.getByTestId('plugin-confirm-dialog')).toBeTruthy()
+  })
+
+  it('shows the reading state while the package is still being parsed', async () => {
+    let resolvePreview: (value: Response) => void = () => {}
+    previewResponse = (() => new Promise<Response>((resolve) => { resolvePreview = resolve })) as unknown as () => Response
+    mount()
+    await dropZip()
+
+    // 解析中先报「正在读取」，而不是先甩一个「暂无详细概览」的空态出去。
+    await waitForReady(() => expect(screen.getByText('publish.readingOverview')).toBeTruthy())
+    await act(async () => { resolvePreview(envelope(PREVIEW)) })
+    await waitForReady(() => expect(screen.queryByText('publish.readingOverview')).toBeNull())
+    expect(screen.getByTestId('plugin-package-meta')).toBeTruthy()
+  })
+
+  it('explains an unreadable package document and offers a retry instead of claiming emptiness', async () => {
+    previewResponse = () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ code: 4000, msg: '插件包无效：Missing required file: package.json at root', data: null }),
+    } as unknown as Response)
+    mount()
+    await dropZip()
+
+    await waitForReady(() => expect(screen.getByText('publish.overviewPreviewUnavailable')).toBeTruthy())
+    expect(screen.getByRole('button', { name: 'publish.retryPackagePreview' })).toBeTruthy()
+    expect(screen.queryByText('publish.emptyOverview')).toBeNull()
+  })
+
+  it('marks custom text as customized and restores the package value on demand', async () => {
+    mount()
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+    expect(screen.getAllByText('publish.form.packageContent')).toHaveLength(2)
+    expect(screen.queryByRole('button', { name: 'publish.form.restore' })).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('publish.shortDescription'), { target: { value: '作者改过的简介' } })
+    expect(screen.getAllByText('publish.form.customized')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'publish.form.restore' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'publish.form.restore' }))
+
+    // 恢复 = 来源切回包内：展示值重新派生，标记也回到「包内内容」。
+    await waitForReady(() => expect(screen.getAllByText('publish.form.packageContent')).toHaveLength(2))
+    expect(screen.getByLabelText('publish.shortDescription').textContent).toBe(PREVIEW.shortDescription)
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+    fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
+    await waitForReady(() => expect(callsTo('/publish')).toHaveLength(1))
+    expect((callsTo('/publish')[0][1]?.body as FormData).get('shortDescription')).toBeNull()
+  })
+
   it('inherits the previous version custom presentation instead of the new package text', async () => {
     routeSearch.value = { namespace: 'team-a', updatePlugin: 'demo' }
     targetBody = {

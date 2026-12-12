@@ -192,6 +192,9 @@ public final class PackageEntries {
     static Optional<PackageEntry> find(List<PackageEntry> entries, String path);
     static Optional<PackageEntry> findRootFile(List<PackageEntry> entries, String fileName); // 根 或 多一层顶层目录
     static Optional<PackageEntry> findReadme(List<PackageEntry> entries);
+    static List<PackageEntry> stripSingleRootDirectory(List<PackageEntry> entries); // 插件解包后调用
+    static String singleRootPrefix(List<PackageEntry> entries);
+    static String directoryOf(PackageEntry entry);
     static int fileCount(List<PackageEntry> entries);
     static long totalBytes(List<PackageEntry> entries);
     static String contentTypeOf(String path);
@@ -203,13 +206,24 @@ public final class PackageEntries {
 
 `findRootFile` 的两级匹配不可收窄：只认根目录会让「zip 里自带一层顶层目录」的存量包报清单缺失。
 
-三个解包点全部改为返回它，不再有各自的归档容器：
+`stripSingleRootDirectory` 在 `PluginPackageArchiveExtractor` 拿到 zip 条目后立即调用：
+不剥离的话包根找不到 `package.json`/补丁/入口，制品也会被写成 `package/<dir>/package.json`。
+技能侧仍用自己的 `SkillPackageArchiveExtractor.stripSingleRootDirectory`，本次未改动其行为。
+清单一层的两级匹配继续保留——那是给**已经入库**的存量制品用的兼容，不是新上传路径的依赖。
 
-| 入口 | 方法 |
-|---|---|
-| zip | `SafeZipExtractor.extract(stream, limits, compressedBytes)` |
-| tar.gz | `TarGzPackageReader.read(...)` |
-| git 树 | `GitTreeReader.read(root, limits)` |
+读模型有三个产出点，但**只有两个直接返回 `PackageEntry`**；`zip` 与 `git` 两条上传来源先返回原始条目
+`PackageRawFile(path, bytes)`，再由 `PluginPackageArchiveExtractor#toEntries` 统一转换：
+
+| 入口 | 方法 | 返回 |
+|---|---|---|
+| zip | `SafeZipExtractor.read(stream, limits, compressedBytes)` | `List<PackageRawFile>`（只做物理安全：symlink / 压缩比 / 防爆内存） |
+| git 树 | `GitTreeReader.read(root, limits)` | `List<PackageRawFile>`（只做 symlink / `.gitmodules` / 防爆内存） |
+| tar.gz | `TarGzPackageReader.read(...)` | `List<PackageEntry>`（物化链路读的是已冻结制品，不再走上传规则） |
+
+为什么上传的两个来源交 `PackageRawFile` 而不是直接交 `PackageEntry`：**路径归一化、系统垃圾跳过、
+`.git` 拒绝、上限与 MIME 必须只有一份实现**，否则「同一个仓库填地址」与「同一目录打 zip 上传」会得到
+两份清单、算出两个 sha512。转换点唯一在 `PluginPackageArchiveExtractor#toEntries`，与技能侧
+`SkillPackageArchiveExtractor` 的循环同构（差异只在字节从哪来）。
 
 `NpmTarballNormalizer.normalize(List<PackageEntry>)` 按路径排序后确定性重打包，返回
 `NormalizedTarball(bytes, sha512, entryCount, uncompressedBytes)`——这就是「受理即冻结的字节」。
@@ -323,7 +337,8 @@ public PluginVersion rerelease(Plugin plugin, PluginVersion source, String targe
 
 | 文件 | 改动 |
 |---|---|
-| `SafeZipExtractor` / `TarGzPackageReader` / `GitTreeReader` | 返回 `List<PackageEntry>` |
+| `SafeZipExtractor` / `GitTreeReader` | 降级为只产 `PackageRawFile`；构造 `PackageEntry` 的判定全部收在 `PluginPackageArchiveExtractor#toEntries` |
+| `TarGzPackageReader` | 返回 `List<PackageEntry>`（物化链路入口，不走上传规则） |
 | `NpmTarballNormalizer` | 入参 `List<PackageEntry>`，按路径排序后确定性打包 |
 | `PluginPackageIntakeService` | 从 entries 起受理；`Prepared` 增 `submissionSource`（首次 = `source`，重发 = 继承源版本） |
 | `PluginVersionAcceptService` | 建版本后 `artifactWriter.write(id, tarball, entries)`；`submissionSource` 取自 `Prepared` |

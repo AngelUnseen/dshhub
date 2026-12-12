@@ -1,10 +1,13 @@
 package com.scb.dshhub.config;
 
-import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
-import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
+import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.WebClientHttpClient;
+import com.scb.dshhub.infra.plugin.git.GitRepositoryExporter;
+import com.scb.dshhub.infra.plugin.git.GitRepositorySource;
+import com.scb.dshhub.infra.plugin.git.GitSourceConfig;
+import com.scb.dshhub.infra.plugin.git.GitSourceResolver;
 import com.scb.dshhub.infra.plugin.git.GitTransportSelector;
 import com.scb.dshhub.infra.plugin.git.HttpsTokenGitResolver;
 import com.scb.dshhub.infra.plugin.git.SshHostKeyPinner;
@@ -124,6 +127,19 @@ public class PluginMarketConfig {
                                                Clock clock) {
         SshKeyGitResolver ssh = new SshKeyGitResolver(gitSourceConfig, sshHostKeyPinner, clock);
         return GitTransportSelector.select(gitSourceConfig, ssh, new HttpsTokenGitResolver());
+    }
+
+    /**
+     * 上层唯一可见的 Git 形状：可达性检查 + 导出文件，其余（clone、临时目录、遍历、清理）都在 infra。
+     *
+     * <p>Bean 刻意返回 {@link GitRepositorySource} 而不是实现类：调用方按类型注入时看不到
+     * {@code Path}、{@code Duration} 这类实现参数，也就不会有人在业务层重新拼一遍 clone + walk。
+     */
+    @Bean
+    public GitRepositorySource gitRepositorySource(GitSourceResolver gitSourceResolver,
+                                                   GitSourceConfig gitSourceConfig,
+                                                   ArchiveLimits archiveLimits) {
+        return new GitRepositoryExporter(gitSourceResolver, gitSourceConfig, archiveLimits);
     }
 
 }

@@ -7,11 +7,9 @@ import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
-import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -188,30 +186,22 @@ public class PluginPackageIntakeService {
     /**
      * 包内正文：README 是插件的「详细概览」兜底来源，与技能侧读 {@code SKILL.md} 同角色。
      *
-     * <p>与物化阶段共用同一份截断上限（{@link PluginPackageInspector#MAX_README_CHARS}），
-     * 保证预检看到的正文与上架后详情页展示的是同一段文字。
+     * <p>读取与截断交给 {@link PluginPackagePresentation}：预览页展示的正文必须与这里上架的
+     * 那一份逐字符一致，两处各写一遍截断迟早会分叉。
      */
     private String readmeOf(List<PackageEntry> entries) {
-        return PackageEntries.findReadme(entries)
-                .map(file -> new String(file.content(), StandardCharsets.UTF_8))
-                .filter(raw -> !raw.isBlank())
-                .map(raw -> raw.length() <= PluginPackageInspector.MAX_README_CHARS
-                        ? raw : raw.substring(0, PluginPackageInspector.MAX_README_CHARS))
-                .orElse(null);
+        return PluginPackagePresentation.readme(entries);
     }
 
     /**
      * 把包内元数据压成发布页要预填的三项。
      *
-     * <p>{@code overview} 单独截到 {@link PluginMetadata#MAX_OVERVIEW_LENGTH}：README 允许 10 万字符，
+     * <p>{@code overview} 的截断同样在 {@link PluginPackagePresentation}：README 允许 10 万字符，
      * 而概览编辑器只接受 2 万，直接透传会让用户点开编辑器就撞校验。
      */
     private Presentation presentationOf(PluginMetadata metadata) {
-        String overview = metadata.overview();
-        if (overview != null && overview.length() > PluginMetadata.MAX_OVERVIEW_LENGTH) {
-            overview = overview.substring(0, PluginMetadata.MAX_OVERVIEW_LENGTH);
-        }
-        return new Presentation(metadata.displayName(), metadata.shortDescription(), overview);
+        return new Presentation(metadata.displayName(), metadata.shortDescription(),
+                PluginPackagePresentation.overview(metadata));
     }
 
     /**

@@ -1,4 +1,4 @@
-package com.scb.dshhub.service.plugin;
+package com.scb.dshhub.domain.plugin.validation;
 
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
@@ -6,11 +6,14 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackagePaths;
 import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -19,7 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
-import org.springframework.stereotype.Component;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
@@ -32,15 +34,19 @@ import org.yaml.snakeyaml.nodes.SequenceNode;
 /**
  * 插件包内容校验：ZIP 与 Git 共用同一套规则，预览、受理、物化三条路径共用同一份实现。
  *
- * <p>与技能侧 {@code SkillPackageValidator} 同构：构造注入元数据解析器、返回
- * {@link ValidationResult}、错误一律是面向人的英文短句（由调用方包进统一的
- * {@code error.plugin.publish.package.invalid}）。这里<b>不</b>产出错误码，也不把
- * 英文文案映射回错误码——错误码只属于接口协议，规则本身不参与协议判定。
+ * <p>与技能侧 {@code SkillPackageValidator} 同构（同类规则、同层、同装配方式）：构造注入
+ * 元数据解析器、返回 {@link ValidationResult}、<b>把所有独立问题一次算完再返回</b>，
+ * 错误一律是面向人的英文短句（由调用方包进统一的 {@code error.plugin.publish.package.invalid}）。
+ * 这里<b>不</b>产出错误码，也不把英文文案映射回错误码——错误码只属于接口协议，
+ * 规则本身不参与协议判定。
  *
- * <p>DSH 专项检查（`dsh.bundle.patch`、补丁 YAML 结构、版本兼容性）都放在这里，
- * 因为它们对「包能不能装上 DSH」是同一件事，分开写必然漂移。
+ * <p>DSH 专项检查（{@code dsh.bundle.patch}、补丁 YAML 结构、版本兼容性、入口文件）
+ * 都放在这里，因为它们对「包能不能装上 DSH」是同一件事，分开写必然漂移。
+ *
+ * <p>解包层的红线（路径越界、符号链接、压缩炸弹、条目上限）不在这里：那些必须在读字节
+ * 的过程中判定，见 {@code SafeZipExtractor} 与 {@link ArchiveLimits}。本类只看已经安全
+ * 解开的文件清单，因此同一条规则不会被两处各写一遍。
  */
-@Component
 public class PluginPackageValidator {
 
     private static final String PACKAGE_JSON = "package.json";
@@ -67,22 +73,31 @@ public class PluginPackageValidator {
     }
 
     /**
-     * 校验一个包：清单从包根读一次，之后所有规则都基于这一份元数据。
+     * 校验一个包：先算完与清单无关的结构问题，再解析清单，最后跑清单规则。
+     *
+     * <p>顺序照技能侧：条目级问题一次全部报出，不让作者改一个报一个。
      *
      * @param entries 已通过安全解包的包内文件清单
      */
     public ValidationResult validate(List<PackageEntry> entries) {
-        Optional<PackageEntry> packageJson = PackageEntries.findRootFile(entries, PACKAGE_JSON);
-        if (packageJson.isEmpty()) {
-            return ValidationResult.fail("Missing required file: package.json at root");
+        return ValidationResult.of(inspect(entries, null).errors(), List.of());
+    }
+
+    /**
+     * 校验一个包并顺带把清单交回调用方，不通过就 400。
+     *
+     * <p>预览只需要「这个包是什么」，让校验把解析好的元数据带回来，就不必为了拿六个字段
+     * 再把 {@code package.json} 解析一遍。
+     *
+     * @return 校验通过的清单元数据
+     * @throws DomainBadRequestException 包内容不合规
+     */
+    public PluginMetadata requireValid(List<PackageEntry> entries) {
+        Inspection inspection = inspect(entries, null);
+        if (!inspection.errors().isEmpty()) {
+            throw invalid(inspection.errors());
         }
-        PluginMetadata metadata;
-        try {
-            metadata = metadataParser.parse(packageJson.get().content());
-        } catch (LocalizedDomainException invalid) {
-            return ValidationResult.fail(manifestFailure(invalid));
-        }
-        return validate(entries, metadata);
+        return inspection.metadata();
     }
 
     /**
@@ -114,11 +129,7 @@ public class PluginPackageValidator {
      * 同一份字节解析两次不仅浪费，还会让「校验用的清单」与「落库的清单」有机会不是同一个。
      */
     public ValidationResult validate(List<PackageEntry> entries, PluginMetadata metadata) {
-        List<String> errors = new ArrayList<>();
-        validateBundlePatch(entries, metadata, errors);
-        validateEngines(metadata, errors);
-        validateEntry(entries, metadata, errors);
-        return ValidationResult.of(errors, List.of());
+        return ValidationResult.of(inspect(entries, metadata).errors(), List.of());
     }
 
     /**
@@ -127,16 +138,90 @@ public class PluginPackageValidator {
      * @throws DomainBadRequestException 包内容不合规
      */
     public void requireValid(List<PackageEntry> entries, PluginMetadata metadata) {
-        ValidationResult result = validate(entries, metadata);
-        if (!result.passed()) {
-            throw new DomainBadRequestException("error.plugin.publish.package.invalid",
-                    String.join(", ", result.errors()));
+        List<String> errors = inspect(entries, metadata).errors();
+        if (!errors.isEmpty()) {
+            throw invalid(errors);
         }
+    }
+
+    /** 一次巡检的结果：错误清单、清单文件本身、解析出的元数据（解析失败时为 {@code null}）。 */
+    private record Inspection(List<String> errors, PackageEntry manifest, PluginMetadata metadata) {
+    }
+
+    /**
+     * 唯一的校验流程：结构问题 → 清单解析 → 清单规则。三条路径都从这里走。
+     *
+     * @param metadata 调用方已解析好的元数据；{@code null} 表示由本方法解析清单
+     */
+    private Inspection inspect(List<PackageEntry> entries, PluginMetadata metadata) {
+        List<String> errors = new ArrayList<>();
+        PackageEntry manifest = findManifest(entries);
+        validateEntries(entries, manifest, errors);
+        PluginMetadata resolved = metadata;
+        if (resolved == null) {
+            if (manifest == null) {
+                errors.add("Missing required file: package.json at root");
+                return new Inspection(errors, null, null);
+            }
+            try {
+                resolved = metadataParser.parse(manifest.content());
+            } catch (LocalizedDomainException invalid) {
+                errors.add(manifestFailure(invalid));
+                return new Inspection(errors, manifest, null);
+            }
+        }
+        validateManifestRules(entries, resolved, manifest, errors);
+        return new Inspection(errors, manifest, resolved);
+    }
+
+    private static DomainBadRequestException invalid(List<String> errors) {
+        return new DomainBadRequestException("error.plugin.publish.package.invalid",
+                String.join(", ", errors));
+    }
+
+    /**
+     * 与清单无关的结构问题。
+     *
+     * <p>两类都在技能侧同类里出现，且都能让 npm 装不上而不是「装上了跑不起来」，所以算错误：
+     * <ul>
+     *   <li>同一路径既是文件又是目录（{@code a} 与 {@code a/b} 同时存在）——解包时按顺序覆盖，
+     *       不同平台结果不同。</li>
+     *   <li>清单文件名不是精确的 {@code package.json}——包在大小写不敏感的文件系统上能读，
+     *       装到 Linux 上就找不到。</li>
+     * </ul>
+     */
+    private void validateEntries(List<PackageEntry> entries, PackageEntry manifest, List<String> errors) {
+        Set<String> paths = new HashSet<>();
+        for (PackageEntry entry : entries) {
+            paths.add(entry.path());
+        }
+        for (PackageEntry entry : entries) {
+            int slash = entry.path().indexOf('/');
+            while (slash > 0) {
+                if (paths.contains(entry.path().substring(0, slash))) {
+                    errors.add("Package entry file/directory conflict: " + entry.path());
+                    break;
+                }
+                slash = entry.path().indexOf('/', slash + 1);
+            }
+        }
+        if (manifest != null && !PACKAGE_JSON.equals(fileNameOf(manifest.path()))) {
+            errors.add("package.json must be spelled exactly 'package.json': " + manifest.path());
+        }
+    }
+
+    /** 清单规则：补丁、版本兼容性、入口文件。三者互相独立，全部算完再返回。 */
+    private void validateManifestRules(List<PackageEntry> entries, PluginMetadata metadata,
+                                       PackageEntry manifest, List<String> errors) {
+        String baseDirectory = manifest == null ? "" : PackageEntries.directoryOf(manifest);
+        validateBundlePatch(entries, metadata, baseDirectory, errors);
+        validateEngines(metadata, errors);
+        validateEntry(entries, metadata, baseDirectory, errors);
     }
 
     /** {@code dsh.bundle.patch}：声明一个路径或一串有序路径，且声明的文件必须真实存在。 */
     private void validateBundlePatch(List<PackageEntry> entries, PluginMetadata metadata,
-                                     List<String> errors) {
+                                     String baseDirectory, List<String> errors) {
         Object dsh = metadata.frontmatter().get("dsh");
         Object bundle = dsh instanceof Map<?, ?> map ? map.get("bundle") : null;
         Object patch = bundle instanceof Map<?, ?> map ? map.get("patch") : null;
@@ -157,7 +242,7 @@ public class PluginPackageValidator {
         }
         Set<String> seen = new LinkedHashSet<>();
         for (String raw : declared) {
-            String path = normalizeArchivePath(raw);
+            String path = normalizeDeclaredPath(raw);
             if (path == null) {
                 errors.add("Invalid bundle patch path: " + raw);
                 continue;
@@ -167,12 +252,12 @@ public class PluginPackageValidator {
                 errors.add("Duplicate bundle patch file: " + path);
                 continue;
             }
-            PackageEntry file = PackageEntries.find(entries, path).orElse(null);
+            PackageEntry file = findDeclared(entries, baseDirectory, path).orElse(null);
             if (file == null) {
-                errors.add("Missing bundle patch file: " + path);
+                errors.add("Missing bundle patch file: " + raw);
                 continue;
             }
-            validatePatchOperations(path, file.content(), entries, errors);
+            validatePatchOperations(file.path(), file.content(), entries, errors);
         }
     }
 
@@ -274,7 +359,7 @@ public class PluginPackageValidator {
             return;
         }
         // 自引用别名（`- &a [*a]`）不会让这里失控：visited 保证每个节点只被看一次。
-        Set<Node> visited = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        Set<Node> visited = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Node item : sequence.getValue()) {
             if (!visited.add(item)) {
                 continue;
@@ -311,19 +396,62 @@ public class PluginPackageValidator {
     }
 
     /** 入口文件：声明了 {@code main} 就必须落在包里。 */
-    private void validateEntry(List<PackageEntry> entries, PluginMetadata metadata, List<String> errors) {
+    private void validateEntry(List<PackageEntry> entries, PluginMetadata metadata,
+                               String baseDirectory, List<String> errors) {
         Object main = metadata.frontmatter().get("main");
         if (!(main instanceof String entry) || entry.isBlank()) {
             return;
         }
-        String path = normalizeArchivePath(entry);
+        String path = normalizeDeclaredPath(entry);
         if (path == null) {
             errors.add("Invalid declared plugin entry: " + entry);
             return;
         }
-        if (PackageEntries.find(entries, path).isEmpty()) {
+        if (findDeclared(entries, baseDirectory, path).isEmpty()) {
             errors.add("Missing declared plugin entry: " + entry);
         }
+    }
+
+    /**
+     * 按「清单所在目录 → 包根」两级查找声明路径。
+     *
+     * <p>两级是必要的：清单里的路径按 npm 约定相对清单自身所在目录，而历史包里有把路径
+     * 写成相对归档根的。先按清单目录找，找不到再按包根找，两种写法都不会被误判成缺失。
+     */
+    private static Optional<PackageEntry> findDeclared(List<PackageEntry> entries, String baseDirectory,
+                                                       String path) {
+        if (!baseDirectory.isEmpty()) {
+            Optional<PackageEntry> scoped = PackageEntries.find(entries, baseDirectory + path);
+            if (scoped.isPresent()) {
+                return scoped;
+            }
+        }
+        return PackageEntries.find(entries, path);
+    }
+
+    private static String fileNameOf(String path) {
+        int slash = path.lastIndexOf('/');
+        return slash < 0 ? path : path.substring(slash + 1);
+    }
+
+    /**
+     * 定位清单：先按约定找 {@code package.json}（允许一层顶层目录），再兜底找只差大小写的写法。
+     *
+     * <p>兜底只认包根那一个：包根只有 {@code Package.json} 时，如果直接回
+     * 「Missing required file」，作者会以为自己忘了放清单，而真正的问题是大小写。
+     * 子目录里的 {@code dist/package.json} 是子包清单，不能拿来顶替包根清单。
+     */
+    private static PackageEntry findManifest(List<PackageEntry> entries) {
+        Optional<PackageEntry> exact = PackageEntries.findRootFile(entries, PACKAGE_JSON);
+        if (exact.isPresent()) {
+            return exact.get();
+        }
+        for (PackageEntry entry : entries) {
+            if (entry.path().indexOf('/') < 0 && PACKAGE_JSON.equalsIgnoreCase(entry.path())) {
+                return entry;
+            }
+        }
+        return null;
     }
 
     private static Node composeYaml(byte[] content) {
@@ -350,20 +478,16 @@ public class PluginPackageValidator {
     }
 
     /**
-     * 归档内相对路径的归一化。
+     * 归档内相对路径的归一化：与条目路径共用同一份规则。
      *
      * @return 归一化后的路径；空串、绝对路径、盘符、反斜杠或含 {@code ..} 段时返回 {@code null}
      */
-    private static String normalizeArchivePath(String raw) {
-        if (raw == null) {
+    private static String normalizeDeclaredPath(String raw) {
+        try {
+            return PackagePaths.normalize(raw);
+        } catch (PackagePaths.UnsafePathException unsafe) {
             return null;
         }
-        String path = raw.strip().replaceFirst("^\\./", "");
-        if (path.isBlank() || path.startsWith("/") || path.contains("\\")
-                || path.matches("^[A-Za-z]:.*") || List.of(path.split("/")).contains("..")) {
-            return null;
-        }
-        return path;
     }
 
     private static boolean isLocalReference(String name) {

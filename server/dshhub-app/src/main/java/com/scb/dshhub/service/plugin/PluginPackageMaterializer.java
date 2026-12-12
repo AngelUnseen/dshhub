@@ -16,13 +16,13 @@ import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -176,9 +176,8 @@ public class PluginPackageMaterializer {
                             "actualType", icon.extension() == null ? "" : icon.extension(),
                             "limitBytes", PluginPackageInspector.MAX_ICON_BYTES));
         }
-        String readme = PackageEntries.findReadme(entries)
-                .map(file -> inspector.snapshotReadme(new String(file.content(), StandardCharsets.UTF_8)))
-                .orElse(null);
+        // 与预检共用同一份 README 快照规则：发布页展示的那段正文就是这里落库的正文。
+        String readme = PluginPackagePresentation.readme(entries);
         PluginMetadata complete = metadata.withBody(readme);
         String parsedMetadataJson = PluginMetadataJson.toJson(complete);
         PluginSourceType sourceType = source == PluginSubmitSource.GIT

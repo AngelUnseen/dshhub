@@ -1,13 +1,17 @@
-package com.scb.dshhub.domain.plugin.source;
+package com.scb.dshhub.infra.plugin.git;
 
 import java.nio.file.Path;
 import java.time.Duration;
 
 /**
- * Git 来源出站端口（design §3.4 / §3.4.1）。
+ * Git 传输契约（design §3.4 / §3.4.1）——**infra 内部形状，不出本包**。
  *
- * <p>v1 只装配 {@code SshKeyGitResolver}；HTTPS_TOKEN 实现只留端口形状、不进交付范围。
- * domain 只声明端口，JGit / MINA sshd 一律留在 infra。
+ * <p>它带 {@code Path} 与 {@code Duration}，是"把代码落到磁盘"这一步的接口，只有
+ * {@link GitRepositoryExporter} 使用；上层看到的是 {@link GitRepositorySource}（check + export）。
+ * domain 完全不参与 git：这里既不是领域端口，也没有领域实现。
+ *
+ * <p>v1 只装配 {@code SshKeyGitResolver}；HTTPS_TOKEN 实现只留形状、不进交付范围。
+ * JGit / MINA sshd 一律留在 infra。
  */
 public interface GitSourceResolver {
 

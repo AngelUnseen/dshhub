@@ -1,6 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

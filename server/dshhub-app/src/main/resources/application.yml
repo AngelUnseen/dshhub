@@ -145,6 +145,9 @@ dshhub:
       registry-url: ${DSHHUB_NPM_REGISTRY_URL:http://localhost:4873}
       registry-username: ${DSHHUB_NPM_REGISTRY_USERNAME:dshhub}
       registry-password: ${DSHHUB_NPM_REGISTRY_PASSWORD:dshhub_dev}
+      # 可选：CI/托管环境直接下发令牌时用它（Bearer），留空则用账号密码 Basic，
+      # 私服只认令牌时再走一次 `npm login` 等价交换换令牌（见 NpmRegistryHttpAdapter）。
+      registry-token: ${DSHHUB_NPM_REGISTRY_TOKEN:}
     git:
       allowed-hosts: ${DSHHUB_PLUGIN_GIT_ALLOWED_HOSTS:}
       allowed-path-prefixes: ${DSHHUB_PLUGIN_GIT_ALLOWED_PATH_PREFIXES:}
