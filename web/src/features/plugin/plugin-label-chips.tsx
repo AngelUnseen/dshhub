@@ -2,39 +2,14 @@ import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import type { LabelItem } from '@/api/types'
 import type { PluginMarketSearch } from './plugin-market-search'
-import { useVisibleLabels } from '@/shared/hooks/use-label-queries'
-import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
-
-export function PluginLabelChips({ selected, onSelect }: {
-  selected?: string
-  onSelect: (slug: string | undefined) => void
-}) {
-  const { t } = useTranslation()
-  const labels = useVisibleLabels()
-
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={t('plugin.labels.filter')}>
-      <Button type="button" size="sm" aria-pressed={!selected}
-        variant={selected ? 'outline' : 'soft'} onClick={() => onSelect(undefined)}>
-        {t('plugin.labels.all')}
-      </Button>
-      {labels.data?.map(label => (
-        <Button key={label.slug} type="button" size="sm" className="max-w-40"
-          aria-pressed={selected === label.slug} variant={selected === label.slug ? 'soft' : 'outline'}
-          title={label.displayName} onClick={() => onSelect(label.slug)}>
-          <span className="truncate">{label.displayName}</span>
-        </Button>
-      ))}
-      {labels.isLoading && <span role="status" className="text-sm text-muted-foreground">{t('plugin.labels.loadingAvailableLabels')}</span>}
-      {labels.isError && <span role="status" className="text-sm text-muted-foreground">{t('plugin.labels.loadFailed')}</span>}
-    </div>
-  )
-}
 
 /**
  * 页头标签；与技能详情页同形——传了 {@code labelSearch} 就是可点击的筛选入口，
  * 不传则保持纯展示（管理页等不自带该路由的场景仍可复用）。
+ *
+ * <p>市场筛选区不再使用本文件的组件：插件市场已直接复用技能市场的 `MarketSearchControls`，
+ * 这里只保留详情页 / 管理页的只读展示形态。
  */
 export function PluginHeaderLabels({ labels, labelSearch }: {
   labels: LabelItem[]
@@ -55,7 +30,7 @@ export function PluginHeaderLabels({ labels, labelSearch }: {
         return (
           <li key={label.slug} className="max-w-full">
             {labelSearch ? (
-              <Link data-analytics-id="search.label.open" to="/plugins" search={labelSearch(label.slug)} className={chipClassName}>
+              <Link data-analytics-id="skill.label.open" to="/plugins" search={labelSearch(label.slug)} className={chipClassName}>
                 {label.displayName}
               </Link>
             ) : (

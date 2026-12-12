@@ -36,7 +36,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * <ol>
  *   <li>{@link #upload}：重新编码成 512 内的方图，写私有键 {@code plugin-avatars/uploads/{uuid}.png}，
  *       24 小时过期；对象先写、行后写，事务回滚时删对象；</li>
- *   <li>{@link #bind}：受理时把上传绑定到版本（写 {@code plugin_version.avatar_object_key}），
+ *   <li>{@link #bind}：受理时把上传绑定到版本（写 {@code plugin_version.avatar_upload_id}），
  *       归属人与消费状态在这一步校验；</li>
  *   <li>{@link #activate}：版本真正上架时把私有图复制进 {@code dsh/icons/{pluginKey}.png}
  *       并写 {@code plugin.active_avatar_id}。</li>
@@ -76,7 +76,7 @@ public class PluginAvatarUploadService {
         requireAuthenticated(actor);
         byte[] normalized = images.normalize(image);
         String id = UUID.randomUUID().toString();
-        String key = UPLOAD_KEY_PREFIX + id + ".png";
+        String key = privateObjectKey(id);
         storage.putObject(key, new ByteArrayInputStream(normalized), normalized.length, STORED_CONTENT_TYPE);
         // 事务回滚时删掉刚写出的对象；没有活动事务（单测 / 非事务调用）时跳过注册。
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -107,7 +107,10 @@ public class PluginAvatarUploadService {
     }
 
     /**
-     * 受理时消费一次暂存：写版本上的头像对象键，并把上传标记为已绑定。
+     * 受理时消费一次暂存：把票据 id 写到版本上，并把上传标记为已绑定。
+     *
+     * <p>版本只引用票据，不复制对象键——与技能侧 {@code skill_avatar_upload.candidate_id} 同一角色；
+     * 私有图的对象键仍由票据行唯一持有（{@link #privateObjectKey}）。
      *
      * <p>幂等由调用方保证（受理本身按 fileId 重放）；这里只处理「同一上传被另一个版本抢用」，
      * 那是 409 而不是覆盖——两个版本共用一个私有键会让清理与审计都说不清归属。
@@ -126,8 +129,13 @@ public class PluginAvatarUploadService {
         if (!storage.exists(upload.getObjectKey())) {
             throw new DomainBadRequestException("error.plugin.avatar.invalidUpload");
         }
-        version.setAvatarObjectKey(upload.getObjectKey());
+        version.setAvatarUploadId(upload.getId());
         upload.consume(version.getId());
+    }
+
+    /** 私有暂存图的唯一键规则；票据 id 就是 uuid，键由它推导，版本行不再复制一份。 */
+    static String privateObjectKey(String uploadId) {
+        return UPLOAD_KEY_PREFIX + uploadId + ".png";
     }
 
     /**
@@ -144,9 +152,16 @@ public class PluginAvatarUploadService {
             plugin.setActiveAvatarId(null);
             return;
         }
-        String sourceKey = version.getAvatarObjectKey();
-        if (sourceKey == null || sourceKey.isBlank()) {
+        String uploadId = version.getAvatarUploadId();
+        if (uploadId == null || uploadId.isBlank()) {
             return;
+        }
+        // 票据行是耐久记录：键仍从行上取，行被误清理时按 id 推导规则兜底。
+        String sourceKey = uploads.findById(uploadId)
+                .map(PluginAvatarUpload::getObjectKey)
+                .orElse(null);
+        if (sourceKey == null || sourceKey.isBlank()) {
+            sourceKey = privateObjectKey(uploadId);
         }
         if (!storage.exists(sourceKey)) {
             log.warn("Plugin avatar object is missing before listing: {}", sourceKey);

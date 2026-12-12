@@ -5,6 +5,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
+import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
@@ -30,8 +32,32 @@ class PluginLifecycleProjectionServiceTest {
     private static final String OWNER = "author-1";
 
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
+    private final PluginPublicationTaskRepository publicationTasks =
+            mock(PluginPublicationTaskRepository.class);
     private final PluginLifecycleProjectionService service =
-            new PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper());
+            new PluginLifecycleProjectionService(versions, publicationTasks,
+                    new com.fasterxml.jackson.databind.ObjectMapper());
+
+    @Test
+    @DisplayName("在途版本的代发诊断取自任务行：认领次数与末次错误码，不读版本行")
+    void publicationDiagnosticsComeFromTheTaskRow() {
+        PluginVersion publishing = new PluginVersion(PLUGIN_ID, "1.2.0", PluginSourceType.NPM,
+                PluginSubmitSource.ZIP, OWNER);
+        setField(publishing, "id", 40L);
+        setField(publishing, "status", PluginVersionStatus.PUBLISH_FAILED);
+        setField(publishing, "createdAt", Instant.parse("2026-11-30T08:00:00Z"));
+        PluginPublicationTask task = new PluginPublicationTask(40L, Instant.parse("2026-11-30T08:00:00Z"));
+        setField(task, "attemptCount", 3);
+        setField(task, "lastErrorCode", "PLUGIN_NPM_UNAUTHORIZED");
+        when(versions.findPublishedByPluginIdIn(List.of(PLUGIN_ID))).thenReturn(List.of());
+        when(versions.findByPluginId(PLUGIN_ID)).thenReturn(List.of(publishing));
+        when(publicationTasks.findByVersionIdIn(List.of(40L))).thenReturn(List.of(task));
+
+        var projection = service.projectForOwnerSummary(plugin());
+
+        assertThat(projection.ownerPreviewVersion().publishAttempt()).isEqualTo(3);
+        assertThat(projection.ownerPreviewVersion().publishError()).isEqualTo("PLUGIN_NPM_UNAUTHORIZED");
+    }
 
     @Test
     @DisplayName("已上架版本取最新：publishTimestamp 大的一版胜出（不是最旧的那一版）")

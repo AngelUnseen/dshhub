@@ -306,7 +306,7 @@ public class PluginVersionAcceptService {
         }
         created = versions.save(created);
 
-        recordAccepted(created, pkg, namespace.getId(), created.getAvatarObjectKey() != null,
+        recordAccepted(created, pkg, namespace.getId(), created.getAvatarUploadId() != null,
                 auditContext);
 
         // 元数据快照在受理时冻结：扫描完成不再需要重新读包（与技能侧解析即落库同义）。

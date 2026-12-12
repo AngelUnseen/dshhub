@@ -104,11 +104,16 @@ class S18DistributionSourceSinglePointTest {
                 .thenReturn(List.of(version()));
         when(versions.findPublishedByPluginIdIn(List.of(10L))).thenReturn(List.of(version()));
         when(versions.findById(any())).thenReturn(Optional.of(version()));
-        queryService = new PluginQueryService(plugins, versions, namespaces, resolver, urls,
+        queryService = new PluginQueryService(plugins, versions,
+                mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class),
+                mock(com.scb.dshhub.storage.ObjectStorageService.class),
+                namespaces, resolver, urls,
                 mock(PluginIconStorePort.class),
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class),
-                new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()),
+                new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions,
+                        mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class),
+                        new com.fasterxml.jackson.databind.ObjectMapper()),
                 org.mockito.Mockito.mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class),
                 new com.scb.dshhub.domain.plugin.PluginVisibilityChecker(),
                 org.mockito.Mockito.mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class));

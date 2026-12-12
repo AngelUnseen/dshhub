@@ -275,7 +275,7 @@ Nginx 的运行时 DNS 不自动补 Pod 的搜索后缀。
 
 | ID | 类型 |
 | --- | --- |
-| search.query.submit | submit |
+| skill.query.submit | submit |
 | skill.card.open | card |
 | suite.card.open | card |
 | skill.download.request | click |
@@ -291,7 +291,7 @@ Nginx 的运行时 DNS 不自动补 Pod 的搜索后缀。
 例如只统计搜索和首页导航，可在 JSON 中增加：
 
 ```json
-{"rules":{"search.query.submit":"submit","navigation.home.open":"click"}}
+{"rules":{"skill.query.submit":"submit","navigation.home.open":"click"}}
 ```
 
 这是 rules 字段示意，不是完整的开启配置。要保留默认值，需显式把默认条目也写进去。
@@ -343,7 +343,7 @@ curl -i http://localhost/_dshhub-analytics/api/websites
    和 script.js。不会自动发送 pageview。
 4. 搜索框输入本地测试文字，点击搜索，再按 Enter 搜索。每次应各有一条 api/send，页面正常跳转。
 5. 检查真正出站 JSON，只允许 `{type:'event',payload:{website,name,data:{event}}}`。
-   搜索 name 为 search.query.submit，event 为 submit。不能有查询文字、URL、标题、身份或额外 data。
+   搜索 name 为 skill.query.submit，event 为 submit。不能有查询文字、URL、标题、身份或额外 data。
 6. 在 Umami 网站事件页核对事件和数量。HTTP 200 不能单独证明入库。
 7. 调用 stop，再搜索。业务继续，不能新增 send。重新 start 后允许继续。
 8. 关闭配置或 denied 后重建 Web，打开新页面：不得加载 controller/adapter、script.js 或 send。

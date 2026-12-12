@@ -67,9 +67,6 @@ public class PluginVersion {
     @Column(length = 128)
     private String sha512;
 
-    @Column(name = "readme_snapshot", columnDefinition = "TEXT")
-    private String readmeSnapshot;
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "parsed_metadata_json", columnDefinition = "jsonb")
     private String parsedMetadataJson;
@@ -87,14 +84,15 @@ public class PluginVersion {
     private long totalSize;
 
     /**
-     * 本次发布引用的插件头像私有对象键（{@code plugin-avatars/uploads/{uuid}.png}）。
+     * 受理时消费的头像暂存票据 id（{@code plugin_avatar_upload.id}）。
      *
-     * <p>与技能侧「头像候选绑定版本」同义：受理时由 {@code plugin_avatar_upload.plugin_version_id}
-     * 消费，上架时复制进 {@code dsh/icons/{pluginKey}.png} 并写入 {@code plugin.active_avatar_id}。
+     * <p>只记票据不记对象键：私有图的对象键由票据推导（{@code plugin-avatars/uploads/{id}.png}），
+     * 与技能侧 {@code SkillAvatarUpload#candidate_id} 同一角色——票据行才是耐久记录，版本行只引用。
+     * 上架时按该 id 取回对象并复制进 {@code dsh/icons/{pluginKey}.png}，
      * 未选填为 {@code null}；包内图标只在没有生效头像时兜底。
      */
-    @Column(name = "avatar_object_key", length = 512)
-    private String avatarObjectKey;
+    @Column(name = "avatar_upload_id", length = 36)
+    private String avatarUploadId;
 
     @Column(name = "published_at")
     private Instant publishedAt;
@@ -119,14 +117,20 @@ public class PluginVersion {
     @Column(name = "submission_source", nullable = false, length = 8)
     private String submissionSource;
 
-    @Column(name = "publish_attempt", nullable = false)
-    private int publishAttempt;
+    /**
+     * 撤回留痕三列；与 {@code skill_version.yanked_at / yanked_by / yank_reason} 同名同型。
+     *
+     * <p>代发的尝试计数、退避时间与停机原因不在这里：它们只归 {@code plugin_publication_task}，
+     * 版本行只用 {@link PluginVersionStatus} 表达生命周期位置，避免两处各记一份事实。
+     */
+    @Column(name = "yanked_at")
+    private Instant yankedAt;
 
-    @Column(name = "publish_error", length = 1000)
-    private String publishError;
+    @Column(name = "yanked_by", length = 128)
+    private String yankedBy;
 
-    @Column(name = "next_attempt_at")
-    private Instant nextAttemptAt;
+    @Column(name = "yank_reason", columnDefinition = "TEXT")
+    private String yankReason;
 
     @Column(name = "created_by", nullable = false)
     private String createdBy;
@@ -152,7 +156,6 @@ public class PluginVersion {
         setSubmissionSource(Objects.requireNonNull(submissionSource, "submissionSource must not be null"));
         this.createdBy = Objects.requireNonNull(createdBy, "createdBy must not be null");
         this.status = PluginVersionStatus.DRAFT;
-        this.publishAttempt = 0;
     }
 
     public static PluginVersion newSubmission(Long pluginId, String version, PluginSourceType sourceType,
@@ -250,12 +253,7 @@ public class PluginVersion {
         return sha512;
     }
 
-    public String getReadmeSnapshot() {
-        return readmeSnapshot;
-    }
-
-    /**
-     * 版本级元数据快照原文（JSON）。
+    /** 版本级元数据快照原文（JSON）。
      *
      * <p>与技能侧 {@code SkillVersion#getParsedMetadataJson} 同名同角色：投影需要把快照原样带出去时用它。
      * 需要按键取值时由调用方自行解析（例如 {@code MetadataJson#parse}），实体不提供类型化副本。
@@ -280,14 +278,26 @@ public class PluginVersion {
         return totalSize;
     }
 
-    /** 本次发布引用的插件头像私有对象键；未选填为 {@code null}。 */
-    public String getAvatarObjectKey() {
-        return avatarObjectKey;
+    /** 受理时绑定的头像暂存票据 id；未选填为 {@code null}。 */
+    public String getAvatarUploadId() {
+        return avatarUploadId;
     }
 
-    /** 受理时绑定已暂存头像：这里只记对象键，生效时机是版本真正上架。 */
-    public void setAvatarObjectKey(String avatarObjectKey) {
-        this.avatarObjectKey = avatarObjectKey;
+    /** 受理时绑定已暂存头像：只记票据 id，生效时机是版本真正上架。 */
+    public void setAvatarUploadId(String avatarUploadId) {
+        this.avatarUploadId = avatarUploadId;
+    }
+
+    public Instant getYankedAt() {
+        return yankedAt;
+    }
+
+    public String getYankedBy() {
+        return yankedBy;
+    }
+
+    public String getYankReason() {
+        return yankReason;
     }
 
     public PluginVersionStatus getStatus() {
@@ -296,18 +306,6 @@ public class PluginVersion {
 
     public PluginSubmitSource getSubmissionSource() {
         return PluginSubmitSource.fromDbValue(submissionSource);
-    }
-
-    public int getPublishAttempt() {
-        return publishAttempt;
-    }
-
-    public String getPublishError() {
-        return publishError;
-    }
-
-    public Instant getNextAttemptAt() {
-        return nextAttemptAt;
     }
 
     public Instant getCreatedAt() {
@@ -361,10 +359,6 @@ public class PluginVersion {
 
     public void setSha512(String sha512) {
         this.sha512 = sha512;
-    }
-
-    public void setReadmeSnapshot(String readmeSnapshot) {
-        this.readmeSnapshot = readmeSnapshot;
     }
 
     /** 原样落库，不做 {@code "{}"} 兜底：空快照与"尚未物化"是两件事，不能互相冒充。 */
@@ -426,16 +420,12 @@ public class PluginVersion {
         requireStatus(PluginVersionStatus.PENDING_REVIEW, PluginVersionStatus.UPLOADED,
                 PluginVersionStatus.PUBLISH_FAILED);
         this.status = PluginVersionStatus.PUBLISHING;
-        this.publishError = null;
-        this.nextAttemptAt = Instant.now(Clock.systemUTC());
     }
 
-    public void failPublication(String sanitizedError) {
-        requireNonBlank(sanitizedError, "sanitizedError");
+    /** 代发停机：只表达生命周期位置；脱敏原因与尝试次数记在 {@code plugin_publication_task}。 */
+    public void failPublication() {
         requireStatus(PluginVersionStatus.PUBLISHING);
         this.status = PluginVersionStatus.PUBLISH_FAILED;
-        this.publishError = truncateError(sanitizedError);
-        this.nextAttemptAt = null;
     }
 
     public void markAwaitingReview() {
@@ -448,36 +438,12 @@ public class PluginVersion {
                 PluginVersionStatus.UPLOADED);
         this.status = PluginVersionStatus.PUBLISHED;
         this.publishedAt = Objects.requireNonNull(publishedAt, "publishedAt must not be null");
-        this.publishError = null;
-        this.nextAttemptAt = null;
     }
 
-    /** 可重试的代发失败保留 PUBLISHING，并安排下一次尝试。 */
-    public void schedulePublishRetry(Instant nextAttemptAt) {
-        Objects.requireNonNull(nextAttemptAt, "nextAttemptAt must not be null");
-        requireStatus(PluginVersionStatus.PUBLISHING);
-        this.publishAttempt += 1;
-        this.publishError = null;
-        this.nextAttemptAt = nextAttemptAt;
-    }
-
-    /** 代发停机后进入 PUBLISH_FAILED，保留脱敏原因供手动重试。 */
-    public void markPublishStopped(String sanitizedError) {
-        requireNonBlank(sanitizedError, "sanitizedError");
-        requireStatus(PluginVersionStatus.PUBLISHING);
-        this.publishAttempt += 1;
-        this.publishError = truncateError(sanitizedError);
-        this.status = PluginVersionStatus.PUBLISH_FAILED;
-        this.nextAttemptAt = null;
-    }
-
-    /** 手动重试清除失败信息，并从 PUBLISH_FAILED 回到 PUBLISHING。 */
+    /** 手动重试：从 PUBLISH_FAILED 回到 PUBLISHING；计数与退避由任务行重置。 */
     public void queuePublishRetry(String actor) {
         requireNonBlank(actor, "actor");
         requireStatus(PluginVersionStatus.PUBLISH_FAILED);
-        this.publishAttempt = 0;
-        this.publishError = null;
-        this.nextAttemptAt = Instant.now(Clock.systemUTC());
         this.status = PluginVersionStatus.PUBLISHING;
     }
 
@@ -493,10 +459,17 @@ public class PluginVersion {
         this.status = PluginVersionStatus.UPLOADED;
     }
 
-    public void yank(String actor) {
+    /**
+     * 撤回一个已上架版本：与技能侧 {@code SkillGovernanceService#yankVersionInternal} 同形，
+     * 状态、时间、操作人与原因一次落库。不可恢复，也没有反向操作。
+     */
+    public void yank(String actor, String reason, Instant now) {
         requireNonBlank(actor, "actor");
         requireStatus(PluginVersionStatus.PUBLISHED);
         this.status = PluginVersionStatus.YANKED;
+        this.yankedAt = Objects.requireNonNull(now, "now must not be null");
+        this.yankedBy = actor;
+        this.yankReason = reason;
     }
 
     /** 只检查版本自身；索引生成还必须同时检查父插件是否对外发布。扫描结论不参与收录判定。 */
@@ -527,8 +500,4 @@ public class PluginVersion {
         }
     }
 
-    /** {@code publish_error} 列上限 1000 字符；超长截断，绝不因原因过长让整个事务失败。 */
-    private static String truncateError(String error) {
-        return error.length() <= 1000 ? error : error.substring(0, 1000);
-    }
 }

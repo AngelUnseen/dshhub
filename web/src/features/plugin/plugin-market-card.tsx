@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router'
 import { Clock, Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/schema'
@@ -12,8 +11,6 @@ type PluginSummary = components['schemas']['PluginSummaryResponse']
 interface PluginMarketCardProps {
   item: PluginSummary
   onOpen: () => void
-  /** 来源页地址：详情页的返回按钮据此原路回去（与技能卡同一约定）。 */
-  returnTo?: string
 }
 
 /**
@@ -21,11 +18,14 @@ interface PluginMarketCardProps {
  * 圆角/边框/阴影/hover 底色逐项照抄（含 `card-hover`、`overflow-hidden`、四边 16px 内边距），
  * 信息层级是「标题 + 命名空间徽标 → 三行简介 → 底部版本/复制次数 → 分隔线更新时间行」。
  *
+ * <p>交互也与技能卡一致：标题只是文本，整卡承担 `role="link"`、Enter/Space 打开详情
+ * （不再把标题包成 `<a>`，避免与整卡点击叠成两个可聚焦目标）。
+ *
  * <p>与 PRD §4.2 一致：不渲染标签徽标、不渲染头像、不放"复制提示词"按钮（提示词只在详情页
  * 按确定版本生成），标题缺省回落 npm 包名。插件没有下载数/收藏/评分，底部信息行只保留
  * 「版本 + 复制次数」，因此整卡高度、底部两条信息带的位置与技能卡一致。
  */
-export function PluginMarketCard({ item, onOpen, returnTo }: PluginMarketCardProps) {
+export function PluginMarketCard({ item, onOpen }: PluginMarketCardProps) {
   const { t, i18n } = useTranslation()
   const title = item.displayName ?? item.packageName ?? item.slug ?? ''
   const version = item.publishedVersion?.version
@@ -36,13 +36,8 @@ export function PluginMarketCard({ item, onOpen, returnTo }: PluginMarketCardPro
     <Card
       className="group relative h-full min-w-0 cursor-pointer overflow-hidden rounded-md border border-border/60 bg-card p-4 text-card-foreground transition-[transform,box-shadow,border-color] duration-150 ease-out card-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/15"
       style={{ borderColor: 'hsl(var(--border-card))', boxShadow: 'var(--shadow-card)' }}
-      onClick={event => {
-        // 标题本身就是链接：点它时让链接自己处理，别再叠一次整卡跳转。
-        if ((event.target as HTMLElement).closest('a')) return
-        onOpen()
-      }}
+      onClick={onOpen}
       onKeyDown={event => {
-        if (event.target !== event.currentTarget) return
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault()
           onOpen()
@@ -54,14 +49,7 @@ export function PluginMarketCard({ item, onOpen, returnTo }: PluginMarketCardPro
       <div className="flex h-full flex-col">
         <div className="mb-4 flex min-w-0 items-start gap-3">
           <h3 className="min-w-0 flex-1 line-clamp-2 text-base font-semibold [overflow-wrap:anywhere]" title={title}>
-            <Link
-              className="rounded-sm hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              to="/plugins/$namespace/$slug"
-              params={{ namespace: item.namespace ?? '', slug: item.slug ?? '' }}
-              search={returnTo ? { returnTo } : undefined}
-            >
-              {title}
-            </Link>
+            {title}
           </h3>
           {item.namespace && (
             <NamespaceBadge className="block max-w-[35%] shrink-0 truncate" type="TEAM" name={`@${item.namespace}`} title={`@${item.namespace}`} />

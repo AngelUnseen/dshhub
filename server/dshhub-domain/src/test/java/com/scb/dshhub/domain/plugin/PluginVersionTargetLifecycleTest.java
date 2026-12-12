@@ -82,13 +82,11 @@ class PluginVersionTargetLifecycleTest {
         PluginVersion version = newVersion();
         version.setStatus(PluginVersionStatus.UPLOADED);
         version.queueInternalPublication();
-        version.failPublication("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
+        version.failPublication();
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        assertThat(version.getNextAttemptAt()).isNull();
         version.queueInternalPublication();
         version.markPublished(Instant.ofEpochMilli(123L));
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
-        assertThat(version.getPublishError()).isNull();
     }
 
     @Test

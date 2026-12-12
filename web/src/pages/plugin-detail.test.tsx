@@ -641,16 +641,16 @@ it('asks for confirmation when re-release reports unconfirmed warnings, then res
   expect(toastSuccess).toHaveBeenCalled()
 })
 
-it('does not report the copy count for an anonymous visitor', async () => {
-  // 计数接口要求登录：匿名访客照样能复制（详情页匿名可读），但只在本地 +1、不发请求。
+it('reports the copy count for an anonymous visitor too', async () => {
+  // 与技能侧下载同口径：匿名访客的复制同样上报，服务端统计的是请求次数而不是登录用户数。
   dataUpdatedAt = Date.now()
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
 
   render(<PluginDetailPage />)
   fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
 
+  await waitFor(() => expect(recordPromptCopy).toHaveBeenCalledExactlyOnceWith('team', 'demo'))
   expect(await screen.findByText(/plugin\.pages\.copies 5/)).toBeTruthy()
-  expect(recordPromptCopy).not.toHaveBeenCalled()
 })
 
 it('reports one prompt copy for a logged-in visitor', async () => {

@@ -61,7 +61,32 @@ class NativePluginFilterPostgresTest {
     static class ProjectionConfig {
         @Bean
         PluginLifecycleProjectionService pluginLifecycleProjectionService(PluginVersionRepository versions) {
-            return new PluginLifecycleProjectionService(versions, new ObjectMapper());
+            return new PluginLifecycleProjectionService(versions,
+                    new com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository() {
+                        @Override
+                        public java.util.Optional<com.scb.dshhub.domain.plugin.PluginPublicationTask> findByVersionId(Long versionId) {
+                            return java.util.Optional.empty();
+                        }
+
+                        @Override
+                        public java.util.List<com.scb.dshhub.domain.plugin.PluginPublicationTask> findByVersionIdIn(java.util.List<Long> versionIds) {
+                            return java.util.List.of();
+                        }
+
+                        @Override
+                        public java.util.List<com.scb.dshhub.domain.plugin.PluginPublicationTask> findClaimable(java.time.Instant now, int limit) {
+                            return java.util.List.of();
+                        }
+
+                        @Override
+                        public com.scb.dshhub.domain.plugin.PluginPublicationTask save(com.scb.dshhub.domain.plugin.PluginPublicationTask task) {
+                            return task;
+                        }
+
+                        @Override
+                        public void flush() {
+                        }
+                    }, new ObjectMapper());
         }
     }
 

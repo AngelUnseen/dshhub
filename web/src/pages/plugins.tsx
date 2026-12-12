@@ -1,21 +1,27 @@
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Check, Loader2 } from 'lucide-react'
+import type { components } from '@/api/generated/schema'
 import { useAuth } from '@/features/auth/use-auth'
 import { PluginIndexConfigDialog } from '@/features/plugin/plugin-index-config-dialog'
-import { usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
+import { getPluginMarketKey, usePluginLabelMarket } from '@/features/plugin/plugin-label-queries'
 import { PluginMarketCard } from '@/features/plugin/plugin-market-card'
 import { PluginMarketControls } from '@/features/plugin/plugin-market-controls'
 import { PluginSubmitButton } from '@/features/plugin/plugin-submit-button'
 import { isPluginMarketSort, type PluginMarketSearch, type PluginMarketSort } from '@/features/plugin/plugin-market-search'
+import { clearMarketScroll, saveMarketScroll, useMarketScroll } from '@/features/search/market-scroll'
 import { EmptyState } from '@/shared/components/empty-state'
 import { SkeletonList } from '@/shared/components/skeleton-loader'
+import { useVisibleLabels } from '@/shared/hooks/use-label-queries'
 import { toRouterPath } from '@/shared/lib/base-path'
 import { Button, buttonVariants } from '@/shared/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
 
-const PAGE_SIZE = 24
+// 与技能市场同一分页口径（每页 12），两处列表的滚动位置恢复与「已加载几批」才能对齐。
+const PAGE_SIZE = 12
+
+type PluginSearchResponse = components['schemas']['PluginSearchResponse']
 
 /**
  * 插件市场（`/plugins`）：顶部操作行 + 筛选面板 + 插件列表。
@@ -33,6 +39,7 @@ export function PluginsPage() {
   const { t, i18n } = useTranslation()
   const { isAuthenticated } = useAuth()
   const navigate = useNavigate({ from: '/plugins' })
+  const queryClient = useQueryClient()
   const search = useSearch({ from: '/plugins' })
   const label = search.label
   const q = search.q ?? ''
@@ -43,46 +50,58 @@ export function PluginsPage() {
   const locale = i18n.resolvedLanguage ?? i18n.language
   const sentinel = useRef<HTMLDivElement>(null)
 
+  const queryKey = getPluginMarketKey({ label, q, sort, size: PAGE_SIZE, locale })
+  // 与技能市场同一把 key：从详情页返回列表时据此恢复滚动位置与已加载批次。
+  const scrollKey = JSON.stringify([queryKey])
   const market = usePluginLabelMarket({ label, q, sort, size: PAGE_SIZE, locale })
+  const { data: labels } = useVisibleLabels()
   const items = market.data?.pages.flatMap(page => page.items ?? []) ?? []
   const resultCount = market.data?.pages[0]?.total ?? 0
   const hasFilters = Boolean(q || label)
   const isUpdating = market.isFetching && !market.isPending && !market.isFetchingNextPage
+  const isFetchingMore = market.isFetchingNextPage
   const hasMore = Boolean(market.hasNextPage)
+  const loadFailed = market.isError
+  const restoring = useMarketScroll(scrollKey, !market.isPending && items.length > 0)
 
-  // 与技能市场对齐：落地即把路由参数写全（`/plugins?q=&sort=newest&page=0`），
-  // 直链或刷新进来的裸 `/plugins` 也补成同一形态，复制地址时两处不会不一致。
-  const searchNormalized = useRef(false)
-  useEffect(() => {
-    if (searchNormalized.current) return
-    searchNormalized.current = true
-    if (typeof window === 'undefined') return
-    const current = new URLSearchParams(window.location.search)
-    if (current.has('q') && current.has('sort') && current.has('page')) return
-    void navigate({ search: { q, label, sort, page: 0 }, replace: true })
-  }, [label, navigate, q, sort])
-
-  const applySearch = useCallback((next: Partial<PluginMarketSearch>, replace = false) => {
+  // 与技能市场的 `applyFilters` 同形：不用 useCallback，避免把整个查询对象挂进依赖。
+  const applySearch = (next: Partial<PluginMarketSearch>, replace = false) => {
+    const nextLabel = 'label' in next ? next.label : label
+    const nextQuery = next.q ?? q
+    const nextSort = (next.sort ?? sort) as PluginMarketSort
+    const nextKey = getPluginMarketKey({ label: nextLabel, q: nextQuery, sort: nextSort, size: PAGE_SIZE, locale })
+    const nextScrollKey = JSON.stringify([nextKey])
+    // 与技能市场一致：换条件即作废旧滚动位置与后续批次，列表从第一批重新开始。
+    clearMarketScroll(nextScrollKey)
+    queryClient.setQueryData<InfiniteData<PluginSearchResponse, number>>(
+      nextKey,
+      old => old ? { pages: old.pages.slice(0, 1), pageParams: old.pageParams.slice(0, 1) } : undefined,
+    )
+    if (JSON.stringify(nextKey) === JSON.stringify(queryKey)) void market.refetch()
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'auto' })
     void navigate({
-      search: { q, label, sort, page: 0, ...next },
+      search: { q: nextQuery, label: nextLabel, sort: nextSort, page: 0 },
       ...(replace ? { replace: true } : {}),
     })
-  }, [label, navigate, q, sort])
+  }
 
   const fetchNextPage = market.fetchNextPage
   const loadMore = useCallback(() => {
-    if (!hasMore || market.isFetchingNextPage) return
-    void fetchNextPage()
-  }, [hasMore, fetchNextPage, market.isFetchingNextPage])
+    // 与技能市场同序：没有下一批、正在取下一批、正在换条件刷新、正在恢复滚动位置时都不再发请求。
+    if (!hasMore || isFetchingMore || isUpdating || restoring) return
+    void fetchNextPage({ cancelRefetch: false })
+  }, [hasMore, fetchNextPage, isFetchingMore, isUpdating, restoring])
 
+  // 技能市场同款：结果尾部的哨兵进入视口下方 320px 即预取下一批，按钮只是键盘/兜底入口。
   useEffect(() => {
-    if (!hasMore || market.isFetchingNextPage || !sentinel.current || typeof IntersectionObserver === 'undefined') return
+    if (!hasMore || isFetchingMore || isUpdating || loadFailed || restoring
+      || !sentinel.current || typeof IntersectionObserver === 'undefined') return
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) loadMore()
     }, { rootMargin: '320px' })
     observer.observe(sentinel.current)
     return () => observer.disconnect()
-  }, [hasMore, loadMore, market.isFetchingNextPage, items.length])
+  }, [hasMore, isUpdating, loadFailed, loadMore, isFetchingMore, restoring, items.length])
 
   function clearFilters() {
     setKeywords('')
@@ -105,65 +124,56 @@ export function PluginsPage() {
         )}
       </div>
 
-
-      {/* ② 插件列表：筛选面板 → 结果行 → 卡片网格 → 加载更多 */}
+      {/*
+        ② 插件列表：筛选面板（搜索行 / 标签 / 结果计数 / 排序，与技能市场同一组件）
+        → 卡片网格 → 加载更多。
+      */}
       <PluginMarketControls
         query={keywords}
         onQueryChange={setKeywords}
         // 与技能市场一致：关键词回车才提交，提交即写进地址并回到第一页。
-        onSearch={value => { setKeywords(value); applySearch({ q: value.trim() }, true) }}
+        onSearch={value => { setKeywords(value); startTransition(() => applySearch({ q: value.trim() }, true)) }}
+        labels={labels ?? []}
         selectedLabel={label}
         onLabelChange={next => applySearch({ label: next })}
+        sort={sort}
+        onSortChange={next => applySearch({ sort: next as PluginMarketSort })}
+        resultCount={resultCount}
         isUpdating={isUpdating}
       />
 
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-3">
-          <span className="text-base font-semibold" aria-live="polite">{t('plugin.pages.results', { count: resultCount })}</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground">{t('plugin.pages.sort')}</span>
-          <Select value={sort} onValueChange={value => applySearch({ sort: value as PluginMarketSort })}>
-            <SelectTrigger className="h-8 w-32 text-sm" aria-label={t('plugin.pages.sort')}><SelectValue /></SelectTrigger>
-            <SelectContent density="compact" align="end" sideOffset={6} className="w-[var(--radix-select-trigger-width)] min-w-0">
-              <SelectItem value="newest" data-analytics-id="plugin.sort.newest">{t('plugin.pages.latest')}</SelectItem>
-              <SelectItem value="copyCount" data-analytics-id="plugin.sort.popular">{t('plugin.pages.popular')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
       {market.isPending ? (
-        <div role="status" aria-label={t('common.loading')}><SkeletonList count={6} /></div>
-      ) : market.isError && !items.length ? (
+        <div role="status" aria-label={t('common.loading')}><SkeletonList count={PAGE_SIZE} /></div>
+      ) : loadFailed && !items.length ? (
         <div className="text-center" role="alert">
           <EmptyState title={t('plugin.labels.marketFailed')} />
-          <Button variant="outline" onClick={() => void market.refetch()}>{t('plugin.labels.retry')}</Button>
+          <Button data-analytics-id="plugin.source.retry" variant="outline" onClick={() => void market.refetch()}>{t('plugin.labels.retry')}</Button>
         </div>
       ) : items.length ? (
         <>
           {/* 容器与技能市场同一套：div + grid（不用 ul/li），断点与 20px 行间距逐项一致。 */}
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3" aria-busy={isFetchingMore}>
             {items.map(item => {
               if (!item.namespace || !item.slug) return null
-              const key = `${item.namespace}/${item.slug}`
               return (
-                <div key={key} className="min-w-0">
-                  <PluginMarketCard
-                    item={item}
-                    returnTo={toRouterPath(window.location.pathname, window.location.search)}
-                    onOpen={() => void navigate({
+                <PluginMarketCard
+                  key={`${item.namespace}/${item.slug}`}
+                  item={item}
+                  onOpen={() => {
+                    // 与技能卡同一约定：进详情前记住当前位置，返回时原样落回。
+                    saveMarketScroll(scrollKey, 0)
+                    void navigate({
                       to: '/plugins/$namespace/$slug',
                       params: { namespace: item.namespace!, slug: item.slug! },
                       search: { returnTo: toRouterPath(window.location.pathname, window.location.search) },
-                    })}
-                  />
-                </div>
+                    })
+                  }}
+                />
               )
             })}
           </div>
           <div ref={sentinel} className="flex min-h-16 flex-wrap items-center justify-center gap-3 py-4 text-sm text-muted-foreground">
-            {market.isFetchingNextPage ? (
+            {isFetchingMore ? (
               <span role="status" className="inline-flex items-center gap-2">
                 <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" />
                 {t('plugin.pages.loadingMore')}
@@ -171,10 +181,10 @@ export function PluginsPage() {
             ) : market.isFetchNextPageError ? (
               <div role="alert" className="flex flex-wrap items-center justify-center gap-3">
                 <span>{t('plugin.pages.appendFailed')}</span>
-                <Button variant="outline" size="sm" onClick={() => void market.fetchNextPage()}>{t('plugin.labels.retry')}</Button>
+                <Button data-analytics-id="plugin.results.retry" variant="outline" size="sm" disabled={isUpdating} onClick={() => void market.fetchNextPage({ cancelRefetch: false })}>{t('plugin.labels.retry')}</Button>
               </div>
             ) : hasMore ? (
-              <Button variant="ghost" size="sm" data-analytics-id="plugin.results.more" onClick={loadMore}>{t('plugin.pages.more')}</Button>
+              <Button variant="ghost" size="sm" data-analytics-id="plugin.results.more" disabled={isUpdating || restoring} onClick={loadMore}>{t('plugin.pages.more')}</Button>
             ) : (
               <span role="status" className="inline-flex items-center gap-2">
                 <Check aria-hidden="true" className="h-4 w-4" />

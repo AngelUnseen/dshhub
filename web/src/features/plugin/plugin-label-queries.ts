@@ -30,6 +30,17 @@ export const pluginLabelQueryKeys = {
   labels: getPluginLabelsQueryKey,
 }
 
+/** 市场无限滚动的缓存 key；滚动位置恢复需要与查询共用同一份标识。 */
+export function getPluginMarketKey({ label, q, sort, size, locale }: {
+  label?: string
+  q: string
+  sort: string
+  size: number
+  locale: string
+}) {
+  return [...pluginLabelQueryKeys.list, { label, q, sort, size, locale }] as const
+}
+
 export function usePluginLabelMarket({
   label, q, sort, size, locale, management,
 }: {
@@ -41,10 +52,9 @@ export function usePluginLabelMarket({
   management?: { namespace: string; userId?: string }
 }) {
   return useInfiniteQuery({
-    queryKey: [
-      ...(management ? pluginLabelQueryKeys.namespace(management.namespace) : pluginLabelQueryKeys.list),
-      { label, q, sort, size, locale, userId: management?.userId },
-    ],
+    queryKey: management
+      ? [...pluginLabelQueryKeys.namespace(management.namespace), { label, q, sort, size, locale, userId: management.userId }]
+      : getPluginMarketKey({ label, q, sort, size, locale }),
     enabled: !management || !!management.userId,
     initialPageParam: 0,
     queryFn: ({ pageParam, signal }) => {
@@ -57,7 +67,14 @@ export function usePluginLabelMarket({
       }
       return fetchJson<PluginSearchResponse>(`${WEB_API_PREFIX}/plugins?${params}`, { signal })
     },
-    getNextPageParam: (last, pages) => pages.length * size < (last.total ?? 0) ? pages.length : undefined,
+    // 与技能市场同口径：按「已取条数 < total」判断还有没有下一页，不依赖后端是否回填 size。
+    getNextPageParam: (last, _pages, page) => {
+      const pageSize = last.size || size
+      const loaded = last.items?.length ?? 0
+      return loaded > 0 && page * pageSize + loaded < (last.total ?? 0) ? page + 1 : undefined
+    },
+    // 与技能市场一致：回退到列表时先用缓存立即出内容，30 秒内不重复请求。
+    staleTime: 30_000,
     // 市场列表是匿名页：与技能侧 `useMarketSkills` 一致，读失败只落在本区块，
     // 不触发全局 401 硬跳登录（否则未登录访客会被整页踢走）。
     meta: { skipGlobalErrorHandler: true },

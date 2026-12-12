@@ -4,21 +4,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * 版本侧代发重试链的状态机边界（design §5.2 / §4.6，tasks.md T13）。
+ * 版本侧代发链的状态机边界（design §5.2 / §4.6，tasks.md T13）。
  *
- * <p>七态一个不增不减；这里钉住的是 T13 新引入的几条边：
+ * <p>版本行只表达生命周期位置：{@code PUBLISHING} / {@code PUBLISH_FAILED} / {@code PUBLISHED}。
+ * 代发尝试次数、退避时间与停机原因的唯一载体是 {@code plugin_publication_task}，
+ * 版本侧不镜像这些字段——两处各记一份事实迟早会给出互相矛盾的"第几次尝试"。
+ *
+ * <p>这里钉住的是版本自己负责的那几条边：
  * <ul>
- *   <li>审核通过 zip/folder → APPROVED 且必须带 {@code next_attempt_at}（队列谓词过滤条件）；</li>
- *   <li>审核通过 npm/git → 直接 PUBLISHED（同一事务口径，APPROVED 不落库）；</li>
- *   <li>可重试失败只推进计数与退避，队列态与审核结论不动；停机才写 {@code publish_error}；</li>
- *   <li>手动重试清零计数回到队列，不重走审核；审核结论在任何失败下都不回滚。</li>
+ *   <li>审核通过 zip/folder → {@code PUBLISHING}（入队由任务行承担）；</li>
+ *   <li>审核通过 npm/git → 直接 {@code PUBLISHED}；</li>
+ *   <li>停机 → {@code PUBLISH_FAILED}，只能通过手动重试回到队列；</li>
+ *   <li>撤回 → {@code YANKED} + 时间/操作人/原因，不可恢复。</li>
  * </ul>
  */
 class PluginVersionPublishChainTest {
@@ -26,18 +29,17 @@ class PluginVersionPublishChainTest {
     private static final Instant NOW = Instant.parse("2026-12-02T10:00:00Z");
 
     @Test
-    @DisplayName("审核通过（zip/folder）：PENDING_REVIEW → APPROVED，且 next_attempt_at 落值")
+    @DisplayName("审核通过（zip/folder）：PENDING_REVIEW → PUBLISHING")
     void approvalEntersThePublishQueue() {
         PluginVersion version = reviewPending();
 
         version.queueInternalPublication();
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getNextAttemptAt()).isNotNull();
     }
 
     @Test
-    @DisplayName("审核通过（npm/git）：PENDING_REVIEW → 直接 PUBLISHED，APPROVED 不落库")
+    @DisplayName("审核通过（npm/git）：PENDING_REVIEW → 直接 PUBLISHED")
     void npmAndGitApprovalListsDirectly() {
         PluginVersion version = reviewPending();
 
@@ -45,114 +47,34 @@ class PluginVersionPublishChainTest {
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
         assertThat(version.getPublishedAt()).isEqualTo(NOW);
-        assertThat(version.getPublishError()).isNull();
-        assertThat(version.getNextAttemptAt()).isNull();
     }
 
     @Test
-    @DisplayName("可重试失败：队列态保持 APPROVED，只推进镜像计数与退避时间，不写 publish_error")
-    void retryableFailureKeepsTheQueueState() {
+    @DisplayName("停机：PUBLISHING → PUBLISH_FAILED，重复停机被拒（状态已离开队列）")
+    void stopLeavesTheQueueAndRefusesASecondStop() {
         PluginVersion version = approved();
 
-        version.schedulePublishRetry(NOW.plusSeconds(4));
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getPublishAttempt()).isEqualTo(1);
-        assertThat(version.getNextAttemptAt()).isEqualTo(NOW.plusSeconds(4));
-        assertThat(version.getPublishError()).isNull();
-    }
-
-    @Test
-    @DisplayName("免审失败退回的 SCAN_PASSED 行同样可以排队重试（约束允许该态携带 next_attempt_at）")
-    void retryableFailureAlsoAppliesToScanPassedRows() {
-        PluginVersion version = publishing();
-
-        version.schedulePublishRetry(NOW.plusSeconds(2));
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getPublishAttempt()).isEqualTo(1);
-        assertThat(version.getNextAttemptAt()).isEqualTo(NOW.plusSeconds(2));
-    }
-
-    @Test
-    @DisplayName("停机（4xx/耗尽）：停在 APPROVED + 脱敏原因，审核结论不回滚")
-    void stopKeepsTheApprovalVerdict() {
-        PluginVersion version = approved();
-
-        version.markPublishStopped("PLUGIN_NPM_UNAUTHORIZED");
+        version.failPublication();
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        assertThat(version.getPublishError()).isEqualTo("PLUGIN_NPM_UNAUTHORIZED");
-        assertThat(version.getPublishAttempt()).isEqualTo(1);
-        assertThat(version.getNextAttemptAt()).isNull();
+        assertThatThrownBy(version::failPublication)
+                .isInstanceOf(DomainConflictException.class);
     }
 
     @Test
-    @DisplayName("免审路径的停机从 PUBLISHING 退回 SCAN_PASSED，且不带重试线索（等手动重试）")
-    void publishingStopsFallBackToScanPassedWithoutRetryClue() {
-        PluginVersion version = publishing();
-
-        version.markPublishStopped("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        assertThat(version.getPublishError()).isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
-        assertThat(version.getNextAttemptAt()).isNull();
-    }
-
-    @Test
-    @DisplayName("提交侧终态落点：需审核空间停 APPROVED（带线索），免审空间退 SCAN_PASSED（不带）")
-    void terminalFailureSplitsByReviewRequirement() {
-        PluginVersion reviewed = publishing();
-        reviewed.failPublication("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
-        assertThat(reviewed.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        assertThat(reviewed.getNextAttemptAt()).isNull();
-
-        PluginVersion exempt = publishing();
-        exempt.failPublication("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
-        assertThat(exempt.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        assertThat(exempt.getNextAttemptAt()).isNull();
-    }
-
-    @Test
-    @DisplayName("手动重试：计数清零、原因清掉、next_attempt_at=now；队列态与审核结论不动")
+    @DisplayName("手动重试：PUBLISH_FAILED → PUBLISHING；审核结论与状态之外的字段都不动")
     void manualRetryRequeuesWithoutTouchingTheVerdict() {
         PluginVersion version = approved();
-        version.markPublishStopped("PLUGIN_NPM_UNAUTHORIZED");
+        version.failPublication();
 
         version.queuePublishRetry("author");
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getPublishAttempt()).isZero();
-        assertThat(version.getPublishError()).isNull();
-        assertThat(version.getNextAttemptAt()).isNotNull();
     }
 
     @Test
-    @DisplayName("免审退回的 SCAN_PASSED 手动重试后保持 SCAN_PASSED（免审空间不制造 APPROVED）")
-    void manualRetryOnAnExemptRowKeepsScanPassed() {
-        PluginVersion version = publishing();
-        version.markPublishStopped("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
-
-        version.queuePublishRetry("author");
-
-        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getPublishAttempt()).isZero();
-        assertThat(version.getNextAttemptAt()).isNotNull();
-    }
-
-    @Test
-    @DisplayName("超长的脱敏原因被截断到列上限，不会让停机事务失败")
-    void oversizedPublishErrorIsTruncated() {
-        PluginVersion version = approved();
-
-        version.markPublishStopped("x".repeat(1500));
-
-        assertThat(version.getPublishError()).hasSize(1000);
-    }
-
-    @Test
-    @DisplayName("不在队列态的行不能排队重试：PUBLISHED/PENDING_REVIEW 直接拒绝")
-    void retryIsRejectedOutsideTheQueueStates() {
+    @DisplayName("不在停机态的行不能手动重试：PUBLISHED / PENDING_REVIEW 直接拒绝")
+    void retryIsRejectedOutsideTheFailedState() {
         PluginVersion listed = reviewPending();
         listed.markPublished(NOW);
         PluginVersion pending = reviewPending();
@@ -161,7 +83,34 @@ class PluginVersionPublishChainTest {
                 .isInstanceOf(DomainConflictException.class);
         assertThatThrownBy(() -> pending.queuePublishRetry("author"))
                 .isInstanceOf(DomainConflictException.class);
-        assertThatThrownBy(() -> pending.schedulePublishRetry(NOW))
+    }
+
+    @Test
+    @DisplayName("撤回：PUBLISHED → YANKED，时间/操作人/原因一次落库；不可重复撤回")
+    void yankRecordsWhoWhenAndWhy() {
+        PluginVersion version = reviewPending();
+        version.markPublished(NOW);
+
+        version.yank("platform-admin", "malicious postinstall", NOW.plusSeconds(60));
+
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.YANKED);
+        assertThat(version.getYankedAt()).isEqualTo(NOW.plusSeconds(60));
+        assertThat(version.getYankedBy()).isEqualTo("platform-admin");
+        assertThat(version.getYankReason()).isEqualTo("malicious postinstall");
+        assertThatThrownBy(() -> version.yank("platform-admin", "again", NOW))
+                .isInstanceOf(DomainConflictException.class);
+    }
+
+    @Test
+    @DisplayName("只有已上架版本可撤回：待审与停机态一律拒绝")
+    void onlyPublishedVersionsCanBeYanked() {
+        PluginVersion pending = reviewPending();
+        PluginVersion failed = approved();
+        failed.failPublication();
+
+        assertThatThrownBy(() -> pending.yank("admin", "reason", NOW))
+                .isInstanceOf(DomainConflictException.class);
+        assertThatThrownBy(() -> failed.yank("admin", "reason", NOW))
                 .isInstanceOf(DomainConflictException.class);
     }
 
@@ -180,12 +129,6 @@ class PluginVersionPublishChainTest {
 
     private PluginVersion approved() {
         PluginVersion version = reviewPending();
-        version.queueInternalPublication();
-        return version;
-    }
-
-    private PluginVersion publishing() {
-        PluginVersion version = uploaded();
         version.queueInternalPublication();
         return version;
     }

@@ -990,7 +990,7 @@ export function SkillDetailPage() {
           {(skill.labels?.length ?? 0) > 0 && (
             <div className="flex flex-wrap gap-2">
               {skill.labels!.map((label) => (
-                <Link data-analytics-id="search.label.open"
+                <Link data-analytics-id="skill.label.open"
                   key={label.slug}
                   to="/skills"
                   search={getSkillLabelSearch(label.slug)}

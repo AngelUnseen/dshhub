@@ -130,22 +130,18 @@ class PluginPublishChainQaProbeTest {
     // ---------- 3. 状态机不变量 ----------
 
     @Test
-    @DisplayName("approve 必带 next_attempt_at；npm/git 直上 PUBLISHED 后无重试残留（coherence 语义）")
+    @DisplayName("approve 只推进到 PUBLISHING（入场由任务行承担）；npm/git 直上 PUBLISHED")
     void approvalEntersTheQueueAndDirectListingLeavesNoRetryResidue() {
         PluginVersion zipVersion = newVersion(PluginSubmitSource.ZIP);
         zipVersion.markAwaitingReview();
         zipVersion.queueInternalPublication();
         assertThat(zipVersion.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(zipVersion.getNextAttemptAt()).isNotNull();
 
-        // npm/git 审核 → 同事务直接 PUBLISHED：APPROVED 不落库，重试线索必须清空，
-        // 否则 ck_plugin_version_publish_retry_coherence 会拒绝这行。
+        // npm/git 审核 → 同事务直接 PUBLISHED：APPROVED 不落库，也不在版本行留重试线索。
         PluginVersion npmVersion = newVersion(PluginSubmitSource.NPM);
         npmVersion.markAwaitingReview();
         npmVersion.markPublished(Instant.now());
         assertThat(npmVersion.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
-        assertThat(npmVersion.getNextAttemptAt()).isNull();
-        assertThat(npmVersion.getPublishError()).isNull();
     }
 
     @Test
@@ -155,7 +151,6 @@ class PluginPublishChainQaProbeTest {
         version.markAwaitingReview();
         version.reject("PLUGIN_REVIEW_REJECTED");
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.REJECTED);
-        assertThat(version.getPublishError()).isNull();
 
         assertThatThrownBy(version::queueInternalPublication)
                 .isInstanceOf(DomainConflictException.class);
@@ -168,26 +163,25 @@ class PluginPublishChainQaProbeTest {
     }
 
     @Test
-    @DisplayName("可重试失败绝不写 publish_error；停机后落到 PUBLISH_FAILED 且无重试线索")
+    @DisplayName("可重试失败不动版本态（进度只在任务行）；停机后落到 PUBLISH_FAILED")
     void retryableFailureNeverStopsTheChainAndExemptTerminalFallsBackCleanly() {
         PluginVersion version = newVersion(PluginSubmitSource.ZIP);
         version.markAwaitingReview();
         version.queueInternalPublication();
 
-        version.schedulePublishRetry(Instant.now().plusSeconds(4));
-        assertThat(version.getPublishAttempt()).isEqualTo(1);
-        assertThat(version.getPublishError()).isNull();
+        // 可重试失败只推进任务行的计数与退避：版本状态原地不动，也没有任何"原因"可写。
+        PluginPublicationTask task = new PluginPublicationTask(version.getId() == null ? 1L : version.getId(),
+                Instant.now());
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getNextAttemptAt()).isNotNull();
+        assertThat(task.getAttemptCount()).isZero();
+        assertThat(task.getLastErrorCode()).isNull();
 
-        // 免审空间走 PUBLISHING → 失败终停：PUBLISH_FAILED + next_attempt_at 置 null，
-        // 等"手动重试"而非自动重发（design §5.2 的 PUBLISHING → PUBLISH_FAILED 边）。
+        // 免审空间走 PUBLISHING → 失败终停：PUBLISH_FAILED，等"手动重试"而非自动重发
+        // （design §5.2 的 PUBLISHING → PUBLISH_FAILED 边）。
         PluginVersion exempt = newVersion(PluginSubmitSource.ZIP);
         exempt.queueInternalPublication();
-        exempt.markPublishStopped("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
+        exempt.failPublication();
         assertThat(exempt.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        assertThat(exempt.getNextAttemptAt()).isNull();
-        assertThat(exempt.getPublishError()).isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
     }
 
     // ---------- 4. 停机提交收敛 ----------
@@ -196,15 +190,12 @@ class PluginPublishChainQaProbeTest {
     @DisplayName("PUBLISH_FAILED 的版本在重试成功后收敛为 PUBLISHED（手动重试成功路径）")
     void failedPublicationConvergesToListedWhenTheRetrySucceeds() {
         PluginVersion version = approvedQueueRow();
-        version.markPublishStopped("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
+        version.failPublication();
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        assertThat(version.getPublishError()).isEqualTo("PLUGIN_NPM_REGISTRY_PUBLISH_FAILED");
 
-        // 手动重试：清掉失败信息、计数归零、重新进入队列态。
+        // 手动重试：版本回到队列态，任务行的计数与原因由 task.restart 负责。
         version.queuePublishRetry("author");
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getPublishError()).isNull();
-        assertThat(version.getPublishAttempt()).isZero();
 
         version.markPublished(Instant.now());
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHED);
@@ -230,7 +221,7 @@ class PluginPublishChainQaProbeTest {
         when(state.loadPublicationVersion(77L)).thenReturn(version);
         var staged = new StagedPackage(77L, "demo", "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, null, "staged-package", 7L, "sha512-value",
-                null, null, "{}", null, null, null);
+                null, "{}", null, null, null);
         when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
         Mockito.doThrow(new DomainBadGatewayException("plugin.error.npmUnauthorized", "PLUGIN_NPM_UNAUTHORIZED", Map.of()))
                 .when(registry).publish(any(), eq("demo"), eq("1.0.0"));

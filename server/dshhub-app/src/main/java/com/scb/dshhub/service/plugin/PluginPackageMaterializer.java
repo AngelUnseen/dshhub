@@ -186,7 +186,7 @@ public class PluginPackageMaterializer {
                 : PluginSourceType.NPM;
         return new StagedPackage(versionId, complete.name(), complete.version(),
                 sourceType, source, target, stagedKey, sizeBytes, sha512,
-                complete.enginesDsh(), complete.body(), parsedMetadataJson, iconBytes,
+                complete.enginesDsh(), parsedMetadataJson, iconBytes,
                 icon.extension(), icon.contentType(),
                 gitUrl, gitCommit, gitResolvedAt);
     }

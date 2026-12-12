@@ -299,29 +299,30 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
     }
 
     /**
-     * 队列态可重试失败（design §4.6 的 5xx/网络分支）：镜像计数 +1、顺延退避时间，
-     * 队列态与审核结论不动；审计 {@code PLUGIN_PUBLISH_RETRY}（warning 级语义）。
+     * 队列态可重试失败（design §4.6 的 5xx/网络分支）：版本仍停在 {@code PUBLISHING}，
+     * 计数与退避时间只由任务行推进；审计 {@code PLUGIN_PUBLISH_RETRY}（warning 级语义）。
      */
     @Transactional
     public void markQueuedVersionRetry(Long versionId, String sanitizedErrorCode, Instant nextAttemptAt) {
         PluginVersion version = requireVersion(versionId);
-        version.schedulePublishRetry(nextAttemptAt);
-        versions.save(version);
+        // 版本状态不变，无需回写：重试线索全部在 plugin_publication_task 上。
+        PluginPublicationTask task = requirePublicationTask(versionId);
         recordVersion(version.getCreatedBy(), "PLUGIN_PUBLISH_RETRY", versionId,
                 Map.of("version", version.getVersion(),
                         "errorCode", sanitizedErrorCode,
                         "level", "warning",
-                        "publishAttempt", version.getPublishAttempt()));
+                        "publishAttempt", task.getAttemptCount(),
+                        "nextAttemptAt", nextAttemptAt.toString()));
     }
 
     /**
-     * 队列态停机（4xx 不可重试，或重试耗尽）：停在队列态 + 脱敏 {@code publish_error}，
-     * 审核结论不回滚；审计 {@code PLUGIN_PUBLISH_FAILED}。
+     * 队列态停机（4xx 不可重试，或重试耗尽）：版本进入 {@code PUBLISH_FAILED}，
+     * 脱敏原因由任务行的 {@code last_error_code} 持有；审核结论不回滚；审计 {@code PLUGIN_PUBLISH_FAILED}。
      */
     @Transactional
     public void markQueuedVersionFailed(Long versionId, String sanitizedErrorCode) {
         PluginVersion version = requireVersion(versionId);
-        version.markPublishStopped(sanitizedErrorCode);
+        version.failPublication();
         versions.save(version);
         recordVersion(version.getCreatedBy(), "PLUGIN_PUBLISH_FAILED", versionId,
                 Map.of("version", version.getVersion(),

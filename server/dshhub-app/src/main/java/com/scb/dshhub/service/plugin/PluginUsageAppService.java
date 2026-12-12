@@ -31,7 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
  * 只会淹没真正的发布 / 删除 / 授权记录；技能侧下载同样只发业务事件、不写审计。
  *
  * <p>授权沿用读取口径（{@link PluginVisibilityChecker}）：看不见这个插件的人，
- * 复制提示词这件事本身就不成立，计数也不该发生。
+ * 复制提示词这件事本身就不成立，计数也不该发生。匿名调用方（{@code userId == null}）
+ * 与匿名读同一条规则——公开且已上架的插件可计数，其判定由 checker 负责，这里不做登录墙。
  */
 @Service
 public class PluginUsageAppService {
@@ -62,10 +63,10 @@ public class PluginUsageAppService {
      *
      * @param namespaceSlug 空间 slug
      * @param pluginSlug 插件 slug
-     * @param userId 调用方 id；接口要求登录，因此不为 {@code null}
+     * @param userId 调用方 id；匿名调用时为 {@code null}，计数照常发生（与技能下载同口径）
      * @param userNsRoles 调用方的命名空间角色
      * @return 固定成功消息
-     * @throws DomainForbiddenException 调用方看不见该插件
+     * @throws DomainForbiddenException 调用方看不见该插件（匿名只看得见公开且已上架的）
      * @throws DomainConflictException 该插件还没有任何已上架版本（没有可复制的提示词）
      */
     @Transactional

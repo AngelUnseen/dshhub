@@ -22,7 +22,6 @@ public record StagedPackage(Long versionId,
                             long sizeBytes,
                             String sha512,
                             String enginesDsh,
-                            String readmeSnapshot,
                             String parsedMetadataJson,
                             byte[] iconBytes,
                             String iconExtension,
@@ -42,10 +41,10 @@ public record StagedPackage(Long versionId,
     public StagedPackage(Long versionId, String packageName, String version,
                          PluginSourceType sourceType, PluginSubmitSource submissionSource,
                          Path tarballPath, String tarballKey, long sizeBytes, String sha512,
-                         String enginesDsh, String readmeSnapshot, String parsedMetadataJson,
+                         String enginesDsh, String parsedMetadataJson,
                          byte[] iconBytes, String iconExtension, String iconContentType) {
         this(versionId, packageName, version, sourceType, submissionSource, tarballPath,
-                tarballKey, sizeBytes, sha512, enginesDsh, readmeSnapshot, parsedMetadataJson,
+                tarballKey, sizeBytes, sha512, enginesDsh, parsedMetadataJson,
                 iconBytes, iconExtension, iconContentType, null, null, null);
     }
 

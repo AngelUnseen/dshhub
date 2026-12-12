@@ -558,7 +558,7 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
-    void pluginReservedSegmentsStayAuthenticatedWhileOnlyTheFourPublicReadsAreAnonymous() {
+    void pluginReservedSegmentsStayAuthenticatedWhilePublicReadsAndCopyCountingAreAnonymous() {
         // 通配 permitAll(GET, "/api/v1/plugins/*/*") 会兜住**任何**两段路径，
         // 因此治理/提交侧的保留段必须显式前置为 authenticated（首个命中生效）。
         // web 前缀同理：PluginController / PluginSubmitController / PluginSecurityScanController
@@ -576,12 +576,12 @@ class RouteSecurityPolicyRegistryTest {
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("POST", "/api/v1/plugins/team/foo/stats"));
 
-        // 复制提示词计数上报：两个前缀都必须登录。它没有去重，对匿名开放等于给刷计数留免费入口；
-        // 详情页仍匿名可读，匿名访客的复制只在本地 +1、不发请求。
+        // 复制提示词计数上报：与技能侧下载同口径，匿名也算一次请求。防刷靠 @RateLimit
+        // （IP + 签名 Cookie），不靠登录墙——登录墙挡不住登录用户刷，却会吞掉匿名访客的真实行为。
         for (String prefix : List.of("/api/v1", "/api/web")) {
-            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                     registry.accessLevel("POST", prefix + "/plugins/team/foo/prompt-copies"),
-                    "prompt-copy counting must never be anonymous: " + prefix);
+                    "prompt-copy counting must stay anonymous, like the skill download: " + prefix);
         }
 
         // 下面枚举的几条（+ /dsh/** 前缀）是匿名的；多一条都要在这里显式加断言，
@@ -642,6 +642,9 @@ class RouteSecurityPolicyRegistryTest {
         assertFalse(registry.authorizeApiToken("POST", "/api/v1/plugins/package-preview",
                 ALL_SCOPES).allowed());
         assertFalse(registry.authorizeApiToken("POST", "/api/v1/plugins/team/foo/publish",
+                ALL_SCOPES).allowed());
+        // 复制提示词：匿名可调用，但 API token 依然不行——否则任何一把 CLI 凭据都能替人刷计数。
+        assertFalse(registry.authorizeApiToken("POST", "/api/v1/plugins/team/foo/prompt-copies",
                 ALL_SCOPES).allowed());
         // web 层匿名可读不受影响：token 侧拒绝 ≠ 浏览器/DSH 客户端被要求登录。
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,

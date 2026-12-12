@@ -39,7 +39,7 @@ pnpm -C web test src/app/analytics-manifest.test.ts src/features/analytics
 
 | ID | Meaning |
 | --- | --- |
-| search.query.submit | Native search form submission, not typing or search success. |
+| skill.query.submit | Native search form submission, not typing or search success. |
 | skill.card.open | Existing card click or direct Enter/Space activation. |
 | skill.detail.render | Structural loaded detail root, not an automatic pageview. |
 | skill.download.request | Download attempt; guards may reject it. |

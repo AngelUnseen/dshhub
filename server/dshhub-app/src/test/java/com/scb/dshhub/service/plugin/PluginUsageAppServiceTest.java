@@ -29,8 +29,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 /**
  * 复制提示词计数的应用编排。
  *
- * <p>三条不变量：只有看得见的插件才计数、只有存在已上架版本才计数（版本取自已上架指针，
- * 不由客户端传）、两处计数器同一次调用双写。
+ * <p>四条不变量：只有看得见的插件才计数（匿名只看得见公开且已上架的）、只有存在已上架版本才计数
+ * （版本取自已上架指针，不由客户端传）、匿名调用方同样计数（与技能侧下载同口径：计请求次数，
+ * 不计人数）、两处计数器同一次调用双写。
  */
 class PluginUsageAppServiceTest {
 
@@ -56,6 +57,32 @@ class PluginUsageAppServiceTest {
         // 版本取自已上架指针：与页面上那条提示词同一个版本。
         verify(versionStats).incrementPromptCopyCount(PUBLISHED_VERSION_ID, PLUGIN_ID);
         verify(plugins).incrementPromptCopyCount(PLUGIN_ID);
+    }
+
+    @Test
+    void anonymousCopyOfAPublicPluginIsCounted() {
+        // 与技能侧下载同口径：匿名也计数。口径是"请求次数"，所以这里不关心调用方是谁。
+        givenNamespace();
+        givenPlugin(publishedPlugin(PluginVisibility.PUBLIC));
+
+        MessageResponse response = service.recordPromptCopy("team", "hello", null, Map.of());
+
+        assertThat(response).isNotNull();
+        verify(versionStats).incrementPromptCopyCount(PUBLISHED_VERSION_ID, PLUGIN_ID);
+        verify(plugins).incrementPromptCopyCount(PLUGIN_ID);
+    }
+
+    @Test
+    void anonymousCopyOfAPrivatePluginIsRejectedAndCountsNothing() {
+        // 匿名不等于"谁都能计数"：私有插件匿名看不见，复制这件事本身不成立。
+        givenNamespace();
+        givenPlugin(publishedPlugin(PluginVisibility.PRIVATE));
+
+        assertThatThrownBy(() -> service.recordPromptCopy("team", "hello", null, Map.of()))
+                .isInstanceOf(DomainForbiddenException.class);
+
+        verifyNoInteractions(versionStats);
+        verify(plugins, org.mockito.Mockito.never()).incrementPromptCopyCount(any());
     }
 
     @Test

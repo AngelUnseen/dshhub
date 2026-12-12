@@ -5,6 +5,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
+import com.scb.dshhub.domain.plugin.PluginPublicationTask;
+import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
@@ -52,6 +54,10 @@ public class PluginLifecycleProjectionService {
      * {@code parsedMetadataJson} 在技能侧是 SKILL.md 解析快照，在插件侧是版本级 package 元数据快照。
      * 插件版本不落版本级展示名与简介（展示名 / 简介在插件聚合上，跨版本共享），因此
      * {@code displayName} / {@code summary} 恒为 {@code null}，保留字段只为两侧同形。
+     *
+     * <p>{@code publishAttempt} / {@code publishError} 是插件独有的在途诊断（技能侧没有"代发"这一步），
+     * 取数来自 {@code plugin_publication_task} 的认领次数与末次错误码，不再由版本行镜像一份；
+     * 不在代发态时为 {@code null}。
      */
     public record VersionProjection(
             Long id,
@@ -101,11 +107,14 @@ public class PluginLifecycleProjectionService {
             .thenComparing(PluginVersion::getId, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final PluginVersionRepository pluginVersionRepository;
+    private final PluginPublicationTaskRepository publicationTasks;
     private final ObjectReader metadataReader;
 
     public PluginLifecycleProjectionService(PluginVersionRepository pluginVersionRepository,
+                                            PluginPublicationTaskRepository publicationTasks,
                                             ObjectMapper objectMapper) {
         this.pluginVersionRepository = pluginVersionRepository;
+        this.publicationTasks = publicationTasks;
         this.metadataReader = objectMapper.readerFor(PluginMetadata.class)
                 .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }
@@ -126,14 +135,16 @@ public class PluginLifecycleProjectionService {
         PluginVersion preview = canManage(plugin, currentUserId, userNsRoles)
                 ? resolveNewerNonPublishedVersion(plugin, published)
                 : null;
-        return buildProjection(published, preview);
+        return buildProjection(published, preview,
+                loadPublicationDiagnostics(java.util.Arrays.asList(published, preview)));
     }
 
     /** 作者视角：解析已上架版本 + 比它更新的工作版本。 */
     public Projection projectForOwnerSummary(Plugin plugin) {
         PluginVersion published = resolvePublishedVersion(plugin);
         PluginVersion preview = resolveNewerNonPublishedVersion(plugin, published);
-        return buildProjection(published, preview);
+        return buildProjection(published, preview,
+                loadPublicationDiagnostics(java.util.Arrays.asList(published, preview)));
     }
 
     /**
@@ -157,6 +168,8 @@ public class PluginLifecycleProjectionService {
         }
 
         Map<Long, Projection> result = new HashMap<>();
+        Map<Long, PluginPublicationTask> diagnostics = loadPublicationDiagnostics(
+                versionsByPlugin.values().stream().flatMap(List::stream).toList());
         for (Plugin plugin : plugins) {
             List<PluginVersion> versions = versionsByPlugin.getOrDefault(plugin.getId(), List.of());
             PluginVersion published = versions.stream()
@@ -164,7 +177,7 @@ public class PluginLifecycleProjectionService {
                     .max(PUBLISHED_RECENCY)
                     .orElse(null);
             result.put(plugin.getId(), buildProjection(published,
-                    resolveNewerNonPublishedVersion(versions, published)));
+                    resolveNewerNonPublishedVersion(versions, published), diagnostics));
         }
         return result;
     }
@@ -184,7 +197,8 @@ public class PluginLifecycleProjectionService {
         Map<Long, Projection> result = new HashMap<>();
         for (Plugin plugin : plugins) {
             List<PluginVersion> listed = listedByPlugin.getOrDefault(plugin.getId(), List.of());
-            VersionProjection publishedVersion = listed.isEmpty() ? null : toProjection(listed.getFirst());
+            VersionProjection publishedVersion = listed.isEmpty() ? null
+                    : toProjection(listed.getFirst(), Map.of());
             ResolutionMode mode = publishedVersion == null ? ResolutionMode.NONE : ResolutionMode.PUBLISHED;
             result.put(plugin.getId(),
                     new Projection(publishedVersion, publishedVersion, null, mode));
@@ -192,9 +206,10 @@ public class PluginLifecycleProjectionService {
         return result;
     }
 
-    private Projection buildProjection(PluginVersion published, PluginVersion preview) {
-        VersionProjection publishedVersion = toProjection(published);
-        VersionProjection ownerPreviewVersion = toProjection(preview);
+    private Projection buildProjection(PluginVersion published, PluginVersion preview,
+                                       Map<Long, PluginPublicationTask> diagnostics) {
+        VersionProjection publishedVersion = toProjection(published, diagnostics);
+        VersionProjection ownerPreviewVersion = toProjection(preview, diagnostics);
         VersionProjection headlineVersion = publishedVersion != null ? publishedVersion : ownerPreviewVersion;
         ResolutionMode mode = headlineVersion == null ? ResolutionMode.NONE
                 : publishedVersion != null ? ResolutionMode.PUBLISHED : ResolutionMode.OWNER_PREVIEW;
@@ -246,7 +261,8 @@ public class PluginLifecycleProjectionService {
                 .orElse(null);
     }
 
-    private VersionProjection toProjection(PluginVersion version) {
+    private VersionProjection toProjection(PluginVersion version,
+                                           Map<Long, PluginPublicationTask> diagnostics) {
         if (version == null) {
             return null;
         }
@@ -258,6 +274,7 @@ public class PluginLifecycleProjectionService {
                 // Legacy versions can have no usable snapshot; keep the existing container fallback.
             }
         }
+        PluginPublicationTask task = diagnostics.get(version.getId());
         return new VersionProjection(
                 version.getId(),
                 version.getVersion(),
@@ -265,7 +282,30 @@ public class PluginLifecycleProjectionService {
                 version.getParsedMetadataJson(),
                 metadata == null ? null : metadata.displayName(),
                 metadata == null ? null : metadata.shortDescription(),
-                version.getPublishAttempt(),
-                version.getPublishError());
+                task == null ? null : task.getAttemptCount(),
+                task == null ? null : task.getLastErrorCode());
+    }
+
+    /**
+     * 一次性取回本批版本的代发诊断：只有 {@code PUBLISHING} / {@code PUBLISH_FAILED} 才有诊断可看，
+     * 其余状态不发查询——列表页上在途版本通常是零个。
+     */
+    private Map<Long, PluginPublicationTask> loadPublicationDiagnostics(List<PluginVersion> versions) {
+        List<Long> ids = versions.stream()
+                .filter(Objects::nonNull)
+                .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHING
+                        || version.getStatus() == PluginVersionStatus.PUBLISH_FAILED)
+                .map(PluginVersion::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, PluginPublicationTask> byVersion = new HashMap<>();
+        for (PluginPublicationTask task : publicationTasks.findByVersionIdIn(ids)) {
+            byVersion.put(task.getPluginVersionId(), task);
+        }
+        return byVersion;
     }
 }

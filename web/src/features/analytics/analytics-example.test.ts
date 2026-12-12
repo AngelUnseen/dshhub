@@ -77,7 +77,7 @@ describe('configurable finite intent rules', () => {
   })
 
   it('skips submit on non-FORM and card keydown on non-DIV role=link', () => {
-    const host = fixture('<div><button data-analytics-id="search.query.submit">wrong submit host</button><button data-analytics-id="skill.card.open">native</button><div data-analytics-id="suite.card.open">no role</div></div>')
+    const host = fixture('<div><button data-analytics-id="skill.query.submit">wrong submit host</button><button data-analytics-id="skill.card.open">native</button><div data-analytics-id="suite.card.open">no role</div></div>')
     const { onIntent } = start()
     fireEvent.submit(host.children[0]); fireEvent.keyDown(host.children[1], { key: 'Enter' }); fireEvent.keyDown(host.children[2], { key: ' ' })
     expect(onIntent).not.toHaveBeenCalled()
@@ -141,7 +141,7 @@ describe('optional deployment example (never automatically loaded)', () => {
   })
 
   it('counts submit once, not typing, clearing, Enter keydown or submit-button click', () => {
-    const form = fixture('<form data-analytics-id="search.query.submit"><input value="private-query"><button type="submit">search</button></form>')
+    const form = fixture('<form data-analytics-id="skill.query.submit"><input value="private-query"><button type="submit">search</button></form>')
     // Model the existing application submit handler without allowing jsdom navigation.
     const submit = vi.fn((event: Event) => event.preventDefault())
     form.addEventListener('submit', submit)
@@ -149,7 +149,7 @@ describe('optional deployment example (never automatically loaded)', () => {
     fireEvent.change(form.querySelector('input')!, { target: { value: 'another-private-query' } })
     fireEvent.keyDown(form.querySelector('input')!, { key: 'Enter' })
     fireEvent.click(form.querySelector('button')!)
-    expect(onIntent).toHaveBeenCalledExactlyOnceWith({ id: 'search.query.submit', event: 'submit' })
+    expect(onIntent).toHaveBeenCalledExactlyOnceWith({ id: 'skill.query.submit', event: 'submit' })
     expect(submit).toHaveBeenCalledTimes(1)
     fireEvent.submit(form)
     expect(onIntent).toHaveBeenCalledTimes(2)

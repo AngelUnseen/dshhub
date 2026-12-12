@@ -15,6 +15,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Enforces the {@link RateLimit} annotation by resolving caller identity and delegating quota
@@ -22,6 +23,12 @@ import java.util.Map;
  */
 @Component
 public class RateLimitInterceptor implements HandlerInterceptor {
+
+    /**
+     * 这两类端点都是"同一动作按次计数"（下载、复制提示词）：匿名调用方不能只按 IP 认人，
+     * 配额也要按具体资源（namespace/slug[/version|tag]）分开。其余类目仍按 IP 计。
+     */
+    private static final Set<String> IDENTITY_SCOPED_CATEGORIES = Set.of("download", "prompt-copy");
 
     private final RateLimiter rateLimiter;
     private final ClientIpResolver clientIpResolver;
@@ -103,7 +110,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
                                         int limit,
                                         int windowSeconds,
                                         String resourceSuffix) {
-        if (!"download".equals(category)) {
+        if (!IDENTITY_SCOPED_CATEGORIES.contains(category)) {
             return rateLimiter.tryAcquire(
                     "ratelimit:" + category + ":ip:" + clientIpResolver.resolve(request) + resourceSuffix,
                     limit,
@@ -114,7 +121,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
         AnonymousDownloadIdentityService.AnonymousDownloadIdentity identity =
                 anonymousDownloadIdentityService.resolve(request, response);
         boolean ipAllowed = rateLimiter.tryAcquire(
-                "ratelimit:download:ip:" + identity.ipHash() + resourceSuffix,
+                "ratelimit:" + category + ":ip:" + identity.ipHash() + resourceSuffix,
                 limit,
                 windowSeconds
         );
@@ -122,7 +129,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             return false;
         }
         return rateLimiter.tryAcquire(
-                "ratelimit:download:anon:" + identity.cookieHash() + resourceSuffix,
+                "ratelimit:" + category + ":anon:" + identity.cookieHash() + resourceSuffix,
                 limit,
                 windowSeconds
         );
@@ -130,7 +137,7 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
     @SuppressWarnings("unchecked")
     private String resolveResourceSuffix(String category, HttpServletRequest request) {
-        if (!"download".equals(category)) {
+        if (!IDENTITY_SCOPED_CATEGORIES.contains(category)) {
             return "";
         }
         Object attribute = request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);

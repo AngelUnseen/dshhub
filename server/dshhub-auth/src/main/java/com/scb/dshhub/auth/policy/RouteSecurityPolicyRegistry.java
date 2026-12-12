@@ -96,12 +96,13 @@ public class RouteSecurityPolicyRegistry {
                     "/api/v1/plugins/*/*/versions/*/retry"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST,
                     "/api/web/plugins/*/*/versions/*/retry"),
-            // 复制提示词计数上报：两个前缀都要求登录。这条写路由不改变任何状态机，但它没有去重，
-            // 对匿名开放等于给"刷计数"留了免费入口；详情页本身仍匿名可读，匿名访客点复制时
-            // 前端只在本地 +1、不发请求。
-            RouteAuthorizationPolicy.authenticated(HttpMethod.POST,
+            // 复制提示词计数上报：与技能侧下载同一口径——**匿名也计数**，统计的是请求次数。
+            // 它不改任何状态机，只动两个计数器，对匿名开放不泄露证据/治理数据；
+            // 防刷交给 @RateLimit（与下载同一套 IP + 签名 Cookie 身份），而不是登录墙——
+            // 登录墙只会让匿名访客的真实复制行为从统计里消失，却挡不住登录用户刷。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.POST,
                     "/api/v1/plugins/*/*/prompt-copies"),
-            RouteAuthorizationPolicy.authenticated(HttpMethod.POST,
+            RouteAuthorizationPolicy.permitAll(HttpMethod.POST,
                     "/api/web/plugins/*/*/prompt-copies"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/plugins"),
@@ -461,8 +462,9 @@ public class RouteSecurityPolicyRegistry {
             "POST /api/web/plugins/*/*/publish",
             "POST /api/v1/plugins/*/*/versions/*/retry",
             "POST /api/web/plugins/*/*/versions/*/retry",
-            // 复制提示词计数上报：浏览器会话专属。它由页面按钮触发、没有 CLI 场景，
-            // 也不该让 API token 替某个用户"刷次数"。
+            // 复制提示词计数上报：匿名可调用，但**仍然不接受 API token**（插件面 v1 整体不开放）。
+            // 两者不矛盾：匿名 = 浏览器/DSH 客户端不带凭据；session-only = 不认 Bearer。
+            // 这两条同时承担上面的门禁配对作用（routeKey 精确匹配），别随着授权方式一起删。
             "POST /api/v1/plugins/*/*/prompt-copies",
             "POST /api/web/plugins/*/*/prompt-copies",
             // 逐条列出（与授权表里的插件条目一一对应）：门禁测试用 routeKey 精确匹配，

@@ -69,13 +69,17 @@ class S17InstallPromptContractTest {
         PluginDistributionSourceResolver resolver = mock(PluginDistributionSourceResolver.class);
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
-        service = new PluginQueryService(plugins, versions, namespaces, resolver,
+        service = new PluginQueryService(plugins, versions,
+                mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class),
+                mock(com.scb.dshhub.storage.ObjectStorageService.class),
+                namespaces, resolver,
                 new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
                 mock(PluginIconStorePort.class),
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class),
                 new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(
-                        versions, new com.fasterxml.jackson.databind.ObjectMapper()),
+                        versions, mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class),
+                        new com.fasterxml.jackson.databind.ObjectMapper()),
                 mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class),
                 new com.scb.dshhub.domain.plugin.PluginVisibilityChecker(),
                 mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class));
@@ -118,7 +122,7 @@ class S17InstallPromptContractTest {
     @DisplayName("最新版本被撤下后，输入立刻改用剩下的 PUBLISHED 版本（不允许指向已撤版本）")
     void thePromptInputsFollowTheLatestListedVersionAfterAYank() {
         PluginVersion newest = listedVersion(22L, "2.0.0", 1_700_000_300L);
-        newest.yank("author-1");
+        newest.yank("author-1", "yanked in test", NOW);
         givenHistory(listedVersion(20L, "1.0.0", 1_700_000_100L),
                 listedVersion(21L, "1.1.0", 1_700_000_200L), newest);
 

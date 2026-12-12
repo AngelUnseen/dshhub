@@ -61,6 +61,7 @@ class JpaMyPluginQueryRepositoryTest {
 
     private NamespaceRepository namespaces;
     private PluginVersionRepository versions;
+    private com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository publicationTasks;
     private PluginQueryService queryService;
     private JpaMyPluginQueryRepository repository;
 
@@ -68,11 +69,13 @@ class JpaMyPluginQueryRepositoryTest {
     void setUp() {
         namespaces = mock(NamespaceRepository.class);
         versions = mock(PluginVersionRepository.class);
+        publicationTasks = mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class);
         queryService = mock(PluginQueryService.class);
         repository = new JpaMyPluginQueryRepository(mock(EntityManager.class), namespaces, versions,
                 new PluginNamespaceContexts(), queryService,
                 new PluginOwnerDisplayNames(mock(UserAccountRepository.class)),
-                new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions, MAPPER));
+                new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(
+                        versions, publicationTasks, MAPPER));
         when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of());
     }
 
@@ -268,10 +271,14 @@ class JpaMyPluginQueryRepositoryTest {
         when(pending.getCreatedBy()).thenReturn("user-1");
 
         PluginVersion awaiting = mock(PluginVersion.class);
+        when(awaiting.getId()).thenReturn(2L);
         when(awaiting.getPluginId()).thenReturn(1L);
         when(awaiting.getVersion()).thenReturn("2.0.0");
-        when(awaiting.getPublishError()).thenReturn("publish.failed");
         when(awaiting.getStatus()).thenReturn(PluginVersionStatus.PUBLISHING);
+        // 代发诊断来自任务行：版本行不再镜像尝试次数与停机原因。
+        var awaitingTask = new com.scb.dshhub.domain.plugin.PluginPublicationTask(2L, Instant.now());
+        org.springframework.test.util.ReflectionTestUtils.setField(awaitingTask, "lastErrorCode", "publish.failed");
+        when(publicationTasks.findByVersionIdIn(List.of(2L))).thenReturn(List.of(awaitingTask));
         when(versions.findByPluginIdIn(anyList())).thenReturn(List.of(awaiting));
         PageResponse<PluginSummaryResponse> page = ownPage(List.of(pending),
                 Map.of(10L, namespace(10L, "team-a", NamespaceStatus.ACTIVE)), null, 0, 20);

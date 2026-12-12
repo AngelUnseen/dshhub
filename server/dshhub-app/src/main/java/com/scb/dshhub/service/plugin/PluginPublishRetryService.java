@@ -101,24 +101,26 @@ public class PluginPublishRetryService {
         PluginVersion pluginVersion = versions.findByPluginIdAndVersion(plugin.getId(), version)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", version));
 
-        assertAllowedToRetry(plugin, pluginVersion, actorId, roles, platformRoles);
+        PluginPublicationTask task = publicationTasks.findByVersionId(pluginVersion.getId())
+                .orElseThrow(() -> new IllegalStateException("publication task disappeared"));
+
+        assertAllowedToRetry(plugin, pluginVersion, task, actorId, roles, platformRoles);
 
         Instant now = Instant.now(clock);
-        if (isAlreadyQueued(pluginVersion, now)) {
+        if (isAlreadyQueued(task, now)) {
             // 幂等：重复调用不改首次审计（design §5.2 手动重试行）。
             return;
         }
         pluginVersion.queuePublishRetry(actorId);
-        PluginPublicationTask task = publicationTasks.findByVersionId(pluginVersion.getId())
-                .orElseThrow(() -> new IllegalStateException("publication task disappeared"));
         task.restart(now);
         publicationTasks.save(task);
         versions.save(pluginVersion);
         record(actorId, plugin, pluginVersion, context);
     }
 
-    private void assertAllowedToRetry(Plugin plugin, PluginVersion version, String actorId,
-                                      Map<Long, NamespaceRole> roles, Set<String> platformRoles) {
+    private void assertAllowedToRetry(Plugin plugin, PluginVersion version, PluginPublicationTask task,
+                                      String actorId, Map<Long, NamespaceRole> roles,
+                                      Set<String> platformRoles) {
         boolean author = actorId != null && actorId.equals(version.getCreatedBy());
         NamespaceRole role = roles == null ? null : roles.get(plugin.getNamespaceId());
         boolean namespaceAdmin = role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN;
@@ -134,7 +136,7 @@ public class PluginPublishRetryService {
         PluginVersionStatus status = version.getStatus();
         if (status != PluginVersionStatus.PUBLISH_FAILED
                 && !(status == PluginVersionStatus.PUBLISHING
-                    && isAlreadyQueued(version, Instant.now(clock)))) {
+                    && isAlreadyQueued(task, Instant.now(clock)))) {
             throw new DomainConflictException("plugin.error.publishNotRetryable", NOT_RETRYABLE, Map.of());
         }
         if (plugin.isPublished() || plugin.getStatus() == PluginStatus.ARCHIVED) {
@@ -144,15 +146,14 @@ public class PluginPublishRetryService {
     }
 
     /**
-     * 已在队列中等候的判定：计数为零、无停机原因、退避时间已到——
-     * 手动重试会把计数清零并把 {@code next_attempt_at} 置为当下，因此满足这三条
-     * 的行必然已由上一次调用（或审核通过）入队。
+     * 已在队列中等候的判定：任务处于 {@code READY}、计数为零、没有末次错误、退避时间已到——
+     * 手动重试会把任务重置成这一形态，因此满足这四条的版本必然已由上一次调用（或审核通过）入队。
      */
-    private static boolean isAlreadyQueued(PluginVersion version, Instant now) {
-        return version.getPublishError() == null
-                && version.getPublishAttempt() == 0
-                && version.getNextAttemptAt() != null
-                && !version.getNextAttemptAt().isAfter(now);
+    private static boolean isAlreadyQueued(PluginPublicationTask task, Instant now) {
+        return "READY".equals(task.getStatus())
+                && task.getLastErrorCode() == null
+                && task.getAttemptCount() == 0
+                && !task.getNextAttemptAt().isAfter(now);
     }
 
     private void record(String actorId, Plugin plugin, PluginVersion version,

@@ -75,7 +75,6 @@ function NamespacePlugins({ namespace }: { namespace: string }) {
                   <div key={`${itemNamespace}/${itemSlug}`} className={`relative animate-fade-up delay-${Math.min(idx + 1, 6)}`}>
                     <PluginMarketCard
                       item={item}
-                      returnTo={toRouterPath(window.location.pathname, window.location.search)}
                       onOpen={() => void navigate({
                         to: '/plugins/$namespace/$slug',
                         params: { namespace: itemNamespace, slug: itemSlug },

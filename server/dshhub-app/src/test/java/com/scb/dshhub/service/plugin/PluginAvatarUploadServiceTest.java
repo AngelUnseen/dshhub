@@ -99,7 +99,7 @@ class PluginAvatarUploadServiceTest {
     }
 
     @Test
-    @DisplayName("bind：把私有对象键冻结到版本上，并把上传标记为已消费")
+    @DisplayName("bind：把暂存票据 id 记到版本上（不复制对象键），并把上传标记为已消费")
     void bindFreezesTheUploadOntoTheVersion() {
         PluginVersion version = version(42L);
         PluginAvatarUpload upload = upload(ACTOR, Instant.now().plusSeconds(60));
@@ -108,7 +108,7 @@ class PluginAvatarUploadServiceTest {
 
         service.bind(version, ACTOR, UPLOAD_ID);
 
-        assertThat(version.getAvatarObjectKey()).isEqualTo(OBJECT_KEY);
+        assertThat(version.getAvatarUploadId()).isEqualTo(UPLOAD_ID);
         assertThat(upload.getPluginVersionId()).isEqualTo(42L);
     }
 
@@ -122,7 +122,7 @@ class PluginAvatarUploadServiceTest {
 
         assertThatThrownBy(() -> service.bind(version, ACTOR, UPLOAD_ID))
                 .isInstanceOf(DomainConflictException.class);
-        assertThat(version.getAvatarObjectKey()).isNull();
+        assertThat(version.getAvatarUploadId()).isNull();
     }
 
     @Test
@@ -145,8 +145,10 @@ class PluginAvatarUploadServiceTest {
     @DisplayName("activate：上架时复制进公开图标存储并写 active_avatar_id")
     void activateCopiesIntoThePublicIconStore() {
         PluginVersion version = version(42L);
-        version.setAvatarObjectKey(OBJECT_KEY);
+        version.setAvatarUploadId(UPLOAD_ID);
         Plugin plugin = plugin();
+        when(uploads.findById(UPLOAD_ID)).thenReturn(Optional.of(upload(ACTOR,
+                Instant.now().plusSeconds(60))));
         when(storage.exists(OBJECT_KEY)).thenReturn(true);
         when(storage.getObject(OBJECT_KEY)).thenReturn(new ByteArrayInputStream(IMAGE));
         when(iconStore.put(anyString(), any(byte[].class), eq("image/png"))).thenReturn("dsh/icons/abc.png");
@@ -155,6 +157,23 @@ class PluginAvatarUploadServiceTest {
 
         verify(iconStore).put(anyString(), eq(IMAGE), eq("image/png"));
         assertThat(plugin.getActiveAvatarId()).isEqualTo("dsh/icons/abc.png");
+    }
+
+    @Test
+    @DisplayName("activate：票据行的对象键被清掉时按 id 推导规则兜底，头像不因此丢失")
+    void activateFallsBackToTheDerivedKeyWhenTheTicketLostItsObjectKey() {
+        PluginVersion version = version(42L);
+        version.setAvatarUploadId(UPLOAD_ID);
+        PluginAvatarUpload cleared = upload(ACTOR, Instant.now().plusSeconds(60));
+        cleared.clearObjectKey();
+        when(uploads.findById(UPLOAD_ID)).thenReturn(Optional.of(cleared));
+        when(storage.exists(OBJECT_KEY)).thenReturn(true);
+        when(storage.getObject(OBJECT_KEY)).thenReturn(new ByteArrayInputStream(IMAGE));
+        when(iconStore.put(anyString(), any(byte[].class), eq("image/png"))).thenReturn("dsh/icons/abc.png");
+
+        service.activate(version, plugin());
+
+        verify(storage).exists(OBJECT_KEY);
     }
 
     @Test

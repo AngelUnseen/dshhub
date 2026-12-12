@@ -330,8 +330,8 @@ class PluginLifecycleAppServiceTest {
                 java.util.Set.of(), null, request);
 
         assertThat(result.action()).isEqualTo("CONFIRM_PUBLISH");
-        assertThat(version.getNextAttemptAt()).isNotNull();
-        assertThat(version.getPublishAttempt()).isZero();
+        // 版本只表达生命周期位置；退避时间与计数由 plugin_publication_task 承载。
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
 
         plugin.setVisibility(PluginVisibility.PUBLIC);
         assertThatThrownBy(() -> service.confirmPublish("team", "demo", "1.0.0", author, authorRoles,

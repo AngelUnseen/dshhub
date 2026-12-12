@@ -59,7 +59,8 @@ class PluginPublishRetryServiceTest {
     private final com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository publicationTasks =
             mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class);
     private final com.scb.dshhub.domain.plugin.PluginPublicationTask publicationTask =
-            mock(com.scb.dshhub.domain.plugin.PluginPublicationTask.class);
+            new com.scb.dshhub.domain.plugin.PluginPublicationTask(VERSION_ID,
+                    java.time.Instant.parse("2026-12-12T00:00:00Z"));
     private final AuditLogService audit = mock(AuditLogService.class);
     private final RequestIdAccessor requestIds = mock(RequestIdAccessor.class);
     private final ObjectMapper mapper = new ObjectMapper();
@@ -69,6 +70,13 @@ class PluginPublishRetryServiceTest {
     private Namespace namespace;
     private Plugin plugin;
     private PluginVersion version;
+
+    /** 把任务行摆成"停机待人工重试"的形态：计数与原因都在任务侧。 */
+    private void stoppedTask() {
+        ReflectionTestUtils.setField(publicationTask, "status", "FAILED");
+        ReflectionTestUtils.setField(publicationTask, "attemptCount", 1);
+        ReflectionTestUtils.setField(publicationTask, "lastErrorCode", "PLUGIN_NPM_UNAUTHORIZED");
+    }
 
     @BeforeEach
     void setUp() {
@@ -87,17 +95,17 @@ class PluginPublishRetryServiceTest {
     @Test
     @DisplayName("作者本人可重试：计数清零、原因清掉、回队列，审计 PLUGIN_VERSION_PUBLISH_RETRIED")
     void authorCanRetryAndTheAuditIsRecordedOnce() {
-        version.markPublishStopped("PLUGIN_NPM_UNAUTHORIZED");
+        version.failPublication();
+        stoppedTask();
         when(audit.record(anyString(), anyString(), anyString(), anyLong(), anyString(),
                 any(), any(), anyString())).thenReturn(null);
 
         service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null);
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getPublishAttempt()).isZero();
-        assertThat(version.getPublishError()).isNull();
-        assertThat(version.getNextAttemptAt()).isNotNull();
-        verify(publicationTask).restart(any());
+        assertThat(publicationTask.getAttemptCount()).isZero();
+        assertThat(publicationTask.getLastErrorCode()).isNull();
+        assertThat(publicationTask.getStatus()).isEqualTo("READY");
         var action = ArgumentCaptor.forClass(String.class);
         verify(audit).record(eq(AUTHOR), action.capture(), eq("PLUGIN_VERSION"), eq(VERSION_ID),
                 eq("request-test"), any(), any(), anyString());
@@ -113,21 +121,23 @@ class PluginPublishRetryServiceTest {
     @ValueSource(strings = {"OWNER", "ADMIN"})
     @DisplayName("空间 OWNER/ADMIN 可重试：停机版本回队列")
     void namespaceAdminsCanRetry(String role) {
-        version.markPublishStopped("PLUGIN_NPM_UNAUTHORIZED");
+        version.failPublication();
+        stoppedTask();
         service.retryPublish("team", "demo", "1.0.0", ACTOR,
                 Map.of(NAMESPACE_ID, NamespaceRole.valueOf(role)), Set.of(), null);
         verify(versions).save(version);
-        assertThat(version.getPublishAttempt()).isZero();
+        assertThat(publicationTask.getAttemptCount()).isZero();
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"SKILL_ADMIN", "SUPER_ADMIN"})
     @DisplayName("平台管理员（SKILL_ADMIN / SUPER_ADMIN）可重试：停机版本回队列")
     void platformAdminsCanRetry(String role) {
-        version.markPublishStopped("PLUGIN_NPM_UNAUTHORIZED");
+        version.failPublication();
+        stoppedTask();
         service.retryPublish("team", "demo", "1.0.0", ACTOR, Map.of(), Set.of(role), null);
         verify(versions).save(version);
-        assertThat(version.getPublishAttempt()).isZero();
+        assertThat(publicationTask.getAttemptCount()).isZero();
     }
 
     @Test
@@ -139,9 +149,9 @@ class PluginPublishRetryServiceTest {
 
         assertThat(failure.statusCode()).isEqualTo(403);
         assertThat(failure.errorCode()).isEqualTo("PLUGIN_AUTH_NO_PERMISSION");
-        // 审核通过本身已把版本排进发布队列（next_attempt_at = now）；403 不得改动它。
+        // 审核通过本身已把版本排进发布队列（任务行 READY + next_attempt_at = now）；403 不得改动它。
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getPublishError()).isNull();
+        assertThat(publicationTask.getStatus()).isEqualTo("READY");
         verify(versions, never()).save(any());
         verify(audit, never()).record(anyString(), anyString(), anyString(), anyLong(),
                 anyString(), any(), any(), anyString());

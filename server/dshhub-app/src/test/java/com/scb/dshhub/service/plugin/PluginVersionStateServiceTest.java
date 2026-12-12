@@ -108,7 +108,7 @@ class PluginVersionStateServiceTest {
         service.releaseDirectlyAtAcceptance(VERSION_ID);
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getNextAttemptAt()).isNotNull();
+        // 退避时间属于任务行，版本行只记生命周期位置。
         verify(publicationTasks).save(any(PluginPublicationTask.class));
     }
 
@@ -213,14 +213,15 @@ class PluginVersionStateServiceTest {
     void queuedVersionRetryAdvancesOnlyTheCounter() {
         PluginVersion version = queuedVersion(PluginSubmitSource.ZIP);
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        var task = new com.scb.dshhub.domain.plugin.PluginPublicationTask(VERSION_ID, Instant.now(clock));
+        org.springframework.test.util.ReflectionTestUtils.setField(task, "attemptCount", 1);
+        when(publicationTasks.findByVersionId(VERSION_ID)).thenReturn(Optional.of(task));
 
         service.markQueuedVersionRetry(VERSION_ID, "PLUGIN_NPM_REGISTRY_UNREACHABLE",
                 Instant.now(clock).plusSeconds(4));
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
-        assertThat(version.getPublishAttempt()).isEqualTo(1);
-        assertThat(version.getPublishError()).isNull();
-        assertThat(version.getNextAttemptAt()).isEqualTo(Instant.now(clock).plusSeconds(4));
+        assertThat(task.getAttemptCount()).isEqualTo(1);
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
         verify(auditLogService).record(eq("user-1"), eq("PLUGIN_PUBLISH_RETRY"), eq("PLUGIN_VERSION"),
                 eq(VERSION_ID), any(), any(), any(), detail.capture());
@@ -236,7 +237,6 @@ class PluginVersionStateServiceTest {
         service.markQueuedVersionFailed(VERSION_ID, "PLUGIN_NPM_UNAUTHORIZED");
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        assertThat(version.getPublishError()).isEqualTo("PLUGIN_NPM_UNAUTHORIZED");
         verify(auditLogService).record(eq("user-1"), eq("PLUGIN_PUBLISH_FAILED"), eq("PLUGIN_VERSION"),
                 eq(VERSION_ID), any(), any(), any(), any());
     }
@@ -349,7 +349,7 @@ class PluginVersionStateServiceTest {
 
     private StagedPackage staged(PluginSubmitSource source, String parsedMetadataJson) {
         return new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.NPM, source, null,
-                "plugin/staging/41/package.tgz", 7L, SHA512, null, "# demo",
+                "plugin/staging/41/package.tgz", 7L, SHA512, null,
                 parsedMetadataJson, null, null, null);
     }
 

@@ -10,11 +10,11 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 function fixture(onValueChange: (value: string) => void, open = true) {
   return render(<Select defaultValue="alpha" defaultOpen={open} onValueChange={onValueChange}>
-    <SelectTrigger data-analytics-id="search.fixture.interact" aria-label="Fixture filter"><SelectValue /></SelectTrigger>
+    <SelectTrigger data-analytics-id="skill.fixture.interact" aria-label="Fixture filter"><SelectValue /></SelectTrigger>
     <SelectContent>
-      <SelectItem value="alpha" data-analytics-id="search.fixture.filter">Alpha</SelectItem>
-      <SelectItem value="beta" data-analytics-id="search.fixture.filter">Beta</SelectItem>
-      <SelectItem value="gamma" data-analytics-id="search.fixture.filter" disabled>Gamma</SelectItem>
+      <SelectItem value="alpha" data-analytics-id="skill.fixture.filter">Alpha</SelectItem>
+      <SelectItem value="beta" data-analytics-id="skill.fixture.filter">Beta</SelectItem>
+      <SelectItem value="gamma" data-analytics-id="skill.fixture.filter" disabled>Gamma</SelectItem>
     </SelectContent>
   </Select>)
 }
@@ -24,7 +24,7 @@ describe('actual Radix item activation with passive caller attributes', () => {
     const change = vi.fn()
     fixture(change)
     const option = await screen.findByRole('option', { name: 'Beta' })
-    expect(option.getAttribute('data-analytics-id')).toBe('search.fixture.filter')
+    expect(option.getAttribute('data-analytics-id')).toBe('skill.fixture.filter')
     fireEvent.keyDown(option, { key })
     await waitFor(() => expect(change).toHaveBeenCalledExactlyOnceWith('beta'))
     expect(screen.queryByRole('option', { name: 'Beta' })).toBeNull()
@@ -67,7 +67,7 @@ describe('actual Radix item activation with passive caller attributes', () => {
     const change = vi.fn()
     fixture(change, false)
     const trigger = screen.getByRole('combobox')
-    expect(trigger.getAttribute('data-analytics-id')).toBe('search.fixture.interact')
+    expect(trigger.getAttribute('data-analytics-id')).toBe('skill.fixture.interact')
     expect(screen.queryByRole('option')).toBeNull()
     fireEvent.keyDown(trigger, { key: 'b' })
     await waitFor(() => expect(change).toHaveBeenCalledExactlyOnceWith('beta'))

@@ -23,8 +23,13 @@ import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.dto.PluginPresentationResponse;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -154,6 +159,8 @@ public class PluginQueryService {
 
     private final PluginRepository pluginRepository;
     private final PluginVersionRepository pluginVersionRepository;
+    private final PluginFileRepository pluginFileRepository;
+    private final com.scb.dshhub.storage.ObjectStorageService objectStorage;
     private final NamespaceRepository namespaceRepository;
     private final PluginDistributionSourceResolver pluginDistributionSourceResolver;
     private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
@@ -173,6 +180,8 @@ public class PluginQueryService {
 
     public PluginQueryService(PluginRepository pluginRepository,
                               PluginVersionRepository pluginVersionRepository,
+                              PluginFileRepository pluginFileRepository,
+                              com.scb.dshhub.storage.ObjectStorageService objectStorage,
                               NamespaceRepository namespaceRepository,
                               PluginDistributionSourceResolver pluginDistributionSourceResolver,
                               PluginPublicUrlBuilder pluginPublicUrlBuilder,
@@ -185,6 +194,8 @@ public class PluginQueryService {
                               PluginOwnerAccessPolicy ownerAccess) {
         this.pluginRepository = pluginRepository;
         this.pluginVersionRepository = pluginVersionRepository;
+        this.pluginFileRepository = pluginFileRepository;
+        this.objectStorage = objectStorage;
         this.namespaceRepository = namespaceRepository;
         this.pluginDistributionSourceResolver = pluginDistributionSourceResolver;
         this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
@@ -288,11 +299,13 @@ public class PluginQueryService {
      * 读取指定版本的概述正文（README）。
      *
      * <p>端点形状与技能侧完全同形：{@code GET /{ns}/{slug}/versions/{version}/file?path=README.md}
-     * （见 {@code SkillController#getFileContent}）。插件版本只保留 README 快照（提交 / 物化时按
-     * {@code PluginPackageInspector#MAX_README_CHARS} 截断入库），不落其余文件，因此：
+     * （见 {@code SkillController#getFileContent}），取数口径也与技能侧
+     * {@code SkillQueryService#getFileContentByVersionId} 一致：按 {@code plugin_file} 行找到该文件的
+     * 冻结对象（{@code storage_key}）再读正文，版本行上不再另存一份快照。因此：
      * <ul>
      *   <li>{@code path} 必须是包根 README 的候选名字（与 {@code PackageEntries#findReadme} 同一组，
      *       大小写不敏感），其余路径一律按「文件不存在」回 404——不假装能读任意文件；</li>
+     *   <li>正文按 {@code PluginPackageInspector#MAX_README_CHARS} 截断，与入库时的口径一致；</li>
      *   <li>版本不可见（未上架且调用方管不了）时与技能侧 {@code assertPreviewAccessible} 同口径回 400。</li>
      * </ul>
      *
@@ -315,7 +328,45 @@ public class PluginQueryService {
         if (!isReadmePath(path)) {
             throw new DomainNotFoundException("error.plugin.fileNotFound", path);
         }
-        return Optional.ofNullable(blankToNull(versionRow.getReadmeSnapshot()));
+        return findReadmeFile(versionRow.getId()).flatMap(this::readFileContent);
+    }
+
+    /**
+     * 在包内文件中定位 README：候选顺序与 {@code PackageEntries#findReadme} 同一组，
+     * 并同样兼容「根目录直放」与「多一层顶层目录」两种打包习惯。
+     */
+    private Optional<PluginFile> findReadmeFile(Long versionId) {
+        List<PluginFile> files = pluginFileRepository.findByVersionId(versionId);
+        for (String candidate : PackageEntries.readmeCandidates()) {
+            Optional<PluginFile> exact = files.stream()
+                    .filter(file -> file.getFilePath().equals(candidate))
+                    .findFirst();
+            if (exact.isPresent()) {
+                return exact;
+            }
+            Optional<PluginFile> nested = files.stream()
+                    .filter(file -> file.getFilePath().endsWith("/" + candidate))
+                    .filter(file -> file.getFilePath().indexOf('/') == file.getFilePath().length() - candidate.length() - 1)
+                    .findFirst();
+            if (nested.isPresent()) {
+                return nested;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** 读冻结对象；对象缺失按「文件不存在」处理，与技能侧 {@code findFile} 同口径。 */
+    private Optional<String> readFileContent(PluginFile file) {
+        if (!objectStorage.exists(file.getStorageKey())) {
+            throw new DomainNotFoundException("error.plugin.fileNotFound", file.getFilePath());
+        }
+        int limit = PluginPackageInspector.MAX_README_CHARS;
+        try (InputStream content = objectStorage.getObject(file.getStorageKey())) {
+            String text = new String(content.readNBytes(limit * 4 + 4), StandardCharsets.UTF_8);
+            return Optional.of(text.length() <= limit ? text : text.substring(0, limit));
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to read plugin file content", e);
+        }
     }
 
     /**
@@ -386,11 +437,8 @@ public class PluginQueryService {
         return versionRow;
     }
 
-    private static final List<String> README_FILE_NAMES = List.of(
-            "README.md", "body.md", "README.markdown", "README", "body", "README.txt", "readme.txt");
-
     /**
-     * 包根 README 的候选文件名，与 {@code PackageEntries#findReadme} 同一组规则（大小写不敏感，
+     * 包根 README 的候选文件名，与 {@code PackageEntries#readmeCandidates} 同一组规则（大小写不敏感，
      * 只认包根一层）；{@code path} 只允许这一组名字，避免把「读 README」伪装成「读任意文件」。
      */
     private static boolean isReadmePath(String path) {
@@ -402,7 +450,7 @@ public class PluginQueryService {
         if (normalized.indexOf('/') >= 0 || normalized.indexOf('\\') >= 0) {
             return false;
         }
-        return README_FILE_NAMES.stream().anyMatch(name -> name.equalsIgnoreCase(normalized));
+        return PackageEntries.readmeCandidates().stream().anyMatch(name -> name.equalsIgnoreCase(normalized));
     }
 
     /**

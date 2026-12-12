@@ -351,6 +351,9 @@ dshhub:
     #   download:
     #     authenticated: 120
     #     anonymous: 30
+    #   prompt-copy:            # 插件「复制提示词」计数上报；与 download 同一套匿名身份
+    #     authenticated: 120
+    #     anonymous: 30
     #   publish:
     #     authenticated: 10
     #     window-seconds: 60

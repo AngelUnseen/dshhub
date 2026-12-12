@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { labelApi } from '@/api/client'
-import { PluginHeaderLabels, PluginLabelChips } from './plugin-label-chips'
+import { PluginHeaderLabels } from './plugin-label-chips'
 import { PluginLabelPanel } from './plugin-label-panel'
 import { pluginLabelQueryKeys, usePluginLabelMarket } from './plugin-label-queries'
 
@@ -51,26 +51,16 @@ describe('plugin labels', () => {
     ))
   })
 
-  it('uses the skills catalog and forwards one label to the market API', async () => {
-    const request = vi.fn(async (url: string) => Response.json({
-      code: 0,
-      data: url === '/api/v1/labels' ? catalog : { items: [], total: 0 },
-    }))
+  it('forwards one label to the market API instead of filtering client-side', async () => {
+    const request = vi.fn(async (_url: string) => Response.json({ code: 0, data: { items: [], total: 0 } }))
     vi.stubGlobal('fetch', request)
-    const select = vi.fn()
     function Market() {
       usePluginLabelMarket({ label: 'verified', q: '', sort: 'newest', size: 24, locale: 'en' })
-      return <PluginLabelChips selected="verified" onSelect={select} />
+      return null
     }
 
     renderWithQueries(<Market />)
-    const verified = await screen.findByRole('button', { name: 'Verified' })
-    expect(verified.getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByRole('button', { name: 'Featured' }).getAttribute('aria-pressed')).toBe('false')
-    expect(request.mock.calls.map(([url]) => url)).toContain('/api/web/plugins?page=0&size=24&label=verified')
-    fireEvent.click(screen.getByRole('button', { name: 'Featured' }))
-    fireEvent.click(screen.getByRole('button', { name: 'plugin.labels.all' }))
-    expect(select.mock.calls).toEqual([['featured'], [undefined]])
+    await waitFor(() => expect(request.mock.calls.map(([url]) => url)).toContain('/api/web/plugins?page=0&size=24&label=verified'))
   })
 
   it('hides actions for unauthorized viewers and reserved labels for regular managers', async () => {

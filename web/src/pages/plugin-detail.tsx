@@ -221,7 +221,9 @@ export function PluginDetailPage() {
   })
   const handlePromptCopied = () => {
     setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))
-    if (user) recordCopy.mutate()
+    // 与技能侧下载同口径：匿名访客的复制同样上报，服务端统计的是"请求次数"，
+    // 不是"登录用户数"。防刷在服务端按 IP + 签名 Cookie 限流，前端不做登录判断。
+    recordCopy.mutate()
   }
   const packageName = detail.data?.packageName
   const displayName = detail.data?.displayName ?? packageName ?? slug

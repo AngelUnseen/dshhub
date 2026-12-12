@@ -40,15 +40,24 @@ public final class PackageEntries {
 
     /** README 快照：取根目录 README（大小写不敏感），优先 Markdown。 */
     public static Optional<PackageEntry> findReadme(List<PackageEntry> entries) {
-        List<String> candidates = List.of("README.md", "body.md", "README.MD", "README.markdown",
-                "README", "body", "README.txt", "readme.txt");
-        for (String candidate : candidates) {
+        for (String candidate : readmeCandidates()) {
             Optional<PackageEntry> found = findRootFile(entries, candidate);
             if (found.isPresent()) {
                 return found;
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * README 候选文件名，按优先级排列。
+     *
+     * <p>读包与读库两侧共用这一份清单：物化时按它挑快照，读取正文时按它定位成员文件，
+     * 各自维护一份迟早会分叉（同一个版本"有 README"和"读不到 README"）。
+     */
+    public static List<String> readmeCandidates() {
+        return List.of("README.md", "body.md", "README.MD", "README.markdown",
+                "README", "body", "README.txt", "readme.txt");
     }
 
     public static int fileCount(List<PackageEntry> entries) {

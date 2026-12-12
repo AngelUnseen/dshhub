@@ -271,7 +271,7 @@ public class PluginGovernanceService {
             throw new DomainConflictException("plugin.error.versionNotYankable", "PLUGIN_CONFLICT_VERSION_NOT_YANKABLE", Map.of("version", version.getVersion(), "status", version.getStatus(),
                             "allowedFrom", List.of(PluginVersionStatus.PUBLISHED)));
         }
-        version.yank(actorUserId);
+        version.yank(actorUserId, reason, Instant.now());
         List<PluginVersion> remaining = listed(plugin);
         if (remaining.isEmpty()) {
             plugin.clearLatestVersion();

@@ -121,7 +121,7 @@ class PluginPublicationWorkerTest {
     void externalSourceTaskIsStopped() {
         PluginVersion version = queuedVersion(0, PluginSubmitSource.NPM);
 
-        worker.publish(version);
+        worker.publish(task(0), version);
 
         verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_PUBLICATION_SOURCE_INVALID"));
         verify(npmRegistry, never()).publish(any(), anyString(), anyString());
@@ -132,9 +132,10 @@ class PluginPublicationWorkerTest {
     @DisplayName("a row that already carries a publish error is not re-published")
     void stoppedRowIsNotRepublished() {
         PluginVersion version = queuedVersion(0);
-        ReflectionTestUtils.setField(version, "publishError", "PLUGIN_NPM_UNAUTHORIZED");
+        PluginPublicationTask task = task(0);
+        ReflectionTestUtils.setField(task, "lastErrorCode", "PLUGIN_NPM_UNAUTHORIZED");
 
-        worker.publish(version);
+        worker.publish(task, version);
 
         verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_PUBLICATION_RETRY_EXHAUSTED"));
         verify(npmRegistry, never()).publish(any(), anyString(), anyString());
@@ -145,7 +146,7 @@ class PluginPublicationWorkerTest {
     void exhaustedAttemptBudgetStopsBeforePublishing() {
         PluginVersion version = queuedVersion(MAX_ATTEMPTS);
 
-        worker.publish(version);
+        worker.publish(task(MAX_ATTEMPTS + 1), version);
 
         verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_PUBLICATION_RETRY_EXHAUSTED"));
         verify(npmRegistry, never()).publish(any(), anyString(), anyString());
@@ -158,7 +159,7 @@ class PluginPublicationWorkerTest {
         when(materializer.materializeForPublication(version, "demo"))
                 .thenThrow(new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of()));
 
-        worker.publish(version);
+        worker.publish(task(0), version);
 
         verify(state).failPublicationTask(eq(VERSION_ID), anyString(),
                 eq("PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH"));
@@ -172,7 +173,7 @@ class PluginPublicationWorkerTest {
         when(materializer.materializeForPublication(version, "demo"))
                 .thenThrow(new IllegalStateException("disk hiccup"));
 
-        worker.publish(version);
+        worker.publish(task(0), version);
 
         verify(state).retryPublicationTask(eq(VERSION_ID), anyString(),
                 eq("PLUGIN_NPM_REGISTRY_UNREACHABLE"), any(Instant.class));
@@ -191,7 +192,7 @@ class PluginPublicationWorkerTest {
         when(npmRegistry.resolveMetadata("demo", "1.0.0")).thenReturn(metadata(
                 "sha512-" + Base64.getEncoder().encodeToString(new byte[64])));
 
-        worker.publish(version);
+        worker.publish(task(0), version);
 
         verify(state).completePublicationTask(eq(VERSION_ID), anyString(), isNull());
         verify(state, never()).failPublicationTask(anyLong(), anyString(), anyString());
@@ -209,7 +210,7 @@ class PluginPublicationWorkerTest {
                 .when(npmRegistry).publish(any(), anyString(), anyString());
         when(npmRegistry.resolveMetadata("demo", "1.0.0")).thenReturn(metadata("sha512-different"));
 
-        worker.publish(version);
+        worker.publish(task(0), version);
 
         verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_CONFLICT_VERSION_EXISTS"));
         verify(state, never()).completePublicationTask(anyLong(), anyString(), any());
@@ -227,7 +228,7 @@ class PluginPublicationWorkerTest {
         when(npmRegistry.resolveMetadata("demo", "1.0.0"))
                 .thenThrow(new DomainBadRequestException("plugin.error.npmPackageNotFound", "PLUGIN_NPM_PACKAGE_NOT_FOUND", Map.of()));
 
-        worker.publish(version);
+        worker.publish(task(0), version);
 
         verify(state).retryPublicationTask(eq(VERSION_ID), anyString(),
                 eq("PLUGIN_NPM_REGISTRY_UNREACHABLE"), any(Instant.class));
@@ -244,7 +245,7 @@ class PluginPublicationWorkerTest {
         doThrow(new DomainBadGatewayException("plugin.error.npmUnauthorized", "PLUGIN_NPM_UNAUTHORIZED", Map.of()))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
 
-        worker.publish(version);
+        worker.publish(task(0), version);
 
         verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_NPM_UNAUTHORIZED"));
         verify(state, never()).retryPublicationTask(anyLong(), anyString(), anyString(), any());
@@ -261,7 +262,7 @@ class PluginPublicationWorkerTest {
         doThrow(new DomainUnavailableException("plugin.error.npmRegistryUnreachable", "PLUGIN_NPM_REGISTRY_UNREACHABLE", Map.of("retryable", true)))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
 
-        worker.publish(version);
+        worker.publish(task(0), version);
 
         ArgumentCaptor<Instant> nextAttemptAt = ArgumentCaptor.forClass(Instant.class);
         verify(state).retryPublicationTask(eq(VERSION_ID), anyString(),
@@ -283,7 +284,7 @@ class PluginPublicationWorkerTest {
         doThrow(new DomainUnavailableException("plugin.error.npmRegistryUnreachable", "PLUGIN_NPM_REGISTRY_UNREACHABLE", Map.of("retryable", true)))
                 .when(npmRegistry).publish(any(), anyString(), anyString());
 
-        worker.publish(version);
+        worker.publish(task(MAX_ATTEMPTS), version);
 
         verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_NPM_REGISTRY_UNREACHABLE"));
         verify(state, never()).retryPublicationTask(anyLong(), anyString(), anyString(), any());
@@ -316,16 +317,20 @@ class PluginPublicationWorkerTest {
             version.markAwaitingReview();
             version.queueInternalPublication();
         }
-        for (int attempt = 0; attempt < attemptCount; attempt++) {
-            version.schedulePublishRetry(Instant.now().plusSeconds(60));
-        }
         return version;
+    }
+
+    /** 代发计数只活在任务行上：尝试次数与末次错误码都由它承载。 */
+    private PluginPublicationTask task(int attemptCount) {
+        PluginPublicationTask task = new PluginPublicationTask(VERSION_ID, Instant.now());
+        ReflectionTestUtils.setField(task, "attemptCount", attemptCount);
+        return task;
     }
 
     private StagedPackage staged(PluginSubmitSource source) {
         return new StagedPackage(VERSION_ID, "demo", "1.0.0", PluginSourceType.NPM, source,
                 workRoot.resolve("version-77-abc").resolve("package.tgz"), "plugin/staging/77/package.tgz",
-                1024L, "sha512-value", null, "# demo", "{\"name\":\"demo\"}", null, null, null);
+                1024L, "sha512-value", null, "{\"name\":\"demo\"}", null, null, null);
     }
 
     private NpmPackageMetadata metadata(String shasum) {

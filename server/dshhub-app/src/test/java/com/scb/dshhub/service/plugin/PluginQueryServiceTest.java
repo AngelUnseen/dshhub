@@ -75,6 +75,8 @@ class PluginQueryServiceTest {
 
     private PluginRepository plugins;
     private PluginVersionRepository versions;
+    private com.scb.dshhub.domain.plugin.PluginFileRepository pluginFiles;
+    private com.scb.dshhub.storage.ObjectStorageService objectStorage;
     private NamespaceRepository namespaces;
     private PluginDistributionSourceResolver resolver;
     private PluginIconStorePort iconStore;
@@ -93,10 +95,15 @@ class PluginQueryServiceTest {
         ownerDisplayNames = mock(PluginOwnerDisplayNames.class);
         reviewTasks = mock(ReviewTaskRepository.class);
         ownerAccess = mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class);
-        service = new PluginQueryService(plugins, versions, namespaces, resolver,
+        pluginFiles = mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class);
+        objectStorage = mock(com.scb.dshhub.storage.ObjectStorageService.class);
+        service = new PluginQueryService(plugins, versions, pluginFiles, objectStorage,
+                namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
                 iconStore, Clock.fixed(NOW, ZoneOffset.UTC),
-                ownerDisplayNames, new PluginLifecycleProjectionService(versions, new com.fasterxml.jackson.databind.ObjectMapper()),
+                ownerDisplayNames, new PluginLifecycleProjectionService(versions,
+                        mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class),
+                        new com.fasterxml.jackson.databind.ObjectMapper()),
                 reviewTasks, new PluginVisibilityChecker(), ownerAccess);
     }
 
@@ -162,23 +169,36 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("版本正文单独取：按版本读 README 快照；这个版本没有 README 时为空")
-    void fileComesFromTheRequestedVersionSnapshot() {
+    @DisplayName("版本正文单独取：按版本定位 plugin_file 再读冻结对象；没有 README 时为空")
+    void fileComesFromTheRequestedVersionArtifact() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+        PluginVersion target = versions.findByPluginId(10L).stream()
+                .filter(row -> "1.1.0".equals(row.getVersion()))
+                .findFirst()
+                .orElseThrow();
 
-        // 没有快照时不为正文编内容：前端回落到「无 README」空态，而不是拿 summary 顶替。
+        // 没有成员文件时不为正文编内容：前端回落到「无 README」空态，而不是拿 summary 顶替。
+        when(pluginFiles.findByVersionId(target.getId())).thenReturn(List.of());
         assertThat(service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
                 null, Map.of(), Set.of())).isEmpty();
 
-        // 正文按请求的版本取（与技能侧 /versions/{v}/file 同一语义），不是「永远取 headline」。
-        versions.findByPluginId(10L).stream()
-                .filter(row -> "1.1.0".equals(row.getVersion()))
-                .forEach(row -> row.setReadmeSnapshot("# Hello\n\n使用方法"));
+        // 正文按请求的版本取（与技能侧 /versions/{v}/file 同一语义），取的是该文件的冻结对象。
+        com.scb.dshhub.domain.plugin.PluginFile readme = new com.scb.dshhub.domain.plugin.PluginFile(
+                target.getId(), "README.md", 18L, "text/markdown", "sha256", "plugin-files/readme");
+        when(pluginFiles.findByVersionId(target.getId())).thenReturn(List.of(readme));
+        when(objectStorage.exists("plugin-files/readme")).thenReturn(true);
+        when(objectStorage.getObject("plugin-files/readme"))
+                .thenReturn(new java.io.ByteArrayInputStream("# Hello\n\n使用方法".getBytes(
+                        java.nio.charset.StandardCharsets.UTF_8)));
 
         assertThat(service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
                 null, Map.of(), Set.of())).contains("# Hello\n\n使用方法");
         // path 只认包根 README 候选名：其余路径按「文件不存在」回 404，不假装能读任意文件。
         assertThatThrownBy(() -> service.readPluginFile("team-a", "hello", "1.1.0", "package.json",
+                null, Map.of(), Set.of())).isInstanceOf(DomainNotFoundException.class);
+        // 行在、对象没了同样当「文件不存在」，与技能侧 findFile 同口径。
+        when(objectStorage.exists("plugin-files/readme")).thenReturn(false);
+        assertThatThrownBy(() -> service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
                 null, Map.of(), Set.of())).isInstanceOf(DomainNotFoundException.class);
     }
 
@@ -822,7 +842,7 @@ class PluginQueryServiceTest {
         ReflectionTestUtils.setField(row, "id", 19L);
         completeScan(row, 119L);
         row.markPublished(Instant.ofEpochSecond(1_700_000_000L));
-        row.yank("author-1");
+        row.yank("author-1", "yanked in test", NOW);
         return row;
     }
 
