@@ -79,6 +79,8 @@ class PluginMarketContractTest {
         assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_GIT_FIELD_NOT_SUPPORTED"));
         assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_NPM_VERSION_FIELD_NOT_SUPPORTED"));
         assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_SCAN_INVALID_REPORT"));
+        // 补丁缺失码已无生产方（不再固定要求根目录 `cordis.patch.yml`），但错误码族是冻结契约，
+        // 前端码表仍按它取文案：保留在族里，且不得被新代码复用为“包内文件缺失”的通用出口。
         assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING"));
     }
 }

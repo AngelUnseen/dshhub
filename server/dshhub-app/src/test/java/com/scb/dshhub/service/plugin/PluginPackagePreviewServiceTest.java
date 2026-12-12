@@ -1,0 +1,132 @@
+package com.scb.dshhub.service.plugin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * 预览与发布共用同一套包内容规则：预览只有成功形态，失败一律 400。
+ *
+ * <p>与技能侧 {@code SkillPackagePreviewServiceTest} 同构——响应只回六个平铺字段，
+ * 不回校验报告、不回指纹、不回来源类型。
+ */
+class PluginPackagePreviewServiceTest {
+
+    private final PluginMetadataParser parser = new PluginMetadataParser();
+    private final PluginPackagePreviewService service =
+            new PluginPackagePreviewService(new PluginPackageValidator(parser), parser);
+
+    @Test
+    void returnsTheSixPackageDefaults() {
+        var response = service.preview(packageWith("""
+                {"name":"@team/demo","description":"一句话简介","version":"1.2.3",
+                 "dsh":{"bundle":{"patch":"./cordis.patch.yml"},"displayName":"演示插件",
+                        "overview":"包内概览"}}
+                """, patch("- insert:\n    - id: demo\n      name: '@team/plugin'\n")));
+
+        assertThat(response.name()).isEqualTo("@team/demo");
+        assertThat(response.displayName()).isEqualTo("演示插件");
+        assertThat(response.description()).isEqualTo("一句话简介");
+        assertThat(response.shortDescription()).isEqualTo("一句话简介");
+        assertThat(response.overview()).isEqualTo("包内概览");
+        assertThat(response.version()).isEqualTo("1.2.3");
+    }
+
+    @Test
+    void displayNameFallsBackToPackageName() {
+        var response = service.preview(packageWith("""
+                {"name":"@team/demo","version":"1.0.0","dsh":{"bundle":{"patch":"./cordis.patch.yml"}}}
+                """, patch("- remove: demo\n")));
+
+        assertThat(response.displayName()).isEqualTo("@team/demo");
+        assertThat(response.description()).isNull();
+        assertThat(response.overview()).isNull();
+    }
+
+    @Test
+    void missingPackageJsonCannotBePreviewed() {
+        DomainBadRequestException failure = catchThrowableOfType(
+                () -> service.preview(new PackageArchive(List.of())), DomainBadRequestException.class);
+
+        assertThat(failure.messageCode()).isEqualTo("error.plugin.publish.package.invalid");
+        assertThat(failure.messageArgs()).containsExactly("Missing required file: package.json at root");
+    }
+
+    @Test
+    void invalidPackageIsRejectedWithTheSharedPublishMessage() {
+        var archive = packageWith("""
+                {"name":"@team/demo","version":"1.0.0","dsh":{"bundle":{"patch":"./missing.yml"}}}
+                """);
+
+        DomainBadRequestException failure = catchThrowableOfType(
+                () -> service.preview(archive), DomainBadRequestException.class);
+
+        assertThat(failure.messageCode()).isEqualTo("error.plugin.publish.package.invalid");
+        assertThat(String.valueOf(failure.messageArgs()[0])).contains("Missing bundle patch file");
+    }
+
+    @Test
+    void bundleDeclarationIsStillRequired() {
+        var archive = packageWith("{\"name\":\"@team/demo\",\"version\":\"1.0.0\"}");
+
+        DomainBadRequestException failure = catchThrowableOfType(
+                () -> service.preview(archive), DomainBadRequestException.class);
+
+        assertThat(failure.messageCode()).isEqualTo("error.plugin.publish.package.invalid");
+        assertThat(String.valueOf(failure.messageArgs()[0]))
+                .contains("error.plugin.metadata.bundle.missing");
+    }
+
+    @Test
+    void responseCarriesNoReportOrFingerprintFields() throws Exception {
+        var response = service.preview(packageWith("""
+                {"name":"@team/demo","version":"1.0.0","dsh":{"bundle":{"patch":"./cordis.patch.yml"}}}
+                """, patch("- remove: demo\n")));
+
+        String serialized = new ObjectMapper().writeValueAsString(response);
+
+        assertThat(serialized)
+                .doesNotContain("passed")
+                .doesNotContain("errors")
+                .doesNotContain("sha512")
+                .doesNotContain("presentation")
+                .doesNotContain("warnings")
+                .doesNotContain("sourceType")
+                .doesNotContain("packageName")
+                .doesNotContain("entryCount");
+    }
+
+    @Test
+    void packageOverviewNeverFallsBackToReadmeBody() {
+        var files = new ArrayList<>(packageFiles("""
+                {"name":"@team/demo","version":"1.0.0","dsh":{"bundle":{"patch":"./cordis.patch.yml"}}}
+                """, List.of(patch("- remove: demo\n"))));
+        files.add(new PackageArchive.File("README.md", "# README".getBytes(StandardCharsets.UTF_8)));
+
+        // 概览只认包内显式声明：README 的正文回退由客户端决定，预览不替它做主。
+        assertThat(service.preview(new PackageArchive(files)).overview()).isNull();
+    }
+
+    private PackageArchive packageWith(String manifest, PackageArchive.File... extra) {
+        return new PackageArchive(packageFiles(manifest, List.of(extra)));
+    }
+
+    private List<PackageArchive.File> packageFiles(String manifest, List<PackageArchive.File> extra) {
+        List<PackageArchive.File> files = new ArrayList<>();
+        files.add(new PackageArchive.File("package.json", manifest.getBytes(StandardCharsets.UTF_8)));
+        files.addAll(extra);
+        return files;
+    }
+
+    private PackageArchive.File patch(String content) {
+        return new PackageArchive.File("cordis.patch.yml", content.getBytes(StandardCharsets.UTF_8));
+    }
+}

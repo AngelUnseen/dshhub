@@ -1,0 +1,461 @@
+package com.scb.dshhub.service.plugin;
+
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.domain.skill.validation.ValidationResult;
+import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import org.springframework.stereotype.Component;
+import org.yaml.snakeyaml.LoaderOptions;
+import org.yaml.snakeyaml.Yaml;
+import org.yaml.snakeyaml.constructor.SafeConstructor;
+import org.yaml.snakeyaml.nodes.MappingNode;
+import org.yaml.snakeyaml.nodes.Node;
+import org.yaml.snakeyaml.nodes.NodeTuple;
+import org.yaml.snakeyaml.nodes.ScalarNode;
+import org.yaml.snakeyaml.nodes.SequenceNode;
+
+/**
+ * 插件包内容校验：ZIP 与 Git 共用同一套规则，预览、受理、物化三条路径共用同一份实现。
+ *
+ * <p>与技能侧 {@code SkillPackageValidator} 同构：构造注入元数据解析器、返回
+ * {@link ValidationResult}、错误一律是面向人的英文短句（由调用方包进统一的
+ * {@code error.plugin.publish.package.invalid}）。这里<b>不</b>产出错误码，也不把
+ * 英文文案映射回错误码——错误码只属于接口协议，规则本身不参与协议判定。
+ *
+ * <p>DSH 专项检查（`dsh.bundle.patch`、补丁 YAML 结构、版本兼容性）都放在这里，
+ * 因为它们对「包能不能装上 DSH」是同一件事，分开写必然漂移。
+ */
+@Component
+public class PluginPackageValidator {
+
+    private static final String PACKAGE_JSON = "package.json";
+
+    /** 补丁条目允许的操作键；{@code disable} 不是 DSH 的写法，{@code disabled} 才是。 */
+    private static final Set<String> PATCH_OPERATIONS =
+            Set.of("insert", "override", "remove", "disabled");
+
+    private static final Pattern PRERELEASE = Pattern.compile("[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*");
+
+    private static final Pattern BUILD_METADATA = Pattern.compile("[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*");
+
+    private static final int MAX_YAML_ALIASES = 20;
+    private static final int MAX_YAML_NESTING_DEPTH = 30;
+    private static final int MAX_YAML_CODE_POINTS = 1_000_000;
+
+    private final PluginMetadataParser metadataParser;
+
+    public PluginPackageValidator(PluginMetadataParser metadataParser) {
+        this.metadataParser = metadataParser;
+    }
+
+    /**
+     * 校验一个包：清单从包根读一次，之后所有规则都基于这一份元数据。
+     *
+     * @param archive 已通过安全解包的包内容
+     */
+    public ValidationResult validate(PackageArchive archive) {
+        Optional<PackageArchive.File> packageJson = archive.findRootFile(PACKAGE_JSON);
+        if (packageJson.isEmpty()) {
+            return ValidationResult.fail("Missing required file: package.json at root");
+        }
+        PluginMetadata metadata;
+        try {
+            metadata = metadataParser.parse(packageJson.get().bytes());
+        } catch (LocalizedDomainException invalid) {
+            return ValidationResult.fail("Invalid package.json: " + invalid.messageCode());
+        }
+        return validate(archive, metadata);
+    }
+
+    /**
+     * 校验一个包，复用调用方已经解析好的元数据。
+     *
+     * <p>受理与物化两条路径在取到包时就解析过一次 {@code package.json}，这里不再重复解析：
+     * 同一份字节解析两次不仅浪费，还会让「校验用的清单」与「落库的清单」有机会不是同一个。
+     */
+    public ValidationResult validate(PackageArchive archive, PluginMetadata metadata) {
+        List<String> errors = new ArrayList<>();
+        validateBundlePatch(archive, metadata, errors);
+        validateEngines(metadata, errors);
+        validateEntry(archive, metadata, errors);
+        return ValidationResult.of(errors, List.of());
+    }
+
+    /**
+     * 校验不通过即 400，错误摘要与预览接口同一句文案。
+     *
+     * @throws DomainBadRequestException 包内容不合规
+     */
+    public void requireValid(PackageArchive archive, PluginMetadata metadata) {
+        ValidationResult result = validate(archive, metadata);
+        if (!result.passed()) {
+            throw new DomainBadRequestException("error.plugin.publish.package.invalid",
+                    String.join(", ", result.errors()));
+        }
+    }
+
+    /** {@code dsh.bundle.patch}：声明一个路径或一串有序路径，且声明的文件必须真实存在。 */
+    private void validateBundlePatch(PackageArchive archive, PluginMetadata metadata,
+                                     List<String> errors) {
+        Object dsh = metadata.frontmatter().get("dsh");
+        Object bundle = dsh instanceof Map<?, ?> map ? map.get("bundle") : null;
+        Object patch = bundle instanceof Map<?, ?> map ? map.get("patch") : null;
+        List<String> declared = new ArrayList<>();
+        if (patch instanceof String path) {
+            declared.add(path);
+        } else if (patch instanceof List<?> list && !list.isEmpty()) {
+            for (Object value : list) {
+                if (value instanceof String path) {
+                    declared.add(path);
+                } else {
+                    errors.add("dsh.bundle.patch must contain only file paths");
+                }
+            }
+        } else {
+            errors.add("dsh.bundle.patch must name a patch file or a nonempty list of files");
+            return;
+        }
+        Set<String> seen = new LinkedHashSet<>();
+        for (String raw : declared) {
+            String path = normalizeArchivePath(raw);
+            if (path == null) {
+                errors.add("Invalid bundle patch path: " + raw);
+                continue;
+            }
+            if (!seen.add(path)) {
+                // 同一文件声明两次不是致命错误，但会让"有序加载"变成一句空话，值得拒绝。
+                errors.add("Duplicate bundle patch file: " + path);
+                continue;
+            }
+            PackageArchive.File file = archive.find(path).orElse(null);
+            if (file == null) {
+                errors.add("Missing bundle patch file: " + path);
+                continue;
+            }
+            validatePatchOperations(path, file.bytes(), archive, errors);
+        }
+    }
+
+    /**
+     * 补丁文件的实际操作结构：顶层是有序操作列表，每个条目恰好一个操作键。
+     *
+     * <p>只沿「操作 → 被插入的模块」这条固定深度的路径走，不递归遍历 {@code config}：
+     * 配置里出现同名 {@code name} 字段是完全正常的，把整棵树当成引用图会误杀普通配置。
+     * 需要遍历序列/映射的地方都带 visited 集，YAML 自引用别名不会让执行栈失控。
+     */
+    private void validatePatchOperations(String path, byte[] content, PackageArchive archive,
+                                         List<String> errors) {
+        Node root;
+        try {
+            root = composeYaml(content);
+        } catch (RuntimeException invalid) {
+            errors.add("Invalid bundle patch YAML: " + path);
+            return;
+        }
+        if (!(root instanceof SequenceNode sequence) || sequence.getValue().isEmpty()) {
+            errors.add("Bundle patch must be a nonempty YAML list: " + path);
+            return;
+        }
+        int index = 0;
+        for (Node item : sequence.getValue()) {
+            index++;
+            if (!(item instanceof MappingNode mapping) || mapping.getValue().size() != 1) {
+                errors.add("Bundle patch entry " + index + " must contain exactly one operation: " + path);
+                continue;
+            }
+            NodeTuple operation = mapping.getValue().get(0);
+            String name = scalarText(operation.getKeyNode());
+            if (name == null || !PATCH_OPERATIONS.contains(name)) {
+                errors.add("Unsupported bundle patch operation '" + name + "': " + path);
+                continue;
+            }
+            switch (name) {
+                case "insert" -> validateInsertEntry(index, operation.getValueNode(), path, archive, errors);
+                case "override" -> validateIdentifiedEntry(index, operation.getValueNode(), name, path, errors);
+                default -> validateIdentifiers(index, operation.getValueNode(), name, path, errors);
+            }
+        }
+    }
+
+    /** {@code insert}：非空模块列表，每项都要有 {@code id} 与 {@code name}。 */
+    private void validateInsertEntry(int index, Node value, String path, PackageArchive archive,
+                                     List<String> errors) {
+        if (!(value instanceof SequenceNode modules) || modules.getValue().isEmpty()) {
+            errors.add("Bundle patch entry " + index + " (insert) must be a nonempty module list: " + path);
+            return;
+        }
+        int position = 0;
+        for (Node module : modules.getValue()) {
+            position++;
+            if (!(module instanceof MappingNode mapping)) {
+                errors.add("Bundle patch insert item " + position + " must be a mapping: " + path);
+                continue;
+            }
+            String id = mappingText(mapping, "id");
+            if (id == null || id.isBlank()) {
+                errors.add("Bundle patch insert item " + position + " is missing id: " + path);
+            }
+            String name = mappingText(mapping, "name");
+            if (name == null || name.isBlank()) {
+                errors.add("Bundle patch insert item " + position + " is missing name: " + path);
+                continue;
+            }
+            // 只有以 ./ 或 ../ 开头的模块名是包内文件引用；裸包名由 loader 从 node_modules 解析。
+            if (isLocalReference(name)) {
+                requireLocalFile(name, path, archive, errors);
+            }
+        }
+    }
+
+    /** {@code override}：定位一个已存在的条目（{@code id}），可带 {@code config}。 */
+    private void validateIdentifiedEntry(int index, Node value, String operation, String path,
+                                         List<String> errors) {
+        boolean identified = switch (value) {
+            case MappingNode mapping -> mappingText(mapping, "id") != null;
+            case SequenceNode sequence -> sequence.getValue().stream()
+                    .allMatch(item -> item instanceof MappingNode mapping && mappingText(mapping, "id") != null);
+            default -> false;
+        };
+        if (!identified) {
+            errors.add("Bundle patch entry " + index + " (" + operation + ") must identify a module by id: "
+                    + path);
+        }
+    }
+
+    /** {@code remove} / {@code disabled}：条目 id，或一组条目 id。 */
+    private void validateIdentifiers(int index, Node value, String operation, String path,
+                                     List<String> errors) {
+        if (value instanceof ScalarNode scalar && !scalar.getValue().isBlank()) {
+            return;
+        }
+        if (!(value instanceof SequenceNode sequence) || sequence.getValue().isEmpty()) {
+            errors.add("Bundle patch entry " + index + " (" + operation + ") must be an id or a list of ids: "
+                    + path);
+            return;
+        }
+        // 自引用别名（`- &a [*a]`）不会让这里失控：visited 保证每个节点只被看一次。
+        Set<Node> visited = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Node item : sequence.getValue()) {
+            if (!visited.add(item)) {
+                continue;
+            }
+            if (!(item instanceof ScalarNode scalar) || scalar.getValue().isBlank()) {
+                errors.add("Bundle patch entry " + index + " (" + operation + ") must contain only ids: "
+                        + path);
+                return;
+            }
+        }
+    }
+
+    /** DSH 版本兼容性：{@code engines.dsh} 优先，未声明时看与 DSH 相关的 peerDependencies。 */
+    private void validateEngines(PluginMetadata metadata, List<String> errors) {
+        String engines = metadata.enginesDsh();
+        if (engines != null) {
+            if (!validRange(engines)) {
+                errors.add("Invalid engines.dsh SemVer range: " + engines);
+            }
+            return;
+        }
+        Object peers = metadata.frontmatter().get("peerDependencies");
+        if (!(peers instanceof Map<?, ?> dependencies)) {
+            return;
+        }
+        for (Map.Entry<?, ?> peer : dependencies.entrySet()) {
+            if (!(peer.getKey() instanceof String name) || !isDshPeer(name)) {
+                continue;
+            }
+            if (!(peer.getValue() instanceof String range) || !validRange(range)) {
+                errors.add("Invalid DSH peer dependency SemVer range: " + name);
+            }
+        }
+    }
+
+    /** 入口文件：声明了 {@code main} 就必须落在包里。 */
+    private void validateEntry(PackageArchive archive, PluginMetadata metadata, List<String> errors) {
+        Object main = metadata.frontmatter().get("main");
+        if (!(main instanceof String entry) || entry.isBlank()) {
+            return;
+        }
+        String path = normalizeArchivePath(entry);
+        if (path == null) {
+            errors.add("Invalid declared plugin entry: " + entry);
+            return;
+        }
+        if (archive.find(path).isEmpty()) {
+            errors.add("Missing declared plugin entry: " + entry);
+        }
+    }
+
+    private static Node composeYaml(byte[] content) {
+        LoaderOptions options = new LoaderOptions();
+        options.setAllowDuplicateKeys(false);
+        options.setMaxAliasesForCollections(MAX_YAML_ALIASES);
+        options.setNestingDepthLimit(MAX_YAML_NESTING_DEPTH);
+        options.setCodePointLimit(MAX_YAML_CODE_POINTS);
+        Yaml yaml = new Yaml(new SafeConstructor(options));
+        return yaml.compose(new StringReader(new String(content, StandardCharsets.UTF_8)));
+    }
+
+    private static String mappingText(MappingNode mapping, String key) {
+        for (NodeTuple tuple : mapping.getValue()) {
+            if (key.equals(scalarText(tuple.getKeyNode()))) {
+                return scalarText(tuple.getValueNode());
+            }
+        }
+        return null;
+    }
+
+    private static String scalarText(Node node) {
+        return node instanceof ScalarNode scalar ? scalar.getValue() : null;
+    }
+
+    /**
+     * 归档内相对路径的归一化。
+     *
+     * @return 归一化后的路径；空串、绝对路径、盘符、反斜杠或含 {@code ..} 段时返回 {@code null}
+     */
+    private static String normalizeArchivePath(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String path = raw.strip().replaceFirst("^\\./", "");
+        if (path.isBlank() || path.startsWith("/") || path.contains("\\")
+                || path.matches("^[A-Za-z]:.*") || List.of(path.split("/")).contains("..")) {
+            return null;
+        }
+        return path;
+    }
+
+    private static boolean isLocalReference(String name) {
+        return name.startsWith("./") || name.startsWith("../");
+    }
+
+    private static void requireLocalFile(String reference, String patchPath, PackageArchive archive,
+                                         List<String> errors) {
+        Path base = Path.of(patchPath).getParent();
+        Path target = (base == null ? Path.of(reference) : base.resolve(reference)).normalize();
+        String normalized = target.toString().replace('\\', '/');
+        if (normalized.startsWith("..") || !normalized.matches("^[A-Za-z0-9._\\-/]+$")
+                || archive.find(normalized).isEmpty()) {
+            errors.add("Missing local plugin module referenced by patch: " + reference);
+        }
+    }
+
+    private static boolean isDshPeer(String name) {
+        String normalized = name.toLowerCase(Locale.ROOT);
+        return normalized.equals("@deepseek-ai/dsh") || normalized.startsWith("@deepseek-ai/dsh-");
+    }
+
+    /**
+     * SemVer range 校验：{@code ||} 分隔的备选，每个备选是空格分隔的比较式或连字符区间。
+     *
+     * <p>不接受 dist-tag（{@code latest}）、不接受四段版本、不接受控制字符；
+     * 范围串整体不超过 200 字符，避免把正则当成解析器拖垮。
+     */
+    static boolean validRange(String range) {
+        if (range == null) {
+            return false;
+        }
+        String trimmed = range.strip();
+        if (trimmed.isEmpty() || trimmed.length() > 200
+                || trimmed.chars().anyMatch(Character::isISOControl)) {
+            return false;
+        }
+        for (String alternative : trimmed.split("\\|\\|", -1)) {
+            if (!validAlternative(alternative.strip())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean validAlternative(String alternative) {
+        if (alternative.isEmpty()) {
+            return false;
+        }
+        String[] hyphen = alternative.split("\\s+-\\s+");
+        if (hyphen.length == 2) {
+            return validPartial(hyphen[0]) && validPartial(hyphen[1]);
+        }
+        if (hyphen.length > 2) {
+            return false;
+        }
+        for (String comparator : alternative.split("\\s+")) {
+            if (!validComparator(comparator)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean validComparator(String comparator) {
+        String rest = comparator;
+        for (String operator : List.of(">=", "<=", ">", "<", "=", "^", "~")) {
+            if (rest.startsWith(operator)) {
+                rest = rest.substring(operator.length());
+                break;
+            }
+        }
+        return validPartial(rest);
+    }
+
+    private static boolean validPartial(String raw) {
+        if (raw == null) {
+            return false;
+        }
+        String value = raw.strip();
+        if (value.startsWith("v") || value.startsWith("V")) {
+            value = value.substring(1);
+        }
+        if (value.isEmpty()) {
+            return false;
+        }
+        if (value.equals("*") || value.equalsIgnoreCase("x")) {
+            return true;
+        }
+        int build = value.indexOf('+');
+        if (build >= 0) {
+            if (!BUILD_METADATA.matcher(value.substring(build + 1)).matches()) {
+                return false;
+            }
+            value = value.substring(0, build);
+        }
+        int prerelease = value.indexOf('-');
+        if (prerelease >= 0) {
+            if (!PRERELEASE.matcher(value.substring(prerelease + 1)).matches()) {
+                return false;
+            }
+            value = value.substring(0, prerelease);
+        }
+        if (value.isEmpty()) {
+            return false;
+        }
+        String[] segments = value.split("\\.", -1);
+        if (segments.length > 3) {
+            return false;
+        }
+        for (String segment : segments) {
+            if (segment.equalsIgnoreCase("x") || segment.equals("*")) {
+                continue;
+            }
+            if (!segment.matches("\\d{1,9}")) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

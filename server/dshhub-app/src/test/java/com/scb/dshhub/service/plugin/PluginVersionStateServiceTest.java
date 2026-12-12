@@ -97,6 +97,22 @@ class PluginVersionStateServiceTest {
     // ---- 扫描轮次（统一运行时：结论进审计，版本只做状态迁移） ----
 
     @Test
+    @DisplayName("直发 ZIP 从 UPLOADED 进入代发队列，完成代发前不标为 PUBLISHED")
+    void directZipPublishQueuesFromUploaded() {
+        PluginVersion version = draftVersion(PluginSubmitSource.ZIP);
+        version.setStatus(PluginVersionStatus.UPLOADED);
+        version.setAutoPublish(true);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin()));
+
+        service.releaseDirectlyAtAcceptance(VERSION_ID);
+
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
+        assertThat(version.getNextAttemptAt()).isNotNull();
+        verify(publicationTasks).save(any(PluginPublicationTask.class));
+    }
+
+    @Test
     @DisplayName("a clear scan on a reviewable version waits for review")
     void clearScanOnReviewableVersionWaitsForReview() {
         PluginVersion version = scanningVersion(PluginSubmitSource.NPM);

@@ -4344,10 +4344,11 @@
           "urlHint": "Укажите только адрес репозитория; пакет должен лежать в корне репозитория.",
           "resolve": "Разобрать репозиторий",
           "resolving": "Разбор…",
-          "resolved": "Разобрано {{branch}}@{{commit}}"
+          "resolved": "Разобрано {{branch}}@{{commit}}",
+          "parsed": "Разобрано {{name}}@{{version}}"
         },
         "package": {
-          "hint": "В корне ZIP должны быть package.json и cordis.patch.yml"
+          "hint": "В package.json в корне ZIP должен быть объявлен dsh.bundle.patch"
         }
       },
       "displayName": "Отображаемое имя",
@@ -4419,7 +4420,7 @@
     },
     "error": {
       "invalidPackage": "Не удалось прочитать пакет плагина. Проверьте package.json и выберите пакет снова или повторите попытку.",
-      "bundlePatchMissing": "В корне ZIP отсутствует cordis.patch.yml. Добавьте файл в корень пакета и загрузите снова.",
+      "bundlePatchMissing": "В пакете нет файла патча, объявленного в dsh.bundle.patch. Добавьте файл в пакет и приведите путь в объявлении в соответствие.",
       "iconInvalid": "Недопустимый значок",
       "packageNameMismatch": "Имя пакета или версия не совпадают с объявлением",
       "reportDetailsRequired": "При выборе «другое» укажите подробности",

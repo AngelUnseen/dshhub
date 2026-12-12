@@ -31,6 +31,9 @@ let draftStage = 'APPROVED'
 let readOnly = false
 // 已上架版本的状态：只有 PUBLISHED 才给复制提示词按钮（草稿/在途没有可安装制品）。
 let publishedStatus = 'PUBLISHED'
+let skillAdmin = false
+let presentationOverview: string | undefined
+let fileEntries: Array<{ path: string; size: number; binary: boolean; sensitive: boolean }> = []
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
@@ -46,12 +49,18 @@ vi.mock('@tanstack/react-query', async () => ({
   }),
   // 重试发布成功后页面会失效插件相关缓存（与技能侧同口径），这里只验证调用形态。
   useQueryClient: () => ({ invalidateQueries: invalidateQueries }),
+  useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
+    isPending: false, isFetching: false, isError: false, error: null,
+    data: queryKey.includes('overview') ? { overview: presentationOverview }
+      : queryKey.includes('files') ? { limits: { maxTextBytes: 1024 }, entries: fileEntries } : undefined,
+  }),
 }))
 vi.mock('@/features/plugin/plugin-publish', () => ({
   retryPluginPublish: retryPublish,
   describePublishRetryError: () => ({ i18nKey: 'plugin.error.unknown' }),
 }))
-vi.mock('react-i18next', () => ({
+vi.mock('react-i18next', async importOriginal => ({
+  ...await importOriginal<typeof import('react-i18next')>(),
   useTranslation: () => ({
     t: (
       key: string,
@@ -72,7 +81,7 @@ vi.mock('@/features/skill/skill-avatar', () => ({
 /** 删除入口的权限口径：作者本人（ownerId）或平台超管。 */
 let currentUserId = 'owner'
 let superAdmin = false
-vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: manager ? { userId: currentUserId } : null, hasRole: (role: string) => superAdmin && role === 'SUPER_ADMIN' }) }))
+vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: manager ? { userId: currentUserId } : null, hasRole: (role: string) => (superAdmin && role === 'SUPER_ADMIN') || (skillAdmin && role === 'SKILL_ADMIN') }) }))
 vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () => null }))
 vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
 vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({
@@ -81,7 +90,7 @@ vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({
 vi.mock('@/features/plugin/plugin-scan-report', () => ({ PluginScanReport: () => <p>Managed scan evidence</p> }))
 vi.mock('@/features/plugin/plugin-governance-control', () => ({
   PluginLifecycleControl: () => null,
-  PluginGovernanceControl: () => null,
+  PluginGovernanceControl: () => <p>Governance action</p>,
   PluginVersionYankButton: ({ version }: { version: string }) => <button>Yank {version}</button>,
 }))
 vi.mock('@/features/plugin/plugin-label-queries', () => ({
@@ -166,6 +175,9 @@ afterEach(() => {
   readmeText = null
   currentUserId = 'owner'
   superAdmin = false
+  skillAdmin = false
+  presentationOverview = undefined
+  fileEntries = []
   refetch.mockReset()
   versionsRefetch.mockReset()
   cleanup()
@@ -453,6 +465,35 @@ it('renders the README as the overview body when the plugin package has one', ()
   render(<PluginDetailPage />)
 
   expect(screen.getByTestId('plugin-readme').textContent).toContain('# Demo')
+})
+
+it('prefers the selected version overview to README', () => {
+  presentationOverview = '# Frozen overview'
+  readmeText = '# README'
+  render(<PluginDetailPage />)
+  expect(screen.getByTestId('plugin-readme').textContent).toContain('# Frozen overview')
+  expect(screen.getByTestId('plugin-readme').textContent).not.toContain('# README')
+})
+
+it('shows a file tab and the skill-style sidebar browser when files exist', () => {
+  fileEntries = [{ path: 'index.js', size: 4, binary: false, sensitive: false }]
+  render(<PluginDetailPage />)
+  expect(screen.getByRole('tab', { name: 'skillDetail.tabFiles' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /fileTree.title/ })).toBeTruthy()
+  fireEvent.click(screen.getByRole('tab', { name: 'skillDetail.tabFiles' }))
+  expect(screen.getAllByText('index.js').length).toBeGreaterThan(0)
+})
+
+it('shows governance to skill administrators but reserves actions for super administrators', () => {
+  manager = true
+  skillAdmin = true
+  const view = render(<PluginDetailPage />)
+  expect(screen.getByText('plugin.detail.governanceTitle')).toBeTruthy()
+  expect(screen.queryByText('Governance action')).toBeNull()
+  skillAdmin = false
+  superAdmin = true
+  view.rerender(<PluginDetailPage />)
+  expect(screen.getByText('Governance action')).toBeTruthy()
 })
 
 it('falls back to the skill-style empty overview when the package has no README', () => {

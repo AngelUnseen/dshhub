@@ -3,7 +3,6 @@ package com.scb.dshhub.domain.plugin.metadata;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -12,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * 解析与校验：与技能侧 {@code SkillMetadataParser} 同构——解析、校验、建模在一个类里完成，
- * 错误码取自 T01 冻结集合。
+ * 异常只带本地化消息码与消息参数，不带接口协议错误码。
  */
 class PluginMetadataParserTest {
 
@@ -33,12 +32,10 @@ class PluginMetadataParserTest {
     }
 
     @Test
-    void missingPackageJsonIsRejectedWithFrozenErrorCode() {
+    void missingPackageJsonIsRejected() {
         assertThatThrownBy(() -> parser.parse(new byte[0]))
                 .isInstanceOf(DomainBadRequestException.class)
                 .hasMessageContaining(PluginMetadataParser.PACKAGE_JSON_MISSING);
-        assertThat(PluginMarketContract.SYNCHRONOUS_ERROR_CODES)
-                .contains(PluginMetadataParser.PACKAGE_JSON_MISSING);
     }
 
     @Test
@@ -84,8 +81,6 @@ class PluginMetadataParserTest {
                 """)))
                 .isInstanceOf(DomainBadRequestException.class)
                 .hasMessageContaining(PluginMetadataParser.BUNDLE_DECL_MISSING);
-        assertThat(PluginMarketContract.SYNCHRONOUS_ERROR_CODES)
-                .contains(PluginMetadataParser.BUNDLE_DECL_MISSING);
     }
 
     @Test

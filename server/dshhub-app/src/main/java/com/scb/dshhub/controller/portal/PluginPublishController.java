@@ -3,16 +3,15 @@ package com.scb.dshhub.controller.portal;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.PluginPreviewResponse;
+import com.scb.dshhub.dto.PluginPackagePreviewResponse;
 import com.scb.dshhub.dto.PluginSubmissionAcceptedResponse;
 import com.scb.dshhub.ratelimit.RateLimit;
 import com.scb.dshhub.service.AuditRequestContext;
-import com.scb.dshhub.service.plugin.PluginPackageCommand;
-import com.scb.dshhub.service.plugin.PluginPackageIntakeService;
+import com.scb.dshhub.controller.support.PluginPackageArchiveExtractor;
+import com.scb.dshhub.service.plugin.PluginPackagePreviewService;
 import com.scb.dshhub.service.plugin.PluginPublishAppService;
 import com.scb.dshhub.service.plugin.PluginPublishCommand;
 import com.scb.dshhub.service.plugin.PluginSubmitAccepted;
@@ -33,61 +32,39 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * 插件发布控制器：预检（preview，纯解析）与受理（publish，一次请求写全）两个端点。
- *
- * <p>与技能侧一致：<b>预检不保存任何东西</b>，它只是把「这个包是什么」提前告诉用户；
- * 发布请求重新携带字节，服务端重新解析后再落库落对象。因此没有可撤销的中间物，
- * 也不需要「凭据归属 / 过期 / 引用」这一组校验。
- *
- * <p>只有这一个控制器。刻意不拆成「预览控制器 + 发布控制器」：两段的错误码族、限流口径、
- * 身份口径完全共享，拆开只会让同一份语义出现两处声明。
- */
+/** 插件包预览与发布控制器。 */
 @RestController
 @RequestMapping({"/api/v1/plugins", "/api/web/plugins"})
 public class PluginPublishController extends BaseApiController {
 
-    private final PluginPackageIntakeService intake;
-    private final PluginPublishAppService publishService;
+    private final PluginPublishAppService pluginPublishService;
+    private final PluginPackageArchiveExtractor pluginPackageArchiveExtractor;
+    private final PluginPackagePreviewService packagePreview;
 
-    /**
-     * 创建插件发布控制器。
-     */
-    public PluginPublishController(PluginPackageIntakeService intake,
-                                   PluginPublishAppService publishService,
-                                   ApiResponseFactory responseFactory) {
+    public PluginPublishController(PluginPublishAppService pluginPublishService,
+                                   PluginPackageArchiveExtractor pluginPackageArchiveExtractor,
+                                   ApiResponseFactory responseFactory,
+                                   PluginPackagePreviewService packagePreview) {
         super(responseFactory);
-        this.intake = intake;
-        this.publishService = publishService;
+        this.pluginPublishService = pluginPublishService;
+        this.pluginPackageArchiveExtractor = pluginPackageArchiveExtractor;
+        this.packagePreview = packagePreview;
     }
 
-    /**
-     * 预检：解析一个压缩包或一个仓库地址，回包坐标、指纹与提示。
-     *
-     * <p>两类来源共用同一个 multipart 端点，差异只在 {@code sourceType}：
-     * {@code zip} 读 {@code package}，{@code git} 读 {@code gitUrl}。
-     * 拆成两个端点会让前端多一条分支、限流多一条配置，而它们对用户是同一个动作。
-     *
-     * <p><b>不带空间参数</b>：预检与空间无关，写权限在 {@code /{namespace}/publish} 才校验。
-     */
-    @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    /** 预览插件包：ZIP 读上传文件，Git 读仓库默认分支，两条来源共用同一个出口。 */
+    @PostMapping(value = "/package-preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
-    public ApiResponse<PluginPreviewResponse> preview(
-            @RequestParam("sourceType") String sourceType,
-            @RequestPart(value = "package", required = false) MultipartFile packageFile,
+    public ApiResponse<PluginPackagePreviewResponse> previewPackage(
+            @RequestParam(value = "file", required = false) MultipartFile file,
             @RequestParam(value = "gitUrl", required = false) String gitUrl,
-            @AuthenticationPrincipal PlatformPrincipal principal)
-            throws IOException {
+            @AuthenticationPrincipal PlatformPrincipal principal) throws IOException {
         requiredLogin(principal);
-        PluginPackageIntakeService.Prepared pkg = intake.prepare(
-                toPackageCommand(sourceType, packageFile, gitUrl));
-        PluginPreviewResponse.Resolved resolved = pkg.gitCommit() == null ? null
-                : new PluginPreviewResponse.Resolved(pkg.gitBranch(), pkg.gitCommit());
-        return ok("response.success.read", new PluginPreviewResponse(pkg.sha512(),
-                pkg.packageName(), pkg.version(), pkg.source().dbValue(), pkg.entryCount(),
-                pkg.uncompressedBytes(), pkg.warnings(), resolved,
-                new PluginPreviewResponse.Presentation(pkg.presentation().displayName(),
-                        pkg.presentation().shortDescription(), pkg.presentation().overview())));
+        try {
+            return ok("response.success.read", packagePreview.preview(
+                    pluginPackageArchiveExtractor.extract(file, gitUrl).archive()));
+        } catch (IllegalArgumentException exception) {
+            throw new DomainBadRequestException("error.plugin.publish.package.invalid", exception.getMessage());
+        }
     }
 
     /**
@@ -122,29 +99,13 @@ public class PluginPublishController extends BaseApiController {
                 packageFile == null ? null : packageFile.getBytes(), gitUrl, visibility,
                 confirmWarnings, displayName, shortDescription, overview,
                 parseAvatarAction(avatarAction), avatarUploadId, expectedSlug, expectedPackageName);
-        PluginSubmitAccepted accepted = publishService.publish(command, principal.userId(), userNsRoles,
+        PluginSubmitAccepted accepted = pluginPublishService.publish(command, principal.userId(), userNsRoles,
                 principal.platformRoles(), principal.tokenCapabilities(),
                 AuditRequestContext.from(httpRequest));
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(responseFactory().ok("response.success.accepted",
                         new PluginSubmissionAcceptedResponse(accepted.versionId(), accepted.status(),
                                 accepted.pollAfterMs(), accepted.guidance())));
-    }
-
-    /** 来源解析：只认 {@code zip} / {@code git}，其余一律 400；zip 必须有文件、git 必须有地址。 */
-    private static PluginPackageCommand toPackageCommand(String sourceType, MultipartFile packageFile,
-                                                         String gitUrl) throws IOException {
-        PluginSubmitSource source = PluginPackageCommand.parseSourceType(sourceType);
-        if (source == PluginSubmitSource.GIT) {
-            if (gitUrl == null || gitUrl.isBlank()) {
-                throw new DomainBadRequestException("error.badRequest");
-            }
-            return PluginPackageCommand.git(gitUrl);
-        }
-        if (packageFile == null || packageFile.isEmpty()) {
-            throw new DomainBadRequestException("error.badRequest");
-        }
-        return PluginPackageCommand.zip(packageFile.getOriginalFilename(), packageFile.getBytes());
     }
 
     /** 头像动作解析：缺省 {@code KEEP}，非法值一律 400（不猜用户意图）。 */

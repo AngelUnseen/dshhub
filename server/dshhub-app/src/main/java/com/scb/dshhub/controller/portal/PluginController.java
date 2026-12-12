@@ -119,6 +119,18 @@ public class PluginController extends BaseApiController {
                 roles == null ? Map.of() : roles, principal == null || principal.platformRoles() == null ? Set.of() : principal.platformRoles()));
     }
 
+    /** Detail display uses the effective frozen overview; publication editing uses /presentation. */
+    @GetMapping("/{namespace}/{slug}/versions/{version}/overview")
+    public ApiResponse<PluginPresentationResponse> overview(
+            @PathVariable String namespace, @PathVariable String slug, @PathVariable String version,
+            @RequestAttribute(value = "userId", required = false) String userId,
+            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
+            @AuthenticationPrincipal PlatformPrincipal principal) {
+        return ok("response.success.read", pluginQueryService.readPluginDetailOverview(namespace, slug, version, userId,
+                roles == null ? Map.of() : roles,
+                principal == null || principal.platformRoles() == null ? Set.of() : principal.platformRoles()));
+    }
+
     /**
      * 获取指定版本的文件内容（插件侧只保留 README 快照，{@code path} 只认包根 README 名）。
      *

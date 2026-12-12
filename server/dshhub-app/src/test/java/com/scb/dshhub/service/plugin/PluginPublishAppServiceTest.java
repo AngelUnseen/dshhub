@@ -32,9 +32,11 @@ class PluginPublishAppServiceTest {
 
     private final PluginPublishAccessGuard accessGuard = mock(PluginPublishAccessGuard.class);
     private final PluginPackageIntakeService intake = mock(PluginPackageIntakeService.class);
+    private final PluginPackageValidator validator =
+            new PluginPackageValidator(new com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser());
     private final PluginVersionAcceptService acceptService = mock(PluginVersionAcceptService.class);
     private final PluginPublishAppService service =
-            new PluginPublishAppService(accessGuard, intake, acceptService);
+            new PluginPublishAppService(accessGuard, intake, validator, acceptService);
 
     private final Namespace namespace = mock(Namespace.class);
 
@@ -59,14 +61,29 @@ class PluginPublishAppServiceTest {
 
         PluginSubmitAccepted accepted = service.publish(
                 command("public", List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
-                "author", Map.of(), Set.of("SUPER_ADMIN"), Set.of("skill:submit"), null);
+                "author", Map.of(), Set.of("SUPER_ADMIN"), null, null);
 
         assertThat(accepted.versionId()).isEqualTo(9L);
         ArgumentCaptor<PluginPackageIntakeService.Prepared> captor =
                 ArgumentCaptor.forClass(PluginPackageIntakeService.Prepared.class);
         verify(acceptService).accept(captor.capture(), any(), eq(namespace),
-                eq(PluginVisibility.PUBLIC), eq("author"), eq(true), eq(Set.of("skill:submit")), any());
+                eq(PluginVisibility.PUBLIC), eq("author"), eq(true), eq(null), any());
         assertThat(captor.getValue().packageName()).isEqualTo("dsh-plugin-demo");
+    }
+
+    @Test
+    @DisplayName("API token 提交不因 SUPER_ADMIN 角色直发，与技能侧资格一致")
+    void tokenSubmissionDoesNotAutoPublish() {
+        when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
+        when(intake.prepare(any())).thenReturn(prepared(List.of()));
+        when(acceptService.accept(any(), any(), eq(namespace), eq(PluginVisibility.PUBLIC),
+                eq("author"), eq(false), any(), any())).thenReturn(PluginSubmitAccepted.of(9L));
+
+        service.publish(command("public", List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
+                "author", Map.of(), Set.of("SUPER_ADMIN"), Set.of("skill:submit"), null);
+
+        verify(acceptService).accept(any(), any(), eq(namespace), eq(PluginVisibility.PUBLIC),
+                eq("author"), eq(false), eq(Set.of("skill:submit")), any());
     }
 
     @Test
@@ -106,7 +123,7 @@ class PluginPublishAppServiceTest {
                 command("PUBLIC", List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
                 "author", Map.of(), Set.of(), null, null))
                 .isInstanceOf(DomainBadRequestException.class)
-                .hasMessageContaining("plugin.error.warningsUnconfirmed");
+                .hasMessageContaining("error.plugin.publish.precheck.confirmRequired");
 
         verify(acceptService, never()).accept(any(), any(), any(), any(), any(), any(Boolean.class),
                 any(), any());
@@ -139,11 +156,15 @@ class PluginPublishAppServiceTest {
     }
 
     private PluginPackageIntakeService.Prepared prepared(List<String> warnings) {
+        byte[] manifest = ("{\"name\":\"dsh-plugin-demo\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}").getBytes();
         return new PluginPackageIntakeService.Prepared(PluginSubmitSource.ZIP, "dsh-plugin-demo",
                 "1.0.0", new byte[]{1, 2, 3}, "sha",
                 new PackageArchive(List.of(new PackageArchive.File("package.json",
-                        "{}".getBytes()))),
+                        manifest), new PackageArchive.File("cordis.patch.yml",
+                        "- insert:\n    - id: demo\n      name: dsh-plugin-demo\n".getBytes()))),
                 warnings, null, null, null, null, null,
-                new PluginPackageIntakeService.Presentation(null, null, null));
+                new PluginPackageIntakeService.Presentation(null, null, null),
+                new com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser().parse(manifest));
     }
 }

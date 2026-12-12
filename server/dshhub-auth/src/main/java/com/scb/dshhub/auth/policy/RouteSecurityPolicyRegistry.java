@@ -50,8 +50,7 @@ public class RouteSecurityPolicyRegistry {
             // publish 的归属与幂等判定在服务层，这里只声明"必须登录"。
             // 两条都必须排在 /api/v1/plugins/*/* 之前——publish 恰好是两段 + 一个动词，
             // 而 GET 通配不吃 POST，但 preview 是单段、会被单段规则遗漏，所以显式前置。
-            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/preview"),
-            RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/v1/plugins/preview"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/package-preview"),
             // 头像暂存（发布页选填）：与技能侧 `/skills/avatar-uploads` 同口径——
             // 必须登录、上传者独占预览，且不对 API token 开放（下面 sessionOnly 有登记）。
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/plugins/avatar-uploads"),
@@ -83,8 +82,7 @@ public class RouteSecurityPolicyRegistry {
             // `scan-reports/{id}` 这种"恰好两段"的治理路由；下面新增的
             // `permitAll(GET, "/api/web/plugins/*/*")` 会把任何两段路径兜成匿名，
             // 注册表首个命中生效，"声明在通配之前"就是全部防线。
-            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/preview"),
-            RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/web/plugins/preview"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/package-preview"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/plugins/avatar-uploads"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET,
                     "/api/web/plugins/avatar-uploads/*/image"),
@@ -446,13 +444,11 @@ public class RouteSecurityPolicyRegistry {
             // 插件写路径本期**不提供 CLI 发布**，因此 preview / publish 与其余插件端点一样
             // 只认浏览器会话。下面这两条是对 ANY 通配的冗余钉住：哪天有人删掉通配，
             // 它们仍然会挡住 API token。
-            "POST /api/v1/plugins/preview",
+            "POST /api/v1/plugins/package-preview",
             "POST /api/v1/plugins/*/*/publish",
             "POST /api/v1/plugins/avatar-uploads",
             "GET /api/v1/plugins/avatar-uploads/*/image",
-            "DELETE /api/v1/plugins/preview",
-            "POST /api/web/plugins/preview",
-            "DELETE /api/web/plugins/preview",
+            "POST /api/web/plugins/package-preview",
             "POST /api/web/plugins/avatar-uploads",
             "GET /api/web/plugins/avatar-uploads/*/image",
             "POST /api/web/plugins/*/*/publish",

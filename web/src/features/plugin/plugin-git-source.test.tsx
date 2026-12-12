@@ -3,7 +3,7 @@
 /**
  * Git / 文件夹来源面板（T14）。
  *
- * 预检端点已经收敛到 `POST /plugins/preview`：git 传 `gitUrl`，文件夹在浏览器里打成 ZIP
+ * 预检端点已经收敛到 `POST /plugins/package-preview`：git 传 `gitUrl`，文件夹在浏览器里打成 ZIP
  * 后与 zip 完全同形。`/plugins/git/preflight` 这个端点在服务端不存在，测试也不再为它留桩。
  */
 
@@ -44,7 +44,7 @@ function envelope(body: unknown) {
   return { ok: true, status: 200, json: async () => ({ code: 0, msg: 'ok', data: body }) } as unknown as Response
 }
 
-/** 预检只有一种成功形态：失败按 4xx/5xx 信封返回，不再包成 200 + ok=false。 */
+/** 预检只有一种成功形态（六项包内默认值）；包不合规与请求故障统一走错误信封。 */
 type PreviewReply =
   | { kind: 'ok'; body: unknown }
   | { kind: 'error'; status: number; errorCode: string }
@@ -54,32 +54,25 @@ const GIT_ERROR: PreviewReply = { kind: 'error', status: 400, errorCode: 'PLUGIN
 const GIT_OK: PreviewReply = {
   kind: 'ok',
   body: {
-    sha512: 'b'.repeat(64),
-    packageName: '@team/git-demo',
+    name: '@team/git-demo',
+    displayName: '@team/git-demo',
+    description: 'Git 来源的描述',
+    shortDescription: '来自仓库包内的一句话简介',
+    overview: '# 概览\n\n来自仓库 README。',
     version: '2.0.0',
-    sourceType: 'git',
-    entryCount: 8,
-    uncompressedBytes: 4096,
-    warnings: [],
-    resolved: { branch: 'main', commit: 'abcdef1234567890' },
   },
 }
 
 const ZIP_OK: PreviewReply = {
   kind: 'ok',
-  body: {
-    ...(GIT_OK.body as Record<string, unknown>),
-    packageName: '@team/folder-demo',
-    sourceType: 'zip',
-    resolved: null,
-  },
+  body: { ...(GIT_OK.body as Record<string, unknown>), name: '@team/folder-demo' },
 }
 
 let previewReply: PreviewReply = GIT_ERROR
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
-  if (url.includes('/api/web/plugins/preview') && init?.method === 'POST') {
+  if (url.includes('/api/web/plugins/package-preview') && init?.method === 'POST') {
     if (previewReply.kind === 'error') {
       const { status, errorCode } = previewReply
       return {
@@ -99,7 +92,7 @@ const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => 
 function previewCalls() {
   return fetchMock.mock.calls.filter(([input, init]) => {
     const url = typeof input === 'string' ? input : String(input)
-    return url.includes('/plugins/preview') && (init as RequestInit | undefined)?.method === 'POST'
+    return url.includes('/plugins/package-preview') && (init as RequestInit | undefined)?.method === 'POST'
   })
 }
 
@@ -139,7 +132,7 @@ describe('T14 Git / folder source panels', () => {
     expect(screen.getByTestId('plugin-git-resolve')).toBeTruthy()
   })
 
-  it('sends only sourceType + gitUrl to preview and maps the failure through the single error table', async () => {
+  it('sends only gitUrl to preview and maps the failure through the single error table', async () => {
     mount()
     await waitFor(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
@@ -151,12 +144,13 @@ describe('T14 Git / folder source panels', () => {
     await waitFor(() => expect(screen.getByTestId('plugin-git-resolve-error')).toBeTruthy())
     expect(previewCalls()).toHaveLength(1)
     const body = previewCalls()[0][1]?.body as FormData
-    expect(body.get('sourceType')).toBe('git')
+    // 来源由唯一一个键决定：不再有 `sourceType`。
+    expect([...body.keys()]).toEqual(['gitUrl'])
     expect(body.get('gitUrl')).toBe('git@git.corp:team/dsh-plugin.git')
     expect(screen.getByTestId('plugin-git-resolve-error').textContent).toBe('plugin.error.gitHostNotAllowed')
   })
 
-  it('shows the resolved branch and commit after a successful git preview', async () => {
+  it('shows the resolved package coordinate after a successful git preview', async () => {
     previewReply = GIT_OK
     mount()
     await waitFor(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
@@ -167,9 +161,25 @@ describe('T14 Git / folder source panels', () => {
     fireEvent.click(screen.getByTestId('plugin-git-resolve'))
 
     await waitFor(() => expect(screen.getByTestId('plugin-git-resolve-result')).toBeTruthy())
-    // 解析结果行用插值渲染分支与提交号；这里的 t 是恒等 mock，只校验该行确实出现。
-    expect(screen.getByTestId('plugin-git-resolve-result').textContent).toBe('plugin.submit.source.git.resolved')
+    // 解析结果行用插值渲染包名与版本；这里的 t 是恒等 mock，只校验该行确实出现。
+    expect(screen.getByTestId('plugin-git-resolve-result').textContent).toBe('plugin.submit.source.git.parsed')
     expect(screen.getByTestId('plugin-package-meta').textContent).toContain('@team/git-demo')
+  })
+
+  it('surfaces a rejected package as a preview error without a resolved coordinate', async () => {
+    // 包不合规已经没有「检查报告」这种成功形态：服务端 400 + 本地化文案。
+    previewReply = { kind: 'error', status: 400, errorCode: '' }
+    mount()
+    await waitFor(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+    fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
+    fireEvent.change(screen.getByLabelText('plugin.submit.source.git.url'), {
+      target: { value: 'git@git.corp:team/dsh-plugin.git' },
+    })
+    fireEvent.click(screen.getByTestId('plugin-git-resolve'))
+    // 没有稳定错误码时统一落到「无法读取插件包」这一句，而不是通用兜底文案。
+    await waitFor(() => expect(screen.getByTestId('plugin-git-resolve-error').textContent).toBe('plugin.submit.preview.failed'))
+    expect(screen.queryByTestId('plugin-git-resolve-result')).toBeNull()
+    expect(screen.queryByTestId('plugin-package-meta')).toBeNull()
   })
 
   it('folder packaging joins the same preview chain as a ZIP', async () => {
@@ -188,7 +198,7 @@ describe('T14 Git / folder source panels', () => {
     await waitFor(() => expect(zipFolder).toHaveBeenCalled())
     await waitFor(() => expect(previewCalls()).toHaveLength(1))
     const body = previewCalls()[0][1]?.body as FormData
-    expect(body.get('sourceType')).toBe('zip')
-    expect(body.get('package')).toBe(zipped)
+    expect([...body.keys()]).toEqual(['file'])
+    expect(body.get('file')).toBe(zipped)
   })
 })

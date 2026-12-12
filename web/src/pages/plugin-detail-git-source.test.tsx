@@ -20,6 +20,7 @@ vi.mock('@tanstack/react-query', async importOriginal => ({
   useMutation: () => ({ isPending: false, mutate: vi.fn() }),
   // 重试发布成功后页面会失效插件缓存；本文件不挂 Provider，这里给一个可调用的桩。
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+  useQuery: () => ({ isPending: false, isFetching: false, isError: false, data: undefined, error: null }),
 }))
 vi.mock('react-i18next', async importOriginal => ({
   ...await importOriginal<typeof import('react-i18next')>(),

@@ -76,20 +76,14 @@ vi.mock('@/shared/ui/select', () => ({
   SelectValue: () => null,
 }))
 
+/** 预检响应就是包内自带的六个平铺字段：没有报告、没有指纹、没有来源类型。 */
 const PREVIEW = {
-  sha512: 'a'.repeat(64),
-  packageName: '@team/demo',
+  name: '@team/demo',
+  displayName: '@team/demo',
+  description: '包内自带的描述',
+  shortDescription: '来自包内的一句话简介',
+  overview: '# 概览\n\n来自包内 README。',
   version: '1.2.3',
-  sourceType: 'zip',
-  entryCount: 42,
-  uncompressedBytes: 2048,
-  warnings: [] as string[],
-  resolved: null,
-  presentation: {
-    displayName: '@team/demo',
-    shortDescription: '来自包内的一句话简介',
-    overview: '# 概览\n\n来自包内 README。',
-  },
 }
 const ACCEPTED = { versionId: 4242, status: 'DRAFT', pollAfterMs: 2000, guidance: null }
 
@@ -109,7 +103,7 @@ let publishResponse: () => Response = () => envelope(ACCEPTED, 202)
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
-  if (url.includes('/api/web/plugins/preview') && init?.method === 'POST') {
+  if (url.includes('/api/web/plugins/package-preview') && init?.method === 'POST') {
     return envelope(previewBody)
   }
   if (/\/api\/web\/plugins\/[^/]+\/publish$/.test(url) && init?.method === 'POST') {
@@ -187,12 +181,12 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(avatarCall?.[1]?.method).toBe(action === 'avatar removed' ? 'DELETE' : 'POST')
     if (action === 'avatar uploaded') expect(JSON.parse(String(avatarCall?.[1]?.body))).toEqual({ uploadId: 'private-ref' })
     expect(callsTo('/publish')).toHaveLength(0)
-    expect(callsTo('/preview')).toHaveLength(0)
+    expect(callsTo('/package-preview')).toHaveLength(0)
   })
 
   it('rejects a different plugin package in update mode', async () => {
     routeSearch.value = { namespace: 'team-a', updatePlugin: 'demo' }
-    previewBody = { ...PREVIEW, packageName: '@other/unrelated' }
+    previewBody = { ...PREVIEW, name: '@other/unrelated' }
     mount()
     await dropZip()
     await waitForReady(() => expect(screen.getByText('plugin.submit.targetMismatch')).toBeTruthy())
@@ -202,7 +196,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   })
 
   it('requires the short description and overview before confirmation', async () => {
-    previewBody = { ...PREVIEW, presentation: { displayName: 'Demo', shortDescription: '', overview: '' } }
+    previewBody = { ...PREVIEW, displayName: 'Demo', shortDescription: '', overview: '' }
     mount()
     await dropZip()
     await waitForReady(() => expect(screen.getByLabelText('plugin.submit.displayName').getAttribute('disabled')).toBeNull())
@@ -241,9 +235,9 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   it('preserves custom short descriptions when replacing the package', async () => {
     mount()
     await dropZip()
-    await waitForReady(() => expect(screen.getByLabelText('publish.shortDescription').textContent).toBe(PREVIEW.presentation.shortDescription))
+    await waitForReady(() => expect(screen.getByLabelText('publish.shortDescription').textContent).toBe(PREVIEW.shortDescription))
     fireEvent.change(screen.getByLabelText('publish.shortDescription'), { target: { value: 'My custom summary' } })
-    previewBody = { ...PREVIEW, presentation: { ...PREVIEW.presentation, shortDescription: 'New package summary' } }
+    previewBody = { ...PREVIEW, shortDescription: 'New package summary' }
     const replacement = new File(['replacement'], 'replacement.zip', { type: 'application/zip' })
     await act(async () => { fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [replacement] } }) })
     await waitForReady(() => expect(screen.getByLabelText('publish.shortDescription').textContent).toBe('My custom summary'))
@@ -265,10 +259,11 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
     const file = await dropZip()
 
-    await waitForReady(() => expect(callsTo('/plugins/preview')).toHaveLength(1))
-    const body = callsTo('/plugins/preview')[0][1]?.body as FormData
-    expect(body.get('sourceType')).toBe('zip')
-    expect(body.get('package')).toBe(file)
+    await waitForReady(() => expect(callsTo('/plugins/package-preview')).toHaveLength(1))
+    const body = callsTo('/plugins/package-preview')[0][1]?.body as FormData
+    // 预检契约只有两个键：ZIP 传 `file`、Git 传 `gitUrl`；不再有 `sourceType`/`package`。
+    expect([...body.keys()]).toEqual(['file'])
+    expect(body.get('file')).toBe(file)
     expect(callsTo('/publish')).toHaveLength(0)
 
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta').textContent).toContain('@team/demo'))
@@ -423,8 +418,24 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(callsTo('/publish')).toHaveLength(0)
   })
 
-  it('asks for confirmation when preview returns warnings, then sends them along', async () => {
-    previewBody = { ...PREVIEW, warnings: ['ENTRY_COUNT_LARGE'] }
+  it('asks for confirmation when publish reports unconfirmed warnings, then resends them', async () => {
+    let attempts = 0
+    publishResponse = () => {
+      attempts += 1
+      if (attempts === 1) {
+        return {
+          ok: false,
+          status: 400,
+          json: async () => ({
+            code: 4001,
+            msg: 'warnings unconfirmed',
+            errorCode: 'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED',
+            details: { unconfirmed: ['ENTRY_COUNT_LARGE'] },
+          }),
+        } as unknown as Response
+      }
+      return envelope(ACCEPTED, 202)
+    }
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
     await dropZip()
@@ -433,14 +444,18 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
 
+    // 提示码只在 publish 阶段下发：漏确认不是失败态，先弹清单。
     await waitForReady(() => expect(screen.getByText('publish.warningConfirmTitle')).toBeTruthy())
     expect(screen.getByText('plugin.submit.warning.ENTRY_COUNT_LARGE')).toBeTruthy()
-    expect(callsTo('/publish')).toHaveLength(0)
+    expect(screen.queryByText('plugin.submit.result.error.title')).toBeNull()
+    expect(callsTo('/publish')).toHaveLength(1)
+    expect((callsTo('/publish')[0][1]?.body as FormData).getAll('confirmWarnings')).toEqual([])
 
     fireEvent.click(screen.getByRole('button', { name: 'publish.warningConfirmContinue' }))
-    await waitForReady(() => expect(callsTo('/publish')).toHaveLength(1))
-    const body = callsTo('/publish')[0][1]?.body as FormData
+    await waitForReady(() => expect(callsTo('/publish')).toHaveLength(2))
+    const body = callsTo('/publish')[1][1]?.body as FormData
     expect(body.getAll('confirmWarnings')).toEqual(['ENTRY_COUNT_LARGE'])
+    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.title')).toBeTruthy())
   })
 
   it('keeps the confirm dialog visibility line in sync with the submitted body', async () => {
@@ -509,7 +524,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     })
     mount()
     await waitForReady(() => expect(screen.getByText('plugin.pages.spaceUnavailable')).toBeTruthy())
-    expect(callsTo('/plugins/preview')).toHaveLength(0)
+    expect(callsTo('/package-preview')).toHaveLength(0)
     expect(callsTo('/publish')).toHaveLength(0)
   })
 })

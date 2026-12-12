@@ -98,8 +98,12 @@ Token 错误保留原信封并增加 `errorCode`、`errorArgs`：缺能力为
 |------|------|------|
 | GET | `/api/v1/skills` | 搜索/列表（匿名仅返回 PUBLIC 技能） |
 | GET | `/api/v1/plugins`、`/api/web/plugins` | 搜索插件市场的公开插件，支持关键词、标签、排序和分页 |
-| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/file?path=...` | 读取插件版本的 README 正文（与技能侧同形；插件版本只保留 README 快照，`path` 只认包根 README 名，无 README 回 204） |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/file?path=...` | 读取插件版本的 README 快照（旧正文接口；`path` 只认包根 README 名，无 README 回 204）；其他文件使用下方 `/files` 接口 |
 | GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/presentation` | 读取该版本冻结的自定义简介与概览（发布页更新时回填历史自定义内容）；权限与 `/file` 同一套闸门，未上架版本只对能管理的人开放；没有覆盖的字段为 `null`，不回落到包内容 |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/overview` | 详情页读取选中版本冻结的有效概览（自定义覆盖优先，其次包内 `dsh.overview`）；不含 README 回退，权限与 `/presentation` 相同 |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/files` | 详情页文件清单；使用详情页版本读取权限，返回文件条目及预览上限；历史版本从整包回退读取 |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/files/content?path=...` | 详情页单文件文本预览；二进制文件仅返回类型信息，内容读取复核文件完整性 |
+| GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/files/download?path=...` | 详情页单文件下载；使用相同版本与路径授权，保留文件读取审计 |
 | GET | `/api/v1/skills/{namespace}/{slug}` | 技能详情（PUBLIC 匿名可访问） |
 | GET | `/api/v1/skills/{namespace}/{slug}/versions` | 版本列表 |
 | GET | `/api/v1/skills/{namespace}/{slug}/versions/{version}` | 版本详情 |
@@ -681,3 +685,12 @@ Parts:
 - `avatarAction` 增加 `REMOVE`：只允许在更新场景出现，且与 `avatarUploadId` 互斥（`REPLACE` 必须带、其余必须不带）。
 - `REMOVE` 冻结在版本上（`sourcePayload.avatarAction = REMOVE`），在该版本上架（同步上架 / 审核通过直接上架 / 代发完成）时清空 `plugin.active_avatar_id`，并抑制包内图标的兜底写入；否则删除会被新包的图标立刻覆盖回来。
 - 版本详情与版本列表仍不解释 `avatarAction`：它只影响上架那一刻的头像落点，不是版本展示字段。
+
+### 插件包预检（与技能侧 `package-preview` 同构）
+
+- `POST /api/web/plugins/package-preview`（同时提供 `/api/v1/plugins/package-preview`）取代原 `POST /api/web/plugins/preview`：ZIP 传 `file`，Git 传 `gitUrl`，两者互斥且必须提供一个（同时给时 Git 优先）。
+- 响应收敛为包内自带的六个平铺字段：`name`、`displayName`、`description`、`shortDescription`、`overview`、`version`。不再返回 `passed`、`errors`、`warnings`、`sha512`、`packageName`、`sourceType`、`entryCount`、`uncompressedBytes`、`resolved`、`presentation`，也没有任何嵌套报告结构：预检不落指纹、不记来源，写权限与去重都在受理时判定。
+- 包不合规不再以「200 + `passed=false`」返回，而是 400 `error.plugin.publish.package.invalid`，`msg` 为本地化文案、`details` 不带字段级报告。覆盖：缺根目录 `package.json`、清单不可解析、缺 `dsh.bundle` 声明、`dsh.bundle.patch` 声明的文件不存在、补丁 YAML 不是「操作 → 目标模块」的结构（操作只认 `insert` / `override` / `remove` / `disabled`）、`engines.dsh` 版本范围非法。
+- `dsh.bundle.patch` 支持单个路径或有序路径数组，只按声明路径检查实际文件，不再固定要求根目录 `cordis.patch.yml`。
+- 需要用户确认的预检提示不随预检下发：受理时若仍有未确认提示，返回 400 `PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED`，`details.unconfirmed` 为提示码数组；前端展示清单，用户确认后带 `confirmWarnings` 重发同一次受理请求。
+- 受理（`POST /plugins/{namespace}/publish`）复用同一套包校验：先解析一次 `package.json`，再让校验器与建版本共用这次解析结果。

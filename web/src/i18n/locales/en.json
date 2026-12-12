@@ -4340,10 +4340,11 @@
           "urlHint": "Enter the repository URL only; the package must sit at the repository root.",
           "resolve": "Resolve repository",
           "resolving": "Resolving…",
-          "resolved": "Resolved {{branch}}@{{commit}}"
+          "resolved": "Resolved {{branch}}@{{commit}}",
+          "parsed": "Resolved {{name}}@{{version}}"
         },
         "package": {
-          "hint": "The ZIP root must contain package.json and cordis.patch.yml"
+          "hint": "The ZIP root must contain package.json declaring dsh.bundle.patch"
         }
       },
       "displayName": "Display name",
@@ -4415,7 +4416,7 @@
     },
     "error": {
       "invalidPackage": "Unable to read the plugin package. Check package.json and select the package again, or retry.",
-      "bundlePatchMissing": "The ZIP root is missing cordis.patch.yml. Add it to the package root and upload again.",
+      "bundlePatchMissing": "The package does not contain the patch file declared by dsh.bundle.patch. Add it to the package and keep the declared path in sync.",
       "iconInvalid": "Invalid icon",
       "packageNameMismatch": "Package name or version does not match the declaration",
       "reportDetailsRequired": "Please provide details when selecting 'other'",

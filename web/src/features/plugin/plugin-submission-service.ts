@@ -1,5 +1,5 @@
 /**
- * 插件发布两段式的薄客户端层：preview 冻结制品 → publish 受理。
+ * 插件发布两段式的薄客户端层：preview 解析来源 → publish 受理。
  *
  * 两层职责，刻意分开：
  * 1. **传输**：`previewPlugin()` / `publishPlugin()` 只负责打接口、解信封；
@@ -7,11 +7,13 @@
  *    按 `errorCode` 决定动作，**绝不读文案**（S22）。
  *
  * 为什么不在这一层渲染任何 UI：提交页、我的插件、命名空间插件 tab 共用本层，
- * 样式与按钮在各页面自己的组件里，避免同一逻辑出现多份。
+ * 样式与按钮都在各页面自己的组件里，避免同一逻辑出现多份。
  *
- * 契约要点：
- * - preview **不带空间、不落任何中间物**，只回包坐标 + 指纹 + warnings；
- * - publish **重新携带同一份来源**（multipart），包名与版本一律取服务端的解析结果。
+ * 契约要点（与技能侧 `POST /skills/package-preview` 逐字段对齐）：
+ * - preview **不带空间、不落任何中间物**，只回包内自带的六项默认值；
+ * - publish **重新携带同一份来源**（multipart），包名与版本一律取服务端的解析结果；
+ * - 预检不再回传提示码：需要确认的提示在 publish 时以
+ *   `PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED` + `details.unconfirmed` 下发。
  */
 
 import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
@@ -22,7 +24,7 @@ import { resolvePluginError, type PluginErrorResolution } from './plugin-error-c
 /**
  * 预检来源。
  *
- * 只有两种：`folder` 在浏览器里先打成一个 ZIP，与 `zip` 完全同形（服务端也按 zip 记录），
+ * 只有两种：`folder` 在浏览器里先打成一个 ZIP，与 `zip` 完全同形（服务端只看到文件），
  * 因此它不是一种独立来源，只是 UI 上的第二个选包按钮。
  */
 export type PluginSubmissionSourceType = 'git' | 'zip'
@@ -30,31 +32,19 @@ export type PluginSubmissionSourceType = 'git' | 'zip'
 /** 可见范围：三档必选，无默认（服务端不接受缺失，绝不兜底成 PUBLIC）。 */
 export type PluginSubmissionVisibility = 'PUBLIC' | 'NAMESPACE_ONLY' | 'PRIVATE'
 
-type PreviewWire = components['schemas']['PluginPreviewResponse']
+/**
+ * 预检响应：包内自带的六项默认值，没有报告、没有指纹、没有来源类型。
+ *
+ * `name` / `version` 是 publish 的包坐标来源，服务端必然给值，{@link previewPlugin}
+ * 拿到响应后也做了一次运行时断言，所以只在这两个字段上收窄为必填；
+ * 其余四项是可缺省的展示默认值，由消费方各自回落，不在这里编造空串。
+ */
+export type PluginPackagePreview = components['schemas']['PluginPackagePreviewResponse']
+  & { name: string; version: string }
 type AcceptedWire = components['schemas']['PluginSubmissionAcceptedResponse']
 
-/** 包内自带的展示信息，用于预填发布页；三项都可能为空（包内没写也没 README）。 */
-export interface PluginPreviewPresentation {
-  displayName: string | null
-  shortDescription: string | null
-  overview: string | null
-}
-
-/** 预检结果：只是「这个包是什么」，不携带任何凭据（服务端不保存中间物）。 */
-export interface PluginPreviewResult {
-  sha512: string | null
-  packageName: string
-  version: string
-  sourceType: string
-  entryCount: number
-  uncompressedBytes: number
-  /** 需要用户确认的提示码（`ENTRY_COUNT_LARGE` / `UNCOMPRESSED_LARGE`）。 */
-  warnings: string[]
-  /** git 侧解析出的分支与 commit；zip 侧为 null。 */
-  resolved: { branch: string; commit: string } | null
-  /** 包内自带的标题 / 简介 / 概览，仅作预填建议。 */
-  presentation: PluginPreviewPresentation
-}
+/** 预检结果就是服务端的六个平铺字段：客户端不额外拼装中间形态。 */
+export type PluginPreviewResult = PluginPackagePreview
 
 /** 预检入参：两个来源互斥，调用方保证只填一个。 */
 export interface PluginPreviewRequest {
@@ -139,56 +129,38 @@ export function describeSubmissionError(error: unknown): PluginSubmissionErrorDe
 }
 
 /**
- * 预检一次来源：zip 传字节，git 传仓库地址。
+ * 预检一次来源：zip 传文件，git 传仓库地址。
  *
- * **不带空间**：预检只冻结制品，写权限在 publish 时校验。因此「选完包就解析」是合法的，
+ * **不带空间**：预检只解析包内容，写权限在 publish 时校验。因此「选完包就解析」是合法的，
  * 与技能侧「选包即解析」的节奏一致。
  *
- * **失败一律抛 {@link ApiError}**：预检只有一种成功形态，git 的 `PLUGIN_GIT_*` 与
- * zip 的结构性错误都走 4xx/5xx，调用方统一经 `describeSubmissionError` 取文案与动作。
+ * **失败一律抛 {@link ApiError}**：预检只有一种成功形态，包内容不合规也是 4xx，
+ * 调用方统一经 `describeSubmissionError` 取文案与动作。
  */
 export async function previewPlugin(request: PluginPreviewRequest): Promise<PluginPreviewResult> {
   const form = new FormData()
-  form.append('sourceType', request.sourceType)
   if (request.sourceType === 'zip') {
     if (!request.packageFile) {
       throw new Error('preview requires a package file')
     }
-    form.append('package', request.packageFile)
+    form.append('file', request.packageFile)
   } else {
-    form.append('gitUrl', request.gitUrl ?? '')
+    const gitUrl = request.gitUrl?.trim()
+    if (!gitUrl) {
+      throw new Error('preview requires a git repository url')
+    }
+    form.append('gitUrl', gitUrl)
   }
-  const payload = await fetchJson<PreviewWire>(`${WEB_API_PREFIX}/plugins/preview`, {
+  const payload = await fetchJson<PluginPreviewResult>(`${WEB_API_PREFIX}/plugins/package-preview`, {
     method: 'POST',
     headers: getCsrfHeaders(),
     body: form,
   })
-  return toPreviewResult(payload)
-}
-
-/** 形状校验：服务端契约漂移时宁可报错，也不把 `undefined` 写进表单。 */
-function toPreviewResult(payload: PreviewWire): PluginPreviewResult {
-  if (typeof payload.packageName !== 'string' || payload.packageName.length === 0
+  if (typeof payload?.name !== 'string' || payload.name.length === 0
     || typeof payload.version !== 'string' || payload.version.length === 0) {
     throw new Error('Invalid plugin preview response')
   }
-  return {
-    sha512: payload.sha512 ?? null,
-    packageName: payload.packageName,
-    version: payload.version,
-    sourceType: payload.sourceType ?? 'zip',
-    entryCount: payload.entryCount ?? 0,
-    uncompressedBytes: payload.uncompressedBytes ?? 0,
-    warnings: payload.warnings ?? [],
-    resolved: payload.resolved?.branch && payload.resolved?.commit
-      ? { branch: payload.resolved.branch, commit: payload.resolved.commit }
-      : null,
-    presentation: {
-      displayName: payload.presentation?.displayName ?? null,
-      shortDescription: payload.presentation?.shortDescription ?? null,
-      overview: payload.presentation?.overview ?? null,
-    },
-  }
+  return payload as PluginPreviewResult
 }
 
 /**

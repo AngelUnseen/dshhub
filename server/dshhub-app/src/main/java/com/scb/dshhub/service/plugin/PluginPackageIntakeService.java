@@ -1,20 +1,15 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.controller.support.PluginPackageArchiveExtractor;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
-import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
-import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
 import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
+import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
 import com.scb.dshhub.infra.plugin.archive.PackageArchive;
-import com.scb.dshhub.infra.plugin.archive.SafeZipExtractor;
-import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -32,15 +27,13 @@ import org.springframework.stereotype.Service;
  * 发布受理再调它一次拿同一份字节——两次的结果由包的字节本身保证一致，
  * 服务端不保存中间物，"预检留下的东西"这个状态因此不存在。
  *
- * <p>两条来源的差异只到「怎么拿到字节」为止：zip 走 {@link SafeZipExtractor}，
- * git 走 {@link PluginGitPreviewSource}（检查 + 浅克隆）。此后同一条路径：
- * 规范化 tarball → sha512 → 返回内容清单。
+ * <p>两条来源的差异只到「怎么拿到字节」为止：取包由
+ * {@link PluginPackageArchiveExtractor} 负责（zip 安全解包 / git 检查 + 浅克隆），
+ * 包是否合规由 {@link PluginPackageValidator} 负责。此后同一条路径：
+ * 解析清单 → 规范化 tarball → sha512 → 返回内容清单。
  */
 @Service
 public class PluginPackageIntakeService {
-
-    /** 上传包上限 50 MiB（design §14 / PRD §6.2）。 */
-    public static final long MAX_UPLOAD_BYTES = 50L * 1024L * 1024L;
 
     /** 需要用户确认的条目数阈值：超过它意味着包内文件树不再「一眼能看完」。 */
     static final int WARN_ENTRY_COUNT = 2000;
@@ -69,7 +62,8 @@ public class PluginPackageIntakeService {
                            String gitCommit,
                            Instant gitResolvedAt,
                            String readme,
-                           Presentation presentation) {
+                           Presentation presentation,
+                           PluginMetadata metadata) {
 
         public int entryCount() {
             return archive.fileCount();
@@ -85,14 +79,10 @@ public class PluginPackageIntakeService {
     }
 
     private final NpmRegistryPort npmRegistry;
-    private final SafeZipExtractor zipExtractor;
+    private final PluginPackageArchiveExtractor archiveExtractor;
     private final NpmTarballNormalizer tarballNormalizer;
     private final PluginMetadataParser metadataParser;
-    private final PluginPackageInspector packageInspector;
-    private final ArchiveLimits archiveLimits;
-    private final PluginGitPreviewSource gitPreviewSource;
     private final PluginIconPrecheck iconPrecheck;
-    private final GitSourceConfig gitConfig;
 
     /**
      * 发布通道是否要求私服可用，<b>与来源无关</b>。
@@ -104,26 +94,18 @@ public class PluginPackageIntakeService {
     private final boolean requireRegistry;
 
     public PluginPackageIntakeService(@Qualifier("npmRegistryHttpAdapter") NpmRegistryPort npmRegistry,
-                                      SafeZipExtractor zipExtractor,
+                                      PluginPackageArchiveExtractor archiveExtractor,
                                       NpmTarballNormalizer tarballNormalizer,
                                       PluginMetadataParser metadataParser,
-                                      PluginPackageInspector packageInspector,
-                                      ArchiveLimits archiveLimits,
-                                      PluginGitPreviewSource gitPreviewSource,
                                       PluginIconPrecheck iconPrecheck,
-                                      GitSourceConfig gitConfig,
                                       @Value("${dshhub.plugin.preview.require-registry:"
                                               + "${dshhub.plugin.upload.require-registry:true}}")
                                       boolean requireRegistry) {
         this.npmRegistry = Objects.requireNonNull(npmRegistry);
-        this.zipExtractor = Objects.requireNonNull(zipExtractor);
+        this.archiveExtractor = Objects.requireNonNull(archiveExtractor);
         this.tarballNormalizer = Objects.requireNonNull(tarballNormalizer);
         this.metadataParser = Objects.requireNonNull(metadataParser);
-        this.packageInspector = Objects.requireNonNull(packageInspector);
-        this.archiveLimits = Objects.requireNonNull(archiveLimits);
-        this.gitPreviewSource = Objects.requireNonNull(gitPreviewSource);
         this.iconPrecheck = Objects.requireNonNull(iconPrecheck);
-        this.gitConfig = gitConfig == null ? GitSourceConfig.disabled() : gitConfig;
         this.requireRegistry = requireRegistry;
     }
 
@@ -139,7 +121,7 @@ public class PluginPackageIntakeService {
             throw new DomainBadRequestException("error.badRequest");
         }
         requirePublishChannel();
-        return command.isGit() ? prepareGit(command) : prepareZip(command);
+        return prepare(command, archiveExtractor.extract(command.bytes(), command.gitUrl()));
     }
 
     /**
@@ -154,44 +136,27 @@ public class PluginPackageIntakeService {
         }
     }
 
-    private Prepared prepareZip(PluginPackageCommand command) {
-        byte[] uploaded = command.bytes();
-        if (uploaded.length > MAX_UPLOAD_BYTES) {
-            throw new DomainPayloadTooLargeException("plugin.error.archiveTooLarge",
-                    "PLUGIN_ARCHIVE_TOO_LARGE",
-                    Map.of("actualBytes", uploaded.length, "limitBytes", MAX_UPLOAD_BYTES));
-        }
-        PackageArchive archive = zipExtractor.extract(new ByteArrayInputStream(uploaded),
-                archiveLimits, uploaded.length);
+    private Prepared prepare(PluginPackageCommand command,
+                             PluginPackageArchiveExtractor.ExtractionResult extraction) {
+        PackageArchive archive = extraction.archive();
         PackageArchive.File packageJson = archive.findRootFile("package.json")
-                .orElseThrow(() -> new DomainBadRequestException("plugin.error.invalidPackage",
-                        "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
-                        Map.of("sourceType", PluginSubmitSource.ZIP.dbValue())));
-        // 上传卡片上写的就是「ZIP 根目录需包含 package.json、cordis.patch.yml」，
-        // 所以这里必须真的拦：缺补丁清单的包装到 DSH 上不会生效。
-        packageInspector.requireBundlePatch(
-                archive.findRootFile(PluginPackageInspector.BUNDLE_PATCH_FILE).isPresent());
+                .orElseThrow(() -> new DomainBadRequestException(
+                        "error.plugin.publish.package.invalid", "Missing required file: package.json at root"));
+        // 清单只解析这一次：校验、受理与快照都用同一份元数据，不重复解析同一份字节。
         PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
-        // 图标：与 git 侧共用同一条规则，同一个包换入口不会得到不同结论。
+        // 图标：与预览共用同一条规则，同一个包换入口不会得到不同结论。
         iconPrecheck.requireValid(archive, metadata);
         String readme = readmeOf(archive);
-        PluginMetadata presented = metadata.withBody(readme);
         NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer.normalize(archive);
-        return new Prepared(PluginSubmitSource.ZIP, metadata.name(), metadata.version(),
+        PluginSubmitSource source = extraction.isGit() ? PluginSubmitSource.GIT : PluginSubmitSource.ZIP;
+        return new Prepared(source, metadata.name(), metadata.version(),
                 normalized.bytes(), normalized.sha512(), archive,
                 warningsFor(normalized.entryCount(), normalized.uncompressedBytes()),
-                null, null, null, null, readme, presentationOf(presented));
-    }
-
-    private Prepared prepareGit(PluginPackageCommand command) {
-        GitCloneUrl url = GitCloneUrl.parse(command.gitUrl(), gitConfig);
-        PluginGitPreviewSource.Result result = gitPreviewSource.preview(url);
-        return new Prepared(PluginSubmitSource.GIT, result.packageName(), result.version(),
-                result.tarball(), result.sha512(), result.archive(),
-                warningsFor(result.entryCount(), result.uncompressedBytes()),
-                url.canonicalUrl(), result.ref().branch(), result.ref().commit(),
-                result.ref().resolvedAt(), readmeOf(result.archive()),
-                new Presentation(result.displayName(), result.shortDescription(), result.overview()));
+                extraction.repositoryUrl(),
+                extraction.ref() == null ? null : extraction.ref().branch(),
+                extraction.ref() == null ? null : extraction.ref().commit(),
+                extraction.ref() == null ? null : extraction.ref().resolvedAt(),
+                readme, presentationOf(metadata.withBody(readme)), metadata);
     }
 
     /**
@@ -203,6 +168,7 @@ public class PluginPackageIntakeService {
     private String readmeOf(PackageArchive archive) {
         return archive.findReadme()
                 .map(file -> new String(file.bytes(), StandardCharsets.UTF_8))
+                .filter(raw -> !raw.isBlank())
                 .map(raw -> raw.length() <= PluginPackageInspector.MAX_README_CHARS
                         ? raw : raw.substring(0, PluginPackageInspector.MAX_README_CHARS))
                 .orElse(null);

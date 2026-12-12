@@ -21,6 +21,8 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.dto.PluginPresentationResponse;
 
 import java.time.Clock;
@@ -331,6 +333,24 @@ public class PluginQueryService {
         PluginVersion row = assertVersionReadable(namespace, slug, version, actor, roles, platformRoles);
         Map<String, String> presentation = PluginSubmitPayload.presentation(row.getSourcePayload());
         return new PluginPresentationResponse(presentation.get("shortDescription"), presentation.get("overview"));
+    }
+
+    /** Effective version overview from its frozen metadata, without the README fallback. */
+    @Transactional(readOnly = true)
+    public PluginPresentationResponse readPluginDetailOverview(String namespace, String slug,
+            String version, String actor, Map<Long, NamespaceRole> roles, Set<String> platformRoles) {
+        PluginVersion row = assertVersionReadable(namespace, slug, version, actor, roles, platformRoles);
+        PluginMetadata metadata = PluginMetadataJson.fromJson(row.getParsedMetadataJson());
+        String overview = metadata == null ? null
+                : metadata.overviewOverride() != null ? metadata.overviewOverride() : metadata.packageOverview();
+        return new PluginPresentationResponse(null, overview);
+    }
+
+    /** Authorize a detail-page file request before any archive or stored file is opened. */
+    @Transactional(readOnly = true)
+    public PluginVersion readableFileVersion(String namespace, String slug, String version,
+            String actor, Map<Long, NamespaceRole> roles, Set<String> platformRoles) {
+        return assertVersionReadable(namespace, slug, version, actor, roles, platformRoles);
     }
 
     /**

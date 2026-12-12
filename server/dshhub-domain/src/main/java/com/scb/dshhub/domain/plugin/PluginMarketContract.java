@@ -105,6 +105,9 @@ public final class PluginMarketContract {
             "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
             "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
             "PLUGIN_VALIDATION_BUNDLE_DECL_MISSING",
+            // 已无生产方：不再固定要求根目录 `cordis.patch.yml`，补丁文件缺失只并入
+            // `error.plugin.publish.package.invalid` 的原因文本。保留是为了不撕裂冻结的错误码族
+            // （前端码表与已发布客户端仍按此码取文案），不要在新代码里再抛它。
             "PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING",
             "PLUGIN_VALIDATION_ICON_INVALID",
             "PLUGIN_VALIDATION_NAME_MISMATCH",

@@ -49,7 +49,7 @@ function errorEnvelope(status: number, errorCode: string) {
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
-  if (url.includes('/api/web/plugins/preview') && init?.method === 'POST') {
+  if (url.includes('/api/web/plugins/package-preview') && init?.method === 'POST') {
     return errorEnvelope(502, 'PLUGIN_GIT_AUTH_FAILED')
   }
   if (/\/api\/web\/plugins\/[^/]+\/publish$/.test(url) && init?.method === 'POST') {
@@ -96,7 +96,7 @@ describe('T14 QA 独立探针', () => {
     }
   })
 
-  it('预检请求体只有 sourceType 与 gitUrl，且错误经唯一映射表落到 gitAuthFailed', async () => {
+  it('预检请求体只有 gitUrl，且错误经唯一映射表落到 gitAuthFailed', async () => {
     mount()
     await waitFor(() => expect(screen.getByRole('option', { name: /QA Space/ })).toBeTruthy())
     fireEvent.click(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' }))
@@ -106,10 +106,11 @@ describe('T14 QA 独立探针', () => {
     fireEvent.click(screen.getByTestId('plugin-git-resolve'))
     await waitFor(() => expect(screen.getByTestId('plugin-git-resolve-error')).toBeTruthy())
 
-    const calls = fetchMock.mock.calls.filter(([input]) => String(input).includes('/plugins/preview'))
+    const calls = fetchMock.mock.calls.filter(([input]) => String(input).includes('/plugins/package-preview'))
     expect(calls).toHaveLength(1)
     const body = calls[0][1]?.body as FormData
-    expect(body.get('sourceType')).toBe('git')
+    // 与技能侧同构：来源由唯一一个键决定，没有 `sourceType`。
+    expect([...body.keys()]).toEqual(['gitUrl'])
     expect(body.get('gitUrl')).toBe('git@git.qa.example:team/plugin.git')
     expect(screen.getByTestId('plugin-git-resolve-error').textContent).toBe('plugin.error.gitAuthFailed')
   })

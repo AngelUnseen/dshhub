@@ -256,12 +256,10 @@ public class PluginVersionAcceptService {
             }
             created = PluginVersion.newSubmission(plugin.getId(), pkg.version(), sourceType,
                     submissionSource, actorId);
-            // 与技能侧同一条起点规则：直发 PUBLISHED、PRIVATE 停 UPLOADED、其余等审核。
-            // 扫描会在受理事务末尾触发，非直发版本随即进入 SCANNING。
-            if (!autoPublish) {
-                created.setStatus(visibility == PluginVisibility.PRIVATE
-                        ? PluginVersionStatus.UPLOADED : PluginVersionStatus.PENDING_REVIEW);
-            }
+            // 技能直发可立即 PUBLISHED；插件 ZIP/GIT 还需平台代发，先从 UPLOADED
+            // 进入 PUBLISHING，代发成功后才 PUBLISHED。扫描不改变直发版本的状态。
+            created.setStatus(autoPublish || visibility == PluginVisibility.PRIVATE
+                    ? PluginVersionStatus.UPLOADED : PluginVersionStatus.PENDING_REVIEW);
             // 与技能侧同构：受理时的可见范围就是本次版本请求的范围，审核通过时写回容器。
             created.setRequestedVisibility(visibility);
             created.setAutoPublish(autoPublish);

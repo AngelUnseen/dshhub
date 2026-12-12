@@ -2646,7 +2646,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/plugins/preview": {
+    "/api/web/plugins/package-preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -2655,14 +2655,14 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview"];
+        post: operations["previewPackage_2"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/web/plugins/preview": {
+    "/api/v1/plugins/package-preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -2671,7 +2671,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_1"];
+        post: operations["previewPackage_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3071,7 +3071,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_2"];
+        post: operations["preview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3087,7 +3087,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_3"];
+        post: operations["preview_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5749,6 +5749,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["overview_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["content"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["content_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listing_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/plugins/{namespace}/{slug}/versions/{version}/file": {
         parameters: {
             query?: never;
@@ -5916,7 +6044,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["download"];
+        get: operations["download_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5932,7 +6060,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["download_1"];
+        get: operations["download_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5948,7 +6076,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["content"];
+        get: operations["content_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5964,7 +6092,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["content_1"];
+        get: operations["content_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5980,7 +6108,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listing"];
+        get: operations["listing_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5996,7 +6124,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listing_1"];
+        get: operations["listing_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6012,7 +6140,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["preview_4"];
+        get: operations["preview_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6028,7 +6156,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["preview_5"];
+        get: operations["preview_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -9150,11 +9278,11 @@ export interface components {
             pollAfterMs?: number;
             guidance?: string;
         };
-        ApiResponsePluginPreviewResponse: {
+        ApiResponsePluginPackagePreviewResponse: {
             /** Format: int32 */
             code?: number;
             msg?: string;
-            data?: components["schemas"]["PluginPreviewResponse"];
+            data?: components["schemas"]["PluginPackagePreviewResponse"];
             /** Format: date-time */
             timestamp?: string;
             requestId?: string;
@@ -9164,27 +9292,13 @@ export interface components {
                 [key: string]: Record<string, never>;
             };
         };
-        PluginPreviewResponse: {
-            sha512?: string;
-            packageName?: string;
-            version?: string;
-            sourceType?: string;
-            /** Format: int32 */
-            entryCount?: number;
-            /** Format: int64 */
-            uncompressedBytes?: number;
-            warnings?: string[];
-            resolved?: components["schemas"]["Resolved"];
-            presentation?: components["schemas"]["Presentation"];
-        };
-        Presentation: {
+        PluginPackagePreviewResponse: {
+            name?: string;
             displayName?: string;
+            description?: string;
             shortDescription?: string;
             overview?: string;
-        };
-        Resolved: {
-            branch?: string;
-            commit?: string;
+            version?: string;
         };
         ApiResponsePluginAvatarUploadResponse: {
             /** Format: int32 */
@@ -10776,6 +10890,36 @@ export interface components {
             shortDescription?: string;
             overview?: string;
         };
+        Entry: {
+            path?: string;
+            /** Format: int64 */
+            size?: number;
+            binary?: boolean;
+            sensitive?: boolean;
+        };
+        Limits: {
+            /** Format: int32 */
+            maxEntries?: number;
+            /** Format: int64 */
+            maxUncompressedBytes?: number;
+            /** Format: int64 */
+            maxEntryBytes?: number;
+            /** Format: int64 */
+            maxTextBytes?: number;
+            /** Format: int32 */
+            maxRatio?: number;
+        };
+        PluginStagedFileListingResponse: {
+            sha512?: string;
+            /** Format: date-time */
+            indexedAt?: string;
+            /** Format: int32 */
+            entryCount?: number;
+            /** Format: int64 */
+            totalBytes?: number;
+            limits?: components["schemas"]["Limits"];
+            entries?: components["schemas"]["Entry"][];
+        };
         ApiResponsePageResponsePluginVersionResponse: {
             /** Format: int32 */
             code?: number;
@@ -10924,36 +11068,6 @@ export interface components {
             metadata?: {
                 [key: string]: Record<string, never>;
             };
-        };
-        Entry: {
-            path?: string;
-            /** Format: int64 */
-            size?: number;
-            binary?: boolean;
-            sensitive?: boolean;
-        };
-        Limits: {
-            /** Format: int32 */
-            maxEntries?: number;
-            /** Format: int64 */
-            maxUncompressedBytes?: number;
-            /** Format: int64 */
-            maxEntryBytes?: number;
-            /** Format: int64 */
-            maxTextBytes?: number;
-            /** Format: int32 */
-            maxRatio?: number;
-        };
-        PluginStagedFileListingResponse: {
-            sha512?: string;
-            /** Format: date-time */
-            indexedAt?: string;
-            /** Format: int32 */
-            entryCount?: number;
-            /** Format: int64 */
-            totalBytes?: number;
-            limits?: components["schemas"]["Limits"];
-            entries?: components["schemas"]["Entry"][];
         };
         ApiResponsePluginSearchResponse: {
             /** Format: int32 */
@@ -17872,10 +17986,9 @@ export interface operations {
             };
         };
     };
-    preview: {
+    previewPackage_2: {
         parameters: {
-            query: {
-                sourceType: string;
+            query?: {
                 gitUrl?: string;
             };
             header?: never;
@@ -17886,7 +17999,7 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     /** Format: binary */
-                    package?: string;
+                    file?: string;
                 };
             };
         };
@@ -17897,15 +18010,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginPreviewResponse"];
+                    "*/*": components["schemas"]["ApiResponsePluginPackagePreviewResponse"];
                 };
             };
         };
     };
-    preview_1: {
+    previewPackage_3: {
         parameters: {
-            query: {
-                sourceType: string;
+            query?: {
                 gitUrl?: string;
             };
             header?: never;
@@ -17916,7 +18028,7 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     /** Format: binary */
-                    package?: string;
+                    file?: string;
                 };
             };
         };
@@ -17927,7 +18039,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePluginPreviewResponse"];
+                    "*/*": components["schemas"]["ApiResponsePluginPackagePreviewResponse"];
                 };
             };
         };
@@ -18710,7 +18822,7 @@ export interface operations {
             };
         };
     };
-    preview_2: {
+    preview: {
         parameters: {
             query?: never;
             header?: never;
@@ -18734,7 +18846,7 @@ export interface operations {
             };
         };
     };
-    preview_3: {
+    preview_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -23072,6 +23184,206 @@ export interface operations {
             };
         };
     };
+    overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPresentationResponse"];
+                };
+            };
+        };
+    };
+    overview_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePluginPresentationResponse"];
+                };
+            };
+        };
+    };
+    download: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    download_1: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+        };
+    };
+    content: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    content_1: {
+        parameters: {
+            query: {
+                path: string;
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": Record<string, never>;
+                };
+            };
+        };
+    };
+    listing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
+                };
+            };
+        };
+    };
+    listing_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PluginStagedFileListingResponse"];
+                };
+            };
+        };
+    };
     getPluginFile: {
         parameters: {
             query: {
@@ -23362,7 +23674,7 @@ export interface operations {
             };
         };
     };
-    download: {
+    download_2: {
         parameters: {
             query: {
                 path: string;
@@ -23386,7 +23698,7 @@ export interface operations {
             };
         };
     };
-    download_1: {
+    download_3: {
         parameters: {
             query: {
                 path: string;
@@ -23410,7 +23722,7 @@ export interface operations {
             };
         };
     };
-    content: {
+    content_2: {
         parameters: {
             query: {
                 path: string;
@@ -23434,7 +23746,7 @@ export interface operations {
             };
         };
     };
-    content_1: {
+    content_3: {
         parameters: {
             query: {
                 path: string;
@@ -23458,7 +23770,7 @@ export interface operations {
             };
         };
     };
-    listing: {
+    listing_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -23480,7 +23792,7 @@ export interface operations {
             };
         };
     };
-    listing_1: {
+    listing_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -23502,7 +23814,7 @@ export interface operations {
             };
         };
     };
-    preview_4: {
+    preview_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -23524,7 +23836,7 @@ export interface operations {
             };
         };
     };
-    preview_5: {
+    preview_3: {
         parameters: {
             query?: never;
             header?: never;

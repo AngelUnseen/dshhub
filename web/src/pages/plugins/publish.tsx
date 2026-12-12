@@ -7,10 +7,12 @@
  * - 右栏 sticky「发布设置」与技能页共用 `PublishSettingsPanel`；
  * - 发布版本时页脚使用「下一步：确认」；无包更新时使用「保存头像」。
  *
- * 数据链路是两段式（决策定稿 §二）：
- * 1. 选完来源即 `POST /plugins/preview`（**不带空间**），拿到包坐标 + 指纹 + warnings；
+ * 数据链路是两段式（决策定稿 §二），与技能发布页逐段对齐：
+ * 1. 选完来源即 `POST /plugins/package-preview`（**不带空间**），拿回包内自带的六项默认值；
  * 2. 点「确认发布」才 `POST /plugins/{ns}/publish`，**重新携带同一份来源**，
  *    服务端重新解析后落库落对象——预检不留任何中间物。
+ * 3. 需要确认的风险提示不随预检下发：publish 返回 `PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED`
+ *    时展示确认清单，用户确认后带 `confirmWarnings` 重发。
  *
  * 页面不再调用 `/plugins/submissions` 与 `/plugins/git/preflight`——这两个端点在服务端不存在。
  */
@@ -65,6 +67,14 @@ function readStringPrefill(search: unknown, key: string): string {
   }
   const candidate = (search as Record<string, unknown>)[key]
   return typeof candidate === 'string' ? candidate.trim() : ''
+}
+
+/** `details.unconfirmed` 是提示码的唯一来源；形状不对就当没有，绝不猜。 */
+function warningCodesOf(details: Record<string, unknown>): string[] {
+  const value = details.unconfirmed
+  return Array.isArray(value)
+    ? value.filter((code): code is string => typeof code === 'string' && code.length > 0)
+    : []
 }
 
 /** 深链带来的可见范围只在三个历史取值内生效，其他值一律回落 PUBLIC。 */
@@ -123,6 +133,8 @@ function PluginPublishForm() {
   const [attempted, setAttempted] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [warningOpen, setWarningOpen] = useState(false)
+  /** 服务端在 publish 阶段下发的待确认提示码；确认后原样回传。 */
+  const [precheckWarnings, setPrecheckWarnings] = useState<string[]>([])
   const [submission, setSubmission] = useState<PluginSubmitState | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const requestPending = useRef(false)
@@ -158,10 +170,10 @@ function PluginPublishForm() {
   const generation = useRef(0)
 
   const sourceValue = sourceType === 'zip' ? packageFile?.name ?? '' : gitUrl.trim()
-  const previewReady = previewStatus === 'ready' && preview !== null && preview.sourceType === sourceType
+  const previewReady = previewStatus === 'ready' && preview !== null
   const targetMismatch = isUpdate && preview !== null && (
-    pluginSlugFromPackageName(preview.packageName) !== updateSlug
-    || (!!target.data?.packageName && target.data.packageName !== preview.packageName))
+    pluginSlugFromPackageName(preview.name) !== updateSlug
+    || (!!target.data?.packageName && target.data.packageName !== preview.name))
   const shortInvalid = !shortDescription.trim() || shortDescription.length > 200
   const overviewInvalid = !stripMarkdownFrontmatter(overview).trim() || overview.length > 20000
   const targetUnavailable = isUpdate && (!target.isSuccess || ownerReadOnly)
@@ -188,9 +200,9 @@ function PluginPublishForm() {
       setPreview(result)
       setPreviewStatus('ready')
       // 包内自带的展示信息只做预填建议；用户改过之后就不再覆盖。
-      if (!displayNameEdited.current) setDisplayName(result.presentation.displayName ?? result.packageName)
-      if (!shortDescriptionEdited.current) setShortDescription(result.presentation.shortDescription ?? '')
-      if (!overviewEdited.current) setOverview(result.presentation.overview ?? '')
+      if (!displayNameEdited.current) setDisplayName(result.displayName ?? result.name)
+      if (!shortDescriptionEdited.current) setShortDescription(result.shortDescription ?? '')
+      if (!overviewEdited.current) setOverview(result.overview ?? '')
     } catch (cause) {
       if (current !== generation.current) return
       const descriptor = describeSubmissionError(cause)
@@ -289,12 +301,21 @@ function PluginPublishForm() {
         kind: 'accepted',
         result,
         // 受理响应只回 versionId/status/pollAfterMs/guidance，坐标只能取提交前的冻结值。
-        submitted: { namespace, packageName: preview.packageName, version: preview.version },
+        submitted: { namespace, packageName: preview.name, version: preview.version },
         hadPublishedVersion: !!target.data?.publishedVersion,
       })
       void queryClient.invalidateQueries({ queryKey: ['plugins'] })
     } catch (cause) {
       const descriptor = describeSubmissionError(cause)
+      // 提示码漏确认是「需要用户点一次确认」的协议分支，不是失败：弹清单，确认后重发。
+      const unconfirmed = descriptor.errorCode === 'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED'
+        ? warningCodesOf(descriptor.details)
+        : []
+      if (unconfirmed.length > 0) {
+        setPrecheckWarnings(unconfirmed)
+        setWarningOpen(true)
+        return
+      }
       setSubmission({ kind: 'error', descriptor })
       toast.error(t(descriptor.i18nKey))
       console.error('Plugin publish failed', { errorCode: descriptor.errorCode })
@@ -351,19 +372,14 @@ function PluginPublishForm() {
 
   const handleConfirmPublish = () => {
     if (!canProceed || !preview) return
-    // 先确认再受理：preview 已经给出 warnings 码，不必像技能页那样「故意被拒一次再重发」。
-    if (preview.warnings.length > 0) {
-      setConfirmOpen(false)
-      setWarningOpen(true)
-      return
-    }
+    // 与技能页同一条节奏：先受理，服务端按需下发待确认提示，确认后再带码重发。
     void submit([])
   }
 
   const confirmSummary: PublishConfirmSummary = {
     displayName,
     namespace,
-    packageName: preview?.packageName ?? '',
+    packageName: preview?.name ?? '',
     visibility,
     version: preview?.version ?? null,
     shortDescription: shortDescription.trim() ? shortDescription : null,
@@ -482,9 +498,9 @@ function PluginPublishForm() {
                       ? t('plugin.submit.source.git.resolving')
                       : t('plugin.submit.source.git.resolve')}
                   </Button>
-                  {previewStatus === 'ready' && preview?.resolved && (
+                  {previewStatus === 'ready' && preview && (
                     <p role="status" data-testid="plugin-git-resolve-result" className="text-xs text-muted-foreground">
-                      {t('plugin.submit.source.git.resolved', { branch: preview.resolved.branch, commit: preview.resolved.commit.slice(0, 8) })}
+                      {t('plugin.submit.source.git.parsed', { name: preview.name, version: preview.version })}
                     </p>
                   )}
                   {previewStatus === 'error' && previewError && (
@@ -537,7 +553,7 @@ function PluginPublishForm() {
                 <SkillAvatarEditor
                   variant="plugin"
                   stageUpload={pluginAvatarApi.stage}
-                  name={displayName || target.data?.displayName || updateName || preview?.packageName || ''}
+                  name={displayName || target.data?.displayName || updateName || preview?.name || ''}
                   currentUrl={target.data?.avatarUrl}
                   canRemove={isUpdate}
                   disabled={submitting || targetUnavailable}
@@ -561,7 +577,7 @@ function PluginPublishForm() {
                 </p>
                 {previewReady && preview && (
                   <p data-testid="plugin-package-meta" className="break-all text-xs text-muted-foreground">
-                    <code>{preview.packageName}</code> · {preview.version}
+                    <code>{preview.name}</code> · {preview.version}
                   </p>
                 )}
               </div>
@@ -721,10 +737,10 @@ function PluginPublishForm() {
           restoredFocus.current = restoreField === 'short' ? 'plugin-short-description' : 'plugin-overview-label'
           if (restoreField === 'short') {
             shortDescriptionEdited.current = false
-            setShortDescription(preview.presentation.shortDescription ?? '')
+            setShortDescription(preview.shortDescription ?? '')
           } else {
             overviewEdited.current = false
-            setOverview(preview.presentation.overview ?? '')
+            setOverview(preview.overview ?? '')
           }
           setRestoreField(null)
         }}
@@ -753,9 +769,9 @@ function PluginPublishForm() {
         description={(
           <div className="space-y-3 text-left">
             <p>{t('publish.warningConfirmDescription')}</p>
-            {preview && preview.warnings.length > 0 && (
+            {precheckWarnings.length > 0 && (
               <ul className="list-disc space-y-1 pl-5">
-                {preview.warnings.map(code => (
+                {precheckWarnings.map(code => (
                   <li key={code}>{t(`plugin.submit.warning.${code}`, { defaultValue: code })}</li>
                 ))}
               </ul>
@@ -764,7 +780,7 @@ function PluginPublishForm() {
         )}
         confirmText={t('publish.warningConfirmContinue')}
         cancelText={t('publish.warningConfirmCancel')}
-        onConfirm={() => { if (preview) void submit(preview.warnings) }}
+        onConfirm={() => { void submit(precheckWarnings) }}
       />
     </div>
   )

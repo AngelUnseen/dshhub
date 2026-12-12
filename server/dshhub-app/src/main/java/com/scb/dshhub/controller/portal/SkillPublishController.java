@@ -17,6 +17,7 @@ import com.scb.dshhub.service.SkillPublishAppService;
 import com.scb.dshhub.service.AuditRequestContext;
 import jakarta.servlet.http.HttpServletRequest;
 import com.scb.dshhub.ratelimit.RateLimit;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -54,7 +55,7 @@ public class SkillPublishController extends BaseApiController {
     /**
      * 预览技能包。
      */
-    @PostMapping(value = "/package-preview", consumes = "multipart/form-data")
+    @PostMapping(value = "/package-preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
     public ApiResponse<SkillPackagePreviewResponse> previewPackage(
             @RequestParam("file") MultipartFile file,

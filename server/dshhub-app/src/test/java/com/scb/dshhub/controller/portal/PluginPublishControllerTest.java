@@ -4,23 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
-import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
+import com.scb.dshhub.controller.support.PluginPackageArchiveExtractor;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.PluginPreviewResponse;
+import com.scb.dshhub.dto.PluginPackagePreviewResponse;
 import com.scb.dshhub.dto.PluginSubmissionAcceptedResponse;
 import com.scb.dshhub.exception.UnauthorizedException;
 import com.scb.dshhub.infra.plugin.archive.PackageArchive;
 import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.service.plugin.PluginPackageCommand;
-import com.scb.dshhub.service.plugin.PluginPackageIntakeService;
+import com.scb.dshhub.service.plugin.PluginPackagePreviewService;
 import com.scb.dshhub.service.plugin.PluginPublishAppService;
 import com.scb.dshhub.service.plugin.PluginPublishCommand;
 import com.scb.dshhub.service.plugin.PluginSubmitAccepted;
@@ -38,20 +38,22 @@ import org.springframework.context.support.StaticMessageSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
 /**
- * 发布控制器（preview + publish）的 HTTP 面纪律。
+ * 发布控制器（package-preview + publish）的 HTTP 面纪律。
  *
- * <p>控制器只做四件事：取可信身份、把 multipart 翻译成命令、转发、把 202 与 200 组装成响应体。
+ * <p>控制器只做四件事：取可信身份、把 multipart 翻译成「包内容」或命令、转发、组装响应体。
  * 归属、包名占用、审计全部在应用服务里（那里有独立用例）；这里钉住「未登录 403」
- * 「sourceType 非法 400」和「202 与 guidance 原样透传」。
+ * 「来源缺失 400」和「202 与 guidance 原样透传」。
  */
 class PluginPublishControllerTest {
 
-    private final PluginPackageIntakeService intake = mock(PluginPackageIntakeService.class);
+    private final PluginPackageArchiveExtractor extractor = mock(PluginPackageArchiveExtractor.class);
+    private final PluginPackagePreviewService packagePreview = mock(PluginPackagePreviewService.class);
     private final PluginPublishAppService publishService = mock(PluginPublishAppService.class);
     private final PluginPublishController controller =
-            new PluginPublishController(intake, publishService, responseFactory());
+            new PluginPublishController(publishService, extractor, responseFactory(), packagePreview);
 
     private final PlatformPrincipal principal = new PlatformPrincipal("author", "author",
             "author@example.com", null, "github", Set.of("USER"));
@@ -62,7 +64,7 @@ class PluginPublishControllerTest {
         when(publishService.publish(any(), eq("author"), any(), any(), any(), any()))
                 .thenReturn(PluginSubmitAccepted.of(42L));
         MockMultipartFile file = new MockMultipartFile("package", "p.zip", "application/zip",
-                new byte[]{1, 2, 3});
+                new byte[] {1, 2, 3});
 
         ResponseEntity<ApiResponse<PluginSubmissionAcceptedResponse>> response = controller.publish(
                 "team", "zip", file, null, "PUBLIC", List.of("ENTRY_COUNT_LARGE"), "标题", "简介",
@@ -87,7 +89,7 @@ class PluginPublishControllerTest {
     @DisplayName("publish：未登录一律 401，且不触达服务层")
     void publishRequiresLogin() {
         MockMultipartFile file = new MockMultipartFile("package", "p.zip", "application/zip",
-                new byte[]{1});
+                new byte[] {1});
 
         UnauthorizedException failure = assertThrows(UnauthorizedException.class,
                 () -> controller.publish("team", "zip", file, null, "PUBLIC", List.of(),
@@ -99,51 +101,70 @@ class PluginPublishControllerTest {
     }
 
     @Test
-    @DisplayName("preview：非法 sourceType 一律 400，且不触达服务层")
-    void previewRejectsUnknownSourceType() {
-        MockMultipartFile file = new MockMultipartFile("package", "p.zip", "application/zip",
-                new byte[]{1, 2, 3});
+    @DisplayName("package-preview：未登录一律 401，且不解包")
+    void previewRequiresLogin() {
+        MockMultipartFile file = new MockMultipartFile("file", "p.zip", "application/zip",
+                new byte[] {1, 2, 3});
 
-        assertThrows(DomainBadRequestException.class,
-                () -> controller.preview("npm", file, null, principal));
-        verifyNoInteractions(intake);
+        UnauthorizedException failure = assertThrows(UnauthorizedException.class,
+                () -> controller.previewPackage(file, null, null));
+
+        assertThat(failure.messageCode()).isEqualTo("error.auth.required");
+        verifyNoInteractions(extractor, packagePreview);
     }
 
     @Test
-    @DisplayName("preview：zip 缺文件、git 缺地址都是 400")
-    void previewRequiresTheFieldMatchingTheSourceType() {
-        assertThrows(DomainBadRequestException.class,
-                () -> controller.preview("zip", null, null, principal));
-        assertThrows(DomainBadRequestException.class,
-                () -> controller.preview("git", null, "  ", principal));
-        verifyNoInteractions(intake);
+    @DisplayName("package-preview：来源参数问题归一成 400，且不进入服务层")
+    void previewNormalisesArgumentFailures() throws Exception {
+        when(extractor.extract(nullable(MultipartFile.class), nullable(String.class)))
+                .thenThrow(new IllegalArgumentException("A plugin package file or a git repository URL is required"));
+
+        DomainBadRequestException failure = assertThrows(DomainBadRequestException.class,
+                () -> controller.previewPackage(null, null, principal));
+
+        assertThat(failure.messageCode()).isEqualTo("error.plugin.publish.package.invalid");
+        assertThat(failure.messageArgs()).containsExactly(
+                "A plugin package file or a git repository URL is required");
+        verifyNoInteractions(packagePreview);
     }
 
     @Test
-    @DisplayName("preview：两次来源共用同一入口，响应体不带任何凭据字段")
-    void previewTranslatesBothSourceTypes() throws Exception {
-        MockMultipartFile file = new MockMultipartFile("package", "p.zip", "application/zip",
-                new byte[]{1, 2, 3});
-        when(intake.prepare(any())).thenReturn(prepared());
+    @DisplayName("package-preview：ZIP 与 Git 共用同一个返回结构")
+    void previewReturnsPackageDefaultsForBothSources() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "p.zip", "application/zip",
+                new byte[] {1, 2, 3});
+        PackageArchive archive = new PackageArchive(List.of());
+        when(extractor.extract(nullable(MultipartFile.class), nullable(String.class))).thenReturn(
+                new PluginPackageArchiveExtractor.ExtractionResult(archive, null, null));
+        when(packagePreview.preview(archive)).thenReturn(
+                new PluginPackagePreviewResponse("@team/demo", "演示插件", "一句话简介", "一句话简介",
+                        "包内概览", "1.0.0"));
 
-        ApiResponse<PluginPreviewResponse> zip = controller.preview("zip", file, null, principal);
-        assertThat(zip.data().sha512()).isEqualTo("sha");
-        assertThat(zip.data().packageName()).isEqualTo("dsh-plugin-demo");
-        assertThat(zip.data().warnings()).containsExactly("ENTRY_COUNT_LARGE");
+        ApiResponse<PluginPackagePreviewResponse> response = controller.previewPackage(file, null, principal);
+        controller.previewPackage(null, "git@example.test/a.git", principal);
 
-        controller.preview("git", null, "git@example.test/a.git", principal);
-
-        // 来源差异只体现在 sourceType 上，不分裂成两个入口。
-        verify(intake, org.mockito.Mockito.times(2)).prepare(any(PluginPackageCommand.class));
+        assertThat(response.data().name()).isEqualTo("@team/demo");
+        assertThat(response.data().displayName()).isEqualTo("演示插件");
+        assertThat(response.data().version()).isEqualTo("1.0.0");
+        verify(packagePreview, org.mockito.Mockito.times(2)).preview(archive);
     }
 
-    private PluginPackageIntakeService.Prepared prepared() {
-        return new PluginPackageIntakeService.Prepared(PluginSubmitSource.ZIP, "dsh-plugin-demo",
-                "1.0.0", new byte[]{1, 2, 3}, "sha",
-                new PackageArchive(List.of(new PackageArchive.File("package.json",
-                        "{}".getBytes()))),
-                List.of("ENTRY_COUNT_LARGE"), null, null, null, null, null,
-                new PluginPackageIntakeService.Presentation("标题", "简介", "概览"));
+    @Test
+    @DisplayName("package-preview：包内容不合规直接 400，不再返回检查报告")
+    void invalidPackageFailsTheRequest() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "p.zip", "application/zip",
+                new byte[] {1, 2, 3});
+        PackageArchive archive = new PackageArchive(List.of());
+        when(extractor.extract(nullable(MultipartFile.class), nullable(String.class))).thenReturn(
+                new PluginPackageArchiveExtractor.ExtractionResult(archive, null, null));
+        when(packagePreview.preview(archive)).thenThrow(new DomainBadRequestException(
+                "error.plugin.publish.package.invalid", "Missing bundle patch file: cordis.patch.yml"));
+
+        DomainBadRequestException failure = assertThrows(DomainBadRequestException.class,
+                () -> controller.previewPackage(file, null, principal));
+
+        assertThat(failure.messageCode()).isEqualTo("error.plugin.publish.package.invalid");
+        assertThat(failure.statusCode()).isEqualTo(400);
     }
 
     private ApiResponseFactory responseFactory() {

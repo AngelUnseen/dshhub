@@ -4338,10 +4338,11 @@
           "urlHint": "只填写仓库地址；包需位于仓库根目录。",
           "resolve": "解析仓库",
           "resolving": "正在解析…",
-          "resolved": "已解析 {{branch}}@{{commit}}"
+          "resolved": "已解析 {{branch}}@{{commit}}",
+          "parsed": "已解析 {{name}}@{{version}}"
         },
         "package": {
-          "hint": "ZIP 根目录需包含 package.json、cordis.patch.yml"
+          "hint": "ZIP 根目录需包含 package.json，并在其中声明 dsh.bundle.patch"
         }
       },
       "displayName": "显示名称",
@@ -4413,7 +4414,7 @@
     },
     "error": {
       "invalidPackage": "无法读取插件包，请检查 package.json 后重新选择，或重试。",
-      "bundlePatchMissing": "ZIP 根目录缺少 cordis.patch.yml：请把该文件放到包根目录后重新上传。",
+      "bundlePatchMissing": "包里找不到 dsh.bundle.patch 声明的补丁文件：请把该文件打进包内，并让声明路径与它一致。",
       "iconInvalid": "图标不合法",
       "packageNameMismatch": "包名或版本与声明不一致",
       "reportDetailsRequired": "选择“其他”时请填写详情",

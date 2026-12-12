@@ -43,6 +43,18 @@ paths:
                         reasonCode: { type: string, nullable: true, example: reviewRevokeNotReady }
         '401': { $ref: '#/components/responses/PluginError' }
 
+  # 【现状对齐 · 二段式发布】下面的 `/plugins/git/preflight` 与 `/plugins/submissions`
+  # 是本案早期的设计草案，**已不按此实现**，阅读时以 `docs/06-api-design.md` 为准：
+  # 1. 预检收敛为 `POST /api/{v1,web}/plugins/package-preview`，参数只有 `file`（ZIP）与 `gitUrl`
+  #    （Git），二者择一；成功只回六个平铺字段
+  #    `name / displayName / description / shortDescription / overview / version`，
+  #    **不存在 200 + ok=false 的“检查报告”**：包内不合规一律 400
+  #    `error.plugin.publish.package.invalid`（`messageArgs[0]` 是逐条原因的拼接文本）。
+  # 2. Git 的来源判定（host 白名单、可达性、鉴权、仓库/分支存在）仍按类型给
+  #    `PLUGIN_GIT_*` 码，但由同一次预检调用返回，没有独立的 preflight 端点。
+  # 3. 发布为 `POST /api/{v1,web}/plugins/{namespace}/publish`（multipart，重新携带同一份来源）；
+  #    需要用户确认的预检提示在发布时以 `PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED` +
+  #    `details.unconfirmed` 下发，确认后带 `confirmWarnings` 重发。
   /api/v1/plugins/git/preflight:
     post:
       security: [{ sessionCookie: [] }]

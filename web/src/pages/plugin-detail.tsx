@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState, type MouseEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Clock, Globe, Lock, RefreshCw, ShieldAlert, Terminal, User, Users } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Clock, Folder, Globe, Lock, RefreshCw, ShieldAlert, Terminal, User, Users } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
@@ -30,10 +30,18 @@ import {
 import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
 import { PluginDeleteButton } from '@/features/plugin/plugin-delete-controls'
 import { PluginReadme } from '@/features/plugin/plugin-readme'
+import { FileTree } from '@/features/skill/file-tree'
+import { FilePreviewDialog } from '@/features/skill/file-preview-dialog'
+import type { FileTreeNode } from '@/features/skill/file-tree-builder'
+import { resolvePackageRelativeLink } from '@/features/skill/package-relative-link'
+import { buildApiUrl } from '@/api/client'
 import { usePluginReadme } from '@/features/plugin/plugin-readme-queries'
+import { fetchJson, WEB_API_PREFIX } from '@/api/client'
+import type { components } from '@/api/generated/schema'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { formatCompactCount } from '@/shared/lib/number-format'
 import { cn } from '@/shared/lib/utils'
+import { toast } from '@/shared/lib/toast'
 import { CopyButton } from '@/shared/components/copy-button'
 import { NamespaceBadge } from '@/shared/components/namespace-badge'
 import { Button } from '@/shared/ui/button'
@@ -59,10 +67,9 @@ function errorStatus(error: unknown): number | undefined {
 /**
  * Detail page for one plugin.
  *
- * 版式与技能详情页（pages/skill-detail.tsx）同形：主栏承载「概述 / 版本」两个 Tab，
- * 右侧栏按技能侧的顺序承载统计、安装、在途版本、扫描报告、标签、生命周期与治理。
- * 概述正文是 headline 版本的 README 快照（提交时入库），没有文件树，所以技能侧的
- * 「技能指令 / 文件」两个 Tab 在这里没有对应物；安装区按 PRD §5.1 只保留
+ * 版式与技能详情页（pages/skill-detail.tsx）同形：主栏承载「概述 / 文件 / 版本」，
+ * 右侧栏承载文件树、统计、安装、在途版本、扫描报告、标签、生命周期与治理。
+ * 概述优先显示选中版本的冻结 overview，未设置时读取 README 快照；安装区按 PRD §5.1 只保留
  * 「当前版本 + 安装提示词 + 复制」，不展示等价命令（避免两种装法并存）。
  */
 export function PluginDetailPage() {
@@ -77,6 +84,8 @@ export function PluginDetailPage() {
   const locale = i18n.resolvedLanguage ?? i18n.language
   const [copies, setCopies] = useState<Record<string, number>>({})
   const [retryErrorKey, setRetryErrorKey] = useState<string | null>(null)
+  const [fileBrowserOpen, setFileBrowserOpen] = useState(true)
+  const [previewNode, setPreviewNode] = useState<FileTreeNode | null>(null)
   const coordinate = `${namespace}/${slug}`
   const labels = toPluginLabels(detail.data?.labels)
   // 与技能详情页（skill-detail.tsx）同口径：详情不再下发 canManageLabels，
@@ -98,9 +107,62 @@ export function PluginDetailPage() {
   // 可见范围交给服务端：作者在草稿态也要看到自己的版本历史，只有真正无权的人才会拿到 404。
   const versions = usePluginVersions(namespace, slug, Boolean(detail.data))
   const versionRows = versions.data ?? []
+  const selectedVersion = search.version ?? headlineVersion?.version ?? null
+  const selectedVersionRow = versionRows.find(version => version.version === selectedVersion)
+  const fileBase = selectedVersion
+    ? buildApiUrl(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersion)}/files`)
+    : null
+  const fileListing = useQuery({
+    queryKey: ['plugins', namespace, slug, 'versions', selectedVersion, 'files'],
+    queryFn: async ({ signal }) => {
+      if (!fileBase) throw new Error('Plugin version is unavailable')
+      const response = await fetch(fileBase, { signal, cache: 'no-store' })
+      if (!response.ok) throw new Error(`Plugin files: ${response.status}`)
+      const listing = await response.json() as components['schemas']['PluginStagedFileListingResponse']
+      return {
+        limits: { maxTextBytes: listing.limits?.maxTextBytes ?? 0 },
+        entries: (listing.entries ?? []).filter(entry => Boolean(entry.path)).map(entry => ({
+          path: entry.path ?? '', size: entry.size ?? 0,
+          binary: entry.binary === true, sensitive: entry.sensitive === true,
+        })),
+      }
+    },
+    enabled: Boolean(detail.data && selectedVersion),
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  })
+  const files = fileListing.data?.entries.map((entry, id) => ({
+    id, filePath: entry.path, fileSize: entry.size, contentType: '', sha256: '',
+  })) ?? []
+  const selectedEntry = fileListing.data?.entries.find(entry => entry.path === previewNode?.path)
+  const previewAllowed = Boolean(selectedEntry && !selectedEntry.binary && !selectedEntry.sensitive
+    && selectedEntry.size <= (fileListing.data?.limits.maxTextBytes ?? 0))
+  const preview = useQuery({
+    queryKey: ['plugins', namespace, slug, selectedVersion, 'file', previewNode?.path],
+    queryFn: async ({ signal }) => {
+      const response = await fetch(`${fileBase}/content?${new URLSearchParams({ path: previewNode?.path ?? '' })}`, { signal, cache: 'no-store' })
+      if (!response.ok) throw new Error(t('plugin.review.files.error'))
+      if (!response.headers.get('content-type')?.startsWith('text/plain')) return null
+      return response.text()
+    },
+    enabled: Boolean(fileBase && previewNode && previewAllowed),
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  })
+  const presentation = useQuery({
+    queryKey: ['plugins', namespace, slug, 'versions', selectedVersion, 'overview'],
+    queryFn: ({ signal }) => fetchJson<components['schemas']['PluginPresentationResponse']>(
+      `${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersion ?? '')}/overview`,
+      { signal },
+    ),
+    enabled: Boolean(detail.data && selectedVersion),
+    retry: false,
+    meta: { skipGlobalErrorHandler: true },
+  })
   useEffect(() => { if (search.version) document.getElementById('plugin-version-' + search.version)?.scrollIntoView?.({block:'center'}) }, [search.version, versions.data])
-  // 扫描报告在草稿态指向待上架的那一份，上架后才是最新已上架版本（headline 在两种口径下都等于它）。
-  const scanVersion = isDraft ? ownerPreviewVersion?.version : publishedVersion?.version
+  // 与技能侧一致：扫描失败优先指向 owner 预览，否则指向当前选中版本。
+  const scanVersion = ownerPreviewVersion?.status === 'SCAN_FAILED'
+    ? ownerPreviewVersion.version : selectedVersionRow?.version ?? selectedVersion
   // 与技能详情页同口径：状态徽标只认 status 一个字段，hidden 不参与展示、只用于动作门控。
   const resolvePluginStatusLabel = (status?: string) => {
     if (status === 'ARCHIVED') return t('plugin.detail.status.ARCHIVED')
@@ -112,22 +174,16 @@ export function PluginDetailPage() {
   const reviewFlowStatus = isDraft && REVIEW_FLOW_STATUSES.includes(headlineVersion?.status ?? '')
     ? headlineVersion?.status ?? null
     : null
-  // 可见性弹窗的置灰口径与服务端 PluginVisibilityQueryRepository.hasPendingWork() 对齐：
-  // 只要有在途版本（草稿 / 扫描 / 待审核 / 发布中 / 发布失败）服务端就 409 plugin.visibility.pending，
-  // 所以这里就按「有没有在途版本」判，不再只盯 PENDING_REVIEW 一档。
-  const hasInFlightVersion = ownerPreviewVersion != null
+  // 按技能详情页口径，待审核的 owner 预览会将可见性入口置灰。
+  const hasPendingOwnerPreview = ownerPreviewVersion?.status === 'PENDING_REVIEW'
   const hasRejectedOwnerPreview = ownerPreviewVersion?.status === 'REJECTED'
-  // 审核意见：generated OpenAPI 快照尚未重新生成（make generate-api），此处先做局部窄化。
-  const reviewComment = (detail.data as { ownerPreviewReviewComment?: string } | undefined)
-    ?.ownerPreviewReviewComment
-  // 只读标记同上：服务端已据此扣掉 canManageLifecycle，这里只负责提示条。
-  const ownerReadOnly = (detail.data as { ownerReadOnly?: boolean } | undefined)?.ownerReadOnly === true
+  const reviewComment = detail.data?.ownerPreviewReviewComment
+  const ownerReadOnly = detail.data?.ownerReadOnly === true
   const isRejectedPreview = isDraft && headlineVersion?.status === 'REJECTED'
-  // 概述正文单独取，端点与技能详情页同形（`/versions/{v}/file?path=README.md`）：正文不进详情包。
-  // headline 就是页面正在展示的那一版（上架口径取已上架、作者口径取在途版本），读它的 README；
-  // 该版本没有 README 时服务端回 204 → fetchText 得到空串，按「无 README」空态处理，不编内容。
-  const readmeQuery = usePluginReadme(namespace, slug, headlineVersion?.version ?? null, Boolean(detail.data))
-  const readme = readmeQuery.data?.trim() ? readmeQuery.data : null
+  // 优先使用选中版本冻结的 overview；未设置时读取该版本的 README 快照。
+  const readmeQuery = usePluginReadme(namespace, slug, selectedVersion,
+    Boolean(detail.data && !presentation.isPending && !presentation.data?.overview))
+  const readme = presentation.data?.overview?.trim() || (readmeQuery.data?.trim() ? readmeQuery.data : null)
   // 与技能侧同口径：作者本人（非只读）或平台超管才能彻底删插件；服务端同样只放这两种人。
   const canHardDeletePlugin = Boolean(
     detail.data && user && ((!ownerReadOnly && detail.data.ownerId === user.userId) || hasRole('SUPER_ADMIN')),
@@ -191,6 +247,30 @@ export function PluginDetailPage() {
       return
     }
     navigate({ to: '/plugins', search: { q: '', label: undefined, sort: 'newest', page: 0 } })
+  }
+  const showVersion = (version: string) => {
+    setPreviewNode(null)
+    navigate({ to: '/plugins/$namespace/$slug', params: { namespace, slug },
+      search: { ...search, version }, replace: true })
+  }
+  const downloadPreviewFile = () => {
+    if (!fileBase || !previewNode) return
+    const link = document.createElement('a')
+    link.href = `${fileBase}/download?${new URLSearchParams({ path: previewNode.path })}`
+    link.download = previewNode.name
+    link.click()
+  }
+  const openPackageLink = (href: string, event: MouseEvent<HTMLAnchorElement>, currentPath?: string) => {
+    const resolution = resolvePackageRelativeLink(href, currentPath, files)
+    if (resolution.status === 'ignored') return
+    event.preventDefault()
+    if (resolution.status === 'matched') {
+      const file = resolution.file
+      setPreviewNode({ id: file.filePath, name: file.filePath.split('/').at(-1) ?? file.filePath,
+        path: file.filePath, type: 'file', file, depth: 0 })
+      return
+    }
+    toast.error(t('skillDetail.packageLinkMissingTitle'), t('skillDetail.packageLinkMissingDescription'))
   }
 
   // 删除成功后插件已不存在：按来源回列表（与返回按钮同一落点），不做「留在原地看 404」。
@@ -408,21 +488,23 @@ export function PluginDetailPage() {
         <Tabs key={search.version} defaultValue={search.version ? "versions" : "overview"}>
           <TabsList className="max-w-full flex-wrap h-auto">
             <TabsTrigger data-analytics-id="plugin.overview.tab" value="overview">{t('plugin.detail.tabOverview')}</TabsTrigger>
+            <TabsTrigger data-analytics-id="plugin.files.tab" value="files">{t('skillDetail.tabFiles')}</TabsTrigger>
             <TabsTrigger data-analytics-id="plugin.versions.tab" value="versions">{t('plugin.detail.tabVersions')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="mt-6 space-y-6">
-            {/* 概述与技能详情页同名同职责：正文就是 README（提交时快照、Markdown），
+            {/* 概述与技能详情页同名同职责：先用冻结 overview，再回退 README（Markdown），
                 来源标签、无正文时的空态（含摘要）与「展开全文」折叠都按同一形态呈现。
                 安装区不在这里：PRD §5.1 只要一条提示词，位置与技能侧一样落在右侧栏。 */}
             {readme ? (
               <Card className="p-8 space-y-4">
-                <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                {!presentation.data?.overview && <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
                   {t('plugin.detail.documentationSource', { path: 'README.md' })}
-                </div>
-                <PluginReadme content={readme} />
+                </div>}
+                <PluginReadme content={readme} onLinkClick={(href, event) =>
+                  openPackageLink(href, event, presentation.data?.overview ? undefined : 'README.md')} />
               </Card>
-            ) : readmeQuery.isPending && readmeQuery.isFetching ? (
+            ) : (presentation.isPending && presentation.isFetching) || (readmeQuery.isPending && readmeQuery.isFetching) ? (
               // 骨架只在真正取数时出现：没有可读版本时 query 是 disabled，isPending 恒 true，
               // 不能把它当成「加载中」（否则一版都没有的插件会永远转圈）。
               <Card className="p-8 space-y-3" role="status" aria-label={t('plugin.detail.readmeTitle')}>
@@ -430,7 +512,7 @@ export function PluginDetailPage() {
                 <div className="h-4 w-full animate-shimmer rounded" />
                 <div className="h-4 w-5/6 animate-shimmer rounded" />
               </Card>
-            ) : readmeQuery.isError ? (
+            ) : presentation.isError || readmeQuery.isError ? (
               // 与技能侧「文档不可用」同一块：正文取不到时如实说明，不拿摘要顶替正文。
               <Card className="p-8 text-center">
                 <div className="text-base font-semibold text-foreground">{t('plugin.detail.readmeUnavailableTitle')}</div>
@@ -468,6 +550,18 @@ export function PluginDetailPage() {
             )}
           </TabsContent>
 
+          <TabsContent value="files" className="mt-6">
+            {fileListing.isPending && fileListing.isFetching ? (
+              <Card role="status" className="p-8 text-muted-foreground">{t('common.loading')}</Card>
+            ) : fileListing.isError ? (
+              <Card role="alert" className="p-8 text-destructive">{t('plugin.review.files.error')}</Card>
+            ) : files.length > 0 ? (
+              <FileTree files={files} onFileClick={setPreviewNode} analyticsId="plugin.file.open" />
+            ) : (
+              <Card className="p-8 text-center text-muted-foreground">{t('plugin.review.files.empty')}</Card>
+            )}
+          </TabsContent>
+
           <TabsContent value="versions" className="mt-6">
             <Card className="p-6">
               {versionRows.length > 0 ? (
@@ -502,6 +596,10 @@ export function PluginDetailPage() {
                             )}
                           </span>
                           <div className="flex flex-wrap items-center gap-3">
+                            <Button size="sm" variant="outline" disabled={version.version === selectedVersion}
+                              data-analytics-id="plugin.version.view" onClick={() => showVersion(version.version ?? '')}>
+                              {t(version.version === selectedVersion ? 'skillDetail.viewingThisVersion' : 'skillDetail.viewThisVersion')}
+                            </Button>
                             {version.publishedAt && (
                               // 与技能侧同形：默认口径（日期 + 时分），不再只给到日。
                               <span className="text-sm text-muted-foreground">
@@ -532,11 +630,24 @@ export function PluginDetailPage() {
 
       {/* Sidebar —— 卡片与顺序对齐技能详情页：统计 → 安装 → 在途 → 扫描报告 → 标签 → 生命周期 → 治理 */}
       <aside className="w-full lg:w-80 flex-shrink-0 space-y-5">
+        {files.length > 0 && <Card className="p-5 space-y-3">
+          <button type="button" data-analytics-id="plugin.browser.toggle"
+            className="flex w-full items-center gap-2 text-left" aria-expanded={fileBrowserOpen}
+            onClick={() => setFileBrowserOpen(open => !open)}>
+            <Folder className="h-4 w-4 text-muted-foreground" />
+            <span className="text-sm font-semibold font-heading">{t('fileTree.title')}</span>
+            <span className="ml-auto mr-2 text-xs text-muted-foreground">{files.length}</span>
+            <ChevronDown className={cn('h-4 w-4 transition-transform', fileBrowserOpen && 'rotate-180')} />
+          </button>
+          {fileBrowserOpen && <div className="max-h-[400px] overflow-y-auto -mx-5 px-5">
+            <FileTree files={files} onFileClick={setPreviewNode} analyticsId="plugin.file.open" bare />
+          </div>}
+        </Card>}
         <Card className="p-5 space-y-5">
           <div className="flex items-center justify-between">
             <div className="text-sm text-muted-foreground">{t('plugin.detail.version')}</div>
             <div className="max-w-[11rem] break-all text-right font-mono font-semibold leading-snug text-foreground">
-              {headlineVersion?.version ? `v${headlineVersion.version}` : '—'}
+              {selectedVersion ? `v${selectedVersion}` : '—'}
             </div>
           </div>
 
@@ -600,7 +711,7 @@ export function PluginDetailPage() {
           </Card>
         )}
 
-        {user && detail.data.canManageLifecycle && scanVersion && (
+        {user && (detail.data.canManageLifecycle || hasRole('SKILL_ADMIN') || hasRole('SUPER_ADMIN')) && scanVersion && (
           <PluginScanReport namespace={namespace} slug={slug} version={scanVersion} />
         )}
 
@@ -611,7 +722,7 @@ export function PluginDetailPage() {
         {/* 生命周期：与技能详情页同一张卡、同一信息顺序——提示语 → 三个信息盒
             （当前公开版本 / 待审核版本 / 容器状态）→ 分隔线后的动作区。
             删除权限比生命周期更窄（作者本人或超管），服务端同样只放这两种人。 */}
-        {user && detail.data.canManageLifecycle && (
+        {detail.data.canManageLifecycle && (
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <RefreshCw className="w-4 h-4 text-muted-foreground" />
@@ -636,7 +747,7 @@ export function PluginDetailPage() {
                   {t('plugin.detail.lifecyclePendingVersionLabel')}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-foreground">
-                  {hasInFlightVersion && ownerPreviewVersion
+                  {hasPendingOwnerPreview && ownerPreviewVersion
                     ? t('plugin.detail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
                     : t('plugin.detail.lifecycleNoPendingVersion')}
                 </div>
@@ -652,8 +763,8 @@ export function PluginDetailPage() {
             </div>
             <div className="flex flex-col gap-3 border-t border-border/40 pt-3">
               {detail.data.status === 'ACTIVE' && !detail.data.hidden && publishedVersion && (
-                <PluginVisibilityDialog key={user.userId + '/' + coordinate} namespace={namespace} slug={slug}
-                  visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasInFlightVersion} />
+               <PluginVisibilityDialog key={(user?.userId ?? 'anonymous') + '/' + coordinate} namespace={namespace} slug={slug}
+                  visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasPendingOwnerPreview} />
               )}
               <PluginLifecycleControl namespace={namespace} slug={slug} name={displayName}
                 status={detail.data.status} canManage hasPublishedVersion={Boolean(publishedVersion)} />
@@ -664,17 +775,23 @@ export function PluginDetailPage() {
           </Card>
         )}
 
-        {user && hasRole('SUPER_ADMIN') && detail.data.status !== 'ARCHIVED' && (
+        {(hasRole('SKILL_ADMIN') || hasRole('SUPER_ADMIN')) && (
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-muted-foreground" />
               <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.governanceTitle')}</span>
             </div>
-            <PluginGovernanceControl pluginId={detail.data.id} namespace={namespace} slug={slug} name={displayName}
-              status={detail.data.status} hidden={detail.data.hidden} canGovern />
+            {hasRole('SUPER_ADMIN') && <PluginGovernanceControl pluginId={detail.data.id} namespace={namespace} slug={slug} name={displayName}
+              status={detail.data.status} hidden={detail.data.hidden} canGovern />}
           </Card>
         )}
       </aside>
+      <FilePreviewDialog open={previewNode != null} onOpenChange={open => { if (!open) setPreviewNode(null) }}
+        node={previewNode} content={preview.data ?? null} isLoading={preview.isFetching}
+        error={preview.error} onDownload={downloadPreviewFile}
+        maxPreviewBytes={fileListing.data?.limits.maxTextBytes}
+        onLinkClick={(href, event) => openPackageLink(href, event, previewNode?.path)}
+        closeAnalyticsId="plugin.file.close" downloadAnalyticsId="plugin.file.download" copyAnalyticsId="plugin.file.copy" />
     </div>
   )
 }

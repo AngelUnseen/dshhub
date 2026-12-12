@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,8 +34,9 @@ class PluginVersionPublicationMaterializerTest {
     private final ObjectStorageService storage = mock(ObjectStorageService.class);
 
     private PluginPackageMaterializer materializer() {
+        PluginMetadataParser parser = new PluginMetadataParser();
         return new PluginPackageMaterializer(storage, new TarGzPackageReader(),
-                new PluginPackageInspector(), new PluginMetadataParser(),
+                new PluginPackageInspector(), parser, new PluginPackageValidator(parser),
                 new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
                         512L * 1024L, 10, 8L * 1024L * 1024L), workRoot);
     }
@@ -49,7 +51,7 @@ class PluginVersionPublicationMaterializerTest {
         try (var gzip = new GzipCompressorOutputStream(output);
              var tar = new TarArchiveOutputStream(gzip)) {
             byte[] manifest = ("{\"name\":\"" + packageName
-                    + "\",\"version\":\"1.0.0\",\"dsh\":{\"bundle\":\"index.js\"}}")
+                    + "\",\"version\":\"1.0.0\",\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}")
                     .getBytes(StandardCharsets.UTF_8);
             var entry = new TarArchiveEntry("package/package.json");
             entry.setSize(manifest.length);
@@ -57,7 +59,7 @@ class PluginVersionPublicationMaterializerTest {
             tar.write(manifest);
             tar.closeArchiveEntry();
             if (withPatch) {
-                byte[] patch = "patch: []\n".getBytes(StandardCharsets.UTF_8);
+                byte[] patch = "- insert:\n    - id: demo\n      name: demo\n".getBytes(StandardCharsets.UTF_8);
                 var patchEntry = new TarArchiveEntry("package/cordis.patch.yml");
                 patchEntry.setSize(patch.length);
                 tar.putArchiveEntry(patchEntry);
@@ -78,14 +80,14 @@ class PluginVersionPublicationMaterializerTest {
     }
 
     @Test
-    void materializationRejectsPackagesWithoutTheCordisPatchFile() throws Exception {
+    void materializationRejectsPackagesWithoutTheDeclaredPatchFile() throws Exception {
         // 预检放过、受理后才被绕过的包（或历史制品）不能在物化阶段进扫描与上架。
         byte[] bytes = tarball("demo", false);
         when(storage.getObject("plugin-packages/42/package.tgz"))
                 .thenReturn(new ByteArrayInputStream(bytes));
         assertThatThrownBy(() -> materializer().materializeForScan(version(bytes), "demo"))
-                .isInstanceOf(LocalizedDomainException.class)
-                .extracting("errorCode").isEqualTo("PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING");
+                .isInstanceOf(DomainBadRequestException.class)
+                .hasMessageContaining("error.plugin.publish.package.invalid");
     }
 
     @Test

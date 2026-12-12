@@ -543,16 +543,16 @@ class RouteSecurityPolicyRegistryTest {
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo/versions"));
-        // 两段式发布：preview / publish 必须登录。
+        // 预检与发布：package-preview / publish 必须登录。
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
-                registry.accessLevel("POST", "/api/v1/plugins/preview"));
+                registry.accessLevel("POST", "/api/v1/plugins/package-preview"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("POST", "/api/v1/plugins/team/foo/publish"));
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("POST", "/api/web/plugins/team/foo/publish"));
-        // 顺序钉子：publish 是"两段 + 动词"，不会被 detail 通配吃掉；但 preview 是单段，
+        // 顺序钉子：publish 是"两段 + 动词"，不会被 detail 通配吃掉；但 package-preview 是单段，
         // 一旦哪天有人补一条 permitAll(GET, "/api/v1/plugins/*") 就会漏，所以显式钉住它在前。
-        assertTrue(indexOf(HttpMethod.POST, "/api/v1/plugins/preview")
+        assertTrue(indexOf(HttpMethod.POST, "/api/v1/plugins/package-preview")
                 < indexOf(HttpMethod.GET, "/api/v1/plugins/*/*"),
                 "the preview policy must be declared before the public plugin detail pattern");
     }
@@ -604,12 +604,12 @@ class RouteSecurityPolicyRegistryTest {
         // 顺序钉子：保留段条目都必须排在 plugins/*/* 之前。
         int wildcard = indexOf(HttpMethod.GET, "/api/v1/plugins/*/*");
         assertTrue(wildcard >= 0);
-        assertReservedPrecedes(wildcard, HttpMethod.POST, "/api/v1/plugins/preview");
+        assertReservedPrecedes(wildcard, HttpMethod.POST, "/api/v1/plugins/package-preview");
         assertReservedPrecedes(wildcard, HttpMethod.GET, "/api/v1/plugins/scan-reports/**");
         assertReservedPrecedes(wildcard, HttpMethod.GET, "/api/v1/plugins/reports/**");
         int webWildcard = indexOf(HttpMethod.GET, "/api/web/plugins/*/*");
         assertTrue(webWildcard >= 0, "the web plugin detail wildcard must stay declared");
-        assertReservedPrecedes(webWildcard, HttpMethod.POST, "/api/web/plugins/preview");
+        assertReservedPrecedes(webWildcard, HttpMethod.POST, "/api/web/plugins/package-preview");
         assertReservedPrecedes(webWildcard, HttpMethod.GET, "/api/web/plugins/scan-reports/**");
         assertReservedPrecedes(webWildcard, HttpMethod.GET, "/api/web/plugins/reports/**");
     }
@@ -628,10 +628,10 @@ class RouteSecurityPolicyRegistryTest {
             assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
             assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);
         }
-        // 写路径同期也不开：本期没有 CLI 发布插件，preview 会解包、publish 会落版本，
+        // 写路径同期也不开：本期没有 CLI 发布插件，package-preview 会解包、publish 会落版本，
         // 两者都必须只认浏览器会话。这里钉住"不给 token 留口子"，防止哪天有人
         // 顺手配一条 require(..., "skill:submit") 就把现有 CLI 凭据变成插件发布权。
-        assertFalse(registry.authorizeApiToken("POST", "/api/v1/plugins/preview",
+        assertFalse(registry.authorizeApiToken("POST", "/api/v1/plugins/package-preview",
                 ALL_SCOPES).allowed());
         assertFalse(registry.authorizeApiToken("POST", "/api/v1/plugins/team/foo/publish",
                 ALL_SCOPES).allowed());

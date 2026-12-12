@@ -240,6 +240,15 @@ public class ReviewPluginDetailAppService {
         long startedAt = clock.millis();
         requireEnabled();
         PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles, transport, Operation.LIST);
+        return listAuthorizedVersion(version, userId, transport);
+    }
+
+    /** Detail-page access is checked by PluginQueryService before calling this method. */
+    public StagedFileListing listAuthorizedVersion(PluginVersion version, String userId,
+                                                   AuditRequestContext transport) {
+        long startedAt = clock.millis();
+        requireEnabled();
+        Long versionId = version.getId();
         try (VersionContentSource source = openSource(version, Operation.LIST)) {
             StagedFileListing listing = source.listing();
             meter("ok");
@@ -256,6 +265,15 @@ public class ReviewPluginDetailAppService {
         long startedAt = clock.millis();
         requireEnabled();
         PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles, transport, Operation.TEXT);
+        return readAuthorizedVersionText(version, path, userId, transport);
+    }
+
+    /** Detail-page access is checked by PluginQueryService before calling this method. */
+    public StagedFilePayload readAuthorizedVersionText(PluginVersion version, String path,
+                                                       String userId, AuditRequestContext transport) {
+        long startedAt = clock.millis();
+        requireEnabled();
+        Long versionId = version.getId();
         requireValidPath(path);
         try (VersionContentSource source = openSource(version, Operation.TEXT)) {
             StagedFileEntry entry = findEntry(source.listing(), path);
@@ -293,6 +311,15 @@ public class ReviewPluginDetailAppService {
         long startedAt = clock.millis();
         requireEnabled();
         PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles, transport, Operation.DOWNLOAD);
+        return downloadAuthorizedVersionFile(version, path, userId, transport);
+    }
+
+    /** Detail-page access is checked by PluginQueryService before calling this method. */
+    public StagedFilePayload downloadAuthorizedVersionFile(PluginVersion version, String path,
+                                                           String userId, AuditRequestContext transport) {
+        long startedAt = clock.millis();
+        requireEnabled();
+        Long versionId = version.getId();
         requireValidPath(path);
         try (VersionContentSource source = openSource(version, Operation.DOWNLOAD)) {
             StagedFileEntry entry = findEntry(source.listing(), path);

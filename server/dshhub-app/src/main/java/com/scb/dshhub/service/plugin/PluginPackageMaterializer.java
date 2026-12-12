@@ -58,6 +58,7 @@ public class PluginPackageMaterializer {
     private final TarGzPackageReader tarGzPackageReader;
     private final PluginPackageInspector inspector;
     private final PluginMetadataParser metadataParser;
+    private final PluginPackageValidator packageValidator;
     private final ArchiveLimits archiveLimits;
     private final Path workRoot;
 
@@ -67,9 +68,10 @@ public class PluginPackageMaterializer {
                                      TarGzPackageReader tarGzPackageReader,
                                      PluginPackageInspector inspector,
                                      PluginMetadataParser metadataParser,
+                                     PluginPackageValidator packageValidator,
                                      ArchiveLimits archiveLimits,
                                      @Value("${dshhub.plugin.staging.work-root:}") String workRoot) {
-        this(objectStorage, tarGzPackageReader, inspector, metadataParser, archiveLimits,
+        this(objectStorage, tarGzPackageReader, inspector, metadataParser, packageValidator, archiveLimits,
                 workRoot == null || workRoot.isBlank()
                         ? Path.of(System.getProperty("java.io.tmpdir"), "dshhub-plugin-staging")
                         : Path.of(workRoot));
@@ -79,12 +81,14 @@ public class PluginPackageMaterializer {
                                      TarGzPackageReader tarGzPackageReader,
                                      PluginPackageInspector inspector,
                                      PluginMetadataParser metadataParser,
+                                     PluginPackageValidator packageValidator,
                                      ArchiveLimits archiveLimits,
                                      Path workRoot) {
         this.objectStorage = objectStorage;
         this.tarGzPackageReader = tarGzPackageReader;
         this.inspector = inspector;
         this.metadataParser = metadataParser;
+        this.packageValidator = packageValidator;
         this.archiveLimits = archiveLimits;
         this.workRoot = workRoot;
     }
@@ -132,9 +136,8 @@ public class PluginPackageMaterializer {
                     .orElseThrow(() -> new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING", Map.of("sourceType", version.getSubmissionSource().dbValue())));
             PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
             // 物化是所有来源（zip / folder / git）的共同出口，这里再拦一次：
-            // 预检与受理之间若被绕过，或历史制品缺补丁清单，都不能进扫描与上架。
-            inspector.requireBundlePatch(
-                    archive.findRootFile(PluginPackageInspector.BUNDLE_PATCH_FILE).isPresent());
+            // 预检与受理之间若被绕过，或历史制品的 bundle 无效，都不能进扫描与上架。
+            packageValidator.requireValid(archive, metadata);
             if (!packageName.equals(metadata.name()) || !version.getVersion().equals(metadata.version())) {
                 throw new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of());
             }

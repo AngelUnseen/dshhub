@@ -203,6 +203,23 @@ class PluginQueryServiceTest {
     }
 
     @Test
+    void detailOverviewUsesFrozenOverrideThenPackageMetadataWithoutReadme() {
+        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
+        PluginVersion row = versions.findByPluginId(10L).stream()
+                .filter(version -> "1.1.0".equals(version.getVersion())).findFirst().orElseThrow();
+        var metadata = new com.scb.dshhub.domain.plugin.metadata.PluginMetadata(
+                "hello", "summary", "1.1.0", "# README", Map.of("dsh", Map.of("overview", "# Package")));
+        row.setParsedMetadataJson(com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson.toJson(metadata));
+        assertThat(service.readPluginDetailOverview("team-a", "hello", "1.1.0", null, Map.of(), Set.of()).overview())
+                .isEqualTo("# Package");
+
+        row.setParsedMetadataJson(com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson.toJson(
+                metadata.withPresentation(null, "# Custom", null)));
+        assertThat(service.readPluginDetailOverview("team-a", "hello", "1.1.0", null, Map.of(), Set.of()).overview())
+                .isEqualTo("# Custom");
+    }
+
+    @Test
     @DisplayName("未上架版本只对能管理的人可读；看不到详情的人也拿不到正文")
     void fileReusesTheDetailAccessGates() {
         Namespace namespace = namespace(1L, "team-a", "Team A", NamespaceStatus.ACTIVE);

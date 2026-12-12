@@ -1,0 +1,243 @@
+package com.scb.dshhub.service.plugin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.skill.validation.ValidationResult;
+import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+
+/**
+ * 插件包内容校验：{@code dsh.bundle.patch}、补丁 YAML 结构、DSH 版本兼容性。
+ *
+ * <p>断言的是规则本身，不看错误码——校验器只产出面向人的短句，错误码属于接口协议。
+ */
+class PluginPackageValidatorTest {
+
+    private final PluginMetadataParser parser = new PluginMetadataParser();
+    private final PluginPackageValidator validator = new PluginPackageValidator(parser);
+
+    private PackageArchive archive(String patchName, String patch, String... extraFiles) {
+        List<PackageArchive.File> files = new ArrayList<>();
+        files.add(new PackageArchive.File(patchName, patch.getBytes(StandardCharsets.UTF_8)));
+        for (String extra : extraFiles) {
+            files.add(new PackageArchive.File(extra, new byte[] {1}));
+        }
+        return new PackageArchive(files);
+    }
+
+    private ValidationResult validate(String manifest, PackageArchive archive) {
+        return validator.validate(archive, parser.parse(manifest.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void acceptsDeclaredNonDefaultPatchPath() {
+        var metadata = parser.parse(("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./config/custom.yml\"}},"
+                + "\"engines\":{\"dsh\":\">=0.2.0 <0.3.0\"}}")
+                .getBytes(StandardCharsets.UTF_8));
+        assertThat(validator.validate(archive("config/custom.yml",
+                "- insert:\n    - id: example\n      name: example\n"), metadata).passed()).isTrue();
+    }
+
+    @Test
+    void collectsMissingPatchMalformedYamlAndInvalidRange() {
+        var metadata = parser.parse(("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":[\"./missing.yml\",\"./broken.yml\"]}},"
+                + "\"engines\":{\"dsh\":\"banana\"}}")
+                .getBytes(StandardCharsets.UTF_8));
+        assertThat(validator.validate(archive("broken.yml", "not: [valid"), metadata).errors())
+                .hasSize(3);
+    }
+
+    @Test
+    void rejectsMissingLocalModuleReferencedByPatch() {
+        var metadata = parser.parse(("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}")
+                .getBytes(StandardCharsets.UTF_8));
+        assertThat(validator.validate(archive("cordis.patch.yml",
+                "- insert:\n    - id: demo\n      name: ./missing.js\n"), metadata).errors())
+                .anyMatch(error -> error.contains("Missing local plugin module"));
+    }
+
+    @Test
+    void acceptsLocalModuleThatExistsInThePackage() {
+        var metadata = parser.parse(("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}")
+                .getBytes(StandardCharsets.UTF_8));
+        assertThat(validator.validate(archive("cordis.patch.yml",
+                "- insert:\n    - id: demo\n      name: ./dist/index.js\n", "dist/index.js"), metadata)
+                .passed()).isTrue();
+    }
+
+    @Test
+    void rejectsPatchThatIsNotAnOperationList() {
+        var metadata = parser.parse(("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}")
+                .getBytes(StandardCharsets.UTF_8));
+
+        assertThat(validate(("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}"),
+                archive("cordis.patch.yml", "insert:\n  - id: demo\n")).errors())
+                .anyMatch(error -> error.startsWith("Bundle patch must be a nonempty YAML list"));
+        assertThat(validate(("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}"),
+                archive("cordis.patch.yml", "[]\n")).errors())
+                .anyMatch(error -> error.startsWith("Bundle patch must be a nonempty YAML list"));
+        assertThat(validator.validate(archive("cordis.patch.yml", "- insert: []\n"), metadata).errors())
+                .anyMatch(error -> error.contains("must be a nonempty module list"));
+    }
+
+    @Test
+    void rejectsUnknownOrAmbiguousOperations() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}";
+
+        assertThat(validate(manifest, archive("cordis.patch.yml",
+                "- disable:\n    - demo\n")).errors())
+                .anyMatch(error -> error.startsWith("Unsupported bundle patch operation 'disable'"));
+        assertThat(validate(manifest, archive("cordis.patch.yml",
+                "- insert:\n    - id: demo\n      name: demo\n  remove:\n    - demo\n")).errors())
+                .anyMatch(error -> error.contains("must contain exactly one operation"));
+    }
+
+    @Test
+    void insertRequiresIdAndName() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}";
+
+        assertThat(validate(manifest, archive("cordis.patch.yml",
+                "- insert:\n    - name: demo\n")).errors())
+                .anyMatch(error -> error.contains("is missing id"));
+        assertThat(validate(manifest, archive("cordis.patch.yml",
+                "- insert:\n    - id: demo\n")).errors())
+                .anyMatch(error -> error.contains("is missing name"));
+    }
+
+    @Test
+    void nameInsideModuleConfigIsNotTreatedAsAFileReference() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}";
+
+        assertThat(validate(manifest, archive("cordis.patch.yml",
+                "- insert:\n    - id: demo\n      name: '@team/plugin'\n"
+                        + "      config:\n        name: ./not-a-module-entry\n")).passed()).isTrue();
+    }
+
+    @Test
+    @Timeout(10)
+    void selfReferencingAliasesDoNotLoopForever() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}";
+
+        assertThatCode(() -> validate(manifest, archive("cordis.patch.yml",
+                "- disabled: &a\n    - *a\n"))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void overrideAndRemoveNeedIdentifiers() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}";
+
+        assertThat(validate(manifest, archive("cordis.patch.yml",
+                "- override:\n    config:\n      port: 8080\n")).errors())
+                .anyMatch(error -> error.contains("must identify a module by id"));
+        assertThat(validate(manifest, archive("cordis.patch.yml",
+                "- remove:\n    - demo\n    - other\n")).passed()).isTrue();
+    }
+
+    @Test
+    void enginesDshRangeIsValidatedWithARealSemverGrammar() {
+        assertThat(PluginPackageValidator.validRange(">=0.2.0 <0.3.0")).isTrue();
+        assertThat(PluginPackageValidator.validRange("^1.2.3")).isTrue();
+        assertThat(PluginPackageValidator.validRange("~1.2")).isTrue();
+        assertThat(PluginPackageValidator.validRange("1.x")).isTrue();
+        assertThat(PluginPackageValidator.validRange("1.2.3 - 2.0.0")).isTrue();
+        assertThat(PluginPackageValidator.validRange("^1.2.3 || ^2.0.0")).isTrue();
+        assertThat(PluginPackageValidator.validRange("1.2.3")).isTrue();
+
+        assertThat(PluginPackageValidator.validRange("banana")).isFalse();
+        assertThat(PluginPackageValidator.validRange("1.2.3.4")).isFalse();
+        assertThat(PluginPackageValidator.validRange(">=1.0.0 <")).isFalse();
+        assertThat(PluginPackageValidator.validRange("^")).isFalse();
+        assertThat(PluginPackageValidator.validRange("latest")).isFalse();
+        assertThat(PluginPackageValidator.validRange("||")).isFalse();
+        assertThat(PluginPackageValidator.validRange("1.0.0 || ")).isFalse();
+        assertThat(PluginPackageValidator.validRange(null)).isFalse();
+    }
+
+    @Test
+    void undeclaredEnginesFallBackToDshPeerDependencies() {
+        assertThat(validate("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./p.yml\"}},"
+                + "\"peerDependencies\":{\"@deepseek-ai/dsh\":\"^0.2.0\"}}",
+                archive("p.yml", "- remove: demo\n")).passed()).isTrue();
+
+        assertThat(validate("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./p.yml\"}},"
+                + "\"peerDependencies\":{\"@deepseek-ai/dsh\":\"banana\"}}",
+                archive("p.yml", "- remove: demo\n")).errors())
+                .anyMatch(error -> error.startsWith("Invalid DSH peer dependency SemVer range"));
+
+        // 非 DSH 的 peer 与版本兼容性无关，不参与判定。
+        assertThat(validate("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./p.yml\"}},"
+                + "\"peerDependencies\":{\"react\":\"banana\"}}",
+                archive("p.yml", "- remove: demo\n")).passed()).isTrue();
+    }
+
+    @Test
+    void declaredEntryMustExist() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./p.yml\"}},\"main\":\"./dist/index.js\"}";
+
+        assertThat(validate(manifest, archive("p.yml", "- remove: demo\n")).errors())
+                .anyMatch(error -> error.startsWith("Missing declared plugin entry"));
+        assertThat(validate(manifest, archive("p.yml", "- remove: demo\n", "dist/index.js")).passed())
+                .isTrue();
+    }
+
+    @Test
+    void missingOrUnparsableManifestIsReportedWithoutAnException() {
+        assertThat(validator.validate(new PackageArchive(List.of())).errors())
+                .containsExactly("Missing required file: package.json at root");
+
+        var broken = new PackageArchive(List.of(
+                new PackageArchive.File("package.json", "{\"name\":\"x\",".getBytes(StandardCharsets.UTF_8))));
+        assertThat(validator.validate(broken).errors()).singleElement()
+                .asString().startsWith("Invalid package.json:");
+    }
+
+    @Test
+    void requireValidThrowsTheSharedPublishMessage() {
+        // 声明了 dsh.bundle 却没声明 dsh.bundle.patch：清单合法，包内容不合规。
+        var metadata = parser.parse(("{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":true}}").getBytes(StandardCharsets.UTF_8));
+        var manifestWithoutPatch = new PackageArchive(List.of());
+        assertThatThrownBy(() -> validator.requireValid(manifestWithoutPatch, metadata))
+                .isInstanceOf(DomainBadRequestException.class)
+                .hasMessageContaining("error.plugin.publish.package.invalid");
+    }
+
+    @Test
+    void validationHasNoTimeBudgetProblemsOnLargePatchLists() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./p.yml\"}}}";
+        StringBuilder patch = new StringBuilder();
+        for (int index = 0; index < 2000; index++) {
+            patch.append("- insert:\n    - id: demo").append(index)
+                    .append("\n      name: '@team/plugin'\n");
+        }
+        long started = System.nanoTime();
+        assertThat(validate(manifest, archive("p.yml", patch.toString())).passed()).isTrue();
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(10));
+    }
+}

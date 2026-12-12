@@ -31,13 +31,16 @@ public class PluginPublishAppService {
 
     private final PluginPublishAccessGuard accessGuard;
     private final PluginPackageIntakeService intake;
+    private final PluginPackageValidator validator;
     private final PluginVersionAcceptService acceptService;
 
     public PluginPublishAppService(PluginPublishAccessGuard accessGuard,
                                    PluginPackageIntakeService intake,
+                                   PluginPackageValidator validator,
                                    PluginVersionAcceptService acceptService) {
         this.accessGuard = Objects.requireNonNull(accessGuard);
         this.intake = Objects.requireNonNull(intake);
+        this.validator = Objects.requireNonNull(validator);
         this.acceptService = Objects.requireNonNull(acceptService);
     }
 
@@ -57,13 +60,16 @@ public class PluginPublishAppService {
         PluginVisibility visibility = requireVisibility(command.visibility());
         assertAvatarCommand(command);
         PluginPackageIntakeService.Prepared pkg = intake.prepare(command.packageCommand());
+        // 与预览同一条校验：包内容规则只存在一份，预览通过后不会再因为包内容被拒。
+        validator.requireValid(pkg.archive(), pkg.metadata());
         if ((command.expectedSlug() != null && !command.expectedSlug().equals(com.scb.dshhub.domain.plugin.validation.PluginSlugRules.fromPackageName(pkg.packageName())))
                 || (command.expectedPackageName() != null && !command.expectedPackageName().equals(pkg.packageName()))) {
             throw new DomainBadRequestException("error.badRequest");
         }
         assertWarningsConfirmed(pkg.warnings(), command.confirmedWarnings());
-        // 与技能侧 SkillPublishService 的 isSuperAdmin 同义：直发是提交时身份，落成版本上的标记。
-        boolean autoPublish = platformRoles != null && platformRoles.contains("SUPER_ADMIN");
+        // 与技能侧同口径：只有会话中的 SUPER_ADMIN 直发，API token 提交仍走普通流程。
+        boolean autoPublish = tokenCapabilities == null
+                && platformRoles != null && platformRoles.contains("SUPER_ADMIN");
         return acceptService.accept(pkg, command, namespace, visibility, actorId, autoPublish,
                 tokenCapabilities, auditContext);
     }
@@ -82,19 +88,21 @@ public class PluginPublishAppService {
     }
 
     /**
-     * 确认项必须覆盖解析产生的全部提示。
+     * 确认项必须覆盖解析产生的全部提示（与技能侧 {@code SkillPublishController} 同一条闸门）。
      *
      * <p>只校验「有没有漏」，不校验「有没有多」：前端可能因为版本回退多带一个旧的提示码，
      * 那不是风险，拒绝它只会制造无意义的失败。
+     *
+     * <p>一次报全部漏确认项而不是第一条：用户要勾的是一张清单，分多次拒会让人反复试。
      */
     private void assertWarningsConfirmed(List<String> warnings, List<String> confirmed) {
-        for (String warning : warnings) {
-            if (!confirmed.contains(warning)) {
-                throw new DomainBadRequestException("plugin.error.warningsUnconfirmed",
-                        "PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED",
-                        Map.of("unconfirmed", List.of(warning)));
-            }
+        List<String> unconfirmed = warnings.stream().filter(warning -> !confirmed.contains(warning)).toList();
+        if (unconfirmed.isEmpty()) {
+            return;
         }
+        throw new DomainBadRequestException("error.plugin.publish.precheck.confirmRequired",
+                "PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED",
+                Map.of("unconfirmed", unconfirmed));
     }
 
     private PluginVisibility requireVisibility(String raw) {
