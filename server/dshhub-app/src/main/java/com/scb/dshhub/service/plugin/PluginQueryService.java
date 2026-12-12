@@ -291,7 +291,7 @@ public class PluginQueryService {
      * （见 {@code SkillController#getFileContent}）。插件版本只保留 README 快照（提交 / 物化时按
      * {@code PluginPackageInspector#MAX_README_CHARS} 截断入库），不落其余文件，因此：
      * <ul>
-     *   <li>{@code path} 必须是包根 README 的候选名字（与 {@code PackageArchive#findReadme} 同一组，
+     *   <li>{@code path} 必须是包根 README 的候选名字（与 {@code PackageEntries#findReadme} 同一组，
      *       大小写不敏感），其余路径一律按「文件不存在」回 404——不假装能读任意文件；</li>
      *   <li>版本不可见（未上架且调用方管不了）时与技能侧 {@code assertPreviewAccessible} 同口径回 400。</li>
      * </ul>
@@ -346,7 +346,7 @@ public class PluginQueryService {
         return new PluginPresentationResponse(null, overview);
     }
 
-    /** Authorize a detail-page file request before any archive or stored file is opened. */
+    /** Authorize a detail-page file request before any entries or stored file is opened. */
     @Transactional(readOnly = true)
     public PluginVersion readableFileVersion(String namespace, String slug, String version,
             String actor, Map<Long, NamespaceRole> roles, Set<String> platformRoles) {
@@ -390,7 +390,7 @@ public class PluginQueryService {
             "README.md", "body.md", "README.markdown", "README", "body", "README.txt", "readme.txt");
 
     /**
-     * 包根 README 的候选文件名，与 {@code PackageArchive#findReadme} 同一组规则（大小写不敏感，
+     * 包根 README 的候选文件名，与 {@code PackageEntries#findReadme} 同一组规则（大小写不敏感，
      * 只认包根一层）；{@code path} 只允许这一组名字，避免把「读 README」伪装成「读任意文件」。
      */
     private static boolean isReadmePath(String path) {

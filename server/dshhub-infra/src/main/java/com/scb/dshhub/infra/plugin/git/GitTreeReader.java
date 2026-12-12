@@ -6,7 +6,8 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,14 +28,14 @@ public final class GitTreeReader {
     private GitTreeReader() {
     }
 
-    public static PackageArchive read(Path root, ArchiveLimits limits) {
+    public static List<PackageEntry> read(Path root, ArchiveLimits limits) {
         if (root == null || !Files.isDirectory(root)) {
             throw unsafe("TREE_MISSING", "");
         }
         if (Files.exists(root.resolve(".gitmodules"))) {
             throw unsafe("SUBMODULE", ".gitmodules");
         }
-        List<PackageArchive.File> files = new ArrayList<>();
+        List<PackageEntry> files = new ArrayList<>();
         long totalBytes = 0L;
         try (Stream<Path> walk = Files.walk(root)) {
             for (Path path : walk.toList()) {
@@ -59,7 +60,9 @@ public final class GitTreeReader {
                 if (totalBytes > limits.maxUncompressedBytes() || bytes.length > limits.maxEntryBytes()) {
                     throw unsafe("TREE_TOO_LARGE", relative);
                 }
-                files.add(new PackageArchive.File(relative.replace('\\', '/'), bytes));
+                String posixPath = relative.replace('\\', '/');
+                files.add(new PackageEntry(posixPath, bytes, bytes.length,
+                        PackageEntries.contentTypeOf(posixPath)));
             }
         } catch (IOException e) {
             throw new IllegalStateException("failed to read the cloned git tree", e);
@@ -67,7 +70,7 @@ public final class GitTreeReader {
         if (files.isEmpty()) {
             throw unsafe("EMPTY_TREE", "");
         }
-        return new PackageArchive(files);
+        return files;
     }
 
     private static boolean isGitInternal(String relative) {

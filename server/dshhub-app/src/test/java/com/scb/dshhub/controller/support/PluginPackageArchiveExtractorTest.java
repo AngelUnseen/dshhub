@@ -10,7 +10,8 @@ import static org.mockito.Mockito.when;
 import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.infra.plugin.archive.SafeZipExtractor;
 import com.scb.dshhub.service.plugin.PluginGitPreviewSource;
 import java.io.ByteArrayOutputStream;
@@ -43,7 +44,7 @@ class PluginPackageArchiveExtractorTest {
 
         assertThat(result.isGit()).isFalse();
         assertThat(result.repositoryUrl()).isNull();
-        assertThat(result.archive().find("package.json")).isPresent();
+        assertThat(PackageEntries.find(result.entries(), "package.json")).isPresent();
     }
 
     @Test
@@ -58,8 +59,8 @@ class PluginPackageArchiveExtractorTest {
 
     @Test
     void repositoryUrlTakesPrecedenceOverUploadedBytes() {
-        PackageArchive archive = new PackageArchive(List.of(
-                new PackageArchive.File("package.json", new byte[] {1})));
+        List<PackageEntry> archive = List.of(
+                new PackageEntry("package.json", new byte[] {1}, 1, PackageEntries.contentTypeOf("package.json")));
         when(gitSource.preview(any())).thenReturn(new PluginGitPreviewSource.Result(
                 new GitResolvedRef("main", "a".repeat(40), Instant.parse("2026-12-09T00:00:00Z")),
                 archive));
@@ -67,7 +68,7 @@ class PluginPackageArchiveExtractorTest {
         var result = extractor.extract(new byte[] {1, 2, 3}, "https://git.example.com/team/demo");
 
         assertThat(result.isGit()).isTrue();
-        assertThat(result.archive()).isSameAs(archive);
+        assertThat(result.entries()).isEqualTo(archive);
         assertThat(result.repositoryUrl()).isEqualTo("https://git.example.com/team/demo.git");
         assertThat(result.ref().branch()).isEqualTo("main");
     }

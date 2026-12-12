@@ -54,13 +54,20 @@ class PluginMigrationGuardrailBaselineTest {
 
         assertThat(pluginMigrations).containsExactly("V10001__plugin_market.sql");
         String sql = Files.readString(migrationDir().resolve(pluginMigrations.get(0)));
-        for (String table : List.of("plugin", "plugin_label", "plugin_version", "plugin_scan_report",
-                "plugin_submission", "plugin_scan_waiver", "plugin_stat_event", "plugin_stat_daily",
-                "plugin_index_state", "plugin_report")) {
+        for (String table : List.of("plugin", "plugin_label", "plugin_version", "plugin_file",
+                "plugin_avatar_upload", "plugin_publication_task", "plugin_version_stats",
+                "plugin_index_state", "plugin_report", "plugin_storage_delete_compensation")) {
             assertThat(sql).contains("CREATE TABLE " + table + " (");
         }
         assertThat(sql).contains("INSERT INTO plugin_index_state (id, dirty) VALUES (1, TRUE)");
         assertThat(sql).contains("uq_review_task_plugin_version_pending");
         assertThat(sql).doesNotContain("category VARCHAR");
+        // 过渡态不复存在：插件市场只占一个迁移号，不允许再拆成 V10002.. 的补丁。
+        // 断言前先剥掉 `--` 注释行——文件头会解释这些过渡态为什么不存在，那不是建表语句。
+        String ddl = sql.lines()
+                .filter(line -> !line.stripLeading().startsWith("--"))
+                .reduce("", (left, right) -> left + "\n" + right);
+        assertThat(ddl).doesNotContain("CREATE TABLE plugin_submission (", "CREATE TABLE plugin_scan_report (",
+                "CREATE TABLE plugin_preview (", "staged_tarball_key");
     }
 }

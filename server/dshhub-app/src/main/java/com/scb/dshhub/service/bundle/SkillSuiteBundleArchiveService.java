@@ -27,7 +27,7 @@ import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/** Stages and analyzes one uploaded Bundle without retaining the expanded archive in heap memory. */
+/** Stages and analyzes one uploaded Bundle without retaining the expanded entries in heap memory. */
 @Service
 public class SkillSuiteBundleArchiveService {
 
@@ -57,10 +57,10 @@ public class SkillSuiteBundleArchiveService {
 
     public StagedBundleAnalysis stageAndAnalyze(MultipartFile upload) throws IOException {
         if (upload == null || upload.isEmpty()) {
-            throw invalid("Bundle archive is empty");
+            throw invalid("Bundle entries is empty");
         }
         if (upload.getSize() > maxArchiveSize) {
-            throw invalid("Bundle archive exceeds max compressed size " + maxArchiveSize);
+            throw invalid("Bundle entries exceeds max compressed size " + maxArchiveSize);
         }
 
         String stagingId = UUID.randomUUID().toString();
@@ -120,10 +120,10 @@ public class SkillSuiteBundleArchiveService {
         try (InputStream raw = upload.getInputStream();
              DigestInputStream input = new DigestInputStream(raw, digest);
              OutputStream output = new BufferedOutputStream(Files.newOutputStream(archivePath))) {
-            copied = copyBounded(input, output, maxArchiveSize, "Bundle archive");
+            copied = copyBounded(input, output, maxArchiveSize, "Bundle entries");
         }
         if (upload.getSize() >= 0 && upload.getSize() != copied) {
-            throw invalid("Bundle archive size changed during upload");
+            throw invalid("Bundle entries size changed during upload");
         }
         return HexFormat.of().formatHex(digest.digest());
     }

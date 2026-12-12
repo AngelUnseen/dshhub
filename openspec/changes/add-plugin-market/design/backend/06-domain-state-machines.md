@@ -36,6 +36,15 @@ stateDiagram-v2
 | 已隐藏 `HIDDEN` | `status=ACTIVE && hidden` | 下架或治理隐藏，`latest_version_id` 保留 |
 | 已归档 `ARCHIVED` | `status=ARCHIVED` | 终态，禁止新版本与分发 |
 
+> **落地回写（2026-12-12）**：本节下方两段是**切换前**的设计记录（"目录行在扫描通过时才创建、
+> 没有 DRAFT、没有提交单"）。落地形态是**版本自有生命周期**：`plugin_version` 从受理起就有 `DRAFT`
+> 行，状态机为 `DRAFT → SCANNING → SCAN_FAILED/UPLOADED → PENDING_REVIEW → PUBLISHING →
+> PUBLISH_FAILED/PUBLISHED → REJECTED/YANKED`，`plugin_submission` 表与 `PluginSubmitStateService`
+> 均已删除。权威定义见 `PluginVersionStatus` 与 `V10001__plugin_market.sql` 的
+> `ck_plugin_version_status`；本节涉及的三处旧迁移名（`V10003__plugin_status_drop_draft` /
+> `V10004__plugin_archive_replaces_removed` / `V10005__plugin_version_status_align_skill`）
+> 都是开发期草稿，最终收进同一个 `V10001`，库层不再有"删状态值/改状态值"的语句。
+>
 > **没有 `DRAFT`**：目录行在扫描通过、版本落库时才创建（`PluginSubmitStateService#ensurePlugin`），创建后同一事务内即可上架或停在待上架。草稿态既不可观测、也没有任何出边，已在 `V10003__plugin_status_drop_draft.sql` 中删除。
 >
 > **没有 `PENDING` / `PUBLISHED` / `HIDDEN` / `BLOCKED` / `REMOVED` 五个状态取值**：前三个被派生态取代（`V10004__plugin_archive_replaces_removed.sql` 里 `PENDING`/`PUBLISHED` → `ACTIVE`、`HIDDEN` → `ACTIVE` + `hidden=TRUE`；`ck_plugin_status` 收窄为 `IN ('ACTIVE','ARCHIVED')`）。

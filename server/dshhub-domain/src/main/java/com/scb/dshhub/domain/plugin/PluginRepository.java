@@ -28,4 +28,13 @@ public interface PluginRepository {
     Plugin save(Plugin plugin);
     void flush();
     void delete(Plugin plugin);
+
+    /**
+     * 复制提示词总数 +1（原子自增，与技能侧 {@code incrementDownloadCount} 同形）。
+     *
+     * <p>不经过实体读改写：并发点击由数据库单条 UPDATE 串行化，不会互相覆盖。
+     *
+     * @param pluginId 插件 id
+     */
+    void incrementPromptCopyCount(Long pluginId);
 }

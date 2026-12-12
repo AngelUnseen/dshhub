@@ -96,6 +96,13 @@ public class RouteSecurityPolicyRegistry {
                     "/api/v1/plugins/*/*/versions/*/retry"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST,
                     "/api/web/plugins/*/*/versions/*/retry"),
+            // 复制提示词计数上报：两个前缀都要求登录。这条写路由不改变任何状态机，但它没有去重，
+            // 对匿名开放等于给"刷计数"留了免费入口；详情页本身仍匿名可读，匿名访客点复制时
+            // 前端只在本地 +1、不发请求。
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST,
+                    "/api/v1/plugins/*/*/prompt-copies"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST,
+                    "/api/web/plugins/*/*/prompt-copies"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*"),
@@ -454,6 +461,10 @@ public class RouteSecurityPolicyRegistry {
             "POST /api/web/plugins/*/*/publish",
             "POST /api/v1/plugins/*/*/versions/*/retry",
             "POST /api/web/plugins/*/*/versions/*/retry",
+            // 复制提示词计数上报：浏览器会话专属。它由页面按钮触发、没有 CLI 场景，
+            // 也不该让 API token 替某个用户"刷次数"。
+            "POST /api/v1/plugins/*/*/prompt-copies",
+            "POST /api/web/plugins/*/*/prompt-copies",
             // 逐条列出（与授权表里的插件条目一一对应）：门禁测试用 routeKey 精确匹配，
             // 只有 "GET <pattern>" 这种精确键才能被它识别为"已登记"。
             "PATCH /api/v1/plugins/*/*/visibility",

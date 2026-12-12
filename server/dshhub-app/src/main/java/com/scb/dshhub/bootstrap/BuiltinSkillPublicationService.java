@@ -6,7 +6,7 @@ import com.scb.dshhub.domain.label.SkillLabelService;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

@@ -9,7 +9,7 @@ import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
 import com.scb.dshhub.domain.namespace.SlugValidator;
 import java.nio.charset.StandardCharsets;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

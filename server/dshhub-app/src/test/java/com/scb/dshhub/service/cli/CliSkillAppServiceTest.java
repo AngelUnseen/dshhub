@@ -15,7 +15,7 @@ import com.scb.dshhub.domain.skill.service.SkillDownloadService;
 import com.scb.dshhub.domain.skill.service.SkillLifecycleProjectionService;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillQueryService;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.dto.SkillLifecycleVersionResponse;
 import com.scb.dshhub.dto.SkillSummaryResponse;
 import com.scb.dshhub.dto.cli.CliDeleteResponse;

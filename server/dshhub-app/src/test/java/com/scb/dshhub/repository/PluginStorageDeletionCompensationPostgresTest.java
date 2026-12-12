@@ -57,7 +57,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  *
  * <p>重点是两件单测无法证明的事：</p>
  * <ol>
- *   <li>{@code V10007__plugin_storage_delete_compensation.sql} 能在真实库上执行，且列与
+ *   <li>{@code V10001__plugin_market.sql} 能在真实库上执行，且列与
  *       {@code PluginStorageDeletionCompensation} 映射一致（{@code ddl-auto=validate}）；</li>
  *   <li>清理失败发生在业务事务提交之后（{@code afterCommit}），此时补偿记录仍能独立提交，
  *       不会因为并入那个已提交的事务而丢失。</li>

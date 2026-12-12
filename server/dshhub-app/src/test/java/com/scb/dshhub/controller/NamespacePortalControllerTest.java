@@ -183,7 +183,7 @@ class NamespacePortalControllerTest {
         given(namespaceGovernanceService.archiveNamespace(eq("team-a"), eq("owner-1"), eq("cleanup"), nullable(String.class), any(), any()))
                 .willReturn(archived);
 
-        mockMvc.perform(post("/api/v1/namespaces/team-a/archive")
+        mockMvc.perform(post("/api/v1/namespaces/team-a/entries")
                         .with(csrf())
                         .with(auth("owner-1"))
                         .requestAttr("userId", "owner-1")

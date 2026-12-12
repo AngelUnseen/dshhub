@@ -1,7 +1,7 @@
 package com.scb.dshhub.controller.support;
 
 import com.scb.dshhub.config.SkillPublishProperties;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.skill.validation.SkillPackagePolicy;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
@@ -166,7 +166,7 @@ public class SkillPackageArchiveExtractor {
 
     /**
      * {@link ZipEntry#isDirectory()} only recognizes the ZIP-standard forward slash. Some Windows
-     * archive tools emit directory entries whose names end in a backslash instead.
+     * entries tools emit directory entries whose names end in a backslash instead.
      */
     static boolean isDirectoryEntry(ZipEntry entry) {
         return entry.isDirectory() || entry.getName().endsWith("\\");

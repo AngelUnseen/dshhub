@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { PluginDetailPage } from './plugin-detail'
 
@@ -13,7 +13,10 @@ const versionsRefetch = vi.fn()
 const navigate = vi.hoisted(() => vi.fn())
 const invalidateQueries = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
+const toastSuccess = vi.hoisted(() => vi.fn())
 const retryPublish = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+const rereleasePlugin = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+const describeRereleaseError = vi.hoisted(() => vi.fn())
 let dataUpdatedAt: number
 /** 详情取数失败时置成带 status 的错误（模拟 403 / 404 / 5xx 三种响应）。 */
 let detailError: (Error & { status?: number }) | null = null
@@ -42,12 +45,24 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
 }))
 vi.mock('@tanstack/react-query', async () => ({
-  // 只用到重试发布这一处 mutation：直接执行 mutationFn，成功/失败的回调交给调用方断言。
-  useMutation: (options: { mutationFn: (version: string) => Promise<unknown> }) => ({
+  // 页面有两处 mutation：重试发布（`mutate`）与重新发布（`mutateAsync` + 自己处理失败）。
+  // 两者都直接执行 mutationFn，成功后跑一次 onSuccess（页面在那里失效缓存），
+  // 调用方据此断言「重发成功 → 详情/版本历史一起失效」。
+  useMutation: (options: {
+    mutationFn: (variables: never) => Promise<unknown>
+    onSuccess?: () => void
+  }) => ({
     isPending: false,
-    mutate: (version: string) => void options.mutationFn(version).catch(() => undefined),
+    mutate: (variables: never) => void options.mutationFn(variables)
+      .then(() => options.onSuccess?.())
+      .catch(() => undefined),
+    mutateAsync: (variables: never) => options.mutationFn(variables)
+      .then((result) => {
+        options.onSuccess?.()
+        return result
+      }),
   }),
-  // 重试发布成功后页面会失效插件相关缓存（与技能侧同口径），这里只验证调用形态。
+  // 重试发布/重新发布成功后页面会失效插件相关缓存（与技能侧同口径），这里只验证调用形态。
   useQueryClient: () => ({ invalidateQueries: invalidateQueries }),
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
     isPending: false, isFetching: false, isError: false, error: null,
@@ -59,18 +74,42 @@ vi.mock('@/features/plugin/plugin-publish', () => ({
   retryPluginPublish: retryPublish,
   describePublishRetryError: () => ({ i18nKey: 'plugin.error.unknown' }),
 }))
+// 重发的传输层与状态判定单独测（plugin-rerelease.test.ts）：这里只保留与实现同规则的桩，
+// 避免把 API 客户端（含 i18n 初始化）拉进本文件。
+vi.mock('@/features/plugin/plugin-rerelease', () => ({
+  RERELEASABLE_VERSION_STATUSES: ['PUBLISHED'],
+  canRereleasePluginVersion: (version: { status?: string | null; sourceType?: string | null }) =>
+    version.status === 'PUBLISHED' && version.sourceType !== 'git',
+  suggestNextPluginVersion: (version: string) => {
+    const semverMatch = version.match(/^(\d+)\.(\d+)\.(\d+)$/)
+    if (semverMatch) {
+      const [, major, minor, patch] = semverMatch
+      return `${major}.${minor}.${Number.parseInt(patch, 10) + 1}`
+    }
+    return `${version}.1`
+  },
+  rereleasePluginVersion: rereleasePlugin,
+  describeRereleaseError,
+}))
 vi.mock('react-i18next', async importOriginal => ({
   ...await importOriginal<typeof import('react-i18next')>(),
   useTranslation: () => ({
     t: (
       key: string,
-      options?: { count?: number; version?: string; name?: string; coordinate?: string; command?: string },
-    ) => [key, options?.count ?? options?.version ?? options?.name ?? options?.coordinate, options?.command]
+      options?: {
+        count?: number; version?: string; name?: string; coordinate?: string; command?: string
+        source?: string; target?: string
+      },
+    ) => [
+      key,
+      options?.count ?? options?.version ?? options?.name ?? options?.coordinate ?? options?.source,
+      options?.target ?? options?.command,
+    ]
       .filter(value => value !== undefined).join(' '),
     i18n: { resolvedLanguage: 'en' },
   }),
 }))
-vi.mock('@/shared/lib/toast', () => ({ toast: { error: toastError } }))
+vi.mock('@/shared/lib/toast', () => ({ toast: { error: toastError, success: toastSuccess } }))
 // 头像组件本身由 skill-avatar 的测试覆盖；这里只关心页面是否把名称/地址按插件口径传进去，
 // 同时避免把 API 客户端（含 i18n 初始化）拉进本文件。
 vi.mock('@/features/skill/skill-avatar', () => ({
@@ -160,6 +199,11 @@ vi.mock('@/features/plugin/plugin-delete', () => ({
   deletePluginVersion: vi.fn().mockResolvedValue(undefined),
 }))
 
+// 复制提示词计数的传输层单独测（plugin-prompt-copy.ts 只做一次 POST）：这里只保留桩，
+// 避免把 API 客户端（含 i18n 初始化）拉进本文件。
+const recordPromptCopy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+vi.mock('@/features/plugin/plugin-prompt-copy', () => ({ recordPromptCopy }))
+
 afterEach(() => {
   detailError = null
   manager = false
@@ -180,6 +224,13 @@ afterEach(() => {
   fileEntries = []
   refetch.mockReset()
   versionsRefetch.mockReset()
+  rereleasePlugin.mockReset()
+  rereleasePlugin.mockResolvedValue(undefined)
+  describeRereleaseError.mockReset()
+  describeRereleaseError.mockReturnValue({
+    errorCode: 'PLUGIN_UNKNOWN_ERROR', i18nKey: 'plugin.error.unknown', guidance: 'NONE', known: false, details: {},
+  })
+  toastSuccess.mockReset()
   cleanup()
   vi.unstubAllGlobals()
   vi.clearAllMocks()
@@ -536,4 +587,83 @@ it('offers version deletion only for deletable version states', () => {
   expect(screen.getByText('v0.2.0')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'plugin.delete.deleteVersion' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Yank 2.0.0' })).toBeNull()
+})
+
+it('re-releases a published version through the same dialog as the skill detail page', async () => {
+  manager = true
+  render(<PluginDetailPage />)
+  openVersionsTab()
+
+  // 只有已上架版本给入口：YANKED 那行不该出现按钮。
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.rerelease.version' }))
+  const dialog = await screen.findByRole('dialog', { name: 'plugin.rerelease.dialogTitle' })
+  // 与技能侧同一预填规则：3 段式 semver 只把 patch +1。
+  expect(within(dialog).getByDisplayValue('2.0.1')).toBeTruthy()
+  expect(within(dialog).getByText('v2.0.0')).toBeTruthy()
+
+  fireEvent.click(within(dialog).getByRole('button', { name: 'plugin.rerelease.version' }))
+
+  await waitFor(() => expect(rereleasePlugin).toHaveBeenCalledWith('team', 'demo', '2.0.0', '2.0.1', false))
+  expect(toastSuccess).toHaveBeenCalledWith(
+    'plugin.rerelease.successTitle',
+    'plugin.rerelease.successDescription 2.0.0 2.0.1',
+  )
+  // 成功后详情与版本历史一起失效，否则返回列表看到的还是旧版本号。
+  await waitFor(() => expect(refetch).toHaveBeenCalled())
+  expect(versionsRefetch).toHaveBeenCalled()
+  expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['plugins'] })
+})
+
+it('asks for confirmation when re-release reports unconfirmed warnings, then resends them', async () => {
+  manager = true
+  rereleasePlugin.mockRejectedValueOnce(new Error('warnings unconfirmed'))
+  describeRereleaseError.mockReturnValueOnce({
+    errorCode: 'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED',
+    i18nKey: 'plugin.error.previewWarningsUnconfirmed',
+    guidance: 'NONE',
+    known: true,
+    details: { unconfirmed: ['ENTRY_COUNT_LARGE'] },
+  })
+  render(<PluginDetailPage />)
+  openVersionsTab()
+
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.rerelease.version' }))
+  const dialog = await screen.findByRole('dialog', { name: 'plugin.rerelease.dialogTitle' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'plugin.rerelease.version' }))
+
+  // 漏确认不是失败：弹清单，用户确认后带 confirmWarnings 再发一次。
+  const warning = await screen.findByRole('dialog', { name: 'plugin.rerelease.warningTitle' })
+  expect(within(warning).getByText('ENTRY_COUNT_LARGE')).toBeTruthy()
+  expect(toastError).not.toHaveBeenCalled()
+
+  fireEvent.click(within(warning).getByRole('button', { name: 'plugin.rerelease.warningConfirm' }))
+  await waitFor(() => expect(rereleasePlugin).toHaveBeenLastCalledWith('team', 'demo', '2.0.0', '2.0.1', true))
+  expect(toastSuccess).toHaveBeenCalled()
+})
+
+it('does not report the copy count for an anonymous visitor', async () => {
+  // 计数接口要求登录：匿名访客照样能复制（详情页匿名可读），但只在本地 +1、不发请求。
+  dataUpdatedAt = Date.now()
+  vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
+
+  render(<PluginDetailPage />)
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
+
+  expect(await screen.findByText(/plugin\.pages\.copies 5/)).toBeTruthy()
+  expect(recordPromptCopy).not.toHaveBeenCalled()
+})
+
+it('reports one prompt copy for a logged-in visitor', async () => {
+  manager = true
+  currentUserId = 'author-1'
+  dataUpdatedAt = Date.now()
+  vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
+
+  render(<PluginDetailPage />)
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
+
+  // 上报的是路由里的坐标，不是包名：服务端据此解析插件与已上架版本。
+  await waitFor(() => expect(recordPromptCopy).toHaveBeenCalledExactlyOnceWith('team', 'demo'))
+  // 本地仍然乐观 +1，不等服务端返回。
+  expect(await screen.findByText(/plugin\.pages\.copies 5/)).toBeTruthy()
 })

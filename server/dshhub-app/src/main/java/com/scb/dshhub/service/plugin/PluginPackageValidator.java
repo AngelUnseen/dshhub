@@ -4,8 +4,9 @@ import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
-import com.scb.dshhub.domain.skill.validation.ValidationResult;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -65,20 +66,20 @@ public class PluginPackageValidator {
     /**
      * 校验一个包：清单从包根读一次，之后所有规则都基于这一份元数据。
      *
-     * @param archive 已通过安全解包的包内容
+     * @param entries 已通过安全解包的包内文件清单
      */
-    public ValidationResult validate(PackageArchive archive) {
-        Optional<PackageArchive.File> packageJson = archive.findRootFile(PACKAGE_JSON);
+    public ValidationResult validate(List<PackageEntry> entries) {
+        Optional<PackageEntry> packageJson = PackageEntries.findRootFile(entries, PACKAGE_JSON);
         if (packageJson.isEmpty()) {
             return ValidationResult.fail("Missing required file: package.json at root");
         }
         PluginMetadata metadata;
         try {
-            metadata = metadataParser.parse(packageJson.get().bytes());
+            metadata = metadataParser.parse(packageJson.get().content());
         } catch (LocalizedDomainException invalid) {
             return ValidationResult.fail("Invalid package.json: " + invalid.messageCode());
         }
-        return validate(archive, metadata);
+        return validate(entries, metadata);
     }
 
     /**
@@ -87,11 +88,11 @@ public class PluginPackageValidator {
      * <p>受理与物化两条路径在取到包时就解析过一次 {@code package.json}，这里不再重复解析：
      * 同一份字节解析两次不仅浪费，还会让「校验用的清单」与「落库的清单」有机会不是同一个。
      */
-    public ValidationResult validate(PackageArchive archive, PluginMetadata metadata) {
+    public ValidationResult validate(List<PackageEntry> entries, PluginMetadata metadata) {
         List<String> errors = new ArrayList<>();
-        validateBundlePatch(archive, metadata, errors);
+        validateBundlePatch(entries, metadata, errors);
         validateEngines(metadata, errors);
-        validateEntry(archive, metadata, errors);
+        validateEntry(entries, metadata, errors);
         return ValidationResult.of(errors, List.of());
     }
 
@@ -100,8 +101,8 @@ public class PluginPackageValidator {
      *
      * @throws DomainBadRequestException 包内容不合规
      */
-    public void requireValid(PackageArchive archive, PluginMetadata metadata) {
-        ValidationResult result = validate(archive, metadata);
+    public void requireValid(List<PackageEntry> entries, PluginMetadata metadata) {
+        ValidationResult result = validate(entries, metadata);
         if (!result.passed()) {
             throw new DomainBadRequestException("error.plugin.publish.package.invalid",
                     String.join(", ", result.errors()));
@@ -109,7 +110,7 @@ public class PluginPackageValidator {
     }
 
     /** {@code dsh.bundle.patch}：声明一个路径或一串有序路径，且声明的文件必须真实存在。 */
-    private void validateBundlePatch(PackageArchive archive, PluginMetadata metadata,
+    private void validateBundlePatch(List<PackageEntry> entries, PluginMetadata metadata,
                                      List<String> errors) {
         Object dsh = metadata.frontmatter().get("dsh");
         Object bundle = dsh instanceof Map<?, ?> map ? map.get("bundle") : null;
@@ -141,12 +142,12 @@ public class PluginPackageValidator {
                 errors.add("Duplicate bundle patch file: " + path);
                 continue;
             }
-            PackageArchive.File file = archive.find(path).orElse(null);
+            PackageEntry file = PackageEntries.find(entries, path).orElse(null);
             if (file == null) {
                 errors.add("Missing bundle patch file: " + path);
                 continue;
             }
-            validatePatchOperations(path, file.bytes(), archive, errors);
+            validatePatchOperations(path, file.content(), entries, errors);
         }
     }
 
@@ -157,7 +158,7 @@ public class PluginPackageValidator {
      * 配置里出现同名 {@code name} 字段是完全正常的，把整棵树当成引用图会误杀普通配置。
      * 需要遍历序列/映射的地方都带 visited 集，YAML 自引用别名不会让执行栈失控。
      */
-    private void validatePatchOperations(String path, byte[] content, PackageArchive archive,
+    private void validatePatchOperations(String path, byte[] content, List<PackageEntry> entries,
                                          List<String> errors) {
         Node root;
         try {
@@ -184,7 +185,7 @@ public class PluginPackageValidator {
                 continue;
             }
             switch (name) {
-                case "insert" -> validateInsertEntry(index, operation.getValueNode(), path, archive, errors);
+                case "insert" -> validateInsertEntry(index, operation.getValueNode(), path, entries, errors);
                 case "override" -> validateIdentifiedEntry(index, operation.getValueNode(), name, path, errors);
                 default -> validateIdentifiers(index, operation.getValueNode(), name, path, errors);
             }
@@ -192,7 +193,7 @@ public class PluginPackageValidator {
     }
 
     /** {@code insert}：非空模块列表，每项都要有 {@code id} 与 {@code name}。 */
-    private void validateInsertEntry(int index, Node value, String path, PackageArchive archive,
+    private void validateInsertEntry(int index, Node value, String path, List<PackageEntry> entries,
                                      List<String> errors) {
         if (!(value instanceof SequenceNode modules) || modules.getValue().isEmpty()) {
             errors.add("Bundle patch entry " + index + " (insert) must be a nonempty module list: " + path);
@@ -216,7 +217,7 @@ public class PluginPackageValidator {
             }
             // 只有以 ./ 或 ../ 开头的模块名是包内文件引用；裸包名由 loader 从 node_modules 解析。
             if (isLocalReference(name)) {
-                requireLocalFile(name, path, archive, errors);
+                requireLocalFile(name, path, entries, errors);
             }
         }
     }
@@ -285,7 +286,7 @@ public class PluginPackageValidator {
     }
 
     /** 入口文件：声明了 {@code main} 就必须落在包里。 */
-    private void validateEntry(PackageArchive archive, PluginMetadata metadata, List<String> errors) {
+    private void validateEntry(List<PackageEntry> entries, PluginMetadata metadata, List<String> errors) {
         Object main = metadata.frontmatter().get("main");
         if (!(main instanceof String entry) || entry.isBlank()) {
             return;
@@ -295,7 +296,7 @@ public class PluginPackageValidator {
             errors.add("Invalid declared plugin entry: " + entry);
             return;
         }
-        if (archive.find(path).isEmpty()) {
+        if (PackageEntries.find(entries, path).isEmpty()) {
             errors.add("Missing declared plugin entry: " + entry);
         }
     }
@@ -344,13 +345,13 @@ public class PluginPackageValidator {
         return name.startsWith("./") || name.startsWith("../");
     }
 
-    private static void requireLocalFile(String reference, String patchPath, PackageArchive archive,
+    private static void requireLocalFile(String reference, String patchPath, List<PackageEntry> entries,
                                          List<String> errors) {
         Path base = Path.of(patchPath).getParent();
         Path target = (base == null ? Path.of(reference) : base.resolve(reference)).normalize();
         String normalized = target.toString().replace('\\', '/');
         if (normalized.startsWith("..") || !normalized.matches("^[A-Za-z0-9._\\-/]+$")
-                || archive.find(normalized).isEmpty()) {
+                || PackageEntries.find(entries, normalized).isEmpty()) {
             errors.add("Missing local plugin module referenced by patch: " + reference);
         }
     }

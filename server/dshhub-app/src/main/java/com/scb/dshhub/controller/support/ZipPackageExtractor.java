@@ -2,7 +2,7 @@ package com.scb.dshhub.controller.support;
 
 import com.scb.dshhub.config.SkillPublishProperties;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.skill.validation.SkillPackagePolicy;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;

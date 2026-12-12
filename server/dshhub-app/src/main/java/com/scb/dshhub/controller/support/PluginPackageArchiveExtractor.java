@@ -5,11 +5,12 @@ import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.infra.plugin.archive.SafeZipExtractor;
 import com.scb.dshhub.service.plugin.PluginGitPreviewSource;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.stereotype.Component;
@@ -32,8 +33,8 @@ public class PluginPackageArchiveExtractor {
     /** 上传包上限 50 MiB（design §14 / PRD §6.2）。 */
     public static final long MAX_UPLOAD_BYTES = 50L * 1024L * 1024L;
 
-    /** 一次提取的结果：归档内容 + 来源坐标（ZIP 来源的两项为 {@code null}）。 */
-    public record ExtractionResult(PackageArchive archive, String repositoryUrl, GitResolvedRef ref) {
+    /** 一次提取的结果：包内文件清单 + 来源坐标（ZIP 来源的两项为 {@code null}）。 */
+    public record ExtractionResult(List<PackageEntry> entries, String repositoryUrl, GitResolvedRef ref) {
 
         public boolean isGit() {
             return ref != null;
@@ -76,7 +77,7 @@ public class PluginPackageArchiveExtractor {
         if (gitUrl != null && !gitUrl.isBlank()) {
             GitCloneUrl url = GitCloneUrl.parse(gitUrl, gitSourceConfig);
             PluginGitPreviewSource.Result result = gitPreviewSource.preview(url);
-            return new ExtractionResult(result.archive(), url.canonicalUrl(), result.ref());
+            return new ExtractionResult(result.entries(), url.canonicalUrl(), result.ref());
         }
         if (bytes == null || bytes.length == 0) {
             throw new IllegalArgumentException("A plugin package file or a git repository URL is required");

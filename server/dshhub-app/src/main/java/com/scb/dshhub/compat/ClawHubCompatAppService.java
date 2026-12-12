@@ -20,7 +20,7 @@ import com.scb.dshhub.domain.skill.SkillVersion;
 import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillQueryService;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.social.SkillStarService;
 import com.scb.dshhub.dto.LabelDto;
 import com.scb.dshhub.dto.SkillSummaryResponse;

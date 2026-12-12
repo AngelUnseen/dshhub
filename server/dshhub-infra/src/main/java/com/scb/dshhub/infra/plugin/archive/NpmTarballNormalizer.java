@@ -1,6 +1,8 @@
 package com.scb.dshhub.infra.plugin.archive;
 
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 
 
 import java.io.ByteArrayOutputStream;
@@ -38,18 +40,18 @@ public class NpmTarballNormalizer {
     /**
      * @param archive 已通过安全校验的包内容（条目路径为包内相对 POSIX 路径）
      */
-    public NormalizedTarball normalize(PackageArchive archive) {
-        if (archive == null || archive.fileCount() == 0) {
+    public NormalizedTarball normalize(List<PackageEntry> archive) {
+        if (archive == null || archive.isEmpty()) {
             throw new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", "EMPTY_ARCHIVE", "entryPath", ""));
         }
-        List<PackageArchive.File> ordered = new ArrayList<>(archive.files());
-        ordered.sort(Comparator.comparing(PackageArchive.File::path));
+        List<PackageEntry> ordered = new ArrayList<>(archive);
+        ordered.sort(Comparator.comparing(PackageEntry::path));
         ByteArrayOutputStream sink = new ByteArrayOutputStream();
         try (GzipCompressorOutputStream gzip = new GzipCompressorOutputStream(sink);
              TarArchiveOutputStream tar = new TarArchiveOutputStream(gzip)) {
             tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX);
             tar.setBigNumberMode(TarArchiveOutputStream.BIGNUMBER_POSIX);
-            for (PackageArchive.File file : ordered) {
+            for (PackageEntry file : ordered) {
                 TarArchiveEntry entry = new TarArchiveEntry(PACKAGE_ROOT + file.path());
                 entry.setSize(file.size());
                 entry.setModTime(FIXED_MODIFICATION_TIME);
@@ -59,7 +61,7 @@ public class NpmTarballNormalizer {
                 entry.setUserName("");
                 entry.setGroupName("");
                 tar.putArchiveEntry(entry);
-                tar.write(file.bytes());
+                tar.write(file.content());
                 tar.closeArchiveEntry();
             }
             tar.finish();
@@ -67,7 +69,8 @@ public class NpmTarballNormalizer {
             throw new IllegalStateException("failed to normalize the uploaded package", e);
         }
         byte[] bytes = sink.toByteArray();
-        return new NormalizedTarball(bytes, sha512Hex(bytes), ordered.size(), archive.totalBytes());
+        return new NormalizedTarball(bytes, sha512Hex(bytes), ordered.size(),
+                PackageEntries.totalBytes(ordered));
     }
 
     /** npm 完整性/溯源使用的 sha512 十六进制摘要。 */

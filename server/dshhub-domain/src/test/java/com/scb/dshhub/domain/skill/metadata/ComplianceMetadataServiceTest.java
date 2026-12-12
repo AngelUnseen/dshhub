@@ -1,7 +1,7 @@
 package com.scb.dshhub.domain.skill.metadata;
 
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;

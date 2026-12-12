@@ -42,7 +42,7 @@ public class SkillLifecycleController extends BaseApiController {
     /**
      * 归档技能。
      */
-    @PostMapping("/{namespace}/{slug}/archive")
+    @PostMapping("/{namespace}/{slug}/entries")
     public ApiResponse<LifecycleMutationResponse> archiveSkill(@PathVariable String namespace,
                                                                     @PathVariable String slug,
                                                                     @RequestBody(required = false) AdminSkillActionRequest request,

@@ -11,6 +11,8 @@ import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillQueryService;
 import com.scb.dshhub.domain.skill.service.SkillStorageDeletionCompensationService;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import com.scb.dshhub.domain.skill.validation.*;
 import com.scb.dshhub.domain.security.SecurityScanService;
 import com.scb.dshhub.dto.AvatarReviewSettingsResponse;

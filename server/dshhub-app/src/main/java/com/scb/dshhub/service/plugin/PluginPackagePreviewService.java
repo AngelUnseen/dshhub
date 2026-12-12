@@ -3,9 +3,11 @@ package com.scb.dshhub.service.plugin;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.skill.validation.ValidationResult;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import com.scb.dshhub.dto.PluginPackagePreviewResponse;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 /**
@@ -32,19 +34,19 @@ public class PluginPackagePreviewService {
     /**
      * 预览一个已经取出的包。
      *
-     * @param archive 包内容；来源（ZIP / Git）在此已无差别
+     * @param entries 包内文件清单；来源（ZIP / Git）在此已无差别
      * @throws DomainBadRequestException 包内容不合规，或缺少可解析的 {@code package.json}
      */
-    public PluginPackagePreviewResponse preview(PackageArchive archive) {
-        ValidationResult validation = validator.validate(archive);
+    public PluginPackagePreviewResponse preview(List<PackageEntry> entries) {
+        ValidationResult validation = validator.validate(entries);
         if (!validation.passed()) {
             throw new DomainBadRequestException("error.plugin.publish.package.invalid",
                     String.join(", ", validation.errors()));
         }
-        PackageArchive.File packageJson = archive.findRootFile(PACKAGE_JSON)
+        PackageEntry packageJson = PackageEntries.findRootFile(entries, PACKAGE_JSON)
                 .orElseThrow(() -> new DomainBadRequestException(
                         PluginMetadataParser.PACKAGE_JSON_MISSING));
-        PluginMetadata metadata = parser.parse(packageJson.bytes());
+        PluginMetadata metadata = parser.parse(packageJson.content());
         return new PluginPackagePreviewResponse(metadata.name(),
                 metadata.displayName(),
                 metadata.description(),

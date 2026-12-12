@@ -61,15 +61,13 @@ class PluginLifecycleAppServiceTest {
                     mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class), publicationTasks,
                     reviewTasks, audit, events, objectStorage);
     private final PluginRereleaseAppService rerelease = new PluginRereleaseAppService(governance, versions,
+            mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class),
+            namespaces,
             objectStorage,
-            new com.scb.dshhub.domain.plugin.archive.PluginPackageRebuildService(
-                    new com.scb.dshhub.infra.plugin.archive.CommonsCompressTarballAssembler(
-                            new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
-                            new com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer())),
-            new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2048, 200L * 1024L * 1024L,
-                    50L * 1024L * 1024L, 4L * 1024L * 1024L, 200, 64L * 1024L * 1024L),
-            mock(PluginVersionArtifactWriter.class),
-            new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
+            mock(PluginPackageIntakeService.class),
+            mock(PluginVersionAcceptService.class),
+            new PluginPackageValidator(new com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser()),
+            new com.fasterxml.jackson.databind.ObjectMapper(),
             audit, requestId);
     private final PluginLifecycleAppService service = new PluginLifecycleAppService(namespaces, plugins, versions,
             governance, rerelease, index, requestId);

@@ -34,8 +34,9 @@ Plugin versions are scanned by the same machinery, with two differences and no t
 Everything else is identical: acceptance writes a `security_audit` row per round
 (`subject_type = 'PLUGIN_VERSION'`) and a `scan_task_outbox` row in the same transaction, the
 shared `ScanTaskConsumer` performs the scan, and the verdict lives only in `security_audit`.
-`plugin_scan_report` / `plugin_scan_waiver` and the `scan_*` columns on `plugin_version` were
-retired with `V10016`; readers go through the audit table.
+`plugin_scan_report` / `plugin_scan_waiver` and the `scan_*` columns on `plugin_version` never
+made it into the schema — the plugin market's single migration (`V10001__plugin_market.sql`)
+creates none of them; readers go through the audit table.
 
 The verdict is advisory for plugins too: a red-line result is recorded and visible through the
 audit API, but it does not block review, publication or indexing — the same behaviour the skill

@@ -91,11 +91,12 @@ class PluginGitPreviewSourcePatchTest {
         exportTreeWith(false);
 
         var extraction = extract();
-        var manifest = extraction.archive().findRootFile("package.json").orElseThrow();
+        var manifest = com.scb.dshhub.domain.shared.validation.PackageEntries.findRootFile(
+                extraction.entries(), "package.json").orElseThrow();
 
-        assertThat(validator.validate(extraction.archive(), parser.parse(manifest.bytes())).errors())
+        assertThat(validator.validate(extraction.entries(), parser.parse(manifest.content())).errors())
                 .anyMatch(error -> error.startsWith("Missing bundle patch file:"));
-        assertThatThrownBy(() -> preview().preview(extraction.archive()))
+        assertThatThrownBy(() -> preview().preview(extraction.entries()))
                 .isInstanceOf(LocalizedDomainException.class)
                 .hasMessageContaining("error.plugin.publish.package.invalid");
     }
@@ -105,7 +106,7 @@ class PluginGitPreviewSourcePatchTest {
         exportTreeWith(true);
 
         var extraction = extract();
-        var response = preview().preview(extraction.archive());
+        var response = preview().preview(extraction.entries());
 
         assertThat(extraction.isGit()).isTrue();
         assertThat(extraction.ref().commit()).isEqualTo("a".repeat(40));

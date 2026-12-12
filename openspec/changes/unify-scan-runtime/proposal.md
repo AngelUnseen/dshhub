@@ -57,7 +57,7 @@
 
 ## Impact
 
-- 数据库：新增 1 个迁移文件（`V10015__unify_scan_runtime.sql`）：`security_audit` 列改名 + 2 个新列 + 3 个约束/索引，`scan_task_outbox` 列改名 + 1 个新列；存量 `plugin_scan_report` 回填 `security_audit` 后删表（回填脚本随迁移）。
+- 数据库：本变更**不再单独占用迁移号**——内容已并入插件市场的唯一迁移 `V10001__plugin_market.sql`（原 `V10015` / `V10016`，2026-12-12 合并）：`security_audit` 列改名 + 2 个新列 + 约束/索引，`scan_task_outbox` 列改名 + 1 个新列；插件侧 `plugin_scan_report` / `plugin_scan_waiver` 与 `plugin_version` 的七个 `scan_*` 列在合并后的迁移里**从未建过**（故无需"先回填再删表"）。
 - 代码：`domain/security`、`infra/scanner`、`app/stream`、`app/service`、`app/repository`、`controller/portal` 与插件扫描相关类；删除 9 个类/表，新增 6 个类。
 - 前端：插件扫描状态与报告展示改读审计接口，审核页移除扫描结论块。
 - 测试：技能侧 8 个扫描测试类需随契约改名；插件侧 `PluginVersionScanWorkerTest` 平移为 `PluginScanConsumerTest`，新增迁移契约测试。

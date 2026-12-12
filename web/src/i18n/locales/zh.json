@@ -3975,6 +3975,19 @@
     "reselect": "重新选择"
   },
   "plugin": {
+    "rerelease": {
+      "version": "重新发布",
+      "dialogTitle": "基于旧版本重新发布",
+      "dialogDescription": "基于 v{{version}} 创建一个新版本：内容与来源版本一致，只改版本号。",
+      "sourceVersion": "来源版本",
+      "targetVersion": "新版本号",
+      "successTitle": "版本已重新发布",
+      "successDescription": "已基于 v{{source}} 创建新版本 v{{target}}。",
+      "errorTitle": "重新发布版本失败",
+      "warningTitle": "发布前风险提醒",
+      "warningDescription": "检测到以下风险项。若你确认这些内容可以接受，仍可继续重新发布。",
+      "warningConfirm": "继续重新发布"
+    },
     "owned": {
       "filters": {
         "ALL": "全部",

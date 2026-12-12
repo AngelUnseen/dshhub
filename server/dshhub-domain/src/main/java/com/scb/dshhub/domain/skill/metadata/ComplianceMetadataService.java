@@ -3,7 +3,7 @@ package com.scb.dshhub.domain.skill.metadata;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.skill.validation.SkillPackagePolicy;
 
 import java.net.URI;

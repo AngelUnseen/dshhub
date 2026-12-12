@@ -8,6 +8,8 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,11 +33,11 @@ public class SafeZipExtractor {
 
     private static final Set<String> SKIPPED_PREFIXES = Set.of("__MACOSX/", ".DS_Store");
 
-    public PackageArchive extract(InputStream zipStream, ArchiveLimits limits, long compressedBytes) {
+    public List<PackageEntry> extract(InputStream zipStream, ArchiveLimits limits, long compressedBytes) {
         if (limits == null) {
             throw new IllegalArgumentException("limits must not be null");
         }
-        Map<String, PackageArchive.File> collected = new LinkedHashMap<>();
+        Map<String, PackageEntry> collected = new LinkedHashMap<>();
         long totalBytes = 0L;
         try (ZipArchiveInputStream zip = new ZipArchiveInputStream(zipStream)) {
             ZipArchiveEntry entry;
@@ -62,7 +64,7 @@ public class SafeZipExtractor {
                 if (collected.size() + 1 > limits.maxEntries()) {
                     throw limitExceeded("maxEntries", limits.maxEntries(), collected.size() + 1);
                 }
-                collected.putIfAbsent(path, new PackageArchive.File(path, bytes));
+                collected.putIfAbsent(path, entryOf(path, bytes));
             }
         } catch (IOException e) {
             throw new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", "UNREADABLE", "entryPath", ""));
@@ -70,8 +72,12 @@ public class SafeZipExtractor {
         if (collected.isEmpty()) {
             throw new DomainBadRequestException("plugin.error.archiveUnsafe", "PLUGIN_ARCHIVE_UNSAFE", Map.of("reason", "EMPTY_ARCHIVE", "entryPath", ""));
         }
-        List<PackageArchive.File> files = new ArrayList<>(collected.values());
-        return new PackageArchive(files);
+        List<PackageEntry> files = new ArrayList<>(collected.values());
+        return files;
+    }
+
+    private static PackageEntry entryOf(String path, byte[] bytes) {
+        return new PackageEntry(path, bytes, bytes.length, PackageEntries.contentTypeOf(path));
     }
 
     private byte[] readEntry(ZipArchiveInputStream zip, String path, ArchiveLimits limits,

@@ -1,5 +1,7 @@
 package com.scb.dshhub.domain.skill.validation;
 
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

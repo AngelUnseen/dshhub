@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadata;
-import com.scb.dshhub.domain.skill.validation.ValidationResult;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleCoordinate;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleManifest;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleMember;

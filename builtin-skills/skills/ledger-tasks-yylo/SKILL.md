@@ -69,7 +69,7 @@ yy ledger update TASK_ID --response "Additional context"
 
 **ARCHIVE** — Soft delete (preserves data, sets status to archive)
 ```bash
-yy ledger archive TASK_ID
+yy ledger entries TASK_ID
 ```
 
 ### Immutable cold archive packs
@@ -77,17 +77,17 @@ yy ledger archive TASK_ID
 Normal `list`, `search`, `ready`, and `order` are deliberately hot-only. Exact `get TASK_ID` transparently resolves a hot task or a read-only archived task; use `history TASK_ID` explicitly for its ledger. Discover cold tasks only with bounded, projected `archive-search` output:
 
 ```bash
-yy ledger archive-search --tag backend --before 2026-01-01 --limit 20 --projection metadata
+yy ledger entries-search --tag backend --before 2026-01-01 --limit 20 --projection metadata
 ```
 
 Before archive maintenance, preflight the installed version/help and obtain explicit owner authorization. The repository and index must be clean, and reports must be durable new paths outside the repository:
 
 ```bash
 yy ledger --version
-yy ledger archive-pack plan --status done,archive --older-than 90d --max-tasks 1000 --target-bytes 26214400 --hard-max-bytes 47185920 --report /external/receipts/archive-plan.json
+yy ledger entries-pack plan --status done,entries --older-than 90d --max-tasks 1000 --target-bytes 26214400 --hard-max-bytes 47185920 --report /external/receipts/entries-plan.json
 # Independently inspect selected IDs, revisions, source HEAD, policy, and plan hash.
-yy ledger archive-pack create --plan /external/receipts/archive-plan.json --report /external/receipts/archive-create.json
-yy ledger archive-pack doctor
+yy ledger entries-pack create --plan /external/receipts/entries-plan.json --report /external/receipts/entries-create.json
+yy ledger entries-pack doctor
 yy ledger doctor
 ```
 

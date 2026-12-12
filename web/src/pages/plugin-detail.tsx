@@ -28,6 +28,14 @@ import {
   PluginCopyButton,
 } from '@/features/plugin/plugin-page-display'
 import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
+import { recordPromptCopy } from '@/features/plugin/plugin-prompt-copy'
+import {
+  canRereleasePluginVersion,
+  describeRereleaseError,
+  rereleasePluginVersion,
+  suggestNextPluginVersion,
+} from '@/features/plugin/plugin-rerelease'
+import { warningCodesOf } from '@/features/plugin/plugin-submission-service'
 import { PluginDeleteButton } from '@/features/plugin/plugin-delete-controls'
 import { PluginReadme } from '@/features/plugin/plugin-readme'
 import { FileTree } from '@/features/skill/file-tree'
@@ -42,10 +50,20 @@ import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { formatCompactCount } from '@/shared/lib/number-format'
 import { cn } from '@/shared/lib/utils'
 import { toast } from '@/shared/lib/toast'
+import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { CopyButton } from '@/shared/components/copy-button'
 import { NamespaceBadge } from '@/shared/components/namespace-badge'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/shared/ui/dialog'
+import { Input } from '@/shared/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs'
 
 /** 停在「待上架」的两种版本状态才有重试入口（服务端只接受这两个，其余恒 409）。 */
@@ -86,6 +104,11 @@ export function PluginDetailPage() {
   const [retryErrorKey, setRetryErrorKey] = useState<string | null>(null)
   const [fileBrowserOpen, setFileBrowserOpen] = useState(true)
   const [previewNode, setPreviewNode] = useState<FileTreeNode | null>(null)
+  // 重发对话框的三件状态与技能详情页同名同义：来源版本 / 新版本号 / 待确认的提示码。
+  const [rereleaseTarget, setRereleaseTarget] = useState<string | null>(null)
+  const [rereleaseTargetVersion, setRereleaseTargetVersion] = useState('')
+  const [rereleaseWarnings, setRereleaseWarnings] = useState<string[]>([])
+  const [rereleaseWarningOpen, setRereleaseWarningOpen] = useState(false)
   const coordinate = `${namespace}/${slug}`
   const labels = toPluginLabels(detail.data?.labels)
   // 与技能详情页（skill-detail.tsx）同口径：详情不再下发 canManageLabels，
@@ -189,6 +212,17 @@ export function PluginDetailPage() {
     detail.data && user && ((!ownerReadOnly && detail.data.ownerId === user.userId) || hasRole('SUPER_ADMIN')),
   )
   const promptCopyCount = (detail.data?.promptCopyCount ?? 0) + (copies[coordinate] ?? 0)
+  // 计数上报：口径与技能侧下载一致（发生即 +1、不去重），接口要求登录。
+  // 匿名访客照样能复制（详情页匿名可读），那一份只在本地 +1、不进服务端计数。
+  // 上报失败不回滚本地 +1、也不弹错：复制本身已经成功，计数是旁路副作用。
+  const recordCopy = useMutation({
+    mutationFn: () => recordPromptCopy(namespace, slug),
+    onError: error => console.error('plugin prompt copy count failed', error),
+  })
+  const handlePromptCopied = () => {
+    setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))
+    if (user) recordCopy.mutate()
+  }
   const packageName = detail.data?.packageName
   const displayName = detail.data?.displayName ?? packageName ?? slug
   // 标题缺省取包名时，标题与坐标行是同一串字符：只把复制入口挂在标题旁，不再重复一整行。
@@ -219,6 +253,63 @@ export function PluginDetailPage() {
       void queryClient.invalidateQueries({ queryKey: ['plugins'] })
     },
   })
+
+  // 重发：与技能详情页 `useRereleaseSkillVersion` 同一形状——成功后详情、版本历史与
+  // 「我的插件」一起失效（否则返回列表看到的还是旧的已上架版本号）；
+  // 失败按错误码分派，`PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED` 是「需要用户点一次确认」的协议分支。
+  const rerelease = useMutation({
+    mutationFn: (input: { version: string; targetVersion: string; confirmWarnings: boolean }) =>
+      rereleasePluginVersion(namespace, slug, input.version, input.targetVersion, input.confirmWarnings),
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: () => {
+      void detail.refetch()
+      void versions.refetch()
+      void queryClient.invalidateQueries({ queryKey: ['plugins'] })
+    },
+  })
+
+  const openRerelease = (version: string) => {
+    setRereleaseTarget(version)
+    setRereleaseTargetVersion(suggestNextPluginVersion(version))
+  }
+
+  const submitRerelease = async (confirmWarnings = false) => {
+    if (!rereleaseTarget || !rereleaseTargetVersion.trim()) {
+      return
+    }
+    try {
+      await rerelease.mutateAsync({
+        version: rereleaseTarget,
+        targetVersion: rereleaseTargetVersion.trim(),
+        confirmWarnings,
+      })
+      toast.success(
+        t('plugin.rerelease.successTitle'),
+        t('plugin.rerelease.successDescription', {
+          source: rereleaseTarget,
+          target: rereleaseTargetVersion.trim(),
+        }),
+      )
+      setRereleaseTarget(null)
+      setRereleaseTargetVersion('')
+      setRereleaseWarnings([])
+      setRereleaseWarningOpen(false)
+    } catch (error) {
+      const descriptor = describeRereleaseError(error)
+      const unconfirmed = descriptor.errorCode === 'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED'
+        ? warningCodesOf(descriptor.details)
+        : []
+      if (unconfirmed.length > 0) {
+        setRereleaseWarnings(unconfirmed)
+        setRereleaseWarningOpen(true)
+        return
+      }
+      // 技能详情页把这条 throw 交给全局 MutationCache；插件页的 mutation 显式跳过全局处理，
+      // 且不渲染错误态，所以在这里就地收口（与插件发布页同一条纪律）。
+      toast.error(t('plugin.rerelease.errorTitle'), t(descriptor.i18nKey))
+      console.error('Plugin re-release failed', { errorCode: descriptor.errorCode })
+    }
+  }
 
   function resolveInstallPrompt(currentPrompt: string): string | Promise<string> {
     if (Date.now() - detail.dataUpdatedAt <= INSTALL_PROMPT_MAX_AGE_MS) return currentPrompt
@@ -606,6 +697,16 @@ export function PluginDetailPage() {
                                 {formatLocalDateTime(version.publishedAt, locale)}
                               </span>
                             )}
+                            {/* 与技能详情页同一个门：可管理生命周期 + 版本可重发（已上架、非 git 来源）。 */}
+                            {detail.data?.canManageLifecycle && canRereleasePluginVersion(version) && (
+                              <Button data-analytics-id="plugin.rerelease.open"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openRerelease(version.version ?? '')}
+                              >
+                                {t('plugin.rerelease.version')}
+                              </Button>
+                            )}
                           </div>
                         </div>
                         {version.changelog && (
@@ -678,7 +779,7 @@ export function PluginDetailPage() {
               <p className="text-sm text-foreground">{t('plugin.pages.currentVersion', { version: copyableVersion })}</p>
               <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{installPrompt}</p>
               <PluginCopyButton value={resolveInstallPrompt.bind(null, installPrompt)} prompt
-                onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
+                onCopied={handlePromptCopied} />
               <p className="text-sm text-muted-foreground">{t('plugin.pages.copies', { count: promptCopyCount })} · {t('plugin.pages.reference')}</p>
             </div>
           </Card>
@@ -690,7 +791,7 @@ export function PluginDetailPage() {
         <InstallForDshButton analyticsId="plugin.install.copy"
           value={installPrompt ? resolveInstallPrompt.bind(null, installPrompt) : ''}
           disabled={!installPrompt || detail.data.status === 'ARCHIVED'}
-          onCopied={() => setCopies(prev => ({ ...prev, [coordinate]: (prev[coordinate] ?? 0) + 1 }))} />
+          onCopied={handlePromptCopied} />
 
         {/* 已上架插件仍可能带一个更新的在途版本：后端只对管理者（作者 + 空间管理员）下发它，
             与技能侧的「有版本待审核」同一情形——headline 不变，只多一张在途卡。 */}
@@ -786,6 +887,71 @@ export function PluginDetailPage() {
           </Card>
         )}
       </aside>
+      {/* 重发：与技能详情页逐块同形——来源版本（只读）+ 新版本号（预填 patch +1）+ 取消/提交。 */}
+      <Dialog
+        open={!!rereleaseTarget}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRereleaseTarget(null)
+            setRereleaseTargetVersion('')
+            setRereleaseWarnings([])
+            setRereleaseWarningOpen(false)
+          }
+        }}
+      >
+        <DialogContent closeAnalyticsId="plugin.rerelease.cancel">
+          <DialogHeader>
+            <DialogTitle>{t('plugin.rerelease.dialogTitle')}</DialogTitle>
+            <DialogDescription>
+              {rereleaseTarget ? t('plugin.rerelease.dialogDescription', { version: rereleaseTarget }) : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <div className="text-sm text-muted-foreground">{t('plugin.rerelease.sourceVersion')}</div>
+              <div className="rounded-lg border border-border/60 bg-secondary/30 px-3 py-2 font-mono text-sm text-foreground">
+                {rereleaseTarget ? `v${rereleaseTarget}` : '—'}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-sm text-muted-foreground">{t('plugin.rerelease.targetVersion')}</div>
+              <Input value={rereleaseTargetVersion} onChange={(event) => setRereleaseTargetVersion(event.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button data-analytics-id="plugin.rerelease.cancel" variant="outline" onClick={() => setRereleaseTarget(null)}>
+              {t('dialog.cancel')}
+            </Button>
+            <Button data-analytics-id="plugin.rerelease.request" onClick={() => void submitRerelease()}
+              disabled={rerelease.isPending || !rereleaseTargetVersion.trim()}>
+              {rerelease.isPending ? t('dialog.processing') : t('plugin.rerelease.version')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 提示码漏确认不是失败：弹清单，确认后带 `confirmWarnings` 再发一次（与发布页同一份清单渲染）。 */}
+      <ConfirmDialog confirmAnalyticsId="plugin.rerelease.confirm" cancelAnalyticsId="plugin.rerelease.cancel"
+        open={rereleaseWarningOpen}
+        onOpenChange={setRereleaseWarningOpen}
+        title={t('plugin.rerelease.warningTitle')}
+        description={
+          <div className="space-y-2">
+            <p>{t('plugin.rerelease.warningDescription')}</p>
+            <ul className="list-disc space-y-1 pl-5 text-sm">
+              {rereleaseWarnings.map((warning, index) => (
+                <li key={index}>{warning}</li>
+              ))}
+            </ul>
+          </div>
+        }
+        confirmText={t('plugin.rerelease.warningConfirm')}
+        onConfirm={() => {
+          setRereleaseWarningOpen(false)
+          void submitRerelease(true)
+        }}
+      />
+
       <FilePreviewDialog open={previewNode != null} onOpenChange={open => { if (!open) setPreviewNode(null) }}
         node={previewNode} content={preview.data ?? null} isLoading={preview.isFetching}
         error={preview.error} onDownload={downloadPreviewFile}

@@ -14,7 +14,7 @@ import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillReviewSubmitService;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleExecutionOperation;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleExecutionOperationRepository;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleMemberResult;

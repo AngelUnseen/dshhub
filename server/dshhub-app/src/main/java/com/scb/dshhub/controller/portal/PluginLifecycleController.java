@@ -47,7 +47,7 @@ public class PluginLifecycleController extends BaseApiController {
     /**
      * 归档插件。
      */
-    @PostMapping("/{namespace}/{slug}/archive")
+    @PostMapping("/{namespace}/{slug}/entries")
     public ApiResponse<LifecycleMutationResponse> archivePlugin(@PathVariable String namespace,
                                                                       @PathVariable String slug,
                                                                       @RequestBody(required = false) AdminPluginActionRequest request,

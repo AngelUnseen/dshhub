@@ -129,6 +129,19 @@ export function describeSubmissionError(error: unknown): PluginSubmissionErrorDe
 }
 
 /**
+ * 从错误 `details` 里取「未确认的提示码」。
+ *
+ * <p>`details.unconfirmed` 是提示码的唯一来源；形状不对就当没有，绝不猜。发布与重发共用这一份
+ * 读取规则——两处各写一份的话，补一条新的确认协议时必然漏改一处。
+ */
+export function warningCodesOf(details: Record<string, unknown>): string[] {
+  const value = details.unconfirmed
+  return Array.isArray(value)
+    ? value.filter((code): code is string => typeof code === 'string' && code.length > 0)
+    : []
+}
+
+/**
  * 预检一次来源：zip 传文件，git 传仓库地址。
  *
  * **不带空间**：预检只解析包内容，写权限在 publish 时校验。因此「选完包就解析」是合法的，

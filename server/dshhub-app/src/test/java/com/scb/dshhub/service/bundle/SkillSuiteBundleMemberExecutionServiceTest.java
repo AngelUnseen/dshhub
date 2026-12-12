@@ -70,7 +70,7 @@ class SkillSuiteBundleMemberExecutionServiceTest {
         ObjectMapper objectMapper = mock(ObjectMapper.class);
         SkillSuiteBundleExecutionOperation operation = new SkillSuiteBundleExecutionOperation(
                 "operation", "preview", "request", "actor", SkillSuiteBundleMode.CREATE,
-                1L, "suite", null, null, "1.0.0", "archive", "a".repeat(64),
+                1L, "suite", null, null, "1.0.0", "entries", "a".repeat(64),
                 Map.of("plan", "value"), "digest", now.minusSeconds(1));
         if (authorized) operation.captureAuthorization(false, null);
         SkillSuiteBundleMemberResult member = new SkillSuiteBundleMemberResult(
@@ -157,7 +157,7 @@ class SkillSuiteBundleMemberExecutionServiceTest {
         ObjectMapper objectMapper = mock(ObjectMapper.class);
         SkillSuiteBundleExecutionOperation operation = new SkillSuiteBundleExecutionOperation(
                 "operation", "preview", "request", "actor", SkillSuiteBundleMode.CREATE,
-                1L, "suite", null, null, "1.0.0", "archive", "a".repeat(64),
+                1L, "suite", null, null, "1.0.0", "entries", "a".repeat(64),
                 Map.of("plan", "value"), "digest", now.minusSeconds(1));
         operation.captureAuthorization(false, null);
         SkillSuiteBundleCoordinate coordinate = new SkillSuiteBundleCoordinate("global", "member");
@@ -176,7 +176,7 @@ class SkillSuiteBundleMemberExecutionServiceTest {
                 1L, null, null, "1.0.0", "Suite", "Summary", "Overview",
                 SkillVisibility.PUBLIC, List.of(memberPlan), List.of(), List.of(), List.of(), "digest");
         SkillVersion publishedVersion = mock(SkillVersion.class);
-        AtomicReference<List<com.scb.dshhub.domain.skill.validation.PackageEntry>> capturedEntries =
+        AtomicReference<List<com.scb.dshhub.domain.shared.validation.PackageEntry>> capturedEntries =
                 new AtomicReference<>();
 
         when(operationRepository.findByIdForUpdate("operation")).thenReturn(Optional.of(operation));
@@ -195,7 +195,7 @@ class SkillSuiteBundleMemberExecutionServiceTest {
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.anyMap(), org.mockito.ArgumentMatchers.anySet(),
                 org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.isNull())).thenAnswer(invocation -> {
-                    List<com.scb.dshhub.domain.skill.validation.PackageEntry> entries = invocation.getArgument(4);
+                    List<com.scb.dshhub.domain.shared.validation.PackageEntry> entries = invocation.getArgument(4);
                     capturedEntries.set(entries);
                     assertThat(entries.getFirst().content()).isEqualTo(content);
                     assertThat(entries.getFirst().content()).isEqualTo(content);

@@ -166,7 +166,7 @@ class TokenCapabilityFlowIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value("error.apiToken.scope.missing"))
                 .andExpect(jsonPath("$.errorArgs[0]").value("skill:publish-private"));
-        http.perform(post(route(prefix, "/archive")).header("Authorization", bearer(token)))
+        http.perform(post(route(prefix, "/entries")).header("Authorization", bearer(token)))
                 .andExpect(status().isForbidden());
         http.perform(delete(route(prefix, "/versions/1.0.0")).header("Authorization", bearer(token)))
                 .andExpect(status().isForbidden());
@@ -344,11 +344,11 @@ class TokenCapabilityFlowIntegrationTest {
         String operationId = UUID.randomUUID().toString();
         Instant now = Instant.now();
         previews.save(new SkillSuiteBundlePreviewSession(previewId, actor, SkillSuiteBundleMode.CREATE,
-                namespace.getId(), "target", null, null, "1.0.0", "archive", "a".repeat(64),
+                namespace.getId(), "target", null, null, "1.0.0", "entries", "a".repeat(64),
                 Map.of(), Map.of(), "digest", now.plusSeconds(600), now));
         var operation = new SkillSuiteBundleExecutionOperation(operationId, previewId, operationId, actor,
                 SkillSuiteBundleMode.CREATE, namespace.getId(), "target", null, null, "1.0.0",
-                "archive", "a".repeat(64), Map.of(), "digest", now);
+                "entries", "a".repeat(64), Map.of(), "digest", now);
         if (source.equals("SESSION")) {
             operation.captureAuthorization(false, null);
         } else if (!source.equals("UNKNOWN")) {

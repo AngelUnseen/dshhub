@@ -2,7 +2,7 @@ package com.scb.dshhub.service;
 
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.skill.validation.SkillPackageValidator;
 import java.nio.charset.StandardCharsets;
 import java.util.List;

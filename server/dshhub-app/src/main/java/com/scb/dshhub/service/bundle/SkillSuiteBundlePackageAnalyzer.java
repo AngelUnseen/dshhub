@@ -3,12 +3,12 @@ package com.scb.dshhub.service.bundle;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadata;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.skill.validation.NoOpPrePublishValidator;
 import com.scb.dshhub.domain.skill.validation.PrePublishValidator;
 import com.scb.dshhub.domain.skill.validation.SkillPackagePolicy;
 import com.scb.dshhub.domain.skill.validation.SkillPackageValidator;
-import com.scb.dshhub.domain.skill.validation.ValidationResult;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import com.scb.dshhub.domain.namespace.SlugValidator;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleCoordinate;
 import com.scb.dshhub.domain.suite.bundle.SkillSuiteBundleManifest;
@@ -93,7 +93,7 @@ public class SkillSuiteBundlePackageAnalyzer {
             }
             String owner = owningDirectory(entry.rootPath(), filesByDirectory.keySet());
             if (owner == null) {
-                errors.add("Unclaimed archive entry: " + entry.rootPath());
+                errors.add("Unclaimed entries entry: " + entry.rootPath());
             } else {
                 filesByDirectory.get(owner).add(entry);
             }
@@ -132,7 +132,7 @@ public class SkillSuiteBundlePackageAnalyzer {
                 continue;
             }
             if (!paths.add(normalized)) {
-                errors.add("Duplicate archive path: " + normalized);
+                errors.add("Duplicate entries path: " + normalized);
                 continue;
             }
             indexed.add(new IndexedEntry(staged, normalized, normalized));

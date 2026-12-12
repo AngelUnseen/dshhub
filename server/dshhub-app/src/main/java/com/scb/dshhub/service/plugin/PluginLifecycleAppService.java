@@ -181,6 +181,7 @@ public class PluginLifecycleAppService {
                 request.targetVersion(),
                 userId,
                 normalizeRoles(userNamespaceRoles),
+                request.confirmWarnings(),
                 auditContext
         );
         return new LifecycleMutationResponse(plugin.getId(), rereleased.getId(), "RERELEASE_VERSION",

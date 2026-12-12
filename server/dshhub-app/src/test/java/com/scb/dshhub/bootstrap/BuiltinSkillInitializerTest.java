@@ -27,7 +27,7 @@ import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;
 import org.junit.jupiter.api.BeforeEach;

@@ -6,13 +6,14 @@ import com.scb.dshhub.domain.plugin.source.GitPreflightResult;
 import com.scb.dshhub.domain.plugin.source.GitResolvedRef;
 import com.scb.dshhub.domain.plugin.source.GitSourceResolver;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.infra.plugin.git.GitTreeReader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 
@@ -28,7 +29,7 @@ public class PluginGitPreviewSource {
         this.limits = Objects.requireNonNull(limits);
     }
 
-    public record Result(GitResolvedRef ref, PackageArchive archive) {
+    public record Result(GitResolvedRef ref, List<PackageEntry> entries) {
     }
 
     public Result preview(GitCloneUrl url) {

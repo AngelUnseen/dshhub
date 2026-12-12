@@ -14,7 +14,8 @@ import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -158,13 +159,17 @@ class PluginPublishAppServiceTest {
     private PluginPackageIntakeService.Prepared prepared(List<String> warnings) {
         byte[] manifest = ("{\"name\":\"dsh-plugin-demo\",\"version\":\"1.0.0\","
                 + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}").getBytes();
-        return new PluginPackageIntakeService.Prepared(PluginSubmitSource.ZIP, "dsh-plugin-demo",
-                "1.0.0", new byte[]{1, 2, 3}, "sha",
-                new PackageArchive(List.of(new PackageArchive.File("package.json",
-                        manifest), new PackageArchive.File("cordis.patch.yml",
-                        "- insert:\n    - id: demo\n      name: dsh-plugin-demo\n".getBytes()))),
+        return new PluginPackageIntakeService.Prepared(PluginSubmitSource.ZIP, PluginSubmitSource.ZIP,
+                "dsh-plugin-demo", "1.0.0", new byte[]{1, 2, 3}, "sha",
+                List.of(entry("package.json", manifest),
+                        entry("cordis.patch.yml",
+                                "- insert:\n    - id: demo\n      name: dsh-plugin-demo\n".getBytes())),
                 warnings, null, null, null, null, null,
                 new PluginPackageIntakeService.Presentation(null, null, null),
                 new com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser().parse(manifest));
+    }
+
+    private static PackageEntry entry(String path, byte[] bytes) {
+        return new PackageEntry(path, bytes, bytes.length, PackageEntries.contentTypeOf(path));
     }
 }

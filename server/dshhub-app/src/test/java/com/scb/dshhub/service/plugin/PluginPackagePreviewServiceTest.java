@@ -6,7 +6,8 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -54,7 +55,7 @@ class PluginPackagePreviewServiceTest {
     @Test
     void missingPackageJsonCannotBePreviewed() {
         DomainBadRequestException failure = catchThrowableOfType(
-                () -> service.preview(new PackageArchive(List.of())), DomainBadRequestException.class);
+                () -> service.preview(List.of()), DomainBadRequestException.class);
 
         assertThat(failure.messageCode()).isEqualTo("error.plugin.publish.package.invalid");
         assertThat(failure.messageArgs()).containsExactly("Missing required file: package.json at root");
@@ -109,24 +110,28 @@ class PluginPackagePreviewServiceTest {
         var files = new ArrayList<>(packageFiles("""
                 {"name":"@team/demo","version":"1.0.0","dsh":{"bundle":{"patch":"./cordis.patch.yml"}}}
                 """, List.of(patch("- remove: demo\n"))));
-        files.add(new PackageArchive.File("README.md", "# README".getBytes(StandardCharsets.UTF_8)));
+        files.add(entry("README.md", "# README".getBytes(StandardCharsets.UTF_8)));
 
         // 概览只认包内显式声明：README 的正文回退由客户端决定，预览不替它做主。
-        assertThat(service.preview(new PackageArchive(files)).overview()).isNull();
+        assertThat(service.preview(files).overview()).isNull();
     }
 
-    private PackageArchive packageWith(String manifest, PackageArchive.File... extra) {
-        return new PackageArchive(packageFiles(manifest, List.of(extra)));
+    private List<PackageEntry> packageWith(String manifest, PackageEntry... extra) {
+        return packageFiles(manifest, List.of(extra));
     }
 
-    private List<PackageArchive.File> packageFiles(String manifest, List<PackageArchive.File> extra) {
-        List<PackageArchive.File> files = new ArrayList<>();
-        files.add(new PackageArchive.File("package.json", manifest.getBytes(StandardCharsets.UTF_8)));
+    private List<PackageEntry> packageFiles(String manifest, List<PackageEntry> extra) {
+        List<PackageEntry> files = new ArrayList<>();
+        files.add(entry("package.json", manifest.getBytes(StandardCharsets.UTF_8)));
         files.addAll(extra);
         return files;
     }
 
-    private PackageArchive.File patch(String content) {
-        return new PackageArchive.File("cordis.patch.yml", content.getBytes(StandardCharsets.UTF_8));
+    private PackageEntry patch(String content) {
+        return entry("cordis.patch.yml", content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static PackageEntry entry(String path, byte[] bytes) {
+        return new PackageEntry(path, bytes, bytes.length, PackageEntries.contentTypeOf(path));
     }
 }

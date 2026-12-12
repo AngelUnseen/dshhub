@@ -8,8 +8,9 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,16 +22,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
- * 包入口：把「一次上传或一次仓库地址」解析成可发布的内容。
+ * 包入口：把「一次上传、一次仓库地址或一份已存在的文件清单」解析成可发布的内容。
  *
  * <p>这是<b>纯解析</b>，不写任何对象、不写任何表。预检页调它拿坐标与提示，
  * 发布受理再调它一次拿同一份字节——两次的结果由包的字节本身保证一致，
  * 服务端不保存中间物，"预检留下的东西"这个状态因此不存在。
  *
- * <p>两条来源的差异只到「怎么拿到字节」为止：取包由
+ * <p>三条入口的差异只到「怎么拿到字节」为止：取包由
  * {@link PluginPackageArchiveExtractor} 负责（zip 安全解包 / git 检查 + 浅克隆），
- * 包是否合规由 {@link PluginPackageValidator} 负责。此后同一条路径：
- * 解析清单 → 规范化 tarball → sha512 → 返回内容清单。
+ * 重发由 {@code PluginRereleaseAppService} 逐文件读回已有版本。此后同一条路径：
+ * 解析清单 → 规范化 tarball → sha512 → 返回内容清单，与技能侧
+ * {@code SkillPublishService#publishFromEntries} 同构。
  */
 @Service
 public class PluginPackageIntakeService {
@@ -44,18 +46,25 @@ public class PluginPackageIntakeService {
     static final String WARN_ENTRY_COUNT_LARGE = "ENTRY_COUNT_LARGE";
     static final String WARN_UNCOMPRESSED_LARGE = "UNCOMPRESSED_LARGE";
 
+    static final String PACKAGE_JSON = "package.json";
+
     /**
      * 一次解析的结果。
      *
-     * <p>{@code tarball} 是规范化后的整包字节，{@code archive} 是同一份内容的逐文件视图——
+     * <p>{@code tarball} 是规范化后的整包字节，{@code entries} 是同一份内容的逐文件视图——
      * 两者来自同一次解包，不存在"包与清单不一致"的窗口。
+     *
+     * <p>{@code source} 是「这次字节怎么来的」（决定 source_payload 写 zip 还是 git），
+     * {@code submissionSource} 是「这个版本最初从哪来」：首次受理两者相同，重发时后者继承
+     * 源版本、前者恒为 ZIP（制品已在本站，走代发通道）。
      */
     public record Prepared(PluginSubmitSource source,
+                           PluginSubmitSource submissionSource,
                            String packageName,
                            String version,
                            byte[] tarball,
                            String sha512,
-                           PackageArchive archive,
+                           List<PackageEntry> entries,
                            List<String> warnings,
                            String repositoryUrl,
                            String gitBranch,
@@ -66,11 +75,11 @@ public class PluginPackageIntakeService {
                            PluginMetadata metadata) {
 
         public int entryCount() {
-            return archive.fileCount();
+            return PackageEntries.fileCount(entries);
         }
 
         public long uncompressedBytes() {
-            return archive.totalBytes();
+            return PackageEntries.totalBytes(entries);
         }
     }
 
@@ -120,8 +129,48 @@ public class PluginPackageIntakeService {
         if (command.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
+        return prepareWithSource(command, archiveExtractor.extract(command.bytes(), command.gitUrl()));
+    }
+
+    /**
+     * 从已解开的文件清单出发：首次受理与重发共用这一段。
+     *
+     * <p>与技能侧 {@code SkillPublishService#publishFromEntriesInternal} 的角色一致——
+     * 谁产出 entries 不影响后续判定，因此重发不会得到与首次发布不同的校验结论。
+     */
+    public Prepared prepare(List<PackageEntry> entries, PluginSubmitSource source,
+                            PluginSubmitSource submissionSource) {
         requirePublishChannel();
-        return prepare(command, archiveExtractor.extract(command.bytes(), command.gitUrl()));
+        PackageEntry packageJson = PackageEntries.findRootFile(entries, PACKAGE_JSON)
+                .orElseThrow(() -> new DomainBadRequestException(
+                        "error.plugin.metadata.packageJson.missing"));
+        // 清单只解析这一次：校验、受理与快照都用同一份元数据，不重复解析同一份字节。
+        PluginMetadata metadata = metadataParser.parse(packageJson.content());
+        // 图标：与预览共用同一条规则，同一个包换入口不会得到不同结论。
+        iconPrecheck.requireValid(entries, metadata);
+        String readme = readmeOf(entries);
+        NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer.normalize(entries);
+        return new Prepared(source, submissionSource, metadata.name(), metadata.version(),
+                normalized.bytes(), normalized.sha512(), List.copyOf(entries),
+                warningsFor(normalized.entryCount(), normalized.uncompressedBytes()),
+                null, null, null, null,
+                readme, presentationOf(metadata.withBody(readme)), metadata);
+    }
+
+    private Prepared prepareWithSource(PluginPackageCommand command,
+                                       PluginPackageArchiveExtractor.ExtractionResult extraction) {
+        PluginSubmitSource source = extraction.isGit() ? PluginSubmitSource.GIT : PluginSubmitSource.ZIP;
+        Prepared base = prepare(extraction.entries(), source, source);
+        if (!extraction.isGit()) {
+            return base;
+        }
+        return new Prepared(base.source(), base.submissionSource(), base.packageName(), base.version(),
+                base.tarball(), base.sha512(), base.entries(), base.warnings(),
+                extraction.repositoryUrl(),
+                extraction.ref() == null ? null : extraction.ref().branch(),
+                extraction.ref() == null ? null : extraction.ref().commit(),
+                extraction.ref() == null ? null : extraction.ref().resolvedAt(),
+                base.readme(), base.presentation(), base.metadata());
     }
 
     /**
@@ -136,38 +185,15 @@ public class PluginPackageIntakeService {
         }
     }
 
-    private Prepared prepare(PluginPackageCommand command,
-                             PluginPackageArchiveExtractor.ExtractionResult extraction) {
-        PackageArchive archive = extraction.archive();
-        PackageArchive.File packageJson = archive.findRootFile("package.json")
-                .orElseThrow(() -> new DomainBadRequestException(
-                        "error.plugin.publish.package.invalid", "Missing required file: package.json at root"));
-        // 清单只解析这一次：校验、受理与快照都用同一份元数据，不重复解析同一份字节。
-        PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
-        // 图标：与预览共用同一条规则，同一个包换入口不会得到不同结论。
-        iconPrecheck.requireValid(archive, metadata);
-        String readme = readmeOf(archive);
-        NpmTarballNormalizer.NormalizedTarball normalized = tarballNormalizer.normalize(archive);
-        PluginSubmitSource source = extraction.isGit() ? PluginSubmitSource.GIT : PluginSubmitSource.ZIP;
-        return new Prepared(source, metadata.name(), metadata.version(),
-                normalized.bytes(), normalized.sha512(), archive,
-                warningsFor(normalized.entryCount(), normalized.uncompressedBytes()),
-                extraction.repositoryUrl(),
-                extraction.ref() == null ? null : extraction.ref().branch(),
-                extraction.ref() == null ? null : extraction.ref().commit(),
-                extraction.ref() == null ? null : extraction.ref().resolvedAt(),
-                readme, presentationOf(metadata.withBody(readme)), metadata);
-    }
-
     /**
      * 包内正文：README 是插件的「详细概览」兜底来源，与技能侧读 {@code SKILL.md} 同角色。
      *
      * <p>与物化阶段共用同一份截断上限（{@link PluginPackageInspector#MAX_README_CHARS}），
      * 保证预检看到的正文与上架后详情页展示的是同一段文字。
      */
-    private String readmeOf(PackageArchive archive) {
-        return archive.findReadme()
-                .map(file -> new String(file.bytes(), StandardCharsets.UTF_8))
+    private String readmeOf(List<PackageEntry> entries) {
+        return PackageEntries.findReadme(entries)
+                .map(file -> new String(file.content(), StandardCharsets.UTF_8))
                 .filter(raw -> !raw.isBlank())
                 .map(raw -> raw.length() <= PluginPackageInspector.MAX_README_CHARS
                         ? raw : raw.substring(0, PluginPackageInspector.MAX_README_CHARS))
@@ -189,7 +215,7 @@ public class PluginPackageIntakeService {
     }
 
     /**
-     * 需要用户确认的提示集合，来源无关（zip / git 产生同一套判定）。
+     * 需要用户确认的提示集合，来源无关（zip / git / 重发产生同一套判定）。
      *
      * <p>顺序固定：前端按顺序渲染确认清单，顺序漂移会让同一个包两次解析的清单长得不一样。
      */

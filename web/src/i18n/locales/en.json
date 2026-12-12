@@ -3977,6 +3977,19 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "rerelease": {
+      "version": "Re-release",
+      "dialogTitle": "Re-release from version",
+      "dialogDescription": "Create a new version from v{{version}} with the same content and a new version number.",
+      "sourceVersion": "Source version",
+      "targetVersion": "New version",
+      "successTitle": "Version re-released",
+      "successDescription": "Created v{{target}} from v{{source}}.",
+      "errorTitle": "Failed to re-release version",
+      "warningTitle": "Warnings before publishing",
+      "warningDescription": "The following items need your confirmation. If they are acceptable, you can continue the re-release.",
+      "warningConfirm": "Continue re-release"
+    },
     "owned": {
       "filters": {
         "ALL": "All",

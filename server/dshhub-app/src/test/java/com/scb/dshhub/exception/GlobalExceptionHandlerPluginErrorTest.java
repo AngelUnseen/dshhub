@@ -143,9 +143,9 @@ class GlobalExceptionHandlerPluginErrorTest {
     }
 
     @Test
-    @DisplayName("413: oversized archive")
+    @DisplayName("413: oversized entries")
     void archiveTooLarge() throws Exception {
-        mockMvc.perform(get("/probe/archive-too-large"))
+        mockMvc.perform(get("/probe/entries-too-large"))
                 .andExpect(status().isPayloadTooLarge())
                 .andExpect(jsonPath("$.errorCode").value("PLUGIN_ARCHIVE_TOO_LARGE"))
                 .andExpect(jsonPath("$.details.actualBytes").value(52428801))
@@ -219,7 +219,7 @@ class GlobalExceptionHandlerPluginErrorTest {
                             "sourceType", "npm", "existingStatus", "PUBLISHED"));
         }
 
-        @GetMapping("/probe/archive-too-large")
+        @GetMapping("/probe/entries-too-large")
         void archiveTooLarge() {
             throw new DomainPayloadTooLargeException("plugin.error.archiveTooLarge", "PLUGIN_ARCHIVE_TOO_LARGE", details("actualBytes", 52428801L, "limitBytes", 52428800L));
         }

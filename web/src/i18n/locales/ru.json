@@ -3981,6 +3981,19 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "rerelease": {
+      "version": "Переиздать",
+      "dialogTitle": "Переиздание из версии",
+      "dialogDescription": "Создать новую версию на основе v{{version}}: содержимое совпадает с исходной версией, меняется только номер версии.",
+      "sourceVersion": "Исходная версия",
+      "targetVersion": "Новая версия",
+      "successTitle": "Версия переиздана",
+      "successDescription": "Создана v{{target}} из v{{source}}.",
+      "errorTitle": "Не удалось переиздать версию",
+      "warningTitle": "Предупреждение перед публикацией",
+      "warningDescription": "Обнаружены следующие напоминания о рисках. Если вы с ними согласны, можно продолжить переиздание.",
+      "warningConfirm": "Продолжить переиздание"
+    },
     "owned": {
       "filters": {
         "ALL": "Все",

@@ -4,9 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadata;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.skill.validation.SkillPackageValidator;
-import com.scb.dshhub.domain.skill.validation.ValidationResult;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

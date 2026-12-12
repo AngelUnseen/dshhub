@@ -7,9 +7,11 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -53,4 +55,14 @@ public interface JpaPluginRepository extends JpaRepository<Plugin, Long>, Plugin
     @Query("select p from Plugin p where p.ownerId = :ownerId and p.hidden = false "
             + "order by p.updatedAt desc nulls last, p.id desc")
     Page<Plugin> findVisibleByOwnerId(@Param("ownerId") String ownerId, Pageable pageable);
+
+    /**
+     * 复制提示词总数 +1，与 {@code SkillJpaRepository#incrementDownloadCount} 同形：
+     * 原子自增，不做"读-改-写"，也不刷新内存实体。
+     */
+    @Override
+    @Modifying
+    @Transactional
+    @Query("UPDATE Plugin p SET p.promptCopyCount = p.promptCopyCount + 1 WHERE p.id = :pluginId")
+    void incrementPromptCopyCount(@Param("pluginId") Long pluginId);
 }

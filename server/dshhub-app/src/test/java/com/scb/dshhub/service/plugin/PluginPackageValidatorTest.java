@@ -6,8 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.skill.validation.ValidationResult;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -25,16 +26,20 @@ class PluginPackageValidatorTest {
     private final PluginMetadataParser parser = new PluginMetadataParser();
     private final PluginPackageValidator validator = new PluginPackageValidator(parser);
 
-    private PackageArchive archive(String patchName, String patch, String... extraFiles) {
-        List<PackageArchive.File> files = new ArrayList<>();
-        files.add(new PackageArchive.File(patchName, patch.getBytes(StandardCharsets.UTF_8)));
+    private List<PackageEntry> archive(String patchName, String patch, String... extraFiles) {
+        List<PackageEntry> files = new ArrayList<>();
+        files.add(entry(patchName, patch.getBytes(StandardCharsets.UTF_8)));
         for (String extra : extraFiles) {
-            files.add(new PackageArchive.File(extra, new byte[] {1}));
+            files.add(entry(extra, new byte[] {1}));
         }
-        return new PackageArchive(files);
+        return files;
     }
 
-    private ValidationResult validate(String manifest, PackageArchive archive) {
+    private static PackageEntry entry(String path, byte[] bytes) {
+        return new PackageEntry(path, bytes, bytes.length, PackageEntries.contentTypeOf(path));
+    }
+
+    private ValidationResult validate(String manifest, List<PackageEntry> archive) {
         return validator.validate(archive, parser.parse(manifest.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -207,11 +212,10 @@ class PluginPackageValidatorTest {
 
     @Test
     void missingOrUnparsableManifestIsReportedWithoutAnException() {
-        assertThat(validator.validate(new PackageArchive(List.of())).errors())
+        assertThat(validator.validate(List.of()).errors())
                 .containsExactly("Missing required file: package.json at root");
 
-        var broken = new PackageArchive(List.of(
-                new PackageArchive.File("package.json", "{\"name\":\"x\",".getBytes(StandardCharsets.UTF_8))));
+        var broken = List.of(entry("package.json", "{\"name\":\"x\",".getBytes(StandardCharsets.UTF_8)));
         assertThat(validator.validate(broken).errors()).singleElement()
                 .asString().startsWith("Invalid package.json:");
     }
@@ -221,7 +225,7 @@ class PluginPackageValidatorTest {
         // 声明了 dsh.bundle 却没声明 dsh.bundle.patch：清单合法，包内容不合规。
         var metadata = parser.parse(("{\"name\":\"example\",\"version\":\"1.0.0\","
                 + "\"dsh\":{\"bundle\":true}}").getBytes(StandardCharsets.UTF_8));
-        var manifestWithoutPatch = new PackageArchive(List.of());
+        var manifestWithoutPatch = List.<PackageEntry>of();
         assertThatThrownBy(() -> validator.requireValid(manifestWithoutPatch, metadata))
                 .isInstanceOf(DomainBadRequestException.class)
                 .hasMessageContaining("error.plugin.publish.package.invalid");

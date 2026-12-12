@@ -5,7 +5,7 @@
 ## P0 契约与表结构
 
 - [x] T1 `ScannerType` 新增 `PLUGIN_SCANNER("plugin-scanner")`。
-- [x] T2 迁移 `V10015__unify_scan_runtime.sql`：`security_audit.skill_version_id → version_id`、加 `subject_type` / `fingerprint` / 约束 / 索引；`scan_task_outbox.skill_path → package_path`、加 `subject_type`。
+- [x] T2 迁移（原 `V10015__unify_scan_runtime.sql`，2026-12-12 并入 `V10001__plugin_market.sql` 第 11 段）：`security_audit.skill_version_id → version_id`、加 `subject_type` / `fingerprint` / 约束 / 索引；`scan_task_outbox.skill_path → package_path`、加 `subject_type`。
 - [x] T3 `SecurityAudit` 增 `subjectType`、`fingerprint`；仓储接口改为 `(versionId, subjectType)` 键（`findByVersionIdAndSubjectType` / `deleteByVersionIdAndSubjectType` / `findAllActiveByVersionIdAndSubjectType` / `findLatestActiveByVersionIdAndSubjectType`），`findLatestActiveByVersionIdAndScannerType` 签名不变。
 - [x] T4 `SecurityScanRequest(versionId, packagePath)`、`ScanTask.packagePath` + `subjectType`、`ScanTaskOutbox.packagePath` + `subjectType`，同步消费者/生产者/适配器与测试；Redis 消息字段改名 `packagePath`，消费者回退读旧键 `skillPath`。
 - [x] T5 `domain` / `infra` / `app` 三模块 `compile` / `test-compile` **全绿**（含修好先前挡住编译的 `PluginPublishControllerTest`：补齐 `expectedSlug` / `expectedPackageName` 两个参数）。domain 侧定向单测 36 例全绿。
@@ -23,7 +23,7 @@
 - [x] T9b 传输层改名：`infra/plugin/scan/PluginTrustScanClient` → `infra/scanner/PluginScannerService`（HTTP，与 `SkillScannerService` 同包同层），报告模型随之搬进 infra 改名 `PluginScannerReport`；适配器直连具体类。删除 `domain/plugin/scan` 的 `PluginTrustScanPort` / `TrustCheckReport` / `PluginScanSpec`，`infra/plugin/scan` 包整体消失。`PluginScanVerdict` 保留（报告里仍承载"解析器不下裁决"的空位）。定向：infra 31 例（传输层 15 + 适配器 7 + 技能侧 9）全绿，三模块 `test-compile` 绿。
 - [x] T10 四裁决改为适配器内投影：红线 → `BLOCKED`、能力/补丁覆盖 → `SUSPICIOUS`、其余 → `SAFE`，不再引入独立策略类（与技能侧 `SkillScannerAdapter#mapVerdict` 同形）；报告不完整/`errors` 非空按可重试失败处理。
 - [x] T11 受理即落三态起点（PUBLIC→`PENDING_REVIEW`、PRIVATE→`UPLOADED`、直发→审核前直接放行），删除 `DRAFT` 起点与 `claimVersionScanBatch` 调用。
-- [x] T12 受理事务内 `triggerScan` + `scan_task_outbox`；`PluginVersionScanWorker` 与其单测已删除，`PluginVersionStateService` 的 `claimVersionScanBatch` / `completeVersionScan` / `failVersionScan` / `assertVersionScanAttempt` 同步移除。七个扫描列已随 `V10016` 删除，读者改读审计（见 T20）。
+- [x] T12 受理事务内 `triggerScan` + `scan_task_outbox`；`PluginVersionScanWorker` 与其单测已删除，`PluginVersionStateService` 的 `claimVersionScanBatch` / `completeVersionScan` / `failVersionScan` / `assertVersionScanAttempt` 同步移除。七个扫描列在合并后的 `V10001` 里**从未建过**，读者改读审计（见 T20）。
 - [x] T13 扫描材料直接复用受理时冻结的 `tarballKey`（消费者按 `bundleKey` 从对象存储取回），不再调用 `materializeForScan`；方法改名 `PluginBundleService.ensureScanBundle` 随 P4 与 `PluginPackageMaterializer` 一起收口。
 
 ## P3 审核、自动发布与 API
@@ -37,7 +37,7 @@
 ## P4 清理与回填
 
 - [x] T19 不单独回填：受理即触发之后每一轮都有 `security_audit` 行，报告表从未是第二真源。**遗留风险**：若线上存在只落在 `plugin_scan_report` 的历史行，需要一次性按 `clear→SAFE` / `review→SUSPICIOUS` / `red→BLOCKED` 映射搬入审计；该回填脚本未编写。
-- [x] T20 `V10016__drop_plugin_scan_mirror.sql`：删两张表、`plugin_version` 七个 `scan_*` 列、两个索引、三个约束、`review_task.plugin_visibility_scan_report_id`；`PluginScanReport*` / `PluginScanWaiver*` / `ScanReportStatus` / `PluginScanReportAccessPolicy` / `PluginScanDecision` 全删；`NamespacePluginQueryRepository`（无调用方的报告漂移查询）删除；硬删除改调 `SecurityScanService.hardDeleteByVersionId(…, PLUGIN_VERSION)`。
+- [x] T20 扫描镜像退役（原 `V10016__drop_plugin_scan_mirror.sql`，2026-12-12 合并后**不需要"删"这一步**——合并后的 `V10001` 直接不建 `plugin_scan_report` / `plugin_scan_waiver`、不建 `plugin_version` 的七个 `scan_*` 列、不建 `review_task.plugin_visibility_scan_report_id`）；`PluginScanReport*` / `PluginScanWaiver*` / `ScanReportStatus` / `PluginScanReportAccessPolicy` / `PluginScanDecision` 全删；`NamespacePluginQueryRepository`（无调用方的报告漂移查询）删除；硬删除改调 `SecurityScanService.hardDeleteByVersionId(…, PLUGIN_VERSION)`。
 - [x] T21 存量 `SCANNING` 版本：终态 `SCAN_FAILED` 走新重扫端点，长期 `SCANNING` 由消费者的 `max-unavailable-age` 收敛；不再单独补写 outbox 行。
 - [x] T22 前端改读审计接口（`plugin-scan-report.tsx` → `/security-audit`）、`review-fields.tsx` 移除扫描字段、审核详情测试与 `plugin.review.scanStatus` 四语言文案齐平。**`npm run generate-api` 未执行**：`web/src/api/types.ts` 暂以手写交集补 `visibilityChange`，服务栈可用后需再生成并删该扩展。
 

@@ -226,7 +226,8 @@ public class PluginVersionAcceptService {
         String slug = PluginSlugRules.fromPackageName(pkg.packageName());
         boolean git = pkg.source() == PluginSubmitSource.GIT;
         PluginSourceType sourceType = git ? PluginSourceType.GIT : PluginSourceType.NPM;
-        PluginSubmitSource submissionSource = git ? PluginSubmitSource.GIT : PluginSubmitSource.ZIP;
+        // 首次受理时两者相同；重发时 source 恒为 ZIP、submissionSource 继承源版本。
+        PluginSubmitSource submissionSource = pkg.submissionSource();
         // 展示三项先过长度校验（与技能侧共用同一组上限），再随 source_payload 冻结进版本。
         PluginMetadata presented = presentationOf(
                 new PluginMetadata(pkg.packageName(), null, pkg.version(), null, Map.of()), command);
@@ -295,7 +296,7 @@ public class PluginVersionAcceptService {
 
         // 制品写入：整包 + 逐文件。键依赖 versionId，所以只能在这里做。
         PluginVersionArtifactWriter.Written written =
-                artifactWriter.write(created.getId(), pkg.tarball(), pkg.archive());
+                artifactWriter.write(created.getId(), pkg.tarball(), pkg.entries());
         created.recordArtifact(written.tarballKey(), written.tarballSizeBytes(), written.sha512(),
                 written.fileCount(), written.totalSize());
         // 头像与受理同一事务：消费暂存并把私有对象键冻结到版本上。

@@ -6,7 +6,7 @@ import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.skill.service.SkillDownloadService;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
 import com.scb.dshhub.domain.skill.service.SkillQueryService;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.dto.cli.CliDeleteResponse;
 import com.scb.dshhub.dto.cli.CliDryRunResponse;
 import com.scb.dshhub.dto.cli.CliNamespaceSyncItemResponse;

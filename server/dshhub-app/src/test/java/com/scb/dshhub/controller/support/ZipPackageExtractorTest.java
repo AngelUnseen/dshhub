@@ -1,7 +1,7 @@
 package com.scb.dshhub.controller.support;
 
 import com.scb.dshhub.config.SkillPublishProperties;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 

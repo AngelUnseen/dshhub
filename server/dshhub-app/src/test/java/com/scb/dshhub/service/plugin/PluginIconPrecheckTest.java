@@ -6,7 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,7 @@ class PluginIconPrecheckTest {
     @Test
     @DisplayName("未声明图标：直接放行，不报错")
     void undeclaredIconPasses() {
-        PackageArchive archive = new PackageArchive(List.of());
+        List<PackageEntry> archive = List.of();
 
         assertThatCode(() -> precheck.requireValid(archive, metadata(null))).doesNotThrowAnyException();
     }
@@ -43,8 +44,7 @@ class PluginIconPrecheckTest {
     @Test
     @DisplayName("声明了图标且文件合格：按声明路径命中即放行")
     void declaredIconFoundPasses() {
-        PackageArchive archive = new PackageArchive(List.of(
-                new PackageArchive.File("assets/logo.png", PNG)));
+        List<PackageEntry> archive = List.of(entry("assets/logo.png", PNG));
 
         assertThatCode(() -> precheck.requireValid(archive, metadata("assets/logo.png")))
                 .doesNotThrowAnyException();
@@ -53,8 +53,7 @@ class PluginIconPrecheckTest {
     @Test
     @DisplayName("声明路径带 ./ 前缀：规范化后仍能命中")
     void declaredIconWithDotPrefixPasses() {
-        PackageArchive archive = new PackageArchive(List.of(
-                new PackageArchive.File("assets/logo.png", PNG)));
+        List<PackageEntry> archive = List.of(entry("assets/logo.png", PNG));
 
         assertThatCode(() -> precheck.requireValid(archive, metadata("./assets/logo.png")))
                 .doesNotThrowAnyException();
@@ -63,8 +62,8 @@ class PluginIconPrecheckTest {
     @Test
     @DisplayName("声明了图标但包内缺失：400 PLUGIN_VALIDATION_ICON_INVALID")
     void declaredIconMissingIsRejected() {
-        PackageArchive archive = new PackageArchive(List.of(
-                new PackageArchive.File("README.md", "x".getBytes(StandardCharsets.UTF_8))));
+        List<PackageEntry> archive = List.of(
+                entry("README.md", "x".getBytes(StandardCharsets.UTF_8)));
 
         assertThatThrownBy(() -> precheck.requireValid(archive, metadata("assets/logo.png")))
                 .isInstanceOf(LocalizedDomainException.class)
@@ -76,11 +75,14 @@ class PluginIconPrecheckTest {
     void svgWithScriptIsRejected() {
         byte[] svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
                 .getBytes(StandardCharsets.UTF_8);
-        PackageArchive archive = new PackageArchive(List.of(
-                new PackageArchive.File("logo.svg", svg)));
+        List<PackageEntry> archive = List.of(entry("logo.svg", svg));
 
         assertThatThrownBy(() -> precheck.requireValid(archive, metadata("logo.svg")))
                 .isInstanceOf(LocalizedDomainException.class)
                 .extracting("errorCode").isEqualTo("PLUGIN_VALIDATION_ICON_INVALID");
+    }
+
+    private static PackageEntry entry(String path, byte[] bytes) {
+        return new PackageEntry(path, bytes, bytes.length, PackageEntries.contentTypeOf(path));
     }
 }

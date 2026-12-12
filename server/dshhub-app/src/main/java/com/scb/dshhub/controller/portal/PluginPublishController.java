@@ -61,7 +61,7 @@ public class PluginPublishController extends BaseApiController {
         requiredLogin(principal);
         try {
             return ok("response.success.read", packagePreview.preview(
-                    pluginPackageArchiveExtractor.extract(file, gitUrl).archive()));
+                    pluginPackageArchiveExtractor.extract(file, gitUrl).entries()));
         } catch (IllegalArgumentException exception) {
             throw new DomainBadRequestException("error.plugin.publish.package.invalid", exception.getMessage());
         }

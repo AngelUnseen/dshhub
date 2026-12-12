@@ -207,7 +207,7 @@ class SkillSuiteBundleMemberProgressServiceTest {
     private Fixture fixture(SkillVersionStatus status, SkillVisibility visibility, boolean session) {
         SkillSuiteBundleExecutionOperation operation = new SkillSuiteBundleExecutionOperation(
                 "operation", "preview", "request", "actor", SkillSuiteBundleMode.CREATE,
-                1L, "suite", null, null, "1.0.0", "archive", "a".repeat(64),
+                1L, "suite", null, null, "1.0.0", "entries", "a".repeat(64),
                 Map.of(), "digest", NOW.minusSeconds(1));
         if (session) operation.captureAuthorization(false, null);
         SkillSuiteBundleMemberResult member = new SkillSuiteBundleMemberResult(

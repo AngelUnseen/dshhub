@@ -576,6 +576,14 @@ class RouteSecurityPolicyRegistryTest {
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("POST", "/api/v1/plugins/team/foo/stats"));
 
+        // 复制提示词计数上报：两个前缀都必须登录。它没有去重，对匿名开放等于给刷计数留免费入口；
+        // 详情页仍匿名可读，匿名访客的复制只在本地 +1、不发请求。
+        for (String prefix : List.of("/api/v1", "/api/web")) {
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
+                    registry.accessLevel("POST", prefix + "/plugins/team/foo/prompt-copies"),
+                    "prompt-copy counting must never be anonymous: " + prefix);
+        }
+
         // 下面枚举的几条（+ /dsh/** 前缀）是匿名的；多一条都要在这里显式加断言，
         // 匿名面每扩一条都是一次"证据/治理数据是否会被匿名读到"的复核机会。
         for (String anonymous : List.of(

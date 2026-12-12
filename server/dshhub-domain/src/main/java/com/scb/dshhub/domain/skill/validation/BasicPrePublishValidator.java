@@ -1,5 +1,7 @@
 package com.scb.dshhub.domain.skill.validation;
 
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;

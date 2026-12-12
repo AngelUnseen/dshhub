@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.authoring.validation.ValidationLayer;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.skill.metadata.ComplianceMetadataService;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.skill.validation.SkillPackagePolicy;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

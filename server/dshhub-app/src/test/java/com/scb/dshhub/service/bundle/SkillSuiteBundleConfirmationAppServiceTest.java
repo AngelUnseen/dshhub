@@ -194,7 +194,7 @@ class SkillSuiteBundleConfirmationAppServiceTest {
     ) {
         return new SkillSuiteBundlePreviewSession(
                 "preview-1", "actor", SkillSuiteBundleMode.CREATE, 1L, "suite", null, null,
-                "1.0.0", "archive.zip", "a".repeat(64),
+                "1.0.0", "entries.zip", "a".repeat(64),
                 objectMapper.convertValue(manifest, JSON_OBJECT), objectMapper.convertValue(plan, JSON_OBJECT),
                 "warning-digest", NOW.plusSeconds(300), NOW.minusSeconds(60));
     }
@@ -202,7 +202,7 @@ class SkillSuiteBundleConfirmationAppServiceTest {
     private SkillSuiteBundleExecutionOperation operation(String previewToken, String requestId) {
         return new SkillSuiteBundleExecutionOperation(
                 "operation-1", previewToken, requestId, "actor", SkillSuiteBundleMode.CREATE,
-                1L, "suite", null, null, "1.0.0", "archive.zip", "a".repeat(64),
+                1L, "suite", null, null, "1.0.0", "entries.zip", "a".repeat(64),
                 Map.of("plan", "value"), "warning-digest", NOW);
     }
 

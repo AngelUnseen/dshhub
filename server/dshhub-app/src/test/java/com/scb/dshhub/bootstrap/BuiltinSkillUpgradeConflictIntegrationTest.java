@@ -27,7 +27,7 @@ import com.scb.dshhub.domain.skill.SkillVersionRepository;
 import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.skill.service.SkillPublishService;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;
 import com.scb.dshhub.search.SearchRebuildService;
@@ -303,7 +303,7 @@ class BuiltinSkillUpgradeConflictIntegrationTest {
     }
 
     private static byte[] archiveBytes(ManifestItem item) {
-        return ("archive:" + item.slug() + ":" + item.version()).getBytes(StandardCharsets.UTF_8);
+        return ("entries:" + item.slug() + ":" + item.version()).getBytes(StandardCharsets.UTF_8);
     }
 
     private static List<PackageEntry> packageEntries(String name, String version, String readme) {

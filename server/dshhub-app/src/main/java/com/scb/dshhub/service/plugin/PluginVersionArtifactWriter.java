@@ -3,11 +3,10 @@ package com.scb.dshhub.service.plugin;
 import com.scb.dshhub.domain.plugin.PluginFile;
 import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.ByteArrayInputStream;
-import java.net.URLConnection;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -55,30 +54,31 @@ public class PluginVersionArtifactWriter {
      * 写入整包与全部成员文件，并登记 {@code plugin_file} 行。
      *
      * @param versionId 版本 id；键由它决定，因此必须在版本行 flush 之后调用
-     * @param tarball   规范化后的整包字节（与 {@code archive} 同源）
-     * @param archive   逐文件视图
+     * @param tarball   规范化后的整包字节（与 {@code entries} 同源）
+     * @param entries   逐文件视图
      */
-    public Written write(Long versionId, byte[] tarball, PackageArchive archive) {
+    public Written write(Long versionId, byte[] tarball, List<PackageEntry> entries) {
         Objects.requireNonNull(versionId, "versionId");
         Objects.requireNonNull(tarball, "tarball");
-        Objects.requireNonNull(archive, "archive");
+        Objects.requireNonNull(entries, "entries");
 
-        List<String> uploaded = new ArrayList<>(archive.fileCount() + 1);
-        List<PluginFile> rows = new ArrayList<>(archive.fileCount());
+        List<String> uploaded = new ArrayList<>(entries.size() + 1);
+        List<PluginFile> rows = new ArrayList<>(entries.size());
         long totalSize = 0L;
         try {
             String tarballKey = PluginMarketContract.tarballObjectKey(versionId);
             upload(tarballKey, tarball, "application/gzip");
             uploaded.add(tarballKey);
 
-            for (PackageArchive.File file : archive.files()) {
+            for (PackageEntry file : entries) {
                 String storageKey = PluginMarketContract.fileObjectKey(versionId, file.path());
-                String contentType = contentTypeOf(file.path());
-                upload(storageKey, file.bytes(), contentType);
+                String contentType = file.contentType();
+                byte[] content = file.content();
+                upload(storageKey, content, contentType);
                 uploaded.add(storageKey);
-                rows.add(new PluginFile(versionId, file.path(), (long) file.size(), contentType,
-                        sha256Hex(file.bytes()), storageKey));
-                totalSize += file.size();
+                rows.add(new PluginFile(versionId, file.path(), (long) content.length, contentType,
+                        sha256Hex(content), storageKey));
+                totalSize += content.length;
             }
             files.saveAll(rows);
             registerRollbackCleanup(uploaded);
@@ -94,14 +94,6 @@ public class PluginVersionArtifactWriter {
     private void upload(String key, byte[] bytes, String contentType) {
         String effective = contentType == null ? "application/octet-stream" : contentType;
         objectStorage.putObject(key, new ByteArrayInputStream(bytes), bytes.length, effective);
-    }
-
-    private static String contentTypeOf(String path) {
-        try {
-            return URLConnection.guessContentTypeFromName(path);
-        } catch (RuntimeException ignored) {
-            return null;
-        }
     }
 
     private static String sha256Hex(byte[] bytes) {

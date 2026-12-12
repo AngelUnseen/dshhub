@@ -12,7 +12,8 @@ import static org.mockito.Mockito.when;
 import com.scb.dshhub.domain.plugin.PluginFile;
 import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -34,9 +35,9 @@ class PluginVersionArtifactWriterTest {
             new PluginVersionArtifactWriter(storage, files);
 
     private final byte[] tarball = "tarball-bytes".getBytes(StandardCharsets.UTF_8);
-    private final PackageArchive archive = new PackageArchive(List.of(
-            new PackageArchive.File("package.json", "{}".getBytes(StandardCharsets.UTF_8)),
-            new PackageArchive.File("docs/guide.md", "# guide".getBytes(StandardCharsets.UTF_8))));
+    private final List<PackageEntry> archive = List.of(
+            entry("package.json", "{}".getBytes(StandardCharsets.UTF_8)),
+            entry("docs/guide.md", "# guide".getBytes(StandardCharsets.UTF_8)));
 
     @Test
     @DisplayName("整包与成员文件各自一个对象，键只按 versionId 分层")
@@ -107,5 +108,9 @@ class PluginVersionArtifactWriterTest {
         verify(storage).deleteObject("plugin-packages/7/package.tgz");
         verify(storage).deleteObject("plugins/7/package.json");
         verify(files, never()).saveAll(any());
+    }
+
+    private static PackageEntry entry(String path, byte[] bytes) {
+        return new PackageEntry(path, bytes, bytes.length, PackageEntries.contentTypeOf(path));
     }
 }

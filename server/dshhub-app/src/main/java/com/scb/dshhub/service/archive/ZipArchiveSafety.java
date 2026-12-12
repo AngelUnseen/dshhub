@@ -59,7 +59,7 @@ public final class ZipArchiveSafety {
                 long externalAttributes = Integer.toUnsignedLong(header.getInt(38));
                 int unixMode = (int) (externalAttributes >>> 16);
                 if (creatorSystem == 3 && (unixMode & UNIX_FILE_TYPE_MASK) == UNIX_SYMBOLIC_LINK) {
-                    throw invalid("ZIP archive must not contain symbolic links");
+                    throw invalid("ZIP entries must not contain symbolic links");
                 }
                 cursor += CENTRAL_HEADER_SIZE + nameLength + extraLength + commentLength;
                 if (cursor > centralOffset + centralSize) {
@@ -73,7 +73,7 @@ public final class ZipArchiveSafety {
         while (buffer.hasRemaining()) {
             int read = channel.read(buffer, position + buffer.position());
             if (read < 0) {
-                throw invalid("Unexpected end of ZIP archive");
+                throw invalid("Unexpected end of ZIP entries");
             }
         }
     }

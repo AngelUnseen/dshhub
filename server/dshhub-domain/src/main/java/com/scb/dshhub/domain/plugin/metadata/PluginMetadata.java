@@ -4,21 +4,7 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import java.util.Map;
 
 /**
- * 插件包 {@code package.json} 的规范化元数据模型，字段与技能侧
- * {@code SkillMetadata} 逐一对应：{@code name} / {@code description} / {@code version} 同名同义，
- * {@code body} 对 {@code body}（包内正文），{@code frontmatter} 对 {@code frontmatter}
- * （原始键值全量保留），三个覆盖值与 {@code presentationInheritedFrom} 同名同义。
- *
- * <p>唯一的差异在取数位置：技能从 YAML 的 {@code metadata.*} 取展示字段，
- * 插件从 {@code package.json} 的 {@code dsh.*} 取（{@code dsh.displayName} /
- * {@code dsh.overview} / {@code dsh.icon} / {@code engines.dsh}），因此派生访问器直接读
- * {@link #frontmatter()}。
- *
- * <p>{@code enginesDsh} 与 {@code iconPath} 不单独成字段：它们是 {@code package.json} 的投影，
- * 用派生访问器表达，避免同一份数据在记录里存两处。
- *
- * <p>非空性由 {@link PluginMetadataParser} 在构造之前保证——{@code name} 与 {@code version}
- * 是受理与物化两条路径都必须校验的字段，记录本身不再重复判定。
+ * 插件包 {@code package.json} 的规范化元数据模型
  */
 public record PluginMetadata(
         String name,

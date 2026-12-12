@@ -1,6 +1,9 @@
 package com.scb.dshhub.infra.plugin.archive;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,12 +47,12 @@ class PackageArchiveSecurityTest {
                 "package/README.md", "# demo",
                 "package/lib/index.js", "module.exports = 1;"));
 
-        PackageArchive archive = tarReader.read(new ByteArrayInputStream(tarball), LIMITS);
+        List<PackageEntry> archive = tarReader.read(new ByteArrayInputStream(tarball), LIMITS);
 
-        assertThat(archive.fileCount()).isEqualTo(3);
-        assertThat(archive.findRootFile("package.json")).isPresent();
-        assertThat(archive.findReadme()).isPresent();
-        assertThat(new String(archive.find("lib/index.js").orElseThrow().bytes(),
+        assertThat(PackageEntries.fileCount(archive)).isEqualTo(3);
+        assertThat(PackageEntries.findRootFile(archive, "package.json")).isPresent();
+        assertThat(PackageEntries.findReadme(archive)).isPresent();
+        assertThat(new String(PackageEntries.find(archive, "lib/index.js").orElseThrow().content(),
                 StandardCharsets.UTF_8)).isEqualTo("module.exports = 1;");
     }
 
@@ -128,7 +131,7 @@ class PackageArchiveSecurityTest {
     @Test
     @DisplayName("normalisation is deterministic and stays readable by the tar reader")
     void normalisationIsDeterministicAndReadable() throws IOException {
-        PackageArchive archive = tarReader.read(new ByteArrayInputStream(tgz(Map.of(
+        List<PackageEntry> archive = tarReader.read(new ByteArrayInputStream(tgz(Map.of(
                 "package/package.json", "{\"name\":\"demo\",\"version\":\"1.0.0\"}",
                 "package/index.js", "module.exports = 1;"))), LIMITS);
 
@@ -139,8 +142,8 @@ class PackageArchiveSecurityTest {
         assertThat(first.bytes()).isEqualTo(second.bytes());
         assertThat(first.entryCount()).isEqualTo(2);
         assertThat(first.uncompressedBytes()).isPositive();
-        assertThat(tarReader.read(new ByteArrayInputStream(first.bytes()), LIMITS).findRootFile(
-                "package.json")).isPresent();
+        assertThat(PackageEntries.findRootFile(
+                tarReader.read(new ByteArrayInputStream(first.bytes()), LIMITS), "package.json")).isPresent();
     }
 
     @Test
@@ -151,10 +154,10 @@ class PackageArchiveSecurityTest {
                 "index.js", "module.exports = 1;",
                 "__MACOSX/._package.json", "junk"));
 
-        PackageArchive archive = zipExtractor.extract(new ByteArrayInputStream(zip), LIMITS, zip.length);
+        List<PackageEntry> archive = zipExtractor.extract(new ByteArrayInputStream(zip), LIMITS, zip.length);
 
-        assertThat(archive.fileCount()).isEqualTo(2);
-        assertThat(archive.findRootFile("package.json")).isPresent();
+        assertThat(PackageEntries.fileCount(archive)).isEqualTo(2);
+        assertThat(PackageEntries.findRootFile(archive, "package.json")).isPresent();
     }
 
     @Test

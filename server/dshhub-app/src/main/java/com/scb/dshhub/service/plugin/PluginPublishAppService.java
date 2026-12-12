@@ -61,7 +61,7 @@ public class PluginPublishAppService {
         assertAvatarCommand(command);
         PluginPackageIntakeService.Prepared pkg = intake.prepare(command.packageCommand());
         // 与预览同一条校验：包内容规则只存在一份，预览通过后不会再因为包内容被拒。
-        validator.requireValid(pkg.archive(), pkg.metadata());
+        validator.requireValid(pkg.entries(), pkg.metadata());
         if ((command.expectedSlug() != null && !command.expectedSlug().equals(com.scb.dshhub.domain.plugin.validation.PluginSlugRules.fromPackageName(pkg.packageName())))
                 || (command.expectedPackageName() != null && !command.expectedPackageName().equals(pkg.packageName()))) {
             throw new DomainBadRequestException("error.badRequest");

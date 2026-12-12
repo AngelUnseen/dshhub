@@ -159,7 +159,7 @@ class NamespaceWorkflowContractTest {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.status").value("FROZEN"));
 
-        mockMvc.perform(post("/api/web/namespaces/team-flow/archive")
+        mockMvc.perform(post("/api/web/namespaces/team-flow/entries")
                         .with(csrf())
                         .with(auth("owner-1"))
                         .requestAttr("userId", "owner-1")

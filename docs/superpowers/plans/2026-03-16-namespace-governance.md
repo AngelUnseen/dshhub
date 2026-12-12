@@ -178,7 +178,7 @@ void listMyNamespaces_returnsFrozenAndArchivedNamespacesWithCurrentRole() throws
 
 @Test
 void archiveNamespace_returnsUpdatedNamespace() throws Exception {
-    mockMvc.perform(post("/api/v1/namespaces/team-a/archive")
+    mockMvc.perform(post("/api/v1/namespaces/team-a/entries")
                     .with(csrf())
                     .with(auth("owner-1"))
                     .contentType(MediaType.APPLICATION_JSON)

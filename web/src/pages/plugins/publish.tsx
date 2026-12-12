@@ -38,6 +38,7 @@ import {
   describeSubmissionError,
   previewPlugin,
   publishPlugin,
+  warningCodesOf,
   type PluginPreviewResult,
   type PluginSubmissionVisibility,
   type PluginSubmissionSourceType,
@@ -67,14 +68,6 @@ function readStringPrefill(search: unknown, key: string): string {
   }
   const candidate = (search as Record<string, unknown>)[key]
   return typeof candidate === 'string' ? candidate.trim() : ''
-}
-
-/** `details.unconfirmed` 是提示码的唯一来源；形状不对就当没有，绝不猜。 */
-function warningCodesOf(details: Record<string, unknown>): string[] {
-  const value = details.unconfirmed
-  return Array.isArray(value)
-    ? value.filter((code): code is string => typeof code === 'string' && code.length > 0)
-    : []
 }
 
 /** 深链带来的可见范围只在三个历史取值内生效，其他值一律回落 PUBLIC。 */

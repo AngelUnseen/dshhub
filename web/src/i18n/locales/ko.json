@@ -3975,6 +3975,19 @@
     "reselect": "Select again"
   },
   "plugin": {
+    "rerelease": {
+      "version": "재릴리스",
+      "dialogTitle": "기존 버전으로 재릴리스",
+      "dialogDescription": "v{{version}}을 기반으로 새 버전을 만듭니다. 내용은 원본 버전과 같고 버전 번호만 바뀝니다.",
+      "sourceVersion": "원본 버전",
+      "targetVersion": "새 버전",
+      "successTitle": "버전을 재릴리스했습니다",
+      "successDescription": "v{{source}}를 기반으로 v{{target}}을 만들었습니다.",
+      "errorTitle": "버전을 재릴리스하지 못했습니다",
+      "warningTitle": "게시 전 경고",
+      "warningDescription": "다음 위험 항목이 감지되었습니다. 내용을 확인했고 그대로 진행해도 된다면 재릴리스를 계속할 수 있습니다.",
+      "warningConfirm": "재릴리스 계속"
+    },
     "owned": {
       "filters": {
         "ALL": "전체",

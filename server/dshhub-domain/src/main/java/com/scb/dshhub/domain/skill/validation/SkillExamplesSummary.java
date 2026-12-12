@@ -2,6 +2,7 @@ package com.scb.dshhub.domain.skill.validation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.nio.ByteBuffer;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;

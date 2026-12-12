@@ -8,6 +8,8 @@ import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -34,7 +36,7 @@ public class TarGzPackageReader {
     private static final String PACKAGE_ROOT = "package/";
     private static final byte[] EMPTY = new byte[0];
 
-    public PackageArchive read(Path tarball, ArchiveLimits limits) {
+    public List<PackageEntry> read(Path tarball, ArchiveLimits limits) {
         if (tarball == null) {
             throw new IllegalArgumentException("tarball must not be null");
         }
@@ -45,8 +47,8 @@ public class TarGzPackageReader {
         }
     }
 
-    public PackageArchive read(InputStream tarballStream, ArchiveLimits limits) {
-        Map<String, PackageArchive.File> collected = new LinkedHashMap<>();
+    public List<PackageEntry> read(InputStream tarballStream, ArchiveLimits limits) {
+        Map<String, PackageEntry> collected = new LinkedHashMap<>();
         long totalBytes = 0L;
         try (TarArchiveInputStream tar =
                      new TarArchiveInputStream(new GzipCompressorInputStream(tarballStream))) {
@@ -79,7 +81,8 @@ public class TarGzPackageReader {
                 }
                 byte[] bytes = readEntry(tar, path, limits, totalBytes);
                 totalBytes += bytes.length;
-                collected.putIfAbsent(path, new PackageArchive.File(path, bytes));
+                collected.putIfAbsent(path,
+                        new PackageEntry(path, bytes, bytes.length, PackageEntries.contentTypeOf(path)));
             }
         } catch (IOException e) {
             throw unpackFailed("tarball is not a readable gzip stream");
@@ -87,8 +90,8 @@ public class TarGzPackageReader {
         if (collected.isEmpty()) {
             throw unpackFailed("tarball has no package content");
         }
-        List<PackageArchive.File> files = new ArrayList<>(collected.values());
-        return new PackageArchive(files);
+        List<PackageEntry> files = new ArrayList<>(collected.values());
+        return files;
     }
 
     private byte[] readEntry(TarArchiveInputStream tar, String path, ArchiveLimits limits,

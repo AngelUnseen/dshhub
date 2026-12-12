@@ -1,4 +1,4 @@
-package com.scb.dshhub.domain.skill.validation;
+package com.scb.dshhub.domain.shared.validation;
 
 import org.junit.jupiter.api.Test;
 

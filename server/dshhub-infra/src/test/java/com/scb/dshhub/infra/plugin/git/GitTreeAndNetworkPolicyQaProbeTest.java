@@ -10,7 +10,8 @@ import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.source.GitCloneUrl;
 import com.scb.dshhub.domain.plugin.source.GitErrors;
 import com.scb.dshhub.domain.plugin.source.GitSourceConfig;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -73,10 +74,10 @@ class GitTreeAndNetworkPolicyQaProbeTest {
         Files.writeString(tree.resolve("package.json"), "{\"name\":\"qa\",\"version\":\"1.0.0\"}");
         Files.writeString(tree.resolve("index.js"), "console.log(1)");
 
-        PackageArchive archive = GitTreeReader.read(tree, LIMITS);
-        assertTrue(archive.find("package.json").isPresent());
-        assertTrue(archive.find("index.js").isPresent());
-        assertTrue(archive.find(".git/config").isEmpty(), ".git 内部文件不得进入包");
+        List<PackageEntry> archive = GitTreeReader.read(tree, LIMITS);
+        assertTrue(PackageEntries.find(archive, "package.json").isPresent());
+        assertTrue(PackageEntries.find(archive, "index.js").isPresent());
+        assertTrue(PackageEntries.find(archive, ".git/config").isEmpty(), ".git 内部文件不得进入包");
     }
 
     @Test

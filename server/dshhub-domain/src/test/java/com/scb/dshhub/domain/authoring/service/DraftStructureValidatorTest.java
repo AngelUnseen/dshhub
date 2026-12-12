@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.authoring.FixSuggestion;
 import com.scb.dshhub.domain.authoring.validation.FindingDraft;
 import com.scb.dshhub.domain.authoring.validation.ValidationLayer;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;
-import com.scb.dshhub.domain.skill.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;

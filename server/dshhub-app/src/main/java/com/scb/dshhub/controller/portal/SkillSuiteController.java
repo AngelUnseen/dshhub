@@ -340,7 +340,7 @@ public class SkillSuiteController extends BaseApiController {
     /**
      * 归档套件。
      */
-    @PostMapping("/{suiteId}/archive")
+    @PostMapping("/{suiteId}/entries")
     @Operation(operationId = "archiveSkillSuite", summary = "Archive a Suite container")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Suite archived")
     public ApiResponse<MessageResponse> archive(

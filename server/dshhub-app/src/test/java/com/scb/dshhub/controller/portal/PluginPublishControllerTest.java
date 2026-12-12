@@ -18,7 +18,7 @@ import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginPackagePreviewResponse;
 import com.scb.dshhub.dto.PluginSubmissionAcceptedResponse;
 import com.scb.dshhub.exception.UnauthorizedException;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.plugin.PluginPackagePreviewService;
 import com.scb.dshhub.service.plugin.PluginPublishAppService;
@@ -133,7 +133,7 @@ class PluginPublishControllerTest {
     void previewReturnsPackageDefaultsForBothSources() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "p.zip", "application/zip",
                 new byte[] {1, 2, 3});
-        PackageArchive archive = new PackageArchive(List.of());
+        List<PackageEntry> archive = List.of();
         when(extractor.extract(nullable(MultipartFile.class), nullable(String.class))).thenReturn(
                 new PluginPackageArchiveExtractor.ExtractionResult(archive, null, null));
         when(packagePreview.preview(archive)).thenReturn(
@@ -154,7 +154,7 @@ class PluginPublishControllerTest {
     void invalidPackageFailsTheRequest() throws Exception {
         MockMultipartFile file = new MockMultipartFile("file", "p.zip", "application/zip",
                 new byte[] {1, 2, 3});
-        PackageArchive archive = new PackageArchive(List.of());
+        List<PackageEntry> archive = List.of();
         when(extractor.extract(nullable(MultipartFile.class), nullable(String.class))).thenReturn(
                 new PluginPackageArchiveExtractor.ExtractionResult(archive, null, null));
         when(packagePreview.preview(archive)).thenThrow(new DomainBadRequestException(

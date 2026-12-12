@@ -80,7 +80,7 @@ class ReviewPluginDetailAppServiceTest {
     private static final Long REVIEW_ID = 91L;
     private static final String VERSION_KEY = "plugin/staging/12/package.tgz";
     private static final String PATH = "README.md";
-    private static final byte[] ARCHIVE = "staged archive".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] ARCHIVE = "staged entries".getBytes(StandardCharsets.UTF_8);
     private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
     private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
@@ -334,7 +334,7 @@ class ReviewPluginDetailAppServiceTest {
         service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
         verify(archive, times(1)).readIndex(any(), eq(LIMITS));
 
-        stage("new staged archive".getBytes(StandardCharsets.UTF_8));
+        stage("new staged entries".getBytes(StandardCharsets.UTF_8));
         service.listVersion(VERSION_ID, ADMIN_ID, ADMIN_ROLES, null);
         verify(archive, times(2)).readIndex(any(), eq(LIMITS));
     }

@@ -16,7 +16,8 @@ import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
-import com.scb.dshhub.infra.plugin.archive.PackageArchive;
+import com.scb.dshhub.domain.shared.validation.PackageEntries;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.IOException;
@@ -28,6 +29,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -131,13 +133,13 @@ public class PluginPackageMaterializer {
                                 "expectedSha512Prefix", prefix(version.getSha512()),
                                 "actualSha512Prefix", prefix(sha512)));
             }
-            PackageArchive archive = tarGzPackageReader.read(target, archiveLimits);
-            PackageArchive.File packageJson = archive.findRootFile("package.json")
+            List<PackageEntry> entries = tarGzPackageReader.read(target, archiveLimits);
+            PackageEntry packageJson = PackageEntries.findRootFile(entries, "package.json")
                     .orElseThrow(() -> new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING", Map.of("sourceType", version.getSubmissionSource().dbValue())));
-            PluginMetadata metadata = metadataParser.parse(packageJson.bytes());
+            PluginMetadata metadata = metadataParser.parse(packageJson.content());
             // 物化是所有来源（zip / folder / git）的共同出口，这里再拦一次：
             // 预检与受理之间若被绕过，或历史制品的 bundle 无效，都不能进扫描与上架。
-            packageValidator.requireValid(archive, metadata);
+            packageValidator.requireValid(entries, metadata);
             if (!packageName.equals(metadata.name()) || !version.getVersion().equals(metadata.version())) {
                 throw new DomainConflictException("plugin.error.stagedPackageMismatch", "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH", Map.of());
             }
@@ -148,7 +150,7 @@ public class PluginPackageMaterializer {
                     ? version.getGitCommit() : null;
             Instant gitResolvedAt = version.getSubmissionSource() == PluginSubmitSource.GIT
                     ? version.getGitResolvedAt() : null;
-            return staged(version.getId(), version.getSubmissionSource(), metadata, archive, target,
+            return staged(version.getId(), version.getSubmissionSource(), metadata, entries, target,
                     stagedKey, bytes.length, sha512, gitUrl, gitCommit, gitResolvedAt);
         } catch (RuntimeException e) {
             deleteQuietly(workDir);
@@ -162,10 +164,10 @@ public class PluginPackageMaterializer {
     }
 
     private StagedPackage staged(Long versionId, PluginSubmitSource source,
-                                 PluginMetadata metadata, PackageArchive archive,
+                                 PluginMetadata metadata, List<PackageEntry> entries,
                                  Path target, String stagedKey, long sizeBytes, String sha512,
                                  String gitUrl, String gitCommit, Instant gitResolvedAt) {
-        byte[] iconBytes = readIcon(archive, metadata);
+        byte[] iconBytes = readIcon(entries, metadata);
         PluginIconValidation icon = metadata.declaresIcon()
                 ? inspector.validateIcon(iconBytes)
                 : PluginIconValidation.absent();
@@ -174,8 +176,8 @@ public class PluginPackageMaterializer {
                             "actualType", icon.extension() == null ? "" : icon.extension(),
                             "limitBytes", PluginPackageInspector.MAX_ICON_BYTES));
         }
-        String readme = archive.findReadme()
-                .map(file -> inspector.snapshotReadme(new String(file.bytes(), StandardCharsets.UTF_8)))
+        String readme = PackageEntries.findReadme(entries)
+                .map(file -> inspector.snapshotReadme(new String(file.content(), StandardCharsets.UTF_8)))
                 .orElse(null);
         PluginMetadata complete = metadata.withBody(readme);
         String parsedMetadataJson = PluginMetadataJson.toJson(complete);
@@ -189,17 +191,17 @@ public class PluginPackageMaterializer {
                 gitUrl, gitCommit, gitResolvedAt);
     }
 
-    private byte[] readIcon(PackageArchive archive, PluginMetadata metadata) {
+    private byte[] readIcon(List<PackageEntry> entries, PluginMetadata metadata) {
         if (!metadata.declaresIcon()) {
             return null;
         }
         String declared = metadata.iconPath().replaceAll("^\\./+", "");
-        Optional<PackageArchive.File> file = archive.find(declared);
+        Optional<PackageEntry> file = PackageEntries.find(entries, declared);
         if (file.isEmpty()) {
             String baseName = declared.substring(declared.lastIndexOf('/') + 1);
-            file = archive.findRootFile(baseName);
+            file = PackageEntries.findRootFile(entries, baseName);
         }
-        return file.map(PackageArchive.File::bytes).orElse(null);
+        return file.map(PackageEntry::content).orElse(null);
     }
 
     private Path createWorkDir(Long versionId) {

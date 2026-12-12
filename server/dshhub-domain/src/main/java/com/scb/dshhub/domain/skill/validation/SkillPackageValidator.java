@@ -1,6 +1,8 @@
 package com.scb.dshhub.domain.skill.validation;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
+import com.scb.dshhub.domain.shared.validation.PackageEntry;
+import com.scb.dshhub.domain.shared.validation.ValidationResult;
 import com.scb.dshhub.domain.skill.metadata.ComplianceMetadataService;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadata;
 import com.scb.dshhub.domain.skill.metadata.SkillMetadataParser;

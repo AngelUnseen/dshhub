@@ -174,7 +174,7 @@ public class AdminNamespaceController extends BaseApiController {
     /**
      * 归档命名空间。
      */
-    @PostMapping("/{slug}/archive")
+    @PostMapping("/{slug}/entries")
     public ApiResponse<AdminNamespaceDetailResponse> archiveNamespace(@PathVariable String slug,
                                                                       @RequestBody(required = false) NamespaceLifecycleRequest request,
                                                                       @AuthenticationPrincipal PlatformPrincipal principal,
