@@ -82,8 +82,10 @@ class PluginPackagePreviewServiceTest {
                 () -> service.preview(archive), DomainBadRequestException.class);
 
         assertThat(failure.messageCode()).isEqualTo("error.plugin.publish.package.invalid");
+        // 这一句会直接进 `msg` 回显给用户：必须是能读的原因，不是消息码。
+        // 「没声明 dsh.bundle」和「JSON 写坏」是两种不同的拒绝，不能塌成一句。
         assertThat(String.valueOf(failure.messageArgs()[0]))
-                .contains("error.plugin.metadata.bundle.missing");
+                .contains("does not declare dsh.bundle");
     }
 
     @Test

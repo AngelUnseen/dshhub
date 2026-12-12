@@ -45,6 +45,9 @@ public class PluginPackageValidator {
 
     private static final String PACKAGE_JSON = "package.json";
 
+    /** 解析器在「清单缺 {@code dsh.bundle} 声明」时用的消息码（只用于选短句，不回显）。 */
+    private static final String BUNDLE_DECL_MISSING_CODE = "error.plugin.publish.bundle.notFound";
+
     /** 补丁条目允许的操作键；{@code disable} 不是 DSH 的写法，{@code disabled} 才是。 */
     private static final Set<String> PATCH_OPERATIONS =
             Set.of("insert", "override", "remove", "disabled");
@@ -77,9 +80,31 @@ public class PluginPackageValidator {
         try {
             metadata = metadataParser.parse(packageJson.get().content());
         } catch (LocalizedDomainException invalid) {
-            return ValidationResult.fail("Invalid package.json: " + invalid.messageCode());
+            return ValidationResult.fail(manifestFailure(invalid));
         }
         return validate(entries, metadata);
+    }
+
+    /**
+     * 把解析器的失败翻成一句**英文人话**。
+     *
+     * <p>这句话会被包进 {@code error.plugin.publish.package.invalid} 的 {@code {0}} 直接
+     * 回显给用户，所以只用异常的**参数**或本方法给出的短句，绝不拼 {@code messageCode}——
+     * 那是内部键，拼进去等于把 {@code error.plugin.publish.bundle.notFound} 这类标识符
+     * 摊到界面上。
+     *
+     * <p>{@code bundle.notFound} 单独给一句：它和「JSON 语法错」是两种不同的拒绝，
+     * 塌成同一句会让作者以为是自己格式写坏了，而真正的原因是包根本不是 DSH 插件。
+     */
+    private static String manifestFailure(LocalizedDomainException invalid) {
+        Object[] args = invalid.messageArgs();
+        if (args.length > 0) {
+            return "Invalid package.json: " + args[0];
+        }
+        if (BUNDLE_DECL_MISSING_CODE.equals(invalid.messageCode())) {
+            return "package.json does not declare dsh.bundle, so DSH will not load it";
+        }
+        return "Invalid package.json";
     }
 
     /**

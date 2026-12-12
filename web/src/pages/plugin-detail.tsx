@@ -308,7 +308,8 @@ export function PluginDetailPage() {
       }
       // 技能详情页把这条 throw 交给全局 MutationCache；插件页的 mutation 显式跳过全局处理，
       // 且不渲染错误态，所以在这里就地收口（与插件发布页同一条纪律）。
-      toast.error(t('plugin.rerelease.errorTitle'), t(descriptor.i18nKey))
+      // 无稳定码时用服务端原文当描述，重发失败的原因（包元数据、冲突等）才看得见。
+      toast.error(t('plugin.rerelease.errorTitle'), descriptor.upstreamMessage || t(descriptor.i18nKey))
       console.error('Plugin re-release failed', { errorCode: descriptor.errorCode })
     }
   }

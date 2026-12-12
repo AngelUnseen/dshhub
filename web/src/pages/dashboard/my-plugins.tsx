@@ -142,7 +142,12 @@ export function MyPluginsPage() {
     retryPublish.mutate(item, {
       onError: (error) => {
         const descriptor = describePublishRetryError(error)
-        setRetryError({ key: `${item.namespace}/${item.slug}`, message: t(descriptor.i18nKey) })
+        // 重试失败的下一步取决于失败原因（冲突 / 产物缺失 / 上游 5xx），
+        // 没有稳定码时至少把服务端原文给出来，否则只剩一句「操作未完成」。
+        setRetryError({
+          key: `${item.namespace}/${item.slug}`,
+          message: descriptor.upstreamMessage || t(descriptor.i18nKey),
+        })
       },
     })
   }

@@ -91,7 +91,13 @@ export function PluginSubmitResult({
   const description = error
     ? failed
       ? t('plugin.submit.result.accepted.failedDescription')
-      : t(state.kind === 'error' ? state.descriptor.i18nKey : 'plugin.submit.result.error.title')
+      // 没有稳定码时展示服务端原文，让作者看到真正的原因；
+      // 判定仍然只看 errorCode，原文不参与分支。
+      : state.kind === 'error'
+        ? state.descriptor.known
+          ? t(state.descriptor.i18nKey)
+          : state.descriptor.upstreamMessage || t(state.descriptor.i18nKey)
+        : t('plugin.submit.result.error.title')
     : state.kind === 'accepted'
       ? phase === 'PUBLISHED'
         ? t('publish.result.accepted.PUBLISHED.description')

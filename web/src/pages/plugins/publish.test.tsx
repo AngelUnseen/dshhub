@@ -98,13 +98,15 @@ function envelope(body: unknown, status = 200) {
 }
 
 let previewBody: unknown = PREVIEW
+/** 预览失败的响应；默认走成功信封，用例按需覆盖成 400。 */
+let previewResponse: (() => Response) | null = null
 let targetBody: Record<string, unknown> = { id: 1, slug: 'demo', packageName: '@team/demo', avatarUrl: '/avatar.png' }
 let publishResponse: () => Response = () => envelope(ACCEPTED, 202)
 
 const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'string' ? input : String(input)
   if (url.includes('/api/web/plugins/package-preview') && init?.method === 'POST') {
-    return envelope(previewBody)
+    return previewResponse ? previewResponse() : envelope(previewBody)
   }
   if (/\/api\/web\/plugins\/[^/]+\/publish$/.test(url) && init?.method === 'POST') {
     return publishResponse()
@@ -149,6 +151,7 @@ async function dropZip(name = 'demo.zip') {
 beforeEach(() => {
   routeSearch.value = { namespace: 'team-a' }
   previewBody = PREVIEW
+  previewResponse = null
   targetBody = { id: 1, slug: 'demo', packageName: '@team/demo', avatarUrl: '/avatar.png' }
   publishResponse = () => envelope(ACCEPTED, 202)
   fetchMock.mockClear()
@@ -513,6 +516,36 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     await waitForReady(() => expect(screen.getByText('plugin.submit.result.error.title')).toBeTruthy())
     expect(screen.getByText('PLUGIN_CONFLICT_VERSION_EXISTS')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'plugin.submit.result.actions.retry' })).toBeTruthy()
+  })
+
+  it('shows the server wording when a package is rejected without a stable code', async () => {
+    // 服务端只回 msg 时，这句话是作者唯一能看到的真实原因
+    // （缺 package.json / JSON 语法错 / 没写 dsh.bundle 都能靠它区分）。
+    previewResponse = () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ code: 4000, msg: '插件包无效：Missing required file: package.json at root', data: null }),
+    } as unknown as Response)
+    mount()
+    await dropZip()
+
+    await waitForReady(() => expect(
+      screen.getByText('插件包无效：Missing required file: package.json at root'),
+    ).toBeTruthy())
+  })
+
+  it('falls back to the standard sentence when the rejection carries no message', async () => {
+    // 没有 msg 时 `message` 会被填成 `HTTP 400`，那是传输层占位符，不能当原因展示。
+    previewResponse = () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({ code: 4000, msg: '', data: null }),
+    } as unknown as Response)
+    mount()
+    await dropZip()
+
+    await waitForReady(() => expect(screen.getByText('plugin.submit.preview.failed')).toBeTruthy())
+    expect(screen.queryByText('HTTP 400')).toBeNull()
   })
 
   it('shows the forbidden alert and hides the footer when the prefilled space is not mine', async () => {

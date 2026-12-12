@@ -143,7 +143,7 @@ public class PluginPackageIntakeService {
         requirePublishChannel();
         PackageEntry packageJson = PackageEntries.findRootFile(entries, PACKAGE_JSON)
                 .orElseThrow(() -> new DomainBadRequestException(
-                        "error.plugin.metadata.packageJson.missing"));
+                        "error.plugin.publish.packageJson.notFound"));
         // 清单只解析这一次：校验、受理与快照都用同一份元数据，不重复解析同一份字节。
         PluginMetadata metadata = metadataParser.parse(packageJson.content());
         // 图标：与预览共用同一条规则，同一个包换入口不会得到不同结论。

@@ -200,10 +200,12 @@ function PluginPublishForm() {
       if (current !== generation.current) return
       const descriptor = describeSubmissionError(cause)
       setPreviewStatus('error')
-      // 读包失败一律给「无法读取插件包…」这一句（与技能侧同一句式）：
-      // 未知码 / 非协议异常若落到「操作未完成，请联系管理员」，用户既看不出是包的问题，
-      // 也没有可执行的下一步。只有已知码才用它的专属文案。
-      setPreviewError(t(descriptor.known ? descriptor.i18nKey : 'plugin.submit.preview.failed'))
+      // 读包失败：有稳定码就用码表文案；没有码时展示服务端原文，
+      // 否则「缺 package.json / JSON 语法错 / 没写 dsh.bundle」会全部塌成同一句通用提示。
+      // 原文只用于展示，错误分类仍然只看 errorCode（S22）。
+      setPreviewError(descriptor.known
+        ? t(descriptor.i18nKey)
+        : descriptor.upstreamMessage || t('plugin.submit.preview.failed'))
       // 只记录机器可读的错误码，不打印请求体、Cookie 或本地化文案。
       console.error('Plugin preview failed', { errorCode: descriptor.errorCode })
     }
@@ -310,7 +312,12 @@ function PluginPublishForm() {
         return
       }
       setSubmission({ kind: 'error', descriptor })
-      toast.error(t(descriptor.i18nKey))
+      // 与技能侧同口径：有码走码表，没码就把服务端原文给出来（标题 + 描述两行）。
+      if (descriptor.upstreamMessage) {
+        toast.error(t('plugin.submit.result.error.title'), descriptor.upstreamMessage)
+      } else {
+        toast.error(t(descriptor.i18nKey))
+      }
       console.error('Plugin publish failed', { errorCode: descriptor.errorCode })
     } finally {
       requestPending.current = false
@@ -356,7 +363,8 @@ function PluginPublishForm() {
       void navigate({ to: '/dashboard/plugins' })
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 403) await queryClient.invalidateQueries({ queryKey: ['plugins'] })
-      toast.error(t(describeSubmissionError(cause).i18nKey))
+      const descriptor = describeSubmissionError(cause)
+      toast.error(t(descriptor.i18nKey), descriptor.upstreamMessage)
     } finally {
       requestPending.current = false
       setSubmitting(false)

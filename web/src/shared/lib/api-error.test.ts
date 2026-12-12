@@ -88,3 +88,33 @@ describe('handleApiError', () => {
     expect(errorSpy).toHaveBeenLastCalledWith('网络连接失败，请检查网络')
   })
 })
+
+describe('displayableServerMessage', () => {
+  it('returns the server message for a 4xx that actually carried one', async () => {
+    const { ApiError, displayableServerMessage } = await import('./api-error')
+
+    expect(displayableServerMessage(new ApiError('HTTP 400', 400, '插件包无效：Invalid package.json')))
+      .toBe('插件包无效：Invalid package.json')
+  })
+
+  it('ignores the transport placeholder when no message was sent', async () => {
+    const { ApiError, displayableServerMessage } = await import('./api-error')
+
+    // fetchJson 在没有 msg 时把 message 填成 `HTTP 400`；那不是原因，不能展示成原因。
+    expect(displayableServerMessage(new ApiError('HTTP 400', 400))).toBeUndefined()
+  })
+
+  it('ignores 5xx wording, which describes the server rather than the input', async () => {
+    const { ApiError, displayableServerMessage } = await import('./api-error')
+
+    expect(displayableServerMessage(new ApiError('Internal Server Error', 500, 'Internal Server Error')))
+      .toBeUndefined()
+  })
+
+  it('returns undefined for errors that are not api errors', async () => {
+    const { displayableServerMessage } = await import('./api-error')
+
+    expect(displayableServerMessage(new Error('boom'))).toBeUndefined()
+    expect(displayableServerMessage(null)).toBeUndefined()
+  })
+})

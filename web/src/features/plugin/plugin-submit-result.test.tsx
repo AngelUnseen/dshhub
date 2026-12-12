@@ -80,4 +80,38 @@ describe('plugin submit result: the version-conflict next step', () => {
     })
     expect(screen.queryByTestId('plugin-result-next-step')).toBeNull()
   })
+
+  it('shows the server wording when the failure carries no stable code', async () => {
+    // 服务端只回 msg、不回 errorCode 时，通用文案会把「缺清单 / 语法错 / 没写 dsh.bundle」
+    // 塌成同一句；原文是作者唯一能看到的真实原因。
+    await mount({
+      kind: 'error',
+      descriptor: {
+        errorCode: null,
+        i18nKey: 'plugin.error.unknown',
+        guidance: 'NONE',
+        known: false,
+        details: {},
+        upstreamMessage: '插件包无效：Missing required file: package.json at root',
+      },
+    })
+    expect(screen.getByText('插件包无效：Missing required file: package.json at root')).toBeTruthy()
+  })
+
+  it('keeps the code-table wording when a stable code is present', async () => {
+    // 有码时码表文案已经足够准确，原文不再上屏，避免两句话互相打架。
+    await mount({
+      kind: 'error',
+      descriptor: {
+        errorCode: 'PLUGIN_AUTH_NO_PERMISSION',
+        i18nKey: 'plugin.error.noPermission',
+        guidance: 'NONE',
+        known: true,
+        details: {},
+        upstreamMessage: 'should not be rendered',
+      },
+    })
+    expect(screen.getByText(en.plugin.error.noPermission)).toBeTruthy()
+    expect(screen.queryByText('should not be rendered')).toBeNull()
+  })
 })

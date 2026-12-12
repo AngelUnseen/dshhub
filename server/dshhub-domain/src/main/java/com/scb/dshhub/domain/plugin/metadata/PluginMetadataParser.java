@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.plugin.metadata;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -24,9 +25,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class PluginMetadataParser {
 
-    public static final String PACKAGE_JSON_MISSING = "error.plugin.metadata.packageJson.missing";
-    public static final String PACKAGE_JSON_INVALID = "error.plugin.metadata.packageJson.invalid";
-    public static final String BUNDLE_DECL_MISSING = "error.plugin.metadata.bundle.missing";
+    public static final String PACKAGE_JSON_INVALID = "error.plugin.publish.packageJson.invalid";
 
     private static final Pattern EXACT_SEMVER = Pattern.compile(
             "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$");
@@ -45,28 +44,26 @@ public class PluginMetadataParser {
      */
     public PluginMetadata parse(byte[] raw) {
         if (raw == null || raw.length == 0) {
-            throw new DomainBadRequestException(PACKAGE_JSON_MISSING);
+            throw new DomainBadRequestException("error.plugin.publish.packageJson.notFound");
         }
         Map<String, Object> values;
         try {
             values = objectMapper.readValue(new String(raw, StandardCharsets.UTF_8), PACKAGE_JSON_TYPE);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new DomainBadRequestException(PACKAGE_JSON_INVALID, e.getOriginalMessage());
+        } catch (JsonProcessingException e) {
+            throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
         }
         if (values == null) {
-            throw new DomainBadRequestException(PACKAGE_JSON_INVALID, "package.json must be a JSON object");
+            throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
         }
         PluginMetadata metadata = parse(values);
         if (metadata.name() == null || !NPM_NAME.matcher(metadata.name()).matches()) {
-            throw new DomainBadRequestException(PACKAGE_JSON_INVALID,
-                    "invalid package name: " + String.valueOf(metadata.name()));
+            throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
         }
         if (metadata.version() == null || !isExactSemver(metadata.version())) {
-            throw new DomainBadRequestException(PACKAGE_JSON_INVALID,
-                    "version must be an exact SemVer: " + String.valueOf(metadata.version()));
+            throw new DomainBadRequestException(PACKAGE_JSON_INVALID);
         }
         if (!declaresBundle(values)) {
-            throw new DomainBadRequestException(BUNDLE_DECL_MISSING);
+            throw new DomainBadRequestException("error.plugin.publish.bundle.notFound");
         }
         return metadata;
     }

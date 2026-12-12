@@ -18,7 +18,7 @@
 
 import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
-import { ApiError } from '@/shared/lib/api-error'
+import { ApiError, displayableServerMessage } from '@/shared/lib/api-error'
 import { resolvePluginError, type PluginErrorResolution } from './plugin-error-codes'
 
 /**
@@ -90,6 +90,14 @@ export interface PluginSubmissionAccepted {
 export interface PluginSubmissionErrorDescriptor extends PluginErrorResolution {
   /** 服务端下发的 `details`（结构化上下文，例如 `sourceType` / `forbiddenFields`）。 */
   details: Record<string, unknown>
+  /**
+   * 服务端已本地化的失败原文（响应信封的 `msg`，在 `ApiError` 上就是 `message`）。
+   *
+   * <p>**只用于展示，绝不参与分支**：`known === false` 时用它替代通用兜底句，
+   * 让用户至少能区分「缺 package.json / JSON 语法错 / 没写 dsh.bundle」。
+   * 分类与动作判定仍然只认 `errorCode`（S22）。
+   */
+  upstreamMessage?: string
 }
 
 function pluginDetails(error: unknown): Record<string, unknown> {
@@ -107,11 +115,22 @@ function pluginErrorCode(error: unknown): string | null {
 }
 
 /**
+ * 服务端已本地化的失败原文，**仅 4xx** 才采用。
+ *
+ * <p>取值在 {@link displayableServerMessage}：它只认信封里真正下发的 `msg`，
+ * 不会把 `HTTP 400` 这类传输层占位符当成原因展示，也不会拿 5xx 的内部措辞当用户错误。
+ */
+function pluginUpstreamMessage(error: unknown): string | undefined {
+  return displayableServerMessage(error)
+}
+
+/**
  * 把任意异常翻译成「错误码 + i18n key + 动作引导」。
  *
- * 取舍顺序（全部是机器可读字段，没有一处读文案）：
+ * 取舍顺序（判定全部用机器可读字段，没有一处按文案分支）：
  * 1. `errorCode` 来自响应体（`ApiError.errorCode`）；未知码 → 通用文案 + 一条前端日志；
- * 2. `guidance` <b>只</b>取前端 `CODE_TO_GUIDANCE` 的码→动作表。
+ * 2. `guidance` <b>只</b>取前端 `CODE_TO_GUIDANCE` 的码→动作表；
+ * 3. `upstreamMessage` 只在**没有**码时携带，供界面展示服务端原文，不参与任何判定。
  *
  * 服务端只给稳定码，动作语义是消费方的解释责任：即便旧版服务端带 `details.guidance`
  * 也刻意忽略，避免出现第二份权威。
@@ -125,6 +144,8 @@ export function describeSubmissionError(error: unknown): PluginSubmissionErrorDe
     guidance: resolution.guidance,
     known: resolution.known,
     details,
+    // 有码时码表文案已经足够准确，再附原文只会两句话打架。
+    upstreamMessage: resolution.known ? undefined : pluginUpstreamMessage(error),
   }
 }
 

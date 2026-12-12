@@ -216,8 +216,10 @@ class PluginPackageValidatorTest {
                 .containsExactly("Missing required file: package.json at root");
 
         var broken = List.of(entry("package.json", "{\"name\":\"x\",".getBytes(StandardCharsets.UTF_8)));
+        // 不带参数时只报「Invalid package.json」：这一句会原样进 `msg` 回显给用户，
+        // 不允许把 `error.plugin.metadata.*` 这类内部消息码拼进去。
         assertThat(validator.validate(broken).errors()).singleElement()
-                .asString().startsWith("Invalid package.json:");
+                .asString().isEqualTo("Invalid package.json");
     }
 
     @Test

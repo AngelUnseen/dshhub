@@ -44,8 +44,7 @@ public class PluginPackagePreviewService {
                     String.join(", ", validation.errors()));
         }
         PackageEntry packageJson = PackageEntries.findRootFile(entries, PACKAGE_JSON)
-                .orElseThrow(() -> new DomainBadRequestException(
-                        PluginMetadataParser.PACKAGE_JSON_MISSING));
+                .orElseThrow(() -> new DomainBadRequestException("error.plugin.publish.packageJson.notFound"));
         PluginMetadata metadata = parser.parse(packageJson.content());
         return new PluginPackagePreviewResponse(metadata.name(),
                 metadata.displayName(),

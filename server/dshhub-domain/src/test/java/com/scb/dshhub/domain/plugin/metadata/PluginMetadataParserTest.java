@@ -35,7 +35,7 @@ class PluginMetadataParserTest {
     void missingPackageJsonIsRejected() {
         assertThatThrownBy(() -> parser.parse(new byte[0]))
                 .isInstanceOf(DomainBadRequestException.class)
-                .hasMessageContaining(PluginMetadataParser.PACKAGE_JSON_MISSING);
+                .hasMessageContaining("error.plugin.publish.packageJson.notFound");
     }
 
     @Test
@@ -80,7 +80,7 @@ class PluginMetadataParserTest {
                 {"name":"bar","version":"1.0.0"}
                 """)))
                 .isInstanceOf(DomainBadRequestException.class)
-                .hasMessageContaining(PluginMetadataParser.BUNDLE_DECL_MISSING);
+                .hasMessageContaining("error.plugin.publish.bundle.notFound");
     }
 
     @Test
