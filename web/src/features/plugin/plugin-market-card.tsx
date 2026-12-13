@@ -1,7 +1,7 @@
 import { Clock, Copy } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/schema'
-import { NamespaceBadge } from '@/shared/components/namespace-badge'
+import { NamespaceBadge, namespaceBadgeType } from '@/shared/components/namespace-badge'
 import { formatCompactCount } from '@/shared/lib/number-format'
 import { formatRelativeTime } from '@/shared/lib/format-relative-time'
 import { Card } from '@/shared/ui/card'
@@ -52,7 +52,7 @@ export function PluginMarketCard({ item, onOpen }: PluginMarketCardProps) {
             {title}
           </h3>
           {item.namespace && (
-            <NamespaceBadge className="block max-w-[35%] shrink-0 truncate" type="TEAM" name={`@${item.namespace}`} title={`@${item.namespace}`} />
+            <NamespaceBadge className="block max-w-[35%] shrink-0 truncate" type={namespaceBadgeType(item.namespace)} name={`@${item.namespace}`} title={`@${item.namespace}`} />
           )}
         </div>
         {item.summary && (

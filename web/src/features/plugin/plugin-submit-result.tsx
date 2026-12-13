@@ -1,29 +1,36 @@
 /**
  * 插件提交的结果面板：一次提交只呈现一个结论。
  *
- * 与技能页 `PublishResultPanel` 同构——表单 `hidden + inert`，面板顶到同一位置，
- * 标题/色调/按钮组按状态相位决定：受理成功给「查看本次提交 + 返回我的插件」，失败给「重试 + 返回继续编辑」。
+ * 与技能页 `PublishResultPanel` **逐项同构**——同一套状态机（提交中 / 受理 / 版本冲突 / 未知 / 失败）、
+ * 同一套键布局（`plugin.submit.result.*` ↔ `publish.result.*`）、同一处渲染顺序，
+ * 名词按业务替换（技能↔插件、发布↔上架）。两页文案再分叉时，先改这里再改对侧。
  *
- * 两处与技能侧对齐的具体原因：
- * 1. **坐标行**：受理响应只回 `versionId / status / pollAfterMs / guidance`，没有 slug 与 name，
- *    所以坐标取提交前冻结的 {@link PluginSubmissionSnapshot}，照技能侧排版 `@ns/name · version`。
- * 2. **相位而非原样枚举**：`SCAN_FAILED / REJECTED / PUBLISH_FAILED / YANKED` 是失败结论，
- *    转成 alert 红态；未知状态走 `unrecognized` 文案，不把英文枚举摊给用户（技能侧同义）。
- *
- * 「查看本次提交」不按状态设限：未上架的版本由作者本人可见
- * （`PluginQueryService#resolveVisiblePlugin` 对 owner 放行），与技能侧「查看本次版本」一致。
+ * 三处刻意保留的插件差异：
+ * 1. **坐标**：受理响应只回 `versionId / status / pollAfterMs / guidance`，没有 slug，
+ *    所以坐标取提交前冻结的 {@link PluginSubmissionSnapshot}，用 `pluginSlugFromPackageName`
+ *    （后端 `PluginSlugRules` 的前端镜像）归一成 slug 后再排版 `@ns/slug · version`。
+ * 2. **状态表**：插件版本状态比技能多 `PUBLISHING` / `PUBLISH_FAILED`，两态各有自己的文案。
+ * 3. **版本冲突的下一步**：标题/按钮/状态机与技能一致；来源是 git 或 npm 时，
+ *    描述在技能那句之后追加来源动作句（PRD §6.4 要求作者知道去仓库升版本还是去上游发），
+ *    技能侧没有「来源分流」这层，故不对齐。
  */
 
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { ApiError } from '@/shared/lib/api-error'
 import { packageBareName } from '@/features/publish/package-name'
 import { Button } from '@/shared/ui/button'
 import { cn } from '@/shared/lib/utils'
-import type { PluginSubmissionAccepted, PluginSubmissionErrorDescriptor } from './plugin-submission-service'
 import { pluginBumpVersionHintKey } from './plugin-error-codes'
+import { pluginSlugFromPackageName } from './plugin-slug'
+import {
+  describeSubmissionError,
+  type PluginSubmissionAccepted,
+  type PluginSubmissionErrorDescriptor,
+} from './plugin-submission-service'
 
-/** 受理时冻结的包坐标；响应里没有，只能由提交前的 preview 值快照。 */
+/** 受理时冻结的包坐标；响应里没有 slug 与 name，只能由提交前的 preview 值快照。 */
 export interface PluginSubmissionSnapshot {
   namespace: string
   packageName: string
@@ -31,37 +38,71 @@ export interface PluginSubmissionSnapshot {
 }
 
 export type PluginSubmitState =
-  | { kind: 'submitting' }
+  | { kind: 'submitting'; label: string; version?: string }
   | { kind: 'accepted'; result: PluginSubmissionAccepted; submitted: PluginSubmissionSnapshot; hadPublishedVersion?: boolean }
-  | { kind: 'error'; descriptor: PluginSubmissionErrorDescriptor }
+  | { kind: 'version-conflict'; version?: string; sourceType?: string | null }
+  | { kind: 'unknown' }
+  | { kind: 'error'; reason: 'forbidden' | 'invalid' | 'failed'; descriptor: PluginSubmissionErrorDescriptor }
 
 export interface PluginSubmitResultProps {
   state: PluginSubmitState
   onReturnToForm: () => void
-  onRetry: () => void
+  onReplacePackage: () => void
   onViewMyPlugins: () => void
   onViewSubmission: (submitted: PluginSubmissionSnapshot) => void
 }
 
-type PluginResultPhase = 'PUBLISHED' | 'FAILED' | 'IN_PROGRESS' | 'unrecognized'
+/** 与后端插件版本状态对齐；表内每态都有独立标题与描述，其余落到 unrecognized。 */
+const RESULT_STAGES = [
+  'DRAFT',
+  'SCANNING',
+  'UPLOADED',
+  'PENDING_REVIEW',
+  'PUBLISHING',
+  'PUBLISHED',
+  'SCAN_FAILED',
+  'PUBLISH_FAILED',
+  'REJECTED',
+  'YANKED',
+] as const
+
+export type PluginResultPhase = typeof RESULT_STAGES[number] | 'unrecognized'
 
 /** 已是结论、无法再推进的阶段：红态 + `role="alert"`。 */
-const FAILED_STAGES = new Set(['SCAN_FAILED', 'REJECTED', 'PUBLISH_FAILED', 'YANKED'])
-/** 仍在推进、等待中的阶段：中性色 + 阶段名。 */
-const IN_PROGRESS_STAGES = new Set(['DRAFT', 'UPLOADED', 'SCANNING', 'PENDING_REVIEW', 'PUBLISHING'])
+const FAILED_STAGES = new Set<string>(['SCAN_FAILED', 'PUBLISH_FAILED', 'REJECTED', 'YANKED'])
 
 export function pluginResultPhase(status: string | undefined): PluginResultPhase {
-  if (!status) return 'unrecognized'
-  if (status === 'PUBLISHED') return 'PUBLISHED'
-  if (FAILED_STAGES.has(status)) return 'FAILED'
-  if (IN_PROGRESS_STAGES.has(status)) return 'IN_PROGRESS'
-  return 'unrecognized'
+  return RESULT_STAGES.find(value => value === status) ?? 'unrecognized'
+}
+
+/**
+ * 把提交失败翻译成面板状态，判定口径与技能侧 `classifyPublishFailure` 一致：
+ * 先认稳定 `errorCode`（版本冲突走专用态、提示码未确认不是失败），再按 HTTP 状态兜底。
+ *
+ * 返回 `null` 表示「不是失败」——调用方应继续走提示确认流程。
+ */
+export function classifyPluginSubmitFailure(
+  error: unknown,
+  context: { version?: string } = {},
+): PluginSubmitState | null {
+  const descriptor = describeSubmissionError(error)
+  if (descriptor.errorCode === 'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED') return null
+  if (descriptor.guidance === 'BUMP_VERSION') {
+    const sourceType = typeof descriptor.details.sourceType === 'string' ? descriptor.details.sourceType : null
+    return { kind: 'version-conflict', version: context.version, sourceType }
+  }
+  if (!(error instanceof ApiError)) return { kind: 'unknown' }
+  const status = error.status
+  if (status === 0 || status === 408 || status >= 500 || (status >= 200 && status < 300)) return { kind: 'unknown' }
+  if (status === 401 || status === 403) return { kind: 'error', reason: 'forbidden', descriptor }
+  if (status === 400 || status === 413) return { kind: 'error', reason: 'invalid', descriptor }
+  return { kind: 'error', reason: 'failed', descriptor }
 }
 
 export function PluginSubmitResult({
   state,
   onReturnToForm,
-  onRetry,
+  onReplacePackage,
   onViewMyPlugins,
   onViewSubmission,
 }: PluginSubmitResultProps) {
@@ -71,51 +112,36 @@ export function PluginSubmitResult({
 
   const submitting = state.kind === 'submitting'
   const phase = state.kind === 'accepted' ? pluginResultPhase(state.result.status) : undefined
-  const failed = phase === 'FAILED'
-  const error = state.kind === 'error' || failed
-  const stageLabel = state.kind === 'accepted' && (failed || phase === 'IN_PROGRESS')
-    ? t(`plugin.submit.progress.stage.${state.result.status}`)
-    : ''
-  const retryable = state.kind === 'accepted' && state.result.guidance === 'RETRY'
-
-  const title = error
-    ? failed ? stageLabel : t('plugin.submit.result.error.title')
-    : state.kind === 'accepted'
-      ? phase === 'PUBLISHED'
-        ? t('publish.result.accepted.PUBLISHED.title')
-        : phase === 'IN_PROGRESS'
-          ? t('plugin.submit.result.accepted.title')
-          : t('publish.result.accepted.unrecognized.title')
-      : t('plugin.submit.result.submitting.title')
-
-  const description = error
-    ? failed
-      ? t('plugin.submit.result.accepted.failedDescription')
-      // 没有稳定码时展示服务端原文，让作者看到真正的原因；
-      // 判定仍然只看 errorCode，原文不参与分支。
-      : state.kind === 'error'
-        ? state.descriptor.known
-          ? t(state.descriptor.i18nKey)
-          : state.descriptor.upstreamMessage || t(state.descriptor.i18nKey)
-        : t('plugin.submit.result.error.title')
-    : state.kind === 'accepted'
-      ? phase === 'PUBLISHED'
-        ? t('publish.result.accepted.PUBLISHED.description')
-        : phase === 'IN_PROGRESS'
-          ? t('plugin.submit.result.accepted.description', { status: stageLabel })
-          : t('publish.result.accepted.unrecognized.description')
-      : t('plugin.submit.result.submitting.description')
-
-  // 「该版本已存在」不能只停在一句话上：PRD §6.4 要求同时给出下一步动作，
-  // 且动作按来源分流（git 升仓库版本 / npm 去上游发 / zip 改 package.json 的 version）。
-  // 只认 `guidance`，不解析文案；来源缺失时回落到 zip 那句动作。
-  const nextStep = state.kind === 'error' && state.descriptor.guidance === 'BUMP_VERSION'
-    ? t(pluginBumpVersionHintKey(state.descriptor.details.sourceType))
-    : null
+  const failedPhase = phase !== undefined && FAILED_STAGES.has(phase)
+  const error = state.kind === 'error' || state.kind === 'version-conflict' || failedPhase
+  // 键布局与技能侧一致：`accepted.<status>` / `version-conflict` / `unknown` / `error.<reason>`。
+  const key = phase
+    ? `accepted.${phase}`
+    : state.kind === 'error' ? `error.${state.reason}` : state.kind === 'accepted' ? 'accepted.unrecognized' : state.kind
 
   const coordinate = state.kind === 'accepted'
-    ? `@${state.submitted.namespace}/${packageBareName(state.submitted.packageName)} · ${state.submitted.version}`
+    ? `@${state.submitted.namespace}/${pluginSlugFromPackageName(state.submitted.packageName) || packageBareName(state.submitted.packageName)} · ${state.submitted.version}`
     : ''
+
+  const parameters = state.kind === 'accepted'
+    ? { skill: coordinate, version: state.submitted.version }
+    : state.kind === 'submitting'
+      ? { skill: state.label, version: state.version ?? '' }
+      : state.kind === 'version-conflict' ? { version: state.version ?? '' } : {}
+
+  // git / npm 作者手上没有「换个包就行」这个动作：仓库要升版本、上游要先发。
+  // zip 来源由技能同款那句覆盖，不追加，避免两句重复。
+  const conflictAction = state.kind === 'version-conflict' && (state.sourceType === 'git' || state.sourceType === 'npm')
+    ? t(pluginBumpVersionHintKey(state.sourceType))
+    : null
+  const description = state.kind === 'error'
+    // 有稳定码时码表文案已经足够准确，原文不再上屏，避免两句话互相打架。
+    ? state.descriptor.known
+      ? t(state.descriptor.i18nKey)
+      : state.descriptor.upstreamMessage || t(state.descriptor.i18nKey)
+    : state.kind === 'version-conflict' && conflictAction
+      ? `${t('plugin.submit.result.version-conflict.description', parameters)} ${conflictAction}`
+      : t(`plugin.submit.result.${key}.description`, parameters)
 
   return (
     <section
@@ -134,7 +160,7 @@ export function PluginSubmitResult({
       <div className="flex items-start gap-3">
         {submitting
           ? <Loader2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 animate-spin motion-reduce:animate-none" />
-          : error
+          : error || state.kind === 'unknown'
             ? <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
             : <CheckCircle2 aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />}
         <div className="min-w-0 flex-1">
@@ -144,44 +170,39 @@ export function PluginSubmitResult({
             id="plugin-result-heading"
             className="break-words text-lg font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {title}
+            {t(`plugin.submit.result.${key}.title`, parameters)}
           </h2>
           <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">{description}</p>
-          {state.kind === 'accepted' && state.hadPublishedVersion && phase !== 'PUBLISHED' && <p className="mt-2 text-sm text-muted-foreground">{t('publish.result.previousPublished')}</p>}
-          {nextStep && (
-            <p data-testid="plugin-result-next-step" className="mt-2 break-words text-sm leading-6 text-muted-foreground">
-              {nextStep}
-            </p>
+          {state.kind === 'accepted' && (
+            <p className="mt-2 text-xs text-muted-foreground">{t('plugin.submit.result.receiptHint')}</p>
           )}
           {state.kind === 'accepted' && (
-            <p className="mt-2 text-xs text-muted-foreground">{t('plugin.submit.result.accepted.receiptHint')}</p>
-          )}
-          {coordinate && (
             <p data-testid="plugin-result-coordinate" className="mt-2 break-all text-xs text-muted-foreground">{coordinate}</p>
           )}
-          {retryable && (
-            <p className="mt-2 text-sm text-muted-foreground">{t('plugin.submit.result.accepted.retryHint')}</p>
-          )}
-          {state.kind === 'error' && state.descriptor.errorCode && (
-            <p className="mt-2 break-all text-xs text-muted-foreground">{state.descriptor.errorCode}</p>
+          {state.kind === 'accepted' && state.hadPublishedVersion && phase !== 'PUBLISHED' && (
+            <p className="mt-2 text-sm text-muted-foreground">{t('plugin.submit.result.previousPublished')}</p>
           )}
           <div className="mt-5 flex flex-wrap gap-3">
             {submitting ? (
-              <Button type="button" disabled>{t('plugin.submit.result.actions.submitting')}</Button>
+              <Button type="button" disabled>{t('plugin.submit.result.submitting.button')}</Button>
             ) : state.kind === 'accepted' ? (
               <>
                 <Button type="button" onClick={() => onViewSubmission(state.submitted)}>
-                  {t('plugin.submit.result.actions.viewSubmission')}
+                  {t('plugin.submit.result.viewVersion')}
                 </Button>
                 <Button type="button" variant="outline" onClick={onViewMyPlugins}>
-                  {t('plugin.submit.result.actions.myPlugins')}
+                  {t('plugin.submit.result.myPlugins')}
                 </Button>
               </>
+            ) : state.kind === 'version-conflict' ? (
+              <Button type="button" onClick={onReplacePackage}>{t('plugin.submit.result.replacePackage')}</Button>
             ) : (
               <>
-                <Button type="button" onClick={onRetry}>{t('plugin.submit.result.actions.retry')}</Button>
-                <Button type="button" variant="outline" onClick={onReturnToForm}>
-                  {t('publish.result.returnToForm')}
+                {state.kind === 'unknown' && (
+                  <Button type="button" onClick={onViewMyPlugins}>{t('plugin.submit.result.checkMyPlugins')}</Button>
+                )}
+                <Button type="button" variant={state.kind === 'unknown' ? 'outline' : 'default'} onClick={onReturnToForm}>
+                  {t('plugin.submit.result.returnToForm')}
                 </Button>
               </>
             )}

@@ -393,13 +393,13 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
 
-    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.title')).toBeTruthy())
-    // 结果面板把受理状态拼进描述；mock 的 t 只展开 status 与 value。
-    expect(screen.getByText('plugin.submit.result.accepted.description:plugin.submit.progress.stage.DRAFT')).toBeTruthy()
+    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.DRAFT.title')).toBeTruthy())
+    // 结果面板的文案粒度是「一个状态一条」：DRAFT 有自己的描述，不再把阶段标签拼进通用句。
+    expect(screen.getByText('plugin.submit.result.accepted.DRAFT.description')).toBeTruthy()
     // 坐标与技能侧同排版：包名只取主体段，不重复 scope。
     expect(screen.getByTestId('plugin-result-coordinate').textContent).toBe('@team-a/demo · 1.2.3')
-    expect(screen.getByRole('button', { name: 'plugin.submit.result.actions.viewSubmission' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'plugin.submit.result.actions.myPlugins' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'plugin.submit.result.viewVersion' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'plugin.submit.result.myPlugins' })).toBeTruthy()
     expect(screen.queryByText('4242')).toBeNull()
     expect(screen.queryByText('2000')).toBeNull()
     expect(screen.queryByText('plugin.submit.progress.versionId')).toBeNull()
@@ -415,7 +415,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
 
     await waitForReady(() => expect(screen.getByTestId('plugin-result-coordinate')).toBeTruthy())
-    fireEvent.click(screen.getByRole('button', { name: 'plugin.submit.result.actions.viewSubmission' }))
+    fireEvent.click(screen.getByRole('button', { name: 'plugin.submit.result.viewVersion' }))
     expect(navigate).toHaveBeenCalledWith({
       to: '/plugins/$namespace/$slug',
       params: { namespace: 'team-a', slug: 'demo' },
@@ -423,7 +423,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     })
   })
 
-  it('keeps the accepted receipt for a PUBLISHED status, with the skill published wording', async () => {
+  it('keeps the accepted receipt for a PUBLISHED status, with the plugin listed wording', async () => {
     publishResponse = () => envelope({ ...ACCEPTED, status: 'PUBLISHED' }, 202)
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
@@ -432,8 +432,8 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
 
-    await waitForReady(() => expect(screen.getByText('publish.result.accepted.PUBLISHED.title')).toBeTruthy())
-    expect(screen.getByRole('button', { name: 'plugin.submit.result.actions.viewSubmission' })).toBeTruthy()
+    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.PUBLISHED.title')).toBeTruthy())
+    expect(screen.getByRole('button', { name: 'plugin.submit.result.viewVersion' })).toBeTruthy()
   })
 
   it('turns a failed stage into an alert instead of a neutral「已受理」', async () => {
@@ -445,10 +445,11 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
 
-    await waitForReady(() => expect(screen.getByText('plugin.submit.progress.stage.SCAN_FAILED')).toBeTruthy())
-    expect(screen.getByText('plugin.submit.result.accepted.failedDescription')).toBeTruthy()
+    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.SCAN_FAILED.title')).toBeTruthy())
+    expect(screen.getByText('plugin.submit.result.accepted.SCAN_FAILED.description')).toBeTruthy()
     expect(screen.getByRole('alert')).toBeTruthy()
-    expect(screen.getByText('plugin.submit.result.accepted.retryHint')).toBeTruthy()
+    // 与技能侧一致：失败态不再追加「可重试」提示行。
+    expect(screen.queryByText('plugin.submit.result.retryHint')).toBeNull()
   })
 
   it('falls back to the neutral unrecognized wording for an unknown status', async () => {
@@ -460,7 +461,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
 
-    await waitForReady(() => expect(screen.getByText('publish.result.accepted.unrecognized.title')).toBeTruthy())
+    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.unrecognized.title')).toBeTruthy())
     // 原始英文枚举不再摊到用户面前。
     expect(screen.queryByText('SOMETHING_NEW')).toBeNull()
   })
@@ -512,7 +513,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     // 提示码只在 publish 阶段下发：漏确认不是失败态，先弹清单。
     await waitForReady(() => expect(screen.getByText('publish.warningConfirmTitle')).toBeTruthy())
     expect(screen.getByText('plugin.submit.warning.ENTRY_COUNT_LARGE')).toBeTruthy()
-    expect(screen.queryByText('plugin.submit.result.error.title')).toBeNull()
+    expect(document.getElementById('plugin-result-heading')).toBeNull()
     expect(callsTo('/publish')).toHaveLength(1)
     expect((callsTo('/publish')[0][1]?.body as FormData).getAll('confirmWarnings')).toEqual([])
 
@@ -520,7 +521,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     await waitForReady(() => expect(callsTo('/publish')).toHaveLength(2))
     const body = callsTo('/publish')[1][1]?.body as FormData
     expect(body.getAll('confirmWarnings')).toEqual(['ENTRY_COUNT_LARGE'])
-    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.title')).toBeTruthy())
+    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.DRAFT.title')).toBeTruthy())
   })
 
   it('keeps the confirm dialog visibility line in sync with the submitted body', async () => {
@@ -562,7 +563,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
       .toContain('publish.confirmVisibilityLine:publish.visibilityOptions.loggedInUsersOnly')
   })
 
-  it('surfaces a failed publish as a result panel with the stable error code', async () => {
+  it('routes a version conflict to the dedicated panel with the package-replace action', async () => {
     publishResponse = () => ({
       ok: false,
       status: 409,
@@ -575,9 +576,10 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
 
-    await waitForReady(() => expect(screen.getByText('plugin.submit.result.error.title')).toBeTruthy())
-    expect(screen.getByText('PLUGIN_CONFLICT_VERSION_EXISTS')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'plugin.submit.result.actions.retry' })).toBeTruthy()
+    // 与技能侧同构：版本冲突有自己的标题与唯一动作，不再是通用错误面板 + 重试。
+    await waitForReady(() => expect(screen.getByText('plugin.submit.result.version-conflict.title')).toBeTruthy())
+    expect(screen.queryByText('PLUGIN_CONFLICT_VERSION_EXISTS')).toBeNull()
+    expect(screen.getByRole('button', { name: 'plugin.submit.result.replacePackage' })).toBeTruthy()
   })
 
   it('shows the server wording when a package is rejected without a stable code', async () => {

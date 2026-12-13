@@ -89,12 +89,48 @@ class PluginScannerAdapterTest {
 
     @Test
     void incompleteReportFailsTheAttemptAsRetryable() {
+        // 结构化问题（报告本身读不出来）仍是扫描器侧故障：保持可重试，等恢复窗口。
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
                 .thenReturn(PluginScannerReport.incomplete(2, "tool", List.of("missing fields")));
 
         assertThatThrownBy(() -> new PluginScannerAdapter(scanner).scan(request()))
                 .isInstanceOf(SecurityScanException.class)
                 .satisfies(error -> assertThat(((SecurityScanException) error).isScannerUnavailable()).isTrue());
+    }
+
+    @Test
+    void packageErrorsFailTheAttemptWithTheRealReason() {
+        // 真实事故：包里没有构建产物（lib/index.js），扫描器给出包级错误。
+        // 同一份冻结字节重扫结论不会变，所以这是终态失败，且原因要原样保留。
+        when(scanner.scan(any(), anyString(), anyString(), anyString()))
+                .thenReturn(PluginScannerReport.incomplete(2, "dsh-trust-check@1.2.3",
+                        List.of("primary entry unreadable or missing: ./lib/index.js"), true));
+
+        assertThatThrownBy(() -> new PluginScannerAdapter(scanner).scan(request()))
+                .isInstanceOf(SecurityScanException.class)
+                .satisfies(error -> {
+                    SecurityScanException scanError = (SecurityScanException) error;
+                    assertThat(scanError.isRetryable()).isFalse();
+                    assertThat(scanError.isScannerUnavailable()).isFalse();
+                    assertThat(scanError.getMessage())
+                            .startsWith("Plugin scan failed:")
+                            .contains("primary entry unreadable or missing: ./lib/index.js")
+                            .contains("resubmit");
+                });
+    }
+
+    @Test
+    void packageErrorReasonsNeverLeakContainerPaths() {
+        when(scanner.scan(any(), anyString(), anyString(), anyString()))
+                .thenReturn(PluginScannerReport.incomplete(2, "tool", List.of(
+                        "cannot read /tmp/dshhub-plugin-scans/plugin-scan-3uz5bhte/package/package.json: EACCES"),
+                        true));
+
+        assertThatThrownBy(() -> new PluginScannerAdapter(scanner).scan(request()))
+                .satisfies(error -> assertThat(error.getMessage())
+                        .contains("<package>")
+                        .doesNotContain("/tmp/")
+                        .doesNotContain("plugin-scan-3uz5bhte"));
     }
 
     @Test
@@ -116,7 +152,23 @@ class PluginScannerAdapterTest {
 
         assertThatThrownBy(() -> new PluginScannerAdapter(scanner).scan(request()))
                 .isInstanceOf(SecurityScanException.class)
-                .satisfies(error -> assertThat(((SecurityScanException) error).isScannerUnavailable()).isFalse());
+                .satisfies(error -> {
+                    SecurityScanException scanError = (SecurityScanException) error;
+                    assertThat(scanError.isScannerUnavailable()).isFalse();
+                    assertThat(scanError.isRetryable()).isFalse();
+                });
+    }
+
+    @Test
+    void permanentDomainFailureKeepsTheTransportReason() {
+        when(scanner.scan(any(), anyString(), anyString(), anyString()))
+                .thenThrow(new DomainBadRequestException("plugin.error.scanPackageInvalid",
+                        "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
+                        Map.of("retryable", false, "reason", "plugin scanner could not unpack the package")));
+
+        assertThatThrownBy(() -> new PluginScannerAdapter(scanner).scan(request()))
+                .satisfies(error -> assertThat(error.getMessage())
+                        .contains("plugin scanner could not unpack the package"));
     }
 
     private static SecurityScanRequest request() {

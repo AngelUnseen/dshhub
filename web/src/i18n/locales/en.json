@@ -4069,6 +4069,9 @@
         "ARCHIVED": "Archived"
       },
       "rejectedBadge": "Review Rejected",
+      "confirmPublishDialogDescription": "Publish version {{version}} as a private plugin? It will not appear in the marketplace; it becomes installable once publishing finishes, and shows \"Publishing\" while in progress.",
+      "confirmPublishSubmittedTitle": "Publishing started",
+      "confirmPublishSuccessDescription": "Version {{version}} has been submitted for publishing: it becomes installable once its status is \"Published\".",
       "rejectedFeedbackLabel": "Reviewer feedback",
       "rejectedFeedbackFallback": "No rejection feedback was provided.",
       "lifecycleTitle": "Lifecycle management",
@@ -4189,7 +4192,7 @@
       "PENDING_REVIEW": "In review",
       "PUBLISHING": "Publishing",
       "PUBLISH_FAILED": "Publish failed",
-      "PUBLISHED": "Listed",
+      "PUBLISHED": "Published",
       "REJECTED": "Rejected",
       "YANKED": "Yanked"
     },
@@ -4356,7 +4359,7 @@
           "parsed": "Resolved {{name}}@{{version}}"
         },
         "package": {
-          "hint": "The ZIP root must contain package.json declaring dsh.bundle.patch"
+          "hint": "Upload the built package: the ZIP root must contain package.json declaring dsh.bundle.patch, and the entry file it declares (for example lib/index.js) must be present"
         }
       },
       "displayName": "Display name",
@@ -4387,39 +4390,85 @@
       },
       "result": {
         "submitting": {
-          "title": "Submitting",
-          "description": "Validating and accepting your plugin. Please wait."
+          "title": "Submitting this version",
+          "description": "Sending {{skill}} {{version}}. Please wait.",
+          "button": "Submitting…"
         },
-        "accepted": {
-          "title": "Submission accepted",
-          "description": "Current status: {{status}}. Scanning and listing run in the background; check \"My plugins\" later.",
-          "receiptHint": "The server updates the status per version, so you can leave this page.",
-          "retryHint": "The previous listing attempt failed. Retry from \"My plugins\".",
-          "failedDescription": "This version is not listed. Check the reason in \"My plugins\" and submit again after fixing it."
+        "version-conflict": {
+          "title": "Version {{version}} already exists",
+          "description": "Your introduction is retained. Replace the package with a new version and review before submitting."
+        },
+        "unknown": {
+          "title": "Submission result is uncertain",
+          "description": "Check My plugins for this version before submitting again."
         },
         "error": {
-          "title": "Submission failed"
+          "forbidden": {
+            "title": "Submission not permitted",
+            "description": "Your introduction is retained. Check permissions and package contents before proceeding."
+          },
+          "invalid": {
+            "title": "Package validation failed",
+            "description": "Your introduction is retained. Check permissions and package contents before proceeding."
+          },
+          "failed": {
+            "title": "Submission failed",
+            "description": "Your introduction is retained. Check permissions and package contents before proceeding."
+          }
         },
-        "actions": {
-          "submitting": "Submitting…",
-          "myPlugins": "Back to my plugins",
-          "viewSubmission": "View this submission",
-          "retry": "Retry"
-        }
-      },
-      "progress": {
-        "stage": {
-          "DRAFT": "Accepted",
-          "SCANNING": "Scanning",
-          "SCAN_FAILED": "Scan failed",
-          "UPLOADED": "Staged",
-          "PENDING_REVIEW": "Pending review",
-          "PUBLISHING": "Publishing",
-          "PUBLISH_FAILED": "Publish failed",
-          "PUBLISHED": "Published",
-          "REJECTED": "Rejected",
-          "YANKED": "Yanked"
-        }
+        "accepted": {
+          "DRAFT": {
+            "title": "Draft version",
+            "description": "The version has not been listed."
+          },
+          "SCANNING": {
+            "title": "Submitted; awaiting security scanning",
+            "description": "This version is not listed. After scanning, the configured review workflow applies."
+          },
+          "UPLOADED": {
+            "title": "Uploaded; not listed",
+            "description": "Open this version and use the available listing or review action for its visibility."
+          },
+          "PENDING_REVIEW": {
+            "title": "Submitted; awaiting review",
+            "description": "This version is not listed. Open this version to follow the review outcome."
+          },
+          "PUBLISHING": {
+            "title": "Listing this version",
+            "description": "Once listing completes, this version is visible in the plugin market."
+          },
+          "PUBLISHED": {
+            "title": "Version listed",
+            "description": "This version has been listed. Open its details to inspect the listed content."
+          },
+          "SCAN_FAILED": {
+            "title": "Security scan failed to run",
+            "description": "This is an execution failure, not a harmful-content verdict. Inspect the scan report and ask the deployment operator to investigate."
+          },
+          "PUBLISH_FAILED": {
+            "title": "Listing failed for this version",
+            "description": "This version is not listed. Check the reason in My plugins and retry listing."
+          },
+          "REJECTED": {
+            "title": "Version rejected",
+            "description": "Read the review feedback before preparing another version."
+          },
+          "YANKED": {
+            "title": "Version withdrawn",
+            "description": "Open the version details to inspect its current availability."
+          },
+          "unrecognized": {
+            "title": "Submission response received",
+            "description": "Open My plugins to confirm the current state of this version."
+          }
+        },
+        "previousPublished": "The listed version remains visible under its existing permissions.",
+        "viewVersion": "View this version",
+        "myPlugins": "My plugins",
+        "replacePackage": "Replace package",
+        "checkMyPlugins": "Check My plugins",
+        "returnToForm": "Return to editing",
+        "receiptHint": "This is the submission receipt. Open this version to check its latest progress."
       },
       "shortDescriptionPlaceholder": "One sentence on what this plugin solves",
       "presentation": {

@@ -39,6 +39,14 @@ After editing backend code, restart the backend explicitly:
 make dev-server-restart
 ```
 
+`make dev-server-restart` only controls the backend that `make dev-all` started; its process
+tree is tracked in `.dev/server.pid`. The restart stops the whole tree, waits for the port to be
+released, rebuilds, starts a new JVM and only reports success once the new process answers
+`/actuator/health`. If `8080` is still served by a JVM that is not tracked (for example a
+foreground `make dev-server`), the command stops with an error instead of silently leaving the old
+backend running — stop that process, then retry. Build output goes to `.dev/server-build.log`; a
+build failure is printed there and the application log stays readable.
+
 If you are running the server in a foreground terminal instead of `make dev-all`, stop it and run `make dev-server` again. This rebuilds the backend modules before restart; duration depends on the machine and dependency cache.
 
 ### Mock authentication

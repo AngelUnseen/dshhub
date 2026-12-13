@@ -37,11 +37,16 @@ let publishedStatus = 'PUBLISHED'
 let skillAdmin = false
 let presentationOverview: string | undefined
 let fileEntries: Array<{ path: string; size: number; binary: boolean; sensitive: boolean }> = []
+/** 路由 search：`?version=` 的用例临时改写它，其余用例保持空对象。 */
+let search: Record<string, unknown> = {}
+/** 版本概述取数失败的桩：`?version=` 指向不存在 / 无权版本时置 404。 */
+let presentationError: (Error & { status?: number }) | null = null
 
 vi.mock('@tanstack/react-router', () => ({
   useParams: () => ({ namespace: 'team', slug: 'demo' }),
   // 详情页与技能侧同形后带返回按钮：来源由 returnTo 决定，这里给空 search 走默认回市场分支。
-  useSearch: () => ({}),
+  // `?version=` 相关的用例会临时改写 search，验证页签与版本信息条。
+  useSearch: () => search,
   useNavigate: () => navigate,
 }))
 vi.mock('@tanstack/react-query', async () => ({
@@ -65,7 +70,9 @@ vi.mock('@tanstack/react-query', async () => ({
   // 重试发布/重新发布成功后页面会失效插件相关缓存（与技能侧同口径），这里只验证调用形态。
   useQueryClient: () => ({ invalidateQueries: invalidateQueries }),
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
-    isPending: false, isFetching: false, isError: false, error: null,
+    isPending: false, isFetching: false,
+    isError: Boolean(presentationError) && queryKey.includes('overview'),
+    error: queryKey.includes('overview') ? presentationError : null,
     data: queryKey.includes('overview') ? { overview: presentationOverview }
       : queryKey.includes('files') ? { limits: { maxTextBytes: 1024 }, entries: fileEntries } : undefined,
   }),
@@ -98,12 +105,14 @@ vi.mock('react-i18next', async importOriginal => ({
       key: string,
       options?: {
         count?: number; version?: string; name?: string; coordinate?: string; command?: string
-        source?: string; target?: string
+        source?: string; target?: string; pendingVersion?: string; publishedVersion?: string
       },
     ) => [
       key,
       options?.count ?? options?.version ?? options?.name ?? options?.coordinate ?? options?.source,
       options?.target ?? options?.command,
+      options?.pendingVersion,
+      options?.publishedVersion,
     ]
       .filter(value => value !== undefined).join(' '),
     i18n: { resolvedLanguage: 'en' },
@@ -126,7 +135,10 @@ vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () =>
 vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({
   PluginVisibilityDialog: ({ disabled }: { disabled?: boolean }) => <button disabled={disabled}>Change visibility</button>,
 }))
-vi.mock('@/features/plugin/plugin-scan-report', () => ({ PluginScanReport: () => <p>Managed scan evidence</p> }))
+// 扫描摘要与技能侧共用一张卡（features/security-audit）：这里只验证页面在该出现时挂上它。
+vi.mock('@/features/security-audit/security-audit-summary', () => ({
+  SecurityAuditSummary: () => <p>Managed scan evidence</p>,
+}))
 vi.mock('@/features/plugin/plugin-governance-control', () => ({
   PluginLifecycleControl: () => null,
   PluginGovernanceControl: () => <p>Governance action</p>,
@@ -171,12 +183,13 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
     },
 }))
 // 版本历史与技能侧同形：详情不再内联 versions，历史区块单独取 GET /versions。
-let versionRows: { id: number; version: string; status: string; publishedAt: string; totalSize: number }[] | null = null
+// 版本行状态跟着 publishedStatus 走：撤版用例需要「已上架那一行确实不是 PUBLISHED」。
+let versionRows: { id: number; version: string; status: string; publishedAt: string; totalSize: number; fileCount?: number }[] | null = null
 vi.mock('@/features/plugin/plugin-version-queries', () => ({
   usePluginVersions: () => ({
     data: versionRows ?? (draft ? [] : [
-      { id: 1, version: '2.0.0', status: 'PUBLISHED', publishedAt: '2026-01-02T08:00:00Z', totalSize: 2048 },
-      { id: 2, version: '1.0.0', status: 'YANKED', publishedAt: '2026-01-01T08:00:00Z', totalSize: 1024 },
+      { id: 1, version: '2.0.0', status: publishedStatus, publishedAt: '2026-01-02T08:00:00Z', totalSize: 2048, fileCount: 12 },
+      { id: 2, version: '1.0.0', status: 'YANKED', publishedAt: '2026-01-01T08:00:00Z', totalSize: 1024, fileCount: 8 },
     ]),
     refetch: versionsRefetch,
   }),
@@ -222,6 +235,8 @@ afterEach(() => {
   skillAdmin = false
   presentationOverview = undefined
   fileEntries = []
+  search = {}
+  presentationError = null
   refetch.mockReset()
   versionsRefetch.mockReset()
   rereleasePlugin.mockReset()
@@ -254,11 +269,11 @@ it('renders the owner preview for an unpublished plugin without any install info
   expect(banner.textContent).not.toContain('plugin.review.notListed')
   expect(banner.textContent).not.toContain('plugin.draft.visibilityLocked')
   // 与技能侧同形：版本号只在版本信息条上出现一次，不再在卡片里重复。
-  expect(screen.getByRole('status').textContent).toContain('plugin.detail.viewingUnpublishedVersion 0.1.0')
+  expect(screen.getByRole('status').textContent).toContain('skillDetail.viewingUnpublishedVersion 0.1.0')
   // 与技能侧 SkillDetailDTO 同口径：详情不带发布失败码，横幅只交代阶段，不出现错误行。
   expect(banner.querySelector('[role="alert"]')).toBeNull()
   // 未上架没有可安装制品：不渲染安装块，复制给 DSH 安装的按钮按技能侧口径置灰，可见性编辑入口不出现。
-  expect(screen.queryByText('plugin.pages.currentVersion 2.0.0')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeNull()
   expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
   expect(screen.getByText('Managed scan evidence')).toBeTruthy()
@@ -314,35 +329,41 @@ it('labels the UPLOADED stage for a private version that passed the scan', () =>
   render(<PluginDetailPage />)
 
   // 免审不等于已上架：仍不给任何可安装制品，复制入口与技能侧一致地置灰。
-  expect(screen.queryByText('plugin.pages.currentVersion 2.0.0')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeNull()
   expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(true)
   // 该阶段不在审核流程徽标里，只在版本行上出现。
   expect(screen.queryByText('plugin.versionState.UPLOADED')).toBeNull()
 })
 
-it('derives the header badge from status and never folds hidden into it', () => {
+it('shows a separate hidden badge without touching the status badge', () => {
   active = false
   hidden = true
   render(<PluginDetailPage />)
 
-  // 与技能详情页同口径：状态徽标只翻译 status，hidden 只用于动作门控。
+  // 与技能详情页同口径：status 只翻译自身（ARCHIVED），隐藏是独立维度，
+  // 统一补一枚「已隐藏」，不再像以前那样把 hidden 完全吞掉。
   expect(screen.getByText('plugin.detail.status.ARCHIVED')).toBeTruthy()
-  expect(screen.queryByText('plugin.visibility.namespaceList.status.HIDDEN')).toBeNull()
+  expect(screen.getByText('skillDetail.statusHidden')).toBeTruthy()
 })
 
-it('shows the in-flight version beside a published plugin without replacing the published one', () => {
+it('shows the in-flight version beside a published plugin with the skill page layout', () => {
   manager = true
   pending = true
   render(<PluginDetailPage />)
 
   const block = screen.getByTestId('plugin-pending-version')
-  expect(block.textContent).toContain('plugin.draft.pendingTitle')
+  // 与技能侧同一张卡：标题、说明、两个信息盒（版本 / 状态）。
+  expect(block.textContent).toContain('skillDetail.pendingReviewSectionTitle')
+  expect(block.textContent).toContain('skillDetail.pendingReviewSectionDescription 2.1.0 2.0.0')
+  expect(block.textContent).toContain('skillDetail.pendingReviewVersionLabel')
   expect(block.textContent).toContain('2.1.0')
+  expect(block.textContent).toContain('skillDetail.pendingReviewStatusLabel')
   expect(block.textContent).toContain('plugin.draft.stage.PENDING_REVIEW')
-  expect(block.textContent).toContain('plugin.draft.pendingHint')
+  // 待审时可撤销审核（技能侧同一位置同一动作）。
+  expect(within(block).getByRole('button', { name: 'skillDetail.withdrawReview' })).toBeTruthy()
   // 已上架口径不变：草稿横幅不出现，安装块与版本历史仍指向已上架版本。
   expect(screen.queryByTestId('plugin-draft-banner')).toBeNull()
-  expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeTruthy()
   expect(screen.getByText('plugin.detail.tabVersions')).toBeTruthy()
 })
 
@@ -398,15 +419,19 @@ it('shows the owner-read-only banner and drops every management entry', () => {
   expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
 })
 
-it('keeps the version history read-only — no yank or delete entry', () => {
-  // PRD §5 详情页只留只读版本历史：逐版本的撤下 / 删除入口都收回到治理侧，页面不提供。
+it('keeps per-version lifecycle entries scoped to the states the server accepts', () => {
+  // 与技能侧同一位置：版本行只对服务端允许的状态给动作——
+  // 删除只认 UPLOADED / REJECTED（插件服务端口径，比技能侧窄），撤版收在治理卡里。
   manager = true
   currentUserId = 'author-1'
   render(<PluginDetailPage />)
   openVersionsTab()
 
+  // 2.0.0 是 PUBLISHED：不可删、不可撤审核、不发确认发布。
+  expect(screen.queryByRole('button', { name: 'skillDetail.deleteVersion' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'skillDetail.withdrawReview' })).toBeNull()
+  // 作者不是治理角色，治理卡整块不渲染，撤版入口不出现。
   expect(screen.queryByRole('button', { name: 'Yank 2.0.0' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'plugin.delete.deleteVersion' })).toBeNull()
   expect(screen.getAllByText('v2.0.0').length).toBeGreaterThan(0)
 })
 
@@ -426,7 +451,8 @@ it('S19 renders one copy action for the latest version and read-only history', a
   expect(screen.queryByText('Managed scan evidence')).toBeNull()
   // 作者身份与技能侧同口径：页面用 ownerDisplayName 渲染，不再读预先拼好的 author 串。
   expect(screen.getByText('plugin.detail.authorLabel Alice')).toBeTruthy()
-  expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
+  // 安装卡只留提示词与复制（与技能侧同形：装的就是当前选中版本，不再单列一行「当前版本」）。
+  expect(screen.getByText(prompt)).toBeTruthy()
   // 安装提示词在「概述」正文：先验复制行为，再切到「历史版本」验版本行。
   fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
   expect(copy).toHaveBeenCalledExactlyOnceWith(prompt)
@@ -437,11 +463,12 @@ it('S19 renders one copy action for the latest version and read-only history', a
   expect(copy).toHaveBeenCalledTimes(2)
   expect(copy).toHaveBeenLastCalledWith(prompt)
   expect(await screen.findByText(/plugin\.pages\.copies 6/)).toBeTruthy()
-  // 版本行按契约渲染：版本号前缀、状态徽标、当前版本徽标（由详情 headline 比对得出）。
+  // 版本行按契约渲染：版本号前缀、状态徽标、当前版本徽标（由详情 headline 比对得出）、文件数 · 体积。
   openVersionsTab()
   expect(screen.getByText('v1.0.0')).toBeTruthy()
   expect(screen.getByText('plugin.versionState.YANKED')).toBeTruthy()
-  expect(screen.getByText('plugin.pages.currentVersionBadge')).toBeTruthy()
+  expect(screen.getByText('skillDetail.currentVersion')).toBeTruthy()
+  expect(screen.getByText('skillDetail.fileCount 12')).toBeTruthy()
 })
 
 it('S17 refreshes stale details and copies the replacement prompt verbatim', async () => {
@@ -535,12 +562,15 @@ it('shows a file tab and the skill-style sidebar browser when files exist', () =
   expect(screen.getAllByText('index.js').length).toBeGreaterThan(0)
 })
 
-it('shows governance to skill administrators but reserves actions for super administrators', () => {
+it('shows governance to platform admins with role-scoped actions', () => {
+  // 与技能详情页同形：治理卡对 SKILL_ADMIN / SUPER_ADMIN 都渲染，
+  // 但内容不同——SKILL_ADMIN 看到撤版（平台裁决），SUPER_ADMIN 额外看到下架/恢复。
   manager = true
   skillAdmin = true
   const view = render(<PluginDetailPage />)
   expect(screen.getByText('plugin.detail.governanceTitle')).toBeTruthy()
   expect(screen.queryByText('Governance action')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Yank 2.0.0' })).toBeTruthy()
   skillAdmin = false
   superAdmin = true
   view.rerender(<PluginDetailPage />)
@@ -558,7 +588,7 @@ it('falls back to the skill-style empty overview when the package has no README'
   // 头部摘要 + 空态里的摘要盒，同一段文字出现两次是设计：空态需要给出可读的替代内容。
   expect(screen.getAllByText('Demo summary')).toHaveLength(2)
   // 安装信息不再借位到概述里，仍在右侧栏的安装卡。
-  expect(screen.getByText('plugin.pages.currentVersion 2.0.0')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeTruthy()
 })
 
 it('offers hard delete to the plugin owner and to platform admins only', () => {
@@ -573,20 +603,40 @@ it('offers hard delete to the plugin owner and to platform admins only', () => {
   expect(screen.getByRole('button', { name: 'plugin.delete.deletePlugin' })).toBeTruthy()
 })
 
-it('offers version deletion only for deletable version states', () => {
-  // 版本行的删除入口已按技能侧收敛掉：只验证版本历史仍按契约展示，不再出现删除按钮。
+it('offers version deletion only for the states the server accepts', () => {
+  // 插件服务端只允许删 UPLOADED / REJECTED，且拒绝删最后一个版本；
+  // DRAFT 行（技能侧可删）在插件侧不给按钮，否则点了必然 400。
   manager = true
   currentUserId = 'author-1'
   versionRows = [
-    { id: 3, version: '0.2.0', status: 'DRAFT', publishedAt: '2026-01-03T08:00:00Z', totalSize: 512 },
-    { id: 1, version: '2.0.0', status: 'PUBLISHED', publishedAt: '2026-01-02T08:00:00Z', totalSize: 2048 },
+    { id: 3, version: '0.2.0', status: 'DRAFT', publishedAt: '2026-01-03T08:00:00Z', totalSize: 512, fileCount: 2 },
+    { id: 4, version: '0.3.0', status: 'UPLOADED', publishedAt: '2026-01-04T08:00:00Z', totalSize: 512, fileCount: 3 },
+    { id: 1, version: '2.0.0', status: 'PUBLISHED', publishedAt: '2026-01-02T08:00:00Z', totalSize: 2048, fileCount: 12 },
   ]
   render(<PluginDetailPage />)
   openVersionsTab()
 
+  expect(screen.getAllByRole('button', { name: 'skillDetail.deleteVersion' })).toHaveLength(1)
   expect(screen.getByText('v0.2.0')).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'plugin.delete.deleteVersion' })).toBeNull()
+  expect(screen.getByText('v0.3.0')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Yank 2.0.0' })).toBeNull()
+})
+
+it('keeps the publish time slot on every row, like the skill detail page', () => {
+  // 技能侧发布时间恒占位（空值渲染「—」）；插件行不能因为 publishedAt 为空就整段消失，
+  // 否则右侧按钮组会随状态左右跳动，两页的版本卡片也就对不上了。
+  manager = true
+  versionRows = [
+    { id: 4, version: '0.3.0', status: 'UPLOADED', publishedAt: null as unknown as string, totalSize: null as unknown as number, fileCount: 3 },
+    { id: 1, version: '2.0.0', status: 'PUBLISHED', publishedAt: '2026-01-02T08:00:00Z', totalSize: 2048, fileCount: 12 },
+  ]
+  render(<PluginDetailPage />)
+  openVersionsTab()
+
+  expect(screen.getByText('v0.3.0')).toBeTruthy()
+  // 未上架那一行：时间与包体大小各一个「—」，文件数照常。
+  expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2)
+  expect(screen.getByText('skillDetail.fileCount 3')).toBeTruthy()
 })
 
 it('re-releases a published version through the same dialog as the skill detail page', async () => {
@@ -666,4 +716,43 @@ it('reports one prompt copy for a logged-in visitor', async () => {
   await waitFor(() => expect(recordPromptCopy).toHaveBeenCalledExactlyOnceWith('team', 'demo'))
   // 本地仍然乐观 +1，不等服务端返回。
   expect(await screen.findByText(/plugin\.pages\.copies 5/)).toBeTruthy()
+})
+
+it('lands on the overview tab when the URL pins a version, with the shared version bar', () => {
+  // 与技能详情页同一落地行为：?version= 打开的是「这一版的概述」，不是版本列表。
+  versionRows = [
+    { id: 1, version: '2.0.0', status: 'PUBLISHED', publishedAt: '2026-01-02T08:00:00Z', totalSize: 2048, fileCount: 12 },
+    { id: 3, version: '1.5.0', status: 'PUBLISHED', publishedAt: '2026-01-01T08:00:00Z', totalSize: 1024, fileCount: 6 },
+  ]
+  search = { version: '1.5.0' }
+  render(<PluginDetailPage />)
+
+  expect(screen.getByRole('tab', { name: 'plugin.detail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
+  const bar = screen.getByRole('status')
+  expect(bar.textContent).toContain('skillDetail.viewingHistoricalVersion 1.5.0')
+  // 旧版本的正文必须能一键回到最新已发布版（技能页同一颗按钮）。
+  expect(within(bar).getByRole('button', { name: 'skillDetail.returnLatestPublished' })).toBeTruthy()
+})
+
+it('switches back to the overview tab when picking another version, without replacing history', () => {
+  render(<PluginDetailPage />)
+  openVersionsTab()
+
+  fireEvent.click(screen.getByRole('button', { name: 'skillDetail.viewThisVersion' }))
+
+  // 技能页同一动作：push 一条历史记录（不带 replace），并把页签切回概述。
+  expect(navigate).toHaveBeenCalledWith(expect.objectContaining({
+    search: expect.objectContaining({ version: '1.0.0' }),
+  }))
+  expect(navigate).not.toHaveBeenCalledWith(expect.objectContaining({ replace: true }))
+  expect(screen.getByRole('tab', { name: 'plugin.detail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
+})
+
+it('shows the skill-style unavailable card when ?version= points at a version the visitor cannot read', () => {
+  search = { version: '9.9.9' }
+  presentationError = Object.assign(new Error('not found'), { status: 404 })
+  render(<PluginDetailPage />)
+
+  expect(screen.getByText('skillDetail.versionUnavailable 9.9.9')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'skillDetail.returnLatestPublished' })).toBeTruthy()
 })

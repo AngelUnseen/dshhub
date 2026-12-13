@@ -25,8 +25,14 @@ function sortFindings(findings: SecurityAuditRecord['findings']) {
 }
 
 interface SecurityAuditSectionProps {
-  skillId: number
-  versionId: number
+  skillId?: number
+  versionId?: number
+  /**
+   * 已取到的扫描轮次。插件侧由详情页用 `usePluginSecurityAudits` 取好后传进来——
+   * 同一张审计表、两套寻址（技能按 id、插件按 namespace/slug/version），
+   * 展示层不该再知道第二套端点。传了就不再自己发请求。
+   */
+  audits?: SecurityAuditRecord[]
   versionStatus?: string
   showEmptyState?: boolean
   /** When true, omits the outer Card wrapper (e.g. when rendered inside a Dialog). */
@@ -34,9 +40,10 @@ interface SecurityAuditSectionProps {
   compact?: boolean
 }
 
-export function SecurityAuditSection({ skillId, versionId, versionStatus, showEmptyState = false, bare, compact = false }: SecurityAuditSectionProps) {
+export function SecurityAuditSection({ skillId, versionId, audits: providedAudits, versionStatus, showEmptyState = false, bare, compact = false }: SecurityAuditSectionProps) {
   const { t } = useTranslation()
-  const { data: audits, isLoading, isError } = useSecurityAudits(skillId, versionId)
+  const { data: fetchedAudits, isLoading, isError } = useSecurityAudits(skillId, versionId)
+  const audits = providedAudits ?? fetchedAudits
 
   // Review pages show an explicit state even when no scan result is available.
   if (isLoading) {

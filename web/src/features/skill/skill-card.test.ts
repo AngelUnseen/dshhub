@@ -32,7 +32,8 @@ vi.mock('@/shared/ui/card', () => ({
   ),
 }))
 
-vi.mock('@/shared/components/namespace-badge', () => ({
+vi.mock('@/shared/components/namespace-badge', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/shared/components/namespace-badge')>(),
   NamespaceBadge: ({ name }: { name: string }) => createElement('span', null, name),
 }))
 

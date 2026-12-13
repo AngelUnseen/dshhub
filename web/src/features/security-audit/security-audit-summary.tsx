@@ -5,23 +5,58 @@ import { Card } from '@/shared/ui/card'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/shared/ui/dialog'
 import { toast } from '@/shared/lib/toast'
-import { useRetrySecurityScan, useSecurityAudits } from './use-security-audit'
+import {
+  usePluginSecurityAudits,
+  useRetryPluginSecurityScan,
+  useRetrySecurityScan,
+  useSecurityAudits,
+} from './use-security-audit'
 import { getSecurityAuditDisplayState } from './display-state'
 import { VerdictBadge } from './verdict-badge'
 import { SecurityAuditSection } from './security-audit-section'
 
-interface SecurityAuditSummaryProps {
-  skillId: number
-  versionId: number
-  versionStatus?: string
-  canRetry?: boolean
+/** 插件版本按 `namespace/slug/version` 寻址；技能版本按 `skillId/versionId`。 */
+export interface SecurityAuditPluginTarget {
+  namespace: string
+  slug: string
+  version: string
 }
 
-export function SecurityAuditSummary({ skillId, versionId, versionStatus, canRetry = false }: SecurityAuditSummaryProps) {
+type SecurityAuditSummaryProps = {
+  versionStatus?: string
+  canRetry?: boolean
+} & (
+  | { skillId: number; versionId: number; plugin?: undefined }
+  | { plugin: SecurityAuditPluginTarget; skillId?: undefined; versionId?: undefined }
+)
+
+/**
+ * 侧栏的扫描摘要卡。技能与插件共用这一张卡：标题、扫描器行、裁决徽标、
+ * 问题总数、重试与「查看详情」入口都只有一份实现，两侧只差寻址方式。
+ */
+export function SecurityAuditSummary({ skillId, versionId, plugin, versionStatus, canRetry = false }: SecurityAuditSummaryProps) {
   const { t } = useTranslation()
-  const { data: audits } = useSecurityAudits(skillId, versionId)
+  const skillAudits = useSecurityAudits(skillId, versionId)
+  const pluginAudits = usePluginSecurityAudits(plugin?.namespace, plugin?.slug, plugin?.version)
+  const audits = plugin ? pluginAudits.data : skillAudits.data
   const [dialogOpen, setDialogOpen] = useState(false)
-  const retryMutation = useRetrySecurityScan(skillId, versionId)
+  const retrySkill = useRetrySecurityScan(skillId ?? 0, versionId ?? 0)
+  const retryPlugin = useRetryPluginSecurityScan(plugin?.namespace, plugin?.slug, plugin?.version)
+  const retryPending = plugin ? retryPlugin.isPending : retrySkill.isPending
+  const retry = () => {
+    const options = {
+      onSuccess: () => toast.success(t('securityAudit.retrySuccess')),
+      onError: (error: unknown) => toast.error(
+        t('securityAudit.retryError'),
+        error instanceof Error ? error.message : undefined,
+      ),
+    }
+    if (plugin) {
+      retryPlugin.mutate(undefined, options)
+      return
+    }
+    retrySkill.mutate(undefined, options)
+  }
 
   if (!audits || audits.length === 0) {
     return null
@@ -56,16 +91,10 @@ export function SecurityAuditSummary({ skillId, versionId, versionStatus, canRet
           <Button data-analytics-id="security.scan.retry"
             size="sm"
             className="w-full"
-            disabled={retryMutation.isPending}
-            onClick={() => retryMutation.mutate(undefined, {
-              onSuccess: () => toast.success(t('securityAudit.retrySuccess')),
-              onError: (error) => toast.error(
-                t('securityAudit.retryError'),
-                error instanceof Error ? error.message : undefined
-              ),
-            })}
+            disabled={retryPending}
+            onClick={retry}
           >
-            {retryMutation.isPending ? t('securityAudit.retrying') : t('securityAudit.retry')}
+            {retryPending ? t('securityAudit.retrying') : t('securityAudit.retry')}
           </Button>
         )}
         <Button data-analytics-id="security.scan.open" variant="outline" size="sm" className="w-full" onClick={() => setDialogOpen(true)}>
@@ -80,7 +109,7 @@ export function SecurityAuditSummary({ skillId, versionId, versionStatus, canRet
             <DialogDescription>{t('securityAudit.dialogDescription')}</DialogDescription>
           </DialogHeader>
           <div className="-mx-8 -mb-8 overflow-y-auto overscroll-contain px-8 pb-8">
-            <SecurityAuditSection skillId={skillId} versionId={versionId} versionStatus={versionStatus} bare />
+            <SecurityAuditSection audits={audits} versionStatus={versionStatus} bare />
           </div>
         </DialogContent>
       </Dialog>

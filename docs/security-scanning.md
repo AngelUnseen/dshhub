@@ -203,6 +203,19 @@ therefore renders this state as **No high-risk findings**, not as an uncondition
 
 ## Failure Semantics
 
+Two families are kept apart, because only one of them can be repaired by waiting:
+
+- **deterministic rejection** — the report carries errors the tool raised about the artifact itself
+  (`report.errors` non-empty), or the scanner answered 400/413/422. The scanned bytes are frozen, so a
+  rescan cannot change the verdict: the task fails on the spot, the version moves to `SCAN_FAILED`, and
+  the sanitised reason (`Plugin scan failed: ...`, container paths replaced with `<package>`) is
+  retained in the security audit. These attempts are not retried and do not consume the recovery window.
+- **scanner unavailability** — connection failures, HTTP 429/5xx, and reports whose *structure* is
+  unreadable (unsupported schema, missing `errors` field, empty `plugins`, missing hard fields without
+  any tool error). These stay pending for automatic recovery.
+
+The remaining rules:
+
 - scan task retries are handled by `AbstractStreamConsumer`
 - scanner connection failures, HTTP 429, and HTTP 5xx remain pending for automatic recovery
 - unavailable tasks older than `max-unavailable-age` are marked `SCAN_FAILED`, acknowledged, and removed from the Redis Stream

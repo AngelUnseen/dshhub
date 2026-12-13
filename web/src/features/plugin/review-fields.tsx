@@ -6,7 +6,8 @@ import { Card } from '@/shared/ui/card'
  * 审核页的插件专属字段块。
  *
  * <p>与技能侧审核详情同构：<b>不内联扫描证据</b>。证据与裁决走版本的审计接口
- * （{@code /versions/{version}/security-audit}），管理区由 {@code PluginScanReport} 渲染；
+ * （{@code /versions/{version}/security-audit}），管理区由共享的
+ * {@code SecurityAuditSummary}（技能 / 插件同一张卡）渲染；
  * 这里只保留版本自身的事实，以及可见性变更单的扫描状态——那一支不显示状态就解释不了 409。
  */
 export function PluginReviewFields({ details }: { details: PluginVersionReview }) {

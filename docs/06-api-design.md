@@ -691,7 +691,8 @@ Parts:
 - `POST /api/web/plugins/package-preview`（同时提供 `/api/v1/plugins/package-preview`）取代原 `POST /api/web/plugins/preview`：ZIP 传 `file`，Git 传 `gitUrl`，两者互斥且必须提供一个（同时给时 Git 优先）。
 - 响应收敛为包内自带的六个平铺字段：`name`、`displayName`、`description`、`shortDescription`、`overview`、`version`。不再返回 `passed`、`errors`、`warnings`、`sha512`、`packageName`、`sourceType`、`entryCount`、`uncompressedBytes`、`resolved`、`presentation`，也没有任何嵌套报告结构：预检不落指纹、不记来源，写权限与去重都在受理时判定。
 - `overview` 与发布受理共用同一条回落链：包内 `dsh.overview` 优先，其次包根目录 README 正文（按 README 上限取快照、再截到概览上限 20 000 字符）。这一层必须由服务端做——Git 来源的包在浏览器里拿不到 README；技能侧则由前端解压读 `SKILL.md` 补齐，两条实现各自完成同一件事，预检响应形状保持不变。
-- 包不合规不再以「200 + `passed=false`」返回，而是 400 `error.plugin.publish.package.invalid`，`msg` 为本地化文案、`details` 不带字段级报告。覆盖：缺根目录 `package.json`、清单不可解析、缺 `dsh.bundle` 声明、`dsh.bundle.patch` 声明的文件不存在、补丁 YAML 不是「操作 → 目标模块」的结构（操作只认 `insert` / `override` / `remove` / `disabled`）、`engines.dsh` 版本范围非法。
+- 包不合规不再以「200 + `passed=false`」返回，而是 400 `error.plugin.publish.package.invalid`，`msg` 为本地化文案、`details` 不带字段级报告。覆盖：缺根目录 `package.json`、清单不可解析、缺 `dsh.bundle` 声明、`dsh.bundle.patch` 声明的文件不存在、补丁 YAML 不是「操作 → 目标模块」的结构（操作只认 `insert` / `override` / `remove` / `disabled`）、`engines.dsh` 版本范围非法、**清单声明的入口文件不在包内**（`exports["."]` 及其 `default` 条件、`main`、`dsh.main` 三处声明都要落地）。
+  - 入口这一条针对「把源码树当包传上来」：`package.json` 的 `exports` 指着 `./lib/index.js`，包里却只有 `src/`。受理放过、扫描才发现，用户要等一个恢复窗口才知道原因，所以必须在受理就拒绝，并在错误句子里直接写明「先构建、传构建产物」。`exports` 的子路径（`./client`、`./types`）不是根入口，缺了不拒包。
 - `dsh.bundle.patch` 支持单个路径或有序路径数组，只按声明路径检查实际文件，不再固定要求根目录 `cordis.patch.yml`。
 - 需要用户确认的预检提示不随预检下发：受理时若仍有未确认提示，返回 400 `PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED`，`details.unconfirmed` 为提示码数组；前端展示清单，用户确认后带 `confirmWarnings` 重发同一次受理请求。
 - 受理（`POST /plugins/{namespace}/publish`）复用同一套包校验：先解析一次 `package.json`，再让校验器与建版本共用这次解析结果。

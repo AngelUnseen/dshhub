@@ -18,6 +18,9 @@ export interface PluginGovernanceAction {
   slug: string
   pluginId?: number
   version?: string
+  /** 撤版走平台治理端点时需要版本 ID（与技能侧 `/admin/.../versions/{id}/yank` 同形）。 */
+  versionId?: number
+  asAdmin?: boolean
 }
 
 /**
@@ -29,10 +32,15 @@ export interface PluginGovernanceAction {
 export function usePluginGovernanceAction() {
   const client = useQueryClient()
   return useMutation({
-    mutationFn: ({ action, namespace, slug, pluginId, version }: PluginGovernanceAction) => {
+    mutationFn: ({ action, namespace, slug, pluginId, version, versionId, asAdmin }: PluginGovernanceAction) => {
       const path = [namespace, slug].map(encodeURIComponent).join('/')
       // 平台治理端点按插件 ID 寻址（与技能侧 /admin/skills/{skillId}/hide 同构）；其余动作仍按空间 + slug。
-      const url = action === 'YANK' ? `${WEB_API_PREFIX}/plugins/${path}/versions/${encodeURIComponent(version ?? '')}/yank`
+      // 撤版有两套权限面：作者 / 空间管理员走内容侧，平台管理员走按版本 ID 寻址的 admin 端点——
+      // 与技能页「治理卡里的撤版」同一分工，不能拿内容侧端点冒充平台裁决。
+      const url = action === 'YANK'
+        ? asAdmin && versionId
+          ? `/api/v1/admin/plugins/versions/${versionId}/yank`
+          : `${WEB_API_PREFIX}/plugins/${path}/versions/${encodeURIComponent(version ?? '')}/yank`
         : action === 'ARCHIVE' || action === 'UNARCHIVE' ? `${WEB_API_PREFIX}/plugins/${path}/${action.toLowerCase()}`
           : `/api/v1/admin/plugins/${pluginId}/${action === 'HIDE' ? 'hide' : 'unhide'}`
       return fetchJson<components['schemas']['LifecycleMutationResponse']>(url, {
@@ -113,8 +121,8 @@ export function PluginGovernanceControl({ pluginId, namespace, slug, name, statu
     action={hidden ? 'RESTORE' : 'HIDE'} />
 }
 
-export function PluginVersionYankButton({ namespace, slug, version, onSuccess }: {
-  namespace: string; slug: string; version: string; onSuccess: () => void
+export function PluginVersionYankButton({ namespace, slug, version, versionId, asAdmin, onSuccess }: {
+  namespace: string; slug: string; version: string; versionId?: number; asAdmin?: boolean; onSuccess: () => void
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
@@ -125,7 +133,10 @@ export function PluginVersionYankButton({ namespace, slug, version, onSuccess }:
       description={<>{version}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
       confirmText={t(prefix + 'YANK')} variant="destructive" closeOnConfirm={false}
       onConfirm={async () => {
-        try { await mutation.mutateAsync({ action: 'YANK', namespace, slug, version }, { onSuccess }); setOpen(false) } catch { /* Error is shown in the dialog. */ }
+        try {
+          await mutation.mutateAsync({ action: 'YANK', namespace, slug, version, versionId, asAdmin }, { onSuccess })
+          setOpen(false)
+        } catch { /* Error is shown in the dialog. */ }
       }} />
   </>
 }

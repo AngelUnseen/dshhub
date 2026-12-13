@@ -1,7 +1,7 @@
 import { Boxes, Download, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { ResourceSummary } from '@/api/types'
-import { NamespaceBadge } from '@/shared/components/namespace-badge'
+import { NamespaceBadge, namespaceBadgeType } from '@/shared/components/namespace-badge'
 import { Card } from '@/shared/ui/card'
 import { formatCompactCount } from '@/shared/lib/number-format'
 
@@ -34,7 +34,7 @@ export function ResourceCard({ resource, onClick, analyticsId }: { resource: Res
           <div className="mt-2 grid justify-items-start">
             <NamespaceBadge
               className="block max-w-full truncate"
-              type={resource.namespace === 'global' ? 'GLOBAL' : 'TEAM'}
+              type={namespaceBadgeType(resource.namespace)}
               name={`@${resource.namespace}`}
               title={`@${resource.namespace}`}
             />

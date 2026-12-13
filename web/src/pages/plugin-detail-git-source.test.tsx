@@ -46,7 +46,7 @@ vi.mock('@/features/plugin/plugin-delete', () => ({
 vi.mock('@/features/plugin/plugin-label-chips', () => ({ PluginHeaderLabels: () => null }))
 vi.mock('@/features/plugin/plugin-label-panel', () => ({ PluginLabelPanel: () => null }))
 vi.mock('@/features/plugin/plugin-visibility-dialog', () => ({ PluginVisibilityDialog: () => null }))
-vi.mock('@/features/plugin/plugin-scan-report', () => ({ PluginScanReport: () => null }))
+vi.mock('@/features/security-audit/security-audit-summary', () => ({ SecurityAuditSummary: () => null }))
 vi.mock('@/features/plugin/plugin-governance-control', () => ({
   PluginLifecycleControl: () => null,
   PluginGovernanceControl: () => null,

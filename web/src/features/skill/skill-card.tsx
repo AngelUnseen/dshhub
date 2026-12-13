@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/features/auth/use-auth'
 import { useStarredIdSet } from '@/features/social/use-star'
 import { Card } from '@/shared/ui/card'
-import { NamespaceBadge } from '@/shared/components/namespace-badge'
+import { NamespaceBadge, namespaceBadgeType } from '@/shared/components/namespace-badge'
 import { SkillAvatar } from './skill-avatar'
 import { getHeadlineVersion } from '@/shared/lib/skill-lifecycle'
 import { formatCompactCount } from '@/shared/lib/number-format'
@@ -61,7 +61,7 @@ export function SkillCard({ skill, onClick, highlightStarred = true, analyticsId
             <h3 className="min-w-0 flex-1 line-clamp-2 text-base font-semibold [overflow-wrap:anywhere]" title={skill.displayName}>
               {skill.displayName}
             </h3>
-            <NamespaceBadge className="block max-w-[35%] shrink-0 truncate" type="TEAM" name={`@${skill.namespace}`} title={`@${skill.namespace}`} />
+            <NamespaceBadge className="block max-w-[35%] shrink-0 truncate" type={namespaceBadgeType(skill.namespace)} name={`@${skill.namespace}`} title={`@${skill.namespace}`} />
           </div>
         ) : (
           <div className="mb-3 flex min-w-0 items-start gap-3">
@@ -77,7 +77,7 @@ export function SkillCard({ skill, onClick, highlightStarred = true, analyticsId
               <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
                 <NamespaceBadge
                   className="block max-w-full truncate"
-                  type="TEAM"
+                  type={namespaceBadgeType(skill.namespace)}
                   name={`@${skill.namespace}`}
                   title={`@${skill.namespace}`}
                 />

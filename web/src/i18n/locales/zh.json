@@ -4067,6 +4067,9 @@
         "ARCHIVED": "已归档"
       },
       "rejectedBadge": "审核未通过",
+      "confirmPublishDialogDescription": "确认发布版本 {{version}}？发布为私有插件后不会在市场展示；发布完成即可安装，进行中的版本状态显示「发布中」。",
+      "confirmPublishSubmittedTitle": "已提交发布",
+      "confirmPublishSuccessDescription": "版本 {{version}} 已提交发布：状态变为「已发布」后即可安装。",
       "rejectedFeedbackLabel": "拒绝反馈",
       "rejectedFeedbackFallback": "管理员未填写拒绝反馈。",
       "lifecycleTitle": "生命周期管理",
@@ -4187,9 +4190,9 @@
       "PENDING_REVIEW": "审核中",
       "PUBLISHING": "发布中",
       "PUBLISH_FAILED": "发布失败",
-      "PUBLISHED": "已上架",
+      "PUBLISHED": "已发布",
       "REJECTED": "已拒绝",
-      "YANKED": "已撤版"
+      "YANKED": "已撤回"
     },
     "versionStatus": {
       "SCAN_PASSED": "已通过扫描",
@@ -4354,7 +4357,7 @@
           "parsed": "已解析 {{name}}@{{version}}"
         },
         "package": {
-          "hint": "ZIP 根目录需包含 package.json，并在其中声明 dsh.bundle.patch"
+          "hint": "请上传构建后的包：ZIP 根目录需包含 package.json 并声明 dsh.bundle.patch，清单声明的入口文件（如 lib/index.js）也要在包内"
         }
       },
       "displayName": "显示名称",
@@ -4385,39 +4388,85 @@
       },
       "result": {
         "submitting": {
-          "title": "正在提交",
-          "description": "正在校验并受理你的插件，请稍候。"
+          "title": "正在提交本次版本",
+          "description": "正在发送 {{skill}} {{version}}，请稍候。",
+          "button": "正在提交…"
         },
-        "accepted": {
-          "title": "提交已受理",
-          "description": "当前状态：{{status}}。扫描与上架在后台进行，完成后可在「我的插件」查看。",
-          "receiptHint": "状态由服务器按版本更新，无需停留在本页。",
-          "retryHint": "上一次上架未成功，可到「我的插件」重试。",
-          "failedDescription": "本版本未上架。请到「我的插件」查看原因，处理后重新提交。"
+        "version-conflict": {
+          "title": "版本 {{version}} 已存在",
+          "description": "本次介绍已保留。请更换新版本号的插件包，重新核对后提交。"
+        },
+        "unknown": {
+          "title": "暂时无法确认提交结果",
+          "description": "请先查看我的插件核对本次版本，不要直接重复提交。"
         },
         "error": {
-          "title": "提交未成功"
+          "forbidden": {
+            "title": "无权限提交",
+            "description": "已保留本次介绍，请核对权限或插件包后再处理。"
+          },
+          "invalid": {
+            "title": "插件包校验失败",
+            "description": "已保留本次介绍，请核对权限或插件包后再处理。"
+          },
+          "failed": {
+            "title": "提交失败",
+            "description": "已保留本次介绍，请核对权限或插件包后再处理。"
+          }
         },
-        "actions": {
-          "submitting": "提交中…",
-          "myPlugins": "返回我的插件",
-          "viewSubmission": "查看本次提交",
-          "retry": "重试"
-        }
-      },
-      "progress": {
-        "stage": {
-          "DRAFT": "已受理",
-          "SCANNING": "扫描中",
-          "SCAN_FAILED": "扫描失败",
-          "UPLOADED": "已暂存",
-          "PENDING_REVIEW": "待审核",
-          "PUBLISHING": "发布中",
-          "PUBLISH_FAILED": "发布失败",
-          "PUBLISHED": "已发布",
-          "REJECTED": "已拒绝",
-          "YANKED": "已撤下"
-        }
+        "accepted": {
+          "DRAFT": {
+            "title": "本次版本为草稿",
+            "description": "本次版本尚未上架。"
+          },
+          "SCANNING": {
+            "title": "已提交，等待安全扫描",
+            "description": "本次版本尚未上架，扫描后将按平台配置处理。"
+          },
+          "UPLOADED": {
+            "title": "已上传，尚未上架",
+            "description": "按现有可见范围流程确认上架或提交审核。"
+          },
+          "PENDING_REVIEW": {
+            "title": "已提交，等待审核",
+            "description": "本次版本尚未上架，请在我的插件跟踪审核进度。"
+          },
+          "PUBLISHING": {
+            "title": "正在上架",
+            "description": "上架完成后即可在插件市场查看。"
+          },
+          "PUBLISHED": {
+            "title": "本次版本已上架",
+            "description": "可查看本次上架版本。"
+          },
+          "SCAN_FAILED": {
+            "title": "扫描执行失败",
+            "description": "这不表示已判定有害，请查看版本状态并按页面提示处理。"
+          },
+          "PUBLISH_FAILED": {
+            "title": "本次版本上架失败",
+            "description": "本次版本未上架，请在我的插件查看原因并重试上架。"
+          },
+          "REJECTED": {
+            "title": "本次版本已被拒绝",
+            "description": "请查看审核意见后提交新版本。"
+          },
+          "YANKED": {
+            "title": "本次版本已撤下",
+            "description": "请查看版本详情核对当前状态。"
+          },
+          "unrecognized": {
+            "title": "已收到提交响应",
+            "description": "请查看我的插件核对本次版本的实际状态。"
+          }
+        },
+        "previousPublished": "已有已上架版本继续按原权限展示旧内容。",
+        "viewVersion": "查看本次版本",
+        "myPlugins": "返回我的插件",
+        "replacePackage": "返回更换版本包",
+        "checkMyPlugins": "查看我的插件核对",
+        "returnToForm": "返回继续编辑",
+        "receiptHint": "这是本次提交的返回结果，最新进度请进入本次版本查看。"
       },
       "shortDescriptionPlaceholder": "一句话说明这个插件解决什么问题",
       "presentation": {

@@ -38,6 +38,15 @@ public class PluginScannerAdapter implements SecurityScanner {
     private static final String SEVERITY_RED_LINE = "HIGH";
     private static final String SEVERITY_CAPABILITY = "MEDIUM";
 
+    /** 终态原因里最多保留几条工具错误，以及整句/单条的长度上限（它会进审计并被界面展示）。 */
+    private static final int MAX_REASON_ERRORS = 3;
+    private static final int MAX_REASON_PART_CHARS = 200;
+    private static final int MAX_REASON_CHARS = 400;
+
+    /** 容器内绝对路径：{@code /tmp/dshhub-plugin-scans/x/package}、{@code C:\...}。 */
+    private static final java.util.regex.Pattern ABSOLUTE_PATH = java.util.regex.Pattern.compile(
+            "(?:[A-Za-z]:\\\\[^\\s:,;\"]*|/(?:tmp|var|home|root|Users|opt|private|mnt)/[^\\s:,;\"]*)");
+
     private final PluginScannerService scanner;
 
     public PluginScannerAdapter(PluginScannerService scanner) {
@@ -76,12 +85,24 @@ public class PluginScannerAdapter implements SecurityScanner {
     }
 
     /**
-     * A report that cannot be read fails the attempt (fail closed). Retryable because the previous
-     * worker treated an unusable report the same way; a transient truncation is worth one retry.
+     * A report that cannot be read fails the attempt (fail closed), but the two failure shapes have
+     * different retry semantics:
+     *
+     * <ul>
+     *   <li>the tool said something about <em>this artifact</em> ({@code packageErrorsReported}) —
+     *       deterministic for frozen bytes, so it is terminal and the reason is kept verbatim;</li>
+     *   <li>the report structure itself is unreadable — a scanner-side problem, so it stays
+     *       retryable and is recovered by the pending-reclaim window.</li>
+     * </ul>
      */
     SecurityScanResponse toResponse(SecurityScanRequest request, PluginScannerReport report) {
         if (report == null) {
             throw unavailable("plugin scanner returned no report");
+        }
+        if (report.packageErrorsReported()) {
+            log.warn("Plugin scanner rejected the package: versionId={}, errors={}",
+                    request.versionId(), report.errors());
+            throw SecurityScanException.terminal(packageFailureReason(report));
         }
         if (!report.mandatoryFieldsPresent()) {
             log.warn("Plugin scanner report is incomplete: versionId={}, errors={}",
@@ -160,18 +181,71 @@ public class PluginScannerAdapter implements SecurityScanner {
         return options == null ? null : options.get(key);
     }
 
-    /** Retryable stays retryable: the consumer keeps the task pending until the recovery window. */
+    /**
+     * Scanner status → shared exception. Retryable stays retryable (the consumer keeps the task
+     * pending until the recovery window); everything the scanner rejected about the artifact itself
+     * is terminal and keeps the transport detail as the failure reason, so the author is not left
+     * with "scan failed" and no clue.
+     */
     private static SecurityScanException translate(LocalizedDomainException error) {
         Object flag = error.details() == null ? null : error.details().get("retryable");
         boolean retryable = flag instanceof Boolean value && value;
-        return retryable
-                ? new SecurityScanException("Plugin scanner unavailable",
-                        new HttpClientException(503, null))
-                : new SecurityScanException("Plugin scan rejected",
-                        new HttpClientException(400, null));
+        if (retryable) {
+            return new SecurityScanException("Plugin scanner unavailable",
+                    new HttpClientException(503, null));
+        }
+        Object detail = error.details() == null ? null : error.details().get("reason");
+        String reason = detail instanceof String text && !text.isBlank()
+                ? text
+                : "the scanner rejected this package";
+        return SecurityScanException.terminal(
+                "Plugin scan failed: " + reason + ". Fix the package and resubmit it.");
     }
 
     private static SecurityScanException unavailable(String reason) {
         return new SecurityScanException(reason, new HttpClientException(503, null));
+    }
+
+    /**
+     * 终态失败的原因文本：把工具的错误条目压成一句能照着改的话。
+     *
+     * <p>要用它就必须先脱敏——错误文本里可能出现容器内的绝对路径。这里只保留「哪里坏了」的
+     * 相对路径片段，路径前缀一律替换成 {@code <package>}，并限制长度：它会写进
+     * {@code security_audit.failure_reason} 并展示给作者，不是内部日志。
+     */
+    static String packageFailureReason(PluginScannerReport report) {
+        StringBuilder reason = new StringBuilder("Plugin scan failed: ");
+        int appended = 0;
+        for (String error : report.errors()) {
+            if (appended == MAX_REASON_ERRORS) {
+                break;
+            }
+            String text = sanitizeReasonPart(error);
+            if (text.isBlank()) {
+                continue;
+            }
+            if (appended > 0) {
+                reason.append("; ");
+            }
+            reason.append(text);
+            appended++;
+        }
+        if (appended == 0) {
+            reason.append("the scanner could not analyse this package");
+        }
+        reason.append(". Fix the package and resubmit it, or retry the scan if you believe it is a scanner fault.");
+        return reason.length() > MAX_REASON_CHARS
+                ? reason.substring(0, MAX_REASON_CHARS)
+                : reason.toString();
+    }
+
+    /** 去掉容器内绝对路径与换行，避免把宿主机/容器目录带进审计与界面。 */
+    private static String sanitizeReasonPart(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String text = ABSOLUTE_PATH.matcher(raw).replaceAll("<package>");
+        text = text.replaceAll("[\\r\\n\\t]+", " ").trim();
+        return text.length() > MAX_REASON_PART_CHARS ? text.substring(0, MAX_REASON_PART_CHARS) : text;
     }
 }

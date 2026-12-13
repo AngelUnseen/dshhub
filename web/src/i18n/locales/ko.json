@@ -4067,6 +4067,9 @@
         "ARCHIVED": "보관됨"
       },
       "rejectedBadge": "검토 반려",
+      "confirmPublishDialogDescription": "버전 {{version}}을(를) 비공개 플러그인으로 게시할까요? 마켓에는 노출되지 않으며, 게시가 끝나야 설치할 수 있고 진행 중에는 상태가 \"게시 중\"으로 표시됩니다.",
+      "confirmPublishSubmittedTitle": "게시를 시작했습니다",
+      "confirmPublishSuccessDescription": "버전 {{version}}의 게시를 시작했습니다. 상태가 \"게시됨\"이 되면 설치할 수 있습니다.",
       "rejectedFeedbackLabel": "검토자 의견",
       "rejectedFeedbackFallback": "반려 의견이 제공되지 않았습니다.",
       "lifecycleTitle": "수명 주기 관리",
@@ -4187,9 +4190,9 @@
       "PENDING_REVIEW": "검토 중",
       "PUBLISHING": "게시 중",
       "PUBLISH_FAILED": "게시 실패",
-      "PUBLISHED": "등록됨",
+      "PUBLISHED": "게시됨",
       "REJECTED": "거부됨",
-      "YANKED": "철회됨"
+      "YANKED": "배포 철회됨"
     },
     "versionStatus": {
       "SCAN_PASSED": "검사 통과",
@@ -4354,7 +4357,7 @@
           "parsed": "분석 완료 {{name}}@{{version}}"
         },
         "package": {
-          "hint": "ZIP 루트의 package.json에 dsh.bundle.patch를 선언해야 합니다"
+          "hint": "빌드된 패키지를 업로드하세요. ZIP 루트의 package.json에 dsh.bundle.patch를 선언해야 하고, 선언된 진입 파일(예: lib/index.js)도 패키지에 포함되어야 합니다"
         }
       },
       "displayName": "표시 이름",
@@ -4385,39 +4388,85 @@
       },
       "result": {
         "submitting": {
-          "title": "제출 중",
-          "description": "플러그인을 검증하고 접수하는 중입니다. 잠시 기다려 주세요."
+          "title": "이 버전을 제출하는 중",
+          "description": "{{skill}} {{version}} 버전을 전송하고 있습니다. 잠시 기다려 주세요.",
+          "button": "제출 중…"
         },
-        "accepted": {
-          "title": "제출이 접수되었습니다",
-          "description": "현재 상태: {{status}}. 검사와 게시는 백그라운드에서 진행되며, 완료 후 \"내 플러그인\"에서 확인할 수 있습니다.",
-          "receiptHint": "상태는 서버가 버전별로 갱신하므로 이 페이지에 머무를 필요가 없습니다.",
-          "retryHint": "이전 게시가 실패했습니다. \"내 플러그인\"에서 다시 시도할 수 있습니다.",
-          "failedDescription": "이 버전은 게시되지 않았습니다. \"내 플러그인\"에서 원인을 확인하고 수정한 뒤 다시 제출하세요."
+        "version-conflict": {
+          "title": "{{version}} 버전이 이미 존재합니다",
+          "description": "작성한 소개와 내용 출처 선택은 유지됩니다. 새 버전 번호가 포함된 패키지로 교체하고 내용을 확인한 후 제출하세요."
+        },
+        "unknown": {
+          "title": "제출 결과를 확인할 수 없습니다",
+          "description": "다시 제출하기 전에 내 플러그인에서 이 버전이 생성되었는지 확인하세요."
         },
         "error": {
-          "title": "제출 실패"
+          "forbidden": {
+            "title": "제출 권한이 없습니다",
+            "description": "작성한 소개는 유지됩니다. 현재 네임스페이스 권한을 확인한 후 계속하세요."
+          },
+          "invalid": {
+            "title": "패키지를 제출할 수 없습니다",
+            "description": "작성한 소개는 유지됩니다. 패키지 구조와 입력 내용을 수정한 후 다시 확인하세요."
+          },
+          "failed": {
+            "title": "제출이 완료되지 않았습니다",
+            "description": "작성한 소개는 유지됩니다. 문제를 확인한 후 양식으로 돌아가 수정하세요."
+          }
         },
-        "actions": {
-          "submitting": "제출 중…",
-          "myPlugins": "내 플러그인으로 돌아가기",
-          "viewSubmission": "이번 제출 보기",
-          "retry": "다시 시도"
-        }
-      },
-      "progress": {
-        "stage": {
-          "DRAFT": "접수됨",
-          "SCANNING": "검사 중",
-          "SCAN_FAILED": "검사 실패",
-          "UPLOADED": "임시 저장됨",
-          "PENDING_REVIEW": "심사 대기",
-          "PUBLISHING": "게시 중",
-          "PUBLISH_FAILED": "게시 실패",
-          "PUBLISHED": "게시됨",
-          "REJECTED": "거부됨",
-          "YANKED": "철회됨"
-        }
+        "accepted": {
+          "DRAFT": {
+            "title": "이 버전은 초안 상태입니다",
+            "description": "이 버전은 아직 게시되지 않았습니다."
+          },
+          "SCANNING": {
+            "title": "제출됨 · 보안 검사 단계",
+            "description": "이 버전은 아직 게시되지 않았습니다. 검사 이후에는 플랫폼 설정에 따라 처리됩니다."
+          },
+          "UPLOADED": {
+            "title": "업로드됨 · 아직 게시되지 않음",
+            "description": "이 버전에서 현재 공개 범위와 권한에 따라 게시 확인 또는 검토 제출을 진행하세요."
+          },
+          "PENDING_REVIEW": {
+            "title": "제출됨 · 검토 대기",
+            "description": "이 버전은 아직 게시되지 않았습니다. 내 플러그인에서 검토 진행 상황을 확인하세요."
+          },
+          "PUBLISHING": {
+            "title": "게시 중",
+            "description": "게시가 끝나면 플러그인 마켓에서 확인할 수 있습니다."
+          },
+          "PUBLISHED": {
+            "title": "이 버전이 게시되었습니다",
+            "description": "이 버전의 상세 페이지에서 게시된 내용을 확인할 수 있습니다."
+          },
+          "SCAN_FAILED": {
+            "title": "보안 검사 실행 실패",
+            "description": "검사가 완료되지 않았으며 유해한 콘텐츠로 판정되었다는 의미는 아닙니다. 버전 상세 정보에서 실패 원인을 확인하세요."
+          },
+          "PUBLISH_FAILED": {
+            "title": "이 버전 게시 실패",
+            "description": "이 버전은 게시되지 않았습니다. 내 플러그인에서 원인을 확인하고 다시 게시하세요."
+          },
+          "REJECTED": {
+            "title": "이 버전이 거부되었습니다",
+            "description": "검토 의견을 확인하고 내용을 수정한 새 버전을 제출하세요."
+          },
+          "YANKED": {
+            "title": "이 버전이 철회되었습니다",
+            "description": "버전 상세 페이지에서 현재 상태와 사용할 수 있는 작업을 확인하세요."
+          },
+          "unrecognized": {
+            "title": "제출 응답을 받았습니다",
+            "description": "내 플러그인에서 이 버전의 실제 상태를 확인하세요."
+          }
+        },
+        "previousPublished": "기존 게시 버전은 원래 접근 권한에 따라 계속 표시됩니다.",
+        "viewVersion": "이 버전 보기",
+        "myPlugins": "내 플러그인으로 돌아가기",
+        "replacePackage": "버전 패키지 교체",
+        "checkMyPlugins": "내 플러그인에서 확인",
+        "returnToForm": "양식으로 돌아가기",
+        "receiptHint": "이 화면은 제출 당시의 응답입니다. 최신 진행 상황은 이 버전의 상세 페이지에서 확인하세요."
       },
       "shortDescriptionPlaceholder": "이 플러그인이 해결하는 문제를 한 문장으로 설명하세요",
       "presentation": {

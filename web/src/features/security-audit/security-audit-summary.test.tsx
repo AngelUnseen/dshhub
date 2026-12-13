@@ -45,6 +45,9 @@ const { retryMutation, toastMocks } = vi.hoisted(() => ({
 vi.mock('./use-security-audit', () => ({
   useSecurityAudits: () => ({ data: mockAudits }),
   useRetrySecurityScan: () => retryMutation,
+  // 技能侧用例不会走插件分支，但组件会无条件调用这个 hook，必须给出同形的桩。
+  usePluginSecurityAudits: () => ({ data: undefined }),
+  useRetryPluginSecurityScan: () => retryMutation,
 }))
 
 vi.mock('@/shared/lib/toast', () => ({ toast: toastMocks }))

@@ -208,6 +208,38 @@ class PluginScannerServiceTest {
                 """));
 
         assertThat(report.errors()).containsExactly("directory is empty");
+        assertThat(report.packageErrorsReported()).isTrue();
+    }
+
+    @Test
+    @DisplayName("object errors keep only the message, so container paths never reach the audit")
+    void objectErrorsKeepTheirMessage() {
+        PluginScannerReport report = client.parse(json("""
+                {"schemaVersion":2,
+                 "errors":[{"name":"/tmp/dshhub-plugin-scans/plugin-scan-3uz5bhte/package",
+                            "spec":"npm:@team/plugin@0.6.4",
+                            "message":"primary entry unreadable or missing: ./lib/index.js"}],
+                 "plugins":[]}
+                """));
+
+        assertThat(report.errors()).containsExactly("primary entry unreadable or missing: ./lib/index.js");
+        assertThat(report.packageErrorsReported()).isTrue();
+        assertThat(report.mandatoryFieldsPresent()).isFalse();
+    }
+
+    @Test
+    @DisplayName("structural complaints stay scanner-side so the attempt stays retryable")
+    void structuralComplaintsAreNotPackageErrors() {
+        PluginScannerReport emptyPlugins = client.parse(json("""
+                {"schemaVersion":2,"plugins":[],"errors":[]}
+                """));
+        assertThat(emptyPlugins.packageErrorsReported()).isFalse();
+
+        PluginScannerReport missingErrorsField = client.parse(json("""
+                {"schemaVersion":2,"plugins":[]}
+                """));
+        assertThat(missingErrorsField.errors()).containsExactly("errors field missing");
+        assertThat(missingErrorsField.packageErrorsReported()).isFalse();
     }
 
     @Test

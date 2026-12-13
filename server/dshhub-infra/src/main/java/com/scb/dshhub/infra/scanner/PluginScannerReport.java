@@ -14,12 +14,16 @@ import java.util.Map;
  * this record never crosses a module boundary.
  *
  * <p>{@code errors} is {@code report.errors} from design §9.4: non-empty means the scanner could not
- * finish, which the adapter turns into a retryable failure (fail closed). {@code verdict} stays
- * {@code null} by design — the scanner's own conclusion is not our gate, the adapter recomputes it.
+ * finish. {@code packageErrorsReported} says whether those errors came from the tool about the
+ * artifact (deterministic, fail the attempt) or were synthesised here because the report structure
+ * itself was unreadable (scanner-side, retryable). {@code verdict} stays {@code null} by design —
+ * the scanner's own conclusion is not our gate, the adapter recomputes it.
  *
  * @param mandatoryFieldsPresent whether the five hard fields of {@code plugins[0]}
  *                               ({@code name/version/spec/capabilities/redLines}) are all present;
  *                               a missing one is {@code ERROR}, never {@code clear}
+ * @param packageErrorsReported  whether {@code errors} contains at least one error the tool itself
+ *                               raised about this artifact
  */
 public record PluginScannerReport(PluginScanVerdict verdict,
                                   List<String> capabilities,
@@ -31,6 +35,7 @@ public record PluginScannerReport(PluginScanVerdict verdict,
                                   long durationMs,
                                   List<String> errors,
                                   boolean mandatoryFieldsPresent,
+                                  boolean packageErrorsReported,
                                   String evidenceJson) {
 
     public PluginScannerReport(PluginScanVerdict verdict, List<String> capabilities, List<String> redLineCodes,
@@ -38,7 +43,7 @@ public record PluginScannerReport(PluginScanVerdict verdict,
                                int schemaVersion, long durationMs, List<String> errors,
                                boolean mandatoryFieldsPresent) {
         this(verdict, capabilities, redLineCodes, summary, fingerprint, toolVersion, schemaVersion,
-                durationMs, errors, mandatoryFieldsPresent, null);
+                durationMs, errors, mandatoryFieldsPresent, false, null);
     }
 
     public PluginScannerReport {
@@ -58,15 +63,34 @@ public record PluginScannerReport(PluginScanVerdict verdict,
                                          int schemaVersion,
                                          long durationMs) {
         return new PluginScannerReport(verdict, capabilities, redLineCodes, summary, fingerprint,
-                toolVersion, schemaVersion, durationMs, List.of(), true);
+                toolVersion, schemaVersion, durationMs, List.of(), true, false, null);
     }
 
-    /** Structure is incomplete: the missing hard fields are spelled out for the adapter to reject. */
+    /**
+     * Structure is incomplete: the report itself could not be read (schema, {@code errors} field,
+     * empty {@code plugins}, missing hard fields). This is a scanner-side problem, so the attempt
+     * stays retryable.
+     */
     public static PluginScannerReport incomplete(int schemaVersion,
                                                 String toolVersion,
                                                 List<String> errors) {
+        return incomplete(schemaVersion, toolVersion, errors, false);
+    }
+
+    /**
+     * Same as {@link #incomplete} but keeps whether the tool reported errors <em>about the package</em>.
+     *
+     * <p>{@code packageErrorsReported} {@code true} means the scanner ran and said "I cannot judge
+     * this artifact", which is deterministic for frozen bytes: rescanning the same tarball cannot
+     * change the answer, so the adapter fails the attempt instead of holding it for the recovery
+     * window. Synthesised structural complaints keep it {@code false}.
+     */
+    public static PluginScannerReport incomplete(int schemaVersion,
+                                                String toolVersion,
+                                                List<String> errors,
+                                                boolean packageErrorsReported) {
         return new PluginScannerReport(null, null, null, Map.of(), null, toolVersion, schemaVersion, 0L,
-                errors, false);
+                errors, false, packageErrorsReported, null);
     }
 
     /** Whether this report carries a verdict worth storing ({@code ERROR} has no such value). */

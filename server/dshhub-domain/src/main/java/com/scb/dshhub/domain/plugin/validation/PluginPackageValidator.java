@@ -395,20 +395,82 @@ public class PluginPackageValidator {
         }
     }
 
-    /** 入口文件：声明了 {@code main} 就必须落在包里。 */
+    /** 一条「清单声明的入口」：给人看的来源标签 + 原始声明值。 */
+    private record DeclaredEntry(String declaredBy, String value) {
+    }
+
+    /**
+     * 入口文件：清单声明的入口必须落在包里。
+     *
+     * <p>三类声明都要查：{@code exports["."]}（含 {@code default} 条件）——Node 解析根子路径
+     * 时优先看它，扫描器的主入口检查也走这条链；{@code main}——没有 {@code exports} 时的传统入口；
+     * {@code dsh.main}——DSH 自己的清单字段。
+     *
+     * <p>真正要拦的场景是「把源码树当包传上来」：{@code exports} 指着 {@code ./lib/index.js}，
+     * 而包里只有 {@code src/}。受理放过、扫描才发现，用户得等一个恢复窗口才知道原因，
+     * 所以必须在受理就拒绝，并在错误里直接写出「先构建、传构建产物」。
+     */
     private void validateEntry(List<PackageEntry> entries, PluginMetadata metadata,
                                String baseDirectory, List<String> errors) {
-        Object main = metadata.frontmatter().get("main");
-        if (!(main instanceof String entry) || entry.isBlank()) {
+        Set<String> reported = new HashSet<>();
+        for (DeclaredEntry declared : declaredEntries(metadata.frontmatter())) {
+            String path = normalizeDeclaredPath(declared.value());
+            if (path == null) {
+                errors.add("Invalid declared plugin entry: " + declared.value()
+                        + " (declared by " + declared.declaredBy() + ")");
+                continue;
+            }
+            // 同一个文件被 exports 与 main 同时声明是常态，缺一次就够作者改的。
+            if (!reported.add(path)) {
+                continue;
+            }
+            if (findDeclared(entries, baseDirectory, path).isEmpty()) {
+                errors.add("Missing declared plugin entry: " + declared.value()
+                        + " (declared by " + declared.declaredBy()
+                        + "); build the package before publishing and upload the built output");
+            }
+        }
+    }
+
+    /**
+     * 收集清单里的入口声明。
+     *
+     * <p>{@code exports} 只认根子路径 {@code "."}：{@code ./client}、{@code ./types} 这类
+     * 子路径是给打包器和类型解析用的，缺了不影响 DSH 加载，不该拿来拒包。
+     * 条件分支同理，只认运行时的 {@code default}，不猜 {@code import} / {@code require} / {@code browser}。
+     */
+    private static List<DeclaredEntry> declaredEntries(Map<String, Object> packageJson) {
+        List<DeclaredEntry> declared = new ArrayList<>();
+        addExportEntry(declared, packageJson.get("exports"));
+        addTextEntry(declared, "main", packageJson.get("main"));
+        Object dsh = packageJson.get("dsh");
+        if (dsh instanceof Map<?, ?> map) {
+            addTextEntry(declared, "dsh.main", map.get("main"));
+        }
+        return declared;
+    }
+
+    private static void addExportEntry(List<DeclaredEntry> declared, Object exports) {
+        if (exports instanceof String path) {
+            addTextEntry(declared, "exports", path);
             return;
         }
-        String path = normalizeDeclaredPath(entry);
-        if (path == null) {
-            errors.add("Invalid declared plugin entry: " + entry);
+        if (!(exports instanceof Map<?, ?> map)) {
             return;
         }
-        if (findDeclared(entries, baseDirectory, path).isEmpty()) {
-            errors.add("Missing declared plugin entry: " + entry);
+        Object root = map.get(".");
+        if (root instanceof String path) {
+            addTextEntry(declared, "exports[\".\"]", path);
+            return;
+        }
+        if (root instanceof Map<?, ?> conditions) {
+            addTextEntry(declared, "exports[\".\"].default", conditions.get("default"));
+        }
+    }
+
+    private static void addTextEntry(List<DeclaredEntry> declared, String label, Object value) {
+        if (value instanceof String text && !text.isBlank()) {
+            declared.add(new DeclaredEntry(label, text));
         }
     }
 

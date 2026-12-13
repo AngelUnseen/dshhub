@@ -136,12 +136,16 @@ public class PluginScannerService {
         }
         List<String> errorTexts = new ArrayList<>();
         for (JsonNode error : errors) {
-            errorTexts.add(truncate(error.isTextual() ? error.asText() : error.toString()));
+            // 工具的错误条目是对象（{@code name/spec/message}），只留 message：name 是容器内临时目录，
+            // 既没有诊断价值，也不该进审计和界面。
+            errorTexts.add(truncate(errorMessageOf(error)));
         }
+        boolean packageErrorsReported = !errorTexts.isEmpty();
         JsonNode plugins = payload.path("plugins");
         if (!plugins.isArray() || plugins.isEmpty()) {
             return PluginScannerReport.incomplete(schemaVersion, toolVersion,
-                    errorTexts.isEmpty() ? List.of("plugins field is empty") : errorTexts);
+                    errorTexts.isEmpty() ? List.of("plugins field is empty") : errorTexts,
+                    packageErrorsReported);
         }
         JsonNode first = plugins.get(0);
         boolean mandatoryFieldsPresent = first.isObject()
@@ -152,7 +156,7 @@ public class PluginScannerService {
                 && first.path("redLines").isArray();
         if (!mandatoryFieldsPresent) {
             return PluginScannerReport.incomplete(schemaVersion, toolVersion,
-                    append(errorTexts, "mandatory plugin fields are missing"));
+                    append(errorTexts, "mandatory plugin fields are missing"), packageErrorsReported);
         }
 
         List<String> capabilities = stringList(first.path("capabilities"));
@@ -194,7 +198,25 @@ public class PluginScannerService {
             }
         }
         return new PluginScannerReport(null, capabilities, redLines, summary, resolvedFingerprint,
-                toolVersion, schemaVersion, durationMs, errorTexts, true, evidence.toString());
+                toolVersion, schemaVersion, durationMs, errorTexts, true, packageErrorsReported,
+                evidence.toString());
+    }
+
+    /**
+     * 一条错误条目的可读文本：对象取 {@code message}，文本原样，其余退回 JSON。
+     *
+     * <p>{@code name} 字段是扫描器容器内的临时目录（{@code /tmp/dshhub-plugin-scans/...}），
+     * 那条路径会一路进审计与界面，所以只保留作者能据此修包的那句话。
+     */
+    private static String errorMessageOf(JsonNode error) {
+        if (error.isTextual()) {
+            return error.asText();
+        }
+        JsonNode message = error.path("message");
+        if (message.isTextual() && !message.asText().isBlank()) {
+            return message.asText();
+        }
+        return error.toString();
     }
 
     /**

@@ -3,7 +3,7 @@ import { PLUGIN_SLUG_MAX_LENGTH, pluginSlugFromPackageName } from './plugin-slug
 
 /**
  * 与后端 `PluginSlugRulesTest` 同一组用例：前端镜像的规则必须逐条对齐，
- * 否则「查看本次提交」会跳到一个不存在的 slug。
+ * 否则「查看本次版本」会跳到一个不存在的 slug。
  */
 describe('pluginSlugFromPackageName mirrors PluginSlugRules', () => {
   it('keeps a plain name and drops the scope segment', () => {

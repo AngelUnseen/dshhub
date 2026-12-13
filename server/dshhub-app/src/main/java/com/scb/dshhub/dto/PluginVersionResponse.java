@@ -24,6 +24,7 @@ import java.time.Instant;
  * @param changelog 版本说明；未填写为 {@code null}
  * @param publishedAt 上架时间；未上架为 {@code null}
  * @param totalSize 包体字节数；npm / git 来源为 {@code null}
+ * @param fileCount 包内文件数，与技能侧同名义字段同义（版本行展示「N 个文件」）
  * @param enginesDsh 声明的 DSH 版本约束；未声明为 {@code null}
  * @param sourceType 只写 {@code npm} 或 {@code git}
  */
@@ -34,6 +35,7 @@ public record PluginVersionResponse(
         @Schema(nullable = true) String changelog,
         @Schema(nullable = true) Instant publishedAt,
         @Schema(nullable = true) Long totalSize,
+        @Schema(nullable = true) Integer fileCount,
         @Schema(nullable = true) String enginesDsh,
         @Schema(nullable = true) String sourceType) {
 }

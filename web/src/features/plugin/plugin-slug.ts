@@ -7,7 +7,7 @@ export const PLUGIN_SLUG_MAX_LENGTH = 64
  * 取最后一个 `/` 之后的段 → NFKD 归一 → 小写 → 非 `[a-z0-9-]` 折叠为 `-` → 去首尾 `-` → 截断 64。
  *
  * <p><b>这是刻意的镜像，不是第二份权威</b>：202 受理响应目前只回
- * `versionId / status / pollAfterMs / guidance`，不带 slug，而结果页的「查看本次提交」要跳到
+ * `versionId / status / pollAfterMs / guidance`，不带 slug，而结果页的「查看本次版本」要跳到
  * `/plugins/{namespace}/{slug}`。等后端在响应里补上 slug，删除本文件并直接用响应字段。
  *
  * <p>派生不出合法 slug 时返回空串（不抛错）：调用方应退回「我的插件」列表，

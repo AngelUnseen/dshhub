@@ -216,6 +216,58 @@ class PluginPackageValidatorTest {
     }
 
     @Test
+    void sourceTreeUploadIsRejectedByTheExportsRootEntry() {
+        // 真实事故复盘：@astron-team/skillhub-dsh@0.6.4 把源码树当包传上来，
+        // exports["."].default 指着 ./lib/index.js，包里只有 src/。受理放过 → 扫描才发现 →
+        // 用户白等一个恢复窗口。这条规则就是为了把它拦在受理。
+        var manifest = "{\"name\":\"@team/plugin\",\"version\":\"0.6.4\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}},"
+                + "\"exports\":{\".\":{\"types\":\"./lib/types/index.d.ts\",\"default\":\"./lib/index.js\"},"
+                + "\"./client\":{\"default\":\"./lib/client.js\"},"
+                + "\"./types\":{\"types\":\"./lib/types/host/types.d.ts\"}}}";
+
+        assertThat(validate(manifest, archive("cordis.patch.yml", "- remove: demo\n", "src/index.ts"))
+                .errors()).singleElement().asString()
+                .contains("Missing declared plugin entry: ./lib/index.js")
+                .contains("exports[\".\"].default")
+                .contains("build the package before publishing");
+
+        // 只缺子路径入口与 types 不算问题：它们不是 DSH 加载这个包的根入口。
+        assertThat(validate(manifest, archive("cordis.patch.yml", "- remove: demo\n",
+                "lib/index.js")).passed()).isTrue();
+    }
+
+    @Test
+    void exportsStringFormIsCheckedLikeAMain() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./p.yml\"}},\"exports\":\"./dist/index.js\"}";
+
+        assertThat(validate(manifest, archive("p.yml", "- remove: demo\n")).errors())
+                .anyMatch(error -> error.contains("(declared by exports)"));
+        assertThat(validate(manifest, archive("p.yml", "- remove: demo\n", "dist/index.js")).passed())
+                .isTrue();
+    }
+
+    @Test
+    void entryDeclaredByBothExportsAndMainIsReportedOnce() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./p.yml\"}},"
+                + "\"exports\":{\".\":\"./lib/index.js\"},\"main\":\"./lib/index.js\"}";
+
+        assertThat(validate(manifest, archive("p.yml", "- remove: demo\n")).errors())
+                .singleElement().asString().contains("Missing declared plugin entry: ./lib/index.js");
+    }
+
+    @Test
+    void exportsWithoutRootSubpathNeedsNoEntryCheck() {
+        var manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./p.yml\"}},"
+                + "\"exports\":{\"./client\":{\"default\":\"./lib/client.js\"}}}";
+
+        assertThat(validate(manifest, archive("p.yml", "- remove: demo\n")).passed()).isTrue();
+    }
+
+    @Test
     void missingOrUnparsableManifestIsReportedWithoutAnException() {
         assertThat(validator.validate(List.of()).errors())
                 .containsExactly("Missing required file: package.json at root");

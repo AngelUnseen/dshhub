@@ -181,6 +181,11 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
 
     @Override
     protected boolean shouldRetry(ScanTaskPayload payload, Exception error, int retryCount) {
+        // Deterministic rejections (broken package, unpack limits) do not get better by rescanning
+        // the same frozen bytes: retrying only delays the real reason by three more scanner calls.
+        if (error instanceof SecurityScanException scanError && !scanError.isRetryable()) {
+            return false;
+        }
         if (isScannerUnavailable(error) && hasUnavailableRecoveryExpired(payload)) {
             return false;
         }
@@ -189,6 +194,13 @@ public class ScanTaskConsumer extends AbstractStreamConsumer<ScanTaskConsumer.Sc
 
     @Override
     protected String finalFailureReason(ScanTaskPayload payload, Exception error, int retryCount) {
+        // The adapter already produced a sanitised, author-facing reason; keep it instead of
+        // overwriting it with "the scanner did not recover".
+        if (error instanceof SecurityScanException scanError && !scanError.isRetryable()) {
+            log.error("Security scan rejected the package: taskId={}, versionId={}, scanner={}, retryCount={}",
+                    payload.taskId(), payload.versionId(), payload.scannerType(), retryCount);
+            return scanError.getMessage();
+        }
         log.error("Security scan failed after retries: taskId={}, versionId={}, scanner={}, retryCount={}, errorType={}",
                 payload.taskId(), payload.versionId(), payload.scannerType(), retryCount,
                 error.getClass().getSimpleName());

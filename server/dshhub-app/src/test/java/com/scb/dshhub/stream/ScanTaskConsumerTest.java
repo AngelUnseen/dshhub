@@ -439,6 +439,40 @@ class ScanTaskConsumerTest {
     }
 
     @Test
+    void handleMessage_whenScannerRejectsThePackage_failsAtOnceAndKeepsTheReason() {
+        // 确定性拒绝（缺主入口、解包失败）不该再重投三次：同一份冻结字节重扫结论不会变，
+        // 而每次重投都要等一个 reclaim 窗口，用户只能看到「扫描中」。
+        StubSecurityScanner securityScanner = new StubSecurityScanner();
+        securityScanner.failure = SecurityScanException.terminal(
+                "Plugin scan failed: primary entry unreadable or missing: ./lib/index.js. "
+                        + "Fix the package and resubmit it.");
+        StubSecurityScanService scanService = new StubSecurityScanService();
+        InMemoryScanTaskProducer producer = new InMemoryScanTaskProducer();
+        TestableScanTaskConsumer consumer = new TestableScanTaskConsumer(
+                securityScanner,
+                scanService,
+                new InMemorySkillVersionRepository(),
+                producer,
+                new InMemoryObjectStorageService()
+        );
+
+        StreamMessageId messageId = new StreamMessageId(15, 0);
+        when(consumer.stream.ack("dshhub-scanners", messageId)).thenReturn(1L);
+        consumer.handleMessage(messageId, Map.of(
+                "taskId", "task-terminal",
+                "versionId", "42",
+                "skillPath", "/tmp/dshhub-scans/42",
+                "createdAtMillis", String.valueOf(System.currentTimeMillis()),
+                "scannerType", ScannerType.SKILL_SCANNER.getValue()
+        ));
+
+        assertThat(producer.publishedTask).isNull();
+        assertThat(scanService.failedTaskId).isEqualTo("task-terminal");
+        assertThat(scanService.failedReason).isEqualTo(securityScanner.failure.getMessage());
+        verify(consumer.stream).ack("dshhub-scanners", messageId);
+    }
+
+    @Test
     void handleMessage_whenScannerRemainsUnavailablePastRecoveryWindow_failsAndRemovesDelivery() {
         StubSecurityScanner securityScanner = new StubSecurityScanner();
         securityScanner.failure = new SecurityScanException(

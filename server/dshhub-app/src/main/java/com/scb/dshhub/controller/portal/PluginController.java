@@ -188,6 +188,7 @@ public class PluginController extends BaseApiController {
                 version.getChangelog(),
                 version.getPublishedAt(),
                 version.getTarballSizeBytes(),
+                version.getFileCount(),
                 version.getEnginesDsh() == null || version.getEnginesDsh().isBlank()
                         ? null : version.getEnginesDsh(),
                 sourceType);

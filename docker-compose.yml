@@ -1,5 +1,5 @@
 services:
-  skill-scanner:
+  scanner:
     build: ./scanner
     ports:
       - "8000:8000"

@@ -7,6 +7,13 @@ import { PLUGIN_IN_FLIGHT_STATUSES } from '@/features/plugin/plugin-label-querie
 
 type PluginVersion = components['schemas']['PluginVersionResponse']
 
+/**
+ * 版本行。服务端已经下发 `fileCount`（与技能侧同名字段同义），但本地生成的
+ * `schema.d.ts` 还没跟上——下次 `pnpm generate-api` 后可以把这条扩展删掉，
+ * 换成 `PluginVersionResponse` 即可，读法不变。
+ */
+export type PluginVersionRow = PluginVersion & { fileCount?: number | null }
+
 const PLUGIN_POLL_INTERVAL_MS = 5_000
 
 /**
@@ -26,7 +33,7 @@ export function usePluginVersions(namespace: string, slug: string, enabled = tru
   return useQuery({
     queryKey: getPluginVersionsQueryKey(resolvedNamespace, slug),
     queryFn: async ({ signal }) => {
-      const page = await fetchJson<PagedResponse<PluginVersion>>(
+      const page = await fetchJson<PagedResponse<PluginVersionRow>>(
         `${WEB_API_PREFIX}/plugins/${path}/versions`,
         { signal },
       )

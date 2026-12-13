@@ -1,13 +1,13 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ChevronDown, Clock, Folder, Globe, Lock, RefreshCw, ShieldAlert, Terminal, User, Users } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Clock, Folder, Globe, Lock, RefreshCw, ShieldCheck, Terminal, User, Users } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
-import { PluginGovernanceControl, PluginLifecycleControl } from '@/features/plugin/plugin-governance-control'
-import { PluginScanReport } from '@/features/plugin/plugin-scan-report'
+import { PluginGovernanceControl, PluginLifecycleControl, PluginVersionYankButton } from '@/features/plugin/plugin-governance-control'
+import { SecurityAuditSummary } from '@/features/security-audit/security-audit-summary'
 import { PluginHeaderLabels } from '@/features/plugin/plugin-label-chips'
 import { InstallForDshButton } from '@/features/plugin/install-for-dsh-button'
 import {
@@ -44,7 +44,7 @@ import type { FileTreeNode } from '@/features/skill/file-tree-builder'
 import { resolvePackageRelativeLink } from '@/features/skill/package-relative-link'
 import { buildApiUrl } from '@/api/client'
 import { usePluginReadme } from '@/features/plugin/plugin-readme-queries'
-import { fetchJson, WEB_API_PREFIX } from '@/api/client'
+import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { formatCompactCount } from '@/shared/lib/number-format'
@@ -52,7 +52,7 @@ import { cn } from '@/shared/lib/utils'
 import { toast } from '@/shared/lib/toast'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { CopyButton } from '@/shared/components/copy-button'
-import { NamespaceBadge } from '@/shared/components/namespace-badge'
+import { NamespaceBadge, namespaceBadgeType } from '@/shared/components/namespace-badge'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
 import {
@@ -109,17 +109,21 @@ export function PluginDetailPage() {
   const [rereleaseTargetVersion, setRereleaseTargetVersion] = useState('')
   const [rereleaseWarnings, setRereleaseWarnings] = useState<string[]>([])
   const [rereleaseWarningOpen, setRereleaseWarningOpen] = useState(false)
+  // 版本级生命周期动作与技能详情页同名同义：各自一个目标版本 + 确认弹窗。
+  const [deleteVersionTarget, setDeleteVersionTarget] = useState<string | null>(null)
+  const [withdrawVersionTarget, setWithdrawVersionTarget] = useState<string | null>(null)
+  const [confirmPublishTarget, setConfirmPublishTarget] = useState<string | null>(null)
+  const [submitReviewTarget, setSubmitReviewTarget] = useState<string | null>(null)
   const coordinate = `${namespace}/${slug}`
   const labels = toPluginLabels(detail.data?.labels)
   // 与技能详情页（skill-detail.tsx）同口径：详情不再下发 canManageLabels，
   // 标签面板的编辑权限由 canManageLifecycle 或超管身份决定（面板本身对所有人渲染）。
   const canManageLabels = Boolean(user && (detail.data?.canManageLifecycle || hasRole('SUPER_ADMIN')))
+  // 与技能详情页同一门槛：治理卡对平台治理角色渲染，动作再按角色细分。
+  const governanceVisible = hasRole('SKILL_ADMIN') || hasRole('SUPER_ADMIN')
   // 版本三件套与技能详情页（skill-detail.tsx）同一读法：page 只读投影，不自己按口径拼版本。
   const headlineVersion = detail.data ? getPluginHeadlineVersion(detail.data) : null
   const publishedVersion = detail.data ? getPluginPublishedVersion(detail.data) : null
-  // 复制提示词的按钮只对「已上架」版本开放：草稿、在途（待审 / 扫描中）都没有可安装制品，
-  // 出现按钮只会让 agent 去装一个还没发布的坐标。
-  const copyableVersion = publishedVersion?.status === 'PUBLISHED' ? publishedVersion.version : null
   const ownerPreviewVersion = detail.data ? getPluginOwnerPreviewVersion(detail.data) : null
   // 未上架插件的作者预览：与已上架分支共用同一套版式，只是没有安装信息、改由未发布预览卡交代状态。
   const isDraft = detail.data ? isPluginOwnerPreview(detail.data) : false
@@ -130,8 +134,17 @@ export function PluginDetailPage() {
   // 可见范围交给服务端：作者在草稿态也要看到自己的版本历史，只有真正无权的人才会拿到 404。
   const versions = usePluginVersions(namespace, slug, Boolean(detail.data))
   const versionRows = versions.data ?? []
-  const selectedVersion = search.version ?? headlineVersion?.version ?? null
+  // 与技能详情页同一套回退：显式请求 → headline → 版本历史第一条（后端按上架时间倒序）。
+  // 少了最后一段时，headline 为空（例如只有 npm/git 来源、没有已上架版本）的插件会连
+  // 「版本历史里点进来的那一版」都选不中，文件与概述都会空着。
+  const selectedVersion = search.version ?? headlineVersion?.version ?? versionRows[0]?.version ?? null
   const selectedVersionRow = versionRows.find(version => version.version === selectedVersion)
+  // 选中版本的元数据与技能侧同一取法：owner 预览 → 已发布 → headline，都没有才回落到详情本身。
+  // 这样切到历史版本时，标题与摘要跟着那一版走，而不是永远显示最新一次的名字。
+  const selectedMetadata = selectedVersion && selectedVersion === ownerPreviewVersion?.version ? ownerPreviewVersion
+    : selectedVersion && selectedVersion === publishedVersion?.version ? publishedVersion
+      : selectedVersion && selectedVersion === headlineVersion?.version ? headlineVersion : null
+  const showingUnpublishedPreview = selectedVersionRow != null && selectedVersionRow.status !== 'PUBLISHED'
   const fileBase = selectedVersion
     ? buildApiUrl(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(selectedVersion)}/files`)
     : null
@@ -182,7 +195,26 @@ export function PluginDetailPage() {
     retry: false,
     meta: { skipGlobalErrorHandler: true },
   })
-  useEffect(() => { if (search.version) document.getElementById('plugin-version-' + search.version)?.scrollIntoView?.({block:'center'}) }, [search.version, versions.data])
+  useEffect(() => {
+    // 插件页独有的深链滚动：?version= 进来时把目标版本行滚到可视区。
+    // 只做滚动、不做高亮——技能页两样都没有，行容器必须保持同一套 class，否则两页卡片对不上。
+    if (search.version) document.getElementById('plugin-version-' + search.version)?.scrollIntoView?.({ block: 'center' })
+  }, [search.version, versions.data])
+  // 版本可用性与技能详情页同一套分支：?version= 指向的版本可能不存在、可能无权看。
+  // 404 / 403 收敛成「版本不可用」，其余取数失败给一次重试，不用空正文顶替。
+  const requestedVersion = search.version
+  const unavailableVersion = Boolean(requestedVersion && [403, 404].includes(errorStatus(presentation.error) ?? 0))
+  // 页签与技能详情页同为受控组件：切版本时回到概述，而不是停在版本列表上。
+  const [tabState, setTabState] = useState({ version: selectedVersion, value: 'overview' })
+  const activeTab = tabState.version === selectedVersion ? tabState.value : 'overview'
+  const overviewTabRef = useRef<HTMLButtonElement>(null)
+  const focusOverviewAfterSwitch = useRef(false)
+  useEffect(() => {
+    if (focusOverviewAfterSwitch.current && overviewTabRef.current && !presentation.isFetching) {
+      overviewTabRef.current.focus()
+      focusOverviewAfterSwitch.current = false
+    }
+  }, [selectedVersion, presentation.isFetching])
   // 与技能侧一致：扫描失败优先指向 owner 预览，否则指向当前选中版本。
   const scanVersion = ownerPreviewVersion?.status === 'SCAN_FAILED'
     ? ownerPreviewVersion.version : selectedVersionRow?.version ?? selectedVersion
@@ -200,9 +232,13 @@ export function PluginDetailPage() {
   // 按技能详情页口径，待审核的 owner 预览会将可见性入口置灰。
   const hasPendingOwnerPreview = ownerPreviewVersion?.status === 'PENDING_REVIEW'
   const hasRejectedOwnerPreview = ownerPreviewVersion?.status === 'REJECTED'
+  // 与技能侧同一张「待审核新版本」卡的条件：已上架 + 有一个待审的 owner 预览。
+  const hasPublishedPendingReview = Boolean(publishedVersion && hasPendingOwnerPreview)
   const reviewComment = detail.data?.ownerPreviewReviewComment
   const ownerReadOnly = detail.data?.ownerReadOnly === true
   const isRejectedPreview = isDraft && headlineVersion?.status === 'REJECTED'
+  // 技能页的「审核未通过」只在待审时不显示；扫描中 / 扫描失败仍照旧显示（那是上一轮的结论）。
+  const isPendingPreview = isDraft && headlineVersion?.status === 'PENDING_REVIEW'
   // 优先使用选中版本冻结的 overview；未设置时读取该版本的 README 快照。
   const readmeQuery = usePluginReadme(namespace, slug, selectedVersion,
     Boolean(detail.data && !presentation.isPending && !presentation.data?.overview))
@@ -226,17 +262,18 @@ export function PluginDetailPage() {
     recordCopy.mutate()
   }
   const packageName = detail.data?.packageName
-  const displayName = detail.data?.displayName ?? packageName ?? slug
-  // 标题缺省取包名时，标题与坐标行是同一串字符：只把复制入口挂在标题旁，不再重复一整行。
-  const titleIsPackageName = Boolean(packageName && packageName === displayName)
+  // 与技能侧同一口径：标题与摘要跟着选中版本走（历史版本显示当时的名字/摘要）。
+  const displayName = selectedMetadata?.displayName ?? detail.data?.displayName ?? packageName ?? slug
+  const selectedSummary = selectedMetadata?.summary ?? detail.data?.summary
   // 与技能详情页同口径：命名空间徽标按实际空间着色，global 空间与技能侧同为绿色。
-  const namespaceBadgeType = namespace === 'global' ? 'GLOBAL' : 'TEAM'
-  // 安装提示词由前端组装（服务端只给 packageName、已上架版本与 registry）：两处版本取同一个 coordinate，
-  // 逐字符一致由单变量保证。公开索引以外（受限范围）的插件照旧不给提示词。
-  const installCoordinate = detail.data && copyableVersion
+  const namespaceType = namespaceBadgeType(namespace)
+  // 安装区与技能侧同一语义：安装的就是「当前选中的版本」，不再是恒定最新已上架版。
+  // 公开索引以外（受限范围）的插件照旧不给提示词；非 PUBLISHED 的版本没有可安装制品。
+  const installVersion = detail.data && selectedVersionRow?.status === 'PUBLISHED' ? selectedVersionRow.version : null
+  const installCoordinate = detail.data && installVersion
     ? pluginInstallCoordinate(
         detail.data.packageName,
-        detail.data.visibility === 'PUBLIC' ? copyableVersion : null,
+        detail.data.visibility === 'PUBLIC' ? installVersion : null,
       )
     : null
   const buildInstallPrompt = (coordinate: string, registry?: string | null) =>
@@ -314,18 +351,144 @@ export function PluginDetailPage() {
     }
   }
 
+  // 版本级生命周期动作与技能详情页同一套：删除版本 / 撤销审核 / 确认发布 / 提交审核。
+  // 端点都在插件自己的生命周期控制器上（不是技能接口的转发），成功后就地刷新详情、版本历史与列表。
+  const pluginPath = [namespace, slug].map(encodeURIComponent).join('/')
+  const refreshAfterVersionMutation = () => {
+    void detail.refetch()
+    void versions.refetch()
+    void queryClient.invalidateQueries({ queryKey: ['plugins'] })
+  }
+  const deleteVersion = useMutation({
+    mutationFn: (version: string) => fetchJson(
+      `${WEB_API_PREFIX}/plugins/${pluginPath}/versions/${encodeURIComponent(version)}`,
+      { method: 'DELETE', headers: getCsrfHeaders() },
+    ),
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: refreshAfterVersionMutation,
+  })
+  const withdrawReview = useMutation({
+    mutationFn: (version: string) => fetchJson(
+      `${WEB_API_PREFIX}/plugins/${pluginPath}/versions/${encodeURIComponent(version)}/withdraw-review`,
+      { method: 'POST', headers: getCsrfHeaders() },
+    ),
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: refreshAfterVersionMutation,
+  })
+  const confirmPublish = useMutation({
+    mutationFn: (version: string) => fetchJson(
+      `${WEB_API_PREFIX}/plugins/${pluginPath}/confirm-publish`,
+      { method: 'POST', headers: getCsrfHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ version }) },
+    ),
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: refreshAfterVersionMutation,
+  })
+  const submitReview = useMutation({
+    mutationFn: (version: string) => fetchJson(
+      `${WEB_API_PREFIX}/plugins/${pluginPath}/submit-review`,
+      {
+        method: 'POST',
+        headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ version, targetVisibility: 'PUBLIC' }),
+      },
+    ),
+    meta: { skipGlobalErrorHandler: true },
+    onSuccess: refreshAfterVersionMutation,
+  })
+
+  const handleDeleteVersion = async () => {
+    if (!deleteVersionTarget) return
+    try {
+      await deleteVersion.mutateAsync(deleteVersionTarget)
+      toast.success(
+        t('skillDetail.deleteVersionSuccessTitle'),
+        t('skillDetail.deleteVersionSuccessDescription', { version: deleteVersionTarget }),
+      )
+      setDeleteVersionTarget(null)
+    } catch (error) {
+      toast.error(t('skillDetail.deleteVersionErrorTitle'), error instanceof Error ? error.message : '')
+      throw error
+    }
+  }
+
+  const handleWithdrawVersion = async () => {
+    if (!withdrawVersionTarget) return
+    try {
+      await withdrawReview.mutateAsync(withdrawVersionTarget)
+      toast.success(
+        t('skillDetail.withdrawReviewSuccessTitle'),
+        t('skillDetail.withdrawReviewSuccessDescription', { version: withdrawVersionTarget }),
+      )
+      setWithdrawVersionTarget(null)
+    } catch (error) {
+      toast.error(t('skillDetail.withdrawReviewErrorTitle'), error instanceof Error ? error.message : '')
+      throw error
+    }
+  }
+
+  const handleConfirmPublish = async () => {
+    if (!confirmPublishTarget) return
+    try {
+      await confirmPublish.mutateAsync(confirmPublishTarget)
+      // 发布 ≠ 代发完成：上传 / 仓库来源的版本进 PUBLISHING（版本行显示「发布中」），
+      // 只有状态真正变成「已发布」才可安装，所以这里只说「已提交发布」，不提前宣称已发布。
+      toast.success(
+        t('plugin.detail.confirmPublishSubmittedTitle'),
+        t('plugin.detail.confirmPublishSuccessDescription', { version: confirmPublishTarget }),
+      )
+      setConfirmPublishTarget(null)
+    } catch (error) {
+      toast.error(t('skillDetail.confirmPublishErrorTitle'), error instanceof Error ? error.message : '')
+      throw error
+    }
+  }
+
+  const handleSubmitForReview = async () => {
+    if (!submitReviewTarget) return
+    try {
+      await submitReview.mutateAsync(submitReviewTarget)
+      toast.success(
+        t('skillDetail.submitReviewSuccessTitle'),
+        t('skillDetail.submitReviewSuccessDescription', { version: submitReviewTarget }),
+      )
+      setSubmitReviewTarget(null)
+    } catch (error) {
+      toast.error(t('skillDetail.submitReviewErrorTitle'), error instanceof Error ? error.message : '')
+      throw error
+    }
+  }
+
+  // 与技能侧同一门槛（不含对比版本）：技能侧允许删除的四态里，插件服务端只接受 UPLOADED / REJECTED，
+  // 且拒绝删掉最后一个版本——这里按服务端口径出按钮，免得点到必失败的动作。
+  const canDeleteVersion = (status?: string) => status === 'UPLOADED' || status === 'REJECTED'
+  const isLastVersion = versionRows.length === 1
+  const canWithdrawVersion = (status?: string) => status === 'PENDING_REVIEW'
+  // 确认发布 / 提交审核都要求版本已扫描通过，且只对私有插件出现（与技能页同一处判断）。
+  const canPublishVersion = (status?: string) => status === 'UPLOADED' && detail.data?.visibility === 'PRIVATE'
+
   function resolveInstallPrompt(currentPrompt: string): string | Promise<string> {
     if (Date.now() - detail.dataUpdatedAt <= INSTALL_PROMPT_MAX_AGE_MS) return currentPrompt
 
-    return detail.refetch({ throwOnError: true, cancelRefetch: false }).then(result => {
-      // 陈旧详情重取后按最新版本重新组装：提示词内容全部来自响应，页面不缓存旧句子。
+    // 陈旧详情重取：提示词装的是「当前正在看的那一版」，所以先按最新详情确定这一版，
+    // 再确认它仍可安装——不能让 60s 前的提示词装到一个刚被撤下的版本。
+    return detail.refetch({ throwOnError: true, cancelRefetch: false }).then(async result => {
       const freshDetail = result.data
       if (!freshDetail) throw new Error('Install prompt is unavailable')
       const freshPublished = getPluginPublishedVersion(freshDetail)
-      const fresh = freshPublished?.status === 'PUBLISHED'
+      const freshVersion = search.version
+        ?? getPluginHeadlineVersion(freshDetail)?.version
+        ?? getPluginPublishedVersion(freshDetail)?.version
+        ?? null
+      if (!freshVersion) throw new Error('Install prompt is unavailable')
+      // 显式指定版本时以版本历史最新状态为准（详情只带 headline / published 两个投影）；
+      // 未指定时这一版就是详情里的已上架版本，直接用它自己的状态判断。
+      const installable = search.version
+        ? (await versions.refetch()).data?.find(row => row.version === freshVersion)?.status === 'PUBLISHED'
+        : freshPublished?.version === freshVersion && freshPublished?.status === 'PUBLISHED'
+      const fresh = installable
         ? pluginInstallCoordinate(
             freshDetail.packageName,
-            freshDetail.visibility === 'PUBLIC' ? freshPublished.version : null,
+            freshDetail.visibility === 'PUBLIC' ? freshVersion : null,
           )
         : null
       if (!fresh) throw new Error('Install prompt is unavailable')
@@ -342,10 +505,17 @@ export function PluginDetailPage() {
     }
     navigate({ to: '/plugins', search: { q: '', label: undefined, sort: 'newest', page: 0 } })
   }
-  const showVersion = (version: string) => {
+  // 与技能详情页同一动作：切到某一版并回到「概述」，焦点落在概述页签上；
+  // 用 push 而不是 replace，浏览器后退能回到上一版（技能页同样如此）。
+  const showVersion = (version?: string) => {
+    focusOverviewAfterSwitch.current = true
+    // 与技能详情页逐步一致：先把焦点交给「概述」页签，再改 URL；
+    // 取数完成后的第二次聚焦由上面的 effect 补，避免焦点停在已失活的版本行按钮上。
+    overviewTabRef.current?.focus()
+    setTabState({ version: selectedVersion, value: 'overview' })
     setPreviewNode(null)
     navigate({ to: '/plugins/$namespace/$slug', params: { namespace, slug },
-      search: { ...search, version }, replace: true })
+      search: { ...search, version } })
   }
   const downloadPreviewFile = () => {
     if (!fileBase || !previewNode) return
@@ -434,6 +604,34 @@ export function PluginDetailPage() {
     )
   }
 
+  // 与技能详情页同序的三支版本态：取数失败可重试 → 加载中 → 版本不存在/无权。
+  if (requestedVersion && presentation.isError && !unavailableVersion) {
+    return (
+      <Card className="p-6 space-y-4" role="alert">
+        <p>{t('skillDetail.versionLoadError')}</p>
+        <Button variant="outline" data-analytics-id="plugin.version.retry" onClick={() => void presentation.refetch()}>
+          {t('skillDetail.instructionsRetry')}
+        </Button>
+      </Card>
+    )
+  }
+  if (requestedVersion && presentation.isPending && presentation.isFetching) {
+    return <Card className="p-6" role="status">{t('skillDetail.versionLoading')}</Card>
+  }
+  if (unavailableVersion) {
+    return (
+      <Card className="p-6 space-y-4" role="alert">
+        <p>{t('skillDetail.versionUnavailable', { version: requestedVersion })}</p>
+        {publishedVersion && (
+          <Button variant="outline" data-analytics-id="plugin.version.latest"
+            onClick={() => showVersion(publishedVersion.version === headlineVersion?.version ? undefined : publishedVersion.version)}>
+            {t('skillDetail.returnLatestPublished')}
+          </Button>
+        )}
+      </Card>
+    )
+  }
+
   return (
     <div data-analytics-id="plugin.detail.render" className="flex min-w-0 flex-col lg:flex-row gap-8 animate-fade-up">
       {/* Main Content */}
@@ -454,16 +652,22 @@ export function PluginDetailPage() {
             {t('plugin.detail.back')}
           </Button>
           <div className="flex items-center gap-3 mb-1">
-            <NamespaceBadge type={namespaceBadgeType} name={namespace} />
-            {/* 与技能详情页同口径：status 直接翻译成一个徽标，不再另外合出「待上架 / 已隐藏」。 */}
+            <NamespaceBadge type={namespaceType} name={namespace} />
+            {/* 与技能详情页同口径：status 直接翻译成一个徽标；隐藏是独立维度，单独补一枚「已隐藏」，
+                与技能侧 HIDDEN 状态同一位置、同一配色。 */}
             {detail.data.status && (
               <span className={cn(
                 'badge-soft',
-                detail.data.status === 'ACTIVE' && 'badge-soft-green',
-                detail.data.status === 'ARCHIVED' && 'bg-secondary text-muted-foreground',
+                detail.data.status === 'ACTIVE' && !detail.data.hidden && 'badge-soft-green',
+                (detail.data.status === 'ARCHIVED' || detail.data.hidden) && 'bg-secondary text-muted-foreground',
                 !['ACTIVE', 'ARCHIVED'].includes(detail.data.status) && 'badge-soft-blue',
               )}>
                 {resolvePluginStatusLabel(detail.data.status)}
+              </span>
+            )}
+            {detail.data.hidden && (
+              <span className="badge-soft bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
+                {t('skillDetail.statusHidden')}
               </span>
             )}
             {/* 可见范围与技能详情页同口径：只读 visibility 一个字段翻译，服务端不再下发状态文案。 */}
@@ -487,7 +691,7 @@ export function PluginDetailPage() {
                 {t(`plugin.draft.stage.${reviewFlowStatus}`)}
               </span>
             )}
-            {!reviewFlowStatus && (isRejectedPreview || hasRejectedOwnerPreview) && detail.data.canManageLifecycle && (
+            {!isPendingPreview && (isRejectedPreview || hasRejectedOwnerPreview) && detail.data.canManageLifecycle && (
               <span className="badge-soft bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-300">
                 {t('plugin.detail.rejectedBadge')}
               </span>
@@ -499,13 +703,10 @@ export function PluginDetailPage() {
             <SkillAvatar name={pluginAvatarInitial(displayName)}
               url={pluginAvatarPath(detail.data.avatarUrl)} size="h-16 w-16 text-2xl" />
             <h1 className="text-balance break-words text-4xl font-bold font-heading text-foreground [overflow-wrap:anywhere]">{displayName}</h1>
-            {/* 标题就是包名时，坐标行没有新信息：复制入口直接挂在标题旁，不再重复整行包名。 */}
-            {titleIsPackageName && packageName && (
-              <CopyButton analyticsId="plugin.coordinate.copy" text={packageName}
-                ariaLabel={t('plugin.pages.copy')} className="shrink-0" />
-            )}
           </div>
-          {packageName && !titleIsPackageName && (
+          {/* 坐标行与技能详情页同一形态：固定一行等宽坐标 + 复制，不再按「标题是否等于包名」分两种摆法。
+              插件沿用 npm 包名（官方安装坐标就是 `name@version`），技能侧是 `@namespace/slug`。 */}
+          {packageName && (
             <div className="flex min-w-0 items-center gap-2">
               <code className="min-w-0 break-all text-sm text-muted-foreground">{packageName}</code>
               <CopyButton analyticsId="plugin.coordinate.copy" text={packageName}
@@ -522,8 +723,8 @@ export function PluginDetailPage() {
               </div>
             </div>
           )}
-          {detail.data.summary && (
-            <p className="text-lg text-muted-foreground leading-relaxed">{detail.data.summary}</p>
+          {selectedSummary && (
+            <p className="text-lg text-muted-foreground leading-relaxed">{selectedSummary}</p>
           )}
           <PluginHeaderLabels labels={labels}
             labelSearch={slug => ({ q: '', label: slug, sort: 'newest', page: 0 })} />
@@ -572,16 +773,31 @@ export function PluginDetailPage() {
           )}
         </div>
 
-        {/* 与技能侧同形：只能看到未发布版本时补一条版本信息条，交代「现在看的是哪一版」。 */}
-        {isDraft && draftVersion && (
+        {/* 与技能详情页同一条版本信息条：四种文案（当前 / 历史 / 未发布预览 / 版本不可用）+
+            「返回最新已发布版」，只要 URL 指定了版本或当前看的是未上架版本就出现。 */}
+        {(requestedVersion || showingUnpublishedPreview || (isDraft && draftVersion)) && (
           <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 px-4 py-3 text-sm">
-            <span>{t('plugin.detail.viewingUnpublishedVersion', { version: draftVersion })}</span>
+            <span>
+              {t(
+                unavailableVersion ? 'skillDetail.versionUnavailable'
+                  : showingUnpublishedPreview || (isDraft && draftVersion) ? 'skillDetail.viewingUnpublishedVersion'
+                    : selectedVersion !== publishedVersion?.version ? 'skillDetail.viewingHistoricalVersion'
+                      : 'skillDetail.viewingVersion',
+                { version: selectedVersion },
+              )}
+            </span>
+            {publishedVersion && selectedVersion !== publishedVersion.version && (
+              <Button variant="outline" size="sm" data-analytics-id="plugin.version.latest"
+                onClick={() => showVersion(publishedVersion.version === headlineVersion?.version ? undefined : publishedVersion.version)}>
+                {t('skillDetail.returnLatestPublished')}
+              </Button>
+            )}
           </div>
         )}
 
-        <Tabs key={search.version} defaultValue={search.version ? "versions" : "overview"}>
+        <Tabs value={activeTab} onValueChange={(value) => setTabState({ version: selectedVersion, value })}>
           <TabsList className="max-w-full flex-wrap h-auto">
-            <TabsTrigger data-analytics-id="plugin.overview.tab" value="overview">{t('plugin.detail.tabOverview')}</TabsTrigger>
+            <TabsTrigger ref={overviewTabRef} data-analytics-id="plugin.overview.tab" value="overview">{t('plugin.detail.tabOverview')}</TabsTrigger>
             <TabsTrigger data-analytics-id="plugin.files.tab" value="files">{t('skillDetail.tabFiles')}</TabsTrigger>
             <TabsTrigger data-analytics-id="plugin.versions.tab" value="versions">{t('plugin.detail.tabVersions')}</TabsTrigger>
           </TabsList>
@@ -595,7 +811,7 @@ export function PluginDetailPage() {
                 {!presentation.data?.overview && <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
                   {t('plugin.detail.documentationSource', { path: 'README.md' })}
                 </div>}
-                <PluginReadme content={readme} onLinkClick={(href, event) =>
+                <PluginReadme key={`plugin-readme/${selectedVersion ?? ''}`} content={readme} onLinkClick={(href, event) =>
                   openPackageLink(href, event, presentation.data?.overview ? undefined : 'README.md')} />
               </Card>
             ) : (presentation.isPending && presentation.isFetching) || (readmeQuery.isPending && readmeQuery.isFetching) ? (
@@ -618,12 +834,12 @@ export function PluginDetailPage() {
                   <div className="text-base font-semibold text-foreground">{t('plugin.detail.noSummaryTitle')}</div>
                   <p className="mt-2 text-sm text-muted-foreground">{t('plugin.detail.noSummaryDescription')}</p>
                 </div>
-                {detail.data.summary ? (
+                {selectedSummary ? (
                   <div className="rounded-xl border border-border/60 bg-secondary/20 p-4">
                     <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
                       {t('plugin.detail.summaryLabel')}
                     </div>
-                    <p className="mt-2 text-sm leading-6 text-foreground">{detail.data.summary}</p>
+                    <p className="mt-2 text-sm leading-6 text-foreground">{selectedSummary}</p>
                   </div>
                 ) : null}
               </Card>
@@ -661,10 +877,11 @@ export function PluginDetailPage() {
               {versionRows.length > 0 ? (
                 <div className="space-y-0 divide-y divide-border/40">
                   {versionRows.map(version => {
-                    // 「当前版本」由详情认定的版本比对得出（技能侧同做法），不再由接口下发 latest 标志。
-                    const isCurrentVersion = (publishedVersion?.version ?? headlineVersion?.version) === version.version
+                    // 「当前版本」与技能侧同一判定：拿 headlineVersion 比对；已上架版本同时有待审预览时，
+                    // 它对外仍是「当前公开版本」，两者不能混成一句话。
+                    const isCurrentVersion = headlineVersion?.version === version.version
                     return (
-                      <div id={'plugin-version-' + version.version} key={version.id ?? version.version} className={cn("py-5 first:pt-0 last:pb-0", search.version === version.version && "rounded-lg bg-muted/40 px-3 ring-1 ring-border")}>
+                      <div id={'plugin-version-' + version.version} key={version.id ?? version.version} className="py-5 first:pt-0 last:pb-0">
                         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-2">
                           <span className="font-semibold font-heading text-foreground flex items-center gap-2 flex-wrap min-w-0">
                             <span className="px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-sm font-mono">
@@ -677,7 +894,9 @@ export function PluginDetailPage() {
                             )}
                             {isCurrentVersion && (
                               <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs text-primary-foreground">
-                                {t('plugin.pages.currentVersionBadge')}
+                                {t(hasPublishedPendingReview && publishedVersion?.version === version.version
+                                  ? 'skillDetail.currentPublicVersion'
+                                  : 'skillDetail.currentVersion')}
                               </span>
                             )}
                             {version.sourceType && (
@@ -691,15 +910,14 @@ export function PluginDetailPage() {
                           </span>
                           <div className="flex flex-wrap items-center gap-3">
                             <Button size="sm" variant="outline" disabled={version.version === selectedVersion}
-                              data-analytics-id="plugin.version.view" onClick={() => showVersion(version.version ?? '')}>
+                              data-analytics-id="plugin.version.view" onClick={() => showVersion(version.version)}>
                               {t(version.version === selectedVersion ? 'skillDetail.viewingThisVersion' : 'skillDetail.viewThisVersion')}
                             </Button>
-                            {version.publishedAt && (
-                              // 与技能侧同形：默认口径（日期 + 时分），不再只给到日。
-                              <span className="text-sm text-muted-foreground">
-                                {formatLocalDateTime(version.publishedAt, locale)}
-                              </span>
-                            )}
+                            {/* 与技能侧同一形态：发布时间恒占位，未上架的版本由 formatLocalDateTime 渲染成「—」，
+                                不能整段隐藏——否则右侧按钮组会随状态左右跳动。 */}
+                            <span className="text-sm text-muted-foreground">
+                              {formatLocalDateTime(version.publishedAt, locale)}
+                            </span>
                             {/* 与技能详情页同一个门：可管理生命周期 + 版本可重发（已上架、非 git 来源）。 */}
                             {detail.data?.canManageLifecycle && canRereleasePluginVersion(version) && (
                               <Button data-analytics-id="plugin.rerelease.open"
@@ -710,22 +928,61 @@ export function PluginDetailPage() {
                                 {t('plugin.rerelease.version')}
                               </Button>
                             )}
+                            {detail.data?.canManageLifecycle && canDeleteVersion(version.status) && !isLastVersion && (
+                              <Button data-analytics-id="plugin.version.delete"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setDeleteVersionTarget(version.version ?? '')}
+                              >
+                                {t('skillDetail.deleteVersion')}
+                              </Button>
+                            )}
+                            {detail.data?.canManageLifecycle && canWithdrawVersion(version.status) && (
+                              <Button data-analytics-id="plugin.review.withdraw"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setWithdrawVersionTarget(version.version ?? '')}
+                              >
+                                {t('skillDetail.withdrawReview')}
+                              </Button>
+                            )}
+                            {detail.data?.canManageLifecycle && canPublishVersion(version.status) && (
+                              <Button data-analytics-id="plugin.version.publish"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setConfirmPublishTarget(version.version ?? '')}
+                              >
+                                {t('skillDetail.confirmPublish')}
+                              </Button>
+                            )}
+                            {detail.data?.canManageLifecycle && canPublishVersion(version.status) && (
+                              <Button data-analytics-id="plugin.review.submit"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setSubmitReviewTarget(version.version ?? '')}
+                              >
+                                {t('skillDetail.submitReview')}
+                              </Button>
+                            )}
                           </div>
                         </div>
                         {version.changelog && (
                           <p className="text-sm text-muted-foreground leading-relaxed">{version.changelog}</p>
                         )}
-                        {version.totalSize != null && (
-                          <div className="text-xs text-muted-foreground mt-2 flex items-center gap-3">
-                            <span>{(version.totalSize / 1024).toFixed(1)} KB</span>
-                          </div>
-                        )}
+                        {/* 与技能侧同一行元信息、同一套写法：文件数 · 包体大小。
+                            两项恒占位（插件没有合规快照，这一段只到这两项）：包体大小在 npm / git
+                            来源下没有暂存 tarball，用「—」占位，不能把整行藏起来。 */}
+                        <div className="text-xs text-muted-foreground mt-2 flex items-center gap-3">
+                          <span>{t('skillDetail.fileCount', { count: version.fileCount ?? 0 })}</span>
+                          <span className="w-1 h-1 rounded-full bg-muted-foreground/40" />
+                          <span>{version.totalSize != null ? `${(version.totalSize / 1024).toFixed(1)} KB` : '—'}</span>
+                        </div>
                       </div>
                     )
                   })}
                 </div>
               ) : (
-                <p className="py-4 text-center text-muted-foreground">{t('plugin.pages.noVersions')}</p>
+                <Card className="p-8 text-muted-foreground text-center">{t('skillDetail.noVersions')}</Card>
               )}
             </Card>
           </TabsContent>
@@ -766,20 +1023,20 @@ export function PluginDetailPage() {
 
           <div className="flex items-center justify-between">
             <div className="text-sm text-muted-foreground">{t('plugin.detail.namespaceLabel')}</div>
-            <NamespaceBadge type={namespaceBadgeType} name={namespace} />
+            <NamespaceBadge type={namespaceType} name={namespace} />
           </div>
         </Card>
 
-        {/* 安装区：与技能侧「安装」卡同一位置（统计卡之后、动作按钮之前）。
-            PRD §5.1 只保留「当前版本 + 提示词 + 复制」，不展示等价命令。 */}
-        {copyableVersion && installPrompt && (
+        {/* 安装区：与技能侧「安装」卡同一位置（统计卡之后、动作按钮之前），也同一语义——
+            装的就是当前选中的版本（技能页 InstallCommand 同样跟随 selectedVersion）。
+            下面只保留「提示词 + 复制」这一条，不展示额外的等价命令块。 */}
+        {installVersion && installPrompt && (
           <Card className="p-5 space-y-4">
             <div className="flex items-center gap-2">
               <Terminal className="w-4 h-4 text-muted-foreground" />
               <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.pages.install')}</span>
             </div>
             <div className="space-y-2">
-              <p className="text-sm text-foreground">{t('plugin.pages.currentVersion', { version: copyableVersion })}</p>
               <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{installPrompt}</p>
               <PluginCopyButton value={resolveInstallPrompt.bind(null, installPrompt)} prompt
                 onCopied={handlePromptCopied} />
@@ -796,27 +1053,65 @@ export function PluginDetailPage() {
           disabled={!installPrompt || detail.data.status === 'ARCHIVED'}
           onCopied={handlePromptCopied} />
 
-        {/* 已上架插件仍可能带一个更新的在途版本：后端只对管理者（作者 + 空间管理员）下发它，
-            与技能侧的「有版本待审核」同一情形——headline 不变，只多一张在途卡。 */}
+        {/* 在途版本卡与技能详情页逐块同形：标题 + 说明 + 两个信息盒（版本 / 状态）+ 撤销审核。
+            状态文案取插件自己的阶段词（技能侧固定「审核中」，插件还有发布中 / 发布失败），
+            但结构与动作位置一致；没有已上架版本时退回插件原有的在途说明句。 */}
         {!isDraft && ownerPreviewVersion?.version && (
           <Card data-testid="plugin-pending-version" className="border-amber-500/30 bg-amber-500/5 p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-600" />
-              <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.draft.pendingTitle')}</span>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-amber-600" />
+                <span className="text-sm font-semibold font-heading text-foreground">{t('skillDetail.pendingReviewSectionTitle')}</span>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {publishedVersion
+                  ? t('skillDetail.pendingReviewSectionDescription', {
+                    pendingVersion: ownerPreviewVersion.version,
+                    publishedVersion: publishedVersion.version,
+                  })
+                  : t('plugin.draft.pendingHint')}
+              </p>
             </div>
-            <p className="text-sm text-muted-foreground">{t('plugin.draft.pendingHint')}</p>
-            <div className="rounded-xl border border-amber-500/20 bg-background/70 p-3">
-              <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{t('plugin.detail.version')}</div>
-              <div className="mt-2 break-all font-mono text-sm font-semibold leading-snug text-foreground">
-                v{ownerPreviewVersion.version}
-                {ownerPreviewVersion.status && ` · ${t(`plugin.draft.stage.${ownerPreviewVersion.status}`)}`}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-amber-500/20 bg-background/70 p-3">
+                <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                  {t('skillDetail.pendingReviewVersionLabel')}
+                </div>
+                <div className="mt-2 break-all font-mono text-sm font-semibold leading-snug text-foreground">
+                  v{ownerPreviewVersion.version}
+                </div>
+              </div>
+              <div className="rounded-xl border border-amber-500/20 bg-background/70 p-3">
+                <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                  {t('skillDetail.pendingReviewStatusLabel')}
+                </div>
+                <div className="mt-2 text-sm font-semibold text-amber-700">
+                  {ownerPreviewVersion.status
+                    ? t(`plugin.draft.stage.${ownerPreviewVersion.status}`, { defaultValue: t('skillDetail.pendingReviewStatusValue') })
+                    : t('skillDetail.pendingReviewStatusValue')}
+                </div>
               </div>
             </div>
+            {hasPendingOwnerPreview && (
+              <Button data-analytics-id="plugin.review.withdraw"
+                variant="outline"
+                onClick={() => setWithdrawVersionTarget(ownerPreviewVersion.version ?? '')}
+                disabled={!detail.data.canManageLifecycle || withdrawReview.isPending}
+              >
+                {withdrawReview.isPending ? t('skillDetail.processing') : t('skillDetail.withdrawReview')}
+              </Button>
+            )}
           </Card>
         )}
 
+        {/* 扫描摘要与技能详情页同一张卡（标题 / 扫描器 / 裁决 / 问题总数 / 重试 / 详情弹窗），
+            只是寻址换成插件版本坐标。 */}
         {user && (detail.data.canManageLifecycle || hasRole('SKILL_ADMIN') || hasRole('SUPER_ADMIN')) && scanVersion && (
-          <PluginScanReport namespace={namespace} slug={slug} version={scanVersion} />
+          <SecurityAuditSummary
+            plugin={{ namespace, slug, version: scanVersion }}
+            versionStatus={ownerPreviewVersion?.status === 'SCAN_FAILED' ? 'SCAN_FAILED' : selectedVersionRow?.status}
+            canRetry
+          />
         )}
 
         {/* 与技能侧同形：标签面板对所有人渲染，非管理者看到的是只读现状。 */}
@@ -879,14 +1174,27 @@ export function PluginDetailPage() {
           </Card>
         )}
 
-        {(hasRole('SKILL_ADMIN') || hasRole('SUPER_ADMIN')) && (
+        {/* 治理卡与技能详情页同形：ShieldCheck + 「治理操作」标题，卡内动作按角色分档——
+            超管看到下架 / 恢复上架，治理角色（含 SKILL_ADMIN）看到撤版。
+            不再出现「SKILL_ADMIN 只看到一张空卡」的形态。 */}
+        {governanceVisible && (
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-muted-foreground" />
+              <ShieldCheck className="w-4 h-4 text-muted-foreground" />
               <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.governanceTitle')}</span>
             </div>
-            {hasRole('SUPER_ADMIN') && <PluginGovernanceControl pluginId={detail.data.id} namespace={namespace} slug={slug} name={displayName}
-              status={detail.data.status} hidden={detail.data.hidden} canGovern />}
+            <div className="flex flex-col gap-3">
+              {hasRole('SUPER_ADMIN') && (
+                <PluginGovernanceControl pluginId={detail.data.id} namespace={namespace} slug={slug} name={displayName}
+                  status={detail.data.status} hidden={detail.data.hidden} canGovern />
+              )}
+              {selectedVersionRow?.version && (
+                <PluginVersionYankButton namespace={namespace} slug={slug} version={selectedVersionRow.version}
+                  versionId={selectedVersionRow.id}
+                  asAdmin={!detail.data.canManageLifecycle}
+                  onSuccess={refreshAfterVersionMutation} />
+              )}
+            </div>
           </Card>
         )}
       </aside>
@@ -953,6 +1261,52 @@ export function PluginDetailPage() {
           setRereleaseWarningOpen(false)
           void submitRerelease(true)
         }}
+      />
+
+      {/* 版本级动作的四个确认弹窗与技能详情页同名同序：删版本 / 撤审核 / 确认发布 / 提交审核。 */}
+      <ConfirmDialog confirmAnalyticsId="plugin.version.delete.confirm" cancelAnalyticsId="plugin.version.delete.cancel"
+        open={!!deleteVersionTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteVersionTarget(null)
+        }}
+        title={t('skillDetail.deleteVersionConfirmTitle')}
+        description={deleteVersionTarget ? t('skillDetail.deleteVersionConfirmDescription', { version: deleteVersionTarget }) : ''}
+        confirmText={t('skillDetail.deleteVersion')}
+        variant="destructive"
+        onConfirm={handleDeleteVersion}
+      />
+
+      <ConfirmDialog confirmAnalyticsId="plugin.review.withdraw.confirm" cancelAnalyticsId="plugin.review.withdraw.cancel"
+        open={!!withdrawVersionTarget}
+        onOpenChange={(open) => {
+          if (!open) setWithdrawVersionTarget(null)
+        }}
+        title={t('skillDetail.withdrawReviewConfirmTitle')}
+        description={withdrawVersionTarget ? t('skillDetail.withdrawReviewConfirmDescription', { version: withdrawVersionTarget }) : ''}
+        confirmText={t('skillDetail.withdrawReview')}
+        onConfirm={handleWithdrawVersion}
+      />
+
+      <ConfirmDialog confirmAnalyticsId="plugin.version.publish.confirm" cancelAnalyticsId="plugin.version.publish.cancel"
+        open={!!confirmPublishTarget}
+        onOpenChange={(open) => {
+          if (!open) setConfirmPublishTarget(null)
+        }}
+        title={t('skillDetail.confirmPublishDialogTitle')}
+        description={confirmPublishTarget ? t('plugin.detail.confirmPublishDialogDescription', { version: confirmPublishTarget }) : ''}
+        confirmText={t('skillDetail.confirmPublish')}
+        onConfirm={handleConfirmPublish}
+      />
+
+      <ConfirmDialog confirmAnalyticsId="plugin.review.submit.confirm" cancelAnalyticsId="plugin.review.submit.cancel"
+        open={!!submitReviewTarget}
+        onOpenChange={(open) => {
+          if (!open) setSubmitReviewTarget(null)
+        }}
+        title={t('skillDetail.submitReviewDialogTitle')}
+        description={submitReviewTarget ? t('skillDetail.submitReviewDialogDescription', { version: submitReviewTarget }) : ''}
+        confirmText={t('skillDetail.submitReview')}
+        onConfirm={handleSubmitForReview}
       />
 
       <FilePreviewDialog open={previewNode != null} onOpenChange={open => { if (!open) setPreviewNode(null) }}

@@ -33,7 +33,12 @@ import type { PresentationSource } from '@/features/publish/presentation-source'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { KEEP_AVATAR, SkillAvatarEditor, type AvatarEdit } from '@/features/skill/skill-avatar-editor'
 import { ApiError, fetchJson, WEB_API_PREFIX, pluginAvatarApi } from '@/api/client'
-import { PluginSubmitResult, type PluginSubmissionSnapshot, type PluginSubmitState } from '@/features/plugin/plugin-submit-result'
+import {
+  classifyPluginSubmitFailure,
+  PluginSubmitResult,
+  type PluginSubmissionSnapshot,
+  type PluginSubmitState,
+} from '@/features/plugin/plugin-submit-result'
 import { pluginSlugFromPackageName } from '@/features/plugin/plugin-slug'
 import {
   describeSubmissionError,
@@ -297,7 +302,7 @@ function PluginPublishForm() {
     setWarningOpen(false)
     setConfirmOpen(false)
     setSubmitting(true)
-    setSubmission({ kind: 'submitting' })
+    setSubmission({ kind: 'submitting', label: displayName, version: preview.version })
     try {
       const result = await publishPlugin({
         namespace,
@@ -324,24 +329,26 @@ function PluginPublishForm() {
       })
       void queryClient.invalidateQueries({ queryKey: ['plugins'] })
     } catch (cause) {
-      const descriptor = describeSubmissionError(cause)
-      // 提示码漏确认是「需要用户点一次确认」的协议分支，不是失败：弹清单，确认后重发。
-      const unconfirmed = descriptor.errorCode === 'PLUGIN_PREVIEW_WARNINGS_UNCONFIRMED'
-        ? warningCodesOf(descriptor.details)
-        : []
-      if (unconfirmed.length > 0) {
-        setPrecheckWarnings(unconfirmed)
+      // 与技能侧同一条分类口径：版本冲突 / 网络未知 / 鉴权 / 输入 / 其它，判定只看错误码与状态码。
+      const failure = classifyPluginSubmitFailure(cause, { version: preview.version })
+      // 提示码漏确认是「需要用户点一次确认」的协议分支，不是失败：撤下提交中态，弹清单后重发。
+      if (!failure) {
+        setSubmission(null)
+        setPrecheckWarnings(warningCodesOf(describeSubmissionError(cause).details))
         setWarningOpen(true)
         return
       }
-      setSubmission({ kind: 'error', descriptor })
+      setSubmission(failure)
       // 与技能侧同口径：有码走码表，没码就把服务端原文给出来（标题 + 描述两行）。
-      if (descriptor.upstreamMessage) {
-        toast.error(t('plugin.submit.result.error.title'), descriptor.upstreamMessage)
-      } else {
-        toast.error(t(descriptor.i18nKey))
+      if (failure.kind === 'error') {
+        const title = t(`plugin.submit.result.error.${failure.reason}.title`)
+        if (failure.descriptor.upstreamMessage) toast.error(title, failure.descriptor.upstreamMessage)
+        else toast.error(title, t(failure.descriptor.i18nKey))
       }
-      console.error('Plugin publish failed', { errorCode: descriptor.errorCode })
+      console.error('Plugin publish failed', {
+        kind: failure.kind,
+        errorCode: failure.kind === 'error' ? failure.descriptor.errorCode : null,
+      })
     } finally {
       requestPending.current = false
       setSubmitting(false)
@@ -410,7 +417,7 @@ function PluginPublishForm() {
     namespaceType: spaces.find(space => space.slug === namespace)?.type,
   }
 
-  /** 「查看本次提交」：与技能侧一样不按状态设限，未上架的版本由作者本人可见。 */
+  /** 「查看本次版本」：与技能侧一样不按状态设限，未上架的版本由作者本人可见。 */
   const openSubmissionDetail = (submitted: PluginSubmissionSnapshot) => {
     const slug = pluginSlugFromPackageName(submitted.packageName)
     if (!slug) {
@@ -429,9 +436,9 @@ function PluginPublishForm() {
             setSubmission(null)
             requestAnimationFrame(() => focusField('plugin-submit-next'))
           }}
-          onRetry={() => {
+          onReplacePackage={() => {
             setSubmission(null)
-            requestAnimationFrame(() => focusField('plugin-submit-next'))
+            requestAnimationFrame(() => focusField('plugin-source-section'))
           }}
           onViewMyPlugins={() => { void navigate({ to: '/dashboard/plugins' }) }}
           onViewSubmission={openSubmissionDetail}
