@@ -893,6 +893,11 @@ class ScanTaskConsumerTest {
         }
 
         @Override
+        public boolean existsPublishedBySkillId(Long skillId) {
+            return version != null && version.getPublishedAt() != null;
+        }
+
+        @Override
         public SkillVersion save(SkillVersion version) {
             this.savedVersion = version;
             return version;

@@ -84,7 +84,9 @@ class PluginVersionArtifactWriterTest {
             writer.write(7L, tarball, archive);
             List<TransactionSynchronization> synchronizations =
                     TransactionSynchronizationManager.getSynchronizations();
-            assertThat(synchronizations).hasSize(1);
+            // 整包与逐文件各自登记一次清理（拆分后两者不再是同一份 uploaded），
+            // 各自的键互不重叠，回滚时合起来正好覆盖本次写入的全部对象。
+            assertThat(synchronizations).hasSize(2);
             synchronizations.forEach(sync ->
                     sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
         } finally {

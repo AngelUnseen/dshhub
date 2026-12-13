@@ -105,6 +105,15 @@ public class PluginVersion {
     @Column(columnDefinition = "TEXT")
     private String changelog;
 
+    /**
+     * 最后一次构建失败的脱敏原因；只有 {@code BUILD_FAILED} 允许有值。
+     *
+     * <p>与 {@code plugin_build_task.last_error} 同源：任务行记重试事实，版本行记生命周期位置与
+     * 给人看的原因。构建成功或重试开始时清空，避免「已成功但还挂着旧错误」的错读。
+     */
+    @Column(name = "build_error", length = 1000)
+    private String buildError;
+
     /** 与 {@code skill_version.requested_visibility} 同义：提审时请求的目标可见范围。 */
     @Enumerated(EnumType.STRING)
     @Column(name = "requested_visibility", length = 20)
@@ -378,11 +387,63 @@ public class PluginVersion {
      */
     public void recordArtifact(String tarballKey, long tarballSizeBytes, String sha512,
                                int fileCount, long totalSize) {
-        this.tarballKey = tarballKey;
+        this.tarballKey = Objects.requireNonNull(tarballKey, "tarballKey must not be null");
         this.tarballSizeBytes = tarballSizeBytes;
         this.sha512 = sha512;
         this.fileCount = fileCount;
         this.totalSize = totalSize;
+    }
+
+    /**
+     * 清掉制品引用（未发布版本的保留期回收用）。
+     *
+     * <p>刻意不接受 {@code null}：留一个指向已删对象的键比留空更糟——{@code PluginPublicationWorker}
+     * 会读到它、算出不匹配的 sha512，然后报「制品与登记不一致」这种与真实原因无关的错误。
+     * 源码行与源码对象不动，它们是审核记录，重试构建还能从行重建快照。
+     */
+    public void clearArtifact() {
+        this.tarballKey = null;
+        this.tarballSizeBytes = null;
+        this.sha512 = null;
+        this.fileCount = 0;
+        this.totalSize = 0L;
+    }
+
+    /**
+     * 进入服务端构建。
+     *
+     * <p>受理时是 {@code DRAFT → BUILDING}；手动重试是 {@code BUILD_FAILED → BUILDING}。
+     * 两种情况都清空上一次的失败原因，否则界面会在「构建中」旁边显示上一轮的旧错误。
+     */
+    public void startBuild() {
+        requireStatus(PluginVersionStatus.DRAFT, PluginVersionStatus.BUILD_FAILED);
+        this.status = PluginVersionStatus.BUILDING;
+        this.buildError = null;
+    }
+
+    /**
+     * 构建成功：落到 {@code UPLOADED}，与「受理即写全制品」时的起点一致。
+     *
+     * <p>后续的待审 / 直发 / 触发扫描由既有方法各自落状态，这里不替它们决定——
+     * 复制一份分支判定必然与 {@code PluginVersionStateService} 漂移。
+     */
+    public void completeBuild() {
+        requireStatus(PluginVersionStatus.BUILDING);
+        this.status = PluginVersionStatus.UPLOADED;
+        this.buildError = null;
+    }
+
+    /** 构建失败：停在 {@code BUILD_FAILED} 等重试或重传；原因已由调用方脱敏并截断。 */
+    public void failBuild(String reason) {
+        requireNonBlank(reason, "reason");
+        requireStatus(PluginVersionStatus.BUILDING);
+        this.status = PluginVersionStatus.BUILD_FAILED;
+        this.buildError = reason.length() > 1000 ? reason.substring(0, 1000) : reason;
+    }
+
+    /** 最后一次构建失败的脱敏原因；非 {@code BUILD_FAILED} 为 {@code null}。 */
+    public String getBuildError() {
+        return buildError;
     }
 
     /**

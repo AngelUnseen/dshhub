@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceType;
+import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskStatus;
 import com.scb.dshhub.domain.skill.Skill;
@@ -113,30 +114,50 @@ class JpaReviewQueueQueryRepositoryTest {
     }
 
     @Test
-    void classifiesVersionMetadataAndSuiteRequestsAndFiltersStatusWithStableSort() {
+    void filtersByPersistedKindAcrossSkillsAndPlugins() {
         Namespace team = namespace("queue-kinds", NamespaceType.TEAM);
-        ReviewTask first = task(team, "first", "1.0.0", "2026-01-02T00:00:00Z");
-        Skill skill = entities.find(Skill.class, first.getSubjectId());
+        ReviewTask firstPublish = task(team, "first", "1.0.0", "2026-01-02T00:00:00Z");
+        ReviewTask versionUpdate = task(team, "update", "2.0.0", "2026-01-03T00:00:00Z", ReviewKind.VERSION_UPDATE);
+        ReviewTask pluginFirst = pluginTask(team, 9_001L, "0.1.0", "2026-01-04T00:00:00Z", ReviewKind.FIRST_PUBLISH);
+        ReviewTask pluginUpdate = pluginTask(team, 9_002L, "0.2.0", "2026-01-05T00:00:00Z", ReviewKind.VERSION_UPDATE);
+        ReviewTask pluginVisibility = pluginTask(team, 9_003L, "visibility:plugin",
+                "2026-01-06T00:00:00Z", ReviewKind.VISIBILITY_CHANGE);
+        Skill skill = entities.find(Skill.class, firstPublish.getSubjectId());
+        // 任务提交之后才出现的已发布版本，不能把历史任务改写成版本更新。
         SkillVersion published = new SkillVersion(skill.getId(), "0.9.0", "queue-owner");
         published.setStatus(SkillVersionStatus.PUBLISHED);
-        published.setPublishedAt(Instant.parse("2026-01-01T00:00:00Z"));
+        published.setPublishedAt(Instant.parse("2026-01-07T00:00:00Z"));
         entities.persistFlushFind(published);
         SkillSuite suite = entities.persistFlushFind(new SkillSuite(team.getId(), "suite", "Suite", "queue-owner"));
-        entities.persistFlushFind(ReviewTask.forSuiteVersion(null, suite.getId(), team.getId(), "1.0.0", "queue-author"));
-        entities.persistFlushFind(ReviewTask.forSkillMetadata(skill.getId(), team.getId(), "queue-author", null));
-        entities.persistFlushFind(ReviewTask.forVisibility(skill, SkillVisibility.PUBLIC, "queue-author"));
-        ReviewTask rejected = task(team, "rejected", "1.0.0", "2026-01-03T00:00:00Z");
-        rejected.setStatus(ReviewTaskStatus.REJECTED); entities.flush();
-        assertThat(repository.list(filter(null, null, "", "VERSION_UPDATE"), true, Set.of(), page(0, 20)))
-                .singleElement().satisfies(entry -> assertThat(entry.task().getId()).isEqualTo(first.getId()));
-        for (String kind : new String[]{"SUITE_PUBLISH", "AVATAR_CHANGE", "VISIBILITY_CHANGE"}) {
-            assertThat(repository.list(filter(null, null, "", kind), true, Set.of(), page(0, 20)))
-                    .singleElement().satisfies(entry -> assertThat(entry.reviewKind()).isEqualTo(kind));
-        }
+        ReviewTask suiteTask = entities.persistFlushFind(
+                ReviewTask.forSuiteVersion(null, suite.getId(), team.getId(), "1.0.0", "queue-author"));
+        ReviewTask avatarTask = entities.persistFlushFind(
+                ReviewTask.forSkillMetadata(skill.getId(), team.getId(), "queue-author", null));
+        ReviewTask visibilityTask = entities.persistFlushFind(
+                ReviewTask.forVisibility(skill, SkillVisibility.PUBLIC, "queue-author"));
+        ReviewTask rejected = task(team, "rejected", "1.0.0", "2026-01-08T00:00:00Z");
+        rejected.setStatus(ReviewTaskStatus.REJECTED);
+        entities.flush();
+
+        assertKind("FIRST_PUBLISH", firstPublish, pluginFirst);
+        assertKind("VERSION_UPDATE", versionUpdate, pluginUpdate);
+        assertKind("VISIBILITY_CHANGE", visibilityTask, pluginVisibility);
+        assertKind("AVATAR_CHANGE", avatarTask);
+        assertKind("SUITE_PUBLISH", suiteTask);
         assertThat(repository.list(filter("REJECTED", null, "", null), true, Set.of(), page(0, 20)))
                 .singleElement().satisfies(entry -> assertThat(entry.task().getId()).isEqualTo(rejected.getId()));
         assertThat(repository.list(filter(null, null, "", null), true, Set.of(), page(0, 20)).getTotalElements())
-                .isEqualTo(5);
+                .isEqualTo(9);
+    }
+
+    private void assertKind(String kind, ReviewTask... expected) {
+        var page = repository.list(filter("PENDING", null, "", kind), true, Set.of(), page(0, 20));
+        assertThat(page.getContent())
+                .extracting(entry -> entry.task().getId())
+                .containsExactlyInAnyOrderElementsOf(
+                        java.util.Arrays.stream(expected).map(ReviewTask::getId).toList());
+        assertThat(page.getContent()).allSatisfy(
+                entry -> assertThat(entry.reviewKind()).isEqualTo(kind));
     }
 
 
@@ -310,9 +331,22 @@ class JpaReviewQueueQueryRepositoryTest {
     }
 
     private ReviewTask task(Namespace namespace, String slug, String number, String submittedAt) {
+        return task(namespace, slug, number, submittedAt, ReviewKind.FIRST_PUBLISH);
+    }
+
+    private ReviewTask task(Namespace namespace, String slug, String number, String submittedAt,
+                            ReviewKind kind) {
         Skill skill = entities.persistFlushFind(new Skill(namespace.getId(), slug, "queue-owner", SkillVisibility.PRIVATE));
         SkillVersion version = entities.persistFlushFind(new SkillVersion(skill.getId(), number, "queue-owner"));
-        ReviewTask task = new ReviewTask(version.getId(), skill.getId(), namespace.getId(), number, "queue-author");
+        ReviewTask task = new ReviewTask(version.getId(), skill.getId(), namespace.getId(), number, "queue-author", kind);
+        ReflectionTestUtils.setField(task, "submittedAt", Instant.parse(submittedAt));
+        return entities.persistFlushFind(task);
+    }
+
+    private ReviewTask pluginTask(Namespace namespace, Long versionId, String number, String submittedAt,
+                                  ReviewKind kind) {
+        ReviewTask task = ReviewTask.forPluginVersion(versionId, 501L, namespace.getId(), number,
+                "queue-author", kind);
         ReflectionTestUtils.setField(task, "submittedAt", Instant.parse(submittedAt));
         return entities.persistFlushFind(task);
     }

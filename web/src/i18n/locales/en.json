@@ -42,6 +42,16 @@
     "login": "Login"
   },
   "landing": {
+    "download": {
+      "badge": "Preview",
+      "title": "DeepSeek Harness",
+      "subtitle": "Ready out of the box",
+      "description": "Whether you are handling daily work, writing code, or building your own Harness, start here.",
+      "descriptionSecondary": "DeepSeek Harness is open for global beta testing and open source, extending Agent capabilities with freely composable plugins.",
+      "action": "Download for {{platform}}",
+      "actionFallback": "Download package",
+      "optionsLabel": "Desktop download options"
+    },
     "hero": {
       "title": "Discover & Share AI Skills",
       "subtitle": "Build powerful AI agents with community-driven skills",
@@ -2059,6 +2069,7 @@
       "reports": "Report Management",
       "users": "User Management",
       "labels": "Label Management",
+      "downloads": "Downloads",
       "systemConfig": "System Settings",
       "auditLog": "Audit Log",
       "security": "Security Settings",
@@ -2623,6 +2634,101 @@
       "report": "Report Notifications",
       "reportDesc": "Notify on report submission or resolution"
     }
+  },
+  "adminDownloads": {
+    "editAction": "Edit",
+    "deleteAction": "Delete",
+    "title": "Downloads",
+    "subtitle": "Manage DSH desktop platforms and packages; the landing page only shows the latest version of each platform.",
+    "uploadAction": "Upload package",
+    "createPlatformAction": "New platform",
+    "summaryPlatforms": "Platforms",
+    "summaryPublished": "Published packages",
+    "summaryDownloads": "Total downloads",
+    "summaryReleases": "Packages",
+    "backToPlatformsAction": "Back to platforms",
+    "emptyPlatformReleases": "This platform has no packages yet.",
+    "platformMissing": "This platform does not exist or was deleted.",
+    "loadingPlatform": "Loading platform…",
+    "releaseDialogPlatformDescription": "Upload to {{platform}}. Only published packages reach the landing page, one newest version per platform.",
+    "platformSectionTitle": "Platforms",
+    "platformSectionDescription": "The landing dropdown follows this order. Use the move up/down buttons; new platforms are appended last.",
+    "releaseSectionTitle": "Packages",
+    "releaseSectionDescription": "Only published packages reach the landing page, one newest version per platform; older builds stay here.",
+    "colPlatform": "Platform",
+    "colRequirement": "Requirement",
+    "colSortOrder": "Sort",
+    "moveUpAction": "Move up",
+    "moveDownAction": "Move down",
+    "colReleases": "Packages",
+    "manageReleasesAction": "Manage packages",
+    "colActions": "Actions",
+    "releaseCounts": "{{total}} total · {{live}} published",
+    "colVersion": "Version",
+    "colFileName": "File",
+    "colSize": "Size",
+    "colDownloads": "Downloads",
+    "colStatus": "Status",
+    "colReleasedAt": "Released",
+    "publishAction": "Publish",
+    "unpublishAction": "Unpublish",
+    "published": "Published",
+    "unpublished": "Draft",
+    "emptyPlatforms": "No platforms yet. Create one before uploading a package.",
+    "platformDialogCreateTitle": "New platform",
+    "platformDialogEditTitle": "Edit platform",
+    "platformDialogDescription": "The platform id is used by the API and file names and cannot change later.",
+    "platformIdLabel": "Platform id",
+    "platformIdPlaceholder": "e.g. windows7",
+    "platformIdHelp": "Lowercase letters, digits and hyphens only.",
+    "platformLabelLabel": "Display name",
+    "platformLabelPlaceholder": "e.g. Windows 7 (64-bit)",
+    "platformRequirementLabel": "Requirement",
+    "platformRequirementPlaceholder": "e.g. Windows 7 or later",
+    "platformOrderHelp": "Reorder with the move up/down buttons in the list; new platforms are appended last.",
+    "releaseDialogTitle": "Upload package",
+    "releaseDialogDescription": "Only published packages reach the landing page; each platform shows just its newest version.",
+    "releaseVersionLabel": "Version",
+    "releaseVersionPlaceholder": "e.g. 1.2.0",
+    "releaseFileLabel": "Package file",
+    "releaseFileHelp": ".exe / .msi / .deb / .rpm / .AppImage supported",
+    "releaseNotesLabel": "Release notes",
+    "releaseNotesPlaceholder": "Optional",
+    "releasePublishLabel": "Publish now",
+    "releasePublishHelp": "Publishing also retires the version that is live now; each platform keeps one live package.",
+    "cancelAction": "Cancel",
+    "saveAction": "Save",
+    "deleteReleaseTitle": "Delete package",
+    "deleteReleaseDescription": "The version cannot be restored, and the landing page stops serving it immediately.",
+    "deletePlatformTitle": "Delete platform",
+    "deletePlatformDescription": "A platform with packages cannot be deleted. Remove its packages first.",
+    "errorTitle": "Action failed",
+    "errorGeneric": "Unexpected response, please try again.",
+    "errorPlatformIdRequired": "Enter a platform id.",
+    "errorPlatformIdPattern": "Use lowercase letters, digits and hyphens only.",
+    "errorPlatformLabelRequired": "Enter a display name.",
+    "errorPlatformRequirementRequired": "Enter a requirement.",
+    "errorReleasePlatformRequired": "Choose a platform.",
+    "errorReleaseVersionPattern": "Version should look like 1.2.0.",
+    "errorReleaseFileRequired": "Choose a package file.",
+    "errorReleaseFileEmpty": "The package file is empty.",
+    "errorReleaseFileTooLarge": "The installer must be 500 MB or smaller.",
+    "platformCreatedTitle": "Platform created",
+    "platformCreatedDescription": "The landing dropdown picks it up on the next refresh.",
+    "platformUpdatedTitle": "Platform updated",
+    "platformUpdatedDescription": "The landing dropdown is in sync.",
+    "platformDeletedTitle": "Platform deleted",
+    "platformDeletedDescription": "The platform was removed from download management.",
+    "releaseCreatedTitle": "Package saved",
+    "releaseCreatedDescription": "Availability follows the publish setting.",
+    "releaseUpdatedTitle": "Status updated",
+    "releasePublishedDescription": "The landing page now serves this version.",
+    "releaseUnpublishedDescription": "The landing page no longer serves this version.",
+    "releaseReplacedDescription": "{{previous}} was unpublished automatically; each platform keeps only one live package.",
+    "unpublishReleaseTitle": "Unpublish package",
+    "unpublishReleaseDescription": "After unpublishing, this platform has no downloadable build and is hidden from the landing page.",
+    "releaseDeletedTitle": "Package deleted",
+    "releaseDeletedDescription": "Record and file removed."
   },
   "adminNamespaces": {
     "title": "Namespace management",
@@ -3338,7 +3444,7 @@
       "description": "{{suiteName}}{{versionSuffix}} was submitted for review."
     },
     "PLUGIN_REVIEW_SUBMITTED": {
-      "title": "Plugin review requested",
+      "title": "Plugin review submitted",
       "description": "{{pluginName}}{{versionSuffix}} was submitted for review"
     },
     "REVIEW_SUBMITTED": {
@@ -3514,7 +3620,8 @@
       "avatar": "Approve avatar change",
       "avatarRemoval": "Approve avatar removal",
       "suite": "Approve suite version",
-      "sync": "Approve sync update"
+      "sync": "Approve sync update",
+      "plugin": "Approve plugin version"
     },
     "approveContentUnavailable": "Pending content is still loading or cannot be verified. Approval is unavailable.",
     "viewScanEvidence": "View scan evidence",
@@ -3685,6 +3792,7 @@
     "editLinks": "Edit link addresses",
     "regions": {
       "hero": "Top introduction",
+      "clientDownload": "Client download",
       "capabilities": "Features",
       "quickStart": "Getting started",
       "popular": "Popular skills",
@@ -4123,7 +4231,13 @@
         "repo": "Repository",
         "commit": "Commit",
         "resolvedHint": "Resolved by the server, not the values entered at submission time"
-      }
+      },
+      "lifecycleBuildingValue": "v{{version}} is building",
+      "lifecycleBuildingHint": "Building on the server usually takes 1–3 minutes. This page refreshes automatically.",
+      "lifecycleBuildFailedValue": "v{{version}} failed to build",
+      "lifecycleBuildFailedHint": "Nothing was published. Fix the build (check the entry file and the files field), then retry.",
+      "lifecycleBuildRetry": "Retry build",
+      "lifecycleBuildRetrying": "Retrying…"
     },
     "draft": {
       "title": "Not published yet",
@@ -4141,7 +4255,9 @@
         "APPROVED": "Approved, awaiting publish",
         "PUBLISHING": "Publishing",
         "PUBLISH_FAILED": "Publish failed",
-        "REJECTED": "Rejected"
+        "REJECTED": "Rejected",
+        "BUILDING": "Building",
+        "BUILD_FAILED": "Build failed"
       }
     },
     "review": {
@@ -4182,7 +4298,10 @@
         "retry": "Retry",
         "folderSummary": "{{count}} files · {{size}}"
       },
-      "scanStatus": "Scan status"
+      "scanStatus": "Scan status",
+      "sourceFingerprint": "Source content fingerprint",
+      "buildPackageManager": "Built with",
+      "builderImageDigest": "Builder image digest"
     },
     "versionState": {
       "DRAFT": "Draft",
@@ -4378,6 +4497,16 @@
         "failed": "Unable to read the plugin package. Check package.json and select the package again, or retry.",
         "retry": "Resolve again"
       },
+      "build": {
+        "required": {
+          "title": "Will be built on the server before publishing",
+          "description": "A source tree was detected (package.json plus a lockfile). After you submit, the platform installs dependencies and runs the build; what gets listed is the build output — the sources you uploaded are not published as-is. This usually takes 1–3 minutes."
+        },
+        "direct": {
+          "title": "Listed exactly as uploaded",
+          "description": "No lockfile was found and every declared entry file is inside the package, so the platform distributes this package as it is."
+        }
+      },
       "warning": {
         "ENTRY_COUNT_LARGE": "This package contains many entries. Submit anyway?",
         "UNCOMPRESSED_LARGE": "This package is large. Submit anyway?"
@@ -4420,6 +4549,14 @@
           "DRAFT": {
             "title": "Draft version",
             "description": "The version has not been listed."
+          },
+          "BUILDING": {
+            "title": "Accepted, building now",
+            "description": "The platform is installing dependencies and running the build, which usually takes 1–3 minutes. Security scanning starts automatically afterwards; open this version for the progress."
+          },
+          "BUILD_FAILED": {
+            "title": "The build failed",
+            "description": "No build output was produced, so nothing was listed. Open this version for the failure reason, fix it, then use Retry build."
           },
           "SCANNING": {
             "title": "Submitted; awaiting security scanning",
@@ -4535,7 +4672,9 @@
       "scanRedLine": "A red line was detected; the version was not listed",
       "scanFailed": "Scanning failed; please retry later",
       "scanInvalidReport": "The scan report cannot be parsed",
-      "unknown": "The operation did not complete; please retry later or contact an administrator"
+      "unknown": "The operation did not complete; please retry later or contact an administrator",
+      "buildNotRetryable": "This version cannot be built again",
+      "buildRequired": "This package needs a server-side build before it can be published. If it cannot be built here (for example a pnpm / yarn project, or no build script in package.json), build it locally first and upload the built package."
     },
     "visibility": {
       "registry": "npm registry {{registry}}",

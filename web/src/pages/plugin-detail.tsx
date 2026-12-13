@@ -27,7 +27,7 @@ import {
   pluginAvatarPath,
   PluginCopyButton,
 } from '@/features/plugin/plugin-page-display'
-import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
+import { describePublishRetryError, retryPluginBuild, retryPluginPublish } from '@/features/plugin/plugin-publish'
 import { recordPromptCopy } from '@/features/plugin/plugin-prompt-copy'
 import {
   canRereleasePluginVersion,
@@ -102,6 +102,8 @@ export function PluginDetailPage() {
   const locale = i18n.resolvedLanguage ?? i18n.language
   const [copies, setCopies] = useState<Record<string, number>>({})
   const [retryErrorKey, setRetryErrorKey] = useState<string | null>(null)
+  // 构建重试的失败与重试发布分开存：两者按钮同列，混用一个 key 会让错误提示串到另一个按钮上。
+  const [buildRetryErrorKey, setBuildRetryErrorKey] = useState<string | null>(null)
   const [fileBrowserOpen, setFileBrowserOpen] = useState(true)
   const [previewNode, setPreviewNode] = useState<FileTreeNode | null>(null)
   // 重发对话框的三件状态与技能详情页同名同义：来源版本 / 新版本号 / 待确认的提示码。
@@ -231,6 +233,9 @@ export function PluginDetailPage() {
     : null
   // 按技能详情页口径，待审核的 owner 预览会将可见性入口置灰。
   const hasPendingOwnerPreview = ownerPreviewVersion?.status === 'PENDING_REVIEW'
+  // 服务端构建：在途与失败两种形态都挂在「待审核版本」格里，与待审核互斥（构建成功后才进审核）。
+  const isBuildInFlight = ownerPreviewVersion?.status === 'BUILDING'
+  const hasBuildFailed = ownerPreviewVersion?.status === 'BUILD_FAILED'
   const hasRejectedOwnerPreview = ownerPreviewVersion?.status === 'REJECTED'
   // 与技能侧同一张「待审核新版本」卡的条件：已上架 + 有一个待审的 owner 预览。
   const hasPublishedPendingReview = Boolean(publishedVersion && hasPendingOwnerPreview)
@@ -289,6 +294,17 @@ export function PluginDetailPage() {
       // 与技能侧同口径：重试发布改变了版本状态，详情、版本历史与「我的插件」列表一起失效，
       // 否则用户从详情返回列表时看到的还是旧的待审状态。
       void detail.refetch()
+      void queryClient.invalidateQueries({ queryKey: ['plugins'] })
+    },
+  })
+
+  // 重试构建：与上面重试发布同形，但改的是「版本还没产物」那种失败。
+  // 成功后版本回到 BUILDING，轮询（PLUGIN_IN_FLIGHT_STATUSES 含 BUILDING）会接手后续刷新。
+  const buildRetry = useMutation({
+    mutationFn: (version: string) => retryPluginBuild(namespace, slug, version),
+    onSuccess: () => {
+      void detail.refetch()
+      void versions.refetch()
       void queryClient.invalidateQueries({ queryKey: ['plugins'] })
     },
   })
@@ -1146,10 +1162,28 @@ export function PluginDetailPage() {
                   {t('plugin.detail.lifecyclePendingVersionLabel')}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-foreground">
-                  {hasPendingOwnerPreview && ownerPreviewVersion
-                    ? t('plugin.detail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
-                    : t('plugin.detail.lifecycleNoPendingVersion')}
+                  {isBuildInFlight && ownerPreviewVersion
+                    ? t('plugin.detail.lifecycleBuildingValue', { version: ownerPreviewVersion.version })
+                    : hasBuildFailed && ownerPreviewVersion
+                      ? t('plugin.detail.lifecycleBuildFailedValue', { version: ownerPreviewVersion.version })
+                      : hasPendingOwnerPreview && ownerPreviewVersion
+                        ? t('plugin.detail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
+                        : t('plugin.detail.lifecycleNoPendingVersion')}
                 </div>
+                {isBuildInFlight && (
+                  <p className="mt-1 text-xs text-muted-foreground">{t('plugin.detail.lifecycleBuildingHint')}</p>
+                )}
+                {hasBuildFailed && (
+                  <>
+                    <p className="mt-1 text-xs text-muted-foreground">{t('plugin.detail.lifecycleBuildFailedHint')}</p>
+                    {ownerPreviewVersion?.buildError && (
+                      // 两行截断 + title 全文：失败原因来自容器输出，可能很长，卡片不能被它撑开。
+                      <p className="mt-1 line-clamp-2 text-xs text-destructive" title={ownerPreviewVersion.buildError}>
+                        {ownerPreviewVersion.buildError}
+                      </p>
+                    )}
+                  </>
+                )}
               </div>
               <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
@@ -1164,6 +1198,25 @@ export function PluginDetailPage() {
               {detail.data.status === 'ACTIVE' && !detail.data.hidden && publishedVersion && (
                <PluginVisibilityDialog key={(user?.userId ?? 'anonymous') + '/' + coordinate} namespace={namespace} slug={slug}
                   visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasPendingOwnerPreview} />
+              )}
+              {hasBuildFailed && ownerPreviewVersion?.version && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" size="sm" data-analytics-id="plugin.build.retry"
+                    disabled={buildRetry.isPending}
+                    onClick={() => {
+                      setBuildRetryErrorKey(null)
+                      buildRetry.mutate(ownerPreviewVersion.version as string, {
+                        onError: error => setBuildRetryErrorKey(describePublishRetryError(error).i18nKey),
+                      })
+                    }}>
+                    {buildRetry.isPending
+                      ? t('plugin.detail.lifecycleBuildRetrying')
+                      : t('plugin.detail.lifecycleBuildRetry')}
+                  </Button>
+                  {buildRetryErrorKey && (
+                    <span role="alert" className="text-sm text-destructive">{t(buildRetryErrorKey)}</span>
+                  )}
+                </div>
               )}
               <PluginLifecycleControl namespace={namespace} slug={slug} name={displayName}
                 status={detail.data.status} canManage hasPublishedVersion={Boolean(publishedVersion)} />

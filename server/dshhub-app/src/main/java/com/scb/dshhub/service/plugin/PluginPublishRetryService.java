@@ -32,8 +32,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 手动重试发布（design §5.2 手动重试行 / §7.2，tasks.md T13 的
- * {@code POST /api/v1/plugins/{ns}/{slug}/versions/{version}/publish {action: RETRY}}）。
+ * 手动重试发布（design §5.2 手动重试行 / §7.2，端点
+ * {@code POST /api/v1/plugins/{ns}/{slug}/versions/{version}/retry}，不带请求体）。
  *
  * <p>三条硬规则：
  * <ol>
@@ -101,12 +101,17 @@ public class PluginPublishRetryService {
         PluginVersion pluginVersion = versions.findByPluginIdAndVersion(plugin.getId(), version)
                 .orElseThrow(() -> new DomainNotFoundException("error.notFound", version));
 
-        PluginPublicationTask task = publicationTasks.findByVersionId(pluginVersion.getId())
-                .orElseThrow(() -> new IllegalStateException("publication task disappeared"));
-
-        assertAllowedToRetry(plugin, pluginVersion, task, actorId, roles, platformRoles);
+        // 先判「这个版本是否处在可重试的族」，再取任务行：没有任何代发任务的版本（比如刚上传、
+        // 还在扫描的私有版本）本来就不可重试，若先取任务行，这里会以一个 500 暴露给调用方。
+        assertAllowedToRetry(plugin, pluginVersion, actorId, roles, platformRoles);
 
         Instant now = Instant.now(clock);
+        PluginPublicationTask task = publicationTasks.findByVersionId(pluginVersion.getId())
+                .orElseThrow(() -> notRetryable());
+        if (pluginVersion.getStatus() == PluginVersionStatus.PUBLISHING && !isAlreadyQueued(task, now)) {
+            // PUBLISHING 只有「已在队列里等着」才算可重试；正在尝试中的那一次不重排。
+            throw notRetryable();
+        }
         if (isAlreadyQueued(task, now)) {
             // 幂等：重复调用不改首次审计（design §5.2 手动重试行）。
             return;
@@ -118,7 +123,12 @@ public class PluginPublishRetryService {
         record(actorId, plugin, pluginVersion, context);
     }
 
-    private void assertAllowedToRetry(Plugin plugin, PluginVersion version, PluginPublicationTask task,
+    private static DomainConflictException notRetryable() {
+        // 固定文案、不解释来源差异（npm/git 与状态不满足同一句话）。
+        return new DomainConflictException("plugin.error.publishNotRetryable", NOT_RETRYABLE, Map.of());
+    }
+
+    private void assertAllowedToRetry(Plugin plugin, PluginVersion version,
                                       String actorId, Map<Long, NamespaceRole> roles,
                                       Set<String> platformRoles) {
         boolean author = actorId != null && actorId.equals(version.getCreatedBy());
@@ -131,17 +141,17 @@ public class PluginPublishRetryService {
         }
         if (!version.getSubmissionSource().requiresPublication()) {
             // npm 来源本来就在源上，没有可重试的发布步骤；固定文案，不解释来源差异。
-            throw new DomainConflictException("plugin.error.publishNotRetryable", NOT_RETRYABLE, Map.of());
+            throw notRetryable();
         }
         PluginVersionStatus status = version.getStatus();
-        if (status != PluginVersionStatus.PUBLISH_FAILED
-                && !(status == PluginVersionStatus.PUBLISHING
-                    && isAlreadyQueued(task, Instant.now(clock)))) {
-            throw new DomainConflictException("plugin.error.publishNotRetryable", NOT_RETRYABLE, Map.of());
+        if (status != PluginVersionStatus.PUBLISH_FAILED && status != PluginVersionStatus.PUBLISHING) {
+            // 只有「代发失败」与「已入队但还没跑到」两族可重试；PUBLISHING 那族还要任务行确认
+            // 它是在排队而不是正在尝试，那一层判定在取到任务行之后做。
+            throw notRetryable();
         }
         if (plugin.isPublished() || plugin.getStatus() == PluginStatus.ARCHIVED) {
             // 父插件已上架说明已有可安装版本，这个版本的重试入口没有意义；归档后不允许再往市场推。
-            throw new DomainConflictException("plugin.error.publishNotRetryable", NOT_RETRYABLE, Map.of());
+            throw notRetryable();
         }
     }
 

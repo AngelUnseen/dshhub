@@ -213,6 +213,21 @@ class PluginPublishRetryServiceTest {
                 () -> service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null));
     }
 
+    @Test
+    @DisplayName("没有任何代发任务的版本：409 固定文案，而不是 500")
+    void aVersionWithoutAPublicationTaskIsRefusedNotCrashed() {
+        // 刚上传、还在扫描/草稿态的版本没有代发任务行。取任务行先于状态判定时，这种请求
+        // 会以一个 500 抛给调用方——而它本来就是「不可重试」，应该是固定文案的 409。
+        when(publicationTasks.findByVersionId(VERSION_ID)).thenReturn(Optional.empty());
+
+        var failure = assertThrows(LocalizedDomainException.class,
+                () -> service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null));
+
+        assertThat(failure.statusCode()).isEqualTo(409);
+        assertThat(failure.errorCode()).isEqualTo("PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE");
+        verify(versions, never()).save(any());
+    }
+
     private PluginVersion approvedZipVersion() {
         PluginVersion zipVersion = new PluginVersion(PLUGIN_ID, "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, AUTHOR);

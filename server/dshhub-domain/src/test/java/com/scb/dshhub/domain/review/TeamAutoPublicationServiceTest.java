@@ -251,7 +251,8 @@ class TeamAutoPublicationServiceTest {
         setId(pluginVersion, PLUGIN_VERSION_ID);
         pluginVersion.setStatus(com.scb.dshhub.domain.plugin.PluginVersionStatus.PENDING_REVIEW);
         pluginVersion.setRequestedVisibility(com.scb.dshhub.domain.plugin.PluginVisibility.NAMESPACE_ONLY);
-        pluginTask = ReviewTask.forPluginVersion(PLUGIN_VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", MEMBER);
+        pluginTask = ReviewTask.forPluginVersion(PLUGIN_VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", MEMBER,
+                ReviewKind.FIRST_PUBLISH);
         setId(pluginTask, PLUGIN_TASK_ID);
         pluginTask.captureAutoPublicationEligibility(member.getTeamAutoPublicationGrantId(), true);
         pluginAudit = new SecurityAudit(PLUGIN_VERSION_ID,

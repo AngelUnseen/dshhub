@@ -115,7 +115,7 @@ class PluginRereleaseAppServiceTest {
                 .thenAnswer(invocation -> stream("- remove: demo\n"));
 
         when(versions.findByPluginIdAndVersion(PLUGIN_ID, "1.0.1")).thenReturn(Optional.empty());
-        when(acceptService.accept(any(), any(), any(), any(), anyString(), eq(false), any(), any()))
+        when(acceptService.accept(any(), any(), any(), any(), anyString(), eq(false), any(), any(), any()))
                 .thenReturn(PluginSubmitAccepted.of(NEW_VERSION_ID));
 
         plugin = plugin();
@@ -128,7 +128,8 @@ class PluginRereleaseAppServiceTest {
 
         service = new PluginRereleaseAppService(governance, versions, files, namespaces, storage,
                 intake, acceptService, validator, new ObjectMapper(), auditLogService,
-                mock(RequestIdAccessor.class));
+                mock(RequestIdAccessor.class),
+                new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(), new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2000, 209715200L, 8388608L, 524288L, 10, 8388608L));
     }
 
     @Test
@@ -167,7 +168,7 @@ class PluginRereleaseAppServiceTest {
                 Map.of(NAMESPACE_ID, NamespaceRole.OWNER), false, auditContext);
 
         verify(acceptService).accept(any(), any(), any(), eq(PluginVisibility.PUBLIC),
-                eq("user-1"), eq(false), eq(null), eq(auditContext));
+                eq("user-1"), eq(false), eq(null), eq(auditContext), any());
     }
 
     @Test
@@ -196,7 +197,7 @@ class PluginRereleaseAppServiceTest {
 
         ArgumentCaptor<PluginPublishCommand> command = ArgumentCaptor.forClass(PluginPublishCommand.class);
         verify(acceptService).accept(any(), command.capture(), any(), any(), anyString(), eq(false),
-                any(), any());
+                any(), any(), any());
         assertThat(command.getValue().displayName()).isEqualTo("演示插件");
         assertThat(command.getValue().shortDescription()).isEqualTo("一句话");
         assertThat(command.getValue().overview()).isNull();
@@ -217,7 +218,7 @@ class PluginRereleaseAppServiceTest {
 
         ArgumentCaptor<PluginPublishCommand> command = ArgumentCaptor.forClass(PluginPublishCommand.class);
         verify(acceptService).accept(any(), command.capture(), any(), any(), anyString(), eq(false),
-                any(), any());
+                any(), any(), any());
         assertThat(command.getValue().displayName()).isNull();
         assertThat(command.getValue().shortDescription()).isEqualTo("一句话");
     }
@@ -246,7 +247,7 @@ class PluginRereleaseAppServiceTest {
                 Map.of(NAMESPACE_ID, NamespaceRole.OWNER), true, auditContext);
 
         assertThat(rereleased.getId()).isEqualTo(NEW_VERSION_ID);
-        verify(acceptService).accept(any(), any(), any(), any(), anyString(), eq(false), any(), any());
+        verify(acceptService).accept(any(), any(), any(), any(), anyString(), eq(false), any(), any(), any());
     }
 
     @Test

@@ -40,12 +40,8 @@ public class PluginScannerAdapter implements SecurityScanner {
 
     /** 终态原因里最多保留几条工具错误，以及整句/单条的长度上限（它会进审计并被界面展示）。 */
     private static final int MAX_REASON_ERRORS = 3;
-    private static final int MAX_REASON_PART_CHARS = 200;
-    private static final int MAX_REASON_CHARS = 400;
-
-    /** 容器内绝对路径：{@code /tmp/dshhub-plugin-scans/x/package}、{@code C:\...}。 */
-    private static final java.util.regex.Pattern ABSOLUTE_PATH = java.util.regex.Pattern.compile(
-            "(?:[A-Za-z]:\\\\[^\\s:,;\"]*|/(?:tmp|var|home|root|Users|opt|private|mnt)/[^\\s:,;\"]*)");
+    private static final int MAX_REASON_CHARS =
+            com.scb.dshhub.infra.plugin.redaction.PackageReasonRedactor.MAX_REASON_CHARS;
 
     private final PluginScannerService scanner;
 
@@ -241,11 +237,6 @@ public class PluginScannerAdapter implements SecurityScanner {
 
     /** 去掉容器内绝对路径与换行，避免把宿主机/容器目录带进审计与界面。 */
     private static String sanitizeReasonPart(String raw) {
-        if (raw == null) {
-            return "";
-        }
-        String text = ABSOLUTE_PATH.matcher(raw).replaceAll("<package>");
-        text = text.replaceAll("[\\r\\n\\t]+", " ").trim();
-        return text.length() > MAX_REASON_PART_CHARS ? text.substring(0, MAX_REASON_PART_CHARS) : text;
+        return com.scb.dshhub.infra.plugin.redaction.PackageReasonRedactor.part(raw);
     }
 }

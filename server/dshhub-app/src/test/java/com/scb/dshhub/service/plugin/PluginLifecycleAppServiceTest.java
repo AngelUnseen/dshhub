@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 
@@ -69,7 +70,9 @@ class PluginLifecycleAppServiceTest {
             mock(PluginVersionAcceptService.class),
             new PluginPackageValidator(new com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser()),
             new com.fasterxml.jackson.databind.ObjectMapper(),
-            audit, requestId);
+            audit, requestId,
+            new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
+            new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2000, 209715200L, 8388608L, 524288L, 10, 8388608L));
     private final PluginLifecycleAppService service = new PluginLifecycleAppService(namespaces, plugins, versions,
             governance, rerelease, index, requestId);
     /** 所有者：作者本人，空间普通成员但不是管理员（技能侧 owner 可归档，插件侧同口径）。 */
@@ -278,7 +281,7 @@ class PluginLifecycleAppServiceTest {
         PluginVersion version = version("1.0.0", 3L);
         ReflectionTestUtils.setField(version, "status", PluginVersionStatus.PENDING_REVIEW);
         com.scb.dshhub.domain.review.ReviewTask task = com.scb.dshhub.domain.review.ReviewTask
-                .forPluginVersion(3L, 2L, 1L, "1.0.0", "author");
+                .forPluginVersion(3L, 2L, 1L, "1.0.0", "author", ReviewKind.FIRST_PUBLISH);
         when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
         when(reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
                 com.scb.dshhub.domain.review.ReviewSubjectType.PLUGIN_VERSION, 3L,
@@ -296,7 +299,7 @@ class PluginLifecycleAppServiceTest {
         PluginVersion version = version("1.0.0", 3L);
         ReflectionTestUtils.setField(version, "status", PluginVersionStatus.PENDING_REVIEW);
         com.scb.dshhub.domain.review.ReviewTask task = com.scb.dshhub.domain.review.ReviewTask
-                .forPluginVersion(3L, 2L, 1L, "1.0.0", "someone-else");
+                .forPluginVersion(3L, 2L, 1L, "1.0.0", "someone-else", ReviewKind.FIRST_PUBLISH);
         when(versions.findByPluginIdAndVersion(2L, "1.0.0")).thenReturn(Optional.of(version));
         when(reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
                 com.scb.dshhub.domain.review.ReviewSubjectType.PLUGIN_VERSION, 3L,

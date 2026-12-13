@@ -24,6 +24,7 @@
 | 异常与响应错误 | [错误处理](./error-handling.md) |
 | 发布、下载、删除、授权行为变化，或日志、审计、追踪 | [日志](./logging-guidelines.md) |
 | 扫描、队列、超时、重试或 Python Scanner 本体 | [扫描集成](./scanning-integration.md) |
+| 插件源码包受理、服务端构建、builder 容器、产物落库或重试 | [服务端构建](./plugin-build.md) |
 | 实现与审查收尾 | [后端质量](./quality-guidelines.md)、[测试入口](../testing/index.md) |
 
 生命周期修改读 [正式生命周期文档](../../../docs/14-skill-lifecycle.md) 及对应源码、测试；

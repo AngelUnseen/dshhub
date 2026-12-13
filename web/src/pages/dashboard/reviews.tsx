@@ -26,11 +26,11 @@ import { ProfileReviewTable } from './profile-review-table'
 const PAGE_SIZE = 20
 
 export function reviewTaskKind(review: ReviewTask): string {
-  if (review.subjectType === 'PLUGIN_VERSION') return 'PLUGIN_VERSION'
+  // 申请事项随任务落库；旧响应缺字段时才按主体类型兜底。
   if (review.reviewKind) return review.reviewKind
   if (review.subjectType === 'SUITE_VERSION') return 'SUITE_PUBLISH'
   if (review.subjectType === 'SKILL_METADATA') return review.requestedVisibility ? 'VISIBILITY_CHANGE' : 'AVATAR_CHANGE'
-  return 'SKILL_VERSION'
+  return review.requestedVisibility ? 'VISIBILITY_CHANGE' : 'FIRST_PUBLISH'
 }
 
 /** One authorized queue, regardless of namespace entry point. */
@@ -116,7 +116,7 @@ export function ReviewsPage() {
   const renderMetadata = (review: ReviewTask) => {
     const kind = reviewTaskKind(review)
     return <>
-      <span className="inline-flex rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">{t(kind === 'PLUGIN_VERSION' ? 'plugin.review.kind' : kind === 'AVATAR_CHANGE' && review.avatarRemoval ? 'reviewCenter.kind.AVATAR_REMOVAL' : `reviewCenter.kind.${kind}`)}</span>
+      <span className="inline-flex rounded-full bg-secondary px-2.5 py-1 text-xs font-medium">{t(kind === 'AVATAR_CHANGE' && review.avatarRemoval ? 'reviewCenter.kind.AVATAR_REMOVAL' : `reviewCenter.kind.${kind}`)}</span>
       {applied.status !== 'PENDING' && <span className="mt-1 block text-xs text-muted-foreground">{t(`reviewCenter.status.${review.status}`)}</span>}
       {review.scanVerdict && <VerdictBadge compact verdict={review.scanVerdict} />}
       {review.decisionMethod && (

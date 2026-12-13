@@ -91,6 +91,8 @@ public class ReviewPluginDetailAppService {
     private final PluginStagedFileIndexCache pluginStagedFileIndexCache;
     private final PluginStagedFileProperties pluginStagedFileProperties;
     private final ArchiveLimits archiveLimits;
+    /** 构建开关与源码上限：审核看的是源码行，逐文件行数可能超过发布包上限。 */
+    private final com.scb.dshhub.config.PluginBuildProperties buildProperties;
     private final AuditLogService auditLogService;
     private final ObjectMapper objectMapper;
     private final RequestIdAccessor requestIdAccessor;
@@ -111,6 +113,7 @@ public class ReviewPluginDetailAppService {
                                         PluginStagedFileIndexCache pluginStagedFileIndexCache,
                                         PluginStagedFileProperties pluginStagedFileProperties,
                                         ArchiveLimits archiveLimits,
+                                        com.scb.dshhub.config.PluginBuildProperties buildProperties,
                                         AuditLogService auditLogService, ObjectMapper objectMapper,
                                         RequestIdAccessor requestIdAccessor,
                                         MeterRegistry meterRegistry,
@@ -128,6 +131,7 @@ public class ReviewPluginDetailAppService {
         this.pluginStagedFileIndexCache = pluginStagedFileIndexCache;
         this.pluginStagedFileProperties = pluginStagedFileProperties;
         this.archiveLimits = archiveLimits;
+        this.buildProperties = buildProperties;
         this.auditLogService = auditLogService;
         this.objectMapper = objectMapper;
         this.requestIdAccessor = requestIdAccessor;
@@ -165,8 +169,22 @@ public class ReviewPluginDetailAppService {
         }
 
         PluginVersion version = version(task);
+        Map<String, Object> build = com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload
+                .build(version.getSourcePayload());
         return new PluginVersionReview(plugin(task).getPackageName(), version.getVersion(),
-                version.getSha512(), version.getId(), visibilityChange(task, version));
+                version.getSha512(), version.getId(), visibilityChange(task, version),
+                stringOrNull(build.get("sourceFingerprint")),
+                stringOrNull(build.get("builderImageDigest")),
+                stringOrNull(build.get("packageManager")));
+    }
+
+    /** 构建记录里的可选文本；空串与缺键一律当「没有取证」，不让界面显示一个空占位。 */
+    private static String stringOrNull(Object value) {
+        if (value == null) {
+            return null;
+        }
+        String text = String.valueOf(value);
+        return text.isBlank() ? null : text;
     }
 
     private PluginVersion version(ReviewTask task) {
@@ -436,11 +454,26 @@ public class ReviewPluginDetailAppService {
      * 历史版本（V10013 之前受理）只有整包，继续走 tarball，行为与升级前一致。
      */
     private VersionContentSource openSource(PluginVersion version, Operation operation) {
-        Optional<StagedFileListing> stored = storedFileReader.listing(version, archiveLimits);
+        Optional<StagedFileListing> stored = storedFileReader.listing(version, limitsFor(version));
         if (stored.isPresent()) {
             return new StoredContentSource(version, stored.get());
         }
         return new TarballContentSource(version, materializeVersion(version, operation));
+    }
+
+    /**
+     * 这个版本该按哪套上限读。
+     *
+     * <p>构建过的版本，{@code plugin_file} 里是作者的<b>源码</b>：{@code test/} 与 fixture 都在，
+     * 条目数天然超过发布包上限。按产物上限读会让审核员看不到自己正要审的那棵树。
+     * 判定只看 {@code source_payload.build} 有没有写过——那是「本次受理判定了要构建」的唯一痕迹。
+     */
+    private ArchiveLimits limitsFor(PluginVersion version) {
+        boolean sourceRows = !com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload
+                .build(version.getSourcePayload()).isEmpty();
+        return sourceRows && buildProperties.isEnabled()
+                ? buildProperties.sourceLimits(archiveLimits)
+                : archiveLimits;
     }
 
     /**

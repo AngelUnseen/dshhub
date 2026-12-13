@@ -845,7 +845,35 @@ SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
 - `scripts/verify-scanner.sh`
 - `docs/security-scanning.md`
 
-## 12 数据迁移
+## 12 服务端构建服务（builder）
+
+作者上传的是**源码树**（`package.json` + lockfile）时，安装依赖与执行 `build` 由独立容器完成，
+后端进程内不执行任何作者代码。时序、判定与状态机见[插件构建与发布](./28-plugin-build-and-publish.md)。
+
+- 开关：`DSHHUB_PLUGIN_BUILD_ENABLED=true`（默认 `false`；关闭时源码包按「请上传构建产物」拒绝，
+  链路与改造前一致，可作为回退手段）
+- 地址：`DSHHUB_PLUGIN_BUILD_URL`（compose 默认 `http://localhost:8090`）
+- 预算：`DSHHUB_PLUGIN_BUILD_TIMEOUT`（默认 `260s`）必须**大于** builder 内部硬超时
+  `DSHHUB_BUILDER_BUILD_TIMEOUT_SECONDS`（默认 `240`），且**小于** `DSHHUB_PLUGIN_BUILD_LEASE`
+  （默认 `10m`）；三者关系在应用启动时校验，配反了会直接启动失败，而不是产出两份产物
+- 重试：`DSHHUB_PLUGIN_BUILD_MAX_ATTEMPTS`（默认 `3`）、`DSHHUB_PLUGIN_BUILD_RETRY_BACKOFF`（默认 `30s`）
+- 源码受理上限：`DSHHUB_PLUGIN_BUILD_SOURCE_MAX_ENTRIES` / `_MAX_UNCOMPRESSED_BYTES` / `_MAX_ENTRY_BYTES`，
+  与发布包上限取较大者；产物仍按发布包上限判
+
+网络与隔离（`docker-compose.yml` 的 `builder` 服务）：
+
+- builder 只接 `builder_egress` 网络，与数据库、Redis、对象存储不同网；后端经端口映射访问它
+- `read_only` 根文件系统 + `tmpfs /work`、`cap_drop: ALL`、`no-new-privileges`、`mem_limit`/`cpus`/`pids_limit` 限制
+- 容器内 `/work` 每次请求独立目录，构建结束后清理；输出只有整包 gzip tarball
+- 构建脚本的临时目录不是共享 `/tmp`：`TMPDIR`/`TMP`/`TEMP` 指向本请求目录下的 `tmp/`，
+  否则 `os.tmpdir()` 会撞只读根文件系统（`EROFS`），而这是 bundler / tsc 的常规用法
+- 条目清单上限 `DSHHUB_BUILDER_MAX_LISTING_BYTES`（默认 4 MiB）：清单必须整份读到才能判
+  包装目录与越界路径，读不全直接 `too_many_entries`——不要为了「能跑」把它调小或忽略
+
+上线顺序：先起 builder 并确认 `/health` 通过，再打开 `DSHHUB_PLUGIN_BUILD_ENABLED`。
+顺序反了会让每次源码发布都落到「构建服务不可用」的终态失败（可重试，但作者要先等一轮）。
+
+## 13 数据迁移
 
 Flyway 仍是唯一 schema 变更入口：
 

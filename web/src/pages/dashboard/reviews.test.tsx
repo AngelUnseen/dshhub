@@ -94,7 +94,7 @@ describe('unified review center', () => {
   })
 
   it('does not infer a version update or replace its primary request kind with attached avatar changes', () => {
-    expect(reviewTaskKind({ subjectType: 'SKILL_VERSION' } as ReviewTask)).toBe('SKILL_VERSION')
+    expect(reviewTaskKind({ subjectType: 'SKILL_VERSION' } as ReviewTask)).toBe('FIRST_PUBLISH')
     expect(reviewTaskKind({ subjectType: 'SKILL_METADATA', requestedVisibility: 'PUBLIC', avatarRemoval: true } as ReviewTask)).toBe('VISIBILITY_CHANGE')
     mocks.list.mockReturnValue({ data: { items: [{ id: 2, subjectType: 'SKILL_VERSION', reviewKind: 'VERSION_UPDATE', avatarRemoval: true, status: 'PENDING', submittedAt: '2026-11-05T10:00:00Z' }], totalElements: 1, totalPages: 1 }, refetch: mocks.refetch })
     renderPage()

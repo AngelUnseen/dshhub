@@ -7,6 +7,8 @@ import java.util.Set;
 final class SitePresentationSchema {
     static final Set<String> LOCALES = Set.of("en", "zh", "ko", "ru");
     static final Map<String, Set<String>> TEXT_SLOTS = Map.of(
+            // The download band carries no editable text; only the homepage module switch applies.
+            "clientDownload", Set.of(),
             "curated", Set.of(),
             "hero", Set.of("badge", "title", "description", "primaryActionLabel", "secondaryActionLabel", "searchPlaceholder", "previewTitle", "previewCaption", "previewPublishTitle", "previewPublishDescription", "highlightSelfHosted", "highlightGovernance", "highlightMultiClient", "highlightTraceable"),
             "capabilities", Set.of("eyebrow", "title", "description", "secureTitle", "secureDescription", "communityTitle", "communityDescription", "integrationTitle", "integrationDescription", "versionControlTitle", "versionControlDescription", "cliTitle", "cliDescription", "governanceTitle", "governanceDescription"),
@@ -17,6 +19,7 @@ final class SitePresentationSchema {
             "cta", Set.of("title", "description", "primaryActionLabel", "secondaryActionLabel"),
             "footer", Set.of("description", "copyright", "productTitle", "developersTitle", "projectTitle", "resourcesTitle", "marketLabel", "publishLabel", "consoleLabel", "documentationLabel", "cliPackageLabel", "repositoryLabel", "licenseLabel", "contributingLabel", "changelogLabel", "codeOfConductLabel", "communityLabel", "privacyLabel", "termsLabel"));
     static final Map<String, Set<String>> ITEM_SLOTS = Map.of(
+            "clientDownload", Set.of(),
             "curated", Set.of(),
             "hero", Set.of("preview", "highlights", "primaryAction", "secondaryAction"),
             "capabilities", Set.of("secure", "community", "integration", "versionControl", "cli", "governance"),

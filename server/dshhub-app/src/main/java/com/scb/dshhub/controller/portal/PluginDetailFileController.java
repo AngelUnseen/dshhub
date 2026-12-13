@@ -50,7 +50,8 @@ public class PluginDetailFileController {
         var limits = listing.limits();
         var entries = listing.entries().stream().map(entry -> new PluginStagedFileListingResponse.Entry(
                 entry.path(), entry.size(), entry.binary(), entry.sensitive())).toList();
-        var response = new PluginStagedFileListingResponse(listing.sha512(), listing.indexedAt(),
+        var response = new PluginStagedFileListingResponse(listing.sha512(), listing.fingerprint(),
+                listing.indexedAt(),
                 listing.entryCount(), listing.totalBytes(), new PluginStagedFileListingResponse.Limits(
                 limits.maxEntries(), limits.maxUncompressedBytes(), limits.maxEntryBytes(),
                 limits.maxTextBytes(), limits.maxRatio()), entries);

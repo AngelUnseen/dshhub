@@ -34,8 +34,10 @@ class PluginLifecycleProjectionServiceTest {
     private final PluginVersionRepository versions = mock(PluginVersionRepository.class);
     private final PluginPublicationTaskRepository publicationTasks =
             mock(PluginPublicationTaskRepository.class);
+    private final com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository buildTasks =
+            mock(com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository.class);
     private final PluginLifecycleProjectionService service =
-            new PluginLifecycleProjectionService(versions, publicationTasks,
+            new PluginLifecycleProjectionService(versions, publicationTasks, buildTasks,
                     new com.fasterxml.jackson.databind.ObjectMapper());
 
     @Test

@@ -13,10 +13,14 @@ import {
 } from './plugin-error-codes'
 
 describe('T01 frozen errorCode set (§7.4.1)', () => {
-  it('contains exactly 50 synchronous codes plus 3 asynchronous scan codes', () => {
+  it('contains exactly 52 synchronous codes plus 3 asynchronous scan codes', () => {
     // 预检不落中间物后，5 条「凭据失效」码随存储一并下线。
-    expect(PLUGIN_ERROR_CODES).toHaveLength(53)
-    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(53)
+    // 服务端构建落地时新增 2 条（53 → 55）：`PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE`
+    // 与 `PLUGIN_PACKAGE_BUILD_REQUIRED`——前者是「只有构建失败才可重试」的冲突码，
+    // 后者是「这个包必须先在服务端构建」的受理时拒绝码。两者都是新的失败形态，
+    // 不登记就会塌成通用兜底句，作者不知道下一步该改包还是该点重试。
+    expect(PLUGIN_ERROR_CODES).toHaveLength(55)
+    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(55)
     expect(PLUGIN_ERROR_CODES.slice(-3)).toEqual([
       'PLUGIN_SCAN_RED_LINE',
       'PLUGIN_SCAN_FAILED',
@@ -25,8 +29,10 @@ describe('T01 frozen errorCode set (§7.4.1)', () => {
   })
 
   it('uses the PLUGIN_{FAMILY}_{REASON} naming rule', () => {
+    // PACKAGE 族由服务端构建引入：拒绝的原因在「包本身要构建」，既不属于 CONFLICT
+    // （不是坐标冲突），也不属于 VALIDATION（包内容本身合法）。
     const families = [
-      'VALIDATION', 'CONFLICT', 'GIT', 'NPM', 'ARCHIVE', 'FILE', 'AUTH', 'RATE', 'PREVIEW', 'SCAN',
+      'VALIDATION', 'CONFLICT', 'PACKAGE', 'GIT', 'NPM', 'ARCHIVE', 'FILE', 'AUTH', 'RATE', 'PREVIEW', 'SCAN',
     ]
     for (const code of PLUGIN_ERROR_CODES) {
       expect(code).toMatch(/^PLUGIN_([A-Z]+)_[A-Z0-9_]+$/)

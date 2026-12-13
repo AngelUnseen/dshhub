@@ -36,6 +36,10 @@ public class ReviewTask {
     private String subjectVersion;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "review_kind", nullable = false, length = 32)
+    private ReviewKind reviewKind;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "previous_visibility", length = 20)
     private com.scb.dshhub.domain.skill.SkillVisibility previousVisibility;
 
@@ -122,6 +126,17 @@ public class ReviewTask {
 
     public ReviewTask(Long skillVersionId, Long skillId, Long namespaceId,
                       String skillVersion, String submittedBy) {
+        this(skillVersionId, skillId, namespaceId, skillVersion, submittedBy, ReviewKind.FIRST_PUBLISH);
+    }
+
+    /**
+     * Creates a typed Skill version review with an explicit request kind.
+     *
+     * <p>提交方必须按“提交时该技能是否已有已发布版本”传入 {@link ReviewKind#forVersionSubmission}
+     * 的结果；该值随任务落库，读取端不再重新推导。
+     */
+    public ReviewTask(Long skillVersionId, Long skillId, Long namespaceId,
+                      String skillVersion, String submittedBy, ReviewKind reviewKind) {
         this.skillVersionId = skillVersionId;
         this.skillId = skillId;
         this.namespaceId = namespaceId;
@@ -131,6 +146,7 @@ public class ReviewTask {
         this.subjectId = skillId;
         this.subjectVersionId = skillVersionId;
         this.subjectVersion = skillVersion;
+        this.reviewKind = reviewKind;
     }
 
     /** Creates a typed Suite review without populating legacy Skill-specific columns. */
@@ -148,16 +164,22 @@ public class ReviewTask {
         task.subjectVersion = suiteVersion;
         task.namespaceId = namespaceId;
         task.submittedBy = submittedBy;
+        task.reviewKind = ReviewKind.SUITE_PUBLISH;
         return task;
     }
 
-    /** Creates a typed Plugin review without populating legacy Skill-specific columns. */
+    /**
+     * Creates a typed Plugin review without populating legacy Skill-specific columns.
+     *
+     * <p>插件与技能共用同一组事项：提交时按是否存在已发布版本区分首次上架与版本更新。
+     */
     public static ReviewTask forPluginVersion(
             Long pluginVersionId,
             Long pluginId,
             Long namespaceId,
             String pluginVersion,
-            String submittedBy
+            String submittedBy,
+            ReviewKind reviewKind
     ) {
         ReviewTask task = new ReviewTask();
         task.subjectType = ReviewSubjectType.PLUGIN_VERSION;
@@ -166,6 +188,7 @@ public class ReviewTask {
         task.subjectVersion = pluginVersion;
         task.namespaceId = namespaceId;
         task.submittedBy = submittedBy;
+        task.reviewKind = reviewKind;
         return task;
     }
 
@@ -173,7 +196,7 @@ public class ReviewTask {
             com.scb.dshhub.domain.plugin.PluginVersion version,
             com.scb.dshhub.domain.plugin.PluginVisibility target, String actor) {
         ReviewTask task = forPluginVersion(version.getId(), plugin.getId(), plugin.getNamespaceId(),
-                "visibility:" + UUID.randomUUID(), actor);
+                "visibility:" + UUID.randomUUID(), actor, ReviewKind.VISIBILITY_CHANGE);
         task.pluginPreviousVisibility = plugin.getVisibility();
         task.pluginRequestedVisibility = target;
         return task;
@@ -190,6 +213,7 @@ public class ReviewTask {
         task.namespaceId = namespaceId;
         task.submittedBy = actor;
         task.avatarCandidateId = candidateId;
+        task.reviewKind = ReviewKind.AVATAR_CHANGE;
         return task;
     }
 
@@ -200,8 +224,11 @@ public class ReviewTask {
         task.previousVisibility = skill.getVisibility();
         task.requestedVisibility = target;
         task.visibilityVersionId = skill.getLatestVersionId();
+        task.reviewKind = ReviewKind.VISIBILITY_CHANGE;
         return task;
     }
+
+    public ReviewKind getReviewKind() { return reviewKind; }
 
     public com.scb.dshhub.domain.skill.SkillVisibility getPreviousVisibility() { return previousVisibility; }
     public com.scb.dshhub.domain.skill.SkillVisibility getRequestedVisibility() { return requestedVisibility; }

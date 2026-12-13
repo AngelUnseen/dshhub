@@ -7,8 +7,17 @@ import { Button } from '@/shared/ui/button'
 
 export type PluginLifecycle = 'PENDING' | 'PUBLISHED' | 'HIDDEN' | 'ARCHIVED'
 
-/** 插件生命周期版本快照；与技能侧 `SkillLifecycleVersionResponse` 同一组字段。 */
-export type PluginLifecycleVersion = components['schemas']['PluginLifecycleVersionResponse']
+/**
+ * 插件生命周期版本快照；与技能侧 `SkillLifecycleVersionResponse` 同一组字段。
+ *
+ * `buildAttempt` / `buildError` 是服务端构建的两项诊断（owner 视角才有）。生成契约尚未同步
+ * 这两个字段，这里做**增量扩展**：不改 `api/generated/schema.d.ts`（生成文件禁手改），
+ * 只在消费端声明可选字段。
+ */
+export type PluginLifecycleVersion = components['schemas']['PluginLifecycleVersionResponse'] & {
+  buildAttempt?: number | null
+  buildError?: string | null
+}
 
 /** 详情 / 卡片上版本展示所需的三个投影字段；字段名与技能侧一一对应。 */
 export type PluginLifecycleCarrier = {
@@ -58,6 +67,10 @@ export function pluginStatusLabelKey(status: string | null | undefined, hasPubli
       return 'skillDetail.versionStatusUploaded'
     case 'PENDING_REVIEW':
       return hasPublished ? 'mySkills.statusUpdatePendingReview' : 'plugin.visibility.namespaceList.status.PENDING'
+    case 'BUILDING':
+      return 'plugin.draft.stage.BUILDING'
+    case 'BUILD_FAILED':
+      return 'plugin.draft.stage.BUILD_FAILED'
     case 'PUBLISHING':
       return 'plugin.review.publishState.PUBLISHING'
     case 'PUBLISH_FAILED':

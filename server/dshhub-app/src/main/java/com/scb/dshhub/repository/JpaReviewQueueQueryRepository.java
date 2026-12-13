@@ -49,17 +49,11 @@ public class JpaReviewQueueQueryRepository implements ReviewQueueQueryRepository
             + "THEN CASE WHEN suite_version.id IS NOT NULL THEN suite_version.summary ELSE suite.summary END "
             + "ELSE COALESCE(version.parsed_metadata_json ->> 'shortDescriptionOverride', "
             + packageText("short-description") + ", version.parsed_metadata_json ->> 'description', skill.summary) END ";
-    static final String KIND = """
-            CASE WHEN task.subject_type = 'PLUGIN_VERSION' THEN 'PLUGIN_VERSION'
-              WHEN task.subject_type = 'SUITE_VERSION' THEN 'SUITE_PUBLISH'
-              WHEN task.requested_visibility IS NOT NULL THEN 'VISIBILITY_CHANGE'
-              WHEN task.subject_type = 'SKILL_METADATA' THEN 'AVATAR_CHANGE'
-              WHEN EXISTS (SELECT 1 FROM skill_version previous
-                WHERE previous.skill_id = task.subject_id
-                  AND previous.id <> task.subject_version_id
-                  AND previous.published_at <= task.submitted_at) THEN 'VERSION_UPDATE'
-              ELSE 'FIRST_PUBLISH' END
-            """;
+    /**
+     * 申请事项是提交时落库的事实（{@code review_task.review_kind}），这里直接读取，
+     * 不再按当前发布数据回推——否则同一任务在不同时点会得到不同事项。
+     */
+    static final String KIND = "task.review_kind ";
     static final String CURRENT_SCAN = """
             LEFT JOIN LATERAL (
                 SELECT audit.verdict, audit.is_safe, audit.scanned_at, audit.failure_reason

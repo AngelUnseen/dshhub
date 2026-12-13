@@ -42,6 +42,16 @@
     "login": "登录"
   },
   "landing": {
+    "download": {
+      "badge": "预览版",
+      "title": "DeepSeek Harness",
+      "subtitle": "现在，开箱即用",
+      "description": "无论处理日常工作、编写代码，还是构建自己的 Harness，都可以从这里开始。",
+      "descriptionSecondary": "DeepSeek Harness 面向全球开放测试并同步开源，以可自由组合的插件，拓展 Agent 能力。",
+      "action": "下载 {{platform}} 版",
+      "actionFallback": "下载安装包",
+      "optionsLabel": "桌面端下载选项"
+    },
     "hero": {
       "title": "发现与分享 AI 技能",
       "subtitle": "使用社区驱动的技能构建强大的 AI 代理",
@@ -2057,6 +2067,7 @@
       "reports": "举报管理",
       "users": "用户管理",
       "labels": "标签管理",
+      "downloads": "下载管理",
       "systemConfig": "系统配置",
       "auditLog": "审计日志",
       "security": "安全设置",
@@ -2621,6 +2632,101 @@
       "report": "举报通知",
       "reportDesc": "举报提交或处理完成时通知"
     }
+  },
+  "adminDownloads": {
+    "editAction": "编辑",
+    "deleteAction": "删除",
+    "title": "下载管理",
+    "subtitle": "维护 DSH 客户端平台与安装包；首页只展示各平台最新版本。",
+    "uploadAction": "上传安装包",
+    "createPlatformAction": "新建平台",
+    "summaryPlatforms": "平台",
+    "summaryPublished": "已上架安装包",
+    "summaryDownloads": "累计下载",
+    "summaryReleases": "安装包",
+    "backToPlatformsAction": "返回平台列表",
+    "emptyPlatformReleases": "该平台还没有安装包。",
+    "platformMissing": "平台不存在或已被删除。",
+    "loadingPlatform": "正在加载平台信息…",
+    "releaseDialogPlatformDescription": "上传到 {{platform}}；只有上架的版本会出现在首页，且每个平台只展示最新版本。",
+    "platformSectionTitle": "平台",
+    "platformSectionDescription": "首页下载卡片的下拉选项按此顺序展示，用上移/下移调整；新平台默认排在最后。",
+    "releaseSectionTitle": "安装包",
+    "releaseSectionDescription": "只有上架的版本会出现在首页，且每个平台只对外展示最新版本；历史版本仅在此保留。",
+    "colPlatform": "平台",
+    "colRequirement": "系统要求",
+    "colSortOrder": "排序",
+    "moveUpAction": "上移",
+    "moveDownAction": "下移",
+    "colReleases": "安装包",
+    "manageReleasesAction": "管理安装包",
+    "colActions": "操作",
+    "releaseCounts": "{{total}} 个 · {{live}} 个已上架",
+    "colVersion": "版本",
+    "colFileName": "文件名",
+    "colSize": "大小",
+    "colDownloads": "下载量",
+    "colStatus": "状态",
+    "colReleasedAt": "发布时间",
+    "publishAction": "上架",
+    "unpublishAction": "下架",
+    "published": "已上架",
+    "unpublished": "未上架",
+    "emptyPlatforms": "还没有平台。先新建一个平台，再上传安装包。",
+    "platformDialogCreateTitle": "新建平台",
+    "platformDialogEditTitle": "编辑平台",
+    "platformDialogDescription": "平台标识用于接口与文件名，创建后不可修改。",
+    "platformIdLabel": "平台标识",
+    "platformIdPlaceholder": "例如 windows7",
+    "platformIdHelp": "仅允许小写字母、数字与连字符。",
+    "platformLabelLabel": "显示名称",
+    "platformLabelPlaceholder": "例如 Windows 7（64 位）",
+    "platformRequirementLabel": "系统要求",
+    "platformRequirementPlaceholder": "例如 Windows 7 或更高版本",
+    "platformOrderHelp": "排序用列表里的上移/下移按钮调整；新平台默认排在最后。",
+    "releaseDialogTitle": "上传安装包",
+    "releaseDialogDescription": "只有上架的版本会出现在首页；每个平台只展示最新版本。",
+    "releaseVersionLabel": "版本号",
+    "releaseVersionPlaceholder": "例如 1.2.0",
+    "releaseFileLabel": "安装包文件",
+    "releaseFileHelp": "支持 .exe / .msi / .deb / .rpm / .AppImage",
+    "releaseNotesLabel": "更新说明",
+    "releaseNotesPlaceholder": "可留空",
+    "releasePublishLabel": "立即上架",
+    "releasePublishHelp": "开启后会自动下架该平台当前上架的版本；每个平台只保留一个上架版本。",
+    "cancelAction": "取消",
+    "saveAction": "保存",
+    "deleteReleaseTitle": "删除安装包",
+    "deleteReleaseDescription": "删除后该版本无法恢复；若已上架，首页会立刻停止提供下载。",
+    "deletePlatformTitle": "删除平台",
+    "deletePlatformDescription": "平台下仍有安装包时无法删除，请先删除该平台的所有安装包。",
+    "errorTitle": "操作未完成",
+    "errorGeneric": "服务返回了未预期的结果，请稍后重试。",
+    "errorPlatformIdRequired": "请填写平台标识。",
+    "errorPlatformIdPattern": "平台标识只能包含小写字母、数字与连字符。",
+    "errorPlatformLabelRequired": "请填写显示名称。",
+    "errorPlatformRequirementRequired": "请填写系统要求。",
+    "errorReleasePlatformRequired": "请选择平台。",
+    "errorReleaseVersionPattern": "版本号格式应为 1.2.0。",
+    "errorReleaseFileRequired": "请选择安装包文件。",
+    "errorReleaseFileEmpty": "安装包文件为空。",
+    "errorReleaseFileTooLarge": "安装包不能超过 500MB。",
+    "platformCreatedTitle": "平台已创建",
+    "platformCreatedDescription": "首页下拉选项会在下次刷新时出现该平台。",
+    "platformUpdatedTitle": "平台已更新",
+    "platformUpdatedDescription": "首页下拉选项已同步。",
+    "platformDeletedTitle": "平台已删除",
+    "platformDeletedDescription": "该平台已从下载管理中移除。",
+    "releaseCreatedTitle": "安装包已保存",
+    "releaseCreatedDescription": "按上架状态决定是否对外提供下载。",
+    "releaseUpdatedTitle": "状态已更新",
+    "releasePublishedDescription": "首页现在提供该版本下载。",
+    "releaseUnpublishedDescription": "首页已停止提供该版本下载。",
+    "releaseReplacedDescription": "已自动下架 {{previous}}，每个平台只保留一个上架版本。",
+    "unpublishReleaseTitle": "下架安装包",
+    "unpublishReleaseDescription": "下架后该平台没有可下载版本，首页会暂时隐藏该平台。",
+    "releaseDeletedTitle": "安装包已删除",
+    "releaseDeletedDescription": "记录与文件已移除。"
   },
   "adminNamespaces": {
     "title": "命名空间管理",
@@ -3336,8 +3442,8 @@
       "description": "{{suiteName}}{{versionSuffix}} 已提交审核。"
     },
     "PLUGIN_REVIEW_SUBMITTED": {
-      "title": "插件待审核",
-      "description": "{{pluginName}}{{versionSuffix}} 已提交审核"
+      "title": "插件审核提交",
+      "description": "{{pluginName}}{{versionSuffix}} 已提交审核。"
     },
     "REVIEW_SUBMITTED": {
       "title": "技能审核提交",
@@ -3512,7 +3618,8 @@
       "avatar": "批准头像变更",
       "avatarRemoval": "批准头像移除",
       "suite": "批准套装版本",
-      "sync": "批准同步更新"
+      "sync": "批准同步更新",
+      "plugin": "批准插件版本"
     },
     "approveContentUnavailable": "待审内容尚未完成加载或无法核对，暂不能批准。",
     "viewScanEvidence": "查看扫描证据",
@@ -3683,6 +3790,7 @@
     "editLinks": "编辑链接地址",
     "regions": {
       "hero": "顶部介绍",
+      "clientDownload": "客户端下载",
       "capabilities": "功能介绍",
       "quickStart": "使用指南",
       "popular": "热门技能",
@@ -4121,7 +4229,13 @@
         "repo": "仓库地址",
         "commit": "提交号",
         "resolvedHint": "以上为服务端解析结果，不是提交时填写的原话"
-      }
+      },
+      "lifecycleBuildingValue": "v{{version}} 构建中",
+      "lifecycleBuildingHint": "服务端构建通常需要 1–3 分钟，本页会自动刷新。",
+      "lifecycleBuildFailedValue": "v{{version}} 构建失败",
+      "lifecycleBuildFailedHint": "这次提交没有上架。请先修好构建（检查入口文件与 files 字段），再重试。",
+      "lifecycleBuildRetry": "重试构建",
+      "lifecycleBuildRetrying": "正在重试…"
     },
     "draft": {
       "title": "尚未上架",
@@ -4139,7 +4253,9 @@
         "APPROVED": "已通过，待上架",
         "PUBLISHING": "上架中",
         "PUBLISH_FAILED": "上架失败",
-        "REJECTED": "已打回"
+        "REJECTED": "已打回",
+        "BUILDING": "构建中",
+        "BUILD_FAILED": "构建失败"
       }
     },
     "review": {
@@ -4180,7 +4296,10 @@
         "retry": "重试",
         "folderSummary": "{{count}} 个文件 · {{size}}"
       },
-      "scanStatus": "扫描状态"
+      "scanStatus": "扫描状态",
+      "sourceFingerprint": "源码内容指纹",
+      "buildPackageManager": "构建工具",
+      "builderImageDigest": "构建镜像摘要"
     },
     "versionState": {
       "DRAFT": "草稿",
@@ -4376,6 +4495,16 @@
         "failed": "无法读取插件包，请检查 package.json 后重新选择，或重试。",
         "retry": "重新解析"
       },
+      "build": {
+        "required": {
+          "title": "将在服务端构建后上架",
+          "description": "检测到源码工程（package.json 与 lockfile）。提交后平台会安装依赖并执行 build，最终分发的是构建产物——你上传的源码不会原样上架。通常需要 1–3 分钟。"
+        },
+        "direct": {
+          "title": "按你上传的产物原样上架",
+          "description": "未检测到 lockfile，且声明的入口文件都在包内，平台会按原样分发这个包。"
+        }
+      },
       "warning": {
         "ENTRY_COUNT_LARGE": "包内条目较多，确认继续提交？",
         "UNCOMPRESSED_LARGE": "包体较大，确认继续提交？"
@@ -4418,6 +4547,14 @@
           "DRAFT": {
             "title": "本次版本为草稿",
             "description": "本次版本尚未上架。"
+          },
+          "BUILDING": {
+            "title": "已受理，正在构建",
+            "description": "平台正在安装依赖并执行 build，通常需要 1–3 分钟。构建完成后会自动进入安全扫描，进度请进入本次版本查看。"
+          },
+          "BUILD_FAILED": {
+            "title": "本次版本构建失败",
+            "description": "构建产物没有生成，因此没有任何内容上架。请打开本次版本查看失败原因，修好后用「重试构建」重新构建。"
           },
           "SCANNING": {
             "title": "已提交，等待安全扫描",
@@ -4533,7 +4670,9 @@
       "scanRedLine": "命中红线，未予上架",
       "scanFailed": "扫描失败，请稍后重试",
       "scanInvalidReport": "扫描报告无法解析",
-      "unknown": "操作未完成，请稍后重试或联系管理员"
+      "unknown": "操作未完成，请稍后重试或联系管理员",
+      "buildNotRetryable": "该版本不支持重试构建",
+      "buildRequired": "这个包需要先在服务端构建才能发布。如果这里构建不了（例如 pnpm / yarn 工程，或 package.json 没有 build 脚本），请先在本地构建，再上传构建产物。"
     },
     "visibility": {
       "registry": "npm 仓库地址 {{registry}}",

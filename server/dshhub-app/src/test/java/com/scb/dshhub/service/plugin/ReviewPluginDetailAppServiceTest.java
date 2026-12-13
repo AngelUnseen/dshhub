@@ -34,6 +34,7 @@ import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
+import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTask;
@@ -111,7 +112,8 @@ class ReviewPluginDetailAppServiceTest {
                 Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
         service = new ReviewPluginDetailAppService(versions, reviewTasks, plugins,
                 namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
-                new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
+                new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS,
+                new com.scb.dshhub.config.PluginBuildProperties(), audit, mapper,
                 requestIds, meters, CLOCK, mock(SecurityAuditRepository.class));
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
@@ -141,7 +143,8 @@ class ReviewPluginDetailAppServiceTest {
 
     @Test
     void assemblesPluginDetailsWithoutInliningScanEvidence() {
-        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author");
+        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author",
+                ReviewKind.FIRST_PUBLISH);
         when(version.getSha512()).thenReturn(sha512(ARCHIVE));
 
         var namespace = new Namespace("team", "Team", "owner");
@@ -165,7 +168,8 @@ class ReviewPluginDetailAppServiceTest {
 
     @Test
     void pluginDetailChecksViewAccessBeforeReadingEvidence() {
-        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author");
+        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author",
+                ReviewKind.FIRST_PUBLISH);
         var namespace = new Namespace("team", "Team", "owner");
         when(reviewTasks.findById(REVIEW_ID)).thenReturn(Optional.of(task));
         when(namespaces.findById(NAMESPACE_ID)).thenReturn(Optional.of(namespace));
@@ -230,7 +234,8 @@ class ReviewPluginDetailAppServiceTest {
     void aReviewerReachesThePackageOnlyThroughTheReviewTask(Operation operation) {
         String reviewerId = "platform-admin";
         Map<Long, NamespaceRole> reviewerRoles = Map.of();
-        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author");
+        var task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author",
+                ReviewKind.FIRST_PUBLISH);
         when(reviewTasks.findBySubjectTypeAndSubjectIdAndSubjectVersionOrderBySubmittedAtDescIdDesc(
                 ReviewSubjectType.PLUGIN_VERSION, PLUGIN_ID, "1.0.0")).thenReturn(List.of(task));
 

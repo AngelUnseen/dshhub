@@ -32,6 +32,16 @@
     "login": "Вход"
   },
   "landing": {
+    "download": {
+      "badge": "Предпросмотр",
+      "title": "DeepSeek Harness",
+      "subtitle": "Готово к работе из коробки",
+      "description": "Будь то повседневные задачи, написание кода или создание собственного Harness — начните здесь.",
+      "descriptionSecondary": "DeepSeek Harness открыт для глобального бета-тестирования и имеет открытый исходный код: расширяйте возможности Agent свободно комбинируемыми плагинами.",
+      "action": "Скачать для {{platform}}",
+      "actionFallback": "Скачать пакет",
+      "optionsLabel": "Варианты для настольных систем"
+    },
     "hero": {
       "title": "Находите и делитесь AI-скиллами",
       "subtitle": "Создавайте мощных AI-агентов на скиллах сообщества",
@@ -942,6 +952,101 @@
     "packageSizeTag": "{{size}}",
     "downloadCountTag": "Загрузок: {{value}}",
     "starCountTag": "Звёзд: {{value}}"
+  },
+  "adminDownloads": {
+    "editAction": "Изменить",
+    "deleteAction": "Удалить",
+    "title": "Управление загрузками",
+    "subtitle": "Платформы и пакеты клиента DSH; на главной показывается только последняя версия каждой платформы.",
+    "uploadAction": "Загрузить пакет",
+    "createPlatformAction": "Новая платформа",
+    "summaryPlatforms": "Платформы",
+    "summaryPublished": "Опубликовано пакетов",
+    "summaryDownloads": "Всего загрузок",
+    "summaryReleases": "Пакеты",
+    "backToPlatformsAction": "К списку платформ",
+    "emptyPlatformReleases": "У этой платформы пока нет пакетов.",
+    "platformMissing": "Платформа не найдена или удалена.",
+    "loadingPlatform": "Загрузка платформы…",
+    "releaseDialogPlatformDescription": "Загрузка для {{platform}}. На главную попадают только опубликованные пакеты, по одному последнему на платформу.",
+    "platformSectionTitle": "Платформы",
+    "platformSectionDescription": "Выпадающий список на главной строится в этом порядке. Меняйте его кнопками «вверх/вниз»; новые платформы добавляются в конец.",
+    "releaseSectionTitle": "Пакеты",
+    "releaseSectionDescription": "На главную попадают только опубликованные пакеты, по одному последнему на платформу; старые сборки остаются здесь.",
+    "colPlatform": "Платформа",
+    "colRequirement": "Требования",
+    "colSortOrder": "Порядок",
+    "moveUpAction": "Вверх",
+    "moveDownAction": "Вниз",
+    "colReleases": "Пакеты",
+    "manageReleasesAction": "Управление пакетами",
+    "colActions": "Действия",
+    "releaseCounts": "{{total}} шт. · опубликовано {{live}}",
+    "colVersion": "Версия",
+    "colFileName": "Файл",
+    "colSize": "Размер",
+    "colDownloads": "Загрузки",
+    "colStatus": "Статус",
+    "colReleasedAt": "Опубликован",
+    "publishAction": "Опубликовать",
+    "unpublishAction": "Снять",
+    "published": "Опубликован",
+    "unpublished": "Черновик",
+    "emptyPlatforms": "Платформ пока нет. Сначала создайте платформу, затем загрузите пакет.",
+    "platformDialogCreateTitle": "Новая платформа",
+    "platformDialogEditTitle": "Изменить платформу",
+    "platformDialogDescription": "Идентификатор используется в API и именах файлов и не меняется после создания.",
+    "platformIdLabel": "Идентификатор",
+    "platformIdPlaceholder": "напр. windows7",
+    "platformIdHelp": "Только строчные буквы, цифры и дефис.",
+    "platformLabelLabel": "Отображаемое имя",
+    "platformLabelPlaceholder": "напр. Windows 7 (64 бит)",
+    "platformRequirementLabel": "Требования",
+    "platformRequirementPlaceholder": "напр. Windows 7 или новее",
+    "platformOrderHelp": "Порядок меняется кнопками «вверх/вниз» в списке; новые платформы добавляются в конец.",
+    "releaseDialogTitle": "Загрузка пакета",
+    "releaseDialogDescription": "На главную попадают только опубликованные пакеты, по одному последнему на платформу.",
+    "releaseVersionLabel": "Версия",
+    "releaseVersionPlaceholder": "напр. 1.2.0",
+    "releaseFileLabel": "Файл пакета",
+    "releaseFileHelp": "Поддерживаются .exe / .msi / .deb / .rpm / .AppImage",
+    "releaseNotesLabel": "Примечания",
+    "releaseNotesPlaceholder": "Можно оставить пустым",
+    "releasePublishLabel": "Опубликовать сразу",
+    "releasePublishHelp": "При публикации текущий пакет платформы снимается с публикации: у платформы может быть только один опубликованный пакет.",
+    "cancelAction": "Отмена",
+    "saveAction": "Сохранить",
+    "deleteReleaseTitle": "Удалить пакет",
+    "deleteReleaseDescription": "Версию нельзя восстановить; если она опубликована, главная сразу перестанет её отдавать.",
+    "deletePlatformTitle": "Удалить платформу",
+    "deletePlatformDescription": "Платформу с пакетами удалить нельзя. Сначала удалите её пакеты.",
+    "errorTitle": "Действие не выполнено",
+    "errorGeneric": "Неожиданный ответ, попробуйте ещё раз.",
+    "errorPlatformIdRequired": "Укажите идентификатор платформы.",
+    "errorPlatformIdPattern": "Только строчные буквы, цифры и дефис.",
+    "errorPlatformLabelRequired": "Укажите отображаемое имя.",
+    "errorPlatformRequirementRequired": "Укажите требования.",
+    "errorReleasePlatformRequired": "Выберите платформу.",
+    "errorReleaseVersionPattern": "Версия должна выглядеть как 1.2.0.",
+    "errorReleaseFileRequired": "Выберите файл пакета.",
+    "errorReleaseFileEmpty": "Файл пакета пуст.",
+    "errorReleaseFileTooLarge": "Установщик не должен превышать 500 МБ.",
+    "platformCreatedTitle": "Платформа создана",
+    "platformCreatedDescription": "Список на главной обновится при следующей загрузке.",
+    "platformUpdatedTitle": "Платформа обновлена",
+    "platformUpdatedDescription": "Список на главной синхронизирован.",
+    "platformDeletedTitle": "Платформа удалена",
+    "platformDeletedDescription": "Платформа убрана из управления загрузками.",
+    "releaseCreatedTitle": "Пакет сохранён",
+    "releaseCreatedDescription": "Доступность зависит от статуса публикации.",
+    "releaseUpdatedTitle": "Статус обновлён",
+    "releasePublishedDescription": "Главная теперь отдаёт эту версию.",
+    "releaseUnpublishedDescription": "Главная больше не отдаёт эту версию.",
+    "releaseReplacedDescription": "{{previous}} снят с публикации автоматически: у платформы может быть только один опубликованный пакет.",
+    "unpublishReleaseTitle": "Снять пакет с публикации",
+    "unpublishReleaseDescription": "После снятия у платформы не останется пакета для скачивания, и она исчезнет с главной.",
+    "releaseDeletedTitle": "Пакет удалён",
+    "releaseDeletedDescription": "Запись и файл удалены."
   },
   "adminNamespaces": {
     "title": "Управление пространствами имён",
@@ -2669,6 +2774,7 @@
       "reports": "Управление жалобами",
       "users": "Пользователи",
       "labels": "Метки",
+      "downloads": "Управление загрузками",
       "systemConfig": "Системные настройки",
       "auditLog": "Журнал аудита",
       "security": "Безопасность",
@@ -3332,8 +3438,8 @@
       "description": "{{suiteName}}{{versionSuffix}} отправлен на проверку."
     },
     "PLUGIN_REVIEW_SUBMITTED": {
-      "title": "Запрошена проверка плагина",
-      "description": "Плагин {{pluginName}}{{versionSuffix}} отправлен на проверку"
+      "title": "Запрошена отправлена",
+      "description": "{{pluginName}}{{versionSuffix}} отправлен на проверку."
     },
     "REVIEW_SUBMITTED": {
       "title": "Проверка отправлена",
@@ -3508,7 +3614,8 @@
       "avatar": "Одобрить замену аватара",
       "avatarRemoval": "Одобрить удаление аватара",
       "suite": "Одобрить версию набора",
-      "sync": "Одобрить обновление синхронизации"
+      "sync": "Одобрить обновление синхронизации",
+      "plugin": "Одобрить версию плагина"
     },
     "approveContentUnavailable": "Содержимое заявки ещё загружается или не может быть проверено. Одобрение недоступно.",
     "viewScanEvidence": "Посмотреть результаты сканирования",
@@ -3679,6 +3786,7 @@
     "editLinks": "Изменить адреса ссылок",
     "regions": {
       "hero": "Вступление",
+      "clientDownload": "Загрузка клиента",
       "capabilities": "Функции",
       "quickStart": "Начало работы",
       "popular": "Популярные навыки",
@@ -4127,7 +4235,13 @@
         "repo": "Репозиторий",
         "commit": "Коммит",
         "resolvedHint": "Значения определены сервером, а не указаны при отправке"
-      }
+      },
+      "lifecycleBuildingValue": "v{{version}} собирается",
+      "lifecycleBuildingHint": "Сборка на сервере обычно занимает 1–3 минуты. Страница обновится автоматически.",
+      "lifecycleBuildFailedValue": "v{{version}} — ошибка сборки",
+      "lifecycleBuildFailedHint": "Ничего не опубликовано. Исправьте сборку (проверьте входной файл и поле files) и повторите.",
+      "lifecycleBuildRetry": "Повторить сборку",
+      "lifecycleBuildRetrying": "Повтор…"
     },
     "draft": {
       "title": "Ещё не опубликовано",
@@ -4145,7 +4259,9 @@
         "APPROVED": "Одобрено, ожидает публикации",
         "PUBLISHING": "Публикуется",
         "PUBLISH_FAILED": "Публикация не удалась",
-        "REJECTED": "Отклонено"
+        "REJECTED": "Отклонено",
+        "BUILDING": "Сборка",
+        "BUILD_FAILED": "Ошибка сборки"
       }
     },
     "review": {
@@ -4186,7 +4302,10 @@
         "retry": "Повторить",
         "folderSummary": "Файлов: {{count}} · {{size}}"
       },
-      "scanStatus": "Статус сканирования"
+      "scanStatus": "Статус сканирования",
+      "sourceFingerprint": "Отпечаток исходников",
+      "buildPackageManager": "Собрано через",
+      "builderImageDigest": "Дайджест образа сборщика"
     },
     "versionState": {
       "DRAFT": "Черновик",
@@ -4382,6 +4501,16 @@
         "failed": "Не удалось прочитать пакет плагина. Проверьте package.json и выберите пакет снова или повторите попытку.",
         "retry": "Разобрать снова"
       },
+      "build": {
+        "required": {
+          "title": "Перед публикацией пакет будет собран на сервере",
+          "description": "Обнаружено дерево исходников (package.json и lockfile). После отправки платформа установит зависимости и выполнит build; публикуется результат сборки — загруженные исходники не публикуются как есть. Обычно это занимает 1–3 минуты."
+        },
+        "direct": {
+          "title": "Публикуется ровно то, что загружено",
+          "description": "Lockfile не найден, а все объявленные входные файлы есть в пакете, поэтому платформа распространит пакет как есть."
+        }
+      },
       "warning": {
         "ENTRY_COUNT_LARGE": "В пакете много записей. Всё равно отправить?",
         "UNCOMPRESSED_LARGE": "Пакет большой. Всё равно отправить?"
@@ -4424,6 +4553,14 @@
           "DRAFT": {
             "title": "Эта версия является черновиком",
             "description": "Эта версия ещё не опубликована."
+          },
+          "BUILDING": {
+            "title": "Принято, идёт сборка",
+            "description": "Платформа устанавливает зависимости и выполняет build, обычно это занимает 1–3 минуты. Затем автоматически начнётся проверка безопасности; прогресс смотрите в этой версии."
+          },
+          "BUILD_FAILED": {
+            "title": "Сборка этой версии не удалась",
+            "description": "Результат сборки не получен, поэтому ничего не опубликовано. Откройте эту версию, чтобы увидеть причину, исправьте её и запустите «Повторить сборку»."
           },
           "SCANNING": {
             "title": "Отправлено · проверка безопасности",
@@ -4539,7 +4676,9 @@
       "scanRedLine": "Обнаружено запрещённое действие; версия не опубликована",
       "scanFailed": "Проверка не удалась; повторите позже",
       "scanInvalidReport": "Отчёт проверки не удалось разобрать",
-      "unknown": "Операция не завершена; повторите позже или обратитесь к администратору"
+      "unknown": "Операция не завершена; повторите позже или обратитесь к администратору",
+      "buildNotRetryable": "Для этой версии повторная сборка недоступна",
+      "buildRequired": "Этот пакет нужно собрать на сервере перед публикацией. Если собрать здесь нельзя (например, проект на pnpm / yarn или в package.json нет скрипта build), соберите его локально и загрузите готовый пакет."
     },
     "visibility": {
       "registry": "Реестр npm {{registry}}",

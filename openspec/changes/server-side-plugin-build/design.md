@@ -34,15 +34,28 @@ PluginBuildDecision decide(origin, entries, metadata)
 - **pnpm / yarn 仍是 `BUILD`**：它确实是源码树，隐藏这个事实只会给出更差的提示。builder 会以 `unsupported_package_manager` 终态拒绝，文案是「检测到 pnpm 工程，请上传构建产物」，比「缺入口」准确。
 - **入口声明来源**与 `validateEntry` 完全一致（`exports` 字符串、`exports["."]`、`exports["."].default`、`main`、`dsh.main`），复用同一份解析，不另写一套。
 - `NO_BUILD` 时链路与今天逐字节相同：不建构建任务、不写源码对象、状态不含 `BUILDING`。
-- `UNBUILDABLE` 在受理时返回 400 `error.plugin.publish.buildRequired`，`details` 带 `entryPath` 与 `packageManagerHint`。
-- 构建关闭（`dshhub.plugin.build.enabled=false`）时，`BUILD` 降级为 `UNBUILDABLE`，文案退回今天的「请上传构建产物」。
+- `UNBUILDABLE` 在受理时返回 400 `error.plugin.publish.buildRequired`，`details` 带 `entryPath` 与 `packageManagerHint`。- 构建关闭（`dshhub.plugin.build.enabled=false`）时，`BUILD` 降级为 `UNBUILDABLE`，文案退回今天的「请上传构建产物」。
 
 判定结果写入 `plugin_version.source_payload.build`：
 
 ```json
-{"mode": "server", "reason": "LOCKFILE_PRESENT", "packageManager": "bun",
- "sourceSha512": "...", "attempt": 1}
+{"mode": "server", "packageName": "@scope/demo", "reason": "LOCKFILE_PRESENT",
+ "packageManager": "bun", "lockfile": "bun.lock", "entryPath": null,
+ "entryDeclaredBy": null, "attempt": 1, "durationMs": 0, "artifactSha512": ""}
 ```
+
+### 落地偏差（实施时对齐真实契约，非改语义）
+
+- `UNBUILDABLE` 的错误码落地为 `PLUGIN_PACKAGE_BUILD_REQUIRED`（新增 `PACKAGE` 族），
+  `details.reason` 放的是**服务端已本地化的一句话**（缺哪个入口 / 是不是 pnpm 工程 / 构建开关关闭），
+  不是结构化的 `entryPath` + `packageManagerHint`：后者要求前端再拼一次句子，等于两份文案。
+  前端对这条码采用服务端原文（`PLUGIN_SERVER_COPY_CODES`），其余稳定码仍用码表。
+- 预检响应新增 `buildRequired`（布尔），**不含包管理器名**：页面只说「会构建」与「原样上架」两种情况，
+  不点名 bun / npm——点了名就得维护第二份「支持哪些包管理器」的清单。
+- `source_payload.build` 额外带 `packageName`：`archive` / `git` 载荷顶层没有包名，
+  worker 没有它就既盖不出构建请求、也无法核对产物坐标。
+- 构建失败重试的语义收窄为「只有 `BUILD_FAILED` 可重试，`BUILDING` 幂等 200」，其余 409
+  （`PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE`）。
 
 ## 3. 状态机
 
@@ -86,16 +99,16 @@ PluginBuildDecision decide(origin, entries, metadata)
 
 ```
 createVersion(pkg, decision, ...)
-  ├─ NO_BUILD  （原样保留今天的全部代码）
+  ├─ NO_BUILD  （原样保留今天的全部代码：write(整包 + 逐文件行)）
   └─ BUILD
-       Tx1  建版本（status=BUILDING，不写制品）
-            + 写源码快照 plugin-sources/{versionId}/package.tgz
+       Tx1  建版本（status=BUILDING）
+            + writeSource：写源码逐文件行 + 每文件对象 + 源码 tarball（构建输入）
             + 建 plugin_build_task（快照自动发布资格 / maySubmit）
             + 审计 PLUGIN_BUILD_SCHEDULED
             → 返回 PluginSubmitAccepted(versionId, "BUILDING", 5000)
        构建成功
-       Tx2  artifactWriter.write(built tarball, built entries)
-            + recordArtifact + freezeMetadataSnapshot
+       Tx2  writeArtifact：只写构建后 tarball（不产生行）
+            + recordArtifact（sha512 / tarballSize / 产物 fileCount、totalSize）+ freezeMetadataSnapshot
             + status UPLOADED
        Tx3  按 §3.1 的表执行尾段（release / openReview / triggerScan）
        构建失败
@@ -104,7 +117,7 @@ createVersion(pkg, decision, ...)
 
 拆成三个事务的理由，逐条对应一个已知失败模式：
 
-- **Tx1 与 Tx2 必须分开**：`artifactWriter.write` 要按 `versionId` 生成对象键，而构建要几分钟，不能把写对象留在一个长事务里（`PluginVersionArtifactWriter` 的事务回滚清理由 `TransactionSynchronizationManager` 注册，长事务期间连接被占）。版本行本身就是天然的锚点。
+- **Tx1 与 Tx2 必须分开**：写对象要按 `versionId` 生成键，而两者之间隔着分钟级构建。源码对象在 Tx1 内写完（请求内、体积可控），产物对象在 Tx2 写；同事务会把连接占住整段构建时间，且 `PluginVersionArtifactWriter` 的回滚清理由 `TransactionSynchronizationManager` 注册，长事务期间无法及时释放。版本行本身就是天然的锚点。
 - **Tx2 与 Tx3 必须分开**：`releaseDirectlyAtAcceptance` 会读 `requireAvailablePackage` 并写 `plugin_publication_task`，`triggerScan` 会写 `security_audit` + `scan_task_outbox`。把它和写对象放在一起，会让「对象写成功、尾段失败」变成不可恢复态。
 - **可恢复点**：worker 重入时用 `version.tarballKey != null` 判断「构建已完成」，跳过 Tx2 直接重做 Tx3。因此 Tx3 的每一步必须幂等：
   - `releaseDirectlyAtAcceptance` 天然幂等（状态守卫）；
@@ -230,13 +243,73 @@ POST /build                       Content-Type: multipart/form-data
 
 ## 7. 产物与对账
 
-- 构建返回的 tarball **必须重新归一化**：`TarGzPackageReader.read → NpmTarballNormalizer.normalize`。归一化会排序条目、把 mtime/uid/gid 归零，因此同一份构建输出 → 同一个 sha512，`sha512` 冻结语义与今天一致。
-- `version.tarballKey` / `sha512` / `fileCount` / `totalSize` 全部取**构建后**的值；扫描与代发读的都是它，不变量「被扫字节 = 被发字节」保持。
-- `plugin_file` 只写构建后逐文件；源码不进表（`PluginRereleaseAppService` 逐文件读回重发时读到的仍是产物，行为不变）。
-- 源码快照 `plugin-sources/{versionId}/package.tgz`：
-  - 构建成功后**保留**（体积小、便于回答「这个产物是哪份源码构建的」），失败时保留用于重试；
-  - 必须加入 `PluginGovernanceService#purgeVersionArtifacts` 与硬删除链路的键清单——该链路是按 `tarballKey` + `plugin_file.storageKey` 逐个删，不加大括号里的键就会留孤儿对象。
-- 审计：`PLUGIN_BUILD_SCHEDULED` / `PLUGIN_BUILD_SUCCEEDED` / `PLUGIN_BUILD_FAILED`，detail 记 `packageManager`、`durationMs`、`sourceSha512`、`artifactSha512`，不记对象键（沿用「裸对象 key 不进审计 detail」）。
+### 7.1 存储形态
+
+| | 源码（作者提交的字节） | 产物（构建输出的字节） |
+|---|---|---|
+| 逐文件行 + 每文件对象 | ✅ `plugin_file` + `plugins/{versionId}/...` | ❌ 不写行、不展开 |
+| 整包 tarball | 仅构建输入（可从行重建） | ✅ `tarballKey`，扫描与代发唯一字节来源 |
+
+- 构建返回的 tarball **必须重新归一化**：`TarGzPackageReader.read → NpmTarballNormalizer.normalize`。归一化排序条目、把 mtime/uid/gid 归零，因此同一份构建输出 → 同一个 sha512。
+- `version.tarballKey` / `sha512` / `tarball_size_bytes` 取**构建后**的值；`file_count` / `total_size` 也在规范化时从内存 entries 数一遍，**不落行**。这样版本行展示的仍是「用户装到本地的东西」，而审核页的文件树来自源码行。
+- `plugin_file` 的语义是**作者提交的字节**，不是「发布包成员」：
+  - `BUILD` 路径 → 源码树（`src/`、`test/`、lockfile 都在）；
+  - `NO_BUILD` 路径 → 作者提交/registry 拉取的产物（与今天完全一致）；
+  - `plugin_file` 的类注释、API 文档与前端文案都要按这个语义改写，否则后来人看到 312 个 `.ts` 会以为存错了。
+- `PluginVersionArtifactWriter` 拆成两个方法，不再假设「整包与逐文件同源」：
+  ```
+  writeSource(versionId, sourceEntries, sourceTarball) → 写行 + 每文件对象（+ 源码 tarball）
+  writeArtifact(versionId, builtTarball)               → 只写 tarballKey，不产生任何行
+  ```
+
+### 7.2 两份字节的身份
+
+| 身份 | 值 | 用途 | 什么时候产生 |
+|---|---|---|---|
+| 源码内容指纹 | `sha256:…`（`path:sha256` 排序派生） | 文件浏览头部、清单缓存键、审核记录、`source_payload.build.sourceFingerprint` | 受理时（由行算出） |
+| 产物 sha512 | 归一化后 tarball 的 sha512 | 扫描、代发、`security_audit`、版本行 `sha512` | 构建成功后 |
+
+审核的对象是「源码指纹」，扫描与代发的对象是「产物 sha512」，两者都在版本行或 `source_payload` 里可查，`被扫字节 = 被发字节` 仍由 `tarballKey` 单点保证。
+
+### 7.3 文件浏览的头部身份改为内容指纹
+
+`StagedFileListing` 现在带整包 `sha512`，三处在用：`PluginStagedFileIndexCache` 的键（`versionId:sha512`）、前端 `review-files.tsx` 的 `queryKey`、审核页展示。`plugin_file` 改存源码后，这个 sha512 指向的是产物，列出来的却是源码树——语义打架，而且重建一次产物就让源码浏览的缓存全部失效。
+
+改法与技能侧对齐：
+
+- `domain.shared` 提取 `PackageContentFingerprint`（算法与 `SkillFingerprint` 完全一致：按 path 排序拼 `path:sha256\n`，整体 sha256，前缀 `sha256:`），`domain.skill` 与 `domain.plugin` 共用，避免 plugin 依赖 skill。
+- `StagedFileListing.sha512` → `fingerprint`；`PluginStoredFileReader.listing` 由行计算得出（不读对象、不落库）。
+- `PluginStagedFileIndexCache.get(versionId, fingerprint, loader)`，键改为 `versionId:fingerprint`。
+- 无行可读的历史版本走 `TarballContentSource` 回退，指纹由解包得到的 entries 计算——两条路径必须返回同一字段、同一算法，否则前端要写两套判断。
+- 前端 `review-files.tsx` 的 `queryKey` 与类型同步；`review-detail` 同时展示 `artifactSha512`（产物）与 `sourceFingerprint`（源码），让审核员能对上「这份源码构成了这份产物」。
+
+### 7.4 产物保留期
+
+产物必须在「构建成功 → 代发成功」这段窗口里存在，因为 `PluginPublicationWorker` 会重新 `materializeForPublication` 读取 `tarballKey` 并复核 sha512，重试时还要再读一次。窗口之后分两种情况：
+
+- **已发布版本不提前清**：重发（`PluginRereleaseAppService`）要拿这份字节重建新版本。`NpmRegistryPort` 已有 `downloadTarball(name, version, target)`，理论上可从私服回取，但那样重发就依赖私服可用性、且要区分「内部发布」与「外部 registry」两类来源，首版不做。因此产物随版本生命周期存续到版本被删除；首版的存储收益来自「不展开成逐文件行」，而不是「提前删整包」——一份整包只有几百 KB。
+- **从未发布的版本按 TTL 清产物**：`BUILD_FAILED`、审核拒绝、长期挂起的版本，按 `updated_at` + TTL（首版 30 天）清理产物整包与源码 tarball；**源码行及其对象保留**，它们是审核记录，等版本被删除时再随 §7.5 一起清。清理时把 `tarball_key` 置空（而不是留一个指向空对象的键），让重试构建走「从源码行重建快照」的路径。
+- 清理实现放在版本清理链路里，与下面 §7.5 的键清单同一处，不另起一个扫描任务。
+
+### 7.5 清理链路的键清单
+
+`PluginGovernanceService#purgeVersionArtifacts` 与 `PluginHardDeleteService` 现在按 `tarballKey` + `plugin_file.storageKey` 逐个删。改造后覆盖三类键，漏一类就是孤儿对象：
+
+1. 产物 `tarballKey`；
+2. 源码行的 `plugin_file.storageKey`（可能几百个）；
+3. 源码 tarball `plugin-sources/{versionId}/package.tgz`（若构建成功后未及时删除）。
+
+### 7.6 限额
+
+`ArchiveLimits`（2000 条 / 200 MiB / 单文件 8 MiB）原本卡的是 `npm pack` 产物；启用服务端构建后它先卡源码树，而源码树天然比产物大（`test/`、fixture 都在）。因此：
+
+- 源码受理用单独一套上限：`5000` 条 / `500 MiB` / 单文件 `32 MiB`；
+- 产物仍用现有发布包上限（`output_too_large` 也按它判，builder 与后端各判一次）；
+- 源码这套上限经 `PluginStagedFileListingResponse.Limits` 下发，前端按服务端下发的值渲染，不硬编码。
+
+### 7.7 审计
+
+`PLUGIN_BUILD_SCHEDULED` / `PLUGIN_BUILD_SUCCEEDED` / `PLUGIN_BUILD_FAILED`，detail 记 `packageManager`、`durationMs`、`sourceFingerprint`、`artifactSha512`、`builderImageDigest`、`lockfileSha256`，不记对象键。
 
 ## 8. 需要同步的状态清单
 
@@ -252,6 +325,11 @@ POST /build                       Content-Type: multipart/form-data
 | `PluginVersion.beginScan` / `completeScan` / `failScan` 的状态守卫 | 见 §3.1 | 构建尾段落 `UPLOADED`/`PENDING_REVIEW` 后可原样复用，不改 |
 | `SecurityScanRetryAppService`（插件分支） | 仅 `SCAN_FAILED` 可重扫 | `BUILD_FAILED` 走「重试构建」而非重扫 |
 | 前端 `PLUGIN_IN_FLIGHT_STATUSES` | `SCANNING/PENDING_REVIEW/PUBLISHING` | 加 `BUILDING` |
+| 前端 `plugin-detail.tsx` 生命周期卡 | 三个信息盒 + 动作区，无构建概念 | 「待审核版本」格呈现 `BUILDING`/`BUILD_FAILED` + 原因，动作区放「重试构建」（§9.1） |
+| `PluginStoredFileReader#listing` | 头部 `version.getSha512()` | 改为由行计算的 `fingerprint`（§7.3） |
+| `PluginStagedFileIndexCache` | 键 `versionId:sha512` | 键 `versionId:fingerprint` |
+| 前端 `review-files.tsx` / `review-detail` | queryKey 用 `listing.sha512`；详情展示 `tarballSha512` | queryKey 用 `listing.fingerprint`；详情展示 `artifactSha512` + `sourceFingerprint` |
+| `PluginRereleaseAppService#rebuildEntries` | 从 `plugin_file` 行重建包 | 读 `tarballKey` 解包（行已是源码，按行重建会发出无 `lib/` 的包） |
 | 四语言 i18n 状态文案 + `plugin-error-codes.ts` | — | 加状态与 `PLUGIN_BUILD_*` 码 |
 
 ## 9. 需要新增的 API
@@ -260,7 +338,28 @@ POST /build                       Content-Type: multipart/form-data
 |---|---|---|
 | `POST` | `/api/v1/plugins/{pluginId}/versions/{versionId}/build/retry` | `BUILD_FAILED → BUILDING`，重置任务行；`BUILDING` 幂等返回 200；其它状态 409 |
 
-版本列表/详情响应两个字段：`buildError`（脱敏原因）、`buildAttempt`。
+版本列表/详情响应两个字段：`buildError`（脱敏原因）、`buildAttempt`。审核文件清单响应的 `sha512` 改为 `fingerprint`（§7.3）；产物 sha512 仍从版本/审核详情响应取（前端展示为 `artifactSha512`）。
+
+### 9.1 前端入口：构建状态与「重试构建」在生命周期卡内
+
+构建状态与重试动作**只有一个落点**：`plugin-detail.tsx` 的生命周期管理卡（`plugin.detail.lifecycleTitle`，仅 `canManageLifecycle` 渲染）。不新建独立的「构建」面板，也不把按钮铺到扫描摘要卡或发布页。
+
+理由是这张卡本来就是「当前公开版本 / 待审核版本 / 容器状态 → 分隔线 → 动作区（可见性 / 生命周期控件 / 删除）」的形态：构建中的版本天然属于「待审核版本」那一格，撤回审核和删除也都在这里。发布页提交后现行为就是跳到详情页（`navigate({ to: '/plugins/$namespace/$slug', search: { version } })`），所以用户落地的第一屏就是这张卡，不必再记第二个地方。
+
+三格的呈现：
+
+| 状态 | 「待审核版本」格 | 动作区 |
+|---|---|---|
+| `BUILDING` | `v{{version}} 构建中`，副行「预计 1–3 分钟」 | 不渲染重试按钮（避免一个点了没反应的按钮） |
+| `BUILD_FAILED` | `v{{version}} 构建失败`，副行是 `buildError`（服务端已脱敏、≤400 字，两行截断 + `title` 全文） | 「重试构建」按钮，调 §9 的 retry 接口 |
+| 其它（`PENDING_REVIEW` / `SCANNING` / …） | 维持今天的行为 | 不渲染构建相关动作 |
+
+三个实现约束：
+
+- **`ownerPreviewVersion` 必须能取到这两个状态**，否则卡片只会显示「暂无待审核版本」，按钮无处挂。落实在 §8 的 `JpaMyPluginQueryRepository` 与 `PluginVisibilityQueryRepository` 两处 IN 列表——这是这次最容易漏的一处，漏了表现为「构建失败但页面上什么都看不到」。
+- **不新增查询**：`buildError` / `buildAttempt` 随详情响应下发，重试成功后 invalidate 详情与版本列表即可；`BUILDING` 已在 `PLUGIN_IN_FLIGHT_STATUSES` 里，5s 轮询会自动恢复，不需要额外的定时器。
+- **扫描重试卡不动**：`SecurityAuditSummary` 的「重试」只管重扫，`BUILD_FAILED` 不进那张卡。两种失败原因不同（包内容 vs 构建过程），混在同一个按钮下会让人以为重扫能修构建。
+- **格标题不改**：「待审核版本」这个标题保留（四语言各改一条的代价大于收益），状态行本身已写「构建中 / 构建失败」，不会被误读成审核中。
 
 ## 10. 不做的与已知取舍
 
@@ -270,11 +369,15 @@ POST /build                       Content-Type: multipart/form-data
 - **不支持 pnpm / yarn**：环境矩阵无边界（版本、`node-gyp`、workspace、私有依赖鉴权），首版明确拒绝并提示，比「努力构建但结果不确定」更诚实。
 - **没有依赖缓存**：每次冷装，首版预计 1–3 分钟。加缓存要管失效（包管理器版本、私有 registry 令牌），不是首版该解决的。
 - **出口流量不做白名单**：靠独立 network + 不接入业务网络收敛爆炸半径；真正的 egress allowlist 需要额外组件（如代理 sidecar），列入后续。
+- **产物的逐文件视图不存在**：产物只以整包 tarball 存在，因此无法在界面上逐文件浏览产物（只能浏览源码、看产物摘要）。这是有意取舍：没人会去审 106 个 `.d.ts`，而展开它要多存一份 4.4 MB、多几百个对象、多一套对账口径。需要看产物时走已有 `TarballContentSource` 临时解包，绝不落库。
+- **源码限额单独一套**：源码树天然比发布包大（`test/`、fixture 都在），沿用发布包上限会误拒「包很小、仓库很大」的工程。两套上限都要进响应体，前端不得硬编码。
+- **文件浏览身份换成内容指纹**：与技能侧 `SkillFingerprint` 同算法，由 `domain.shared` 共用。代价是前端 queryKey 与缓存键要迁移一次；收益是产物重建、源码重传但内容相同时指纹不变，审核页缓存不会莫名其妙失效。
+- **审核效率的代价**：审核员看的是源码，实际运行的是产物，中间隔着一层构建。因此审核范围必须包含 `scripts/`、lockfile 与构建配置，审核页要同时给出 `artifactSha512` 与 `builderImageDigest`，让「这份源码构建出来的就是那个 hash」可以被核对。不做这一步，「审源码」只是心理安慰。
 - **责任仍在作者**：构建是把作者源码编译成制品，产物内容仍是作者的行为。平台只保证「同一份源码 + 固定镜像 digest → 同一个 sha512」，并把 digest 与 lockfile 哈希记进 `source_payload`，为事后追责留证据。
 
 ## 11. 验收要点
 
-1. 传源码 ZIP（带 `bun.lock`，`exports` 指向 `./lib/index.js`，`files` 含 `lib`，有 `scripts.build`）→ 受理返回 `BUILDING` → 约 1–3 分钟后版本进入 `PENDING_REVIEW`/`SCANNING`，`plugin_file` 里是构建产物，`sha512` 与重新归一化的字节一致。
+1. 传源码 ZIP（带 `bun.lock`，`exports` 指向 `./lib/index.js`，`files` 含 `lib`，有 `scripts.build`）→ 受理返回 `BUILDING` → 约 1–3 分钟后版本进入 `PENDING_REVIEW`/`SCANNING`；`plugin_file` 是**源码**（条目数与上传的源码树一致），`tarballKey` 指向构建产物，`sha512` 与重新归一化的产物字节一致。
 2. 传**带 lockfile 且已提交 `lib/index.js`** 的源码包 → 仍然构建，产物覆盖包内旧产物。这是「总是构建」与「按需」的分界测试，必须能看出差别（旧 `dist/` 的内容不再出现在产物里）。
 3. 传 `npm pack` 产物（无 lockfile）→ **不产生** `plugin_build_task`，链路时序与今天完全一致。
 4. 传 npm 官方 tgz 或从 registry 建版本 / 本站重发 → 不构建。
@@ -284,4 +387,8 @@ POST /build                       Content-Type: multipart/form-data
 8. 构建脚本故意 `exit 1` → `BUILD_FAILED`，`buildError` 是脱敏后的真实原因（无绝对路径），重试构建可再跑一次；**不回退**作者提交的产物。
 9. builder 容器停掉 → 任务按退避重试，超过 `max-attempts` 后 `BUILD_FAILED` 且原因为「构建服务不可用」，版本不会永久 `BUILDING`。
 10. 并发两副本 → 同一任务只被一个副本执行（租约 + 状态守卫）。
-11. 删除该版本 → `plugin-sources/{versionId}/package.tgz` 与产物对象一起被删，不留孤儿。
+11. 删除该版本 → 产物 tarball、源码逐文件对象、源码 tarball 三类键一起被删，不留孤儿。
+12. 文件浏览：头部显示内容指纹（`sha256:...`），条目是源码；对同一版本重跑一次构建（产物 sha512 变化）后，指纹与清单缓存键**不变**，审核页浏览不失效。
+13. 重发一个**已发布**版本 → 读 `tarballKey`（产物仍在）而不是 `plugin_file` 行，重发出来的包仍含 `lib/`、`exports` 可解析。
+14. 构造 `BUILD_FAILED` 版本并推进 TTL → 产物整包被清且 `tarball_key` 置空，源码行与对象仍在；此时点「重试构建」，worker 从源码行重建快照后正常构建。
+15. 详情页（`canManageLifecycle`）：`BUILDING` 时生命周期卡的「待审核版本」格显示「构建中」，无重试按钮；`BUILD_FAILED` 时同一格显示失败原因，动作区出现「重试构建」，点击后该格回到「构建中」并恢复 5s 轮询；扫描摘要卡与本卡**都不**把构建失败当成可重扫的错误。

@@ -15,6 +15,7 @@ import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.namespace.NamespaceType;
 import com.scb.dshhub.domain.namespace.SlugValidator;
+import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.review.ReviewTaskStatus;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
@@ -922,8 +923,11 @@ public class SkillPublishService {
 
         // Create review task for PUBLIC/NAMESPACE_ONLY (not PRIVATE)
         if (!autoPublish && visibility != SkillVisibility.PRIVATE) {
+            // 申请事项在提交时确定：本文档落库后，后续发布状态变化不应改写这条事实。
+            ReviewKind reviewKind = ReviewKind.forVersionSubmission(
+                    skillVersionRepository.existsPublishedBySkillId(skill.getId()));
             ReviewTask reviewTask = new ReviewTask(version.getId(), skill.getId(), namespace.getId(),
-                    version.getVersion(), publisherId);
+                    version.getVersion(), publisherId, reviewKind);
             // Only ordinary single-Skill submissions may capture team-only automatic eligibility.
             // Privileged direct publish and Bundle orchestration keep their own rules.
             boolean maySubmit = tokenCapabilities == null

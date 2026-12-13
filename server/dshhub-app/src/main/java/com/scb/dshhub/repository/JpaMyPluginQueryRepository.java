@@ -76,8 +76,8 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                    OR POSITION(:keyword IN LOWER(COALESCE(p.display_name, ''))) > 0
                    OR POSITION(:keyword IN LOWER(COALESCE(p.summary, ''))) > 0)
               AND (published.id IS NULL
-                   OR preview.status IN ('DRAFT', 'SCANNING', 'SCAN_FAILED', 'UPLOADED',
-                                         'PENDING_REVIEW', 'PUBLISHING', 'PUBLISH_FAILED')
+                   OR preview.status IN ('DRAFT', 'BUILDING', 'BUILD_FAILED', 'SCANNING', 'SCAN_FAILED',
+                                         'UPLOADED', 'PENDING_REVIEW', 'PUBLISHING', 'PUBLISH_FAILED')
                    OR EXISTS (
                        SELECT 1 FROM plugin_version awaiting
                        WHERE awaiting.plugin_id = p.id
@@ -251,12 +251,13 @@ public class JpaMyPluginQueryRepository implements MyPluginQueryRepository {
                 : new PluginLifecycleVersionResponse(version.id(), version.version(), version.status());
     }
 
-    /** 在途版本（owner 预览）：保留代发诊断字段，与技能侧的 ownerPreviewVersion 同用途。 */
+    /** 在途版本（owner 预览）：保留代发与构建诊断字段，与技能侧的 ownerPreviewVersion 同用途。 */
     private static PluginLifecycleVersionResponse toOwnerVersion(
             PluginLifecycleProjectionService.VersionProjection version) {
         return version == null ? null : new PluginLifecycleVersionResponse(
                 version.id(), version.version(), version.status(), version.displayName(), version.summary(),
-                version.publishAttempt(), version.publishError());
+                version.publishAttempt(), version.publishError(),
+                version.buildAttempt(), version.buildError());
     }
 
     private Map<Long, Namespace> namespacesById(List<Plugin> plugins) {

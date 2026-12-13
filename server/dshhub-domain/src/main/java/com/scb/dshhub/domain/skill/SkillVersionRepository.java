@@ -28,6 +28,14 @@ public interface SkillVersionRepository {
     List<SkillVersion> findBySkillIdForUpdate(Long skillId);
     Optional<SkillVersion> findBySkillIdAndVersion(Long skillId, String version);
     List<SkillVersion> findBySkillIdAndStatus(Long skillId, SkillVersionStatus status);
+
+    /**
+     * 该技能是否已有过已发布版本（已下架版本按 {@code published_at} 落值仍计入）。
+     *
+     * <p>提交审核时用于确定申请事项：无基线记首次发布，有基线记版本更新；该判定随任务落库，
+     * 读取端不再按当前数据重新推导。
+     */
+    boolean existsPublishedBySkillId(Long skillId);
     SkillVersion save(SkillVersion version);
     void delete(SkillVersion version);
     void flush();

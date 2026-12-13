@@ -78,11 +78,26 @@ public class PluginPackageArchiveExtractor {
      * @throws DomainPayloadTooLargeException 上传字节超过 {@link #MAX_UPLOAD_BYTES}
      */
     public ExtractionResult extract(byte[] bytes, String gitUrl) {
+        return extract(bytes, gitUrl, archiveLimits);
+    }
+
+    /**
+     * 同上，但按调用方给的上限判资源。
+     *
+     * <p>为什么需要这一版：判断「这个包要不要服务端构建」必须先解开包看清单，而源码树天然
+     * 比产物大（{@code test/}、fixture 都在）。受理侧因此先用<b>更宽</b>的源码上限解开，
+     * 等判定出不构建（也就是作者交的确实是产物）之后，再按发布包上限复核一次——
+     * 顺序换过来就只能二选一：要么误拒大仓库，要么放宽产物上限。
+     *
+     * @param limits 资源上限；{@code null} 时用本类默认的发布包上限
+     */
+    public ExtractionResult extract(byte[] bytes, String gitUrl, ArchiveLimits limits) {
+        ArchiveLimits applied = limits == null ? archiveLimits : limits;
         if (gitUrl != null && !gitUrl.isBlank()) {
             // 地址归一、白名单、预检、clone、临时目录、清理全在 infra；这里只拿结果。
             GitRepositorySource.Export source = gitRepositorySource.export(gitUrl);
             // 仓库根就是包根：不剥离顶层目录，剥离会让「根目录必须有 package.json」的判定漂移。
-            return new ExtractionResult(toEntries(source.files()), source.canonicalUrl(), source.ref());
+            return new ExtractionResult(toEntries(source.files(), applied), source.canonicalUrl(), source.ref());
         }
         if (bytes == null || bytes.length == 0) {
             throw new IllegalArgumentException("A plugin package file or a git repository URL is required");
@@ -95,7 +110,7 @@ public class PluginPackageArchiveExtractor {
         List<PackageEntry> entries = PackageEntries.stripSingleRootDirectory(
                 // 与技能侧同一份归一化：「压缩文件夹本身」会多出一层顶层目录，不剥离的话
                 // 包根找不到 package.json / 补丁 / 入口文件，制品也会变成 package/<dir>/package.json。
-                toEntries(zipExtractor.read(new ByteArrayInputStream(bytes), archiveLimits, bytes.length)));
+                toEntries(zipExtractor.read(new ByteArrayInputStream(bytes), applied, bytes.length), applied));
         if (entries.isEmpty()) {
             throw archiveUnsafe("EMPTY_ARCHIVE", "");
         }
@@ -108,7 +123,7 @@ public class PluginPackageArchiveExtractor {
      * <p>判定顺序固定，换来源不换结论：归一化 → 系统垃圾 → {@code .git}/{@code .gitmodules}
      * → 条数 → 单文件 → 总量 → 同名折叠。同名条目保留先出现的那一份（与原先 zip 侧一致）。
      */
-    private List<PackageEntry> toEntries(List<PackageRawFile> files) {
+    private List<PackageEntry> toEntries(List<PackageRawFile> files, ArchiveLimits limits) {
         Map<String, PackageEntry> collected = new LinkedHashMap<>();
         long totalBytes = 0L;
         for (PackageRawFile file : files) {
@@ -122,16 +137,16 @@ public class PluginPackageArchiveExtractor {
             if (path.equals(".gitmodules")) {
                 throw archiveUnsafe("SUBMODULE", path);
             }
-            if (collected.size() + 1 > archiveLimits.maxEntries()) {
-                throw limitExceeded("maxEntries", archiveLimits.maxEntries(), collected.size() + 1L);
+            if (collected.size() + 1 > limits.maxEntries()) {
+                throw limitExceeded("maxEntries", limits.maxEntries(), collected.size() + 1L);
             }
             byte[] content = file.bytes();
             totalBytes += content.length;
-            if (content.length > archiveLimits.maxEntryBytes()) {
-                throw tooLarge(content.length, archiveLimits.maxEntryBytes());
+            if (content.length > limits.maxEntryBytes()) {
+                throw tooLarge(content.length, limits.maxEntryBytes());
             }
-            if (totalBytes > archiveLimits.maxUncompressedBytes()) {
-                throw limitExceeded("maxUncompressedBytes", archiveLimits.maxUncompressedBytes(), totalBytes);
+            if (totalBytes > limits.maxUncompressedBytes()) {
+                throw limitExceeded("maxUncompressedBytes", limits.maxUncompressedBytes(), totalBytes);
             }
             collected.putIfAbsent(path, new PackageEntry(path, content, content.length,
                     PackageEntries.contentTypeOf(path)));

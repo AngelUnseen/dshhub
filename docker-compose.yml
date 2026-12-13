@@ -1,4 +1,39 @@
 services:
+  # 服务端构建插件包。整条链路里唯一执行作者代码的地方，因此单独一个网络：
+  # 它要能出网到 npm registry，但绝不该看见 postgres / redis / minio。
+  builder:
+    build: ./builder
+    ports:
+      - "8090:8090"
+    networks:
+      - builder_egress
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /work:size=2g,mode=1777
+    # tmpfs 计入容器内存，所以内存上限要比工作盘大一档，否则装依赖时会先撞 2g。
+    mem_limit: 3g
+    cpus: 2.0
+    pids_limit: 512
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DSHHUB_BUILDER_BUILD_TIMEOUT_SECONDS: ${DSHHUB_BUILDER_BUILD_TIMEOUT_SECONDS:-240}
+      DSHHUB_BUILDER_MAX_INPUT_BYTES: ${DSHHUB_BUILDER_MAX_INPUT_BYTES:-524288000}
+      DSHHUB_BUILDER_MAX_OUTPUT_BYTES: ${DSHHUB_BUILDER_MAX_OUTPUT_BYTES:-209715200}
+      DSHHUB_BUILDER_MAX_CONCURRENT: ${DSHHUB_BUILDER_MAX_CONCURRENT:-1}
+      # 条目清单上限：清单要整份读到才能判包装目录与越界路径，读不全就拒绝。
+      DSHHUB_BUILDER_MAX_LISTING_BYTES: ${DSHHUB_BUILDER_MAX_LISTING_BYTES:-4194304}
+      # 内网私服地址；为空时走镜像默认源。
+      DSHHUB_BUILDER_REGISTRY: ${DSHHUB_BUILDER_REGISTRY:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8090/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   scanner:
     build: ./scanner
     ports:
@@ -72,3 +107,9 @@ volumes:
   postgres_data:
   redis_data:
   minio_data:
+
+networks:
+  # builder 专用：只与本机端口映射相通，不与 default 网络上的数据库/缓存/对象存储同网。
+  builder_egress:
+    driver: bridge
+

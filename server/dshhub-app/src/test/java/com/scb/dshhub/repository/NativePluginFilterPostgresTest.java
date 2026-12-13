@@ -86,7 +86,9 @@ class NativePluginFilterPostgresTest {
                         @Override
                         public void flush() {
                         }
-                    }, new ObjectMapper());
+                    }, org.mockito.Mockito.mock(
+                            com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository.class),
+                    new ObjectMapper());
         }
     }
 

@@ -246,7 +246,7 @@ public class JpaGovernanceQueryRepository implements GovernanceQueryRepository {
                     task.getReviewedBy(), reviewer == null ? null : reviewer.getDisplayName(),
                     task.getReviewComment(), task.getSubmittedAt(), task.getReviewedAt(), task.getSubjectType().name(),
                     task.getSubjectId(), task.getSubjectVersionId(), plugin.getSlug())
-                    .withPresentation(plugin.getPackageName(), null, task.getPluginRequestedVisibility() == null ? "PLUGIN_VERSION" : "VISIBILITY_CHANGE", null);
+                    .withPresentation(plugin.getPackageName(), null, task.getReviewKind().name(), null);
         }
 
         if (isSuiteReview(task)) {

@@ -90,6 +90,9 @@ public class PluginPackageIntakeService {
     private final NpmTarballNormalizer tarballNormalizer;
     private final PluginMetadataParser metadataParser;
     private final PluginIconPrecheck iconPrecheck;
+    /** 构建开关与源码上限：只有开启服务端构建时才按更宽的一套判源码树。 */
+    private final com.scb.dshhub.config.PluginBuildProperties buildProperties;
+    private final com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits;
 
     /**
      * 发布通道是否要求私服可用，<b>与来源无关</b>。
@@ -105,6 +108,8 @@ public class PluginPackageIntakeService {
                                       NpmTarballNormalizer tarballNormalizer,
                                       PluginMetadataParser metadataParser,
                                       PluginIconPrecheck iconPrecheck,
+                                      com.scb.dshhub.config.PluginBuildProperties buildProperties,
+                                      com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits,
                                       @Value("${dshhub.plugin.preview.require-registry:"
                                               + "${dshhub.plugin.upload.require-registry:true}}")
                                       boolean requireRegistry) {
@@ -113,6 +118,8 @@ public class PluginPackageIntakeService {
         this.tarballNormalizer = Objects.requireNonNull(tarballNormalizer);
         this.metadataParser = Objects.requireNonNull(metadataParser);
         this.iconPrecheck = Objects.requireNonNull(iconPrecheck);
+        this.buildProperties = Objects.requireNonNull(buildProperties);
+        this.archiveLimits = Objects.requireNonNull(archiveLimits);
         this.requireRegistry = requireRegistry;
     }
 
@@ -127,7 +134,13 @@ public class PluginPackageIntakeService {
         if (command.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
-        return prepareWithSource(command, archiveExtractor.extract(command.bytes(), command.gitUrl()));
+        // 构建开启时先用更宽的源码上限解开：判定「要不要构建」必须看到完整清单，
+        // 而按产物上限解包会在这一步就拒掉一个合法的大仓库。不构建的包随后按产物上限复核。
+        com.scb.dshhub.domain.plugin.validation.ArchiveLimits limits = buildProperties.isEnabled()
+                ? buildProperties.sourceLimits(archiveLimits)
+                : archiveLimits;
+        return prepareWithSource(command,
+                archiveExtractor.extract(command.bytes(), command.gitUrl(), limits));
     }
 
     /**

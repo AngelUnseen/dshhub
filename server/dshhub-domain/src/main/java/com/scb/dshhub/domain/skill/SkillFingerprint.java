@@ -1,26 +1,30 @@
 package com.scb.dshhub.domain.skill;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Comparator;
-import java.util.HexFormat;
+import com.scb.dshhub.domain.shared.PackageContentFingerprint;
 import java.util.List;
 
-/** Content identity shared by individual and repository installation plans. */
+/**
+ * 技能侧的内容标识入口。
+ *
+ * <p>算法已上移到 {@link PackageContentFingerprint}：插件侧构建后也要用同一口径回答
+ * 「内容变没变」，两处各写一份必然在排序或分隔符上漂移。这里保留同名入口，是因为
+ * 安装计划、版本解析与既有调用方都以 {@code SkillFingerprint} 表达语义。
+ */
 public final class SkillFingerprint {
-    private SkillFingerprint() {}
 
-    public record FileHash(String path, String sha256) {}
+    private SkillFingerprint() {
+    }
+
+    /** 与 {@link PackageContentFingerprint.FileHash} 同形；保留别名避免大范围改签名。 */
+    public record FileHash(String path, String sha256) {
+    }
 
     public static String compute(List<FileHash> files) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            files.stream().sorted(Comparator.comparing(FileHash::path)).forEach(file ->
-                    digest.update((file.path() + ":" + file.sha256() + "\n").getBytes(StandardCharsets.UTF_8)));
-            return "sha256:" + HexFormat.of().formatHex(digest.digest());
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is unavailable", e);
+        if (files == null) {
+            throw new IllegalArgumentException("files must not be null");
         }
+        return PackageContentFingerprint.compute(files.stream()
+                .map(file -> new PackageContentFingerprint.FileHash(file.path(), file.sha256()))
+                .toList());
     }
 }

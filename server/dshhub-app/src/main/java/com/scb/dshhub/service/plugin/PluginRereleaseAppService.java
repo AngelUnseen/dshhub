@@ -64,6 +64,8 @@ public class PluginRereleaseAppService {
     private final ObjectMapper objectMapper;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
+    private final com.scb.dshhub.infra.plugin.archive.TarGzPackageReader tarballReader;
+    private final com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits;
 
     public PluginRereleaseAppService(PluginGovernanceService pluginGovernanceService,
                                      PluginVersionRepository pluginVersionRepository,
@@ -75,7 +77,9 @@ public class PluginRereleaseAppService {
                                      PluginPackageValidator packageValidator,
                                      ObjectMapper objectMapper,
                                      AuditLogService auditLogService,
-                                     RequestIdAccessor requestIdAccessor) {
+                                     RequestIdAccessor requestIdAccessor,
+                                     com.scb.dshhub.infra.plugin.archive.TarGzPackageReader tarballReader,
+                                     com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits) {
         this.pluginGovernanceService = pluginGovernanceService;
         this.pluginVersionRepository = pluginVersionRepository;
         this.pluginFileRepository = pluginFileRepository;
@@ -87,6 +91,8 @@ public class PluginRereleaseAppService {
         this.objectMapper = objectMapper;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
+        this.tarballReader = tarballReader;
+        this.archiveLimits = archiveLimits;
     }
 
     /**
@@ -124,7 +130,7 @@ public class PluginRereleaseAppService {
         }
 
         // 1. 与技能侧 rebuildEntriesForRerelease 同形：逐文件读回、只改清单版本号。
-        List<PackageEntry> entries = rebuildEntries(source.getId(), target);
+        List<PackageEntry> entries = rebuildEntries(source, target);
 
         // 2. 与首次受理同一条解析：清单 → 图标 → README → 规范化 tarball → sha512。
         //    submissionSource 继承源版本（「最初从哪来」），source 恒为 ZIP（字节已在本站，走代发）。
@@ -136,10 +142,14 @@ public class PluginRereleaseAppService {
         assertWarningsConfirmed(prepared.warnings(), confirmWarnings);
 
         // 4. 与首次发布同一条受理流水线：建版本 → 写整包与逐文件 → 审核/直发 → 触发扫描。
+        //    来源明确声明为 RERELEASE：读回的是本站已有版本的制品，永远不重建。
         Namespace namespace = namespaceOf(plugin);
         PluginSubmitAccepted accepted = acceptService.accept(
                 prepared, command(prepared, plugin, namespace, target, source), namespace,
-                plugin.getVisibility(), actorUserId, false, null, auditContext);
+                plugin.getVisibility(), actorUserId, false, null, auditContext,
+                com.scb.dshhub.domain.plugin.build.PluginBuildDecision.decide(
+                        com.scb.dshhub.domain.plugin.build.PackageOrigin.RERELEASE,
+                        prepared.entries(), prepared.metadata(), false, packageValidator));
         PluginVersion rereleased = pluginVersionRepository.findById(accepted.versionId())
                 .orElseThrow(() -> new DomainNotFoundException("plugin.error.versionNotFound"));
         // 重新发布是同一份内容的再次上架，说明跟随源版本——与技能侧复制 changelog 同口径。
@@ -154,12 +164,44 @@ public class PluginRereleaseAppService {
     }
 
     /**
-     * 从 {@code plugin_file} 行重建包内容，只改写清单里的 {@code version}。
+     * 读回源版本的包内容，只改写清单里的 {@code version}。
+     *
+     * <p><b>优先读整包，不读逐文件行</b>：服务端构建后，{@code plugin_file} 里存的是作者的<b>源码</b>，
+     * 真正的产物只在 {@code tarball_key} 指向的整包里。按行重建会把源码树当成产物重发，
+     * 装出来的包没有 {@code lib/index.js}。只有整包已被清理（保留期到期）的历史版本才回退到行。
      *
      * <p>清单定位走 {@link PackageEntries#findRootFile}：兼容「根目录直放」与「多一层顶层目录」，
      * 与受理、预览、物化三处同一套规则，不会因为存量包的打包习惯不同而报清单缺失。
      */
-    private List<PackageEntry> rebuildEntries(Long versionId, String targetVersion) {
+    private List<PackageEntry> rebuildEntries(PluginVersion source, String targetVersion) {
+        List<PackageEntry> entries = source.getTarballKey() != null
+                ? readTarballEntries(source)
+                : readStoredEntries(source.getId());
+        PackageEntry manifest = PackageEntries.findRootFile(entries, PACKAGE_JSON)
+                .orElseThrow(() -> new DomainConflictException("plugin.error.stagedPackagePurged"));
+        byte[] rewritten = rewriteVersion(manifest.content(), targetVersion);
+        for (int index = 0; index < entries.size(); index++) {
+            PackageEntry entry = entries.get(index);
+            if (entry.path().equals(manifest.path())) {
+                entries.set(index, new PackageEntry(entry.path(), rewritten, rewritten.length,
+                        entry.contentType()));
+                break;
+            }
+        }
+        return entries;
+    }
+
+    /** 整包读取：字节与 {@code plugin_version.sha512} 同源，也就是真正会被分发的那些字节。 */
+    private List<PackageEntry> readTarballEntries(PluginVersion source) {
+        try (InputStream stream = objectStorageService.getObject(source.getTarballKey())) {
+            return tarballReader.read(stream, archiveLimits);
+        } catch (IOException failure) {
+            throw new IllegalStateException("failed to read the stored plugin package", failure);
+        }
+    }
+
+    /** 行内回退：只有 {@code tarball_key} 已被清理的版本才会走到这里。 */
+    private List<PackageEntry> readStoredEntries(Long versionId) {
         List<PluginFile> files = pluginFileRepository.findByVersionId(versionId).stream()
                 .sorted(Comparator.comparing(PluginFile::getFilePath))
                 .toList();
@@ -173,17 +215,6 @@ public class PluginRereleaseAppService {
                     file.getContentType() == null
                             ? PackageEntries.contentTypeOf(file.getFilePath())
                             : file.getContentType()));
-        }
-        PackageEntry manifest = PackageEntries.findRootFile(entries, PACKAGE_JSON)
-                .orElseThrow(() -> new DomainConflictException("plugin.error.stagedPackagePurged"));
-        byte[] rewritten = rewriteVersion(manifest.content(), targetVersion);
-        for (int index = 0; index < entries.size(); index++) {
-            PackageEntry entry = entries.get(index);
-            if (entry.path().equals(manifest.path())) {
-                entries.set(index, new PackageEntry(entry.path(), rewritten, rewritten.length,
-                        entry.contentType()));
-                break;
-            }
         }
         return entries;
     }

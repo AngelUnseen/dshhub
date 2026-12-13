@@ -244,11 +244,16 @@ class PluginPublishChainQaProbeTest {
     @DisplayName("RETRY 端点必须 authenticated；两段通配覆盖任意 ns/slug/version")
     void retryEndpointRequiresASession() {
         RouteSecurityPolicyRegistry registry = new RouteSecurityPolicyRegistry();
+        // 路径是生命周期侧的 `.../retry`（不带请求体）；旧的 `.../publish` 服务端已不提供，
+        // 对旧路径断言只会验到「未知路径的兜底策略」，抓不住真实端点被放开的情况。
         assertThat(registry.accessLevel("POST",
-                "/api/v1/plugins/team/demo/versions/1.0.0/publish"))
+                "/api/v1/plugins/team/demo/versions/1.0.0/retry"))
                 .isEqualTo(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED);
         assertThat(registry.accessLevel("POST",
-                "/api/v1/plugins/org-a/pkg-b/versions/2.3.4-beta.1/publish"))
+                "/api/v1/plugins/org-a/pkg-b/versions/2.3.4-beta.1/retry"))
+                .isEqualTo(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED);
+        assertThat(registry.accessLevel("POST",
+                "/api/web/plugins/team/demo/versions/1.0.0/retry"))
                 .isEqualTo(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED);
     }
 

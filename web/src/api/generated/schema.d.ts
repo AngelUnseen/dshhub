@@ -2422,6 +2422,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/plugins/{namespace}/{slug}/versions/{version}/build/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryBuild"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/web/plugins/{namespace}/{slug}/versions/{version}/build/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryBuild_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/web/plugins/{namespace}/{slug}/unarchive": {
         parameters: {
             query?: never;
@@ -9331,6 +9363,7 @@ export interface components {
             shortDescription?: string;
             overview?: string;
             version?: string;
+            buildRequired?: boolean;
         };
         ApiResponsePluginAvatarUploadResponse: {
             /** Format: int32 */
@@ -10668,6 +10701,9 @@ export interface components {
             /** Format: int64 */
             versionId?: number;
             visibilityChange?: components["schemas"]["VisibilityChange"];
+            sourceFingerprint?: string;
+            builderImageDigest?: string;
+            buildPackageManager?: string;
         };
         ApiResponseListReviewTaskResponse: {
             /** Format: int32 */
@@ -10943,6 +10979,7 @@ export interface components {
         };
         PluginStagedFileListingResponse: {
             sha512?: string;
+            fingerprint?: string;
             /** Format: date-time */
             indexedAt?: string;
             /** Format: int32 */
@@ -11052,6 +11089,9 @@ export interface components {
             /** Format: int32 */
             publishAttempt?: number;
             publishError?: string;
+            /** Format: int32 */
+            buildAttempt?: number;
+            buildError?: string;
         };
         ApiResponseListSecurityAuditResponse: {
             /** Format: int32 */
@@ -17578,6 +17618,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLifecycleMutationResponse"];
+                };
+            };
+        };
+    };
+    retryBuild: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
+                };
+            };
+        };
+    };
+    retryBuild_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                namespace: string;
+                slug: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseVoid"];
                 };
             };
         };

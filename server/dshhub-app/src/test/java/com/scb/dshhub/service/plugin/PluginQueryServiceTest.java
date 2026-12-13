@@ -103,6 +103,7 @@ class PluginQueryServiceTest {
                 iconStore, Clock.fixed(NOW, ZoneOffset.UTC),
                 ownerDisplayNames, new PluginLifecycleProjectionService(versions,
                         mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class),
+                        mock(com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository.class),
                         new com.fasterxml.jackson.databind.ObjectMapper()),
                 reviewTasks, new PluginVisibilityChecker(), ownerAccess);
     }

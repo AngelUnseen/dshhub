@@ -15,6 +15,7 @@ const invalidateQueries = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
 const toastSuccess = vi.hoisted(() => vi.fn())
 const retryPublish = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+const retryBuild = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const rereleasePlugin = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const describeRereleaseError = vi.hoisted(() => vi.fn())
 let dataUpdatedAt: number
@@ -26,6 +27,9 @@ let active = true
 let draft = false
 // 已上架插件仍带一个更新的在途版本（后端只对管理者下发）。
 let pending = false
+// 在途版本的状态与构建失败原因：构建两态（BUILDING / BUILD_FAILED）挂在同一格，与待审互斥。
+let pendingStage = 'PENDING_REVIEW'
+let pendingBuildError: string | null = null
 // 作者预览被审核驳回（详情带审核意见）。
 let rejected = false
 // 在途版本阶段：默认走已过审待上架；PRIVATE 版本扫描通过后停在 UPLOADED，等作者确认发布。
@@ -79,6 +83,7 @@ vi.mock('@tanstack/react-query', async () => ({
 }))
 vi.mock('@/features/plugin/plugin-publish', () => ({
   retryPluginPublish: retryPublish,
+  retryPluginBuild: retryBuild,
   describePublishRetryError: () => ({ i18nKey: 'plugin.error.unknown' }),
 }))
 // 重发的传输层与状态判定单独测（plugin-rerelease.test.ts）：这里只保留与实现同规则的桩，
@@ -175,7 +180,9 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
         publishedVersion: draft ? null : { id: 1, version: '2.0.0', status: publishedStatus },
         ownerPreviewVersion: draft
           ? { id: 2, version: '0.1.0', status: rejected ? 'REJECTED' : draftStage }
-          : pending ? { id: 3, version: '2.1.0', status: 'PENDING_REVIEW' } : null,
+          : pending
+            ? { id: 3, version: '2.1.0', status: pendingStage, buildError: pendingBuildError }
+            : null,
         ownerPreviewReviewComment: rejected ? 'README 缺少安装说明' : null,
         ownerReadOnly: readOnly,
         resolutionMode: draft ? 'OWNER_PREVIEW' : 'PUBLISHED',
@@ -225,6 +232,8 @@ afterEach(() => {
   draft = false
   draftStage = 'APPROVED'
   pending = false
+  pendingStage = 'PENDING_REVIEW'
+  pendingBuildError = null
   rejected = false
   readOnly = false
   publishedStatus = 'PUBLISHED'
@@ -239,6 +248,8 @@ afterEach(() => {
   presentationError = null
   refetch.mockReset()
   versionsRefetch.mockReset()
+  retryBuild.mockReset()
+  retryBuild.mockResolvedValue(undefined)
   rereleasePlugin.mockReset()
   rereleasePlugin.mockResolvedValue(undefined)
   describeRereleaseError.mockReset()
@@ -344,6 +355,50 @@ it('shows a separate hidden badge without touching the status badge', () => {
   // 统一补一枚「已隐藏」，不再像以前那样把 hidden 完全吞掉。
   expect(screen.getByText('plugin.detail.status.ARCHIVED')).toBeTruthy()
   expect(screen.getByText('skillDetail.statusHidden')).toBeTruthy()
+})
+
+it('shows the build in progress without offering a retry while it is still running', () => {
+  manager = true
+  pending = true
+  pendingStage = 'BUILDING'
+  render(<PluginDetailPage />)
+
+  expect(screen.getByText('plugin.detail.lifecycleBuildingValue 2.1.0')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.lifecycleBuildingHint')).toBeTruthy()
+  // 构建中不给按钮：服务端对 BUILDING 的重试是静默成功的，按钮只会让人以为点了没反应。
+  expect(screen.queryByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' })).toBeNull()
+  // 还没进审核，所以「撤销审核」不该出现——构建中撤不掉，只能等它跑完。
+  expect(screen.queryByRole('button', { name: 'skillDetail.withdrawReview' })).toBeNull()
+})
+
+it('shows the sanitized build failure and retries exactly once per click', async () => {
+  manager = true
+  pending = true
+  pendingStage = 'BUILD_FAILED'
+  pendingBuildError = 'Plugin build failed: esbuild exited with code 1'
+  render(<PluginDetailPage />)
+
+  expect(screen.getByText('plugin.detail.lifecycleBuildFailedValue 2.1.0')).toBeTruthy()
+  expect(screen.getByText('plugin.detail.lifecycleBuildFailedHint')).toBeTruthy()
+  // 失败原因是已脱敏的服务端句子，直接上屏；卡片用两行截断 + title 全文兜住长日志。
+  expect(screen.getByText('Plugin build failed: esbuild exited with code 1')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' }))
+  await waitFor(() => expect(retryBuild).toHaveBeenCalledTimes(1))
+  expect(retryBuild).toHaveBeenCalledWith('team', 'demo', '2.1.0')
+})
+
+it('hides the build state and the retry from users who cannot manage the plugin', () => {
+  manager = false
+  pending = true
+  pendingStage = 'BUILD_FAILED'
+  pendingBuildError = 'Plugin build failed: esbuild exited with code 1'
+  render(<PluginDetailPage />)
+
+  // 生命周期卡整张只给可管理者：既没有「构建失败」格，也没有重试按钮与原因。
+  expect(screen.queryByText('plugin.detail.lifecycleTitle')).toBeNull()
+  expect(screen.queryByText('Plugin build failed: esbuild exited with code 1')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' })).toBeNull()
 })
 
 it('shows the in-flight version beside a published plugin with the skill page layout', () => {

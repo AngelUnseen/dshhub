@@ -4,12 +4,17 @@ import type { ReviewSkillDetail, ReviewTask } from '@/api/types'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 
 export function reviewRequestKey(review: ReviewTask, hasBaseline: boolean) {
+  // 申请事项是提交时落库的事实，技能与插件共用同一组语义。
+  if (review.reviewKind === 'VISIBILITY_CHANGE') return 'visibility'
+  if (review.reviewKind === 'SUITE_PUBLISH') return 'suite'
+  if (review.reviewKind === 'AVATAR_CHANGE') return review.avatarRemoval ? 'avatarRemoval' : 'avatar'
+  if (review.reviewKind === 'VERSION_UPDATE') return 'update'
+  if (review.reviewKind === 'FIRST_PUBLISH') return 'publish'
+  // 旧响应没有事项字段时按主体类型兜底。
   if (review.subjectType === 'PLUGIN_VERSION') return 'plugin'
   if (review.subjectType === 'SUITE_VERSION') return 'suite'
   if (review.requestedVisibility) return 'visibility'
   if (review.subjectType === 'SKILL_METADATA') return review.avatarRemoval ? 'avatarRemoval' : 'avatar'
-  if (review.reviewKind === 'VERSION_UPDATE') return 'update'
-  if (review.reviewKind === 'FIRST_PUBLISH') return 'publish'
   return hasBaseline ? 'update' : 'publish'
 }
 

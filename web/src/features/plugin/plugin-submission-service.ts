@@ -19,7 +19,7 @@
 import { fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/client'
 import type { components } from '@/api/generated/schema'
 import { ApiError, displayableServerMessage } from '@/shared/lib/api-error'
-import { resolvePluginError, type PluginErrorResolution } from './plugin-error-codes'
+import { resolvePluginError, PLUGIN_SERVER_COPY_CODES, type PluginErrorResolution } from './plugin-error-codes'
 
 /**
  * 预检来源。
@@ -33,11 +33,15 @@ export type PluginSubmissionSourceType = 'git' | 'zip'
 export type PluginSubmissionVisibility = 'PUBLIC' | 'NAMESPACE_ONLY' | 'PRIVATE'
 
 /**
- * 预检响应：包内自带的六项默认值，没有报告、没有指纹、没有来源类型。
+ * 预检响应：包内自带的六项默认值 + 一句「要不要服务端构建」的判定，没有报告、没有指纹、没有来源类型。
  *
  * `name` / `version` 是 publish 的包坐标来源，服务端必然给值，{@link previewPlugin}
  * 拿到响应后也做了一次运行时断言，所以只在这两个字段上收窄为必填；
  * 其余四项是可缺省的展示默认值，由消费方各自回落，不在这里编造空串。
+ *
+ * `buildRequired` 不在客户端声明：它随 `PluginPackagePreviewResponse` 一起由
+ * `pnpm run generate-api` 生成，服务端会明确回布尔（`false` 也表示「已判过，不用构建」），
+ * 客户端只读不猜。
  */
 export type PluginPackagePreview = components['schemas']['PluginPackagePreviewResponse']
   & { name: string; version: string }
@@ -130,7 +134,8 @@ function pluginUpstreamMessage(error: unknown): string | undefined {
  * 取舍顺序（判定全部用机器可读字段，没有一处按文案分支）：
  * 1. `errorCode` 来自响应体（`ApiError.errorCode`）；未知码 → 通用文案 + 一条前端日志；
  * 2. `guidance` <b>只</b>取前端 `CODE_TO_GUIDANCE` 的码→动作表；
- * 3. `upstreamMessage` 只在**没有**码时携带，供界面展示服务端原文，不参与任何判定。
+ * 3. `upstreamMessage` 在没有码时携带，供界面展示服务端原文；{@link PLUGIN_SERVER_COPY_CODES}
+ *    里的码也携带——那几条的原因逐包不同，只有服务端能拼完整。
  *
  * 服务端只给稳定码，动作语义是消费方的解释责任：即便旧版服务端带 `details.guidance`
  * 也刻意忽略，避免出现第二份权威。
@@ -138,14 +143,17 @@ function pluginUpstreamMessage(error: unknown): string | undefined {
 export function describeSubmissionError(error: unknown): PluginSubmissionErrorDescriptor {
   const details = pluginDetails(error)
   const resolution = resolvePluginError(pluginErrorCode(error))
+  // 两种情形才采用服务端原文：没有稳定码（原文是唯一能看到的真实原因），
+  // 或该码的原因只能由服务端拼。其余稳定码用码表文案，避免中文界面冒出英文句子。
+  const serverCopyWins = !resolution.known
+    || (resolution.errorCode !== null && PLUGIN_SERVER_COPY_CODES.has(resolution.errorCode))
   return {
     errorCode: resolution.errorCode,
     i18nKey: resolution.i18nKey,
     guidance: resolution.guidance,
     known: resolution.known,
     details,
-    // 有码时码表文案已经足够准确，再附原文只会两句话打架。
-    upstreamMessage: resolution.known ? undefined : pluginUpstreamMessage(error),
+    upstreamMessage: serverCopyWins ? pluginUpstreamMessage(error) : undefined,
   }
 }
 

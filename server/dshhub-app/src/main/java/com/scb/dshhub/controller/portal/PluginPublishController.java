@@ -40,15 +40,18 @@ public class PluginPublishController extends BaseApiController {
     private final PluginPublishAppService pluginPublishService;
     private final PluginPackageArchiveExtractor pluginPackageArchiveExtractor;
     private final PluginPackagePreviewService packagePreview;
+    private final com.scb.dshhub.config.PluginBuildProperties buildProperties;
 
     public PluginPublishController(PluginPublishAppService pluginPublishService,
                                    PluginPackageArchiveExtractor pluginPackageArchiveExtractor,
                                    ApiResponseFactory responseFactory,
-                                   PluginPackagePreviewService packagePreview) {
+                                   PluginPackagePreviewService packagePreview,
+                                   com.scb.dshhub.config.PluginBuildProperties buildProperties) {
         super(responseFactory);
         this.pluginPublishService = pluginPublishService;
         this.pluginPackageArchiveExtractor = pluginPackageArchiveExtractor;
         this.packagePreview = packagePreview;
+        this.buildProperties = buildProperties;
     }
 
     /** 预览插件包：ZIP 读上传文件，Git 读仓库默认分支，两条来源共用同一个出口。 */
@@ -61,7 +64,8 @@ public class PluginPublishController extends BaseApiController {
         requiredLogin(principal);
         try {
             return ok("response.success.read", packagePreview.preview(
-                    pluginPackageArchiveExtractor.extract(file, gitUrl).entries()));
+                    pluginPackageArchiveExtractor.extract(file, gitUrl).entries(),
+                    buildProperties.isEnabled()));
         } catch (IllegalArgumentException exception) {
             throw new DomainBadRequestException("error.plugin.publish.package.invalid", exception.getMessage());
         }

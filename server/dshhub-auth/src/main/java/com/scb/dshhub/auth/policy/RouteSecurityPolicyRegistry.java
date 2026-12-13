@@ -20,6 +20,10 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/health"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/site-presentation"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/site-recommendations"),
+            // 客户端下载：目录与安装包文件必须匿名可读——未登录访客也要能装桌面端。
+            // 后台管理挂在 /api/v1/admin/** 之下，由下面的 authenticated 兜底 + SUPER_ADMIN 注解把守。
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/client-downloads"),
+            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/client-downloads/*/file"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/site-recommendations/topics/*"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/site-presentation/assets/*"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/search"),
@@ -270,6 +274,10 @@ public class RouteSecurityPolicyRegistry {
             ApiTokenPolicy.allow(null, "/api/v1/health"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/site-presentation"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/site-recommendations"),
+            // 对外公开读，但对 API token 仍要求最保守的读能力：契约测试规定新增 token 策略
+            // 一律显式归到 skill:read，避免有人顺手把"公开"翻译成"任意 token 可读"。
+            ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/client-downloads", "skill:read"),
+            ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/client-downloads/*/file", "skill:read"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/site-recommendations/topics/*"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/site-presentation/assets/*"),
             ApiTokenPolicy.allow(null, "/api/v1/auth/providers"),

@@ -53,12 +53,13 @@ class SitePresentationServiceTest {
     static void closeValidators() { VALIDATORS.close(); }
 
     @Test
-    void missingRowReturnsAllNineUnchangedSectionsWithoutWriting() {
+    void missingRowReturnsAllTenUnchangedSectionsWithoutWriting() {
         when(repository.findBySettingKey(SitePresentationService.SETTING_KEY)).thenReturn(Optional.empty());
         var response = service.current();
         assertThat(response.settings()).isEqualTo(SitePresentationSettings.defaults());
         assertThat(response.settings().sections()).containsOnlyKeys(
-                "hero", "curated", "capabilities", "quickStart", "popular", "latest", "enterprise", "cta", "footer");
+                "hero", "clientDownload", "curated", "capabilities", "quickStart", "popular", "latest", "enterprise",
+                "cta", "footer");
         response.settings().sections().values().forEach(section -> {
             assertThat(section.enabled()).isTrue();
             assertThat(section.texts()).isEmpty();

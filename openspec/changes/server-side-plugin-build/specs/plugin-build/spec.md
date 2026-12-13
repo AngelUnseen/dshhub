@@ -82,19 +82,45 @@ A version accepted with direct-publish authority MUST NOT be released at accepta
 
 ### Requirement: Built artifact is the single frozen byte
 
-The artifact written by acceptance for a built version MUST be the built tarball, normalized by the same normalizer used for every other source. Member files, checksum, scanned bytes and published bytes MUST all derive from that one artifact.
+For a built version the artifact recorded on the version MUST be the built tarball, normalized by the same normalizer used for every other source. Scanning and publication MUST both read that one tarball, and its checksum MUST be verified before each of them.
+
+- The artifact MUST be stored as a whole tarball only; it MUST NOT be expanded into per-file rows or per-file objects.
+- `plugin_file` MUST describe the bytes the author submitted: the source tree for a built version, the submitted package otherwise.
+- File counts and sizes reported for the version MUST describe the built artifact, not the source tree.
 
 #### Scenario: Scan and publish read the built artifact
 - **WHEN** a built version is scanned and later published
 - **THEN** the scanner and the registry both receive the tarball recorded on the version, and the recorded checksum matches it.
 
-#### Scenario: Source is not a member file
+#### Scenario: Artifact is not expanded into member files
 - **WHEN** a built version is accepted
-- **THEN** `plugin_file` contains only the built member files, and the source tree is retained separately and is not visible as package content.
+- **THEN** `plugin_file` contains the submitted source files, and the built output exists only as the recorded tarball.
+
+#### Scenario: Re-release uses the artifact, not the member files
+- **WHEN** a built version is re-released at a new version number
+- **THEN** the new package is produced from the recorded artifact tarball, so it still contains the built output.
+
+### Requirement: The file browser identifies a source tree by its content
+
+The identity exposed by the file listing MUST be a fingerprint of the listed files (path plus per-file digest, order-independent), not the digest of the compressed artifact.
+
+- Identical source content MUST produce the same fingerprint, regardless of how it was packed or how many times the artifact was rebuilt.
+- The listing response MUST NOT claim a whole-package digest that does not correspond to the files it lists.
+
+#### Scenario: Rebuilding the artifact does not invalidate the listing
+- **WHEN** a version is rebuilt and its artifact digest changes while the source is unchanged
+- **THEN** the file listing fingerprint stays the same and cached listings remain valid.
+
+#### Scenario: Edited source changes the fingerprint
+- **WHEN** any listed file's content changes
+- **THEN** the fingerprint changes.
 
 ### Requirement: Build failures are classified and explain themselves
 
 A build outcome MUST be either retryable or terminal. Deterministic outcomes — unsupported package manager, install or build script non-zero exit, packaging failure, output exceeding publication limits, built manifest disagreeing with the accepted name or version, built package still missing its declared entry — MUST terminate the version with a reason that names the cause in author-facing terms and leaks no container path.
+
+- Terminal outcomes MUST carry a stable code plus one already-localized author-facing sentence; the reason is per-package (which entry is missing, which package manager is unsupported), so the surface MUST NOT replace it with a generic code-to-copy mapping.
+- Retryable outcomes MUST NOT burn the version: the version stays `BUILDING` until the attempt budget is exhausted.
 
 #### Scenario: Build script fails
 - **WHEN** the build script exits non-zero
@@ -108,6 +134,30 @@ A build outcome MUST be either retryable or terminal. Deterministic outcomes —
 - **WHEN** the built package's `name` or `version` differs from the accepted coordinates
 - **THEN** the version becomes `BUILD_FAILED` and the reason states the mismatch.
 
+### Requirement: Build state and its retry live with the version's lifecycle controls
+
+A built version's build state MUST be surfaced where that version's lifecycle is managed — the same surface that reports the current public version and the version awaiting review — together with the recorded failure reason, and the retry action MUST be offered there rather than in a build-specific panel or the scan summary.
+
+- A version whose build is running MUST be shown as building, not as awaiting review and not as having no pending version.
+- A version whose build failed MUST show the recorded reason and MUST offer a single retry action, gated by the same permission that manages the plugin's lifecycle.
+- Scan retry MUST NOT be offered as the remedy for a build failure: rebuilding and rescanning are different failures.
+
+#### Scenario: Owner sees a failed build in the lifecycle card
+- **WHEN** the owner opens the plugin detail page for a version in `BUILD_FAILED`
+- **THEN** the lifecycle card reports the build failure with its reason and offers retry build, and the version is not presented as awaiting review.
+
+#### Scenario: Retry build returns the version to building
+- **WHEN** the owner triggers retry build from the lifecycle card
+- **THEN** the version returns to `BUILDING` and the state shown in that same card follows it.
+
+#### Scenario: A building version is not shown as having no pending version
+- **WHEN** the owner opens the plugin detail page for a version in `BUILDING`
+- **THEN** the lifecycle card shows that version as building rather than reporting that there is no pending version.
+
+#### Scenario: Readers see no build controls
+- **WHEN** a user without lifecycle management permission views the plugin
+- **THEN** no build state and no retry action are offered to them.
+
 ### Requirement: No version stays in BUILDING indefinitely
 
 A claimed build MUST hold a lease. An expired lease MUST make the task claimable again, and the task MUST have a bounded attempt budget after which the version becomes `BUILD_FAILED`.
@@ -120,10 +170,17 @@ A claimed build MUST hold a lease. An expired lease MUST make the task claimable
 - **WHEN** every attempt fails with a retryable classification until the budget is exhausted
 - **THEN** the version becomes `BUILD_FAILED` with a reason stating the build service was unavailable.
 
-### Requirement: Source snapshots follow the version lifecycle
+### Requirement: Stored bytes follow the version lifecycle
 
-The source tarball retained for a build MUST be deleted together with the version's artifacts, so no orphan object survives a version deletion.
+Every object written for a version MUST be removable together with that version: the artifact tarball, the submitted member files, and any retained source snapshot.
+
+- An artifact MUST remain available while the version can still be re-released or published.
+- An artifact for a version that never reached publication MAY be reclaimed after a retention period; reclaiming it MUST clear the recorded artifact reference rather than leave it pointing at missing bytes, and MUST keep the submitted file records.
 
 #### Scenario: Deleting a built version
 - **WHEN** a version that was built on the server is deleted
-- **THEN** its package artifact, its member files and its retained source snapshot are all removed.
+- **THEN** its artifact tarball, its submitted member files and its retained source snapshot are all removed.
+
+#### Scenario: Failed build is retried after reclamation
+- **WHEN** the artifact of a never-published version has been reclaimed and the author retries the build
+- **THEN** the source snapshot is reconstructed from the submitted file records and the build runs normally.

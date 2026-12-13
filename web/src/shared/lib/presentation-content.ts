@@ -18,6 +18,8 @@ export const PRESENTATION_CONTENT = {
     "highlightMultiClient": "landing.experience.highlights.multiClient",
     "highlightTraceable": "landing.experience.highlights.traceable"
   },
+  // Sits directly after the introduction; visibility is owned by the same homepage module switch.
+  "clientDownload": {},
   "curated": {},
   "capabilities": {
     "eyebrow": "landing.experience.capabilities.eyebrow",
@@ -117,6 +119,7 @@ export const PRESENTATION_ITEMS = {
     "primaryAction",
     "secondaryAction"
   ],
+  "clientDownload": [],
   "curated": [],
   "capabilities": [
     "secure",

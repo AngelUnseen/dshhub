@@ -212,7 +212,7 @@ public class ReviewPortalAppService {
             String sortDirection, String userId, Map<Long, NamespaceRole> userNsRoles) {
         String normalizedStatus = normalizeFilter(status, Set.of("PENDING", "APPROVED", "REJECTED", "SUPERSEDED"));
         String normalizedKind = normalizeFilter(reviewKind, Set.of("FIRST_PUBLISH", "VERSION_UPDATE",
-                "SUITE_PUBLISH", "VISIBILITY_CHANGE", "AVATAR_CHANGE", "PLUGIN_VERSION"));
+                "SUITE_PUBLISH", "VISIBILITY_CHANGE", "AVATAR_CHANGE"));
         if (page < 0 || size < 1 || size > 100 || query != null && query.length() > 200) {
             throw new DomainBadRequestException("error.review.queue.invalidFilter");
         }

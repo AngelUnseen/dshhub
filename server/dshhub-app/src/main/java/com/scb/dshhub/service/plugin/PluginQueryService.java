@@ -647,14 +647,21 @@ public class PluginQueryService {
 
     /**
      * 管理者视角的版本顺序：与技能侧 {@code SkillQueryService#lifecycleListPriority} 同一优先级、
-     * 同一写法，插件多出的两个代发状态插在语义相邻的位置（{@code PUBLISHING} 等同"上架中"，
-     * {@code PUBLISH_FAILED} 等同"发布失败"，与 {@code REJECTED} 同级）。
+     * 同一写法，插件多出的几个状态插在语义相邻的位置（{@code BUILDING} 等同"构建中"，
+     * {@code PUBLISHING} 等同"上架中"，{@code BUILD_FAILED} / {@code PUBLISH_FAILED} /
+     * {@code REJECTED} 同为"需要人看一眼的失败结果"）。
+     *
+     * <p>{@code BUILDING} 与 {@code SCANNING} 同档：两者都是「机器正在干活，界面上等一会儿」，
+     * 谁先谁后只影响同一时刻两条在途版本的排列，不影响语义。
      */
     private int lifecycleListPriority(PluginVersionStatus status) {
         if (status == PluginVersionStatus.PUBLISHED) {
             return 0;
         }
         if (status == PluginVersionStatus.SCANNING) {
+            return 1;
+        }
+        if (status == PluginVersionStatus.BUILDING) {
             return 1;
         }
         if (status == PluginVersionStatus.SCAN_FAILED) {
@@ -670,6 +677,9 @@ public class PluginQueryService {
             return 3;
         }
         if (status == PluginVersionStatus.PUBLISH_FAILED) {
+            return 3;
+        }
+        if (status == PluginVersionStatus.BUILD_FAILED) {
             return 3;
         }
         if (status == PluginVersionStatus.PENDING_REVIEW) {

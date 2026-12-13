@@ -119,8 +119,10 @@ spring:
             user-name-attribute: unionId
   servlet:
     multipart:
-      max-file-size: 100MB
-      max-request-size: 100MB
+      # 客户端安装包按 500MB 设计（DSH 桌面端体积），旧上限 100MB 会在容器层直接拒收。
+      # 各上传服务仍各自校验实际上限，这里只抬高框架的天花板。
+      max-file-size: ${DSHHUB_MULTIPART_MAX_FILE_SIZE:500MB}
+      max-request-size: ${DSHHUB_MULTIPART_MAX_REQUEST_SIZE:520MB}
   mail:
     host: ${SPRING_MAIL_HOST:localhost}
     port: ${SPRING_MAIL_PORT:25}
@@ -158,6 +160,29 @@ dshhub:
       ssh-key-path-next: ${DSHHUB_PLUGIN_GIT_SSH_KEY_PATH_NEXT:}
       known-hosts: ${DSHHUB_PLUGIN_GIT_KNOWN_HOSTS:}
       host-key-pins: ${DSHHUB_PLUGIN_GIT_HOST_KEY_PINS:}
+    # 服务端构建：作者上传源码树（package.json + lockfile）时，由独立 builder 容器
+    # 安装依赖并执行 build，产物再进入扫描与代发。打开开关前必须先起 builder，
+    # 否则源码发布会落到「构建服务不可用」；关掉时 BUILD 降级为「请上传构建产物」，
+    # 全链路与改造前一致（可回退）。
+    build:
+      enabled: ${DSHHUB_PLUGIN_BUILD_ENABLED:false}
+      url: ${DSHHUB_PLUGIN_BUILD_URL:http://localhost:8090}
+      # 读超时：必须大于 builder 内部硬超时（240s），且小于 lease。
+      timeout: ${DSHHUB_PLUGIN_BUILD_TIMEOUT:260s}
+      # 自动重试上限（含首次）；耗尽后版本落 BUILD_FAILED，作者可手动重试。
+      max-attempts: ${DSHHUB_PLUGIN_BUILD_MAX_ATTEMPTS:3}
+      retry-backoff: ${DSHHUB_PLUGIN_BUILD_RETRY_BACKOFF:30s}
+      # 认领租约：短于一次构建耗时会产出两份产物，所以启动时校验它大于 timeout。
+      lease: ${DSHHUB_PLUGIN_BUILD_LEASE:10m}
+      interval-ms: ${DSHHUB_PLUGIN_BUILD_INTERVAL_MS:5000}
+      # builder 一次只跑一个构建，默认每轮认领 1 条。
+      batch-size: ${DSHHUB_PLUGIN_BUILD_BATCH_SIZE:1}
+      artifact-ttl: ${DSHHUB_PLUGIN_BUILD_ARTIFACT_TTL:30d}
+      # 源码受理上限：源码树天然比 npm pack 产物大（test/、fixture、lockfile 都在），
+      # 与发布包上限取较大者，避免「包很小、仓库很大」被误拒。
+      source-max-entries: ${DSHHUB_PLUGIN_BUILD_SOURCE_MAX_ENTRIES:5000}
+      source-max-uncompressed-bytes: ${DSHHUB_PLUGIN_BUILD_SOURCE_MAX_UNCOMPRESSED_BYTES:524288000}
+      source-max-entry-bytes: ${DSHHUB_PLUGIN_BUILD_SOURCE_MAX_ENTRY_BYTES:33554432}
     market:
       enabled: ${DSHHUB_PLUGIN_MARKET_ENABLED:true}
       # /dsh/index.json 的 Cache-Control max-age（秒）。默认 60，与「发布后 ≤60s 生效」

@@ -73,7 +73,8 @@ class ReviewPortalAppServiceTest {
 
     @Test
     void pluginScopeWithdrawalNeverTouchesPublishedContent() {
-        ReviewTask task = ReviewTask.forPluginVersion(3L, 2L, 7L, "visibility:test", "author");
+        ReviewTask task = ReviewTask.forPluginVersion(3L, 2L, 7L, "visibility:test", "author",
+                com.scb.dshhub.domain.review.ReviewKind.VISIBILITY_CHANGE);
         org.springframework.test.util.ReflectionTestUtils.setField(task, "pluginRequestedVisibility", com.scb.dshhub.domain.plugin.PluginVisibility.PUBLIC);
         var visibility = org.mockito.Mockito.mock(com.scb.dshhub.service.plugin.PluginVisibilityAppService.class);
         org.springframework.test.util.ReflectionTestUtils.setField(service, "pluginVisibility", visibility);
@@ -162,7 +163,8 @@ class ReviewPortalAppServiceTest {
 
     @Test
     void queueUsesDomainPermissionForEachReviewSubject() {
-        var plugin = ReviewTask.forPluginVersion(31L, 21L, 7L, "1.0.0", "other-author");
+        var plugin = ReviewTask.forPluginVersion(31L, 21L, 7L, "1.0.0", "other-author",
+                com.scb.dshhub.domain.review.ReviewKind.FIRST_PUBLISH);
         var suite = suiteTask(92L);
         var namespace = new Namespace("team", "Team", "owner");
         setField(namespace, "id", 7L);
@@ -186,7 +188,8 @@ class ReviewPortalAppServiceTest {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void readableOwnTaskUsesDomainPermissionForApprovalControls(boolean plugin) {
-        ReviewTask task = plugin ? ReviewTask.forPluginVersion(31L, 21L, 7L, "1.0.0", "author") : suiteTask(91L);
+        ReviewTask task = plugin ? ReviewTask.forPluginVersion(31L, 21L, 7L, "1.0.0", "author",
+                com.scb.dshhub.domain.review.ReviewKind.FIRST_PUBLISH) : suiteTask(91L);
         var namespace = new com.scb.dshhub.domain.namespace.Namespace("team", "Team", "owner");
         when(reviewTaskRepository.findById(91L)).thenReturn(Optional.of(task));
         when(namespaceRepository.findById(7L)).thenReturn(Optional.of(namespace));

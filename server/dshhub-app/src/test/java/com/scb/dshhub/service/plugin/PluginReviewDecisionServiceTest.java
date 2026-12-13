@@ -26,6 +26,7 @@ import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
+import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskStatus;
@@ -355,7 +356,8 @@ class PluginReviewDecisionServiceTest {
     }
 
     private static ReviewTask task() {
-        ReviewTask task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author");
+        ReviewTask task = ReviewTask.forPluginVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author",
+                ReviewKind.FIRST_PUBLISH);
         ReflectionTestUtils.setField(task, "id", TASK_ID);
         return task;
     }

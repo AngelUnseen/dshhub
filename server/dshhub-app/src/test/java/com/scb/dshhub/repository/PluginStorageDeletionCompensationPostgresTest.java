@@ -133,6 +133,8 @@ class PluginStorageDeletionCompensationPostgresTest {
         assertThat((String) row.get("slug")).isEqualTo("comp-pending");
         assertThat((String) row.get("storage_keys_json"))
                 .contains("plugin-packages/1/package.tgz")
+                // 服务端构建的源码快照也必须一起清：它是构建输入，留着就是一份没人引用的源码副本。
+                .contains("plugin-sources/1/package.tgz")
                 .contains("plugin/icon/comp-pending.png")
                 // 暂存键已下线：一个版本只有一个整包对象。
                 .doesNotContain("staged");
@@ -144,6 +146,7 @@ class PluginStorageDeletionCompensationPostgresTest {
         // 首次提交后清理一次，重试再清理一次：同一批键，共两次。
         verify(storage, times(2)).deleteObjects(List.of(
                 "plugin-packages/1/package.tgz",
+                "plugin-sources/1/package.tgz",
                 "plugin/icon/comp-pending.png"));
     }
 

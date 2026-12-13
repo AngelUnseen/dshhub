@@ -88,6 +88,8 @@ class PluginVersionStateServiceTest {
         when(indexStates.findById((short) 1)).thenReturn(Optional.of(PluginIndexState.seeded()));
 
         service = new PluginVersionStateService(plugins, versions, publicationTasks,
+                mock(com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository.class),
+                mock(com.scb.dshhub.service.plugin.PluginVersionArtifactWriter.class),
                 indexStates, mock(PluginIconStorePort.class), mock(PluginAvatarUploadService.class),
                 auditLogService,
                 mock(RequestIdAccessor.class), new PluginSubmitRetryPolicy(5), clock,
@@ -110,6 +112,27 @@ class PluginVersionStateServiceTest {
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         // 退避时间属于任务行，版本行只记生命周期位置。
         verify(publicationTasks).save(any(PluginPublicationTask.class));
+    }
+
+    @Test
+    @DisplayName("构建成功的直发版本在尾段进代发队列，而不是由 worker 手写状态")
+    void buildTailQueuesADirectPublishVersion() {
+        // 判定（要不要审核 / 是否直发）在受理时就冻结在版本行上，构建成功后尾段只是重新执行它：
+        // 尾段自己写 PUBLISHING / PUBLISHED 会绕过代发任务与审计，与本方法以外的路径分叉。
+        PluginVersion version = draftVersion(PluginSubmitSource.ZIP);
+        version.setStatus(PluginVersionStatus.UPLOADED);
+        version.setAutoPublish(true);
+        version.setTarballKey("plugins/41/product.tgz");
+        when(versions.findByIdForUpdate(VERSION_ID)).thenReturn(Optional.of(version));
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(plugins.findLockedById(PLUGIN_ID)).thenReturn(Optional.of(plugin()));
+
+        service.applyBuildTail(VERSION_ID);
+
+        assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
+        verify(publicationTasks).save(any(PluginPublicationTask.class));
+        // 直发不建审核任务：队列里多一条没人要审的记录，审核员会当成待办。
+        verify(reviewTasks, never()).save(any());
     }
 
     @Test
@@ -294,6 +317,27 @@ class PluginVersionStateServiceTest {
         service.openReviewIfNeeded(VERSION_ID, NAMESPACE_ID);
 
         verify(events).publishEvent(any(com.scb.dshhub.domain.event.PluginReviewSubmittedEvent.class));
+    }
+
+    @Test
+    @DisplayName("构建尾段重跑不会给同一个版本建出第二个待审任务")
+    void openReviewIsIdempotentWhenAtaskIsAlreadyPending() {
+        // 构建尾段可能被重跑（worker 崩溃后租约到期重投）。没有这道守卫，审核页会出现两条同版本记录，
+        // 审核员点掉一条、另一条还挂着，版本永远回不到确定状态。
+        PluginVersion version = draftVersion(PluginSubmitSource.NPM);
+        version.setStatus(PluginVersionStatus.PENDING_REVIEW);
+        when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
+        when(plugins.findLockedById(PLUGIN_ID))
+                .thenReturn(Optional.of(plugin(PluginVisibility.NAMESPACE_ONLY)));
+        when(reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
+                com.scb.dshhub.domain.review.ReviewSubjectType.PLUGIN_VERSION, VERSION_ID,
+                com.scb.dshhub.domain.review.ReviewTaskStatus.PENDING))
+                .thenReturn(Optional.of(mock(ReviewTask.class)));
+
+        service.openReviewIfNeeded(VERSION_ID, NAMESPACE_ID);
+
+        verify(reviewTasks, never()).save(any());
+        verify(events, never()).publishEvent(any());
     }
 
     // ---- helpers ----

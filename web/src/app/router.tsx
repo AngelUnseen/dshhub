@@ -238,6 +238,16 @@ const AdminNamespacesPage = createRoleProtectedRouteComponent(
   'AdminNamespacesPage',
   ['SUPER_ADMIN'],
 )
+const AdminDownloadsPage = createRoleProtectedRouteComponent(
+  () => import('@/pages/admin/downloads'),
+  'AdminDownloadsPage',
+  ['SUPER_ADMIN'],
+)
+const AdminDownloadDetailPage = createRoleProtectedRouteComponent(
+  () => import('@/pages/admin/download-detail'),
+  'AdminDownloadDetailPage',
+  ['SUPER_ADMIN'],
+)
 
 function DefaultNotFound() {
   return (
@@ -792,6 +802,20 @@ const adminNamespacesRoute = createRoute({
   component: AdminNamespacesPage,
 })
 
+const adminDownloadsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/downloads',
+  beforeLoad: requireAuth,
+  component: AdminDownloadsPage,
+})
+
+const adminDownloadDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/downloads/$platformId',
+  beforeLoad: requireAuth,
+  component: AdminDownloadDetailPage,
+})
+
 const featuredRoute = createRoute({ getParentRoute: () => rootRoute, path: '/featured', component: FeaturedPage })
 const recommendationTopicRoute = createRoute({ getParentRoute: () => rootRoute, path: '/topics/$topicId', component: RecommendationTopicPage })
 
@@ -853,6 +877,8 @@ const routeTree = rootRoute.addChildren([
   adminLabelsRoute,
   systemConfigRoute,
   adminNamespacesRoute,
+  adminDownloadsRoute,
+  adminDownloadDetailRoute,
 ])
 
 export const router = createRouter({

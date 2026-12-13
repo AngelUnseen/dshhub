@@ -137,7 +137,9 @@ public class ReviewService {
         skillVersionRepository.save(skillVersion);
 
         ReviewTask task = new ReviewTask(
-                skillVersionId, skill.getId(), skill.getNamespaceId(), skillVersion.getVersion(), userId);
+                skillVersionId, skill.getId(), skill.getNamespaceId(), skillVersion.getVersion(), userId,
+                ReviewKind.forVersionSubmission(
+                        skillVersionRepository.existsPublishedBySkillId(skill.getId())));
         try {
             ReviewTask saved = reviewTaskRepository.save(task);
             eventPublisher.publishEvent(new ReviewSubmittedEvent(
@@ -185,7 +187,9 @@ public class ReviewService {
         skillVersionRepository.save(skillVersion);
 
         ReviewTask task = new ReviewTask(
-                skillVersionId, skill.getId(), skill.getNamespaceId(), skillVersion.getVersion(), userId);
+                skillVersionId, skill.getId(), skill.getNamespaceId(), skillVersion.getVersion(), userId,
+                ReviewKind.forVersionSubmission(
+                        skillVersionRepository.existsPublishedBySkillId(skill.getId())));
         try {
             ReviewTask saved = reviewTaskRepository.save(task);
             eventPublisher.publishEvent(new ReviewSubmittedEvent(

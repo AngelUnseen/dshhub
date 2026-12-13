@@ -6,6 +6,7 @@ import com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy;
 import com.scb.dshhub.domain.event.SkillPublishedEvent;
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -119,7 +120,9 @@ public class SkillReviewSubmitService {
 
         // Create review task
         ReviewTask reviewTask = new ReviewTask(
-                versionId, skill.getId(), skill.getNamespaceId(), version.getVersion(), actorUserId);
+                versionId, skill.getId(), skill.getNamespaceId(), version.getVersion(), actorUserId,
+                ReviewKind.forVersionSubmission(
+                        skillVersionRepository.existsPublishedBySkillId(skill.getId())));
         reviewTaskRepository.save(reviewTask);
     }
 

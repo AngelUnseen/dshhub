@@ -41,6 +41,13 @@ public interface PluginVersionRepository {
     /** Upload versions with publication in progress or stopped after failure. */
     List<PluginVersion> findAwaitingPublicationByPluginIdIn(List<Long> pluginIds);
 
+    /**
+     * 该插件是否已有过已上架版本（已下架版本按 {@code published_at} 落值仍计入）。
+     *
+     * <p>提交审核时用于确定申请事项：无基线记首次上架，有基线记版本更新。
+     */
+    boolean existsPublishedByPluginId(Long pluginId);
+
     PluginVersion save(PluginVersion version);
 
     /** 删除版本行；调用方必须先解除提交与扫描报告对它的引用。 */

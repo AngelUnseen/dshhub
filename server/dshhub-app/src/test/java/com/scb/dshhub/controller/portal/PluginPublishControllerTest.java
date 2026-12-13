@@ -53,7 +53,8 @@ class PluginPublishControllerTest {
     private final PluginPackagePreviewService packagePreview = mock(PluginPackagePreviewService.class);
     private final PluginPublishAppService publishService = mock(PluginPublishAppService.class);
     private final PluginPublishController controller =
-            new PluginPublishController(publishService, extractor, responseFactory(), packagePreview);
+            new PluginPublishController(publishService, extractor, responseFactory(), packagePreview,
+                    new com.scb.dshhub.config.PluginBuildProperties());
 
     private final PlatformPrincipal principal = new PlatformPrincipal("author", "author",
             "author@example.com", null, "github", Set.of("USER"));
@@ -136,9 +137,9 @@ class PluginPublishControllerTest {
         List<PackageEntry> archive = List.of();
         when(extractor.extract(nullable(MultipartFile.class), nullable(String.class))).thenReturn(
                 new PluginPackageArchiveExtractor.ExtractionResult(archive, null, null));
-        when(packagePreview.preview(archive)).thenReturn(
+        when(packagePreview.preview(archive, false)).thenReturn(
                 new PluginPackagePreviewResponse("@team/demo", "演示插件", "一句话简介", "一句话简介",
-                        "包内概览", "1.0.0"));
+                        "包内概览", "1.0.0", false));
 
         ApiResponse<PluginPackagePreviewResponse> response = controller.previewPackage(file, null, principal);
         controller.previewPackage(null, "git@example.test/a.git", principal);
@@ -146,7 +147,7 @@ class PluginPublishControllerTest {
         assertThat(response.data().name()).isEqualTo("@team/demo");
         assertThat(response.data().displayName()).isEqualTo("演示插件");
         assertThat(response.data().version()).isEqualTo("1.0.0");
-        verify(packagePreview, org.mockito.Mockito.times(2)).preview(archive);
+        verify(packagePreview, org.mockito.Mockito.times(2)).preview(archive, false);
     }
 
     @Test
@@ -157,7 +158,7 @@ class PluginPublishControllerTest {
         List<PackageEntry> archive = List.of();
         when(extractor.extract(nullable(MultipartFile.class), nullable(String.class))).thenReturn(
                 new PluginPackageArchiveExtractor.ExtractionResult(archive, null, null));
-        when(packagePreview.preview(archive)).thenThrow(new DomainBadRequestException(
+        when(packagePreview.preview(archive, false)).thenThrow(new DomainBadRequestException(
                 "error.plugin.publish.package.invalid", "Missing bundle patch file: cordis.patch.yml"));
 
         DomainBadRequestException failure = assertThrows(DomainBadRequestException.class,

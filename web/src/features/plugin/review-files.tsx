@@ -18,7 +18,15 @@ interface StagedEntry {
 }
 
 interface StagedListing {
-  sha512: string
+  /** 包（或构建后=产物）的 sha512；源码树受理的版本在构建完成前为 null。 */
+  sha512: string | null
+  /**
+   * 内容指纹：`sha256:` 前缀，按 `path:sha256` 排序派生，与技能侧同算法。
+   *
+   * 文件内容缓存的 queryKey 用它而不是 `sha512`：服务端构建每次都会重写整包字节，
+   * 用 `sha512` 会让同一份源码的缓存无端失效。历史版本（无逐文件行）为 null，回退到 sha512。
+   */
+  fingerprint?: string | null
   limits: { maxTextBytes: number }
   entries: StagedEntry[]
 }
@@ -68,7 +76,9 @@ export function PluginFileBrowser({ versionId }: { versionId?: number | null }) 
   const query = new URLSearchParams({ path: selected?.path ?? '' })
   const canPreview = selected != null && !selected.binary && !tooLarge && canPreviewFile(selected.path, selected.size).canPreview
   const content = useQuery({
-    queryKey: ['plugin-review-file-content', versionId, listing.data?.sha512, selected?.path],
+    // 指纹优先、sha512 兜底：缓存键必须跟着「内容」走，而不是跟着「这次打包的字节」走。
+    queryKey: ['plugin-review-file-content', versionId,
+      listing.data?.fingerprint ?? listing.data?.sha512, selected?.path],
     enabled: !listing.isError && (canPreview || selected?.binary === true),
     queryFn: async ({ signal }) => {
       const response = await readStaged(`${url}/content?${query}`, signal)

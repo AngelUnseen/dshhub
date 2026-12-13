@@ -236,6 +236,33 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(screen.getByTestId('plugin-package-meta')).toBeTruthy()
   })
 
+  it('tells the author up front that a source tree gets built on the server', async () => {
+    previewBody = { ...PREVIEW, buildRequired: true }
+    mount()
+    // 还没选包就不预判：提示跟着预检结论走，不跟着页面加载走。
+    expect(screen.queryByTestId('plugin-build-hint')).toBeNull()
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-build-hint')).toBeTruthy())
+
+    const hint = screen.getByTestId('plugin-build-hint')
+    expect(hint.getAttribute('data-build-required')).toBe('true')
+    // 「上传的字节不会被原样分发」必须在点「下一步」之前就说出来。
+    expect(hint.textContent).toContain('plugin.submit.build.required.title')
+    expect(hint.textContent).toContain('plugin.submit.build.required.description')
+    expect(screen.queryByText('plugin.submit.build.direct.title')).toBeNull()
+  })
+
+  it('says an already-built package is listed exactly as uploaded', async () => {
+    mount()
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-build-hint')).toBeTruthy())
+
+    const hint = screen.getByTestId('plugin-build-hint')
+    expect(hint.getAttribute('data-build-required')).toBe('false')
+    expect(hint.textContent).toContain('plugin.submit.build.direct.title')
+    expect(hint.textContent).toContain('plugin.submit.build.direct.description')
+  })
+
   it('explains an unreadable package document and offers a retry instead of claiming emptiness', async () => {
     previewResponse = () => ({
       ok: false,
@@ -580,6 +607,28 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     await waitForReady(() => expect(screen.getByText('plugin.submit.result.version-conflict.title')).toBeTruthy())
     expect(screen.queryByText('PLUGIN_CONFLICT_VERSION_EXISTS')).toBeNull()
     expect(screen.getByRole('button', { name: 'plugin.submit.result.replacePackage' })).toBeTruthy()
+  })
+
+  it('shows the server own reason when a package has to be built first', async () => {
+    // 这条码的原因是逐包的（缺哪个入口、是不是 pnpm 工程），码表只能写通用句：
+    // 展示服务端原文，作者才知道该改 package.json 还是该本地构建后重传。
+    const reason = '这个包无法在服务端构建：the declared entry lib/index.js is missing, and package.json declares no build script。请在本地构建后上传构建产物。'
+    previewResponse = () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        code: 4000,
+        msg: reason,
+        errorCode: 'PLUGIN_PACKAGE_BUILD_REQUIRED',
+        details: { reason },
+      }),
+    } as unknown as Response)
+    mount()
+    await dropZip()
+
+    await waitForReady(() => expect(screen.getByText(reason)).toBeTruthy())
+    // 码表那句不再并排出现：同一件事说两遍，作者会以为是两个问题。
+    expect(screen.queryByText('plugin.error.buildRequired')).toBeNull()
   })
 
   it('shows the server wording when a package is rejected without a stable code', async () => {

@@ -101,6 +101,51 @@ public class PluginPackageValidator {
     }
 
     /**
+     * 同上，但可以显式跳过入口检查。
+     *
+     * <p>预览要用这一版：源码树里没有 {@code lib/index.js} 是<b>正常</b>的，它要靠服务端构建产出。
+     * 预览若按产物口径拒掉，作者会在填完整个表单之后才发现「这个包不能预览」——
+     * 而这个包本来是可以发的。
+     *
+     * @param checkEntry false 表示不因入口缺失而拒绝，其余规则（清单、敏感文件、大小）照常
+     */
+    public PluginMetadata requireValid(List<PackageEntry> entries, boolean checkEntry) {
+        Inspection inspection = inspect(entries, null, checkEntry);
+        if (!inspection.errors().isEmpty()) {
+            throw invalid(inspection.errors());
+        }
+        return inspection.metadata();
+    }
+
+    /**
+     * 一条入口声明：清单里写了什么、来自哪个字段、归一化后的路径、包内是否真的有这个文件。
+     *
+     * <p>{@code path} 为 {@code null} 表示声明本身不合法（绝对路径、{@code ..} 之类）；
+     * {@code present} 只描述文件在不在，不表示这条声明是否该被拒——判定留给调用方：
+     * 受理前要拒（源码包），构建后要拒（构建没产出入口），而「该不该构建」只看缺不缺。
+     */
+    public record EntryDeclaration(String value, String declaredBy, String path, boolean present) {
+    }
+
+    /**
+     * 列出包里所有入口声明及其实存情况，供构建判定复用。
+     *
+     * <p>与 {@link #validateEntry} 同一份解析：判定与校验若各写一套，必然在
+     * {@code exports["."].default} 这类细节上漂移，表现成「判定说要构建、校验说入口存在」。
+     */
+    public List<EntryDeclaration> entryDeclarations(List<PackageEntry> entries, PluginMetadata metadata) {
+        PackageEntry manifest = findManifest(entries);
+        String baseDirectory = manifest == null ? "" : PackageEntries.directoryOf(manifest);
+        List<EntryDeclaration> declarations = new ArrayList<>();
+        for (DeclaredEntry declared : declaredEntries(metadata.frontmatter())) {
+            String path = normalizeDeclaredPath(declared.value());
+            boolean present = path != null && findDeclared(entries, baseDirectory, path).isPresent();
+            declarations.add(new EntryDeclaration(declared.value(), declared.declaredBy(), path, present));
+        }
+        return declarations;
+    }
+
+    /**
      * 把解析器的失败翻成一句**英文人话**。
      *
      * <p>这句话会被包进 {@code error.plugin.publish.package.invalid} 的 {@code {0}} 直接
@@ -133,12 +178,34 @@ public class PluginPackageValidator {
     }
 
     /**
+     * 同上，但可以显式跳过入口检查。
+     *
+     * <p>只给「判定为要构建」的受理路径用：源码树本来就缺入口，此时按入口拒会把
+     * 「该构建」误判成「包不合规」。构建成功后必须用默认路径（含入口检查）再校一次，
+     * 否则「构建配错、产物仍缺入口」的包会一路走到扫描才失败。
+     */
+    public ValidationResult validate(List<PackageEntry> entries, PluginMetadata metadata, boolean checkEntry) {
+        return ValidationResult.of(inspect(entries, metadata, checkEntry).errors(), List.of());
+    }
+
+    /**
      * 校验不通过即 400，错误摘要与预览接口同一句文案。
      *
      * @throws DomainBadRequestException 包内容不合规
      */
     public void requireValid(List<PackageEntry> entries, PluginMetadata metadata) {
         List<String> errors = inspect(entries, metadata).errors();
+        if (!errors.isEmpty()) {
+            throw invalid(errors);
+        }
+    }
+
+    /**
+     * 同上，可跳过入口检查。语义与 {@link #validate(List, PluginMetadata, boolean)} 相同：
+     * 只在受理源码树时跳过，构建后必须走带入口检查的路径。
+     */
+    public void requireValid(List<PackageEntry> entries, PluginMetadata metadata, boolean checkEntry) {
+        List<String> errors = inspect(entries, metadata, checkEntry).errors();
         if (!errors.isEmpty()) {
             throw invalid(errors);
         }
@@ -154,6 +221,16 @@ public class PluginPackageValidator {
      * @param metadata 调用方已解析好的元数据；{@code null} 表示由本方法解析清单
      */
     private Inspection inspect(List<PackageEntry> entries, PluginMetadata metadata) {
+        return inspect(entries, metadata, true);
+    }
+
+    /**
+     * 唯一的校验流程：结构问题 → 清单解析 → 清单规则。三条路径都从这里走。
+     *
+     * @param metadata   调用方已解析好的元数据；{@code null} 表示由本方法解析清单
+     * @param checkEntry 是否执行入口文件检查；受理源码树时跳过，其余一律检查
+     */
+    private Inspection inspect(List<PackageEntry> entries, PluginMetadata metadata, boolean checkEntry) {
         List<String> errors = new ArrayList<>();
         PackageEntry manifest = findManifest(entries);
         validateEntries(entries, manifest, errors);
@@ -170,7 +247,7 @@ public class PluginPackageValidator {
                 return new Inspection(errors, manifest, null);
             }
         }
-        validateManifestRules(entries, resolved, manifest, errors);
+        validateManifestRules(entries, resolved, manifest, errors, checkEntry);
         return new Inspection(errors, manifest, resolved);
     }
 
@@ -212,11 +289,13 @@ public class PluginPackageValidator {
 
     /** 清单规则：补丁、版本兼容性、入口文件。三者互相独立，全部算完再返回。 */
     private void validateManifestRules(List<PackageEntry> entries, PluginMetadata metadata,
-                                       PackageEntry manifest, List<String> errors) {
+                                       PackageEntry manifest, List<String> errors, boolean checkEntry) {
         String baseDirectory = manifest == null ? "" : PackageEntries.directoryOf(manifest);
         validateBundlePatch(entries, metadata, baseDirectory, errors);
         validateEngines(metadata, errors);
-        validateEntry(entries, metadata, baseDirectory, errors);
+        if (checkEntry) {
+            validateEntry(entries, metadata, baseDirectory, errors);
+        }
     }
 
     /** {@code dsh.bundle.patch}：声明一个路径或一串有序路径，且声明的文件必须真实存在。 */

@@ -51,6 +51,20 @@ class RouteSecurityPolicyRegistryTest {
     }
 
     @Test
+    void clientDownloadCatalogueIsPublicReadButNeverWritable() {
+        for (String route : List.of("/api/v1/client-downloads", "/api/v1/client-downloads/12/file")) {
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL, registry.accessLevel("GET", route));
+            assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED, registry.accessLevel("POST", route));
+            assertTrue(registry.authorizeApiToken("GET", route, Set.of("skill:read")).allowed());
+            assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed());
+            assertFalse(registry.authorizeApiToken("DELETE", route, ALL_SCOPES).allowed());
+        }
+        // Backstage management is session-only: no API token may create or retire a package.
+        assertFalse(registry.authorizeApiToken("POST", "/api/v1/admin/client-downloads/platforms", ALL_SCOPES).allowed());
+        assertFalse(registry.authorizeApiToken("POST", "/api/v1/admin/client-downloads/releases", ALL_SCOPES).allowed());
+    }
+
+    @Test
     void visibilityWritesRequirePublishScopeAndAuthenticatedReads() {
         for (String prefix : List.of("/api/v1", "/api/web")) {
             String route = prefix + "/skills/team/foo/visibility";

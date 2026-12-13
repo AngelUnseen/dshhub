@@ -29,6 +29,13 @@ public final class PluginSubmitPayload {
     public static final String GIT_RESOLVED_AT = "gitResolvedAt";
     /** 门户填写的展示信息（展示名 / 简介 / 概览）；缺这个键表示全部沿用包内自带值。 */
     public static final String PRESENTATION = "presentation";
+    /**
+     * 服务端构建的事实：为什么构建、用哪个包管理器、构建了多久、产物指纹。
+     *
+     * <p>它不是「构建配置」而是**本次构建的过程记录**，和 {@link #GIT_COMMIT} 同性质：
+     * 受理时写下判定结果，构建成功后由 worker 补齐耗时与产物摘要。审核页与事后对账都读这一份。
+     */
+    public static final String BUILD = "build";
 
     private PluginSubmitPayload() {
     }
@@ -76,6 +83,33 @@ public final class PluginSubmitPayload {
             }
         });
         return Map.copyOf(values);
+    }
+
+    /**
+     * 写入本书构建的过程记录。
+     *
+     * <p>受理时 {@code packageName} 必须一起写进来：{@code archive} / {@code git} 两种来源的
+     * 载荷里没有包名，而 worker 调构建器需要它（构建产物也要按它核对坐标）。
+     *
+     * @return 新 map；{@code payload} 为 null 时也返回可写的新 map
+     */
+    public static Map<String, Object> withBuild(Map<String, Object> payload, Map<String, Object> build) {
+        if (build == null || build.isEmpty()) {
+            return payload;
+        }
+        Map<String, Object> updated = payload == null ? new LinkedHashMap<>() : new LinkedHashMap<>(payload);
+        updated.put(BUILD, new LinkedHashMap<>(build));
+        return updated;
+    }
+
+    /** 读回构建记录；没有（{@code NO_BUILD} 或改造前的版本）时为空 map。返回的是可变副本。 */
+    public static Map<String, Object> build(Map<String, Object> payload) {
+        if (payload == null || !(payload.get(BUILD) instanceof Map<?, ?> raw)) {
+            return new LinkedHashMap<>();
+        }
+        Map<String, Object> values = new LinkedHashMap<>();
+        raw.forEach((key, value) -> values.put(String.valueOf(key), value));
+        return values;
     }
 
     /** npm 来源快照：冻结的版本与冻结时刻。 */

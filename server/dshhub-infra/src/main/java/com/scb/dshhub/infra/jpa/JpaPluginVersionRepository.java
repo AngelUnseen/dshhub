@@ -74,4 +74,13 @@ public interface JpaPluginVersionRepository
             + " com.scb.dshhub.domain.plugin.PluginVersionStatus.PUBLISH_FAILED)"
             + " order by v.id desc")
     List<PluginVersion> findAwaitingPublicationByPluginIdIn(@Param("pluginIds") List<Long> pluginIds);
+
+    @Override
+    @Query(value = """
+        SELECT EXISTS (
+            SELECT 1 FROM plugin_version
+            WHERE plugin_id = :pluginId AND published_at IS NOT NULL
+        )
+    """, nativeQuery = true)
+    boolean existsPublishedByPluginId(@Param("pluginId") Long pluginId);
 }

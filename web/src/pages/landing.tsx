@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { BrandMark } from '@/shared/components/brand-mark'
 import { LandingQuickStartSection } from '@/shared/components/landing-quick-start'
+import { ClientDownloadSection } from '@/features/client-download/client-download-section'
 import { HomepageRecommendations } from '@/features/recommendation/recommendation-preview'
 import { SkillCard } from '@/features/skill/skill-card'
 import { SkeletonList } from '@/shared/components/skeleton-loader'
@@ -408,6 +409,9 @@ function LandingIntroduction() {
       </main>}
 
       {settings.sections.hero.enabled && <div className={APP_FRAME_CLASS_NAME}><div className="h-px bg-border/70" /></div>}
+
+      {/* The download band follows the introduction and shares the homepage module switch. */}
+      {settings.sections.clientDownload?.enabled !== false && <ClientDownloadSection />}
 
       {settings.sections.capabilities.enabled && <section ref={featuresView.ref} className={`[overflow-wrap:anywhere] relative z-10 w-full bg-background py-16 scroll-fade-up${featuresView.inView ? ' in-view' : ''} md:py-20`}>
         <div className={APP_FRAME_CLASS_NAME}>

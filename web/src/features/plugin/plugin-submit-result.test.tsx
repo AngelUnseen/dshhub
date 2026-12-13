@@ -20,11 +20,11 @@ const copy = en.plugin.submit.result
 const acceptedCopy = copy.accepted as unknown as Record<string, { title: string; description: string }>
 
 const PHASES = [
-  'DRAFT', 'SCANNING', 'UPLOADED', 'PENDING_REVIEW', 'PUBLISHING',
+  'DRAFT', 'BUILDING', 'BUILD_FAILED', 'SCANNING', 'UPLOADED', 'PENDING_REVIEW', 'PUBLISHING',
   'PUBLISHED', 'SCAN_FAILED', 'PUBLISH_FAILED', 'REJECTED', 'YANKED',
 ] as const
 
-const FAILED_PHASES = ['SCAN_FAILED', 'PUBLISH_FAILED', 'REJECTED', 'YANKED'] as const
+const FAILED_PHASES = ['BUILD_FAILED', 'SCAN_FAILED', 'PUBLISH_FAILED', 'REJECTED', 'YANKED'] as const
 
 const SNAPSHOT: PluginSubmissionSnapshot = {
   namespace: 'private-team',
@@ -109,6 +109,27 @@ describe('plugin submit result: one sentence per version status', () => {
     expect(onViewSubmission).toHaveBeenCalledWith(SNAPSHOT)
     screen.getByRole('button', { name: copy.myPlugins }).click()
     expect(onViewMyPlugins).toHaveBeenCalled()
+  })
+})
+
+describe('plugin submit result: server-side build states', () => {
+  afterEach(cleanup)
+
+  it('says the build is still running instead of borrowing the scan wording', async () => {
+    await mount(acceptedState('BUILDING'))
+    // 构建是扫描的前置步骤：这一态借用 SCANNING 的说法，作者会去等一场还没开始的扫描。
+    expect(screen.getByRole('heading').textContent).toBe(acceptedCopy.BUILDING.title)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('status').textContent).toContain(acceptedCopy.BUILDING.description)
+  })
+
+  it('treats a failed build as nothing published, and names the repair action', async () => {
+    await mount(acceptedState('BUILD_FAILED'))
+    const panel = screen.getByRole('alert').textContent ?? ''
+    expect(panel).toContain(acceptedCopy.BUILD_FAILED.description)
+    // 作者要知道下一步在哪：面板本身不给按钮，修复入口是本次版本生命周期卡里的「重试构建」。
+    expect(panel).toContain('Retry build')
+    expect(screen.getByRole('button', { name: copy.viewVersion })).toBeTruthy()
   })
 })
 

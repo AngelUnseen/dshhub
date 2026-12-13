@@ -614,23 +614,15 @@ export interface SkillDeleteResult {
 /**
  * 审核详情的插件版本视图。
  *
- * <p>生成类型尚未重新生成：后端已把扫描字段移出详情，改为一个 {@code visibilityChange} 派生状态，
- * 因此这里先把手写的增量叠上去，组件不会去读已下线的字段。
- * 服务端可用时执行 {@code npm run generate-api} 后可以删掉这段扩展。
+ * <p>直接取生成契约：构建取证字段（`sourceFingerprint` / `builderImageDigest` /
+ * `buildPackageManager`）与 `visibilityChange` 派生状态都已同步，不再叠手写增量。
  */
-export type PluginVersionReview = components['schemas']['PluginVersionReview'] & {
-  visibilityChange?: {
-    previousVisibility: string | null
-    requestedVisibility: string
-    scanStatus: 'PENDING' | 'PASSED' | 'FAILED'
-    scanPassed: boolean
-  } | null
-}
+export type PluginVersionReview = components['schemas']['PluginVersionReview']
 
 export interface ReviewTask {
   displayName?: string | null
   summary?: string | null
-  reviewKind?: 'FIRST_PUBLISH' | 'VERSION_UPDATE' | 'SUITE_PUBLISH' | 'PLUGIN_VERSION' | 'VISIBILITY_CHANGE' | 'AVATAR_CHANGE' | null
+  reviewKind?: 'FIRST_PUBLISH' | 'VERSION_UPDATE' | 'SUITE_PUBLISH' | 'VISIBILITY_CHANGE' | 'AVATAR_CHANGE' | null
   canReview?: boolean
   id: number
   skillVersionId: number | null

@@ -53,19 +53,31 @@ ZIP 上传 / Git 仓库（源码入口）：
 
 ### 5. 制品落库口径
 
-- `plugin_file` 仍然**只存最终产物**（构建后的逐文件），源码不进这张表——`file_count` / `total_size` / 成员文件页 / 重发读回的口径全部不变。
-- 源码 tarball 另存 `plugin-sources/{versionId}/package.tgz`，供构建重试与事后追溯；版本清理链路必须把它一起删掉。
+源码与产物各留最适合的形态，谁都不存一份自己用不到的：
+
+| | 源码（作者提交的字节） | 产物（构建输出的字节） |
+|---|---|---|
+| 逐文件行 + 每文件对象 | ✅ 审核页与文件浏览要看 | ❌ 不写行、不展开 |
+| 整包 tarball | 仅作构建输入 | ✅ 唯一的产物形态 |
+
+- `plugin_file` 存**作者提交的字节**：构建路径下是源码（`src/`、`test/`、lockfile 都在），非构建路径下仍是作者上传/registry 拉取的产物。审核员因此看到的是真实源码树，而不是摊平后的 bundle。
+- 构建产物只存整包 tarball（`tarballKey`），不展开成逐文件行：产物的逐文件视图既没人核，也不该核。
+- `file_count` / `total_size` 仍描述**产物**（规范化时在内存里数一遍，不落行），保持「用户装到本地的东西」这一语义；源码规模由清单接口从行统计下发。
+- 产物保留到**代发成功**：扫描与代发读的是同一份 `tarballKey`，代发成功后权威副本已在私服，本地可清；源码 tarball 只是构建输入，可由行确定性重建（`NpmTarballNormalizer` 排序 + mtime/uid/gid 归零），构建成功即可删。
+- 文件浏览头部的身份从整包 `sha512` 改为**内容指纹**（`path:sha256` 排序派生，与技能侧 `SkillFingerprint` 同一算法，上移到 `domain.shared`）：它标识「你看到的这棵树」，对打包方式与重建都不敏感。
 
 ### 6. 前端与文档
 
-发布页提示从「需为构建后的包」改为「平台会自动构建」；`BUILDING` 进入在途状态（5s 轮询）；`BUILD_FAILED` 展示真实失败原因并提供「重试构建」。
+发布页提示从「需为构建后的包」改为「平台会自动构建」；`BUILDING` 进入在途状态（5s 轮询）。构建状态与「重试构建」按钮统一落在插件详情页的**生命周期管理卡**内——这张卡已经承载「当前公开版本 / 待审核版本 / 容器状态」与撤回、删除等动作，构建中的版本天然属于「待审核版本」那一格，不再为构建失败单开一个入口（见 `design.md` §9.1）。
 
 ## Impact
 
 - **状态机**：新增两个状态，`ck_plugin_version_status` 与六处硬编码状态清单（`JpaMyPluginQueryRepository`、`PluginVisibilityQueryRepository`、`PluginQueryService#lifecycleListPriority`、`PluginGovernanceService#REPLACEABLE_VERSION_STATUSES`、`SecurityScanRetryAppService`、前端 `PLUGIN_IN_FLIGHT_STATUSES`）必须同步。
 - **受理流程**：`PluginVersionAcceptService.createVersion` 拆成「建版本 + 构建 + 尾段」三段，直发/待审/私有三条分支的判定位置后移到构建之后。
 - **部署**：`docker-compose.yml` 多一个服务；builder 镜像需要能访问 npm registry（内网私服或公网），这是新增的部署前置条件。
-- **数据**：`plugin_version` 增 `build_error`，新表 `plugin_build_task`，`PluginMarketContract` 增源码对象键。
+- **数据**：`plugin_version` 增 `build_error`，新表 `plugin_build_task`，`PluginMarketContract` 增源码对象键；`source_payload.build` 记 `sourceFingerprint` / `artifactSha512` / 镜像 digest / lockfile 哈希，不新增源码哈希列。
+- **文件浏览**：`StagedFileListing` 的 `sha512` 改为 `fingerprint`，`PluginStagedFileIndexCache` 的键与前端 `review-files.tsx` 的 queryKey 跟着换，缓存不再因产物重建而失效。
+- **改动**：`PluginVersionArtifactWriter` 拆成「写源码」与「写产物」两个方法；`PluginRereleaseAppService` 从「按行重建」改为「读 `tarballKey` 解包」，否则重发会把源码当包发出去。
 - **不改**：扫描、代发、审核、索引、下载链路的字节来源仍是 `version.tarballKey`；构建只是让这份字节从「作者提交的」变成「平台构建的」。
 
 ## Out of Scope

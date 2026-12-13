@@ -272,6 +272,7 @@ describe('ReviewDetailPage', () => {
   it('shows the plugin version facts and uses the server decision permission', () => {
     const data = {
       id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
+      reviewKind: 'FIRST_PUBLISH',
       version: '1.2.0', subjectVersionId: 42, status: 'PENDING', canReview: true,
       submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
     }
@@ -282,27 +283,42 @@ describe('ReviewDetailPage', () => {
     useReviewDetailMock.mockReturnValue({ data, isLoading: false })
     const { rerender } = render(<ReviewDetailPage />)
     expect(useReviewPluginDetailMock).toHaveBeenCalledWith(13, true)
-    expect(screen.getByRole('note').textContent).toBe('plugin.review.notListed')
+    expect(screen.getByText('plugin.review.notListed')).toBeTruthy()
     expect(screen.getByText('@example/demo-plugin')).toBeTruthy()
     expect(screen.getByText('sha512-of-staged-package')).toBeTruthy()
-    fireEvent.click(screen.getByRole('tab', { name: 'plugin.review.files.title' }))
+    // 包内文件与字段块同处「内容」页；标签页只剩技能/插件共用的一组。
+    expect(screen.queryByRole('tab', { name: 'plugin.review.files.title' })).toBeNull()
+    expect(screen.getByRole('tab', { name: 'review.tabSourceSecurity' })).toBeTruthy()
     expect(useQueryMock).toHaveBeenCalledWith(expect.objectContaining({
       queryKey: ['plugin-review-files', 42], enabled: true,
     }))
-    expect(screen.queryByRole('tab', { name: 'review.tabSourceSecurity' })).toBeNull()
     expect(useReviewSkillDetailMock.mock.calls.every(([, enabled]) => enabled === false)).toBe(true)
-    expect((screen.getByRole('button', { name: 'plugin.review.approve' }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: 'reviewWorkbench.approve.publish' }) as HTMLButtonElement).disabled).toBe(false)
     useQueryMock.mockClear()
     useReviewDetailMock.mockReturnValue({ data: { ...data, canReview: false }, isLoading: false })
     rerender(<ReviewDetailPage />)
     expect(screen.getByText('reviewWorkbench.viewOnly')).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'plugin.review.approve' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'reviewWorkbench.approve.publish' })).toBeNull()
     expect(useQueryMock).toHaveBeenCalledWith(expect.objectContaining({
       queryKey: ['plugin-review-files', 42], enabled: true,
     }))
     useReviewDetailMock.mockReturnValue({ data: { ...data, status: 'APPROVED' }, isLoading: false })
     rerender(<ReviewDetailPage />)
-    expect(screen.queryByRole('button', { name: 'plugin.review.approve' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'reviewWorkbench.approve.publish' })).toBeNull()
+  })
+
+  it('uses the shared approval wording for a plugin task without a recorded review kind', () => {
+    useReviewPluginDetailMock.mockReturnValue({ data: {
+      versionId: 42, packageName: '@example/demo-plugin', version: '1.2.0',
+      tarballSha512: 'sha512-of-staged-package', visibilityChange: null,
+    } })
+    useReviewDetailMock.mockReturnValue({ data: {
+      id: 13, namespace: 'global', subjectType: 'PLUGIN_VERSION', subjectSlug: 'demo-plugin',
+      version: '1.2.0', subjectVersionId: 42, status: 'PENDING', canReview: true,
+      submittedBy: 'local-admin', submittedAt: '2026-03-19T00:00:00Z',
+    }, isLoading: false })
+    render(<ReviewDetailPage />)
+    expect(screen.getByRole('button', { name: 'reviewWorkbench.approve.plugin' })).toBeTruthy()
   })
 
   it('keeps the review task visible and retries when the plugin evidence fails to load', () => {
@@ -320,7 +336,7 @@ describe('ReviewDetailPage', () => {
     rerender(<ReviewDetailPage />)
     expect(screen.getByText('Demo plugin')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('review.scanLoadFailed')
-    expect((screen.getByRole('button', { name: 'plugin.review.approve' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'reviewWorkbench.approve.plugin' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'plugin.review.files.retry' }))
     expect(refetch).toHaveBeenCalledOnce()
   })

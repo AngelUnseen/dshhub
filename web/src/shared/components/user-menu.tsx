@@ -186,6 +186,11 @@ export function UserMenu({ user, triggerClassName }: UserMenuProps) {
               </Link>
             ) : null}
             {isSuperAdmin ? (
+              <Link data-analytics-id="admin.downloads.open" to="/admin/downloads" className={menuItemClassName} onClick={closeMenu}>
+                {t('user.menu.downloads')}
+              </Link>
+            ) : null}
+            {isSuperAdmin ? (
               <Link data-analytics-id="admin.settings.open" to="/admin/system-config" className={menuItemClassName} onClick={closeMenu}>
                 {t('user.menu.systemConfig')}
               </Link>

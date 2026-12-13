@@ -38,7 +38,8 @@ class PluginPublishAppServiceTest {
             new PluginPackageValidator(new com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser());
     private final PluginVersionAcceptService acceptService = mock(PluginVersionAcceptService.class);
     private final PluginPublishAppService service =
-            new PluginPublishAppService(accessGuard, intake, validator, acceptService);
+            new PluginPublishAppService(accessGuard, intake, validator, acceptService,
+                    new com.scb.dshhub.config.PluginBuildProperties(), new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2000, 209715200L, 8388608L, 524288L, 10, 8388608L));
 
     private final Namespace namespace = mock(Namespace.class);
 
@@ -59,7 +60,7 @@ class PluginPublishAppServiceTest {
         when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
         when(intake.prepare(any())).thenReturn(prepared(List.of()));
         when(acceptService.accept(any(), any(), eq(namespace), eq(PluginVisibility.PUBLIC),
-                eq("author"), eq(true), any(), any())).thenReturn(PluginSubmitAccepted.of(9L));
+                eq("author"), eq(true), any(), any(), any())).thenReturn(PluginSubmitAccepted.of(9L));
 
         PluginSubmitAccepted accepted = service.publish(
                 command("public", List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
@@ -69,7 +70,7 @@ class PluginPublishAppServiceTest {
         ArgumentCaptor<PluginPackageIntakeService.Prepared> captor =
                 ArgumentCaptor.forClass(PluginPackageIntakeService.Prepared.class);
         verify(acceptService).accept(captor.capture(), any(), eq(namespace),
-                eq(PluginVisibility.PUBLIC), eq("author"), eq(true), eq(null), any());
+                eq(PluginVisibility.PUBLIC), eq("author"), eq(true), eq(null), any(), any());
         assertThat(captor.getValue().packageName()).isEqualTo("dsh-plugin-demo");
     }
 
@@ -79,13 +80,13 @@ class PluginPublishAppServiceTest {
         when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
         when(intake.prepare(any())).thenReturn(prepared(List.of()));
         when(acceptService.accept(any(), any(), eq(namespace), eq(PluginVisibility.PUBLIC),
-                eq("author"), eq(false), any(), any())).thenReturn(PluginSubmitAccepted.of(9L));
+                eq("author"), eq(false), any(), any(), any())).thenReturn(PluginSubmitAccepted.of(9L));
 
         service.publish(command("public", List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
                 "author", Map.of(), Set.of("SUPER_ADMIN"), Set.of("skill:submit"), null);
 
         verify(acceptService).accept(any(), any(), eq(namespace), eq(PluginVisibility.PUBLIC),
-                eq("author"), eq(false), eq(Set.of("skill:submit")), any());
+                eq("author"), eq(false), eq(Set.of("skill:submit")), any(), any());
     }
 
     @Test
@@ -128,7 +129,7 @@ class PluginPublishAppServiceTest {
                 .hasMessageContaining("error.plugin.publish.precheck.confirmRequired");
 
         verify(acceptService, never()).accept(any(), any(), any(), any(), any(), any(Boolean.class),
-                any(), any());
+                any(), any(), any());
     }
 
     @Test
@@ -137,7 +138,7 @@ class PluginPublishAppServiceTest {
         when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
         when(intake.prepare(any())).thenReturn(prepared(List.of("ENTRY_COUNT_LARGE")));
         when(acceptService.accept(any(), any(), any(), eq(PluginVisibility.NAMESPACE_ONLY),
-                any(), eq(false), any(), any())).thenReturn(PluginSubmitAccepted.of(11L));
+                any(), eq(false), any(), any(), any())).thenReturn(PluginSubmitAccepted.of(11L));
 
         PluginSubmitAccepted accepted = service.publish(
                 command("NAMESPACE_ONLY", List.of("ENTRY_COUNT_LARGE"),
@@ -146,7 +147,7 @@ class PluginPublishAppServiceTest {
 
         assertThat(accepted.versionId()).isEqualTo(11L);
         verify(acceptService).accept(any(), any(), any(), eq(PluginVisibility.NAMESPACE_ONLY),
-                eq("author"), eq(false), any(), any());
+                eq("author"), eq(false), any(), any(), any());
     }
 
     private PluginPublishCommand command(String visibility,

@@ -7,6 +7,7 @@ import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginFileRepository;
+import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
@@ -15,6 +16,7 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.review.ReviewSubjectType;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
@@ -149,9 +151,14 @@ public class PluginGovernanceService {
      * 刻意不在集合内：前者的待审任务由受理链路先撤回（{@code withdrawPendingVersions}）再落到
      * {@code UPLOADED}，后两者已经有制品在路上或已进过私服；{@code PUBLISHED} / {@code YANKED}
      * 则是对外存在过的坐标，绝不允许被顶替。
+     *
+     * <p>{@code BUILD_FAILED} 在集合内：它连产物都没有，同一个 {@code name@version} 重新提交
+     * 应该原地顶替，否则作者要先去删掉那条失败行才能重传——那不是治理，是刁难。
+     * {@code BUILDING} 不在：构建任务正在跑，此时顶替会让产物写到一条已经被别的提交占用的坐标上。
      */
     private static final Set<PluginVersionStatus> REPLACEABLE_VERSION_STATUSES = Set.of(
             PluginVersionStatus.DRAFT,
+            PluginVersionStatus.BUILD_FAILED,
             PluginVersionStatus.SCAN_FAILED,
             PluginVersionStatus.UPLOADED,
             PluginVersionStatus.REJECTED);
@@ -211,11 +218,14 @@ public class PluginGovernanceService {
             pluginRepository.save(plugin);
             pluginRepository.flush();
         }
-        // 整包与逐文件对象两批键；行必须先删（plugin_file 有指向版本的外键）。
+        // 三类键：产物整包、源码快照（服务端构建的输入）、逐文件对象。
+        // 源码快照按 versionId 推导而不是从行上读：它没有专属列，推导是唯一来源；
+        // 对象可能从未写过（非构建路径），删除一个不存在的键是幂等 no-op。
         List<String> storageKeys = new java.util.ArrayList<>();
         if (version.getTarballKey() != null) {
             storageKeys.add(version.getTarballKey());
         }
+        storageKeys.add(PluginMarketContract.sourceObjectKey(version.getId()));
         pluginFileRepository.findByVersionId(version.getId())
                 .forEach(file -> storageKeys.add(file.getStorageKey()));
         pluginFileRepository.deleteByVersionId(version.getId());
@@ -341,7 +351,9 @@ public class PluginGovernanceService {
         version.markAwaitingReview();
         pluginVersionRepository.save(version);
         ReviewTask task = reviewTaskRepository.save(ReviewTask.forPluginVersion(version.getId(), plugin.getId(),
-                plugin.getNamespaceId(), version.getVersion(), version.getCreatedBy()));
+                plugin.getNamespaceId(), version.getVersion(), version.getCreatedBy(),
+                ReviewKind.forVersionSubmission(
+                        pluginVersionRepository.existsPublishedByPluginId(plugin.getId()))));
         eventPublisher.publishEvent(new PluginReviewSubmittedEvent(task.getId(), plugin.getNamespaceId(),
                 plugin.getPackageName(), version.getVersion(), Instant.now()));
         auditLogService.record(actorUserId, "SUBMIT_REVIEW", "PLUGIN_VERSION", version.getId(), requestId,

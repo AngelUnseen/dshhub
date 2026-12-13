@@ -33,6 +33,8 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_CONFLICT_VERSION_NOT_YANKABLE',
   'PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE',
   'PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE',
+  'PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE',
+  'PLUGIN_PACKAGE_BUILD_REQUIRED',
   'PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING',
   'PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH',
   'PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING',
@@ -120,6 +122,9 @@ const CODE_TO_I18N_KEY: Readonly<Record<PluginErrorCode, string>> = {
   PLUGIN_CONFLICT_VERSION_NOT_YANKABLE: 'plugin.error.versionNotYankable',
   PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE: 'plugin.error.versionNotReviewable',
   PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE: 'plugin.error.publishNotRetryable',
+  PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE: 'plugin.error.buildNotRetryable',
+  // 服务端已把「缺哪个入口 / 要跑什么命令」写进 msg；前端只借键补一句动作引导。
+  PLUGIN_PACKAGE_BUILD_REQUIRED: 'plugin.error.buildRequired',
   PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING: 'plugin.error.publishArtifactMissing',
   PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH: 'plugin.error.stagedPackageMismatch',
   PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING: 'plugin.error.visibilityWidenPending',
@@ -176,6 +181,9 @@ const CODE_TO_GUIDANCE: Readonly<Record<PluginErrorCode, PluginErrorGuidance>> =
   PLUGIN_CONFLICT_VERSION_NOT_YANKABLE: 'NONE',
   PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE: 'NONE',
   PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE: 'NONE',
+  // 构建失败只能用「重试构建」按钮修，没有别的动作可引导。
+  PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE: 'NONE',
+  PLUGIN_PACKAGE_BUILD_REQUIRED: 'FIX_PACKAGE_JSON',
   PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING: 'CONTACT_ADMIN',
   PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH: 'CONTACT_ADMIN',
   PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING: 'NONE',
@@ -307,3 +315,16 @@ export function pluginBumpVersionHintKey(sourceType: unknown): string {
   }
   return VERSION_EXISTS_PUBLISH_HINT_KEY
 }
+
+/**
+ * **服务端原文才是权威文案**的错误码（展示口径，不参与分类）。
+ *
+ * 这几条失败的原因是**逐包的动态细节**：缺哪个入口、是谁声明的、要不要跑 build——
+ * 只有服务端在读包时才知道，码表那句只能写通用句。所以展示时用服务端已本地化的 `msg`，
+ * 码表文案仅在没有 `msg` 时兜底；`guidance` 与错误分类仍然只看 `errorCode`（S22），
+ * 否则等于把文案又变回了判定依据。
+ *
+ * 为什么不一律采用服务端原文：其余稳定码的 `msg` 是英文句子或更粗的表述，
+ * 采用它会让界面出现「有中文键却显示英文」的半截文案。
+ */
+export const PLUGIN_SERVER_COPY_CODES: ReadonlySet<string> = new Set(['PLUGIN_PACKAGE_BUILD_REQUIRED'])

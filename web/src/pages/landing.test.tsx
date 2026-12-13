@@ -37,6 +37,10 @@ vi.mock('@/shared/components/landing-quick-start', () => ({
   LandingQuickStartSection: () => null,
 }))
 
+vi.mock('@/features/client-download/client-download-section', () => ({
+  ClientDownloadSection: () => null,
+}))
+
 vi.mock('@/features/skill/skill-card', () => ({
   SkillCard: () => null,
 }))

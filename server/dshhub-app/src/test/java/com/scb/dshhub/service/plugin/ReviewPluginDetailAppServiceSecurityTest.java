@@ -113,7 +113,8 @@ class ReviewPluginDetailAppServiceSecurityTest {
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         service = new ReviewPluginDetailAppService(versions, reviewTasks, plugins,
                 namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
-                new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS, audit, mapper,
+                new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS,
+                new com.scb.dshhub.config.PluginBuildProperties(), audit, mapper,
                 requestIds, meters, CLOCK, mock(SecurityAuditRepository.class));
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);

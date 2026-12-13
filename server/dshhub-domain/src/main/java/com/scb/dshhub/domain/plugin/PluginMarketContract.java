@@ -31,6 +31,15 @@ public final class PluginMarketContract {
     public static final String PACKAGE_KEY_SUFFIX = "/package.tgz";
 
     /**
+     * 源码快照对象键前缀：`plugin-sources/{versionId}/package.tgz`。
+     *
+     * <p>服务端构建的输入。与 {@link #PACKAGE_KEY_PREFIX} 分开是必须的：整包键在构建成功后
+     * 要被**构建产物**占用（扫描与代发读它），源码若同键就会被覆盖，事后再也答不出「这份产物
+     * 是哪份源码构建的」。
+     */
+    public static final String SOURCE_KEY_PREFIX = "plugin-sources/";
+
+    /**
      * 成员文件对象键前缀：`plugins/{versionId}/{path}`。
      *
      * <p>与 {@link #PACKAGE_KEY_PREFIX} 分开，是因为两者可能包含同名成员
@@ -121,6 +130,9 @@ public final class PluginMarketContract {
             "PLUGIN_CONFLICT_VERSION_NOT_YANKABLE",
             "PLUGIN_CONFLICT_VERSION_NOT_REVIEWABLE",
             "PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE",
+            // 服务端构建（V10003 起）：状态不允许重试构建 / 这个包根本构建不出来。
+            "PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE",
+            "PLUGIN_PACKAGE_BUILD_REQUIRED",
             "PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING",
             "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
             "PLUGIN_CONFLICT_BUMP_VERSION",
@@ -211,6 +223,11 @@ public final class PluginMarketContract {
     /** 生成整包对象键 `plugin-packages/{versionId}/package.tgz`。 */
     public static String tarballObjectKey(Long versionId) {
         return PACKAGE_KEY_PREFIX + requireVersionId(versionId) + PACKAGE_KEY_SUFFIX;
+    }
+
+    /** 生成源码快照对象键 `plugin-sources/{versionId}/package.tgz`。 */
+    public static String sourceObjectKey(Long versionId) {
+        return SOURCE_KEY_PREFIX + requireVersionId(versionId) + PACKAGE_KEY_SUFFIX;
     }
 
     /**

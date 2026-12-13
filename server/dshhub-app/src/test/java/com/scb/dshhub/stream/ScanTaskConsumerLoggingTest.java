@@ -422,6 +422,11 @@ class ScanTaskConsumerLoggingTest {
         }
 
         @Override
+        public boolean existsPublishedBySkillId(Long skillId) {
+            return false;
+        }
+
+        @Override
         public SkillVersion save(SkillVersion version) {
             return version;
         }

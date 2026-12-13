@@ -9,7 +9,8 @@ export const SITE_PRESENTATION_QUERY_KEY = ['site-presentation'] as const
 
 export function defaultSitePresentation(): SitePresentationSettings {
   return { siteName: null, logoUrl: null, faviconUrl: null, sections: {
-    hero: { enabled: true, texts: {}, items: {} }, curated: { enabled: true, texts: {}, items: {} }, capabilities: { enabled: true, texts: {}, items: {} },
+    hero: { enabled: true, texts: {}, items: {} }, clientDownload: { enabled: true, texts: {}, items: {} },
+    curated: { enabled: true, texts: {}, items: {} }, capabilities: { enabled: true, texts: {}, items: {} },
     quickStart: { enabled: true, texts: {}, items: {} }, popular: { enabled: true, texts: {}, items: {} },
     latest: { enabled: true, texts: {}, items: {} }, enterprise: { enabled: true, texts: {}, items: {} },
     cta: { enabled: true, texts: {}, items: {} }, footer: { enabled: true, texts: {}, items: {} },

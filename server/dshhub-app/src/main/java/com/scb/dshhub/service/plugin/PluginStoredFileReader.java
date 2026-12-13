@@ -12,6 +12,7 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.shared.exception.DomainGoneException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+import com.scb.dshhub.domain.shared.PackageContentFingerprint;
 import com.scb.dshhub.infra.plugin.archive.PluginFileClassification;
 import com.scb.dshhub.storage.ObjectStorageService;
 import com.scb.dshhub.storage.StorageAccessException;
@@ -66,6 +67,7 @@ public class PluginStoredFileReader {
             throw limit("maxEntries", limits.maxEntries(), rows.size());
         }
         List<StagedFileEntry> entries = new ArrayList<>(rows.size());
+        List<PackageContentFingerprint.FileHash> hashes = new ArrayList<>(rows.size());
         long total = 0L;
         for (PluginFile row : rows) {
             long size = row.getFileSize() == null ? 0L : row.getFileSize();
@@ -79,9 +81,12 @@ public class PluginStoredFileReader {
             BinaryVerdict verdict = PluginFileClassification.detect(null, row.getFilePath());
             entries.add(new StagedFileEntry(row.getFilePath(), size, verdict.binary(),
                     verdict.sensitive()));
+            hashes.add(new PackageContentFingerprint.FileHash(row.getFilePath(), row.getSha256()));
         }
+        // 指纹只从行上已有的 sha256 派生，不读对象：清单请求不能变成一次全量下载。
         return Optional.of(new StagedFileListing(version.getId(), version.getSha512(),
-                Instant.now(), entries.size(), total, limits, List.copyOf(entries)));
+                PackageContentFingerprint.compute(hashes), Instant.now(), entries.size(), total,
+                limits, List.copyOf(entries)));
     }
 
     /**

@@ -181,6 +181,14 @@ function PluginPublishForm() {
   const sourceValue = sourceType === 'zip' ? packageFile?.name ?? '' : gitUrl.trim()
   const previewReady = previewStatus === 'ready' && preview !== null
   /**
+   * 预检随包带回「这次发布要不要在服务端构建」。
+   *
+   * `true` 表示上传的是源码树（package.json + lockfile），最终分发的是构建产物而不是这些字节；
+   * 缺省（旧服务端）按「不构建」处理，也就是改造前的行为。两种情况的说法必须分开：
+   * 作者有权在点「发布」之前就知道上架的到底是不是自己上传的文件。
+   */
+  const buildRequired = preview?.buildRequired === true
+  /**
    * 包内自带的简介 / 概览：服务端已经把概览按「`dsh.overview` → 根目录 README 正文」回落过了
    * （Git 来源的包在浏览器里拿不到 README，回落只能由服务端做），所以这里直接取字段。
    */
@@ -226,12 +234,11 @@ function PluginPublishForm() {
       if (current !== generation.current) return
       const descriptor = describeSubmissionError(cause)
       setPreviewStatus('error')
-      // 读包失败：有稳定码就用码表文案；没有码时展示服务端原文，
-      // 否则「缺 package.json / JSON 语法错 / 没写 dsh.bundle」会全部塌成同一句通用提示。
-      // 原文只用于展示，错误分类仍然只看 errorCode（S22）。
-      setPreviewError(descriptor.known
-        ? t(descriptor.i18nKey)
-        : descriptor.upstreamMessage || t('plugin.submit.preview.failed'))
+      // 读包失败：有服务端原文就用它——「缺 package.json / JSON 语法错 / 缺入口文件」
+      // 正是靠这句话区分开的（`PLUGIN_PACKAGE_BUILD_REQUIRED` 的原因也逐包不同）。
+      // 没有原文时用码表文案，再退回通用提示。分类仍然只看 errorCode（S22）。
+      setPreviewError(descriptor.upstreamMessage
+        || t(descriptor.known ? descriptor.i18nKey : 'plugin.submit.preview.failed'))
       // 只记录机器可读的错误码，不打印请求体、Cookie 或本地化文案。
       console.error('Plugin preview failed', { errorCode: descriptor.errorCode })
     }
@@ -574,6 +581,25 @@ function PluginPublishForm() {
                 )}
               </TabsContent>
             </Tabs>
+            {/* 构建提示放在两个来源共用的位置：git 与 zip 走同一个预检、同一套判定，
+                写进各自的 tab 里必然出现两份互相漂移的说法。 */}
+            {previewReady && preview && (
+              <div
+                role="status"
+                data-testid="plugin-build-hint"
+                data-build-required={buildRequired ? 'true' : 'false'}
+                className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground"
+              >
+                <p className="font-medium text-foreground">
+                  {t(buildRequired ? 'plugin.submit.build.required.title' : 'plugin.submit.build.direct.title')}
+                </p>
+                <p className="mt-1">
+                  {t(buildRequired
+                    ? 'plugin.submit.build.required.description'
+                    : 'plugin.submit.build.direct.description')}
+                </p>
+              </div>
+            )}
           </section>
 
           <section aria-labelledby="plugin-identity-heading" className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-2">

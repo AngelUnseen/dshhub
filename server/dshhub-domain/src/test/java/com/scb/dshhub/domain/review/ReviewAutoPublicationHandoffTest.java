@@ -45,7 +45,8 @@ class ReviewAutoPublicationHandoffTest {
     @Test
     @DisplayName("插件任务降级：播报插件事件并带上包名")
     void pluginTaskAnnouncesThroughThePluginEvent() {
-        ReviewTask task = ReviewTask.forPluginVersion(37L, 21L, NAMESPACE_ID, "1.0.0", SUBMITTER);
+        ReviewTask task = ReviewTask.forPluginVersion(37L, 21L, NAMESPACE_ID, "1.0.0", SUBMITTER,
+                ReviewKind.FIRST_PUBLISH);
         setId(task, TASK_ID);
         Plugin plugin = new Plugin(NAMESPACE_ID, "demo", "dsh-plugin-demo", SUBMITTER,
                 PluginVisibility.NAMESPACE_ONLY);
@@ -87,7 +88,8 @@ class ReviewAutoPublicationHandoffTest {
     @Test
     @DisplayName("已播报过的任务不重复通知，重复降级也不再取消一次")
     void secondHandOffDoesNotAnnounceAgain() {
-        ReviewTask task = ReviewTask.forPluginVersion(37L, 21L, NAMESPACE_ID, "1.0.0", SUBMITTER);
+        ReviewTask task = ReviewTask.forPluginVersion(37L, 21L, NAMESPACE_ID, "1.0.0", SUBMITTER,
+                ReviewKind.FIRST_PUBLISH);
         setId(task, TASK_ID);
         when(tasks.markPendingManualReviewNotified(TASK_ID)).thenReturn(0);
 

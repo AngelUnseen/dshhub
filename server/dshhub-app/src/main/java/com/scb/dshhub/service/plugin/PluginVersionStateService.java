@@ -24,6 +24,7 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRouting;
+import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.review.ReviewTaskRepository;
 import com.scb.dshhub.observability.RequestIdAccessor;
@@ -55,6 +56,8 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
     private final PluginRepository plugins;
     private final PluginVersionRepository versions;
     private final PluginPublicationTaskRepository publicationTasks;
+    private final com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository buildTasks;
+    private final PluginVersionArtifactWriter artifactWriter;
     private final PluginIndexStateRepository indexStates;
     private final PluginIconStorePort iconStore;
     private final PluginAvatarUploadService avatarUploads;
@@ -69,6 +72,8 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
     public PluginVersionStateService(PluginRepository plugins,
                                      PluginVersionRepository versions,
                                      PluginPublicationTaskRepository publicationTasks,
+                                     com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository buildTasks,
+                                     PluginVersionArtifactWriter artifactWriter,
                                      PluginIndexStateRepository indexStates,
                                      PluginIconStorePort iconStore,
                                      PluginAvatarUploadService avatarUploads,
@@ -81,6 +86,8 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         this.plugins = plugins;
         this.versions = versions;
         this.publicationTasks = publicationTasks;
+        this.buildTasks = buildTasks;
+        this.artifactWriter = artifactWriter;
         this.indexStates = indexStates;
         this.iconStore = iconStore;
         this.avatarUploads = avatarUploads;
@@ -117,8 +124,16 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         if (version.isAutoPublish() || !requiresReview(plugin)) {
             return;
         }
+        // 幂等守卫：构建尾段可能被重跑（worker 崩溃后租约到期重投），
+        // 没有这道判定就会为同一个版本建出第二个待审任务，审核页出现两条同版本记录。
+        if (reviewTasks.findBySubjectTypeAndSubjectVersionIdAndStatus(
+                com.scb.dshhub.domain.review.ReviewSubjectType.PLUGIN_VERSION, versionId,
+                com.scb.dshhub.domain.review.ReviewTaskStatus.PENDING).isPresent()) {
+            return;
+        }
         ReviewTask task = ReviewTask.forPluginVersion(versionId, plugin.getId(),
-                namespaceId, version.getVersion(), version.getCreatedBy());
+                namespaceId, version.getVersion(), version.getCreatedBy(),
+                ReviewKind.forVersionSubmission(versions.existsPublishedByPluginId(plugin.getId())));
         if (autoPublicationGrantId != null) {
             task.captureAutoPublicationEligibility(autoPublicationGrantId, maySubmit);
         }
@@ -220,6 +235,166 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
             publicationTasks.save(task);
         }
         return claimed;
+    }
+
+    // ------------------------------------------------------------------ 服务端构建
+
+    /**
+     * 认领一批构建任务（短事务）：认领即写租约，外部调用留在事务外。
+     *
+     * <p>租约必须长于一次构建的耗时，否则第二个副本会在「第一个还在跑」时把它接走，
+     * 产出两份产物、两份审计。这条约束在 {@code PluginBuildProperties} 的构造器里挡住了。
+     */
+    @Transactional
+    public List<com.scb.dshhub.domain.plugin.build.PluginBuildTask> claimBuildTasks(String owner, int limit,
+                                                                                    Duration lease) {
+        Instant now = Instant.now(clock);
+        List<com.scb.dshhub.domain.plugin.build.PluginBuildTask> claimed =
+                buildTasks.findClaimable(now, Math.max(limit, 1));
+        for (com.scb.dshhub.domain.plugin.build.PluginBuildTask task : claimed) {
+            task.claim(owner, now, lease);
+            buildTasks.save(task);
+        }
+        return claimed;
+    }
+
+    @Transactional(readOnly = true)
+    public PluginVersion loadBuildVersion(Long versionId) {
+        return requireVersion(versionId);
+    }
+
+    /**
+     * Tx2：写构建产物、补构建记录并让版本离开 {@code BUILDING}。
+     *
+     * <p>{@code fileCount}/{@code totalSize} 在这里由调用方传入（规范化时在内存里数出来的），
+     * 不产生逐文件行——产物的逐文件视图没人核，也不该核；审核看的是源码行。
+     *
+     * <p>构建记录和产物在同一个事务里落：{@code tarballKey} 一旦写入就是可恢复点，重入会跳过
+     * 构建直接走尾段；如果记录另开一个事务，那次写入失败就再也没机会补上。
+     */
+    @Transactional
+    public void applyBuiltArtifact(Long versionId, byte[] tarball, int fileCount, long totalSize,
+                                   Map<String, Object> buildInfo) {
+        PluginVersion version = requireBuildVersion(versionId);
+        PluginVersionArtifactWriter.WrittenArtifact artifact =
+                artifactWriter.writeArtifact(versionId, tarball);
+        version.recordArtifact(artifact.tarballKey(), artifact.tarballSizeBytes(), artifact.sha512(),
+                fileCount, totalSize);
+        if (buildInfo != null && !buildInfo.isEmpty()) {
+            Map<String, Object> payload = new java.util.LinkedHashMap<>(version.getSourcePayload());
+            Map<String, Object> build =
+                    com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload.build(payload);
+            build.putAll(buildInfo);
+            version.setSourcePayload(
+                    com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload.withBuild(payload, build));
+        }
+        version.completeBuild();
+        versions.save(version);
+    }
+
+    /**
+     * Tx3 的尾段：待审 / 直发判定，与受理时的条件一字不差，只是搬到了构建成功之后。
+     *
+     * <p>可重入：版本已经是 {@code PENDING_REVIEW} / {@code PUBLISHING} / {@code PUBLISHED} 时
+     * 什么都不做；{@code openReviewIfNeeded} 自带「已有待审任务就不建」的守卫。
+     */
+    @Transactional
+    public void applyBuildTail(Long versionId) {
+        PluginVersion version = requireBuildVersion(versionId);
+        if (version.getStatus() != PluginVersionStatus.UPLOADED) {
+            return;
+        }
+        Plugin plugin = plugins.findLockedById(version.getPluginId())
+                .orElseThrow(() -> new IllegalStateException("plugin disappeared after build"));
+        if (version.isAutoPublish()) {
+            releaseDirectlyAtAcceptance(versionId);
+            return;
+        }
+        if (version.getRequestedVisibility() != com.scb.dshhub.domain.plugin.PluginVisibility.PRIVATE) {
+            com.scb.dshhub.domain.plugin.build.PluginBuildTask task = buildTasks.findByVersionId(versionId)
+                    .orElseThrow(() -> new IllegalStateException("build task disappeared"));
+            openReviewIfNeeded(versionId, plugin.getNamespaceId(),
+                    task.getAutoPublicationGrant(), task.isMaySubmit());
+        }
+    }
+
+    /** 构建成功收尾：任务行 DONE + 审计，附带耗时与产物指纹供事后对账。 */
+    @Transactional
+    public void completeBuildTask(Long versionId, String owner, Map<String, Object> detail) {
+        com.scb.dshhub.domain.plugin.build.PluginBuildTask task =
+                requireBuildTask(versionId);
+        PluginVersion version = requireVersion(versionId);
+        task.complete(owner, Instant.now(clock));
+        buildTasks.save(task);
+        recordVersion(version.getCreatedBy(), "PLUGIN_BUILD_SUCCEEDED", versionId, detail);
+    }
+
+    /**
+     * 可重试失败：版本仍是 {@code BUILDING}（作者看到的还是「构建中」），只推进任务行。
+     *
+     * <p>把可重试失败写成 {@code BUILD_FAILED} 再重试回 {@code BUILDING}，会让界面在两分钟里
+     * 闪三次状态；退避期间保持 {@code BUILDING} 才是它真实的语义。
+     */
+    @Transactional
+    public void retryBuildTask(Long versionId, String owner, String reason, Instant nextAttemptAt) {
+        com.scb.dshhub.domain.plugin.build.PluginBuildTask task = requireBuildTask(versionId);
+        task.retry(owner, Instant.now(clock), nextAttemptAt, reason);
+        buildTasks.save(task);
+        PluginVersion version = requireVersion(versionId);
+        recordVersion(version.getCreatedBy(), "PLUGIN_BUILD_RETRY", versionId,
+                Map.of("version", version.getVersion(),
+                        "level", "warning",
+                        "buildAttempt", task.getAttemptCount(),
+                        "nextAttemptAt", nextAttemptAt.toString()));
+    }
+
+    /** 终态失败：版本落到 {@code BUILD_FAILED}，原因两处都记（任务行用于重试，版本行用于展示）。 */
+    @Transactional
+    public void failBuildTask(Long versionId, String owner, String reason) {
+        com.scb.dshhub.domain.plugin.build.PluginBuildTask task = requireBuildTask(versionId);
+        task.fail(owner, Instant.now(clock), reason);
+        buildTasks.save(task);
+        PluginVersion version = requireVersion(versionId);
+        if (version.getStatus() == PluginVersionStatus.BUILDING) {
+            version.failBuild(reason);
+            versions.save(version);
+        }
+        recordVersion(version.getCreatedBy(), "PLUGIN_BUILD_FAILED", versionId,
+                Map.of("version", version.getVersion(),
+                        "reason", reason,
+                        "buildAttempt", task.getAttemptCount()));
+    }
+
+    /**
+     * 手动重试构建：{@code BUILD_FAILED → BUILDING}，任务行计数归零。
+     *
+     * <p>计数归零是有意的：作者改完构建脚本再点重试，不该被上一轮的次数直接判死。
+     */
+    @Transactional
+    public void retryBuild(Long versionId, String actor,
+                           com.scb.dshhub.service.AuditRequestContext context) {
+        PluginVersion version = requireBuildVersion(versionId);
+        if (version.getStatus() == PluginVersionStatus.BUILDING) {
+            return; // 幂等：已经在构建了
+        }
+        com.scb.dshhub.domain.plugin.build.PluginBuildTask task = requireBuildTask(versionId);
+        task.reset(Instant.now(clock));
+        buildTasks.save(task);
+        version.startBuild();
+        versions.save(version);
+        recordVersion(actor, "PLUGIN_BUILD_RESTARTED", versionId,
+                Map.of("version", version.getVersion()), context);
+    }
+
+    private com.scb.dshhub.domain.plugin.build.PluginBuildTask requireBuildTask(Long versionId) {
+        return buildTasks.findByVersionId(versionId)
+                .orElseThrow(() -> new IllegalStateException("build task disappeared"));
+    }
+
+    /** 构建相关写入一律按版本行悲观锁串行，避免 worker 与手动重试同时改同一行。 */
+    private PluginVersion requireBuildVersion(Long versionId) {
+        return versions.findByIdForUpdate(versionId)
+                .orElseThrow(() -> new IllegalStateException("plugin version not found: " + versionId));
     }
 
     @Transactional(readOnly = true)
@@ -451,6 +626,16 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
     private void recordVersion(String actor, String action, Long versionId, Map<String, Object> detail) {
         auditLogService.record(actor, action, "PLUGIN_VERSION", versionId,
                 requestIdAccessor.current(), null, null, toJson(detail));
+    }
+
+    /** 用户在界面上发起的动作带客户端上下文，便于事后区分「谁在什么时候点的重试」。 */
+    private void recordVersion(String actor, String action, Long versionId, Map<String, Object> detail,
+                               com.scb.dshhub.service.AuditRequestContext context) {
+        auditLogService.record(actor, action, "PLUGIN_VERSION", versionId,
+                requestIdAccessor.current(),
+                context == null ? null : context.clientIp(),
+                context == null ? null : context.userAgent(),
+                toJson(detail));
     }
 
     private static String truncate(String value, int max) {

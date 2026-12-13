@@ -143,7 +143,8 @@ public class PluginSubmitFileController extends BaseApiController {
                 : new PluginStagedFileListingResponse.Limits(limits.maxEntries(),
                         limits.maxUncompressedBytes(), limits.maxEntryBytes(),
                         limits.maxTextBytes(), limits.maxRatio());
-        return new PluginStagedFileListingResponse(listing.sha512(), listing.indexedAt(),
+        return new PluginStagedFileListingResponse(listing.sha512(), listing.fingerprint(),
+                listing.indexedAt(),
                 listing.entryCount(), listing.totalBytes(), limitsResponse, entries);
     }
 

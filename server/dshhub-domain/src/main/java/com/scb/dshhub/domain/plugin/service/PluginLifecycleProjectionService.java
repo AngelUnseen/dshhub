@@ -10,6 +10,7 @@ import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
+import com.scb.dshhub.domain.plugin.build.PluginBuildTask;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -58,6 +59,9 @@ public class PluginLifecycleProjectionService {
      * <p>{@code publishAttempt} / {@code publishError} 是插件独有的在途诊断（技能侧没有"代发"这一步），
      * 取数来自 {@code plugin_publication_task} 的认领次数与末次错误码，不再由版本行镜像一份；
      * 不在代发态时为 {@code null}。
+     *
+     * <p>{@code buildAttempt} / {@code buildError} 同理，来自 {@code plugin_build_task} 与版本行：
+     * 构建失败的重试按钮要能回答「这是第几次」，否则作者点第二次时看不出有没有效果。
      */
     public record VersionProjection(
             Long id,
@@ -67,19 +71,21 @@ public class PluginLifecycleProjectionService {
             String displayName,
             String summary,
             Integer publishAttempt,
-            String publishError
+            String publishError,
+            Integer buildAttempt,
+            String buildError
     ) {
         public VersionProjection(Long id, String version, String status, String parsedMetadataJson,
                                  String displayName, String summary) {
-            this(id, version, status, parsedMetadataJson, displayName, summary, null, null);
+            this(id, version, status, parsedMetadataJson, displayName, summary, null, null, null, null);
         }
 
         public VersionProjection(Long id, String version, String status, String parsedMetadataJson) {
-            this(id, version, status, parsedMetadataJson, null, null, null, null);
+            this(id, version, status, parsedMetadataJson, null, null, null, null, null, null);
         }
 
         public VersionProjection(Long id, String version, String status) {
-            this(id, version, status, null, null, null, null, null);
+            this(id, version, status, null, null, null, null, null, null, null);
         }
     }
 
@@ -108,13 +114,16 @@ public class PluginLifecycleProjectionService {
 
     private final PluginVersionRepository pluginVersionRepository;
     private final PluginPublicationTaskRepository publicationTasks;
+    private final com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository buildTasks;
     private final ObjectReader metadataReader;
 
     public PluginLifecycleProjectionService(PluginVersionRepository pluginVersionRepository,
                                             PluginPublicationTaskRepository publicationTasks,
+                                            com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository buildTasks,
                                             ObjectMapper objectMapper) {
         this.pluginVersionRepository = pluginVersionRepository;
         this.publicationTasks = publicationTasks;
+        this.buildTasks = buildTasks;
         this.metadataReader = objectMapper.readerFor(PluginMetadata.class)
                 .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }
@@ -136,7 +145,7 @@ public class PluginLifecycleProjectionService {
                 ? resolveNewerNonPublishedVersion(plugin, published)
                 : null;
         return buildProjection(published, preview,
-                loadPublicationDiagnostics(java.util.Arrays.asList(published, preview)));
+                loadDiagnostics(java.util.Arrays.asList(published, preview)));
     }
 
     /** 作者视角：解析已上架版本 + 比它更新的工作版本。 */
@@ -144,7 +153,7 @@ public class PluginLifecycleProjectionService {
         PluginVersion published = resolvePublishedVersion(plugin);
         PluginVersion preview = resolveNewerNonPublishedVersion(plugin, published);
         return buildProjection(published, preview,
-                loadPublicationDiagnostics(java.util.Arrays.asList(published, preview)));
+                loadDiagnostics(java.util.Arrays.asList(published, preview)));
     }
 
     /**
@@ -168,7 +177,7 @@ public class PluginLifecycleProjectionService {
         }
 
         Map<Long, Projection> result = new HashMap<>();
-        Map<Long, PluginPublicationTask> diagnostics = loadPublicationDiagnostics(
+        Diagnostics diagnostics = loadDiagnostics(
                 versionsByPlugin.values().stream().flatMap(List::stream).toList());
         for (Plugin plugin : plugins) {
             List<PluginVersion> versions = versionsByPlugin.getOrDefault(plugin.getId(), List.of());
@@ -198,7 +207,7 @@ public class PluginLifecycleProjectionService {
         for (Plugin plugin : plugins) {
             List<PluginVersion> listed = listedByPlugin.getOrDefault(plugin.getId(), List.of());
             VersionProjection publishedVersion = listed.isEmpty() ? null
-                    : toProjection(listed.getFirst(), Map.of());
+                    : toProjection(listed.getFirst(), Diagnostics.EMPTY);
             ResolutionMode mode = publishedVersion == null ? ResolutionMode.NONE : ResolutionMode.PUBLISHED;
             result.put(plugin.getId(),
                     new Projection(publishedVersion, publishedVersion, null, mode));
@@ -207,7 +216,7 @@ public class PluginLifecycleProjectionService {
     }
 
     private Projection buildProjection(PluginVersion published, PluginVersion preview,
-                                       Map<Long, PluginPublicationTask> diagnostics) {
+                                       Diagnostics diagnostics) {
         VersionProjection publishedVersion = toProjection(published, diagnostics);
         VersionProjection ownerPreviewVersion = toProjection(preview, diagnostics);
         VersionProjection headlineVersion = publishedVersion != null ? publishedVersion : ownerPreviewVersion;
@@ -261,8 +270,7 @@ public class PluginLifecycleProjectionService {
                 .orElse(null);
     }
 
-    private VersionProjection toProjection(PluginVersion version,
-                                           Map<Long, PluginPublicationTask> diagnostics) {
+    private VersionProjection toProjection(PluginVersion version, Diagnostics diagnostics) {
         if (version == null) {
             return null;
         }
@@ -274,7 +282,8 @@ public class PluginLifecycleProjectionService {
                 // Legacy versions can have no usable snapshot; keep the existing container fallback.
             }
         }
-        PluginPublicationTask task = diagnostics.get(version.getId());
+        PluginPublicationTask task = diagnostics.publicationOf(version.getId());
+        PluginBuildTask build = diagnostics.buildOf(version.getId());
         return new VersionProjection(
                 version.getId(),
                 version.getVersion(),
@@ -283,15 +292,37 @@ public class PluginLifecycleProjectionService {
                 metadata == null ? null : metadata.displayName(),
                 metadata == null ? null : metadata.shortDescription(),
                 task == null ? null : task.getAttemptCount(),
-                task == null ? null : task.getLastErrorCode());
+                task == null ? null : task.getLastErrorCode(),
+                build == null ? null : build.getAttemptCount(),
+                version.getBuildError());
     }
 
     /**
-     * 一次性取回本批版本的代发诊断：只有 {@code PUBLISHING} / {@code PUBLISH_FAILED} 才有诊断可看，
-     * 其余状态不发查询——列表页上在途版本通常是零个。
+     * 在途诊断的两张表；空表比 {@code null} 更好用，调用方不必判空。
      */
-    private Map<Long, PluginPublicationTask> loadPublicationDiagnostics(List<PluginVersion> versions) {
-        List<Long> ids = versions.stream()
+    private record Diagnostics(Map<Long, PluginPublicationTask> publication,
+                               Map<Long, PluginBuildTask> build) {
+
+        static final Diagnostics EMPTY = new Diagnostics(Map.of(), Map.of());
+
+        PluginPublicationTask publicationOf(Long versionId) {
+            return versionId == null ? null : publication.get(versionId);
+        }
+
+        PluginBuildTask buildOf(Long versionId) {
+            return versionId == null ? null : build.get(versionId);
+        }
+    }
+
+    /**
+     * 一次性取回本批版本的在途诊断。
+     *
+     * <p>代发诊断只有 {@code PUBLISHING} / {@code PUBLISH_FAILED} 才有；构建诊断同样只在
+     * {@code BUILDING} / {@code BUILD_FAILED} 期间有意义，其余状态不发查询——列表页上
+     * 在途版本通常是零个。
+     */
+    private Diagnostics loadDiagnostics(List<PluginVersion> versions) {
+        List<Long> publishing = versions.stream()
                 .filter(Objects::nonNull)
                 .filter(version -> version.getStatus() == PluginVersionStatus.PUBLISHING
                         || version.getStatus() == PluginVersionStatus.PUBLISH_FAILED)
@@ -299,13 +330,29 @@ public class PluginLifecycleProjectionService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        if (ids.isEmpty()) {
-            return Map.of();
+        List<Long> building = versions.stream()
+                .filter(Objects::nonNull)
+                .filter(version -> version.getStatus() == PluginVersionStatus.BUILDING
+                        || version.getStatus() == PluginVersionStatus.BUILD_FAILED)
+                .map(PluginVersion::getId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (publishing.isEmpty() && building.isEmpty()) {
+            return Diagnostics.EMPTY;
         }
-        Map<Long, PluginPublicationTask> byVersion = new HashMap<>();
-        for (PluginPublicationTask task : publicationTasks.findByVersionIdIn(ids)) {
-            byVersion.put(task.getPluginVersionId(), task);
+        Map<Long, PluginPublicationTask> publication = new HashMap<>();
+        if (!publishing.isEmpty()) {
+            for (PluginPublicationTask task : publicationTasks.findByVersionIdIn(publishing)) {
+                publication.put(task.getPluginVersionId(), task);
+            }
         }
-        return byVersion;
+        Map<Long, PluginBuildTask> build = new HashMap<>();
+        if (!building.isEmpty()) {
+            for (PluginBuildTask task : buildTasks.findByVersionIdIn(building)) {
+                build.put(task.getPluginVersionId(), task);
+            }
+        }
+        return new Diagnostics(publication, build);
     }
 }
