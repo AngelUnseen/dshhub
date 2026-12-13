@@ -47,8 +47,11 @@ public class PluginSearchController extends BaseApiController {
 
     /**
      * 查询市场插件列表。
+     *
+     * <p>市场列表只挂在 web 前缀，与技能市场（{@code GET /api/web/skills}）同构；
+     * {@code /api/v1/plugins} 单段别名已下线，其余插件端点仍保持双前缀。
      */
-    @GetMapping({"/api/v1/plugins", "/api/web/plugins"})
+    @GetMapping("/api/web/plugins")
     @Operation(operationId = "searchPlugins")
     @RateLimit(category = "plugin-search", authenticated = 60, anonymous = 20)
     public ApiResponse<PluginSearchAppService.SearchResponse> search(

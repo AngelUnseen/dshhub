@@ -39,7 +39,7 @@ class PluginPublishAppServiceTest {
     private final PluginVersionAcceptService acceptService = mock(PluginVersionAcceptService.class);
     private final PluginPublishAppService service =
             new PluginPublishAppService(accessGuard, intake, validator, acceptService,
-                    new com.scb.dshhub.config.PluginBuildProperties(), new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2000, 209715200L, 8388608L, 524288L, 10, 8388608L));
+                    new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2000, 209715200L, 8388608L, 524288L, 10, 8388608L));
 
     private final Namespace namespace = mock(Namespace.class);
 

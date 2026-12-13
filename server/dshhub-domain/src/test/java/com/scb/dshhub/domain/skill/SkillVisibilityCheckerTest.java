@@ -191,6 +191,33 @@ class SkillVisibilityCheckerTest {
     }
 
     @Test
+    void testPlatformReviewerCanReadUnpublishedSkillDetail() {
+        assertTrue(checker.canReadDetail(unpublishedPublicSkill, OTHER_USER_ID, Map.of(), Set.of("SKILL_ADMIN")));
+        assertTrue(checker.canReadDetail(unpublishedPublicSkill, OTHER_USER_ID, Map.of(), Set.of("SUPER_ADMIN")));
+        // 匿名与普通用户仍然打不开未上架详情。
+        assertFalse(checker.canReadDetail(unpublishedPublicSkill, null, Map.of(), Set.of()));
+        assertFalse(checker.canReadDetail(unpublishedPublicSkill, OTHER_USER_ID, Map.of(), Set.of("USER")));
+    }
+
+    @Test
+    void testPlatformReviewerDoesNotWidenPublishedPrivateSkillInPortal() {
+        // 审核口径只放开「未上架」，不是平台级全量读权：已上架的 PRIVATE / 隐藏仍按作者与空间治理判定。
+        assertFalse(checker.canReadDetail(privateSkill, OTHER_USER_ID, Map.of(), Set.of("SKILL_ADMIN")));
+        assertFalse(checker.canReadDetail(privateSkill, OTHER_USER_ID, Map.of(), Set.of("SUPER_ADMIN")));
+        assertFalse(checker.canReadDetail(namespaceOnlySkill, OTHER_USER_ID, Map.of(), Set.of("SKILL_ADMIN")));
+        assertFalse(checker.canReadDetail(hiddenPublicSkill, OTHER_USER_ID, Map.of(), Set.of("SKILL_ADMIN")));
+    }
+
+    @Test
+    void testPlatformReviewerFlagIsExposedForListQueries() {
+        assertTrue(SkillVisibilityChecker.isPlatformReviewer(Set.of("SKILL_ADMIN")));
+        assertTrue(SkillVisibilityChecker.isPlatformReviewer(Set.of("USER", "SUPER_ADMIN")));
+        assertFalse(SkillVisibilityChecker.isPlatformReviewer(Set.of("USER")));
+        assertFalse(SkillVisibilityChecker.isPlatformReviewer(Set.of()));
+        assertFalse(SkillVisibilityChecker.isPlatformReviewer(null));
+    }
+
+    @Test
     void testEmptyPlatformRolesDoNotGrantAccess() {
         boolean canAccess = checker.canAccess(privateSkill, OTHER_USER_ID, Map.of(), Set.of());
         assertFalse(canAccess);

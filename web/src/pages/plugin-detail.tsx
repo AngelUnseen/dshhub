@@ -266,9 +266,12 @@ export function PluginDetailPage() {
     // 不是"登录用户数"。防刷在服务端按 IP + 签名 Cookie 限流，前端不做登录判断。
     recordCopy.mutate()
   }
-  const packageName = detail.data?.packageName
+  // 站内坐标与技能详情页同形：`@namespace/slug`。npm 包名（含 scope）只在安装区出现——
+  // 安装提示词本身就是 `packageName@version`，页头再摆一套 npm 身份只会让同一个插件出现两种写法。
+  const siteCoordinate = detail.data ? `@${namespace}/${slug}` : null
   // 与技能侧同一口径：标题与摘要跟着选中版本走（历史版本显示当时的名字/摘要）。
-  const displayName = selectedMetadata?.displayName ?? detail.data?.displayName ?? packageName ?? slug
+  // 缺展示名时回落到 slug（技能侧同形），不再回落到 npm 包名。
+  const displayName = selectedMetadata?.displayName ?? detail.data?.displayName ?? slug
   const selectedSummary = selectedMetadata?.summary ?? detail.data?.summary
   // 与技能详情页同口径：命名空间徽标按实际空间着色，global 空间与技能侧同为绿色。
   const namespaceType = namespaceBadgeType(namespace)
@@ -720,12 +723,12 @@ export function PluginDetailPage() {
               url={pluginAvatarPath(detail.data.avatarUrl)} size="h-16 w-16 text-2xl" />
             <h1 className="text-balance break-words text-4xl font-bold font-heading text-foreground [overflow-wrap:anywhere]">{displayName}</h1>
           </div>
-          {/* 坐标行与技能详情页同一形态：固定一行等宽坐标 + 复制，不再按「标题是否等于包名」分两种摆法。
-              插件沿用 npm 包名（官方安装坐标就是 `name@version`），技能侧是 `@namespace/slug`。 */}
-          {packageName && (
+          {/* 坐标行与技能详情页逐字同形：`@namespace/slug`（等宽 + 复制同一串）。
+              npm 包名不在这里出现，它是安装坐标，跟着安装区一起给出（提示词 + 复制）。 */}
+          {siteCoordinate && (
             <div className="flex min-w-0 items-center gap-2">
-              <code className="min-w-0 break-all text-sm text-muted-foreground">{packageName}</code>
-              <CopyButton analyticsId="plugin.coordinate.copy" text={packageName}
+              <code className="min-w-0 break-all text-sm text-muted-foreground">{siteCoordinate}</code>
+              <CopyButton analyticsId="plugin.coordinate.copy" text={siteCoordinate}
                 ariaLabel={t('plugin.pages.copy')} className="shrink-0" />
             </div>
           )}

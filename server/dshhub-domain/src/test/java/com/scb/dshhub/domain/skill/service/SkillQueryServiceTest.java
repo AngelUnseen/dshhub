@@ -1685,6 +1685,49 @@ class SkillQueryServiceTest {
         verifyNoInteractions(skillVersionRepository, objectStorageService);
     }
 
+    @Test
+    void platformReviewerCanOpenAnotherOwnersUnpublishedSkillButOthersCannot() throws Exception {
+        // 「未上架只在作者 + 审核之间可见」：审核能打开别人待审的技能详情，
+        // 普通用户连「找到技能」这一步都过不去（不是 403，是不存在）。
+        Namespace namespace = new Namespace("global", "Global", "admin");
+        setId(namespace, 1L);
+        Skill draft = new Skill(1L, "query-db", "author-1", SkillVisibility.PUBLIC);
+        setId(draft, 9L);
+        SkillVersion pending = new SkillVersion(9L, "1.0.6", "author-1");
+        setId(pending, 77L);
+        pending.setStatus(SkillVersionStatus.PENDING_REVIEW);
+
+        when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(namespace));
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "query-db")).thenReturn(List.of(draft));
+        when(skillVersionRepository.findBySkillIdAndStatus(9L, SkillVersionStatus.PUBLISHED)).thenReturn(List.of());
+
+        SkillQueryService.SkillDetailDTO detail = service.getSkillDetail(
+                "global", "query-db", "admin-1", Map.of(), Set.of("SKILL_ADMIN"));
+
+        assertEquals("query-db", detail.slug());
+        assertEquals("NONE", detail.resolutionMode());
+        assertNull(detail.headlineVersion());
+        assertFalse(detail.canManageLifecycle());
+
+        assertThrows(DomainBadRequestException.class,
+                () -> service.getSkillDetail("global", "query-db", "other-user", Map.of()));
+    }
+
+    @Test
+    void platformReviewerCannotDistributeUnpublishedSkill() throws Exception {
+        // 审核身份只打开详情，不放宽分发：解析仍只认「自己的」或「已上架」的记录。
+        Namespace namespace = new Namespace("global", "Global", "admin");
+        setId(namespace, 1L);
+        Skill draft = new Skill(1L, "query-db", "author-1", SkillVisibility.PUBLIC);
+        setId(draft, 9L);
+
+        when(namespaceRepository.findBySlug("global")).thenReturn(Optional.of(namespace));
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "query-db")).thenReturn(List.of(draft));
+
+        assertThrows(DomainBadRequestException.class,
+                () -> service.resolveVersion("global", "query-db", "1.0.6", null, null, "admin-1", Map.of()));
+    }
+
     private SkillVersion downloadableVersion(Long id, String name, String publishedAt) throws Exception {
         SkillVersion version = new SkillVersion(1L, name, "owner-1");
         setId(version, id);

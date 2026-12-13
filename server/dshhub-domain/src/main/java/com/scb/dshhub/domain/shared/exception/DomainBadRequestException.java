@@ -15,6 +15,11 @@ public class DomainBadRequestException extends LocalizedDomainException {
         super(messageCode, errorCode, details);
     }
 
+    public DomainBadRequestException(String messageCode, String errorCode,
+                                     Map<String, Object> details, Object... messageArgs) {
+        super(messageCode, errorCode, details, messageArgs);
+    }
+
     @Override
     public int statusCode() {
         return 400;

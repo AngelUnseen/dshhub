@@ -17,7 +17,6 @@ import { getVersionPresentation } from '@/shared/lib/version-presentation'
 import { CopyButton } from '@/shared/components/copy-button'
 import { InstallCommand } from '@/features/skill/install-command'
 import { ShareButton } from '@/features/skill/share-button'
-import { InstallForAgentButton } from '@/features/skill/install-for-agent-button'
 import { SkillLabelPanel } from '@/features/skill/skill-label-panel'
 import { ComplianceSnapshotPanel } from '@/features/skill/compliance-snapshot-panel'
 import {
@@ -1493,12 +1492,18 @@ export function SkillDetailPage() {
           description={skill.summary}
         />
 
+        {/*
+          「安装到 Agent」按钮本期先不下发（运营确认）。组件、文案与埋点 id
+          （`skill.prompt.copy`）都保留，恢复时把下面这段 JSX 和文件头部的
+          InstallForAgentButton 导入一起解除注释即可。
+
         <InstallForAgentButton analyticsId="skill.prompt.copy"
           namespace={namespace}
           slug={slug}
           version={selectedVersionEntry?.version ?? publishedVersion?.version ?? ''}
           disabled={!selectedVersionEntry || skill.status === 'ARCHIVED' || !isVersionInstallable}
         />
+        */}
 
         {canManageSecurityScan && securityAuditVersion && (
           <SecurityAuditSummary

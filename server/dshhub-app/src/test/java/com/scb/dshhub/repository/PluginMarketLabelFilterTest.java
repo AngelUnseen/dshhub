@@ -130,7 +130,7 @@ class PluginMarketLabelFilterTest {
                     .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                     .build();
 
-            for (String path : List.of("/api/v1/plugins", "/api/web/plugins")) {
+            for (String path : List.of("/api/web/plugins")) {
                 mvc.perform(get(path).param("namespace", "sample").param("label", " COLORFUL ").param("size", "1"))
                         .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                         .andExpect(jsonPath("$.data.page").value(0))
@@ -158,9 +158,9 @@ class PluginMarketLabelFilterTest {
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.data.items[0].labels[0].slug").value("colorful"));
             }
-            mvc.perform(get("/api/v1/plugins").param("label", "hidden"))
+            mvc.perform(get("/api/web/plugins").param("label", "hidden"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
-            mvc.perform(get("/api/v1/plugins"))
+            mvc.perform(get("/api/web/plugins"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2));
 
             var alternateSearch = new PluginSearchAppService(

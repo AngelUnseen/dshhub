@@ -25,7 +25,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.dto.PluginDashboardItemResponse;
 import com.scb.dshhub.dto.PluginPublishRetryRequest;
-import com.scb.dshhub.dto.PluginVersionReview;
+import com.scb.dshhub.dto.ReviewPluginDetailResponse;
 import com.scb.dshhub.dto.ReviewTaskResponse;
 import com.scb.dshhub.infra.jpa.JpaPluginVersionRepository;
 import com.scb.dshhub.infra.jpa.JpaPluginPublicationTaskRepository;
@@ -39,7 +39,6 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -79,7 +78,7 @@ class PluginPublishChainQaProbeTest {
     @DisplayName("S20：审核面 DTO（队列/详情/approve/reject/请求体）不带五个发布状态字段")
     void reviewFaceDtosCarryNoPublishStateFields() {
         for (Class<?> record : List.of(ReviewTaskResponse.class,
-                PluginVersionReview.class, PluginPublishRetryRequest.class)) {
+                ReviewPluginDetailResponse.class, PluginPublishRetryRequest.class)) {
             for (var component : record.getRecordComponents()) {
                 assertThat(component.getName())
                         .as("%s must not expose %s on the review face", record.getSimpleName(),

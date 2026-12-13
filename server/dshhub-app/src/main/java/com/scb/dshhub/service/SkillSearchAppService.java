@@ -8,6 +8,7 @@ import com.scb.dshhub.domain.namespace.NamespaceService;
 import com.scb.dshhub.domain.skill.Skill;
 import com.scb.dshhub.domain.skill.SkillRepository;
 import com.scb.dshhub.domain.skill.SkillVisibility;
+import com.scb.dshhub.domain.skill.SkillVisibilityChecker;
 import com.scb.dshhub.domain.skill.service.SkillLifecycleProjectionService;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.domain.user.UserAccountRepository;
@@ -124,8 +125,10 @@ public class SkillSearchAppService {
             String keyword, String namespaceSlug, String sortBy, int page, int size,
             List<String> labelSlugs, String userId, Map<Long, NamespaceRole> userNsRoles) {
         Long namespaceId = resolveNamespaceId(namespaceSlug, userId, userNsRoles);
-        SearchVisibilityScope scope = buildVisibilityScope(userId, userNsRoles);
-        return searchVisibleSkills(keyword, namespaceId, sortBy != null ? sortBy : "newest", page, size, labelSlugs, scope, false);
+        Set<String> platformRoles = platformRolesOf(userId);
+        SearchVisibilityScope scope = buildVisibilityScope(userId, userNsRoles, platformRoles);
+        return searchVisibleSkills(keyword, namespaceId, sortBy != null ? sortBy : "newest", page, size, labelSlugs,
+                scope, false, SkillVisibilityChecker.isPlatformReviewer(platformRoles));
     }
 
     public SearchResponse searchInstallableLatest(
@@ -137,8 +140,11 @@ public class SkillSearchAppService {
             String userId,
             Map<Long, NamespaceRole> userNsRoles) {
         Long namespaceId = resolveNamespaceId(namespaceSlug, userId, userNsRoles);
-        SearchVisibilityScope scope = buildVisibilityScope(userId, userNsRoles);
-        return searchVisibleSkills(keyword, namespaceId, sortBy != null ? sortBy : "newest", page, size, List.of(), scope, true);
+        Set<String> platformRoles = platformRolesOf(userId);
+        SearchVisibilityScope scope = buildVisibilityScope(userId, userNsRoles, platformRoles);
+        // 安装链路只认已上架的 latest，未上架一律不参与，审核身份也不放宽。
+        return searchVisibleSkills(keyword, namespaceId, sortBy != null ? sortBy : "newest", page, size, List.of(),
+                scope, true, false);
     }
 
     private Long resolveNamespaceId(String namespaceSlug, String userId, Map<Long, NamespaceRole> userNsRoles) {
@@ -148,7 +154,12 @@ public class SkillSearchAppService {
         return namespaceService.getNamespaceBySlugForRead(namespaceSlug, userId, userNsRoles != null ? userNsRoles : Map.of()).getId();
     }
 
-    private SearchVisibilityScope buildVisibilityScope(String userId, Map<Long, NamespaceRole> userNsRoles) {
+    private Set<String> platformRolesOf(String userId) {
+        return userId == null ? Set.of() : rbacService.getUserRoleCodes(userId);
+    }
+
+    private SearchVisibilityScope buildVisibilityScope(String userId, Map<Long, NamespaceRole> userNsRoles,
+                                                       Set<String> platformRoles) {
         if (userId == null) {
             return SearchVisibilityScope.anonymous();
         }
@@ -163,8 +174,6 @@ public class SkillSearchAppService {
                 .filter(e -> e.getValue() == NamespaceRole.OWNER)
                 .map(Map.Entry::getKey)
                 .toList());
-
-        Set<String> platformRoles = rbacService.getUserRoleCodes(userId);
 
         return new SearchVisibilityScope(
                 userId,
@@ -187,7 +196,8 @@ public class SkillSearchAppService {
             int size,
             List<String> labelSlugs,
             SearchVisibilityScope scope,
-            boolean requireInstallableLatest) {
+            boolean requireInstallableLatest,
+            boolean includeUnpublished) {
         SearchResult result = searchQueryService.search(new SearchQuery(
                 keyword,
                 namespaceId,
@@ -196,7 +206,8 @@ public class SkillSearchAppService {
                 page,
                 size,
                 normalizeLabelSlugs(labelSlugs),
-                requireInstallableLatest
+                requireInstallableLatest,
+                includeUnpublished
         ));
         List<SkillSummaryResponse> pageItems = mapVisibleSkillSummaries(result.ids(), scope.userId());
         if (suiteMembershipProjection != null) {

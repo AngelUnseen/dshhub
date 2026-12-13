@@ -811,3 +811,18 @@ it('shows the skill-style unavailable card when ?version= points at a version th
   expect(screen.getByText('skillDetail.versionUnavailable 9.9.9')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'skillDetail.returnLatestPublished' })).toBeTruthy()
 })
+
+it('shows the site coordinate in the header and copies that exact string, not the npm package name', () => {
+  // 页头只有一种身份写法：`@namespace/slug`，与技能详情页逐字同形。
+  // npm 包名是安装坐标，只在安装提示词里出现，不在页头重复第二套身份。
+  vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
+  const { container } = render(<PluginDetailPage />)
+
+  const codeTexts = Array.from(container.querySelectorAll('code')).map(node => node.textContent)
+  expect(codeTexts).toContain('@team/demo')
+  // 数据里 packageName 是 `demo`：它不能作为页头坐标出现。
+  expect(codeTexts).not.toContain('demo')
+  // 复制按钮复制屏幕上那一串，避免「显示一套、复制另一套」。
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copy' }))
+  expect(copy).toHaveBeenCalledExactlyOnceWith('@team/demo')
+})

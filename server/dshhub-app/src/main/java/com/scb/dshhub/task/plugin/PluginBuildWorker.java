@@ -31,7 +31,6 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -48,9 +47,13 @@ import org.springframework.stereotype.Component;
  * <p><b>构建成功不等于能发布</b>：产物还要过归档上限、清单解析、{@code name@version} 一致性
  * 与完整内容校验（含入口检查）。构建脚本改写了包名、或构建配错没产出 {@code lib/index.js}，
  * 都必须在这里拦住，不能交给扫描去发现。
+ *
+ * <p><b>无条件注册</b>：这里曾经挂着 {@code @ConditionalOnProperty(dshhub.plugin.build.enabled)}，
+ * 与判定层的开关同生共死。开关删除后如果留着这行注解，worker 会永远不启动——判定照常把源码包
+ * 受理成 {@code BUILDING}，却没有任何人去认领任务，版本就永久停在「构建中」。
+ * builder 不可用由任务侧的退避与 {@code BUILD_FAILED} 表达，注册本身不该有条件。
  */
 @Component
-@ConditionalOnProperty(prefix = "dshhub.plugin.build", name = "enabled", havingValue = "true")
 public class PluginBuildWorker {
 
     private static final Logger log = LoggerFactory.getLogger(PluginBuildWorker.class);

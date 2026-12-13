@@ -150,6 +150,34 @@ describe('ReviewPresentationComparison', () => {
     expect(screen.getByText('New overview')).toBeTruthy()
   })
 
+  it('reads version facts from the comparison itself so a plugin task needs no history list', () => {
+    const value = detail()
+    // 插件审核只受理一个版本快照，没有历史版本列表可查：计数与变更说明必须随对照一起下发。
+    value.versions = []
+    value.comparison!.baselineStats = { fileCount: 12, totalSize: 4096, changelog: null }
+    value.comparison!.currentStats = { fileCount: 13, totalSize: 5120, changelog: '新增 src/entry.ts' }
+    render(<ReviewPresentationComparison detail={value} />)
+    const baseline = screen.getByText('reviewWorkbench.baseline').parentElement!
+    const pending = screen.getByText('reviewWorkbench.pending').parentElement!
+    expect(baseline.textContent).toContain('skillDetail.fileCount:12')
+    expect(baseline.textContent).toContain('4.0 KB')
+    expect(pending.textContent).toContain('skillDetail.fileCount:13')
+    expect(pending.textContent).toContain('5.0 KB')
+    expect(screen.getByText('suite.changelog').parentElement?.textContent).toContain('新增 src/entry.ts')
+  })
+
+  it('prefers the recorded comparison facts over a stale history list', () => {
+    const value = detail()
+    value.versions = [version('1.1.0', 99, 99), version('1.0.0', 98, 98, '历史里的旧说明')]
+    value.comparison!.baselineStats = { fileCount: 3, totalSize: 2048, changelog: null }
+    value.comparison!.currentStats = { fileCount: 4, totalSize: 3072, changelog: '本次说明' }
+    render(<ReviewPresentationComparison detail={value} />)
+    expect(screen.getByText('skillDetail.fileCount:3')).toBeTruthy()
+    expect(screen.getByText('skillDetail.fileCount:4')).toBeTruthy()
+    expect(screen.getByText('suite.changelog').parentElement?.textContent).toContain('本次说明')
+    expect(screen.queryByText('历史里的旧说明')).toBeNull()
+  })
+
   it('keeps GitHub technical versions concealed while retaining the real before and after context', () => {
     const value = detail()
     value.activeVersion = '0.0.0-sync-pending'

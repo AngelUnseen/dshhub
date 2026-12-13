@@ -40,7 +40,7 @@
 
 ## 验证锚点
 
-- 判定与开关：`PluginBuildDecisionTest`
+- 判定（无开关，只看包内容）：`PluginBuildDecisionTest`
 - builder 协议与隔离：`builder/tests/harness.mjs`
 - 受理分支与任务创建：`PluginVersionAcceptServiceTest`
 - 状态流转、重入跳过 Tx2、重试：`PluginVersionStateServiceTest`、`PluginBuildWorkerTest`

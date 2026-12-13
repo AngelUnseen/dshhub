@@ -850,8 +850,9 @@ SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
 作者上传的是**源码树**（`package.json` + lockfile）时，安装依赖与执行 `build` 由独立容器完成，
 后端进程内不执行任何作者代码。时序、判定与状态机见[插件构建与发布](./28-plugin-build-and-publish.md)。
 
-- 开关：`DSHHUB_PLUGIN_BUILD_ENABLED=true`（默认 `false`；关闭时源码包按「请上传构建产物」拒绝，
-  链路与改造前一致，可作为回退手段）
+- 开关：**没有**。源码树一律构建（判定只看包内容，见 `PluginBuildDecision`）。
+  `DSHHUB_PLUGIN_BUILD_ENABLED` 已删除，配置它不会有任何效果；builder 是**必需组件**，
+  它不可用时版本落 `BUILD_FAILED`（可重试），而不是把作者的包拒在提交页。
 - 地址：`DSHHUB_PLUGIN_BUILD_URL`（compose 默认 `http://localhost:8090`）
 - 预算：`DSHHUB_PLUGIN_BUILD_TIMEOUT`（默认 `260s`）必须**大于** builder 内部硬超时
   `DSHHUB_BUILDER_BUILD_TIMEOUT_SECONDS`（默认 `240`），且**小于** `DSHHUB_PLUGIN_BUILD_LEASE`
@@ -870,7 +871,7 @@ SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
 - 条目清单上限 `DSHHUB_BUILDER_MAX_LISTING_BYTES`（默认 4 MiB）：清单必须整份读到才能判
   包装目录与越界路径，读不全直接 `too_many_entries`——不要为了「能跑」把它调小或忽略
 
-上线顺序：先起 builder 并确认 `/health` 通过，再打开 `DSHHUB_PLUGIN_BUILD_ENABLED`。
+上线顺序：builder 与后端必须一起上线，先起 builder 并确认 `/health` 通过再放流量给后端。
 顺序反了会让每次源码发布都落到「构建服务不可用」的终态失败（可重试，但作者要先等一轮）。
 
 ## 13 数据迁移

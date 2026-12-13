@@ -50,7 +50,7 @@ export function ClientDownloadSection() {
     <section aria-labelledby="client-download-title" className="relative w-full border-y border-border/70 bg-background py-16 md:py-24">
       <div className={APP_FRAME_CLASS_NAME}>
         <div className="mx-auto max-w-3xl text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-secondary/70 px-3.5 py-1.5 text-xs font-medium text-muted-foreground">
+          <span className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <Sparkles className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
             {t('landing.download.badge')}
           </span>

@@ -123,6 +123,16 @@ public class PostgresSkillFullTextQueryService implements SearchQueryService {
         sql.append("AND d.status = 'ACTIVE' ");
         sql.append("AND s.status = 'ACTIVE' ");
         sql.append("AND s.hidden = FALSE ");
+        // 「未上架」不进市场：没有已上架版本的技能只对作者本人与平台审核角色可见。
+        // 作者由 owner_id 放回；审核角色（includeUnpublished=true）整条省略。
+        // 不能用 d.status 判：那是 skill 状态的冗余列，未审核技能同样是 ACTIVE。
+        if (!query.includeUnpublished()) {
+            sql.append("AND (s.latest_version_id IS NOT NULL ");
+            if (query.visibilityScope().userId() != null) {
+                sql.append("OR s.owner_id = :ownerId ");
+            }
+            sql.append(") ");
+        }
         if (query.requireInstallableLatest()) {
             sql.append("AND latest.status = 'PUBLISHED' ");
             sql.append("AND latest.download_ready = TRUE ");
@@ -194,6 +204,9 @@ public class PostgresSkillFullTextQueryService implements SearchQueryService {
 
         if (query.visibilityScope().userId() != null) {
             nativeQuery.setParameter("memberNamespaceIds", memberNamespaceIds);
+            if (!query.includeUnpublished()) {
+                nativeQuery.setParameter("ownerId", query.visibilityScope().userId());
+            }
         }
 
         if (query.namespaceId() != null) {
@@ -238,6 +251,9 @@ public class PostgresSkillFullTextQueryService implements SearchQueryService {
 
         if (query.visibilityScope().userId() != null) {
             countQuery.setParameter("memberNamespaceIds", memberNamespaceIds);
+            if (!query.includeUnpublished()) {
+                countQuery.setParameter("ownerId", query.visibilityScope().userId());
+            }
         }
 
         if (query.namespaceId() != null) {

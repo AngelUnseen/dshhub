@@ -149,7 +149,7 @@ public class PluginRereleaseAppService {
                 plugin.getVisibility(), actorUserId, false, null, auditContext,
                 com.scb.dshhub.domain.plugin.build.PluginBuildDecision.decide(
                         com.scb.dshhub.domain.plugin.build.PackageOrigin.RERELEASE,
-                        prepared.entries(), prepared.metadata(), false, packageValidator));
+                        prepared.entries(), prepared.metadata(), packageValidator));
         PluginVersion rereleased = pluginVersionRepository.findById(accepted.versionId())
                 .orElseThrow(() -> new DomainNotFoundException("plugin.error.versionNotFound"));
         // 重新发布是同一份内容的再次上架，说明跟随源版本——与技能侧复制 changelog 同口径。

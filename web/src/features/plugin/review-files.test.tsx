@@ -21,7 +21,7 @@ const listing = {
 function setup(versionId: number | null = 42) {
   const client = new QueryClient()
   return render(<QueryClientProvider client={client}>
-    <PluginFileBrowser versionId={versionId} />
+    <PluginFileBrowser versionId={versionId} documentation={null} />
   </QueryClientProvider>)
 }
 
@@ -31,13 +31,13 @@ afterEach(() => {
 })
 
 describe('PluginFileBrowser', () => {
-  it('waits for selection, expands the existing tree and renders package text as text', async () => {
+  it('opens the shared preview dialog, renders package text as text and downloads through it', async () => {
     const source = '<b>plain text</b>'
     const fetch = vi.fn()
       .mockResolvedValueOnce(Response.json(listing))
       .mockResolvedValueOnce(new Response(source, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))
     vi.stubGlobal('fetch', fetch)
-    const { container } = setup()
+    setup()
 
     const folder = await screen.findByRole('button', { name: /docs/ })
     expect(fetch).toHaveBeenCalledTimes(1)
@@ -46,15 +46,32 @@ describe('PluginFileBrowser', () => {
     expect(screen.queryByRole('button', { name: /sample.html/ })).toBeNull()
     fireEvent.click(folder)
     fireEvent.click(screen.getByRole('button', { name: /sample.html/ }))
-    const download = await screen.findByRole('link', { name: 'plugin.review.files.download' })
-    expect(download.getAttribute('href')).toContain('/files/download?path=docs%2Fsample.html')
-    await waitFor(() => expect(container.querySelector('code')?.textContent).toBe(source))
-    expect(container.querySelector('b')).toBeNull()
+
+    // 与技能侧同一个预览弹窗：包内 HTML 按纯文本渲染，不执行、不注入。
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(dialog.querySelector('code')?.textContent).toBe(source))
+    expect(dialog.querySelector('b')).toBeNull()
     expect(fetch).toHaveBeenCalledTimes(2)
 
+    // 下载仍走同一个暂存包端点，只是入口从页内锚点换成弹窗里的按钮。
+    let downloaded = ''
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(function (this: HTMLAnchorElement) { downloaded = this.href })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'filePreview.downloadHint' }))
+    expect(downloaded).toContain('/files/download?path=docs%2Fsample.html')
+    click.mockRestore()
+  })
+
+  it('does not fetch a file over the preview limit and offers the dialog download instead', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(Response.json(listing))
+    vi.stubGlobal('fetch', fetch)
+    setup()
+
+    await screen.findByRole('button', { name: /large.txt/ })
     fireEvent.click(screen.getByRole('button', { name: /large.txt/ }))
-    expect(screen.getByText('plugin.review.files.tooLarge')).toBeTruthy()
-    expect(fetch).toHaveBeenCalledTimes(2)
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('filePreview.tooLarge')).toBeTruthy()
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 
   it('leaves the file browser visible without fetching when the version is missing', () => {

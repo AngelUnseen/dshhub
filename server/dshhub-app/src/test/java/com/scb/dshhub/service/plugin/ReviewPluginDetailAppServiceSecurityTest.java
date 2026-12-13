@@ -111,11 +111,14 @@ class ReviewPluginDetailAppServiceSecurityTest {
         var plugin = mock(Plugin.class);
         when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
-        service = new ReviewPluginDetailAppService(versions, reviewTasks, plugins,
+        service = new ReviewPluginDetailAppService(versions,
+                mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class), reviewTasks, plugins,
                 namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS,
                 new com.scb.dshhub.config.PluginBuildProperties(), audit, mapper,
-                requestIds, meters, CLOCK, mock(SecurityAuditRepository.class));
+                requestIds, meters, CLOCK, mock(SecurityAuditRepository.class),
+                mock(com.scb.dshhub.domain.plugin.index.PluginIconStorePort.class),
+                new com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder("https://hub.example", "/"));
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);

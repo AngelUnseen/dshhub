@@ -70,7 +70,7 @@
   后续追加（本轮）：
   - **通过**：`PluginVersionAcceptServiceTest` 3 例（T26 的缺口已补，BUILDING / NO_BUILD / 直发三支）；builder `harness.mjs` **9/9**（7 例既有 + `manyFiles`、`listingTooLarge`、`osTempDir` 三例中前两例为缺陷回归，实际是 9 条用例全绿）；端到端 8 个场景：`happy` 16/16、`nobuild` 7/7、`realpkg` 7/7、`fail` 5/5、`pnpm` 5/5、`slow` 5/5、`down` 5/5、`retry` 5/5，共 **55 条断言全绿**。
   - **未跑**：T27 的「真实仓库跑出 112 条产物」——该仓库构建脚本依赖 monorepo（见 T27）。
-  - **环境相关**：端到端需要本机 compose（postgres/redis/minio/verdaccio/scanner + builder）与开启 `DSHHUB_PLUGIN_BUILD_ENABLED=true` 的后端；对象存储本次用 `provider=local`（`D:/tmp/dshhub-storage`），产物/源码/源码快照三类对象直接从磁盘核对，与 S3 口径的差异只在读取方式。
+  - **环境相关**：端到端需要本机 compose（postgres/redis/minio/verdaccio/scanner + builder）与后端（构建无开关，源码树恒构建）；对象存储本次用 `provider=local`（`D:/tmp/dshhub-storage`），产物/源码/源码快照三类对象直接从磁盘核对，与 S3 口径的差异只在读取方式。
 
 ## P6 端到端跑出来的两个真实缺陷（已修）
 

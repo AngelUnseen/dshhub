@@ -60,6 +60,14 @@ WHERE (visibility = 'PUBLIC')
 
 门户市场仅展示公开技能和当前用户所属空间的成员可见技能；即使本人或管理员有权访问 PRIVATE 详情，也不会将其列入市场。私有技能在“我的技能”管理。查询权限使用当前 `skill.visibility`，不信任可能尚未刷新的索引范围。
 
+「未上架」不是可见性维度，而是发布门槛：没有已上架版本（`skill.latest_version_id IS NULL`）的技能不进市场，只对作者本人与平台审核角色（`SKILL_ADMIN` / `SUPER_ADMIN`，见 `SkillVisibilityChecker#isPlatformReviewer`）可见。搜索侧体现为额外谓词：
+
+```sql
+AND (s.latest_version_id IS NOT NULL OR s.owner_id = :ownerId)
+```
+
+`SearchQuery.includeUnpublished=true`（仅审核角色，由 `SkillSearchAppService` 依据平台角色计算）时整条省略，作者与审核因此都能在市场列表里看到该条目；安装链路（`requireInstallableLatest=true`）恒不放宽。安装 / 版本 / 文件等分发路径仍只解析「自己的」或「已上架」的记录，审核身份不会顺带打开未上架内容的分发。
+
 迁移到 ES 时，`SearchVisibilityScope` 可直接映射为 bool query 的 should/filter 子句。
 
 ## 3 搜索文档表 skill_search_document

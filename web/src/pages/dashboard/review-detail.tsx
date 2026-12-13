@@ -6,8 +6,7 @@ import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react'
 import { resolvePluginError } from '@/features/plugin/plugin-error-codes'
 import { ApiError } from '@/shared/lib/api-error'
-import { PluginFileBrowser } from '@/features/plugin/review-files'
-import { PluginReviewFields } from '@/features/plugin/review-fields'
+import { PluginReviewChangesSection, PluginReviewContentSection } from '@/features/plugin/review-content-section'
 import { ReviewTaskHeader, reviewRequestKey } from '@/features/review/review-task-summary'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -95,8 +94,8 @@ function ReviewDetailScreen({
     refetch: refetchReviewSkillDetail,
   } = useReviewSkillDetail(taskId, Boolean(review) && isSkillReview, false)
   const reviewSkillDetail = isSkillReview ? skillDetail : undefined
-  const hasBaseline = Boolean(!isMetadataReview && !review?.requestedVisibility && isSkillReview
-    && reviewSkillDetail?.comparison)
+  const hasBaseline = Boolean(!isMetadataReview && !review?.requestedVisibility
+    && ((isSkillReview && reviewSkillDetail?.comparison) || (isPluginReview && pluginDetail?.comparison)))
   /** 技能与插件都有扫描证据页：迁移后两条链路共用一行页头摘要和一个标签。 */
   const hasScanEvidence = !isMetadataReview && (isSkillReview || isPluginReview)
   const availableTab = (activeTab === 'changes' && !hasBaseline) || (activeTab === 'source' && !hasScanEvidence) ? 'content' : activeTab
@@ -139,7 +138,9 @@ function ReviewDetailScreen({
   const isScanAuditsError = isPluginReview
     ? isPluginDetailError || pluginAuditsQuery.isError
     : Boolean(reviewSkillDetailError) || isSecurityAuditsError
-  const scanVersionStatus = isPluginReview ? undefined : activeReviewVersion?.status
+  // 页头的「扫描摘要」与「扫描中前置禁用批准」都按版本状态判定；插件版本有一模一样的
+  // SCANNING / SCAN_FAILED 两档，所以两条链路共用同一个变量，不再各自开分支。
+  const scanVersionStatus = isPluginReview ? pluginDetail?.versionStatus : activeReviewVersion?.status
   const visibilityScanStatus = isPluginReview
     ? pluginDetail?.visibilityChange?.scanStatus
     : reviewSkillDetail?.visibilityChange?.scanStatus
@@ -180,7 +181,9 @@ function ReviewDetailScreen({
     return formatLocalDateTime(dateString, i18n.language)
   }
 
-  const isApprovalBlockedByAvatar = reviewSkillDetail?.avatarChange?.readyForApproval === false || reviewSkillDetail?.visibilityChange?.readyForApproval === false
+  const isApprovalBlockedByAvatar = reviewSkillDetail?.avatarChange?.readyForApproval === false
+    || reviewSkillDetail?.visibilityChange?.readyForApproval === false
+    || pluginDetail?.visibilityChange?.readyForApproval === false
   const isAvatarOverrideReasonRequired = reviewSkillDetail?.avatarChange?.machineStatus === 'BLOCKED' && !comment.trim()
   const requiresDocumentationVerification = !isMetadataReview && overviewNeedsDocumentation && Boolean(reviewSkillDetail?.documentationPath)
   const isDocumentationUnverified = requiresDocumentationVerification && (documentationTooLarge || isLoadingDocumentation || Boolean(documentationError)
@@ -242,17 +245,11 @@ function ReviewDetailScreen({
   }
 
 
-  const pluginDetailStatus = isPluginDetailLoading
-    ? <p role="status" className="text-sm">{t('common.loading')}</p>
-    : <div className="space-y-2">
-        <p role="alert" className="text-sm text-destructive">{t('review.scanLoadFailed')}</p>
-        <Button variant="outline" size="sm" onClick={() => void refetchPluginDetail()}>{t('plugin.review.files.retry')}</Button>
-      </div>
-  const hasPluginDetail = !!pluginDetail && !isPluginDetailError
-
   const title = isSuiteReview
     ? reviewSuiteDetail?.displayName || review.displayName || review.subjectSlug || t('review.detail')
-    : reviewSkillDetail?.presentation?.displayName || reviewSkillDetail?.skill.displayName || review.displayName || review.subjectSlug || review.skillSlug || t('review.detail')
+    : isPluginReview
+      ? pluginDetail?.presentation?.displayName || pluginDetail?.plugin?.displayName || review.displayName || review.subjectSlug || t('review.detail')
+      : reviewSkillDetail?.presentation?.displayName || reviewSkillDetail?.skill.displayName || review.displayName || review.subjectSlug || review.skillSlug || t('review.detail')
 
   return (
     <div className="flex min-h-[calc(100dvh-5.25rem)] w-full flex-col gap-4 animate-fade-up">
@@ -261,6 +258,7 @@ function ReviewDetailScreen({
           <ArrowLeft className="h-3.5 w-3.5" />{t('review.backToList')}
         </Button>
         <ReviewTaskHeader review={review} detail={isSkillReview ? reviewSkillDetail : undefined}
+          pluginDetail={isPluginReview ? pluginDetail : undefined}
           title={title} resourceVisibility={isSuiteReview ? reviewSuiteDetail?.visibility : undefined}
           hasBaseline={hasBaseline} submittedAt={formatDate(review.submittedAt)}>
           {!isMetadataReview && (isSkillReview || isPluginReview) && <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
@@ -278,7 +276,6 @@ function ReviewDetailScreen({
           </div>}
         </ReviewTaskHeader>
       </div>
-      {isPluginReview && review.status === 'PENDING' && <p role="note" className="rounded-lg bg-muted p-3 text-sm">{t('plugin.review.notListed')}</p>}
       <div data-testid="review-detail-layout" className="min-w-0">
       <div className="min-w-0">
       <Tabs data-testid="review-detail-workbench" ref={tabsRef} value={availableTab} onValueChange={selectTab} className="min-h-[28rem] min-w-0 rounded-xl border border-border/60 bg-card text-card-foreground [overflow-anchor:none]">
@@ -294,12 +291,11 @@ function ReviewDetailScreen({
         <TabsContent value="content" className="space-y-4 motion-reduce:animate-none">
           {reviewSkillDetail?.avatarChange && <ReviewAvatarChangeSection change={reviewSkillDetail.avatarChange} name={reviewSkillDetail.skill.displayName || review.skillSlug || ''} />}
 
-          {isPluginReview && (hasPluginDetail
-            ? <>
-              <PluginReviewFields details={pluginDetail} />
-              <PluginFileBrowser key={pluginDetail.versionId} versionId={pluginDetail.versionId} />
-            </>
-            : pluginDetailStatus)}
+          {isPluginReview && (
+            <PluginReviewContentSection key={pluginDetail?.versionId ?? 'pending'} detail={pluginDetail}
+              summary={review.summary} isLoading={isPluginDetailLoading} hasError={isPluginDetailError}
+              onRetry={() => void refetchPluginDetail()} />
+          )}
 
           {isSuiteReview && (
             <Card className="space-y-4 p-4">
@@ -354,6 +350,10 @@ function ReviewDetailScreen({
           {isSkillReview && !isMetadataReview && (
             <ReviewSkillChangesSection detail={comparisonQuery.data ?? reviewSkillDetail} isLoading={comparisonQuery.isLoading}
               hasError={Boolean(comparisonQuery.error)} onRetry={() => void comparisonQuery.refetch?.()} />
+          )}
+          {isPluginReview && (
+            <PluginReviewChangesSection detail={pluginDetail} isLoading={isPluginDetailLoading}
+              hasError={isPluginDetailError} onRetry={() => void refetchPluginDetail()} />
           )}
         </TabsContent>
         {hasScanEvidence && <TabsContent value="source" className="space-y-4 motion-reduce:animate-none">

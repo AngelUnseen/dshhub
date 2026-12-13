@@ -34,7 +34,8 @@ PluginBuildDecision decide(origin, entries, metadata)
 - **pnpm / yarn 仍是 `BUILD`**：它确实是源码树，隐藏这个事实只会给出更差的提示。builder 会以 `unsupported_package_manager` 终态拒绝，文案是「检测到 pnpm 工程，请上传构建产物」，比「缺入口」准确。
 - **入口声明来源**与 `validateEntry` 完全一致（`exports` 字符串、`exports["."]`、`exports["."].default`、`main`、`dsh.main`），复用同一份解析，不另写一套。
 - `NO_BUILD` 时链路与今天逐字节相同：不建构建任务、不写源码对象、状态不含 `BUILDING`。
-- `UNBUILDABLE` 在受理时返回 400 `error.plugin.publish.buildRequired`，`details` 带 `entryPath` 与 `packageManagerHint`。- 构建关闭（`dshhub.plugin.build.enabled=false`）时，`BUILD` 降级为 `UNBUILDABLE`，文案退回今天的「请上传构建产物」。
+- `UNBUILDABLE` 在受理与预检时返回 400 `error.plugin.publish.buildRequired`（`PLUGIN_PACKAGE_BUILD_REQUIRED`），`details.reason` 带「缺哪个入口 / 谁声明的 / 没有 build 脚本」，同一句还作为消息参数填进本地化文案的 `{0}`。
+- ~~构建关闭（`dshhub.plugin.build.enabled=false`）时，`BUILD` 降级为 `UNBUILDABLE`~~：**该开关已删除**（见文末修订）。判定只看包内容；builder 不可用属于 `BUILD_FAILED`（可重试），不是 `UNBUILDABLE`。
 
 判定结果写入 `plugin_version.source_payload.build`：
 
@@ -392,3 +393,19 @@ POST /build                       Content-Type: multipart/form-data
 13. 重发一个**已发布**版本 → 读 `tarballKey`（产物仍在）而不是 `plugin_file` 行，重发出来的包仍含 `lib/`、`exports` 可解析。
 14. 构造 `BUILD_FAILED` 版本并推进 TTL → 产物整包被清且 `tarball_key` 置空，源码行与对象仍在；此时点「重试构建」，worker 从源码行重建快照后正常构建。
 15. 详情页（`canManageLifecycle`）：`BUILDING` 时生命周期卡的「待审核版本」格显示「构建中」，无重试按钮；`BUILD_FAILED` 时同一格显示失败原因，动作区出现「重试构建」，点击后该格回到「构建中」并恢复 5s 轮询；扫描摘要卡与本卡**都不**把构建失败当成可重扫的错误。
+
+## 修订：删除服务端构建开关（2026-12-13）
+
+原设计把 `dshhub.plugin.build.enabled`（默认 `false`）当作可回退手段：关闭时所有 `BUILD`
+降级为 `UNBUILDABLE`，作者被要求「本地构建后上传产物」。实际运行暴露了两个问题：
+
+1. **判定被部署状态污染**：同一份源码包在开关关闭的实例上必然 400，而作者看到的原因与
+   服务端构建无关（本地实例默认就是关闭的，builder 起着也发不出去）。该开关已删除，
+   `PluginBuildDecision` 不再接收 `buildEnabled`，`Reason.BUILD_DISABLED` 一并移除。
+2. **原因没进文案**：`{0}` 占位符没有消息参数可填，界面显示「这个包无法在服务端构建：{0}。…」。
+   现由 `PluginBuildRequired` 统一抛出：`details.reason`（机器可读）与 `messageArgs`（填 `{0}`）
+   是同一句，预检与受理共用，不再各拼一份。
+
+代价与约束：builder 从「可选」变成**必需组件**。它不可用时的表现是版本 `BUILD_FAILED`
+（可重试），不是提交页 400——把部署故障伪装成「包不合规」是本次刻意避开的事。
+部署侧同步见 `docs/09-deployment.md` §12、`docs/28-plugin-build-and-publish.md`。

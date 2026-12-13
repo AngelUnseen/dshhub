@@ -22,12 +22,12 @@ interface PluginMarketCardProps {
  * （不再把标题包成 `<a>`，避免与整卡点击叠成两个可聚焦目标）。
  *
  * <p>与 PRD §4.2 一致：不渲染标签徽标、不渲染头像、不放"复制提示词"按钮（提示词只在详情页
- * 按确定版本生成），标题缺省回落 npm 包名。插件没有下载数/收藏/评分，底部信息行只保留
+ * 按确定版本生成），标题缺省回落 slug（与技能卡同形；npm 包名不是站内身份，见详情页坐标行的注释）。插件没有下载数/收藏/评分，底部信息行只保留
  * 「版本 + 复制次数」，因此整卡高度、底部两条信息带的位置与技能卡一致。
  */
 export function PluginMarketCard({ item, onOpen }: PluginMarketCardProps) {
   const { t, i18n } = useTranslation()
-  const title = item.displayName ?? item.packageName ?? item.slug ?? ''
+  const title = item.displayName ?? item.slug ?? ''
   const version = item.publishedVersion?.version
   const copies = item.promptCopyCount ?? 0
   const copiesLabel = t('plugin.pages.copies', { count: copies })

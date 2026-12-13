@@ -15,7 +15,7 @@ import type {
   MergeInitiateResponse,
   MergeApprovalDetails,
   MergeVerifyRequest,
-  PluginVersionReview,
+  ReviewPluginDetail,
   ReviewSkillDetail,
   ReviewProgressPage,
   ReviewTask,
@@ -1333,8 +1333,8 @@ export const reviewApi = {
     return fetchJson<ReviewTask[]>(`${WEB_API_PREFIX}/reviews/${reviewTaskId}/attempts`)
   },
 
-  async getPluginDetail(id: number): Promise<PluginVersionReview> {
-    return fetchJson<PluginVersionReview>(`${WEB_API_PREFIX}/reviews/${id}/plugin-detail`)
+  async getPluginDetail(id: number): Promise<ReviewPluginDetail> {
+    return fetchJson<ReviewPluginDetail>(`${WEB_API_PREFIX}/reviews/${id}/plugin-detail`)
   },
 
   async getSkillDetail(id: number, includeDocumentation = true): Promise<ReviewSkillDetail> {

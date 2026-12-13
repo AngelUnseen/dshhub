@@ -188,6 +188,7 @@ Status: contract reference with documented implementation exception
 - yank：owner 或 namespace ADMIN/OWNER 可走普通治理入口；平台治理入口另校验平台权限
 - 提交审核：owner 或 namespace ADMIN/OWNER；PRIVATE 确认发布还支持传入平台角色的 SUPER_ADMIN 路径
 - 读取：可见性检查区分 PUBLIC、NAMESPACE_ONLY、PRIVATE 和 hidden；没有 latest 指针且未隐藏时，普通 namespace 管理角色不自动获得读取权限，owner 可读。接受平台角色的检查入口另支持 SUPER_ADMIN，不等于每个服务调用均传递该角色
+- 未上架的门户可见性：没有已上架版本的技能在门户详情里额外对平台审核角色（`SKILL_ADMIN` / `SUPER_ADMIN`）放开，由 `SkillVisibilityChecker#canReadDetail` 承担；市场列表同一口径（作者 + 审核）。已上架的 PRIVATE / hidden 仍不进门户，超管走治理台，详情里的审核放宽不扩展到下载、版本、文件等分发路径
 - 写操作授权与读取授权分别校验，不能从管理身份推导所有未发布技能均可读取
 
 ## 7. 当前最终约束

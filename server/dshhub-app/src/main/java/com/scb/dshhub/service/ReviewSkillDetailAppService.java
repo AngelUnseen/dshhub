@@ -242,7 +242,15 @@ public class ReviewSkillDetailAppService {
             return new ReviewSkillDetailResponse.FileChange(path, type);
         }).toList();
         return new ReviewSkillDetailResponse.Comparison(baseline.getVersion(), presentation(previous),
-                presentation(snapshot), changes);
+                presentation(snapshot), changes,
+                versionStats(baseline), versionStats(snapshot.activeVersion()));
+    }
+
+    /** 对照组两侧的版本事实：条目数、体积、变更说明。 */
+    private static ReviewSkillDetailResponse.VersionStats versionStats(SkillVersion version) {
+        if (version == null) return null;
+        return new ReviewSkillDetailResponse.VersionStats(version.getFileCount(), version.getTotalSize(),
+                version.getChangelog());
     }
 
     public SkillDownloadService.DownloadResult downloadReviewPackage(Long reviewId,

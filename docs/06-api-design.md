@@ -97,7 +97,7 @@ Token 错误保留原信封并增加 `errorCode`、`errorArgs`：缺能力为
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/v1/skills` | 搜索/列表（匿名仅返回 PUBLIC 技能） |
-| GET | `/api/v1/plugins`、`/api/web/plugins` | 搜索插件市场的公开插件，支持关键词、标签、排序和分页 |
+| GET | `/api/web/plugins` | 搜索插件市场的公开插件，支持关键词、标签、排序和分页（市场列表只挂 web 前缀，与 `/api/web/skills` 同构） |
 | GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/file?path=...` | 读取插件版本的 README 快照（旧正文接口；`path` 只认包根 README 名，无 README 回 204）；其他文件使用下方 `/files` 接口 |
 | GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/presentation` | 读取该版本冻结的自定义简介与概览（发布页更新时回填历史自定义内容）；权限与 `/file` 同一套闸门，未上架版本只对能管理的人开放；没有覆盖的字段为 `null`，不回落到包内容 |
 | GET | `/api/v1/plugins/{namespace}/{slug}/versions/{version}/overview` | 详情页读取选中版本冻结的有效概览（自定义覆盖优先，其次包内 `dsh.overview`）；不含 README 回退，权限与 `/presentation` 相同 |
@@ -274,7 +274,7 @@ Public API 的可见性规则：
 响应为 `PageResponse<PluginSummaryResponse>`，包含 `items`、`total`、`page`、`size`。
 个人摘要按需附带 `awaitingPublishVersion` 和 `publishError`，用于显示待发布版本和重试失败原因。
 
-空间管理页使用 `GET /api/web/plugins?namespace={slug}` 搜索。对应的版本化路径为 `GET /api/v1/plugins`。对该空间的成员，服务端按插件可见性筛选，并在结果项的 `management` 字段返回生命周期、索引状态与管理能力。其他调用方只获得公开市场结果。搜索支持关键词、标签和分页，`include` 仅支持 `labels`。
+空间管理页使用 `GET /api/web/plugins?namespace={slug}` 搜索（市场与空间列表共用同一端点）。对该空间的成员，服务端按插件可见性筛选，并在结果项的 `management` 字段返回生命周期、索引状态与管理能力。其他调用方只获得公开市场结果。搜索支持关键词、标签和分页，`include` 仅支持 `labels`。
 
 收藏与评分同样支持 `/api/web` 路由。上述 `GET` / `PUT star`、`GET` / `PUT rating`
 在读取状态或写入前，按技能详情的对象可见性策略检查当前用户、空间角色和平台角色。

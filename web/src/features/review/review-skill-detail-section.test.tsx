@@ -118,12 +118,13 @@ describe('ReviewSkillDetailSection', () => {
     const detail = createDetail()
     detail.documentationContent = null
     const view = render(<ReviewSkillDetailSection detail={detail} reviewId={1} />)
-    expect(mocks.file).toHaveBeenCalledWith(1, 'README.md', false)
+    // 文件区未展开时连「缺正文」的读取都不发生：只有点开才读包。
+    expect(mocks.file.mock.calls.some(([, path, enabled]) => path === 'README.md' && enabled === true)).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'reviewWorkbench.browseFiles' }))
     expect(mocks.file).toHaveBeenCalledWith(1, 'README.md', true)
     mocks.file.mockClear()
     view.rerender(<ReviewSkillDetailSection detail={detail} reviewId={1} documentationTooLarge />)
-    expect(mocks.file).toHaveBeenCalledWith(1, 'README.md', false)
+    expect(mocks.file.mock.calls.some(([, path, enabled]) => path === 'README.md' && enabled === true)).toBe(false)
     expect(screen.getByRole('link', { name: 'filePreview.downloadFile' })).toBeTruthy()
   })
 

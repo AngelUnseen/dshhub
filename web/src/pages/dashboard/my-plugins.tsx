@@ -388,8 +388,9 @@ export function MyPluginsPage() {
           // 与技能侧同源：作者被移出 TEAM 空间后只剩查看与安装，管理入口整块不渲染。
           const ownerReadOnly = item.managementState?.ownerReadOnly === true
           const writable = !hidden && !ownerReadOnly
-          // 标题与简介优先读在途版本（技能侧同口径），没有在途版本才回落到已上架/包名。
-          const displayName = preview?.displayName ?? item.displayName ?? item.packageName ?? item.slug ?? ''
+          // 标题与简介优先读在途版本（技能侧同口径），没有在途版本才回落到已上架 / slug
+          // （不回落到 npm 包名：站内身份统一是 `@ns/slug`，包名只在安装区出现）。
+          const displayName = preview?.displayName ?? item.displayName ?? item.slug ?? ''
           const summary = preview?.summary ?? item.summary
           // 徽标口径与技能侧逐档对齐：隐藏 / 归档 / 版本状态，全部走同一张映射表。
           // 版本三件套缺失时（旧响应或仅下发 awaiting 字段）按「发布中 / 发布失败」兜底，

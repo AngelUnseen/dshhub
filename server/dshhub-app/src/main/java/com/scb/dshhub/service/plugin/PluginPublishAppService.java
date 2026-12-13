@@ -34,20 +34,17 @@ public class PluginPublishAppService {
     private final PluginPackageIntakeService intake;
     private final PluginPackageValidator validator;
     private final PluginVersionAcceptService acceptService;
-    private final com.scb.dshhub.config.PluginBuildProperties buildProperties;
     private final com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits;
 
     public PluginPublishAppService(PluginPublishAccessGuard accessGuard,
                                    PluginPackageIntakeService intake,
                                    PluginPackageValidator validator,
                                    PluginVersionAcceptService acceptService,
-                                   com.scb.dshhub.config.PluginBuildProperties buildProperties,
                                    com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits) {
         this.accessGuard = Objects.requireNonNull(accessGuard);
         this.intake = Objects.requireNonNull(intake);
         this.validator = Objects.requireNonNull(validator);
         this.acceptService = Objects.requireNonNull(acceptService);
-        this.buildProperties = Objects.requireNonNull(buildProperties);
         this.archiveLimits = Objects.requireNonNull(archiveLimits);
     }
 
@@ -73,8 +70,8 @@ public class PluginPublishAppService {
                         pkg.source() == com.scb.dshhub.domain.plugin.submit.PluginSubmitSource.GIT
                                 ? com.scb.dshhub.domain.plugin.build.PackageOrigin.GIT
                                 : com.scb.dshhub.domain.plugin.build.PackageOrigin.UPLOAD,
-                        pkg.entries(), pkg.metadata(), buildProperties.isEnabled(), validator);
-        requireBuildable(pkg, decision);
+                        pkg.entries(), pkg.metadata(), validator);
+        requireBuildable(decision);
         // 不构建的包按发布包上限再复核一次：解包时用的是更宽的源码上限，不复核等于放宽了产物上限。
         if (!decision.requiresBuild()) {
             requireWithinProductLimits(pkg.entries());
@@ -132,28 +129,14 @@ public class PluginPublishAppService {
      *
      * <p>这是这次改造里对作者体验最直接的一条：改造前源码包能一路受理进 {@code SCANNING}，
      * 然后在扫描阶段因为「主入口读不到」失败，作者要等一个恢复窗口才知道原因。
+     *
+     * <p>文案与 {@link PluginBuildRequired} 共用一份：预检阶段同一个包会先撞到这条闸门，
+     * 两处各拼一句的话，作者会在「选包后」与「点发布」看到两种说法。
      */
-    private void requireBuildable(PluginPackageIntakeService.Prepared pkg,
-                                  com.scb.dshhub.domain.plugin.build.PluginBuildDecision decision) {
-        if (!decision.isUnbuildable()) {
-            return;
+    private void requireBuildable(com.scb.dshhub.domain.plugin.build.PluginBuildDecision decision) {
+        if (decision.isUnbuildable()) {
+            throw PluginBuildRequired.of(decision);
         }
-        StringBuilder detail = new StringBuilder();
-        if (decision.entryPath() != null) {
-            detail.append("the declared entry ").append(decision.entryPath()).append(" is missing");
-        } else {
-            detail.append("this package needs a build that the server cannot run");
-        }
-        if (decision.reason() == com.scb.dshhub.domain.plugin.build.PluginBuildDecision.Reason.BUILD_DISABLED) {
-            detail.append(", and server-side build is disabled");
-        } else if (decision.packageManager() != null) {
-            detail.append(", and ").append(decision.packageManager().unsupportedHint());
-        } else {
-            detail.append(", and package.json declares no build script");
-        }
-        // 单句英文细节 + 本地化前缀：与 error.plugin.publish.package.invalid 同一形态，
-        // 不在 Java 里拼中文，也不把错误标识符摊到界面上。
-        throw new DomainBadRequestException("plugin.error.publish.buildRequired", detail.toString());
     }
 
     /**

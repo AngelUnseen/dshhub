@@ -11,7 +11,7 @@ import com.scb.dshhub.dto.ReviewSkillDetailResponse;
 import com.scb.dshhub.dto.ReviewProgressPageResponse;
 import com.scb.dshhub.dto.ReviewTaskRequest;
 import com.scb.dshhub.dto.ReviewTaskResponse;
-import com.scb.dshhub.dto.PluginVersionReview;
+import com.scb.dshhub.dto.ReviewPluginDetailResponse;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.GovernanceWorkflowAppService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -245,9 +245,9 @@ public class ReviewController extends BaseApiController {
     }
 
     @GetMapping("/{id}/plugin-detail")
-    public ApiResponse<PluginVersionReview> getReviewPluginDetail(@PathVariable Long id,
-            @RequestAttribute("userId") String userId,
-            @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
+    public ApiResponse<ReviewPluginDetailResponse> getReviewPluginDetail(@PathVariable Long id,
+                                                                         @RequestAttribute("userId") String userId,
+                                                                         @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles) {
         return ok("response.success.read", governanceWorkflowAppService.getReviewPluginDetail(id, userId, userNsRoles));
     }
 
@@ -318,11 +318,14 @@ public class ReviewController extends BaseApiController {
                     .header(HttpHeaders.LOCATION, result.presignedUrl())
                     .build();
         }
-        return ResponseEntity.ok()
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + result.filename() + "\"")
-                .contentType(MediaType.parseMediaType(result.contentType()))
-                .contentLength(result.contentLength())
-                .body(new InputStreamResource(result.openContent()));
+                .contentType(MediaType.parseMediaType(result.contentType()));
+        // 插件暂存包的历史行可能没登记字节数；-1 表示未知，不能当成响应头写出去。
+        if (result.contentLength() >= 0) {
+            builder.contentLength(result.contentLength());
+        }
+        return builder.body(new InputStreamResource(result.openContent()));
     }
 
     /**

@@ -249,14 +249,16 @@ public class SkillQueryService {
             Map<Long, NamespaceRole> userNsRoles,
             Set<String> platformRoles) {
         Namespace namespace = findNamespace(namespaceSlug);
-        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId);
+        // 「未上架只对作者 + 审核可见」：解析阶段就要带上平台角色，否则审核会在
+        // 「没找到技能」这一步被拦下（连 403 都到不了），表现为 admin 能看见条目却打不开。
+        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId, platformRoles);
 
         if (namespace.getStatus() == NamespaceStatus.ARCHIVED
                 && !isNamespaceMember(namespace.getId(), currentUserId, userNsRoles)) {
             throw new DomainForbiddenException("error.namespace.archived", namespaceSlug);
         }
 
-        if (!skillVisibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
+        if (!skillVisibilityChecker.canReadDetail(skill, currentUserId, userNsRoles, platformRoles)) {
             throw new DomainForbiddenException("error.skill.access.denied", skillSlug);
         }
 
@@ -751,11 +753,23 @@ public class SkillQueryService {
     }
 
     private Skill resolveVisibleSkill(Long namespaceId, String slug, String currentUserId) {
+        return resolveVisibleSkill(namespaceId, slug, currentUserId, Set.of());
+    }
+
+    /**
+     * 解析 namespace + slug 到具体技能记录。
+     *
+     * <p>平台审核角色会把解析范围放宽到未上架记录；其余调用方（下载、版本、文件等分发路径）
+     * 仍只解析「自己的」或「已上架」的那条，避免审核身份顺带打开未上架内容的分发。
+     */
+    private Skill resolveVisibleSkill(Long namespaceId, String slug, String currentUserId,
+                                      Set<String> platformRoles) {
         return skillSlugResolutionService.resolve(
                 namespaceId,
                 slug,
                 currentUserId,
-                SkillSlugResolutionService.Preference.CURRENT_USER);
+                SkillSlugResolutionService.Preference.CURRENT_USER,
+                SkillVisibilityChecker.isPlatformReviewer(platformRoles));
     }
 
     private static final long COMPARE_MAX_FILE_BYTES = 1024 * 1024;

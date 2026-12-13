@@ -76,9 +76,11 @@ class MySkillStarSubscriptionRoutesTest {
                 ((ObjectNode) parameter).put("name", "sortBy");
             }
         }
-        for (String path : List.of("/api/v1/plugins", "/api/web/plugins")) {
+        // 市场列表两边同参数（技能侧只有 web 前缀；插件侧单段别名 /api/v1/plugins 已下线）。
+        for (String path : List.of("/api/web/plugins")) {
             assertThat(paths.path(path).path("get").path("parameters")).as(path).isEqualTo(pluginSearchParameters);
         }
+        assertThat(paths.has("/api/v1/plugins")).as("/api/v1/plugins").isFalse();
         for (String prefix : List.of("/api/v1/me", "/api/web/me")) {
             for (String suffix : List.of("/skills", "/stars", "/subscriptions", "/plugins")) {
                 assertThat(paths.path(prefix + suffix).has("get")).as(prefix + suffix).isTrue();

@@ -144,6 +144,58 @@ class PluginPackagePreviewServiceTest {
         assertThat(service.preview(files).overview()).hasSize(PluginMetadata.MAX_OVERVIEW_LENGTH);
     }
 
+    @Test
+    void unbuildablePackagePutsTheRealReasonIntoTheUserFacingMessage() {
+        var archive = packageWith("""
+                {"name":"@team/demo","version":"1.0.0",
+                 "exports":{".":{"default":"./lib/index.js"}},
+                 "dsh":{"bundle":{"patch":"./cordis.patch.yml"}}}
+                """, patch("- remove: demo\n"));
+
+        DomainBadRequestException failure = catchThrowableOfType(
+                () -> service.preview(archive), DomainBadRequestException.class);
+
+        assertThat(failure.errorCode()).isEqualTo("PLUGIN_PACKAGE_BUILD_REQUIRED");
+        assertThat(failure.messageCode()).isEqualTo("error.plugin.publish.buildRequired");
+        assertThat(failure.details()).containsKey("reason");
+        // 这条码的文案整句由服务端下发（前端 PLUGIN_SERVER_COPY_CODES），所以 {0} 必须有值：
+        // 只写 details 不传消息参数时，界面会原样显示「这个包无法在服务端构建：{0}。…」，
+        // 作者拿不到任何可执行信息（这就是本次修的缺陷）。
+        assertThat(failure.messageArgs()).hasSize(1);
+        assertThat(String.valueOf(failure.messageArgs()[0])).contains("lib/index.js");
+        assertThat(failure.details().get("reason")).isEqualTo(failure.messageArgs()[0]);
+
+        String rendered = render("error.plugin.publish.buildRequired", failure.messageArgs());
+        assertThat(rendered)
+                .doesNotContain("{0}")
+                .contains("lib/index.js")
+                .contains("本地构建");
+    }
+
+    @Test
+    void sourceTreeIsAlwaysBuiltInsteadOfBeingGatedByADeploymentSwitch() {
+        // 有 lockfile = 源码树 → 一律构建。曾经存在 enabled=false 把这类包降级成
+        // UNBUILDABLE 的分支，结果是「本机开着 builder 也发不出去」。
+        var files = new ArrayList<>(packageWith("""
+                {"name":"@team/demo","version":"1.0.0",
+                 "dsh":{"bundle":{"patch":"./cordis.patch.yml"}}}
+                """, patch("- remove: demo\n"), entry("src/index.ts", new byte[] {1})));
+        files.add(entry("bun.lock", new byte[] {1}));
+
+        var response = service.preview(files);
+
+        assertThat(response.buildRequired()).isTrue();
+        assertThat(response.name()).isEqualTo("@team/demo");
+    }
+
+    /** 用真实的 messages_zh.properties 渲染一次，与 ApiResponseFactory#localizedOrNull 同一条路。 */
+    private static String render(String code, Object... args) {
+        var source = new org.springframework.context.support.ResourceBundleMessageSource();
+        source.setBasename("messages");
+        source.setDefaultEncoding("UTF-8");
+        return source.getMessage(code, args, java.util.Locale.SIMPLIFIED_CHINESE);
+    }
+
     private List<PackageEntry> packageWith(String manifest, PackageEntry... extra) {
         return packageFiles(manifest, List.of(extra));
     }

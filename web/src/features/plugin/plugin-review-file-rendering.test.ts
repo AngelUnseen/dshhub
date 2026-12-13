@@ -13,8 +13,10 @@ function sourceFiles(folder: string): string[] {
 }
 
 describe('S4 plugin file browser rendering restrictions', () => {
-  it('uses the skill file tree, code renderer and file type helpers', () => {
-    for (const module of ['file-tree', 'code-renderer', 'file-type-utils']) {
+  it('uses the skill file tree, preview dialog and file type helpers', () => {
+    // 高亮与预览分支由共享的 FilePreviewDialog 拥有（它内部才引用 code-renderer），
+    // 插件侧只负责清单与取数，因此这里检查的是「用了共享件」，而不是自己再实现一套渲染。
+    for (const module of ['file-tree', 'file-type-utils', 'file-preview-dialog']) {
       expect(browser).toMatch(new RegExp(`from ['"][^'"]*/skill/${module}['"]`))
     }
   })

@@ -2,6 +2,7 @@ package com.scb.dshhub.auth.policy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.springframework.http.HttpMethod;
@@ -686,12 +687,14 @@ class RouteSecurityPolicyRegistryTest {
 
     @Test
     void pluginScanSummaryAndMarketListAreAnonymousWhileDashboardStaysSessionOnly() {
-        // 市场列表是「单段」路径：两段通配 `/api/v1/plugins/*/*` 匹配不到它，
+        // 市场列表是「单段」路径：两段通配 `/api/web/plugins/*/*` 匹配不到它，
         // 漏了这条声明就会落到 "未声明 ⇒ AUTHENTICATED" 的兜底上，表现是"未登录打不开市场"。
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
-                registry.accessLevel("GET", "/api/v1/plugins"));
-        assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/web/plugins"));
+        // `/api/v1/plugins` 单段别名已下线（市场列表只挂 web 前缀，与 `/api/web/skills` 同构），
+        // 不再有匿名声明——顺手把别名加回来时，这条会立刻变红。
+        assertNotEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
+                registry.accessLevel("GET", "/api/v1/plugins"));
         // 扫描摘要是五段路径，既不吃两段通配也不吃 `*/*/versions`，必须显式声明。
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.PERMIT_ALL,
                 registry.accessLevel("GET", "/api/v1/plugins/team/foo/versions/1.0.0/security-scan"));
@@ -707,15 +710,14 @@ class RouteSecurityPolicyRegistryTest {
         }
         // 插件市场维持 session / 匿名口径。
         for (String route : List.of(
-                "/api/v1/plugins",
                 "/api/web/plugins",
                 "/api/v1/plugins/team/foo/versions/1.0.0/security-scan")) {
             assertFalse(registry.authorizeApiToken("GET", route, ALL_SCOPES).allowed(), route);
             assertFalse(registry.authorizeApiToken("GET", route, Set.of()).allowed(), route);
         }
         // 顺序钉子：单段列表声明在两段通配之前，避免将来引入 `/**` 时把它先兜走。
-        assertTrue(indexOf(HttpMethod.GET, "/api/v1/plugins")
-                < indexOf(HttpMethod.GET, "/api/v1/plugins/*/*"));
+        assertTrue(indexOf(HttpMethod.GET, "/api/web/plugins")
+                < indexOf(HttpMethod.GET, "/api/web/plugins/*/*"));
         // 写操作仍旧不被 GET 通配命中（别哪天顺手把 permitAll 改成 ANY）。
         assertEquals(RouteSecurityPolicyRegistry.AccessLevel.AUTHENTICATED,
                 registry.accessLevel("PUT", "/api/v1/plugins/team/foo/versions/1.0.0/security-scan"));

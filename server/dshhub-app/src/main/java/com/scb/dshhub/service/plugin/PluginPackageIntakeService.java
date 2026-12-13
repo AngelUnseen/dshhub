@@ -134,11 +134,10 @@ public class PluginPackageIntakeService {
         if (command.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
-        // 构建开启时先用更宽的源码上限解开：判定「要不要构建」必须看到完整清单，
+        // 一律先用更宽的源码上限解开：判定「要不要构建」必须看到完整清单，
         // 而按产物上限解包会在这一步就拒掉一个合法的大仓库。不构建的包随后按产物上限复核。
-        com.scb.dshhub.domain.plugin.validation.ArchiveLimits limits = buildProperties.isEnabled()
-                ? buildProperties.sourceLimits(archiveLimits)
-                : archiveLimits;
+        com.scb.dshhub.domain.plugin.validation.ArchiveLimits limits =
+                buildProperties.sourceLimits(archiveLimits);
         return prepareWithSource(command,
                 archiveExtractor.extract(command.bytes(), command.gitUrl(), limits));
     }

@@ -221,6 +221,9 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(screen.getAllByText('publish.form.packageContent')).toHaveLength(2)
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     expect(screen.getByTestId('plugin-confirm-dialog')).toBeTruthy()
+    // 确认弹窗里的一行必须是「按来源解析后的简介」：作者没自定义时就是包内那句，
+    // 只看 state `shortDescription`（此时为空串）会让这一行整行消失。
+    expect(screen.getByTestId('plugin-confirm-dialog').textContent).toContain(PREVIEW.shortDescription)
   })
 
   it('shows the reading state while the package is still being parsed', async () => {
@@ -431,6 +434,21 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(screen.queryByText('2000')).toBeNull()
     expect(screen.queryByText('plugin.submit.progress.versionId')).toBeNull()
     expect(screen.queryByText('plugin.submit.progress.pollAfter')).toBeNull()
+  })
+
+  it('shows the derived slug coordinate in the confirm dialog, not the scoped package name', async () => {
+    // 包名带 scope 与大写：站内坐标统一是派生 slug（与回执、列表、审核页一致），
+    // 确认弹窗不能把 `@team/My_Plugin` 原样摆出来当坐标。
+    previewBody = { ...PREVIEW, name: '@team/My_Plugin' }
+    mount()
+    await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
+    await dropZip()
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+    fireEvent.click(screen.getByTestId('plugin-submit-next'))
+
+    const dialog = screen.getByTestId('plugin-confirm-dialog')
+    expect(dialog.textContent).toContain('@team-a/my-plugin@1.2.3')
+    expect(dialog.textContent).not.toContain('@team/My_Plugin')
   })
 
   it('opens the plugin detail for this submission regardless of version status', async () => {

@@ -417,10 +417,14 @@ function PluginPublishForm() {
   const confirmSummary: PublishConfirmSummary = {
     displayName,
     namespace,
-    packageName: preview?.name ?? '',
+    // 弹窗拼的是 `@ns/<包名主体>@version`；插件的站内身份是派生 slug（与回执、列表、审核页一致），
+    // 因此这里传 slug 而不是带 scope 的 npm 包名，避免同一个包在确认页和回执里出现两种写法。
+    packageName: preview ? pluginSlugFromPackageName(preview.name) || preview.name : '',
     visibility,
     version: preview?.version ?? null,
-    shortDescription: shortDescription.trim() ? shortDescription : null,
+    // 必须取「按来源解析后的值」：作者未自定义时，简短描述来自包内（含预览回落），
+    // state `shortDescription` 此时是空串，直接用它会让确认弹窗少一行。
+    shortDescription: previewShortDescription.trim() ? previewShortDescription : null,
     namespaceType: spaces.find(space => space.slug === namespace)?.type,
   }
 

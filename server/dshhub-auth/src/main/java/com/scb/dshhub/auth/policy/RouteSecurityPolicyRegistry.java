@@ -71,8 +71,9 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/me/plugins"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/me/plugins"),
             // 市场运行时信息与插件详情/版本列表（design §7.1 `security: []`）。
-            // 单段的市场列表单独一条：`/api/v1/plugins/*/*` 是两段通配，匹配不到 `/api/v1/plugins`
-            // （Ant 里 `*` 至少要吃一段），漏了这一条，市场页就会落到 "未声明 ⇒ authenticated" 的兜底上，
+            // 单段的市场列表只在 web 前缀（`/api/web/plugins`，与 `/api/web/skills` 同构）单独一条：
+            // `/api/web/plugins/*/*` 是两段通配，匹配不到单段路径（Ant 里 `*` 至少要吃一段），
+            // 漏了这一条，市场页就会落到 "未声明 ⇒ authenticated" 的兜底上，
             // 表现是"没登录看不到市场"——而它是匿名页。
             RouteAuthorizationPolicy.authenticated(HttpMethod.PATCH, "/api/v1/plugins/*/*/visibility"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/v1/plugins/*/*/labels/*"),
@@ -108,7 +109,6 @@ public class RouteSecurityPolicyRegistry {
                     "/api/v1/plugins/*/*/prompt-copies"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.POST,
                     "/api/web/plugins/*/*/prompt-copies"),
-            RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/web/plugins"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/plugins/*/*/versions"),

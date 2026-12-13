@@ -161,11 +161,10 @@ dshhub:
       known-hosts: ${DSHHUB_PLUGIN_GIT_KNOWN_HOSTS:}
       host-key-pins: ${DSHHUB_PLUGIN_GIT_HOST_KEY_PINS:}
     # 服务端构建：作者上传源码树（package.json + lockfile）时，由独立 builder 容器
-    # 安装依赖并执行 build，产物再进入扫描与代发。打开开关前必须先起 builder，
-    # 否则源码发布会落到「构建服务不可用」；关掉时 BUILD 降级为「请上传构建产物」，
-    # 全链路与改造前一致（可回退）。
+    # 安装依赖并执行 build，产物再进入扫描与代发。没有开关——源码树一律构建；
+    # builder 不可用时表现为版本 BUILD_FAILED（可重试），而不是把包拒在提交页。
+    # 部署时必须保证 builder 与后端同时在线（见 docs/09-deployment.md §12）。
     build:
-      enabled: ${DSHHUB_PLUGIN_BUILD_ENABLED:false}
       url: ${DSHHUB_PLUGIN_BUILD_URL:http://localhost:8090}
       # 读超时：必须大于 builder 内部硬超时（240s），且小于 lease。
       timeout: ${DSHHUB_PLUGIN_BUILD_TIMEOUT:260s}

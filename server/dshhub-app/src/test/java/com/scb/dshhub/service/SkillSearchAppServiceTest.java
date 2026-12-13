@@ -99,6 +99,39 @@ class SkillSearchAppServiceTest {
     }
 
     @Test
+    void search_shouldRequestUnpublishedSkillsOnlyForPlatformReviewers() {
+        when(searchQueryService.search(any())).thenReturn(new SearchResult(List.of(), 0, 0, 20));
+        when(rbacService.getUserRoleCodes("admin-1")).thenReturn(Set.of("SKILL_ADMIN"));
+        when(rbacService.getUserRoleCodes("user-1")).thenReturn(Set.of("USER"));
+
+        service.search("skill", null, "newest", 0, 20, "admin-1", Map.of());
+        service.search("skill", null, "newest", 0, 20, "user-1", Map.of());
+        service.search("skill", null, "newest", 0, 20, null, null);
+
+        ArgumentCaptor<SearchQuery> captor = ArgumentCaptor.forClass(SearchQuery.class);
+        verify(searchQueryService, times(3)).search(captor.capture());
+        var queries = captor.getAllValues();
+        // 未上架技能只对作者（SQL 里按 owner_id 放回）与审核角色（整体放开）可见。
+        assertEquals(true, queries.get(0).includeUnpublished());
+        assertEquals(false, queries.get(1).includeUnpublished());
+        assertEquals(false, queries.get(2).includeUnpublished());
+    }
+
+    @Test
+    void searchInstallableLatest_shouldNeverIncludeUnpublishedSkills() {
+        when(searchQueryService.search(any())).thenReturn(new SearchResult(List.of(), 0, 0, 20));
+        when(rbacService.getUserRoleCodes("admin-1")).thenReturn(Set.of("SUPER_ADMIN"));
+
+        service.searchInstallableLatest("skill", null, "newest", 0, 20, "admin-1", Map.of());
+
+        ArgumentCaptor<SearchQuery> captor = ArgumentCaptor.forClass(SearchQuery.class);
+        verify(searchQueryService).search(captor.capture());
+        assertEquals(false, captor.getValue().includeUnpublished());
+        assertEquals(true, captor.getValue().requireInstallableLatest());
+    }
+
+
+    @Test
     void search_shouldExcludeArchivedNamespaceSkillsForAnonymousUsers() {
         when(searchQueryService.search(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(new SearchResult(List.of(), 0, 0, 20));

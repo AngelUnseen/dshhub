@@ -426,6 +426,107 @@ class PostgresSkillFullTextQueryServiceTest {
     }
 
     @Test
+    void unpublishedSkillsShouldStayOutOfTheMarketForAnonymousCallers() {
+        EntityManager entityManager = mock(EntityManager.class);
+        Query nativeQuery = mock(Query.class);
+        Query countQuery = mock(Query.class);
+        when(entityManager.createNativeQuery(anyString()))
+                .thenReturn(nativeQuery)
+                .thenReturn(countQuery);
+        when(nativeQuery.setParameter(anyString(), org.mockito.ArgumentMatchers.any())).thenReturn(nativeQuery);
+        when(countQuery.setParameter(anyString(), org.mockito.ArgumentMatchers.any())).thenReturn(countQuery);
+        when(nativeQuery.getResultList()).thenReturn(List.of());
+        when(countQuery.getSingleResult()).thenReturn(0L);
+
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
+
+        service.search(new SearchQuery(
+                null,
+                null,
+                new SearchVisibilityScope(null, Set.of(), Set.of()),
+                "newest",
+                0,
+                12
+        ));
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(entityManager, org.mockito.Mockito.times(2)).createNativeQuery(sqlCaptor.capture());
+        // 没有已上架版本的技能不进市场；匿名调用方没有 owner_id 分支。
+        assertThat(sqlCaptor.getAllValues().getFirst())
+                .contains("AND (s.latest_version_id IS NOT NULL )")
+                .doesNotContain("s.owner_id");
+        verify(nativeQuery, never()).setParameter(org.mockito.ArgumentMatchers.eq("ownerId"), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void signedInCallersKeepTheirOwnUnpublishedSkillsInTheMarket() {
+        EntityManager entityManager = mock(EntityManager.class);
+        Query nativeQuery = mock(Query.class);
+        Query countQuery = mock(Query.class);
+        when(entityManager.createNativeQuery(anyString()))
+                .thenReturn(nativeQuery)
+                .thenReturn(countQuery);
+        when(nativeQuery.setParameter(anyString(), org.mockito.ArgumentMatchers.any())).thenReturn(nativeQuery);
+        when(countQuery.setParameter(anyString(), org.mockito.ArgumentMatchers.any())).thenReturn(countQuery);
+        when(nativeQuery.getResultList()).thenReturn(List.of());
+        when(countQuery.getSingleResult()).thenReturn(0L);
+
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
+
+        service.search(new SearchQuery(
+                null,
+                null,
+                new SearchVisibilityScope("author-1", Set.of(), Set.of()),
+                "newest",
+                0,
+                12
+        ));
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(entityManager, org.mockito.Mockito.times(2)).createNativeQuery(sqlCaptor.capture());
+        assertThat(sqlCaptor.getAllValues().getFirst())
+                .contains("AND (s.latest_version_id IS NOT NULL OR s.owner_id = :ownerId )");
+        // 分页查询与计数查询必须绑同一个作者参数，否则 total 与实际条目会打架。
+        verify(nativeQuery).setParameter("ownerId", "author-1");
+        verify(countQuery).setParameter("ownerId", "author-1");
+    }
+
+    @Test
+    void platformReviewersGetTheUnpublishedPredicateDropped() {
+        EntityManager entityManager = mock(EntityManager.class);
+        Query nativeQuery = mock(Query.class);
+        Query countQuery = mock(Query.class);
+        when(entityManager.createNativeQuery(anyString()))
+                .thenReturn(nativeQuery)
+                .thenReturn(countQuery);
+        when(nativeQuery.setParameter(anyString(), org.mockito.ArgumentMatchers.any())).thenReturn(nativeQuery);
+        when(countQuery.setParameter(anyString(), org.mockito.ArgumentMatchers.any())).thenReturn(countQuery);
+        when(nativeQuery.getResultList()).thenReturn(List.of());
+        when(countQuery.getSingleResult()).thenReturn(0L);
+
+        PostgresSkillFullTextQueryService service = new PostgresSkillFullTextQueryService(entityManager);
+
+        service.search(new SearchQuery(
+                null,
+                null,
+                new SearchVisibilityScope("reviewer-1", Set.of(), Set.of()),
+                "newest",
+                0,
+                12,
+                List.of(),
+                false,
+                true
+        ));
+
+        ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(entityManager, org.mockito.Mockito.times(2)).createNativeQuery(sqlCaptor.capture());
+        assertThat(sqlCaptor.getAllValues().getFirst())
+                .doesNotContain("latest_version_id IS NOT NULL")
+                .doesNotContain(":ownerId");
+        verify(nativeQuery, never()).setParameter(org.mockito.ArgumentMatchers.eq("ownerId"), org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void installableLatestFilterShouldApplyToSearchAndCountQueries() {
         EntityManager entityManager = mock(EntityManager.class);
         Query nativeQuery = mock(Query.class);

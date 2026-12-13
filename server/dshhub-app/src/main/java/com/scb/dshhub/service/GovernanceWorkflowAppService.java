@@ -10,7 +10,7 @@ import com.scb.dshhub.dto.PromotionResponseDto;
 import com.scb.dshhub.dto.ReviewSkillDetailResponse;
 import com.scb.dshhub.dto.ReviewProgressPageResponse;
 import com.scb.dshhub.dto.ReviewTaskResponse;
-import com.scb.dshhub.dto.PluginVersionReview;
+import com.scb.dshhub.dto.ReviewPluginDetailResponse;
 import com.scb.dshhub.dto.LifecycleMutationResponse;
 import com.scb.dshhub.dto.SkillVersionRereleaseRequest;
 import java.io.InputStream;
@@ -143,7 +143,7 @@ public class GovernanceWorkflowAppService {
         return reviewPortalAppService.getReviewDetail(reviewTaskId, userId, userNsRoles);
     }
 
-    public PluginVersionReview getReviewPluginDetail(Long reviewTaskId, String userId, Map<Long, NamespaceRole> userNsRoles) {
+    public ReviewPluginDetailResponse getReviewPluginDetail(Long reviewTaskId, String userId, Map<Long, NamespaceRole> userNsRoles) {
         return reviewPluginDetailAppService.getReviewPluginDetail(reviewTaskId, userId, userNsRoles);
     }
 
@@ -175,11 +175,11 @@ public class GovernanceWorkflowAppService {
     public SkillDownloadService.DownloadResult downloadReviewPackage(Long reviewTaskId,
                                                                      String userId,
                                                                      Map<Long, NamespaceRole> userNsRoles) {
-        return reviewSkillDetailAppService.downloadReviewPackage(
-                reviewTaskId,
-                userId,
-                userNsRoles != null ? userNsRoles : Map.of()
-        );
+        Map<Long, NamespaceRole> roles = userNsRoles != null ? userNsRoles : Map.of();
+        // 技能与插件共用同一个下载出口：主体不同，字节来源不同（技能包 / 插件暂存 tarball）。
+        return reviewPluginDetailAppService.isPluginVersionReview(reviewTaskId)
+                ? reviewPluginDetailAppService.downloadReviewPackage(reviewTaskId, userId, roles)
+                : reviewSkillDetailAppService.downloadReviewPackage(reviewTaskId, userId, roles);
     }
 
     /**

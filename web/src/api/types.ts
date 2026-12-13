@@ -614,10 +614,18 @@ export interface SkillDeleteResult {
 /**
  * 审核详情的插件版本视图。
  *
- * <p>直接取生成契约：构建取证字段（`sourceFingerprint` / `builderImageDigest` /
- * `buildPackageManager`）与 `visibilityChange` 派生状态都已同步，不再叠手写增量。
+ * <p>与技能侧 `ReviewSkillDetail` 同一个骨架：`plugin` ↔ `skill`、`presentation` 的四个字段
+ * （含 `overviewSource`）、`visibilityChange`、`comparison` 都是同一份契约记录，
+ * 只有 `build`（源码指纹 / 构建器）是插件独有的构建链证据。
+ *
+ * <p>展示三段与变更对照收敛到技能侧同一组手写类型（`ReviewPresentation` / `ReviewComparison`），
+ * 生成契约里可选的字段在这里变成「有则齐全」，两个页面因此可以共用同一个渲染骨架与对照面板。
  */
-export type PluginVersionReview = components['schemas']['PluginVersionReview']
+export type ReviewPluginDetail = Omit<components['schemas']['ReviewPluginDetailResponse'],
+  'presentation' | 'comparison'> & {
+  presentation?: ReviewPresentation | null
+  comparison?: ReviewComparison | null
+}
 
 export interface ReviewTask {
   displayName?: string | null
@@ -702,10 +710,19 @@ export type ReviewPresentation = {
   [K in keyof Required<components['schemas']['ReviewPresentation']>]: Required<components['schemas']['ReviewPresentation']>[K] | null
 }
 
-export type ReviewComparison = Omit<Required<components['schemas']['ReviewComparison']>, 'baseline' | 'current' | 'files'> & {
+/** 对照两侧的版本事实：条目数、体积、本次变更说明。 */
+export type ReviewVersionStats = {
+  [K in keyof Required<components['schemas']['ReviewVersionStats']>]: Required<components['schemas']['ReviewVersionStats']>[K] | null
+}
+
+export type ReviewComparison = Omit<Required<components['schemas']['ReviewComparison']>,
+  'baseline' | 'current' | 'files' | 'baselineStats' | 'currentStats'> & {
   baseline: ReviewPresentation
   current: ReviewPresentation
   files: Required<components['schemas']['ReviewFileChange']>[]
+  /** 旧契约没有这两项：页面据此回落到 `versions[]` 里的同名字段。 */
+  baselineStats?: ReviewVersionStats | null
+  currentStats?: ReviewVersionStats | null
 }
 
 export interface ReviewAvatarChange {

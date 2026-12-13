@@ -8,11 +8,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * 服务端构建的开关与预算。
+ * 服务端构建的地址与预算。
  *
- * <p>{@code enabled} 默认 <b>false</b>：关掉时 {@code BUILD} 降级为「请上传构建产物」，
- * 整条链路与改造前逐字节一致，这是可回退的前提。打开开关前必须先起 builder 服务，
- * 否则每次源码发布都会走到「构建服务不可用」。
+ * <p><b>没有开关</b>：源码树一律由服务端构建，这是产品行为，不是部署选项。构建能力不可用
+ * （builder 未启动、构建超时、pnpm 工程）属于受理之后的执行失败，落在版本的
+ * {@code BUILD_FAILED} 上并可重试，不把作者拦在提交页。因此这里的每个键只描述「怎么构建」，
+ * 不描述「要不要构建」。
  *
  * <p>用可变的 {@code @ConfigurationProperties} 而不是 {@code record}：这里的每个键都必须有
  * 默认值（缺配置也能启动），而构造器绑定的 record 缺一个键就会启动失败。
@@ -20,9 +21,6 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "dshhub.plugin.build")
 public class PluginBuildProperties {
-
-    /** {@code DSHHUB_PLUGIN_BUILD_ENABLED}；false 时不构建，全部按旧行为受理。 */
-    private boolean enabled = false;
 
     /** builder 的 HTTP 地址。 */
     private String url = "http://localhost:8090";
@@ -81,14 +79,6 @@ public class PluginBuildProperties {
             throw new IllegalStateException(
                     "dshhub.plugin.build.lease must be longer than dshhub.plugin.build.timeout");
         }
-    }
-
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
     }
 
     public String getUrl() {

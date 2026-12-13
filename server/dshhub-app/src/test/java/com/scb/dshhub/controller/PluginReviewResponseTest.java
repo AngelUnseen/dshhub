@@ -10,12 +10,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.controller.portal.ReviewController;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
-import com.scb.dshhub.dto.PluginVersionReview;
+import com.scb.dshhub.dto.ReviewPluginDetailResponse;
 import com.scb.dshhub.dto.ReviewTaskResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
 import com.scb.dshhub.service.GovernanceWorkflowAppService;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,7 +37,11 @@ class PluginReviewResponseTest {
                 91L, null, "team", null, "1.0.0", "PENDING", "author", "Author",
                 null, null, null, null, null, "PLUGIN_VERSION", 21L, 31L, "example-plugin");
         // 审核详情不再内联扫描证据（只有可见性变更单带一个派生状态）。
-        var review = new PluginVersionReview("@team/example-plugin", "1.0.0", "sha512", 42L, null);
+        var review = new ReviewPluginDetailResponse(
+                new ReviewPluginDetailResponse.PluginProfile(21L, "team", "example-plugin", "@team/example-plugin",
+                        "Example plugin", "Summary", "PUBLIC", null),
+                "1.0.0", 42L, "PENDING", null, null, null,
+                "/api/v1/reviews/91/download", null, null, null);
         Object response = switch (surface) {
             case QUEUE -> {
                 when(workflow.listReviewQueue("PENDING", null, "", null, null, 0, 20, "DESC", "author", Map.of()))

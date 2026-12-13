@@ -5,7 +5,15 @@ import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
 import { cn } from '@/shared/lib/utils'
 
 interface ReviewPresentationComparisonProps {
-  detail: ReviewSkillDetail
+  /**
+   * 只读对照所需的三个字段：`comparison` 本身、可选的历史版本（用于版本号旁的文件数/体积）、
+   * 以及本次版本号。技能详情与插件详情都满足这个形状，两边因此共用同一个面板。
+   */
+  detail: {
+    comparison?: ReviewSkillDetail['comparison']
+    versions?: ReviewSkillDetail['versions']
+    activeVersion?: string | null
+  }
   concealTechnicalVersions?: boolean
 }
 
@@ -31,8 +39,14 @@ export function ReviewPresentationComparison({ detail, concealTechnicalVersions 
   const comparison = detail.comparison
   if (!comparison) return <p className="text-sm text-muted-foreground">{t('reviewWorkbench.noBaseline')}</p>
 
-  const baselineVersion = detail.versions.find((version) => version.version === comparison.baseVersion)
-  const pendingVersion = detail.versions.find((version) => version.version === detail.activeVersion)
+  const versions = detail.versions ?? []
+  const baselineVersion = versions.find((version) => version.version === comparison.baseVersion)
+  const pendingVersion = versions.find((version) => version.version === detail.activeVersion)
+  // 两侧的条目数 / 体积 / 变更说明以对照自带的版本事实为准：插件审核没有历史版本列表可扫，
+  // 技能侧也不必为了两行计数去查全量历史；`versions` 只作为旧契约的回落。
+  const baselineStats = comparison.baselineStats ?? baselineVersion
+  const currentStats = comparison.currentStats ?? pendingVersion
+  const changelog = currentStats?.changelog?.trim()
 
   const fields = [
     { key: 'displayName', title: t('publish.displayName'), markdown: false },
@@ -43,21 +57,21 @@ export function ReviewPresentationComparison({ detail, concealTechnicalVersions 
   return (
     <section className="space-y-5" aria-label={t('reviewWorkbench.presentationChanges')}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3 rounded-lg bg-secondary/70 p-4 text-sm sm:gap-5">
-        {([{ label: 'baseline', number: comparison.baseVersion, version: baselineVersion }, { label: 'pending', number: detail.activeVersion, version: pendingVersion }] as const).map(({ label, number, version }, index) => (
+        {([{ label: 'baseline', number: comparison.baseVersion, stats: baselineStats }, { label: 'pending', number: detail.activeVersion, stats: currentStats }] as const).map(({ label, number, stats }, index) => (
           <div key={label} className={cn('min-w-0 space-y-2', index === 0 ? 'col-start-1 row-start-1' : 'col-start-3 row-start-1')}>
             <p className="text-xs font-medium text-muted-foreground">{t(`reviewWorkbench.${label}`)}</p>
             {!concealTechnicalVersions && <p className="break-all font-mono text-base font-semibold">{number}</p>}
-            {version && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              {version.fileCount != null && <span>{t('skillDetail.fileCount', { count: version.fileCount })}</span>}
-              {version.totalSize != null && <span>{formatFileSize(version.totalSize)}</span>}
+            {stats && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {stats.fileCount != null && <span>{t('skillDetail.fileCount', { count: stats.fileCount })}</span>}
+              {stats.totalSize != null && <span>{formatFileSize(stats.totalSize)}</span>}
             </div>}
           </div>
         ))}
         <ArrowRight aria-hidden="true" className="col-start-2 row-start-1 mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
       </div>
-      {pendingVersion?.changelog?.trim() && <section className="space-y-2 rounded-lg border border-border/60 px-4 py-3">
+      {changelog && <section className="space-y-2 rounded-lg border border-border/60 px-4 py-3">
         <h3 className="text-xs font-medium text-muted-foreground">{t('suite.changelog')}</h3>
-        <p className="whitespace-pre-wrap break-words text-sm leading-6">{pendingVersion.changelog}</p>
+        <p className="whitespace-pre-wrap break-words text-sm leading-6">{changelog}</p>
       </section>}
       {fields.map(({ key, title, markdown }) => {
         const before = comparison.baseline[key]

@@ -269,6 +269,12 @@ class ReviewSkillDetailAppServiceTest {
         SkillVersion published = createVersion(100L, 101L, "1.0.0", SkillVersionStatus.PUBLISHED);
         published.setParsedMetadataJson("{\"name\":\"old\",\"description\":\"旧简介\"}");
         published.setPublishedAt(Instant.parse("2020-01-01T00:00:00Z"));
+        published.setFileCount(3);
+        published.setTotalSize(23L);
+        published.setChangelog("首次发布");
+        pending.setFileCount(2);
+        pending.setTotalSize(12L);
+        pending.setChangelog("新增 added.md，移除 removed.md");
         SkillVersion future = createVersion(102L, 101L, "3.0.0", SkillVersionStatus.PUBLISHED);
         setField(future, "publishedAt", Instant.parse("2099-01-01T00:00:00Z"));
         SkillFile same = new SkillFile(101L, "same.md", 10L, "text/markdown", "same", "same");
@@ -302,6 +308,11 @@ class ReviewSkillDetailAppServiceTest {
                 org.assertj.core.groups.Tuple.tuple("changed.md", "MODIFIED"),
                 org.assertj.core.groups.Tuple.tuple("removed.md", "REMOVED"),
                 org.assertj.core.groups.Tuple.tuple("same.md", "UNCHANGED"));
+        // 「变更」页签在两侧版本号下显示条目数 / 体积，本次版本还带变更说明。
+        assertThat(response.comparison().baselineStats())
+                .isEqualTo(new ReviewSkillDetailResponse.VersionStats(3, 23L, "首次发布"));
+        assertThat(response.comparison().currentStats())
+                .isEqualTo(new ReviewSkillDetailResponse.VersionStats(2, 12L, "新增 added.md，移除 removed.md"));
         org.mockito.Mockito.verify(skillQueryService, org.mockito.Mockito.never()).getReviewSkillSnapshot(102L, false);
     }
 

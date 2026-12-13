@@ -115,7 +115,7 @@ class PluginDetailControllerTest {
         when(query.listVersions(eq("team"), eq("demo"), any(), any(), any()))
                 .thenReturn(new PageImpl<>(List.of(), PageRequest.of(0, 20), 0));
 
-        for (String path : List.of("/api/v1/plugins", "/api/v1/plugins/team/demo/versions")) {
+        for (String path : List.of("/api/web/plugins", "/api/v1/plugins/team/demo/versions")) {
             mvc.perform(get(path))
                     .andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", allOf(containsString("no-store"), containsString("must-revalidate"))));

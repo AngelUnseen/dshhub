@@ -54,8 +54,14 @@ lockfile 是「源码树」的信号：`npm pack` 与 `bun pm pack` 都把 lockf
 而源码树必然带着它。所以「有 lockfile 就构建」等价于「源码树总是构建」——它同时覆盖了
 仓库里提交的陈旧 `dist/`，又不会把已构建的产物包拖进构建。
 
-`UNBUILDABLE` 与开关关闭（`dshhub.plugin.build.enabled=false`）都在受理与预检阶段直接 400，
-错误码 `PLUGIN_PACKAGE_BUILD_REQUIRED`，文案由服务端拼出具体原因（缺哪个入口、是不是 pnpm 工程）。
+`UNBUILDABLE` 在受理与预检阶段直接 400，错误码 `PLUGIN_PACKAGE_BUILD_REQUIRED`，
+文案由服务端拼出具体原因（缺哪个入口、是谁声明的、「package.json 没有 build 脚本」）。
+这条失败形态**没有开关**：判定只看包内容，`dshhub.plugin.build.enabled` 已删除。
+曾经存在关闭开关就把所有 `BUILD` 降级为 `UNBUILDABLE` 的分支，结果是同一个源码包在
+「开关没开」的实例上必然被拒，作者拿到的却是一句与服务端构建无关的提示。
+
+builder 不可用（未启动 / 超时 / 构建失败）**不是**这一档：包照常受理，版本落 `BUILD_FAILED`，
+可重试。把部署问题伪装成「你的包不合规」是这条闸门刻意避开的事。
 
 pnpm / yarn 工程会被识别出来并判为 `BUILD`，由 builder 明确拒绝并给出
 「detected a pnpm project; upload the built package instead」——比「缺主入口文件」准确得多。
@@ -96,7 +102,9 @@ pnpm / yarn 工程会被识别出来并判为 `BUILD`，由 builder 明确拒绝
 
 配置项见[部署文档 §12](./09-deployment.md) 与 `application.yml` 的 `dshhub.plugin.build` 段。
 关键约束：`timeout` 必须大于 builder 内部硬超时、小于 `lease`，启动时校验。
-开关默认 `false`，关闭时全链路与改造前一致。
+配置里只有「怎么构建」（地址、超时、重试、租约、上限），**没有「要不要构建」的开关**：
+源码树一律构建。代价是 builder 必须与后端一起上线——它掉线时表现为版本 `BUILD_FAILED`
+（可重试），而不是把作者的包拒在提交页。
 
 ## builder 契约里的两条硬约束
 
