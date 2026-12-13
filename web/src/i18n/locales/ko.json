@@ -4482,7 +4482,7 @@
           "parsed": "분석 완료 {{name}}@{{version}}"
         },
         "package": {
-          "hint": "빌드된 패키지를 업로드하세요. ZIP 루트의 package.json에 dsh.bundle.patch를 선언해야 하고, 선언된 진입 파일(예: lib/index.js)도 패키지에 포함되어야 합니다"
+          "hint": "ZIP 루트의 package.json에 dsh.bundle.patch를 선언해야 합니다"
         }
       },
       "displayName": "표시 이름",

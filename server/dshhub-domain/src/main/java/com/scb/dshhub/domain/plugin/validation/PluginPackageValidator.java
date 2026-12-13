@@ -595,12 +595,23 @@ public class PluginPackageValidator {
         return null;
     }
 
+    /**
+     * 补丁文本 → 节点树，<b>不</b>构造任何对象。
+     *
+     * <p>标签全部放行：cordis 补丁里会出现 {@code bundledSkillDir: !!js ...} 这类表达式标签，
+     * 具体写法由宿主运行时定义，这里列不全也没必要列全——列不全的后果是把合法包判成
+     * {@code Invalid bundle patch YAML}，作者照着报错也改不动。
+     *
+     * <p>放行是安全的，因为本类只 {@code compose} 不 {@code load}：标签只挂在节点上参与
+     * 「操作 → 模块」的结构判定，不会触发任何构造器。真正防止解析期失控的是下面这几个上限。
+     */
     private static Node composeYaml(byte[] content) {
         LoaderOptions options = new LoaderOptions();
         options.setAllowDuplicateKeys(false);
         options.setMaxAliasesForCollections(MAX_YAML_ALIASES);
         options.setNestingDepthLimit(MAX_YAML_NESTING_DEPTH);
         options.setCodePointLimit(MAX_YAML_CODE_POINTS);
+        options.setTagInspector(tag -> true);
         Yaml yaml = new Yaml(new SafeConstructor(options));
         return yaml.compose(new StringReader(new String(content, StandardCharsets.UTF_8)));
     }

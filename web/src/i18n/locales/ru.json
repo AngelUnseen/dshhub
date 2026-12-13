@@ -4488,7 +4488,7 @@
           "parsed": "Разобрано {{name}}@{{version}}"
         },
         "package": {
-          "hint": "Загружайте собранный пакет: в package.json в корне ZIP должен быть объявлен dsh.bundle.patch, а объявленный входной файл (например, lib/index.js) должен присутствовать в пакете"
+          "hint": "В package.json в корне ZIP должен быть объявлен dsh.bundle.patch"
         }
       },
       "displayName": "Отображаемое имя",

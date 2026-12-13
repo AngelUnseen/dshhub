@@ -89,6 +89,27 @@ class PluginPackageValidatorTest {
     }
 
     @Test
+    void acceptsCordisJsExpressionAndUnknownTags() {
+        String manifest = "{\"name\":\"example\",\"version\":\"1.0.0\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}";
+
+        // 现场回归：cordis 的 !!js 表达式（全局 tag）曾被当成解析失败，作者照着报错无从下手。
+        String jsExpression = "- insert:\n"
+                + "    - id: huashu-design-skill\n"
+                + "      name: '@deepseek-ai/dsh-skill-filesystem'\n"
+                + "      config:\n"
+                + "        providerName: huashu-design\n"
+                + "        bundledSkillDir: !!js process.getBuiltinModule('node:path')"
+                + ".dirname(process.getBuiltinModule('node:path').resolve('x'))\n";
+        assertThat(validate(manifest, archive("cordis.patch.yml", jsExpression)).errors()).isEmpty();
+
+        // 标签由宿主运行时定义，这里认不出也不该判成非法：只放行某个具体标签修不好下一个。
+        String unknownTag = "- insert:\n    - id: demo\n      name: demo\n"
+                + "      config:\n        dir: !whatever foo\n";
+        assertThat(validate(manifest, archive("cordis.patch.yml", unknownTag)).errors()).isEmpty();
+    }
+
+    @Test
     void rejectsPatchThatIsNotAnOperationList() {
         var metadata = parser.parse(("{\"name\":\"example\",\"version\":\"1.0.0\","
                 + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"}}}")

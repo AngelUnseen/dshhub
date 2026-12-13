@@ -4484,7 +4484,7 @@
           "parsed": "Resolved {{name}}@{{version}}"
         },
         "package": {
-          "hint": "Upload the built package: the ZIP root must contain package.json declaring dsh.bundle.patch, and the entry file it declares (for example lib/index.js) must be present"
+          "hint": "The ZIP root must contain package.json declaring dsh.bundle.patch"
         }
       },
       "displayName": "Display name",

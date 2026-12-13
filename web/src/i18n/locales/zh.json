@@ -4482,7 +4482,7 @@
           "parsed": "已解析 {{name}}@{{version}}"
         },
         "package": {
-          "hint": "请上传构建后的包：ZIP 根目录需包含 package.json 并声明 dsh.bundle.patch，清单声明的入口文件（如 lib/index.js）也要在包内"
+          "hint": "ZIP 根目录需包含 package.json，并在其中声明 dsh.bundle.patch"
         }
       },
       "displayName": "显示名称",
