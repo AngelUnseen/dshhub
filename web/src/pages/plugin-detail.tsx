@@ -1203,7 +1203,9 @@ export function PluginDetailPage() {
                   visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasPendingOwnerPreview} />
               )}
               {hasBuildFailed && ownerPreviewVersion?.version && (
-                <div className="flex flex-wrap items-center gap-2">
+                // 与同列的生命周期按钮同形：flex-col 直接子项会撑满整列宽度，
+                // 不再套行内容器——那会让它退化成左侧一个小按钮，和上下的归档/删除不对齐。
+                <div className="flex flex-col gap-1">
                   <Button variant="outline" size="sm" data-analytics-id="plugin.build.retry"
                     disabled={buildRetry.isPending}
                     onClick={() => {
