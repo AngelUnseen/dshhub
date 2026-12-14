@@ -11,6 +11,8 @@ server:
         same-site: lax
 
 spring:
+  web:
+    locale: zh_CN
   messages:
     basename: messages
     fallback-to-system-locale: false
