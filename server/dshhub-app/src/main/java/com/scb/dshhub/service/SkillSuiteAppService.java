@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -240,7 +241,7 @@ public class SkillSuiteAppService {
         AuditRequestContext audit = AuditRequestContext.from(request);
         for (SkillSuiteQueryService.MemberDetail member : detail.members()) {
             auditLogService.record(
-                    userId, "ISSUE_SKILL_DOWNLOAD", "SKILL_VERSION",
+                    userId, AuditAction.ISSUE_SKILL_DOWNLOAD, "SKILL_VERSION",
                     member.snapshot().getSkillVersionId(), operationId, audit.clientIp(), audit.userAgent(),
                     AuditDetail.builder()
                             .put("source", "SUITE")
@@ -249,7 +250,7 @@ public class SkillSuiteAppService {
                             .build());
         }
         auditLogService.record(
-                userId, "ISSUE_SKILL_SUITE_INSTALL_PLAN", "SKILL_SUITE_VERSION",
+                userId, AuditAction.ISSUE_SKILL_SUITE_INSTALL_PLAN, "SKILL_SUITE_VERSION",
                 detail.version().getId(), operationId, audit.clientIp(), audit.userAgent(),
                 AuditDetail.builder()
                         .put("suiteId", detail.suite().getId())

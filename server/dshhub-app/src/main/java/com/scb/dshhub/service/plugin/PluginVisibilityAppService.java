@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
@@ -80,7 +81,7 @@ public class PluginVisibilityAppService {
                 .map(SecurityAudit::getTaskId)
                 .ifPresent(task::setVisibilityScanTaskId);
         reviews.save(task);
-        record(plugin, userId, "PLUGIN_VISIBILITY_REQUESTED", target, reason, context, task.getId());
+        record(plugin, userId, AuditAction.PLUGIN_VISIBILITY_SUBMITTED, target, reason, context, task.getId());
         return new VisibilityResponse(plugin.getVisibility(), target, task.getId());
     }
     public VisibilityResponse withdraw(String namespace, String slug, String userId,
@@ -91,7 +92,7 @@ public class PluginVisibilityAppService {
         task.setStatus(ReviewTaskStatus.SUPERSEDED);
         task.setReviewedBy(userId); task.setReviewedAt(clock.instant());
         task.setReviewComment("WITHDRAWN"); reviews.save(task);
-        record(plugin, userId, "PLUGIN_VISIBILITY_WITHDRAWN", task.getPluginRequestedVisibility(), null, context, task.getId());
+        record(plugin, userId, AuditAction.PLUGIN_VISIBILITY_WITHDRAWN, task.getPluginRequestedVisibility(), null, context, task.getId());
         return response(plugin);
     }
 
@@ -159,13 +160,13 @@ public class PluginVisibilityAppService {
         apply(plugin, target, actor, reason, context, null);
     }
     private void apply(Plugin plugin, PluginVisibility target, String actor, String reason, AuditRequestContext context, Long taskId) {
-        record(plugin, actor, "PLUGIN_VISIBILITY_CHANGED", target, reason, context, taskId);
+        record(plugin, actor, AuditAction.PLUGIN_VISIBILITY_CHANGED, target, reason, context, taskId);
         plugin.changeVisibility(target, actor, clock.instant()); plugins.save(plugin); index.rebuild();
     }
-    private void record(Plugin plugin, String actor, String action, PluginVisibility target, String reason, AuditRequestContext context) {
+    private void record(Plugin plugin, String actor, AuditAction action, PluginVisibility target, String reason, AuditRequestContext context) {
         record(plugin, actor, action, target, reason, context, null);
     }
-    private void record(Plugin plugin, String actor, String action, PluginVisibility target, String reason, AuditRequestContext context, Long taskId) {
+    private void record(Plugin plugin, String actor, AuditAction action, PluginVisibility target, String reason, AuditRequestContext context, Long taskId) {
         var detailBuilder = AuditDetail.builder().put("previous", plugin.getVisibility()).put("requested", target).put("reasonCode", reason);
         if (taskId != null) detailBuilder.put("reviewTaskId", taskId);
         String detail = detailBuilder.build();

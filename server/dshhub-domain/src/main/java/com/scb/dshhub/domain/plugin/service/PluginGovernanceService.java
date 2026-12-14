@@ -1,6 +1,7 @@
 package com.scb.dshhub.domain.plugin.service;
 
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
@@ -94,7 +95,7 @@ public class PluginGovernanceService {
             return plugin;
         }
         plugin.archive(actorUserId);
-        auditLogService.record(actorUserId, "ARCHIVE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
+        auditLogService.record(actorUserId, AuditAction.ARCHIVE_PLUGIN, "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, affectedVersions(plugin).put("reason", reason).build());
         return plugin;
     }
@@ -114,7 +115,7 @@ public class PluginGovernanceService {
             return plugin;
         }
         plugin.unarchive(actorUserId);
-        auditLogService.record(actorUserId, "UNARCHIVE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
+        auditLogService.record(actorUserId, AuditAction.UNARCHIVE_PLUGIN, "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, AuditDetail.builder().put("hidden", plugin.isHidden()).build());
         return plugin;
     }
@@ -139,7 +140,7 @@ public class PluginGovernanceService {
             throw new DomainBadRequestException("plugin.error.versionDeleteLastVersion", version.getVersion());
         }
         purgeVersionArtifacts(plugin, version);
-        auditLogService.record(actorUserId, "DELETE_PLUGIN_VERSION", "PLUGIN_VERSION", version.getId(), requestId,
+        auditLogService.record(actorUserId, AuditAction.DELETE_PLUGIN_VERSION, "PLUGIN_VERSION", version.getId(), requestId,
                 clientIp, userAgent, AuditDetail.of("version", version.getVersion()));
     }
 
@@ -188,7 +189,7 @@ public class PluginGovernanceService {
         purgeVersionArtifacts(plugin, version);
         // 删除制品属治理动作，AGENTS.md 要求发布/删除链路保留审计。技能侧靠受理事件留痕，
         // 插件侧另有独立删除动作，故单独记一条，便于事后回答「这个坐标的旧包去哪了」。
-        auditLogService.record(actorUserId, "PLUGIN_VERSION_REPLACED", "PLUGIN_VERSION", version.getId(),
+        auditLogService.record(actorUserId, AuditAction.PLUGIN_VERSION_REPLACED, "PLUGIN_VERSION", version.getId(),
                 requestId, null, null, AuditDetail.of("version", version.getVersion()));
     }
 
@@ -283,7 +284,7 @@ public class PluginGovernanceService {
         } else {
             plugin.pointToLatestVersion(remaining.getFirst().getId());
         }
-        auditLogService.record(actorUserId, "YANK_PLUGIN_VERSION", "PLUGIN_VERSION", version.getId(), requestId,
+        auditLogService.record(actorUserId, AuditAction.YANK_PLUGIN_VERSION, "PLUGIN_VERSION", version.getId(), requestId,
                 clientIp, userAgent,
                 AuditDetail.builder().put("reason", reason).put("noInstallableVersions", remaining.isEmpty()).build());
         return version;
@@ -311,7 +312,7 @@ public class PluginGovernanceService {
         reviewTaskRepository.delete(task);
         version.withdrawReview();
         pluginVersionRepository.save(version);
-        auditLogService.record(actorUserId, "REVIEW_WITHDRAW", "PLUGIN_VERSION", version.getId(), requestId,
+        auditLogService.record(actorUserId, AuditAction.PLUGIN_REVIEW_WITHDRAW, "PLUGIN_VERSION", version.getId(), requestId,
                 clientIp, userAgent, AuditDetail.of("version", version.getVersion()));
         return version;
     }
@@ -351,7 +352,7 @@ public class PluginGovernanceService {
                         pluginVersionRepository.existsPublishedByPluginId(plugin.getId()))));
         eventPublisher.publishEvent(new PluginReviewSubmittedEvent(task.getId(), plugin.getNamespaceId(),
                 plugin.getPackageName(), version.getVersion(), Instant.now()));
-        auditLogService.record(actorUserId, "SUBMIT_REVIEW", "PLUGIN_VERSION", version.getId(), requestId,
+        auditLogService.record(actorUserId, AuditAction.PLUGIN_SUBMIT_REVIEW, "PLUGIN_VERSION", version.getId(), requestId,
                 clientIp, userAgent, AuditDetail.builder()
                         .put("version", version.getVersion())
                         .put("targetVisibility", targetVisibility == null ? null : targetVisibility.name())
@@ -400,7 +401,7 @@ public class PluginGovernanceService {
             pluginRepository.save(plugin);
             pluginVersionRepository.save(version);
         }
-        auditLogService.record(actorUserId, "CONFIRM_PUBLISH", "PLUGIN_VERSION", version.getId(), requestId,
+        auditLogService.record(actorUserId, AuditAction.PLUGIN_CONFIRM_PUBLISH, "PLUGIN_VERSION", version.getId(), requestId,
                 clientIp, userAgent, AuditDetail.of("version", version.getVersion()));
         return version;
     }
@@ -427,7 +428,7 @@ public class PluginGovernanceService {
                              String requestId,
                              String reason) {
         plugin.hide(actorUserId);
-        auditLogService.record(actorUserId, "HIDE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
+        auditLogService.record(actorUserId, AuditAction.HIDE_PLUGIN, "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, AuditDetail.builder().put("reason", reason).build());
         return plugin;
     }
@@ -443,7 +444,7 @@ public class PluginGovernanceService {
                                String userAgent,
                                String requestId) {
         plugin.show(actorUserId);
-        auditLogService.record(actorUserId, "UNHIDE_PLUGIN", "PLUGIN", plugin.getId(), requestId,
+        auditLogService.record(actorUserId, AuditAction.UNHIDE_PLUGIN, "PLUGIN", plugin.getId(), requestId,
                 clientIp, userAgent, null);
         return plugin;
     }

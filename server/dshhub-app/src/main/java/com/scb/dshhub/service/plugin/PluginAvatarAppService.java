@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.plugin.*;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
@@ -42,7 +43,7 @@ public class PluginAvatarAppService {
         Plugin plugin = lockOwned(namespace, slug, actor, platformRoles);
         uploads.applyIndependent(plugin, namespace, actor, uploadId, cleanup);
         plugins.save(plugin);
-        record(plugin, actor, "PLUGIN_AVATAR_SAVED", context);
+        record(plugin, actor, AuditAction.PLUGIN_AVATAR_SAVED, context);
         index.rebuild();
     }
 
@@ -53,7 +54,7 @@ public class PluginAvatarAppService {
         if (plugin.getActiveAvatarId() == null) return;
         plugin.setActiveAvatarId(null);
         plugins.save(plugin);
-        record(plugin, actor, "PLUGIN_AVATAR_REMOVED", context);
+        record(plugin, actor, AuditAction.PLUGIN_AVATAR_REMOVED, context);
         index.rebuild();
     }
 
@@ -71,7 +72,7 @@ public class PluginAvatarAppService {
         return plugin;
     }
 
-    private void record(Plugin plugin, String actor, String action, AuditRequestContext context) {
+    private void record(Plugin plugin, String actor, AuditAction action, AuditRequestContext context) {
         audit.record(actor, action, "PLUGIN", plugin.getId(), requestIds.current(),
                 context == null ? null : context.clientIp(), context == null ? null : context.userAgent(), null);
     }

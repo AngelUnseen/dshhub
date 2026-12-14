@@ -1,17 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Card } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
 import { Button } from '@/shared/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  normalizeSelectValue,
-} from '@/shared/ui/select'
+import { SearchableSelect, type SearchableSelectGroup } from '@/shared/ui/searchable-select'
 import {
   Table,
   TableBody,
@@ -20,48 +13,97 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table'
+import { Tooltip } from '@/shared/ui/tooltip'
 import { useAuditLog } from '@/features/admin/use-audit-log'
 import { resolveAuditActionLabel } from '@/features/governance/audit-action-label'
 
-interface AuditActionOption {
-  value: string
-  /** 仅非动作项（“全部”）直接给键；动作项文案统一走 `resolveAuditActionLabel`，与活动流同源。 */
-  labelKey?: string
+interface AuditActionGroup {
+  /** 分组标题的 i18n 键；顺序即下拉里的分组顺序。 */
+  labelKey: string
+  actions: readonly string[]
 }
 
 /**
- * Filter dropdown options. Order defines dropdown order; labels come from the shared
- * audit-action map so the audit page and the governance activity timeline cannot drift
- * apart on wording.
+ * 筛选项的动作码。技能与插件两侧成对出现：漏一侧会让管理员在审计页
+ * 找不到对应动作，只能改用全量列表翻页。
  *
- * 注意：`data-analytics-id` 不能收进本表——`scripts/analytics-manifest.mjs` 只接受 JSX 上的
- * 字面量或字面量条件表达式，对象属性形式会被判为“未评审的导航元数据”并直接抛错。
+ * 这里刻意不列全部 141 个动作码——头像机审、文件浏览这类高频噪声动作留在
+ * 全量列表里，筛选只暴露治理与生命周期主干。
  */
-const ACTION_OPTIONS: readonly AuditActionOption[] = [
-  { value: '', labelKey: 'auditLog.filterAll' },
-  { value: 'CLI_PUBLISH' },
-  { value: 'COMPAT_PUBLISH' },
-  { value: 'REVIEW_SUBMIT' },
-  { value: 'REVIEW_APPROVE' },
-  { value: 'REVIEW_REJECT' },
-  { value: 'PROMOTION_SUBMIT' },
-  { value: 'PROMOTION_APPROVE' },
-  { value: 'PROMOTION_REJECT' },
-  { value: 'REPORT_SKILL' },
-  { value: 'RESOLVE_SKILL_REPORT' },
-  { value: 'DISMISS_SKILL_REPORT' },
-  { value: 'HIDE_SKILL' },
-  { value: 'ARCHIVE_SKILL' },
-  { value: 'UNHIDE_SKILL' },
-  { value: 'UNARCHIVE_SKILL' },
-  { value: 'YANK_SKILL_VERSION' },
-  // 插件侧治理动作与技能侧同名同序，避免审计表里存在“只能手输码”的动作。
-  { value: 'HIDE_PLUGIN' },
-  { value: 'UNHIDE_PLUGIN' },
-  { value: 'ARCHIVE_PLUGIN' },
-  { value: 'UNARCHIVE_PLUGIN' },
-  { value: 'YANK_PLUGIN_VERSION' },
-  { value: 'REBUILD_SEARCH_INDEX' },
+const ACTION_GROUPS: readonly AuditActionGroup[] = [
+  {
+    labelKey: 'auditLog.filterGroup.skillGovernance',
+    actions: [
+      'SKILL_SUBMIT_REVIEW',
+      'SKILL_CONFIRM_PUBLISH',
+      'SKILL_REVIEW_WITHDRAW',
+      'RERELEASE_SKILL_VERSION',
+      'DELETE_SKILL_VERSION',
+      'DELETE_SKILL_HARD',
+      'REVOKE_PROMOTION_TARGET',
+      'YANK_SKILL_VERSION',
+      'HIDE_SKILL',
+      'UNHIDE_SKILL',
+      'ARCHIVE_SKILL',
+      'UNARCHIVE_SKILL',
+      'SKILL_VISIBILITY_CHANGED',
+      'SKILL_VISIBILITY_SUBMITTED',
+    ],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.pluginGovernance',
+    actions: [
+      'PLUGIN_VERSION_ACCEPTED',
+      'PLUGIN_SUBMIT_REVIEW',
+      'PLUGIN_CONFIRM_PUBLISH',
+      'PLUGIN_REVIEW_WITHDRAW',
+      'RERELEASE_PLUGIN_VERSION',
+      'DELETE_PLUGIN_VERSION',
+      'DELETE_PLUGIN',
+      'PLUGIN_VERSION_LISTED',
+      'PLUGIN_VERSION_UPLOADED',
+      'PLUGIN_VERSION_AWAITING_REVIEW',
+      'PLUGIN_VERSION_PUBLISH_FAILED',
+      'PLUGIN_VERSION_PUBLISH_RETRY',
+      'PLUGIN_VERSION_REVIEW_APPROVED',
+      'PLUGIN_VERSION_REVIEW_REJECTED',
+      'PLUGIN_VISIBILITY_CHANGED',
+      'PLUGIN_VISIBILITY_SUBMITTED',
+      'YANK_PLUGIN_VERSION',
+      'HIDE_PLUGIN',
+      'UNHIDE_PLUGIN',
+      'ARCHIVE_PLUGIN',
+      'UNARCHIVE_PLUGIN',
+    ],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.review',
+    actions: [
+      'REVIEW_SUBMIT',
+      'REVIEW_APPROVE',
+      'REVIEW_REJECT',
+      'REVIEW_WITHDRAW',
+      'REPORT_SKILL',
+      'RESOLVE_SKILL_REPORT',
+      'DISMISS_SKILL_REPORT',
+    ],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.promotion',
+    actions: [
+      'PROMOTION_SUBMIT',
+      'PROMOTION_APPROVE',
+      'PROMOTION_REJECT',
+      'PROMOTION_REVOCATION_SUBMIT',
+      'PROMOTION_REVOCATION_APPROVE',
+      'PROMOTION_REVOCATION_REJECT',
+      'PROMOTION_REVOCATION_DIRECT',
+    ],
+  },
+  {
+    labelKey: 'auditLog.filterGroup.platform',
+    actions: ['COMPAT_PUBLISH', 'REBUILD_SEARCH_INDEX'],
+  },
 ]
 
 /**
@@ -70,7 +112,6 @@ const ACTION_OPTIONS: readonly AuditActionOption[] = [
  */
 export function AuditLogPage() {
   const { t, i18n } = useTranslation()
-  const allActionFilterValue = '__all_actions__'
   const [actionFilter, setActionFilter] = useState<string>('')
   const [userIdFilter, setUserIdFilter] = useState('')
   const [requestIdFilter, setRequestIdFilter] = useState('')
@@ -93,6 +134,19 @@ export function AuditLogPage() {
     page,
     size: 20,
   })
+
+  const actionGroups = useMemo<SearchableSelectGroup[]>(() => [
+    { options: [{ value: '', label: t('auditLog.filterAll'), keywords: 'all 全部' }] },
+    ...ACTION_GROUPS.map((group) => ({
+      label: t(group.labelKey),
+      options: group.actions.map((action) => ({
+        value: action,
+        label: resolveAuditActionLabel(action, t),
+        // 原始码作为检索词：英文界面下也能用 SUBMIT_REVIEW 这类码定位。
+        keywords: action,
+      })),
+    })),
+  ], [t])
 
   const formatDate = (dateString: string) => {
     return formatLocalDateTime(dateString, i18n.language)
@@ -134,27 +188,21 @@ export function AuditLogPage() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <Select
-            value={normalizeSelectValue(actionFilter) ?? allActionFilterValue}
+          <SearchableSelect
+            data-analytics-id="admin.audit.action.interact"
+            searchAnalyticsId="admin.audit.action.search"
+            aria-label={t('auditLog.actionFilterLabel')}
+            triggerClassName="w-[200px]"
+            value={actionFilter}
             onValueChange={(value) => {
-              setActionFilter(value === allActionFilterValue ? '' : value)
+              setActionFilter(value)
               setPage(0)
             }}
-          >
-            <SelectTrigger data-analytics-id="admin.audit.action.interact" className="w-[200px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {ACTION_OPTIONS.map((option) => (
-                <SelectItem data-analytics-id={option.value === '' ? 'admin.audit.action.all' : option.value === 'CLI_PUBLISH' ? 'admin.audit.action.cli.publish' : option.value === 'COMPAT_PUBLISH' ? 'admin.audit.action.compat.publish' : option.value === 'REVIEW_SUBMIT' ? 'admin.audit.action.review.submit' : option.value === 'REVIEW_APPROVE' ? 'admin.audit.action.review.approve' : option.value === 'REVIEW_REJECT' ? 'admin.audit.action.review.reject' : option.value === 'PROMOTION_SUBMIT' ? 'admin.audit.action.promotion.submit' : option.value === 'PROMOTION_APPROVE' ? 'admin.audit.action.promotion.approve' : option.value === 'PROMOTION_REJECT' ? 'admin.audit.action.promotion.reject' : option.value === 'REPORT_SKILL' ? 'admin.audit.action.report' : option.value === 'RESOLVE_SKILL_REPORT' ? 'admin.audit.action.report.resolve' : option.value === 'DISMISS_SKILL_REPORT' ? 'admin.audit.action.report.dismiss' : option.value === 'HIDE_SKILL' ? 'admin.audit.action.hide' : option.value === 'ARCHIVE_SKILL' ? 'admin.audit.action.archive' : option.value === 'UNHIDE_SKILL' ? 'admin.audit.action.unhide' : option.value === 'UNARCHIVE_SKILL' ? 'admin.audit.action.unarchive' : option.value === 'YANK_SKILL_VERSION' ? 'admin.audit.action.version.yank' : option.value === 'HIDE_PLUGIN' ? 'admin.audit.action.plugin.hide' : option.value === 'UNHIDE_PLUGIN' ? 'admin.audit.action.plugin.unhide' : option.value === 'ARCHIVE_PLUGIN' ? 'admin.audit.action.plugin.archive' : option.value === 'UNARCHIVE_PLUGIN' ? 'admin.audit.action.plugin.unarchive' : option.value === 'YANK_PLUGIN_VERSION' ? 'admin.audit.action.plugin.version.yank' : 'admin.audit.action.search.rebuild'}
-                  key={option.value || allActionFilterValue}
-                  value={option.value || allActionFilterValue}
-                >
-                  {option.labelKey ? t(option.labelKey) : resolveAuditActionLabel(option.value, t)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            groups={actionGroups}
+            placeholder={t('auditLog.filterAll')}
+            searchPlaceholder={t('auditLog.actionSearchPlaceholder')}
+            emptyText={t('auditLog.actionSearchEmpty')}
+          />
           <Input data-analytics-id="admin.audit.user.filter"
             placeholder={t('auditLog.userIdPlaceholder')}
             value={userIdFilter}
@@ -239,18 +287,26 @@ export function AuditLogPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {data.items.map((log) => (
-                  <TableRow key={log.id}>
-                    <TableCell>{formatDate(log.timestamp)}</TableCell>
-                    <TableCell className="font-medium">{log.action}</TableCell>
-                    <TableCell>{log.userId || '-'}</TableCell>
-                    <TableCell>{log.username || '-'}</TableCell>
-                    <TableCell>{log.ipAddress || '-'}</TableCell>
-                    <TableCell className="max-w-md truncate">
-                      {log.details || `${log.resourceType || '-'}:${log.resourceId || '-'}`}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                {data.items.map((log) => {
+                  const detail = log.details || `${log.resourceType || '-'}:${log.resourceId || '-'}`
+                  return (
+                    <TableRow key={log.id}>
+                      <TableCell>{formatDate(log.timestamp)}</TableCell>
+                      {/* 操作列展示本地化名称；未知码回退原始码，便于发现漏配文案的动作。 */}
+                      <TableCell className="whitespace-nowrap font-medium">
+                        {resolveAuditActionLabel(log.action, t)}
+                      </TableCell>
+                      <TableCell>{log.userId || '-'}</TableCell>
+                      <TableCell>{log.username || '-'}</TableCell>
+                      <TableCell>{log.ipAddress || '-'}</TableCell>
+                      <TableCell className="max-w-md">
+                        <Tooltip content={detail} className="w-full">
+                          <span className="block w-full truncate text-left">{detail}</span>
+                        </Tooltip>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           </Card>

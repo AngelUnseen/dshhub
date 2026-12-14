@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.notificationemail;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -62,7 +63,7 @@ class NotificationEmailDeliveryQueryServiceTest {
         verify(repository, never()).retry(anyLong(), any());
         service.retry(11, "admin", true);
         verify(repository).retry(11, now);
-        verify(audit).record(eq("admin"), eq("NOTIFICATION_EMAIL_RETRY"), eq("NOTIFICATION_EMAIL_DELIVERY"), eq(11L),
+        verify(audit).record(eq("admin"), eq(AuditAction.NOTIFICATION_EMAIL_RETRY), eq("NOTIFICATION_EMAIL_DELIVERY"), eq(11L),
                 isNull(), isNull(), isNull(),
                 eq("{\"previousStatus\":\"UNKNOWN\",\"duplicateRiskAcknowledged\":true,\"previousDeadline\":null,"
                    + "\"recoveryWindowReset\":true}"));

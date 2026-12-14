@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.notificationemail;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.support.PostgresTestImage;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -694,7 +695,7 @@ class NotificationEmailDeliveryPostgresTest {
         dispatcher((a, b, c, d, e) -> NotificationEmailSender.Result.TEMPORARY_FAILURE).process(restored);
         assertThat(repository.find(root.id()).orElseThrow().retryDeadline())
                 .isEqualTo(clock.instant().plusSeconds(901 + 86400));
-        verify(audit).record(eq("admin"), eq("NOTIFICATION_EMAIL_RETRY"), eq("NOTIFICATION_EMAIL_DELIVERY"),
+        verify(audit).record(eq("admin"), eq(AuditAction.NOTIFICATION_EMAIL_RETRY), eq("NOTIFICATION_EMAIL_DELIVERY"),
                 eq(root.id()), isNull(), isNull(), isNull(), contains("recoveryWindowReset"));
     }
 

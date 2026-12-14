@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -185,7 +186,7 @@ public class SkillLifecycleAppService {
         SkillVersion withdrawnVersion = reviewService.withdrawReview(skillVersion.getId(), userId, ownerPlatformRoles(skill, userId));
         auditLogService.record(
                 userId,
-                "REVIEW_WITHDRAW",
+                AuditAction.SKILL_REVIEW_WITHDRAW,
                 "SKILL_VERSION",
                 skillVersion.getId(),
                 null,
@@ -224,7 +225,7 @@ public class SkillLifecycleAppService {
         );
         auditLogService.record(
                 userId,
-                "RERELEASE_SKILL_VERSION",
+                AuditAction.RERELEASE_SKILL_VERSION,
                 "SKILL_VERSION",
                 skillVersion.getId(),
                 null,
@@ -260,7 +261,7 @@ public class SkillLifecycleAppService {
         );
         auditLogService.record(
                 userId,
-                "SUBMIT_REVIEW",
+                AuditAction.SKILL_SUBMIT_REVIEW,
                 "SKILL_VERSION",
                 skillVersion.getId(),
                 null,
@@ -302,7 +303,7 @@ public class SkillLifecycleAppService {
         }
         auditLogService.record(
                 userId,
-                "CONFIRM_PUBLISH",
+                AuditAction.SKILL_CONFIRM_PUBLISH,
                 "SKILL_VERSION",
                 skillVersion.getId(),
                 null,

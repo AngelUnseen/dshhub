@@ -3,6 +3,7 @@ package com.scb.dshhub.service.plugin;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -153,7 +154,7 @@ public class PluginRereleaseAppService {
         rereleased.setChangelog(source.getChangelog());
         pluginVersionRepository.save(rereleased);
 
-        auditLogService.record(actorUserId, "RERELEASE_PLUGIN_VERSION", "PLUGIN_VERSION", rereleased.getId(),
+        auditLogService.record(actorUserId, AuditAction.RERELEASE_PLUGIN_VERSION, "PLUGIN_VERSION", rereleased.getId(),
                 requestIdAccessor.current(), auditContext.clientIp(), auditContext.userAgent(),
                 AuditDetail.builder().put("sourceVersion", source.getVersion()).put("targetVersion", target)
                         .put("sourceVersionId", source.getId()).build());

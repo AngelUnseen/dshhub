@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.suite;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -83,7 +84,7 @@ public class SkillSuiteDraftService {
         // The transaction rolls the draft back if any exact member changed during creation.
         publicationValidator.validate(suite, version);
         auditLogService.record(
-                context.actorUserId(), "CREATE_SKILL_SUITE_DRAFT", "SKILL_SUITE_VERSION",
+                context.actorUserId(), AuditAction.CREATE_SKILL_SUITE_DRAFT, "SKILL_SUITE_VERSION",
                 version.getId(), context.requestId(), context.clientIp(), context.userAgent(),
                 AuditDetail.builder()
                         .put("suiteId", suite.getId())
@@ -155,7 +156,7 @@ public class SkillSuiteDraftService {
                 version, command.members(), command.entrySkillVersionId());
         publicationValidator.validate(suite, version);
         auditLogService.record(
-                context.actorUserId(), "UPDATE_SKILL_SUITE_DRAFT", "SKILL_SUITE_VERSION",
+                context.actorUserId(), AuditAction.UPDATE_SKILL_SUITE_DRAFT, "SKILL_SUITE_VERSION",
                 versionId, context.requestId(), context.clientIp(), context.userAgent(),
                 AuditDetail.builder()
                         .put("suiteId", suiteId)
@@ -226,7 +227,7 @@ public class SkillSuiteDraftService {
                 version, command.members(), command.entrySkillVersionId());
         publicationValidator.validate(suite, version);
         auditLogService.record(
-                context.actorUserId(), "CREATE_SKILL_SUITE_VERSION_DRAFT", "SKILL_SUITE_VERSION",
+                context.actorUserId(), AuditAction.CREATE_SKILL_SUITE_VERSION_DRAFT, "SKILL_SUITE_VERSION",
                 version.getId(), context.requestId(), context.clientIp(), context.userAgent(),
                 AuditDetail.builder()
                         .put("suiteId", suite.getId())

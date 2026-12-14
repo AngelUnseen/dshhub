@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.report;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.ReportResolvedEvent;
@@ -78,7 +79,7 @@ public class SkillReportService {
                 reason.trim(),
                 normalize(details)
         ));
-        auditLogService.record(reporterId, "REPORT_SKILL", "SKILL", skillId, null, clientIp, userAgent,
+        auditLogService.record(reporterId, AuditAction.REPORT_SKILL, "SKILL", skillId, null, clientIp, userAgent,
                 AuditDetail.of("reportId", saved.getId()));
         eventPublisher.publishEvent(new ReportSubmittedEvent(
                 saved.getId(), saved.getSkillId(), saved.getReporterId()));
@@ -112,7 +113,7 @@ public class SkillReportService {
         report.setHandleComment(normalize(comment));
         report.setHandledAt(currentTime());
         SkillReport saved = skillReportRepository.save(report);
-        auditLogService.record(actorUserId, "RESOLVE_SKILL_REPORT", "SKILL_REPORT", reportId, null, clientIp, userAgent, null);
+        auditLogService.record(actorUserId, AuditAction.RESOLVE_SKILL_REPORT, "SKILL_REPORT", reportId, null, clientIp, userAgent, null);
         eventPublisher.publishEvent(new ReportResolvedEvent(
                 saved.getId(), saved.getSkillId(), actorUserId, saved.getReporterId(), "resolved"));
         governanceNotificationService.notifyUser(
@@ -138,7 +139,7 @@ public class SkillReportService {
         report.setHandleComment(normalize(comment));
         report.setHandledAt(currentTime());
         SkillReport saved = skillReportRepository.save(report);
-        auditLogService.record(actorUserId, "DISMISS_SKILL_REPORT", "SKILL_REPORT", reportId, null, clientIp, userAgent, null);
+        auditLogService.record(actorUserId, AuditAction.DISMISS_SKILL_REPORT, "SKILL_REPORT", reportId, null, clientIp, userAgent, null);
         eventPublisher.publishEvent(new ReportResolvedEvent(
                 saved.getId(), saved.getSkillId(), actorUserId, saved.getReporterId(), "dismissed"));
         governanceNotificationService.notifyUser(

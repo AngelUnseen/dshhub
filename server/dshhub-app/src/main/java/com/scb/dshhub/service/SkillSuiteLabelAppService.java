@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.repository.SkillSuiteLabelQueryRepository;
 
 import com.scb.dshhub.domain.audit.AuditDetail;
@@ -84,7 +85,7 @@ public class SkillSuiteLabelAppService {
         SkillSuite suite = resolveSuite(namespaceSlug, suiteSlug);
         SkillSuiteLabel attached = suiteLabelService.attachLabel(
                 suite.getId(), labelSlug, userId, roles(namespaceRoles), roles(platformRoles));
-        recordAudit("SKILL_SUITE_LABEL_ATTACH", userId, suite.getId(), labelSlug, auditContext);
+        recordAudit(AuditAction.SKILL_SUITE_LABEL_ATTACH, userId, suite.getId(), labelSlug, auditContext);
         return projectionService.labelsBySuiteIds(List.of(attached.getSuiteId()))
                 .getOrDefault(attached.getSuiteId(), List.of()).stream()
                 .filter(label -> label.slug().equalsIgnoreCase(labelSlug.trim()))
@@ -105,7 +106,7 @@ public class SkillSuiteLabelAppService {
         SkillSuite suite = resolveSuite(namespaceSlug, suiteSlug);
         suiteLabelService.detachLabel(
                 suite.getId(), labelSlug, userId, roles(namespaceRoles), roles(platformRoles));
-        recordAudit("SKILL_SUITE_LABEL_DETACH", userId, suite.getId(), labelSlug, auditContext);
+        recordAudit(AuditAction.SKILL_SUITE_LABEL_DETACH, userId, suite.getId(), labelSlug, auditContext);
         return new MessageResponse("Suite label detached");
     }
 
@@ -132,7 +133,7 @@ public class SkillSuiteLabelAppService {
     }
 
     private void recordAudit(
-            String action,
+            AuditAction action,
             String userId,
             Long suiteId,
             String labelSlug,

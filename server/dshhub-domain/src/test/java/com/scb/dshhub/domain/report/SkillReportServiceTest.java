@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.report;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -79,7 +80,7 @@ class SkillReportServiceTest {
 
         assertThat(report.getStatus()).isEqualTo(SkillReportStatus.PENDING);
         assertThat(report.getReason()).isEqualTo("Inappropriate content");
-        verify(auditLogService).record("user-1", "REPORT_SKILL", "SKILL", 10L, null, "127.0.0.1", "JUnit", "{\"reportId\":99}");
+        verify(auditLogService).record("user-1", AuditAction.REPORT_SKILL, "SKILL", 10L, null, "127.0.0.1", "JUnit", "{\"reportId\":99}");
     }
 
     @Test

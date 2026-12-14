@@ -9,6 +9,7 @@ import com.scb.dshhub.auth.settings.LocalAuthSettings;
 import com.scb.dshhub.auth.settings.LocalAuthSettingsService;
 import com.scb.dshhub.auth.settings.SystemSetting;
 import com.scb.dshhub.auth.settings.SystemSettingRepository;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -73,7 +74,7 @@ public class SystemAuthSettingsAppService {
                 LocalAuthSettingsService.PASSWORD_LOGIN_KEY, request.passwordLoginEnabled(),
                 LocalAuthSettingsService.SELF_REGISTRATION_KEY, request.selfRegistrationEnabled()), actorUserId);
         settings.saveAndFlush(setting);
-        record(actorUserId, "SYSTEM_AUTH_SETTINGS_UPDATE", "SYSTEM_SETTING", setting.getId(), context,
+        record(actorUserId, AuditAction.SYSTEM_AUTH_SETTINGS_UPDATE, "SYSTEM_SETTING", setting.getId(), context,
                 AuditDetail.builder().put("previous", previous).put("current", setting.getValue()).build());
         return getLocalSettings();
     }
@@ -106,7 +107,7 @@ public class SystemAuthSettingsAppService {
         } catch (DataIntegrityViolationException duplicate) {
             throw new DomainConflictException("error.system.roleGrant.duplicate");
         }
-        record(actorUserId, "INITIAL_ROLE_RULE_CREATE", "EXTERNAL_ROLE_GRANT_RULE", rule.getId(), context,
+        record(actorUserId, AuditAction.INITIAL_ROLE_RULE_CREATE, "EXTERNAL_ROLE_GRANT_RULE", rule.getId(), context,
                 AuditDetail.builder().put("provider", provider).put("roleCode", role.getCode()).build());
         return toResponse(rule);
     }
@@ -121,7 +122,7 @@ public class SystemAuthSettingsAppService {
         Role role = validRole(request.roleCode());
         rule.update(role, actorUserId);
         rules.saveAndFlush(rule);
-        record(actorUserId, "INITIAL_ROLE_RULE_UPDATE", "EXTERNAL_ROLE_GRANT_RULE", rule.getId(), context,
+        record(actorUserId, AuditAction.INITIAL_ROLE_RULE_UPDATE, "EXTERNAL_ROLE_GRANT_RULE", rule.getId(), context,
                 AuditDetail.builder().put("oldRole", oldRole).put("newRole", role.getCode()).build());
         return toResponse(rule);
     }
@@ -134,7 +135,7 @@ public class SystemAuthSettingsAppService {
         requireActiveVersion(rule, expectedVersion);
         rule.disable(actorUserId);
         rules.saveAndFlush(rule);
-        record(actorUserId, "INITIAL_ROLE_RULE_DISABLE", "EXTERNAL_ROLE_GRANT_RULE", rule.getId(), context,
+        record(actorUserId, AuditAction.INITIAL_ROLE_RULE_DISABLE, "EXTERNAL_ROLE_GRANT_RULE", rule.getId(), context,
                 AuditDetail.of("status", rule.getStatus().name()));
         return toResponse(rule);
     }
@@ -185,7 +186,7 @@ public class SystemAuthSettingsAppService {
                 rule.getGrantedUserId(), rule.getGrantedAt(), rule.getVersion(), rule.getUpdatedAt());
     }
 
-    private void record(String actor, String action, String targetType, Long targetId,
+    private void record(String actor, AuditAction action, String targetType, Long targetId,
                         AuditRequestContext context, String detail) {
         auditLog.record(actor, action, targetType, targetId, requestIds.current(),
                 context.clientIp(), context.userAgent(), detail);

@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.skill.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -135,7 +136,7 @@ class SkillGovernanceServiceTest {
         assertThat(result.isHidden()).isTrue();
         assertThat(result.getHiddenBy()).isEqualTo("admin");
         assertThat(result.getHiddenAt()).isEqualTo(Instant.now(CLOCK));
-        verify(auditLogService).record("admin", "HIDE_SKILL", "SKILL", 10L, null, "127.0.0.1", "JUnit", "{\"reason\":\"policy\"}");
+        verify(auditLogService).record("admin", AuditAction.HIDE_SKILL, "SKILL", 10L, null, "127.0.0.1", "JUnit", "{\"reason\":\"policy\"}");
     }
 
     @Test
@@ -147,7 +148,7 @@ class SkillGovernanceServiceTest {
 
         service.hideSkill(10L, "admin", "127.0.0.1", "JUnit", "req-1", "policy");
 
-        verify(auditLogService).record("admin", "HIDE_SKILL", "SKILL", 10L, "req-1", "127.0.0.1", "JUnit",
+        verify(auditLogService).record("admin", AuditAction.HIDE_SKILL, "SKILL", 10L, "req-1", "127.0.0.1", "JUnit",
                 "{\"reason\":\"policy\"}");
     }
 
@@ -161,7 +162,7 @@ class SkillGovernanceServiceTest {
         Skill result = service.archiveSkill(10L, "owner", Map.of(), "127.0.0.1", "JUnit", "cleanup");
 
         assertThat(result.getStatus()).isEqualTo(SkillStatus.ARCHIVED);
-        verify(auditLogService).record("owner", "ARCHIVE_SKILL", "SKILL", 10L, null, "127.0.0.1", "JUnit", "{\"reason\":\"cleanup\"}");
+        verify(auditLogService).record("owner", AuditAction.ARCHIVE_SKILL, "SKILL", 10L, null, "127.0.0.1", "JUnit", "{\"reason\":\"cleanup\"}");
         var archived = org.mockito.ArgumentCaptor.forClass(SkillStatusChangedEvent.class);
         verify(eventPublisher).publishEvent(archived.capture());
         assertThat(archived.getValue().snapshot().actorId()).isEqualTo("owner");
@@ -179,7 +180,7 @@ class SkillGovernanceServiceTest {
         Skill result = service.unarchiveSkill(10L, "owner", Map.of(), "127.0.0.1", "JUnit");
 
         assertThat(result.getStatus()).isEqualTo(SkillStatus.ACTIVE);
-        verify(auditLogService).record("owner", "UNARCHIVE_SKILL", "SKILL", 10L, null, "127.0.0.1", "JUnit", null);
+        verify(auditLogService).record("owner", AuditAction.UNARCHIVE_SKILL, "SKILL", 10L, null, "127.0.0.1", "JUnit", null);
         var restored = org.mockito.ArgumentCaptor.forClass(SkillStatusChangedEvent.class);
         verify(eventPublisher).publishEvent(restored.capture());
         assertThat(restored.getValue().snapshot().actorId()).isEqualTo("owner");
@@ -211,7 +212,7 @@ class SkillGovernanceServiceTest {
         assertThat(result.getYankedBy()).isEqualTo("admin");
         assertThat(result.getYankedAt()).isEqualTo(Instant.now(CLOCK));
         verify(skillVersionRepository).findByIdForUpdate(22L);
-        verify(auditLogService).record("admin", "YANK_SKILL_VERSION", "SKILL_VERSION", 22L, "req-1", "127.0.0.1", "JUnit", "{\"reason\":\"broken\"}");
+        verify(auditLogService).record("admin", AuditAction.YANK_SKILL_VERSION, "SKILL_VERSION", 22L, "req-1", "127.0.0.1", "JUnit", "{\"reason\":\"broken\"}");
     }
 
     @Test
@@ -229,7 +230,7 @@ class SkillGovernanceServiceTest {
         assertThat(result.getStatus()).isEqualTo(SkillVersionStatus.YANKED);
         assertThat(result.getYankedBy()).isEqualTo("owner");
         assertThat(result.isDownloadReady()).isFalse();
-        verify(auditLogService).record("owner", "YANK_SKILL_VERSION", "SKILL_VERSION", 22L, null, "127.0.0.1", "JUnit", "{\"reason\":\"broken\"}");
+        verify(auditLogService).record("owner", AuditAction.YANK_SKILL_VERSION, "SKILL_VERSION", 22L, null, "127.0.0.1", "JUnit", "{\"reason\":\"broken\"}");
         var yanked = org.mockito.ArgumentCaptor.forClass(com.scb.dshhub.domain.event.SkillVersionYankedEvent.class);
         verify(eventPublisher).publishEvent(yanked.capture());
         assertThat(yanked.getValue().snapshot().actorId()).isEqualTo("owner");
@@ -422,7 +423,7 @@ class SkillGovernanceServiceTest {
         verify(skillFileRepository).deleteByVersionId(2L);
         verify(securityScanService).softDeleteByVersionId(2L);
         verify(skillVersionRepository).delete(version);
-        verify(auditLogService).record("owner", "DELETE_SKILL_VERSION", "SKILL_VERSION", 2L, null, "127.0.0.1", "JUnit", "{\"version\":\"1.0.0\"}");
+        verify(auditLogService).record("owner", AuditAction.DELETE_SKILL_VERSION, "SKILL_VERSION", 2L, null, "127.0.0.1", "JUnit", "{\"version\":\"1.0.0\"}");
     }
 
     @Test

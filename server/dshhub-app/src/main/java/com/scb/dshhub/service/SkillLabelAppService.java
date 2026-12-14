@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.label.LabelDefinition;
@@ -106,7 +107,7 @@ public class SkillLabelAppService {
                 platformRoles(userId)
         );
         TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
-        recordAudit("SKILL_LABEL_ATTACH", userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        recordAudit(AuditAction.SKILL_LABEL_ATTACH, userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return toDtos(List.of(attached)).getFirst();
     }
 
@@ -129,7 +130,7 @@ public class SkillLabelAppService {
                 platformRoles(userId)
         );
         TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkill(skill.getId()));
-        recordAudit("SKILL_LABEL_DETACH", userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        recordAudit(AuditAction.SKILL_LABEL_DETACH, userId, skill.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return new MessageResponse("Label detached");
     }
 
@@ -171,7 +172,7 @@ public class SkillLabelAppService {
         return userId == null ? Set.of() : rbacService.getUserRoleCodes(userId);
     }
 
-    private void recordAudit(String action,
+    private void recordAudit(AuditAction action,
                              String userId,
                              Long targetId,
                              AuditRequestContext auditContext,

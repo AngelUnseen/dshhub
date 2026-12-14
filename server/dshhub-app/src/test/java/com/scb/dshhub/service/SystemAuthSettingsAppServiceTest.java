@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -71,7 +72,7 @@ class SystemAuthSettingsAppServiceTest {
         org.assertj.core.api.Assertions.assertThat(current.getValue().get("passwordLoginEnabled")).isEqualTo(false);
         verify(settings).saveAndFlush(current);
         verify(audit).record(org.mockito.ArgumentMatchers.eq("admin"),
-                org.mockito.ArgumentMatchers.eq("SYSTEM_AUTH_SETTINGS_UPDATE"),
+                org.mockito.ArgumentMatchers.eq(AuditAction.SYSTEM_AUTH_SETTINGS_UPDATE),
                 org.mockito.ArgumentMatchers.eq("SYSTEM_SETTING"),
                 org.mockito.ArgumentMatchers.eq(1L), org.mockito.ArgumentMatchers.eq(null),
                 org.mockito.ArgumentMatchers.eq("127.0.0.1"),

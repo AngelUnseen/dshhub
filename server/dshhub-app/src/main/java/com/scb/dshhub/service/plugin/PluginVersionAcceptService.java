@@ -1,6 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.plugin.Plugin;
@@ -151,7 +152,7 @@ public class PluginVersionAcceptService {
                     .ifPresent(reviewTasks::delete);
             pending.withdrawReview();
             versions.save(pending);
-            auditLogService.record(actorId, "REVIEW_WITHDRAW", "PLUGIN_VERSION", pending.getId(),
+            auditLogService.record(actorId, AuditAction.PLUGIN_REVIEW_WITHDRAW, "PLUGIN_VERSION", pending.getId(),
                     requestIdAccessor.current(), null, null,
                     toJson(Map.of("version", pending.getVersion(), "reason", "superseded_by_publish")));
         }
@@ -395,7 +396,7 @@ public class PluginVersionAcceptService {
         detail.put("sha512", pkg.sha512());
         detail.put("avatar", avatarAttached);
         // 刻意不写对象键与上传文件名：裸对象 key 不进审计 detail（决策定稿 §四「不外溢」）。
-        auditLogService.record(version.getCreatedBy(), PluginPublishAppService.AUDIT_ACTION_ACCEPTED,
+        auditLogService.record(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_ACCEPTED,
                 "PLUGIN_VERSION", version.getId(), requestIdAccessor.current(),
                 auditContext == null ? null : auditContext.clientIp(),
                 auditContext == null ? null : auditContext.userAgent(),

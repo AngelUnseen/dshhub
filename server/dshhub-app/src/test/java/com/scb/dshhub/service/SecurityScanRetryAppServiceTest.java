@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.security.ScanTask;
@@ -84,7 +85,7 @@ class SecurityScanRetryAppServiceTest {
         assertThat(result.status()).isEqualTo("SCANNING");
         verify(securityScanService).retryStoredBundleScan(version, "packages/8/42/bundle.zip", "owner-1");
         verify(auditLogService).record(
-                "owner-1", "RETRY_SECURITY_SCAN", "SKILL_VERSION", 42L,
+                "owner-1", AuditAction.PLUGIN_SECURITY_SCAN_RETRY, "SKILL_VERSION", 42L,
                 null, "127.0.0.1", "test", "{\"taskId\":\"task-new\",\"version\":\"1.0.0\"}");
     }
 

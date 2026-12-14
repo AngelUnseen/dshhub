@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
@@ -45,7 +46,7 @@ public class SkillVisibilityAppService {
         if (task != null) {
             avatars.attachScopeToReview(skill.getId(), target, task, actor, context);
         }
-        audit.record(actor, task == null ? "SKILL_VISIBILITY_CHANGED" : "SKILL_VISIBILITY_SUBMITTED", "SKILL",
+        audit.record(actor, task == null ? AuditAction.SKILL_VISIBILITY_CHANGED : AuditAction.SKILL_VISIBILITY_SUBMITTED, "SKILL",
                 skill.getId(), requestIds.current(), context.clientIp(), context.userAgent(),
                 AuditDetail.builder().put("previousVisibility", previous.name()).put("targetVisibility", target.name())
                         .put("reviewTaskId", task == null ? null : task.getId()).build());

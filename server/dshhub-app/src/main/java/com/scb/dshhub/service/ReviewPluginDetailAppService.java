@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.rbac.RbacService;
 import com.scb.dshhub.cache.PluginStagedFileIndexCache;
 import com.scb.dshhub.config.PluginStagedFileProperties;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -434,15 +435,15 @@ public class ReviewPluginDetailAppService {
     }
 
     private enum Operation {
-        LIST("PLUGIN_VERSION_FILES_VIEWED"),
-        TEXT("PLUGIN_VERSION_FILE_VIEWED"),
-        DOWNLOAD("PLUGIN_VERSION_FILE_DOWNLOADED"),
+        LIST(AuditAction.PLUGIN_VERSION_FILES_VIEWED),
+        TEXT(AuditAction.PLUGIN_VERSION_FILE_VIEWED),
+        DOWNLOAD(AuditAction.PLUGIN_VERSION_FILE_DOWNLOADED),
         /** 整包下载：审核员离线核对整个暂存包，与逐文件下载同为可追溯动作。 */
-        PACKAGE("PLUGIN_VERSION_PACKAGE_DOWNLOADED");
+        PACKAGE(AuditAction.PLUGIN_VERSION_PACKAGE_DOWNLOADED);
 
-        private final String versionAction;
+        private final AuditAction versionAction;
 
-        Operation(String versionAction) {
+        Operation(AuditAction versionAction) {
             this.versionAction = versionAction;
         }
     }

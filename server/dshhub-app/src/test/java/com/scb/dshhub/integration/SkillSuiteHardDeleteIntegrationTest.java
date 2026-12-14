@@ -1,5 +1,6 @@
 package com.scb.dshhub.integration;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.support.PostgresTestImage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -248,7 +249,7 @@ class SkillSuiteHardDeleteIntegrationTest {
 
         doThrow(new IllegalStateException("forced audit failure after publication"))
                 .when(auditLogService).record(
-                        eq("approval-owner"), eq("APPROVE_SKILL_SUITE_REVIEW"),
+                        eq("approval-owner"), eq(AuditAction.APPROVE_SKILL_SUITE_REVIEW),
                         eq("REVIEW_TASK"), eq(fixture.reviewTaskId()),
                         org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
                         org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());

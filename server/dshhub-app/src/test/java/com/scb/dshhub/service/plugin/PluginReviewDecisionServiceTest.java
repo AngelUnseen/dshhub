@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -120,7 +121,7 @@ class PluginReviewDecisionServiceTest {
         verifyNoInteractions(index);
 
         var detail = ArgumentCaptor.forClass(String.class);
-        verify(audit).record(eq(reviewer), eq(approve ? "PLUGIN_REVIEW_APPROVED" : "PLUGIN_VERSION_REJECTED"),
+        verify(audit).record(eq(reviewer), eq(approve ? AuditAction.PLUGIN_VERSION_REVIEW_APPROVED : AuditAction.PLUGIN_VERSION_REVIEW_REJECTED),
                 eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), detail.capture());
         var json = mapper.readTree(detail.getValue());
         assertThat(json.path("selfReview").isBoolean()).isTrue();
@@ -152,11 +153,11 @@ class PluginReviewDecisionServiceTest {
         verify(version, never()).queueInternalPublication();
         verify(version).markPublished(any(Instant.class));
         verify(index).rebuild();
-        var actions = ArgumentCaptor.forClass(String.class);
+        var actions = ArgumentCaptor.forClass(AuditAction.class);
         verify(audit, Mockito.times(2)).record(eq("admin"), actions.capture(),
                 eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), anyString());
         assertThat(actions.getAllValues()).containsExactly(
-                "PLUGIN_REVIEW_APPROVED", "PLUGIN_VERSION_LISTED");
+                AuditAction.PLUGIN_VERSION_REVIEW_APPROVED, AuditAction.PLUGIN_VERSION_LISTED);
     }
 
     @Test
@@ -292,11 +293,11 @@ class PluginReviewDecisionServiceTest {
                 com.scb.dshhub.domain.review.ReviewDecisionMethod.SYSTEM_AUTOMATIC, "scan-1");
         verify(version).markPublished(any(Instant.class));
         verify(index).rebuild();
-        var actions = ArgumentCaptor.forClass(String.class);
+        var actions = ArgumentCaptor.forClass(AuditAction.class);
         verify(audit, Mockito.times(2)).record(eq("system"), actions.capture(),
                 eq("PLUGIN_VERSION"), eq(VERSION_ID), eq("request-test"), isNull(), isNull(), anyString());
         assertThat(actions.getAllValues()).containsExactly(
-                "PLUGIN_REVIEW_APPROVED", "PLUGIN_VERSION_LISTED");
+                AuditAction.PLUGIN_VERSION_REVIEW_APPROVED, AuditAction.PLUGIN_VERSION_LISTED);
     }
 
     @Test
@@ -338,7 +339,7 @@ class PluginReviewDecisionServiceTest {
         assertThat(task.getStatus()).isEqualTo(ReviewTaskStatus.PENDING);
         verifyNoInteractions(index, publicationTasks);
         verify(plugins, never()).findLockedById(anyLong());
-        verify(audit, never()).record(any(), anyString(), anyString(), anyLong(), any(), any(), any(), any());
+        verify(audit, never()).record(any(), any(AuditAction.class), anyString(), anyLong(), any(), any(), any(), any());
     }
 
     @Test

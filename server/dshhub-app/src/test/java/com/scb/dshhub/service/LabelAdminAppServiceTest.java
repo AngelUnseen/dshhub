@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.label.LabelDefinition;
 import com.scb.dshhub.domain.label.LabelDefinitionService;
@@ -69,7 +70,7 @@ class LabelAdminAppServiceTest {
         assertThat(response.slug()).isEqualTo("official");
         assertThat(response.translations()).extracting(com.scb.dshhub.dto.LabelTranslationResponse::displayName)
                 .containsExactly("Official");
-        verify(auditLogService).record(eq("admin"), eq("LABEL_CREATE"), eq("LABEL"), eq(10L), any(), eq("127.0.0.1"), eq("JUnit"), eq("{\"slug\":\"official\"}"));
+        verify(auditLogService).record(eq("admin"), eq(AuditAction.LABEL_CREATE), eq("LABEL"), eq(10L), any(), eq("127.0.0.1"), eq("JUnit"), eq("{\"slug\":\"official\"}"));
         verify(labelSearchSyncService, never()).rebuildSkills(any());
     }
 
@@ -103,7 +104,7 @@ class LabelAdminAppServiceTest {
 
         assertThat(response.type()).isEqualTo("PRIVILEGED");
         verify(labelSearchSyncService).rebuildSkills(List.of(100L, 200L));
-        verify(auditLogService).record(eq("admin"), eq("LABEL_UPDATE"), eq("LABEL"), eq(10L), any(), eq("127.0.0.1"), eq("JUnit"), eq("{\"slug\":\"official\"}"));
+        verify(auditLogService).record(eq("admin"), eq(AuditAction.LABEL_UPDATE), eq("LABEL"), eq(10L), any(), eq("127.0.0.1"), eq("JUnit"), eq("{\"slug\":\"official\"}"));
     }
 
     @Test
@@ -120,7 +121,7 @@ class LabelAdminAppServiceTest {
 
         verify(labelDefinitionService).delete("official", Set.of("SUPER_ADMIN"));
         verify(labelSearchSyncService).rebuildSkills(List.of(100L, 300L));
-        verify(auditLogService).record(eq("admin"), eq("LABEL_DELETE"), eq("LABEL"), eq(10L), any(), eq("127.0.0.1"), eq("JUnit"), eq("{\"slug\":\"official\"}"));
+        verify(auditLogService).record(eq("admin"), eq(AuditAction.LABEL_DELETE), eq("LABEL"), eq(10L), any(), eq("127.0.0.1"), eq("JUnit"), eq("{\"slug\":\"official\"}"));
     }
 
     @Test
@@ -146,7 +147,7 @@ class LabelAdminAppServiceTest {
 
         assertThat(responses).hasSize(2);
         verify(labelDefinitionService).updateSortOrders(any(), eq(Set.of("SUPER_ADMIN")));
-        verify(auditLogService).record(eq("admin"), eq("LABEL_SORT_ORDER_UPDATE"), eq("LABEL"), eq(null), any(), eq("127.0.0.1"), eq("JUnit"), eq("{\"count\":2}"));
+        verify(auditLogService).record(eq("admin"), eq(AuditAction.LABEL_SORT_ORDER_UPDATE), eq("LABEL"), eq(null), any(), eq("127.0.0.1"), eq("JUnit"), eq("{\"count\":2}"));
     }
 
     private LabelDefinition label(Long id, String slug, LabelType type, boolean visibleInFilter, int sortOrder) {

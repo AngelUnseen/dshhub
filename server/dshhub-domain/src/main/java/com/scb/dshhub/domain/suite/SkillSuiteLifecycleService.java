@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.suite;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.SkillSuiteReviewSubmittedEvent;
@@ -97,7 +98,7 @@ public class SkillSuiteLifecycleService {
         ReviewTask task = reviewTaskRepository.save(ReviewTask.forSuiteVersion(
                 versionId, suiteId, loaded.suite().getNamespaceId(),
                 loaded.version().getVersion(), context.actorUserId()));
-        audit(context, "SUBMIT_SKILL_SUITE_REVIEW", "SKILL_SUITE_VERSION", versionId, null);
+        audit(context, AuditAction.SUBMIT_SKILL_SUITE_REVIEW, "SKILL_SUITE_VERSION", versionId, null);
         eventPublisher.publishEvent(new SkillSuiteReviewSubmittedEvent(
                 task.getId(), suiteId, versionId, context.actorUserId(), loaded.suite().getNamespaceId()));
         log.info("Suite review submitted [suiteId={}, versionId={}, actorId={}, requestId={}]",
@@ -122,7 +123,7 @@ public class SkillSuiteLifecycleService {
         }
         publicationValidator.validateForPublication(loaded.suite(), loaded.version());
         publish(loaded.suite(), loaded.version(), context.actorUserId());
-        audit(context, "PUBLISH_SKILL_SUITE_VERSION", "SKILL_SUITE_VERSION", versionId, null);
+        audit(context, AuditAction.PUBLISH_SKILL_SUITE_VERSION, "SKILL_SUITE_VERSION", versionId, null);
         log.info("Private Suite published [suiteId={}, versionId={}, actorId={}, requestId={}]",
                 suiteId, versionId, context.actorUserId(), context.requestId());
         return loaded.version();
@@ -140,7 +141,7 @@ public class SkillSuiteLifecycleService {
         publicationValidator.validateForPublication(loaded.suite(), loaded.version());
         completeTask(task, ReviewTaskStatus.APPROVED, context.actorUserId(), comment);
         publish(loaded.suite(), loaded.version(), context.actorUserId());
-        audit(context, "APPROVE_SKILL_SUITE_REVIEW", "REVIEW_TASK", reviewTaskId,
+        audit(context, AuditAction.APPROVE_SKILL_SUITE_REVIEW, "REVIEW_TASK", reviewTaskId,
                 AuditDetail.of("suiteVersionId", loaded.version().getId()));
         eventPublisher.publishEvent(new SkillSuiteReviewCompletedEvent(
                 task.getId(), loaded.suite().getId(), loaded.version().getId(), task.getSubmittedBy(),
@@ -164,7 +165,7 @@ public class SkillSuiteLifecycleService {
         completeTask(task, ReviewTaskStatus.REJECTED, context.actorUserId(), comment);
         loaded.version().setStatus(SkillSuiteVersionStatus.REJECTED);
         versionRepository.save(loaded.version());
-        audit(context, "REJECT_SKILL_SUITE_REVIEW", "REVIEW_TASK", reviewTaskId,
+        audit(context, AuditAction.REJECT_SKILL_SUITE_REVIEW, "REVIEW_TASK", reviewTaskId,
                 AuditDetail.of("suiteVersionId", loaded.version().getId()));
         eventPublisher.publishEvent(new SkillSuiteReviewCompletedEvent(
                 task.getId(), loaded.suite().getId(), loaded.version().getId(), task.getSubmittedBy(),
@@ -187,7 +188,7 @@ public class SkillSuiteLifecycleService {
         loaded.version().setStatus(SkillSuiteVersionStatus.DRAFT);
         versionRepository.save(loaded.version());
         reviewTaskRepository.delete(task);
-        audit(context, "WITHDRAW_SKILL_SUITE_REVIEW", "SKILL_SUITE_VERSION",
+        audit(context, AuditAction.WITHDRAW_SKILL_SUITE_REVIEW, "SKILL_SUITE_VERSION",
                 loaded.version().getId(), null);
         log.info("Suite review withdrawn [reviewTaskId={}, suiteId={}, versionId={}, actorId={}, requestId={}]",
                 reviewTaskId, loaded.suite().getId(), loaded.version().getId(),
@@ -204,7 +205,7 @@ public class SkillSuiteLifecycleService {
         }
         loaded.version().setStatus(SkillSuiteVersionStatus.DRAFT);
         versionRepository.save(loaded.version());
-        audit(context, "REOPEN_SKILL_SUITE_VERSION", "SKILL_SUITE_VERSION", versionId, null);
+        audit(context, AuditAction.REOPEN_SKILL_SUITE_VERSION, "SKILL_SUITE_VERSION", versionId, null);
         log.info("Rejected Suite reopened [suiteId={}, versionId={}, actorId={}, requestId={}]",
                 suiteId, versionId, context.actorUserId(), context.requestId());
         return loaded.version();
@@ -237,7 +238,7 @@ public class SkillSuiteLifecycleService {
             loaded.suite().setUpdatedBy(context.actorUserId());
             suiteRepository.save(loaded.suite());
         }
-        audit(context, "YANK_SKILL_SUITE_VERSION", "SKILL_SUITE_VERSION", versionId,
+        audit(context, AuditAction.YANK_SKILL_SUITE_VERSION, "SKILL_SUITE_VERSION", versionId,
                 AuditDetail.of("reason", reason));
         log.info("Suite version yanked [suiteId={}, versionId={}, actorId={}, requestId={}]",
                 suiteId, versionId, context.actorUserId(), context.requestId());
@@ -256,7 +257,7 @@ public class SkillSuiteLifecycleService {
         suite.setHiddenBy(hidden ? context.actorUserId() : null);
         suite.setUpdatedBy(context.actorUserId());
         suiteRepository.save(suite);
-        String action = hidden ? "HIDE_SKILL_SUITE" : "RESTORE_SKILL_SUITE";
+        AuditAction action = hidden ? AuditAction.HIDE_SKILL_SUITE : AuditAction.RESTORE_SKILL_SUITE;
         audit(context, action, "SKILL_SUITE", suiteId, null);
         log.info("Suite visibility overlay changed [suiteId={}, hidden={}, actorId={}, requestId={}]",
                 suiteId, hidden, context.actorUserId(), context.requestId());
@@ -274,7 +275,7 @@ public class SkillSuiteLifecycleService {
         suite.setStatus(target);
         suite.setUpdatedBy(context.actorUserId());
         suiteRepository.save(suite);
-        String action = archived ? "ARCHIVE_SKILL_SUITE" : "UNARCHIVE_SKILL_SUITE";
+        AuditAction action = archived ? AuditAction.ARCHIVE_SKILL_SUITE : AuditAction.UNARCHIVE_SKILL_SUITE;
         audit(context, action, "SKILL_SUITE", suiteId, null);
         log.info("Suite container status changed [suiteId={}, status={}, actorId={}, requestId={}]",
                 suiteId, target, context.actorUserId(), context.requestId());
@@ -290,7 +291,7 @@ public class SkillSuiteLifecycleService {
         if (pendingReview) {
             throw new DomainBadRequestException("error.suite.delete.pendingReview");
         }
-        audit(context, "DELETE_SKILL_SUITE", "SKILL_SUITE", suiteId,
+        audit(context, AuditAction.DELETE_SKILL_SUITE, "SKILL_SUITE", suiteId,
                 AuditDetail.of("slug", suite.getSlug()));
         // Review tasks are lifecycle-owned by the hard-deleted Suite. Keeping them would leave
         // polymorphic subject IDs that can no longer be resolved by governance read models.
@@ -446,7 +447,7 @@ public class SkillSuiteLifecycleService {
 
     private void audit(
             SkillSuiteActionContext context,
-            String action,
+            AuditAction action,
             String targetType,
             Long targetId,
             String detail

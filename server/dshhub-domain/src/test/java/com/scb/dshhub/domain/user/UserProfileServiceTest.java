@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.user;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.ProfileReviewSubmittedEvent;
 import org.junit.jupiter.api.BeforeEach;
@@ -104,7 +105,7 @@ class UserProfileServiceTest {
         assertEquals(ProfileChangeStatus.APPROVED, captor.getValue().getStatus());
 
         // Audit log should be recorded
-        verify(auditLogService).record(eq("user-1"), eq("PROFILE_UPDATE"),
+        verify(auditLogService).record(eq("user-1"), eq(AuditAction.PROFILE_UPDATE),
                 eq("USER"), isNull(), eq("req-1"), eq("127.0.0.1"), eq("TestAgent"), any());
     }
 

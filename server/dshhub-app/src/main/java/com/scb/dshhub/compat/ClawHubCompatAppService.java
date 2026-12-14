@@ -12,6 +12,7 @@ import com.scb.dshhub.compat.dto.ClawHubUnstarResponse;
 import com.scb.dshhub.compat.dto.ClawHubWhoamiResponse;
 import com.scb.dshhub.controller.support.MultipartPackageExtractor;
 import com.scb.dshhub.controller.support.ZipPackageExtractor;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -473,7 +474,7 @@ public class ClawHubCompatAppService {
                                           String detailJson) {
         auditLogService.record(
                 userId,
-                "COMPAT_PUBLISH",
+                AuditAction.COMPAT_PUBLISH,
                 "SKILL_VERSION",
                 versionId,
                 requestIdAccessor.current(),

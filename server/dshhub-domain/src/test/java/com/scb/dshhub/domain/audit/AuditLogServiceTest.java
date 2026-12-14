@@ -36,7 +36,7 @@ class AuditLogServiceTest {
 
         AuditLog result = auditLogService.record(
                 "user-1",
-                "SKILL_PUBLISH",
+                AuditAction.SKILL_SUBMIT_REVIEW,
                 "SKILL",
                 7L,
                 "req-1",
@@ -46,7 +46,8 @@ class AuditLogServiceTest {
         );
 
         assertThat(result.getCreatedAt()).isEqualTo(Instant.now(clock));
-        assertThat(result.getAction()).isEqualTo("SKILL_PUBLISH");
+        // 落库值取枚举常量名，读侧（含历史行）仍按字符串码匹配。
+        assertThat(result.getAction()).isEqualTo("SKILL_SUBMIT_REVIEW");
         assertThat(result.getTargetId()).isEqualTo(7L);
     }
 }

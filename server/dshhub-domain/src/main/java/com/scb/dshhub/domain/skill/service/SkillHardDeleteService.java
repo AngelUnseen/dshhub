@@ -2,6 +2,7 @@ package com.scb.dshhub.domain.skill.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.report.SkillReportRepository;
@@ -160,7 +161,7 @@ public class SkillHardDeleteService {
 
         auditLogService.record(
                 actorUserId,
-                preservePromotionHistory ? "REVOKE_PROMOTION_TARGET" : "DELETE_SKILL_HARD",
+                preservePromotionHistory ? AuditAction.REVOKE_PROMOTION_TARGET : AuditAction.DELETE_SKILL_HARD,
                 "SKILL",
                 skill.getId(),
                 requestId,

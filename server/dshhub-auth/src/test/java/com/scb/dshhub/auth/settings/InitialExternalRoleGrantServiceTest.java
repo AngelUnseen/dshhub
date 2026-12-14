@@ -1,5 +1,6 @@
 package com.scb.dshhub.auth.settings;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -52,7 +53,7 @@ class InitialExternalRoleGrantServiceTest {
         assertThat(rule.getMatchedSubject()).isEqualTo("external-42");
         assertThat(rule.getGrantedUserId()).isEqualTo("usr_new");
         verify(rules).saveAndFlush(rule);
-        verify(audit).record(eq(null), eq("INITIAL_ROLE_GRANTED"), eq("EXTERNAL_ROLE_GRANT_RULE"),
+        verify(audit).record(eq(null), eq(AuditAction.INITIAL_ROLE_GRANTED), eq("EXTERNAL_ROLE_GRANT_RULE"),
                 eq(rule.getId()), eq(null), eq(null), eq(null), any());
     }
 

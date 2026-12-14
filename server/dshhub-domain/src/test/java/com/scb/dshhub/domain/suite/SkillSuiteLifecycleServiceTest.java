@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.suite;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.SkillSuiteReviewSubmittedEvent;
 import com.scb.dshhub.domain.event.SkillSuiteReviewCompletedEvent;
@@ -80,7 +81,7 @@ class SkillSuiteLifecycleServiceTest {
         assertThat(suite.getLatestVersionId()).isEqualTo(20L);
         verify(publicationValidator).validateForPublication(suite, version);
         verify(auditLogService).record(
-                "author", "PUBLISH_SKILL_SUITE_VERSION", "SKILL_SUITE_VERSION", 20L,
+                "author", AuditAction.PUBLISH_SKILL_SUITE_VERSION, "SKILL_SUITE_VERSION", 20L,
                 "request-1", "127.0.0.1", "test", null);
         verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
@@ -153,7 +154,7 @@ class SkillSuiteLifecycleServiceTest {
         when(versionRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(reviewTaskRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         doThrow(new IllegalStateException("Controlled audit failure")).when(auditLogService).record(
-                "author", "SUBMIT_SKILL_SUITE_REVIEW", "SKILL_SUITE_VERSION", 20L,
+                "author", AuditAction.SUBMIT_SKILL_SUITE_REVIEW, "SKILL_SUITE_VERSION", 20L,
                 "request-1", "127.0.0.1", "test", null);
 
         assertThatThrownBy(() -> service.submitForReview(10L, 20L, context()))

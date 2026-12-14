@@ -1,5 +1,6 @@
 package com.scb.dshhub.controller.portal;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.contains;
@@ -129,7 +130,7 @@ class PluginLabelControllerTest {
             // 标签不是插件版本的一部分：挂摘只标脏索引，不动 updated_at（与技能侧一致）。
             assertThat(plugin.getUpdatedAt()).isNull();
             verify(index).rebuildPlugin();
-            verify(audit).record(eq(actor.id()), eq(attach ? "PLUGIN_LABEL_ATTACH" : "PLUGIN_LABEL_DETACH"),
+            verify(audit).record(eq(actor.id()), eq(attach ? AuditAction.PLUGIN_LABEL_ATTACH : AuditAction.PLUGIN_LABEL_DETACH),
                     eq("PLUGIN"), eq(2L), eq("trace-123"), any(), eq("S27"), contains("pick"));
             if (attach) {
                 verify(links).save(any(PluginLabel.class));

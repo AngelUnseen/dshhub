@@ -1,6 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -125,7 +126,7 @@ public class PluginLabelAppService {
                 platformRoles(userId)
         );
         TransactionUtil.afterCommit(pluginIndexSyncService::rebuildPlugin);
-        recordAudit("PLUGIN_LABEL_ATTACH", userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        recordAudit(AuditAction.PLUGIN_LABEL_ATTACH, userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return toDtos(List.of(attached)).getFirst();
     }
 
@@ -148,7 +149,7 @@ public class PluginLabelAppService {
                 platformRoles(userId)
         );
         TransactionUtil.afterCommit(pluginIndexSyncService::rebuildPlugin);
-        recordAudit("PLUGIN_LABEL_DETACH", userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
+        recordAudit(AuditAction.PLUGIN_LABEL_DETACH, userId, plugin.getId(), auditContext, AuditDetail.of("labelSlug", labelSlug));
         return new MessageResponse("Label detached");
     }
 
@@ -196,7 +197,7 @@ public class PluginLabelAppService {
         return userId == null ? Set.of() : rbacService.getUserRoleCodes(userId);
     }
 
-    private void recordAudit(String action,
+    private void recordAudit(AuditAction action,
                              String userId,
                              Long targetId,
                              AuditRequestContext auditContext,

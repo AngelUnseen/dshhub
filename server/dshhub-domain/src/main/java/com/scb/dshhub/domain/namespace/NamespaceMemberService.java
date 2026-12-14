@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.namespace;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
@@ -209,7 +210,7 @@ public class NamespaceMemberService {
                                    UUID before,
                                    UUID after,
                                    int handedOffTasks) {
-        auditLogService.record(operatorUserId, "TEAM_AUTO_PUBLICATION_CHANGE", "NAMESPACE_MEMBER", member.getId(),
+        auditLogService.record(operatorUserId, AuditAction.TEAM_AUTO_PUBLICATION_CHANGE, "NAMESPACE_MEMBER", member.getId(),
                 null, null, null, AuditDetail.builder()
                         .put("namespaceId", member.getNamespaceId())
                         .put("userId", member.getUserId())

@@ -2,6 +2,7 @@ package com.scb.dshhub.controller.admin;
 
 import com.scb.dshhub.auth.device.DeviceAuthService;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.search.SearchRebuildService;
@@ -58,7 +59,7 @@ class AdminSearchControllerTest {
         verify(searchRebuildService).rebuildAll();
         verify(auditLogService).record(
                 org.mockito.ArgumentMatchers.eq("admin"),
-                org.mockito.ArgumentMatchers.eq("REBUILD_SEARCH_INDEX"),
+                org.mockito.ArgumentMatchers.eq(AuditAction.REBUILD_SEARCH_INDEX),
                 org.mockito.ArgumentMatchers.eq("SEARCH_INDEX"),
                 org.mockito.ArgumentMatchers.isNull(),
                 org.mockito.ArgumentMatchers.any(),

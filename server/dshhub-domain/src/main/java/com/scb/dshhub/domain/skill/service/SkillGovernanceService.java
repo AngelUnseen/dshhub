@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.skill.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.audit.AuditDetail;
@@ -104,7 +105,7 @@ public class SkillGovernanceService {
         skill.setHiddenBy(actorUserId);
         skill.setUpdatedBy(actorUserId);
         Skill saved = skillRepository.save(skill);
-        auditLogService.record(actorUserId, "HIDE_SKILL", "SKILL", skillId, requestId, clientIp, userAgent, jsonReason(reason));
+        auditLogService.record(actorUserId, AuditAction.HIDE_SKILL, "SKILL", skillId, requestId, clientIp, userAgent, jsonReason(reason));
         return saved;
     }
 
@@ -151,7 +152,7 @@ public class SkillGovernanceService {
         skill.setStatus(SkillStatus.ARCHIVED);
         skill.setUpdatedBy(actorUserId);
         Skill saved = skillRepository.save(skill);
-        auditLogService.record(actorUserId, "ARCHIVE_SKILL", "SKILL", skill.getId(), null, clientIp, userAgent, jsonReason(reason));
+        auditLogService.record(actorUserId, AuditAction.ARCHIVE_SKILL, "SKILL", skill.getId(), null, clientIp, userAgent, jsonReason(reason));
         eventPublisher.publishEvent(new SkillStatusChangedEvent(skill.getId(), previousStatus, SkillStatus.ARCHIVED,
                 BusinessEventSnapshot.capture(skill, actorUserId, "governance")));
         return saved;
@@ -166,7 +167,7 @@ public class SkillGovernanceService {
         skill.setHiddenBy(null);
         skill.setUpdatedBy(actorUserId);
         Skill saved = skillRepository.save(skill);
-        auditLogService.record(actorUserId, "UNHIDE_SKILL", "SKILL", skillId, requestId, clientIp, userAgent, null);
+        auditLogService.record(actorUserId, AuditAction.UNHIDE_SKILL, "SKILL", skillId, requestId, clientIp, userAgent, null);
         return saved;
     }
 
@@ -193,7 +194,7 @@ public class SkillGovernanceService {
         skill.setStatus(SkillStatus.ACTIVE);
         skill.setUpdatedBy(actorUserId);
         Skill saved = skillRepository.save(skill);
-        auditLogService.record(actorUserId, "UNARCHIVE_SKILL", "SKILL", skillId, null, clientIp, userAgent, null);
+        auditLogService.record(actorUserId, AuditAction.UNARCHIVE_SKILL, "SKILL", skillId, null, clientIp, userAgent, null);
         eventPublisher.publishEvent(new SkillStatusChangedEvent(skillId, previousStatus, SkillStatus.ACTIVE,
                 BusinessEventSnapshot.capture(skill, actorUserId, "governance")));
         return saved;
@@ -254,7 +255,7 @@ public class SkillGovernanceService {
         skillVersionRepository.delete(version);
         auditLogService.record(
                 actorUserId,
-                "DELETE_SKILL_VERSION",
+                AuditAction.DELETE_SKILL_VERSION,
                 "SKILL_VERSION",
                 version.getId(),
                 null,
@@ -380,7 +381,7 @@ public class SkillGovernanceService {
                 skillRepository.save(skill);
             }
         });
-        auditLogService.record(actorUserId, "YANK_SKILL_VERSION", "SKILL_VERSION", versionId, requestId, clientIp, userAgent, jsonReason(reason));
+        auditLogService.record(actorUserId, AuditAction.YANK_SKILL_VERSION, "SKILL_VERSION", versionId, requestId, clientIp, userAgent, jsonReason(reason));
         eventPublisher.publishEvent(new com.scb.dshhub.domain.event.SkillVersionYankedEvent(
                 version.getSkillId(), versionId, actorUserId, true,
                 eventSkill.map(skill -> BusinessEventSnapshot.capture(skill, actorUserId, "governance")).orElse(null)));

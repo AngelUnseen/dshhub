@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -67,7 +68,7 @@ public class PromotionPortalAppService {
                 platformRoles(userId)
         );
         recordAudit(
-                "PROMOTION_SUBMIT",
+                AuditAction.PROMOTION_SUBMIT,
                 userId,
                 promotion.getId(),
                 auditContext,
@@ -95,7 +96,7 @@ public class PromotionPortalAppService {
                 platformRoles(userId),
                 platformRoles(pending.getSubmittedBy())
         );
-        recordAudit("PROMOTION_APPROVE", userId, promotion.getId(), auditContext,
+        recordAudit(AuditAction.PROMOTION_APPROVE, userId, promotion.getId(), auditContext,
                 promotion.getRequestKind() == com.scb.dshhub.domain.review.PromotionRequestKind.INITIAL
                         ? detailWithComment(comment, promotion.getSubmittedBy().equals(userId))
                         : AuditDetail.builder()
@@ -119,7 +120,7 @@ public class PromotionPortalAppService {
                 comment,
                 platformRoles(userId)
         );
-        recordAudit("PROMOTION_REJECT", userId, promotion.getId(), auditContext,
+        recordAudit(AuditAction.PROMOTION_REJECT, userId, promotion.getId(), auditContext,
                 detailWithComment(comment, promotion.getSubmittedBy().equals(userId)));
         return governanceQueryRepository.getPromotionResponse(promotion);
     }
@@ -256,7 +257,7 @@ public class PromotionPortalAppService {
         return userNsRoles != null ? userNsRoles : Map.of();
     }
 
-    private void recordAudit(String action,
+    private void recordAudit(AuditAction action,
                              String userId,
                              Long targetId,
                              AuditRequestContext auditContext,

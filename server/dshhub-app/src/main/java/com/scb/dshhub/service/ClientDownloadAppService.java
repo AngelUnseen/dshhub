@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.clientdownload.ClientDownload;
@@ -110,7 +111,7 @@ public class ClientDownloadAppService {
                                                  String userId,
                                                  AuditRequestContext auditContext) {
         ClientPlatform platform = downloads.createPlatform(request.id(), request.label(), request.requirement(), userId);
-        recordAudit("CLIENT_PLATFORM_CREATE", userId, null, PLATFORM_TARGET, auditContext,
+        recordAudit(AuditAction.CLIENT_PLATFORM_CREATE, userId, null, PLATFORM_TARGET, auditContext,
                 AuditDetail.of("id", platform.getId()));
         return toResponse(platform);
     }
@@ -121,14 +122,14 @@ public class ClientDownloadAppService {
                                                  String userId,
                                                  AuditRequestContext auditContext) {
         ClientPlatform platform = downloads.updatePlatform(id, request.label(), request.requirement(), userId);
-        recordAudit("CLIENT_PLATFORM_UPDATE", userId, null, PLATFORM_TARGET, auditContext, AuditDetail.of("id", id));
+        recordAudit(AuditAction.CLIENT_PLATFORM_UPDATE, userId, null, PLATFORM_TARGET, auditContext, AuditDetail.of("id", id));
         return toResponse(platform);
     }
 
     @Transactional
     public void deletePlatform(String id, String userId, AuditRequestContext auditContext) {
         downloads.deletePlatform(id);
-        recordAudit("CLIENT_PLATFORM_DELETE", userId, null, PLATFORM_TARGET, auditContext, AuditDetail.of("id", id));
+        recordAudit(AuditAction.CLIENT_PLATFORM_DELETE, userId, null, PLATFORM_TARGET, auditContext, AuditDetail.of("id", id));
     }
 
     @Transactional
@@ -137,7 +138,7 @@ public class ClientDownloadAppService {
                                                      String userId,
                                                      AuditRequestContext auditContext) {
         List<ClientPlatform> ordered = downloads.movePlatform(id, request.direction());
-        recordAudit("CLIENT_PLATFORM_MOVE", userId, null, PLATFORM_TARGET, auditContext,
+        recordAudit(AuditAction.CLIENT_PLATFORM_MOVE, userId, null, PLATFORM_TARGET, auditContext,
                 AuditDetail.of("id", id, "direction", request.direction()));
         return ordered.stream().map(this::toResponse).toList();
     }
@@ -191,7 +192,7 @@ public class ClientDownloadAppService {
             throw failure;
         }
         ClientDownload release = outcome.release();
-        recordAudit("CLIENT_RELEASE_CREATE", userId, release.getId(), RELEASE_TARGET, auditContext,
+        recordAudit(AuditAction.CLIENT_RELEASE_CREATE, userId, release.getId(), RELEASE_TARGET, auditContext,
                 AuditDetail.of("platformId", platformId, "version", release.getVersion()));
         return new ClientReleaseMutationResponse(toResponse(release), outcome.replacedVersion());
     }
@@ -203,7 +204,7 @@ public class ClientDownloadAppService {
                                                      AuditRequestContext auditContext) {
         ClientDownloadService.PublicationOutcome outcome = downloads.setPublished(id, published);
         ClientDownload release = outcome.release();
-        recordAudit(published ? "CLIENT_RELEASE_PUBLISH" : "CLIENT_RELEASE_UNPUBLISH", userId, id, RELEASE_TARGET,
+        recordAudit(published ? AuditAction.CLIENT_RELEASE_PUBLISH : AuditAction.CLIENT_RELEASE_UNPUBLISH, userId, id, RELEASE_TARGET,
                 auditContext, AuditDetail.of("platformId", release.getPlatformId(), "version", release.getVersion()));
         return new ClientReleaseMutationResponse(toResponse(release), outcome.replacedVersion());
     }
@@ -213,7 +214,7 @@ public class ClientDownloadAppService {
     public void deleteRelease(long id, String userId, AuditRequestContext auditContext) {
         ClientDownload release = downloads.deleteRelease(id);
         deleteObjectQuietly(release.getObjectKey());
-        recordAudit("CLIENT_RELEASE_DELETE", userId, id, RELEASE_TARGET, auditContext,
+        recordAudit(AuditAction.CLIENT_RELEASE_DELETE, userId, id, RELEASE_TARGET, auditContext,
                 AuditDetail.of("platformId", release.getPlatformId(), "version", release.getVersion()));
     }
 
@@ -322,7 +323,7 @@ public class ClientDownloadAppService {
         );
     }
 
-    private void recordAudit(String action,
+    private void recordAudit(AuditAction action,
                              String userId,
                              Long targetId,
                              String targetType,

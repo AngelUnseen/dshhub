@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
@@ -173,7 +174,7 @@ public class PluginPublishRetryService {
                     "version", version.getVersion(),
                     "packageName", plugin.getPackageName(),
                     "action", "RETRY"));
-            audit.record(actorId, "PLUGIN_VERSION_PUBLISH_RETRIED", "PLUGIN_VERSION", version.getId(),
+            audit.record(actorId, AuditAction.PLUGIN_VERSION_PUBLISH_RETRIED, "PLUGIN_VERSION", version.getId(),
                     requestIds.current(),
                     context == null ? null : context.clientIp(),
                     context == null ? null : context.userAgent(),

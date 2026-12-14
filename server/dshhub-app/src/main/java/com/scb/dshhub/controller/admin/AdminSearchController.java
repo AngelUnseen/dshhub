@@ -2,6 +2,7 @@ package com.scb.dshhub.controller.admin;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -49,7 +50,7 @@ public class AdminSearchController extends BaseApiController {
         searchRebuildService.rebuildAll();
         auditLogService.record(
                 principal.userId(),
-                "REBUILD_SEARCH_INDEX",
+                AuditAction.REBUILD_SEARCH_INDEX,
                 "SEARCH_INDEX",
                 null,
                 requestIdAccessor.current(),

@@ -1,5 +1,6 @@
 package com.scb.dshhub.repository;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.support.PostgresTestImage;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -319,7 +320,7 @@ class SkillAvatarRecoveryPostgresTest {
         assertThat(candidates.findById(sourceCandidate).orElseThrow().getMachinePolicyRevision()).isEqualTo("test-policy-A");
         org.mockito.Mockito.verify(moderation, org.mockito.Mockito.times(2)).moderate(eq("xfyun"), any(byte[].class));
         var details = org.mockito.ArgumentCaptor.forClass(String.class);
-        org.mockito.Mockito.verify(audit, org.mockito.Mockito.times(2)).record(eq("owner"), eq("SKILL_AVATAR_MACHINE_RESULT"),
+        org.mockito.Mockito.verify(audit, org.mockito.Mockito.times(2)).record(eq("owner"), eq(AuditAction.SKILL_AVATAR_MACHINE_RESULT),
                 eq("SKILL_AVATAR"), any(), any(), any(), any(), details.capture());
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         assertThat(details.getAllValues().stream().map(detail -> {
@@ -350,7 +351,7 @@ class SkillAvatarRecoveryPostgresTest {
         assertThat(retried.machineStatus()).isEqualTo("PASSED");
         assertThat(candidates.findById(candidateId).orElseThrow().getMachinePolicyRevision()).isEqualTo("test-policy-B");
         var details = org.mockito.ArgumentCaptor.forClass(String.class);
-        org.mockito.Mockito.verify(audit, org.mockito.Mockito.times(2)).record(eq("owner"), eq("SKILL_AVATAR_MACHINE_RESULT"),
+        org.mockito.Mockito.verify(audit, org.mockito.Mockito.times(2)).record(eq("owner"), eq(AuditAction.SKILL_AVATAR_MACHINE_RESULT),
                 eq("SKILL_AVATAR"), eq(candidateId), any(), any(), any(), details.capture());
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         var first = mapper.readTree(details.getAllValues().getFirst());

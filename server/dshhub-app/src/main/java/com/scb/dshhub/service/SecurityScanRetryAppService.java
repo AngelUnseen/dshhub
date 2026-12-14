@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
@@ -106,7 +107,7 @@ public class SecurityScanRetryAppService {
         ScanTask task = securityScanService.retryStoredBundleScan(version, bundleKey, userId);
         auditLogService.record(
                 userId,
-                "RETRY_SECURITY_SCAN",
+                AuditAction.PLUGIN_SECURITY_SCAN_RETRY,
                 "SKILL_VERSION",
                 versionId,
                 null,
@@ -161,7 +162,7 @@ public class SecurityScanRetryAppService {
         }
 
         securityScanService.triggerScan(row.getId(), tarballKey, userId, pluginScanOptions(plugin, row));
-        auditLogService.record(userId, "RETRY_SECURITY_SCAN", "PLUGIN_VERSION", row.getId(), null,
+        auditLogService.record(userId, AuditAction.PLUGIN_SECURITY_SCAN_RETRY, "PLUGIN_VERSION", row.getId(), null,
                 auditContext.clientIp(), auditContext.userAgent(),
                 AuditDetail.of("version", row.getVersion(), "scanner", ScannerType.PLUGIN_SCANNER.getValue()));
         return pluginResponse(plugin, row);

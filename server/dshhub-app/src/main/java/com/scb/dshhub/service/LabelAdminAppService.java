@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.label.LabelDefinition;
@@ -63,7 +64,7 @@ public class LabelAdminAppService {
                 userId,
                 platformRoles(userId)
         );
-        recordAudit("LABEL_CREATE", userId, labelDefinition.getId(), auditContext, AuditDetail.of("slug", labelDefinition.getSlug()));
+        recordAudit(AuditAction.LABEL_CREATE, userId, labelDefinition.getId(), auditContext, AuditDetail.of("slug", labelDefinition.getSlug()));
         return toResponse(labelDefinition);
     }
 
@@ -88,7 +89,7 @@ public class LabelAdminAppService {
         if (!affectedSkillIds.isEmpty()) {
             TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkills(affectedSkillIds));
         }
-        recordAudit("LABEL_UPDATE", userId, updated.getId(), auditContext, AuditDetail.of("slug", updated.getSlug()));
+        recordAudit(AuditAction.LABEL_UPDATE, userId, updated.getId(), auditContext, AuditDetail.of("slug", updated.getSlug()));
         return toResponse(updated);
     }
 
@@ -103,7 +104,7 @@ public class LabelAdminAppService {
         if (!affectedSkillIds.isEmpty()) {
             TransactionUtil.afterCommit(() -> labelSearchSyncService.rebuildSkills(affectedSkillIds));
         }
-        recordAudit("LABEL_DELETE", userId, existing.getId(), auditContext, AuditDetail.of("slug", slug));
+        recordAudit(AuditAction.LABEL_DELETE, userId, existing.getId(), auditContext, AuditDetail.of("slug", slug));
     }
 
     @Transactional
@@ -119,7 +120,7 @@ public class LabelAdminAppService {
         List<LabelDefinitionResponse> responses = labelDefinitionService.updateSortOrders(updates, platformRoles(userId)).stream()
                 .map(this::toResponse)
                 .toList();
-        recordAudit("LABEL_SORT_ORDER_UPDATE", userId, null, auditContext, AuditDetail.of("count", request.items().size()));
+        recordAudit(AuditAction.LABEL_SORT_ORDER_UPDATE, userId, null, auditContext, AuditDetail.of("count", request.items().size()));
         return responses;
     }
 
@@ -147,7 +148,7 @@ public class LabelAdminAppService {
         return rbacService.getUserRoleCodes(userId);
     }
 
-    private void recordAudit(String action,
+    private void recordAudit(AuditAction action,
                              String userId,
                              Long targetId,
                              AuditRequestContext auditContext,

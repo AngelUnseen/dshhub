@@ -20,9 +20,15 @@ public class AuditLogService {
         this.clock = clock;
     }
 
+    /**
+     * 写入一条审计记录。
+     *
+     * <p>动作只接受 {@link AuditAction}：调用方不再持有动作码字面量，新增动作必须先进入枚举。
+     * 落库值取 {@link AuditAction#code()}，与历史行的字符串码保持同一列语义。
+     */
     @Transactional
     public AuditLog record(String actorUserId,
-                           String action,
+                           AuditAction action,
                            String targetType,
                            Long targetId,
                            String requestId,
@@ -32,7 +38,7 @@ public class AuditLogService {
         Instant createdAt = Instant.now(clock);
         return auditLogRepository.save(new AuditLog(
             actorUserId,
-            action,
+            action.code(),
             targetType,
             targetId,
             requestId,
@@ -49,7 +55,7 @@ public class AuditLogService {
                                               String requestId) {
         return auditLogRepository.save(AuditLog.organizationSuccess(
                 actorUserId,
-                "ORGANIZATION_CREATED",
+                AuditAction.ORGANIZATION_CREATED.code(),
                 organizationId,
                 requestId,
                 Instant.now(clock)));

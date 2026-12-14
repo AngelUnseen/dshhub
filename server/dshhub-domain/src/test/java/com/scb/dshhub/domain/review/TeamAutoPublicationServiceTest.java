@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.review;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceMember;
@@ -123,7 +124,7 @@ class TeamAutoPublicationServiceTest {
         service.onCurrentScanCompleted(VERSION_ID, SCAN, SecurityVerdict.SAFE);
 
         verify(reviewService).approveAutomatically(task, skill, version, SCAN);
-        verify(auditLogService).record(isNull(), eq("TEAM_AUTO_PUBLICATION_APPROVE"), eq("REVIEW_TASK"),
+        verify(auditLogService).record(isNull(), eq(AuditAction.TEAM_AUTO_PUBLICATION_APPROVE), eq("REVIEW_TASK"),
                 eq(TASK_ID), isNull(), isNull(), isNull(), anyString());
         verify(handoff, never()).handOff(any());
     }
@@ -230,7 +231,7 @@ class TeamAutoPublicationServiceTest {
 
         service.onCurrentScanCompleted(VERSION_ID, SCAN, SecurityVerdict.SAFE);
 
-        verify(auditLogService, never()).record(any(), eq("TEAM_AUTO_PUBLICATION_APPROVE"), any(), any(),
+        verify(auditLogService, never()).record(any(), eq(AuditAction.TEAM_AUTO_PUBLICATION_APPROVE), any(), any(),
                 any(), any(), any(), any());
     }
 
@@ -283,7 +284,7 @@ class TeamAutoPublicationServiceTest {
         service.onCurrentPluginScanCompleted(PLUGIN_VERSION_ID, SCAN, SecurityVerdict.SAFE);
 
         verify(pluginAutoPublication).approveAutomatically(pluginTask, PLUGIN_VERSION_ID, SCAN);
-        verify(auditLogService).record(isNull(), eq("TEAM_AUTO_PUBLICATION_APPROVE"), eq("REVIEW_TASK"),
+        verify(auditLogService).record(isNull(), eq(AuditAction.TEAM_AUTO_PUBLICATION_APPROVE), eq("REVIEW_TASK"),
                 eq(PLUGIN_TASK_ID), isNull(), isNull(), isNull(), anyString());
         verify(handoff, never()).handOff(any());
     }

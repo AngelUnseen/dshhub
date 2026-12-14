@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.skill.SkillOwnerAccessPolicy;
 import com.scb.dshhub.domain.review.ReviewAvatarParticipant;
 import com.scb.dshhub.domain.review.ReviewPermissionChecker;
@@ -118,7 +119,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
         ownerAccess.assertCanWrite(skill, actor, rbacService.getUserRoleCodes(actor));
         requireOwner(skill, actor);
         byte[] normalized = imageProcessor.normalize(image);
-        return createCandidate(skill, namespaceSlug, actor, actor, "SKILL_AVATAR_SUBMIT", normalized, context);
+        return createCandidate(skill, namespaceSlug, actor, actor, AuditAction.SKILL_AVATAR_SUBMIT, normalized, context);
     }
 
     /** Reassesses the existing image when publication expands its audience. */
@@ -156,12 +157,12 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
         }
         // A fresh object key keeps 30-day candidate cleanup from deleting the active image.
         return createCandidate(skill, namespaceSlug(skill), skill.getOwnerId(),
-                publisher == null ? skill.getOwnerId() : publisher, "SKILL_AVATAR_SCOPE_REVIEW", image,
+                publisher == null ? skill.getOwnerId() : publisher, AuditAction.SKILL_AVATAR_SCOPE_REVIEW, image,
                 new AuditRequestContext(null, null));
     }
 
     private SkillAvatarStatusResponse createCandidate(Skill skill, String namespaceSlug, String submittedBy,
-                                                      String auditActor, String action, byte[] normalized,
+                                                      String auditActor, AuditAction action, byte[] normalized,
                                                       AuditRequestContext context) {
         String sha256 = sha256(normalized);
         String key = "skill-avatars/" + skill.getId() + "/" + UUID.randomUUID() + ".png";
@@ -200,19 +201,19 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
         Skill skill = lockedOwnedSkill(namespaceSlug, slug, actor);
         ownerAccess.assertCanWrite(skill, actor, rbacService.getUserRoleCodes(actor));
         requireOwner(skill, actor);
-        return createStoredCandidate(skill, namespaceSlug, actor, actor, "SKILL_AVATAR_SUBMIT", objectKey, sha256,
+        return createStoredCandidate(skill, namespaceSlug, actor, actor, AuditAction.SKILL_AVATAR_SUBMIT, objectKey, sha256,
                 audience == null ? skill.getVisibility() : audience, context, review);
     }
 
     private SkillAvatarStatusResponse createStoredCandidate(Skill skill, String namespaceSlug, String submittedBy,
-            String auditActor, String action, String key, String sha256, SkillVisibility audience, AuditRequestContext context) {
+            String auditActor, AuditAction action, String key, String sha256, SkillVisibility audience, AuditRequestContext context) {
         return createStoredCandidate(skill, namespaceSlug, submittedBy, auditActor, action, key, sha256, audience, context, null);
     }
 
     private SkillAvatarStatusResponse createStoredCandidate(Skill skill, String namespaceSlug, String submittedBy,
-            String auditActor, String action, String key, String sha256, SkillVisibility audience,
+            String auditActor, AuditAction action, String key, String sha256, SkillVisibility audience,
             AuditRequestContext context, ReviewTask review) {
-        if (reviews != null && !"SKILL_AVATAR_SCOPE_REVIEW".equals(action)
+        if (reviews != null && action != AuditAction.SKILL_AVATAR_SCOPE_REVIEW
                 && reviews.existsBySkillIdAndRequestedVisibilityIsNotNullAndStatus(skill.getId(), ReviewTaskStatus.PENDING)) {
             throw new DomainConflictException("error.skill.visibility.pending");
         }
@@ -229,7 +230,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
         }
         SkillAvatarCandidate candidate = new SkillAvatarCandidate(skill.getId(), submittedBy, key, sha256,
                 audience, machineEnabled, manualEnabled, provider);
-        if ("SKILL_AVATAR_SCOPE_REVIEW".equals(action)) {
+        if (action == AuditAction.SKILL_AVATAR_SCOPE_REVIEW) {
             candidate.markScopeReviewVersion(skill.getLatestVersionId());
         }
         if (machineEnabled) {
@@ -280,7 +281,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
             }
             AvatarModerationProvider.Context actualContext = moderation.context(candidate.getMachineProvider());
             recordMachineContext(candidate, actualContext);
-            log(candidate.getSubmittedBy(), "SKILL_AVATAR_MACHINE_CLAIM", candidate.getId(), context,
+            log(candidate.getSubmittedBy(), AuditAction.SKILL_AVATAR_MACHINE_CLAIM, candidate.getId(), context,
                     machineAudit(attemptId, candidate.getMachineProvider(), actualContext).build());
             return new MachineClaim(candidate.getObjectKey(), candidate.getMachineProvider(), attemptId, actualContext);
         });
@@ -307,7 +308,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
             if (applied && result == AvatarModerationProvider.Verdict.PASS && !candidate.isManualEnabled() && !candidate.isReviewBound()) {
                 activate(skill, candidate);
             }
-            log(candidate.getSubmittedBy(), "SKILL_AVATAR_MACHINE_RESULT", candidate.getId(), context,
+            log(candidate.getSubmittedBy(), AuditAction.SKILL_AVATAR_MACHINE_RESULT, candidate.getId(), context,
                     machineAudit(claim.attemptId(), claim.provider(), claim.moderationContext())
                             .put("verdict", result.name()).put("contextMatched", contextMatched).put("applied", applied).build());
             return status(skill, candidate, namespaceSlug(skill));
@@ -384,7 +385,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
             reviews.save(ReviewTask.forSkillMetadata(
                     skill.getId(), skill.getNamespaceId(), actor, candidateId));
         }
-        log(actor, "SKILL_AVATAR_APPEAL", candidateId, context, AuditDetail.of("skillId", skill.getId()));
+        log(actor, AuditAction.SKILL_AVATAR_APPEAL, candidateId, context, AuditDetail.of("skillId", skill.getId()));
         return status(skill, candidate, namespaceSlug);
     }
 
@@ -420,7 +421,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
             candidate.reject(actor, reason.trim());
             skill.setPendingAvatarId(null);
         }
-        log(actor, approved ? "SKILL_AVATAR_APPROVE" : "SKILL_AVATAR_REJECT", candidateId, context,
+        log(actor, approved ? AuditAction.SKILL_AVATAR_APPROVE : AuditAction.SKILL_AVATAR_REJECT, candidateId, context,
                 AuditDetail.builder().put("skillId", skill.getId()).put("reason", reason.trim()).build());
         return status(skill, candidate, namespaceSlug);
     }
@@ -453,7 +454,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
         }
         skill.clearAvatar();
         skill.setPendingAvatarId(null);
-        log(actor, byAdmin ? "SKILL_AVATAR_TAKEDOWN" : "SKILL_AVATAR_DELETE", skill.getId(), context,
+        log(actor, byAdmin ? AuditAction.SKILL_AVATAR_TAKEDOWN : AuditAction.SKILL_AVATAR_DELETE, skill.getId(), context,
                 AuditDetail.of("reason", reason == null ? "" : reason.trim()));
     }
 
@@ -481,7 +482,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
         for (var task : reviews.findByAvatarCandidateIdAndStatus(candidate.getId(),
                 ReviewTaskStatus.PENDING)) {
             if (task.getSubjectType() == ReviewSubjectType.SKILL_METADATA && task.getRequestedVisibility() == null) {
-                log(task.getSubmittedBy(), "SKILL_AVATAR_SUPERSEDE", candidate.getId(), new AuditRequestContext(null, null),
+                log(task.getSubmittedBy(), AuditAction.SKILL_AVATAR_SUPERSEDE, candidate.getId(), new AuditRequestContext(null, null),
                         AuditDetail.builder().put("reviewTaskId", task.getId()).put("candidateId", candidate.getId())
                                 .put("reason", "replaced-or-removed").put("submittedBy", task.getSubmittedBy())
                                 .put("submittedAt", task.getSubmittedAt().toString()).build());
@@ -549,7 +550,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
             } else if (approved) { throw new DomainConflictException("error.skill.avatar.notPending"); }
         }
         ((SkillRepository) skills).save(skill);
-        log(actor, approved ? "SKILL_AVATAR_APPROVE" : "SKILL_AVATAR_REJECT", skill.getId(),
+        log(actor, approved ? AuditAction.SKILL_AVATAR_APPROVE : AuditAction.SKILL_AVATAR_REJECT, skill.getId(),
                 new AuditRequestContext(null, null), AuditDetail.of("reviewTaskId", task.getId()));
     }
 
@@ -564,7 +565,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
         SkillAvatarCandidate candidate = findCandidate(task.getAvatarCandidateId());
         candidate.supersede();
         if (Objects.equals(skill.getPendingAvatarId(), candidate.getId())) { skill.setPendingAvatarId(null); }
-        log(task.getSubmittedBy(), "SKILL_AVATAR_WITHDRAW", candidate.getId(), new AuditRequestContext(null, null),
+        log(task.getSubmittedBy(), AuditAction.SKILL_AVATAR_WITHDRAW, candidate.getId(), new AuditRequestContext(null, null),
                 AuditDetail.of("reviewTaskId", task.getId()));
     }
 
@@ -591,7 +592,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
                 @Override public void afterCompletion(int result) { if (result != STATUS_COMMITTED) { storage.deleteObject(key); } }
             });
             SkillAvatarStatusResponse status = createStoredCandidate(skill, namespaceSlug(skill), skill.getOwnerId(), actor,
-                    "SKILL_AVATAR_SCOPE_REVIEW", key, active.getContentSha256(), audience, context, task);
+                    AuditAction.SKILL_AVATAR_SCOPE_REVIEW, key, active.getContentSha256(), audience, context, task);
             if ("PENDING".equals(status.machineStatus())) {
                 events.publishEvent(new SkillAvatarUploadService.AvatarSubmittedEvent(status.candidateId(), context));
             }
@@ -721,7 +722,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
         }
     }
 
-    private void log(String actor, String action, Long targetId, AuditRequestContext context, String detail) {
+    private void log(String actor, AuditAction action, Long targetId, AuditRequestContext context, String detail) {
         audit.record(actor, action, "SKILL_AVATAR", targetId, requestIds.current(),
                 context.clientIp(), context.userAgent(), detail);
     }

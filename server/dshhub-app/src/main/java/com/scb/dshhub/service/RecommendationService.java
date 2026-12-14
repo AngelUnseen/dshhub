@@ -5,6 +5,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.scb.dshhub.auth.settings.SystemSetting;
 import com.scb.dshhub.auth.settings.SystemSettingRepository;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.*;
@@ -62,7 +63,7 @@ public class RecommendationService {
         var row = checked(request.version());
         var next = new LinkedHashMap<>(row.getValue());
         next.put("draft", snapshot(request.draft()));
-        persist(row, next, actor, context, "RECOMMENDATIONS_DRAFT_SAVE");
+        persist(row, next, actor, context, AuditAction.RECOMMENDATIONS_DRAFT_SAVE);
         return response(row);
     }
     @Transactional
@@ -77,10 +78,10 @@ public class RecommendationService {
         next.put("draft", snapshot(draft));
         next.put("published", snapshot(draft));
         next.put("publishedAt", Instant.now().toString());
-        persist(row, next, actor, context, "RECOMMENDATIONS_PUBLISH");
+        persist(row, next, actor, context, AuditAction.RECOMMENDATIONS_PUBLISH);
         return response(row);
     }
-    private void persist(SystemSetting row, Map<String, Object> next, String actor, AuditRequestContext context, String action) {
+    private void persist(SystemSetting row, Map<String, Object> next, String actor, AuditRequestContext context, AuditAction action) {
         row.update(next, actor); settings.saveAndFlush(row);
         audit.record(actor, action, "SYSTEM_SETTING", row.getId(), requestIds.current(), context.clientIp(), context.userAgent(),
                 AuditDetail.builder().put("version", row.getVersion()).build());

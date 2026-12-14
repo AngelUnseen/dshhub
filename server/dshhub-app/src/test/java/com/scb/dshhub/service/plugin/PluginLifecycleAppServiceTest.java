@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
@@ -125,7 +126,7 @@ class PluginLifecycleAppServiceTest {
                 service.yankVersion("team", "demo", "1.0.0", reason("again"), author, authorRoles, request))
                 .isInstanceOf(LocalizedDomainException.class);
         verify(index, times(2)).rebuild();
-        verify(audit).record(eq("author"), eq("YANK_PLUGIN_VERSION"), eq("PLUGIN_VERSION"), eq(3L),
+        verify(audit).record(eq("author"), eq(AuditAction.YANK_PLUGIN_VERSION), eq("PLUGIN_VERSION"), eq(3L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"),
                 eq("{\"reason\":\"quality\",\"noInstallableVersions\":true}"));
     }
@@ -147,7 +148,7 @@ class PluginLifecycleAppServiceTest {
         assertThat(plugin.getStatus()).isEqualTo(PluginStatus.ACTIVE);
         verify(versions).findByIdForUpdate(4L);
         verify(index).rebuild();
-        verify(audit).record(eq("outsider"), eq("YANK_PLUGIN_VERSION"), eq("PLUGIN_VERSION"), eq(4L),
+        verify(audit).record(eq("outsider"), eq(AuditAction.YANK_PLUGIN_VERSION), eq("PLUGIN_VERSION"), eq(4L),
                 eq("req-1"), eq("127.0.0.1"), eq("test"),
                 eq("{\"reason\":\"quality\",\"noInstallableVersions\":false}"));
     }
@@ -172,7 +173,7 @@ class PluginLifecycleAppServiceTest {
 
         service.archivePlugin("team", "demo", reason("retired package"), admin, adminRoles, request);
         verify(index, times(1)).rebuild();
-        verify(audit).record(eq("author"), eq("ARCHIVE_PLUGIN"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("author"), eq(AuditAction.ARCHIVE_PLUGIN), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), anyString());
     }
 
@@ -189,7 +190,7 @@ class PluginLifecycleAppServiceTest {
         // 刻意不自动解除隐藏：误点取消归档不能直接把内容推回市场。
         assertThat(plugin.isHidden()).isTrue();
         assertThat(plugin.isPublished()).isFalse();
-        verify(audit).record(eq("admin"), eq("UNARCHIVE_PLUGIN"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("admin"), eq(AuditAction.UNARCHIVE_PLUGIN), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), eq("{\"hidden\":true}"));
     }
 
@@ -209,7 +210,7 @@ class PluginLifecycleAppServiceTest {
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.isPublished()).isFalse();
         verify(index).rebuild();
-        verify(audit).record(eq("root"), eq("HIDE_PLUGIN"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("root"), eq(AuditAction.HIDE_PLUGIN), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), eq("{\"reason\":\"policy\"}"));
 
         assertThatThrownBy(() -> service.hidePlugin(99L, "policy", root, request))
@@ -231,7 +232,7 @@ class PluginLifecycleAppServiceTest {
         assertThat(plugin.getUpdatedBy()).isEqualTo("root");
         // 恢复不是重新发布：不重算 latest 指针、不重校验扫描报告。
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
-        verify(audit).record(eq("root"), eq("UNHIDE_PLUGIN"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("root"), eq(AuditAction.UNHIDE_PLUGIN), eq("PLUGIN"), eq(2L),
                 nullable(String.class), eq("127.0.0.1"), eq("test"), nullable(String.class));
     }
 

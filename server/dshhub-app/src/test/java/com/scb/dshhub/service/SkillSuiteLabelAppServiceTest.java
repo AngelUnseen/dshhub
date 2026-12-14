@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.repository.SkillSuiteLabelQueryRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,7 +98,7 @@ class SkillSuiteLabelAppServiceTest {
         }
 
         verify(auditLogService).record(
-                eq("author"), eq("SKILL_SUITE_LABEL_ATTACH"), eq("SKILL_SUITE"), eq(10L),
+                eq("author"), eq(AuditAction.SKILL_SUITE_LABEL_ATTACH), eq("SKILL_SUITE"), eq(10L),
                 eq("req-suite-label"), eq("127.0.0.1"), eq("test-agent"),
                 eq("{\"labelSlug\":\"automation\"}"));
     }

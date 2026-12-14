@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -55,7 +56,7 @@ class PluginVisibilityAppServiceTest {
         assertThat(plugin.getVisibility()).isEqualTo(to);
         assertThat(plugin.getUpdatedAt()).isEqualTo(clock.instant());
         verify(index).rebuild();
-        verify(audit).record(eq("author"), eq("PLUGIN_VISIBILITY_CHANGED"), eq("PLUGIN"), eq(2L),
+        verify(audit).record(eq("author"), eq(AuditAction.PLUGIN_VISIBILITY_CHANGED), eq("PLUGIN"), eq(2L),
                 any(), eq("127.0.0.1"), eq("test"),
                 eq("{\"previous\":\"%s\",\"requested\":\"%s\",\"reasonCode\":\"policy\"}".formatted(from, to)));
     }
@@ -128,7 +129,7 @@ class PluginVisibilityAppServiceTest {
         assertThat(plugin.getLatestVersionId()).isEqualTo(3L);
         assertThat(plugin.getUpdatedBy()).isEqualTo("reviewer");
         verify(index).rebuild();
-        verify(audit).record(eq("reviewer"), eq("PLUGIN_VISIBILITY_CHANGED"), eq("PLUGIN"), eq(2L), any(),
+        verify(audit).record(eq("reviewer"), eq(AuditAction.PLUGIN_VISIBILITY_CHANGED), eq("PLUGIN"), eq(2L), any(),
                 eq("127.0.0.1"), eq("test"), org.mockito.ArgumentMatchers.contains("\"reviewTaskId\":19"));
         org.mockito.Mockito.verify(versions, org.mockito.Mockito.never()).save(any());
     }

@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -35,7 +36,7 @@ class PluginAvatarAppServiceTest {
     @Test void ownerCanSaveWithoutCreatingAVersion() {
         service.save("team", "demo", "owner", "upload", Set.of(), null);
         verify(uploads).applyIndependent(plugin, "team", "owner", "upload", cleanup);
-        verify(audit).record(eq("owner"), eq("PLUGIN_AVATAR_SAVED"), eq("PLUGIN"), eq(2L), isNull(), isNull(), isNull(), isNull());
+        verify(audit).record(eq("owner"), eq(AuditAction.PLUGIN_AVATAR_SAVED), eq("PLUGIN"), eq(2L), isNull(), isNull(), isNull(), isNull());
         verify(index).rebuild();
     }
 
@@ -44,7 +45,7 @@ class PluginAvatarAppServiceTest {
         service.delete("team", "demo", "owner", Set.of(), null);
         service.delete("team", "demo", "owner", Set.of(), null);
         assertThat(plugin.getActiveAvatarId()).isNull();
-        verify(audit).record(eq("owner"), eq("PLUGIN_AVATAR_REMOVED"), eq("PLUGIN"), eq(2L), isNull(), isNull(), isNull(), isNull());
+        verify(audit).record(eq("owner"), eq(AuditAction.PLUGIN_AVATAR_REMOVED), eq("PLUGIN"), eq(2L), isNull(), isNull(), isNull(), isNull());
         verify(index).rebuild();
     }
 

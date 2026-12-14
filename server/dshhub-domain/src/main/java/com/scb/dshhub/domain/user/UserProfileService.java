@@ -2,6 +2,7 @@ package com.scb.dshhub.domain.user;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.ProfileReviewSubmittedEvent;
 import org.springframework.context.ApplicationEventPublisher;
@@ -110,7 +111,7 @@ public class UserProfileService {
             applyChanges(user, immediateChanges);
             saveChangeRequest(userId, immediateChanges, oldValues, ProfileChangeStatus.APPROVED,
                               machineTag, null);
-            auditLogService.record(userId, "PROFILE_UPDATE", "USER", null,
+            auditLogService.record(userId, AuditAction.PROFILE_UPDATE, "USER", null,
                                    requestId, clientIp, userAgent,
                                    toJson(Map.of("changes", immediateChanges, "oldValues", oldValues)));
         }

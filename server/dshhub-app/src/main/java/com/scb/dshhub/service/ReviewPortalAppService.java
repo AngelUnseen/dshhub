@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -93,7 +94,7 @@ public class ReviewPortalAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId)
         );
-        recordAudit("REVIEW_SUBMIT", userId, task.getId(), auditContext, AuditDetail.of("skillVersionId", skillVersionId));
+        recordAudit(AuditAction.REVIEW_SUBMIT, userId, task.getId(), auditContext, AuditDetail.of("skillVersionId", skillVersionId));
         return governanceQueryRepository.getReviewTaskResponse(task);
     }
 
@@ -120,7 +121,7 @@ public class ReviewPortalAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId)
         );
-        recordAudit("REVIEW_APPROVE", userId, task.getId(), auditContext, detailWithComment(comment));
+        recordAudit(AuditAction.REVIEW_APPROVE, userId, task.getId(), auditContext, detailWithComment(comment));
         return governanceQueryRepository.getReviewTaskResponse(task);
     }
 
@@ -147,7 +148,7 @@ public class ReviewPortalAppService {
                 normalizeRoles(userNsRoles),
                 platformRoles(userId)
         );
-        recordAudit("REVIEW_REJECT", userId, task.getId(), auditContext, detailWithComment(comment));
+        recordAudit(AuditAction.REVIEW_REJECT, userId, task.getId(), auditContext, detailWithComment(comment));
         return governanceQueryRepository.getReviewTaskResponse(task);
     }
 
@@ -171,7 +172,7 @@ public class ReviewPortalAppService {
             reviewService.withdrawMetadata(task, userId, platformRoles(userId));
         } else { reviewService.withdrawReview(task.getSkillVersionId(), userId, platformRoles(userId)); }
         recordAudit(
-                "REVIEW_WITHDRAW",
+                AuditAction.REVIEW_WITHDRAW,
                 userId,
                 reviewTaskId,
                 auditContext,
@@ -495,7 +496,7 @@ public class ReviewPortalAppService {
         return userNsRoles != null ? userNsRoles : Map.of();
     }
 
-    private void recordAudit(String action,
+    private void recordAudit(AuditAction action,
                              String userId,
                              Long targetId,
                              AuditRequestContext auditContext,

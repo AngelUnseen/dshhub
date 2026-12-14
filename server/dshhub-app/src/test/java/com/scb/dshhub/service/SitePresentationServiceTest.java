@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -192,7 +193,7 @@ class SitePresentationServiceTest {
         assertThat(stored.getValue()).containsOnlyKeys("siteName", "sections", "links");
         verify(repository).saveAndFlush(stored);
         var detail = ArgumentCaptor.forClass(String.class);
-        verify(audit).record(eq("admin"), eq("SITE_PRESENTATION_UPDATE"), eq("SYSTEM_SETTING"),
+        verify(audit).record(eq("admin"), eq(AuditAction.SITE_PRESENTATION_UPDATE), eq("SYSTEM_SETTING"),
                 any(), any(), eq("127.0.0.1"), eq("browser"), detail.capture());
         assertThat(detail.getValue()).contains("previous", "current", "sections", "links");
     }

@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -420,7 +421,7 @@ class ReviewPluginDetailAppServiceTest {
         assertStatus(403, () -> service.listVersion(VERSION_ID, "member", memberRoles, null));
 
         verifyNoInteractions(storage, archive);
-        verify(audit).record(eq("member"), eq("PLUGIN_VERSION_FILES_VIEWED"),
+        verify(audit).record(eq("member"), eq(AuditAction.PLUGIN_VERSION_FILES_VIEWED),
                 eq("PLUGIN_VERSION"), eq(VERSION_ID), nullable(String.class),
                 nullable(String.class), nullable(String.class), any());
     }
@@ -467,13 +468,13 @@ class ReviewPluginDetailAppServiceTest {
     }
 
     enum Operation {
-        LIST("PLUGIN_VERSION_FILES_VIEWED"),
-        TEXT("PLUGIN_VERSION_FILE_VIEWED"),
-        DOWNLOAD("PLUGIN_VERSION_FILE_DOWNLOADED");
+        LIST(AuditAction.PLUGIN_VERSION_FILES_VIEWED),
+        TEXT(AuditAction.PLUGIN_VERSION_FILE_VIEWED),
+        DOWNLOAD(AuditAction.PLUGIN_VERSION_FILE_DOWNLOADED);
 
-        private final String versionAction;
+        private final AuditAction versionAction;
 
-        Operation(String versionAction) {
+        Operation(AuditAction versionAction) {
             this.versionAction = versionAction;
         }
     }

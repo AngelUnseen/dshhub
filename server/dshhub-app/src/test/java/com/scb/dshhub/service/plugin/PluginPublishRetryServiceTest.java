@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
@@ -97,7 +98,7 @@ class PluginPublishRetryServiceTest {
     void authorCanRetryAndTheAuditIsRecordedOnce() {
         version.failPublication();
         stoppedTask();
-        when(audit.record(anyString(), anyString(), anyString(), anyLong(), anyString(),
+        when(audit.record(anyString(), any(AuditAction.class), anyString(), anyLong(), anyString(),
                 any(), any(), anyString())).thenReturn(null);
 
         service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null);
@@ -106,14 +107,14 @@ class PluginPublishRetryServiceTest {
         assertThat(publicationTask.getAttemptCount()).isZero();
         assertThat(publicationTask.getLastErrorCode()).isNull();
         assertThat(publicationTask.getStatus()).isEqualTo("READY");
-        var action = ArgumentCaptor.forClass(String.class);
+        var action = ArgumentCaptor.forClass(AuditAction.class);
         verify(audit).record(eq(AUTHOR), action.capture(), eq("PLUGIN_VERSION"), eq(VERSION_ID),
                 eq("request-test"), any(), any(), anyString());
-        assertThat(action.getValue()).isEqualTo("PLUGIN_VERSION_PUBLISH_RETRIED");
+        assertThat(action.getValue()).isEqualTo(AuditAction.PLUGIN_VERSION_PUBLISH_RETRIED);
 
         // 幂等：已在队列中等候时重复调用不改首次审计。
         service.retryPublish("team", "demo", "1.0.0", AUTHOR, Map.of(), Set.of(), null);
-        verify(audit, times(1)).record(anyString(), anyString(), anyString(), anyLong(),
+        verify(audit, times(1)).record(anyString(), any(AuditAction.class), anyString(), anyLong(),
                 anyString(), any(), any(), anyString());
     }
 
@@ -153,7 +154,7 @@ class PluginPublishRetryServiceTest {
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(publicationTask.getStatus()).isEqualTo("READY");
         verify(versions, never()).save(any());
-        verify(audit, never()).record(anyString(), anyString(), anyString(), anyLong(),
+        verify(audit, never()).record(anyString(), any(AuditAction.class), anyString(), anyLong(),
                 anyString(), any(), any(), anyString());
     }
 

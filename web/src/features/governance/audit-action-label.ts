@@ -2,39 +2,180 @@
  * 审计动作码 -> i18n 键的唯一映射，审计日志页筛选器与治理活动流共用。
  *
  * 规则：
- * - 键名按「动作 + 资源」命名（`hideSkill` / `hidePlugin` / `yankSkillVersion`），
- *   与后端 action 码一一对应；技能与插件两侧必须成对出现（见 AGENTS.md 的对称性要求）。
- * - 后端新增动作码时先补本表与四语言文案；漏补不会白屏——`resolveAuditActionLabel`
- *   对未知码原样回显，运营仍能在活动流里看到原始码。
- * - 活动流比审计页筛选项多一个 `REVIEW_WITHDRAW`（工作台采集但筛不下拉），因此本表是
- *   两侧的并集，而非某一张页面清单的子集。
+ * - 键名与后端 `AuditAction` 枚举一一对应（camelCase），枚举分块顺序即本表顺序；
+ *   后端新增动作码时先补枚举，再补本表与四语言文案。
+ * - 漏补不会白屏：`resolveAuditActionLabel` 对未知码原样回显，运营仍能看到原始码。
+ * - 历史行保留写入当时的旧码（见 `LEGACY_AUDIT_ACTION_LABEL_KEYS`）；`SUBMIT_REVIEW`、
+ *   `CONFIRM_PUBLISH`、`REVIEW_WITHDRAW` 三个旧码无法区分技能与插件，刻意不映射，回显原码。
  */
 
 /** 动作码 -> i18n 键。键在 `auditAction.*` 命名空间，四语言必须齐备。 */
 export const AUDIT_ACTION_LABEL_KEYS: Readonly<Record<string, string>> = {
-  CLI_PUBLISH: 'auditAction.cliPublish',
-  COMPAT_PUBLISH: 'auditAction.compatPublish',
-  REVIEW_SUBMIT: 'auditAction.reviewSubmit',
-  REVIEW_APPROVE: 'auditAction.reviewApprove',
-  REVIEW_REJECT: 'auditAction.reviewReject',
-  REVIEW_WITHDRAW: 'auditAction.reviewWithdraw',
-  PROMOTION_SUBMIT: 'auditAction.promotionSubmit',
-  PROMOTION_APPROVE: 'auditAction.promotionApprove',
-  PROMOTION_REJECT: 'auditAction.promotionReject',
-  REPORT_SKILL: 'auditAction.reportSkill',
-  RESOLVE_SKILL_REPORT: 'auditAction.resolveSkillReport',
-  DISMISS_SKILL_REPORT: 'auditAction.dismissSkillReport',
+  // 技能版本与治理
+  SKILL_SUBMIT_REVIEW: 'auditAction.skillSubmitReview',
+  SKILL_CONFIRM_PUBLISH: 'auditAction.skillConfirmPublish',
+  SKILL_REVIEW_WITHDRAW: 'auditAction.skillReviewWithdraw',
+  RERELEASE_SKILL_VERSION: 'auditAction.rereleaseSkillVersion',
+  DELETE_SKILL_VERSION: 'auditAction.deleteSkillVersion',
+  DELETE_SKILL_HARD: 'auditAction.deleteSkillHard',
+  REVOKE_PROMOTION_TARGET: 'auditAction.revokePromotionTarget',
   HIDE_SKILL: 'auditAction.hideSkill',
   UNHIDE_SKILL: 'auditAction.unhideSkill',
   ARCHIVE_SKILL: 'auditAction.archiveSkill',
   UNARCHIVE_SKILL: 'auditAction.unarchiveSkill',
   YANK_SKILL_VERSION: 'auditAction.yankSkillVersion',
+  SKILL_VISIBILITY_CHANGED: 'auditAction.skillVisibilityChanged',
+  SKILL_VISIBILITY_SUBMITTED: 'auditAction.skillVisibilitySubmitted',
+  SKILL_LABEL_ATTACH: 'auditAction.skillLabelAttach',
+  SKILL_LABEL_DETACH: 'auditAction.skillLabelDetach',
+  SKILL_REVIEW_HIDE: 'auditAction.skillReviewHide',
+  SKILL_REVIEW_RESTORE: 'auditAction.skillReviewRestore',
+  COMPAT_PUBLISH: 'auditAction.compatPublish',
+  // 技能头像（含机审链路）
+  SKILL_AVATAR_SETTINGS_UPDATE: 'auditAction.skillAvatarSettingsUpdate',
+  SKILL_AVATAR_SUBMIT: 'auditAction.skillAvatarSubmit',
+  SKILL_AVATAR_SCOPE_REVIEW: 'auditAction.skillAvatarScopeReview',
+  SKILL_AVATAR_MACHINE_CLAIM: 'auditAction.skillAvatarMachineClaim',
+  SKILL_AVATAR_MACHINE_RESULT: 'auditAction.skillAvatarMachineResult',
+  SKILL_AVATAR_APPEAL: 'auditAction.skillAvatarAppeal',
+  SKILL_AVATAR_APPROVE: 'auditAction.skillAvatarApprove',
+  SKILL_AVATAR_REJECT: 'auditAction.skillAvatarReject',
+  SKILL_AVATAR_TAKEDOWN: 'auditAction.skillAvatarTakedown',
+  SKILL_AVATAR_DELETE: 'auditAction.skillAvatarDelete',
+  SKILL_AVATAR_SUPERSEDE: 'auditAction.skillAvatarSupersede',
+  SKILL_AVATAR_WITHDRAW: 'auditAction.skillAvatarWithdraw',
+  // 插件版本与治理
+  PLUGIN_VERSION_ACCEPTED: 'auditAction.pluginVersionAccepted',
+  PLUGIN_SUBMIT_REVIEW: 'auditAction.pluginSubmitReview',
+  PLUGIN_CONFIRM_PUBLISH: 'auditAction.pluginConfirmPublish',
+  PLUGIN_REVIEW_WITHDRAW: 'auditAction.pluginReviewWithdraw',
+  RERELEASE_PLUGIN_VERSION: 'auditAction.rereleasePluginVersion',
+  DELETE_PLUGIN_VERSION: 'auditAction.deletePluginVersion',
+  DELETE_PLUGIN: 'auditAction.deletePlugin',
+  PLUGIN_VERSION_REPLACED: 'auditAction.pluginVersionReplaced',
+  PLUGIN_VERSION_LISTED: 'auditAction.pluginVersionListed',
+  PLUGIN_LISTED: 'auditAction.pluginListed',
+  PLUGIN_SCAN_FAILED: 'auditAction.pluginScanFailed',
+  PLUGIN_VERSION_PUBLISH_RETRY: 'auditAction.pluginVersionPublishRetry',
+  PLUGIN_VERSION_PUBLISH_FAILED: 'auditAction.pluginVersionPublishFailed',
+  PLUGIN_VERSION_PUBLISH_RETRIED: 'auditAction.pluginVersionPublishRetried',
+  PLUGIN_VERSION_PUBLISH_SCHEDULED: 'auditAction.pluginVersionPublishScheduled',
+  PLUGIN_VERSION_AWAITING_REVIEW: 'auditAction.pluginVersionAwaitingReview',
+  PLUGIN_VERSION_UPLOADED: 'auditAction.pluginVersionUploaded',
+  PLUGIN_VERSION_REVIEW_APPROVED: 'auditAction.pluginVersionReviewApproved',
+  PLUGIN_VERSION_REVIEW_REJECTED: 'auditAction.pluginVersionReviewRejected',
   HIDE_PLUGIN: 'auditAction.hidePlugin',
   UNHIDE_PLUGIN: 'auditAction.unhidePlugin',
   ARCHIVE_PLUGIN: 'auditAction.archivePlugin',
   UNARCHIVE_PLUGIN: 'auditAction.unarchivePlugin',
   YANK_PLUGIN_VERSION: 'auditAction.yankPluginVersion',
+  PLUGIN_VISIBILITY_SUBMITTED: 'auditAction.pluginVisibilitySubmitted',
+  PLUGIN_VISIBILITY_WITHDRAWN: 'auditAction.pluginVisibilityWithdrawn',
+  PLUGIN_VISIBILITY_CHANGED: 'auditAction.pluginVisibilityChanged',
+  PLUGIN_VISIBILITY_APPROVED: 'auditAction.pluginVisibilityApproved',
+  PLUGIN_VISIBILITY_REJECTED: 'auditAction.pluginVisibilityRejected',
+  PLUGIN_LABEL_ATTACH: 'auditAction.pluginLabelAttach',
+  PLUGIN_LABEL_DETACH: 'auditAction.pluginLabelDetach',
+  PLUGIN_AVATAR_SAVED: 'auditAction.pluginAvatarSaved',
+  PLUGIN_AVATAR_REMOVED: 'auditAction.pluginAvatarRemoved',
+  PLUGIN_INDEX_BUILD_FAILED: 'auditAction.pluginIndexBuildFailed',
+  PLUGIN_SECURITY_SCAN_RETRY: 'auditAction.pluginSecurityScanRetry',
+  // 插件审核详情浏览
+  PLUGIN_VERSION_FILES_VIEWED: 'auditAction.pluginVersionFilesViewed',
+  PLUGIN_VERSION_FILE_VIEWED: 'auditAction.pluginVersionFileViewed',
+  PLUGIN_VERSION_FILE_DOWNLOADED: 'auditAction.pluginVersionFileDownloaded',
+  PLUGIN_VERSION_PACKAGE_DOWNLOADED: 'auditAction.pluginVersionPackageDownloaded',
+  // 审核任务与举报
+  REVIEW_SUBMIT: 'auditAction.reviewSubmit',
+  REVIEW_APPROVE: 'auditAction.reviewApprove',
+  REVIEW_REJECT: 'auditAction.reviewReject',
+  REVIEW_WITHDRAW: 'auditAction.reviewWithdraw',
+  REPORT_SKILL: 'auditAction.reportSkill',
+  RESOLVE_SKILL_REPORT: 'auditAction.resolveSkillReport',
+  DISMISS_SKILL_REPORT: 'auditAction.dismissSkillReport',
+  TEAM_AUTO_PUBLICATION_APPROVE: 'auditAction.teamAutoPublicationApprove',
+  TEAM_AUTO_PUBLICATION_FALLBACK: 'auditAction.teamAutoPublicationFallback',
+  // 提升与撤销提升
+  PROMOTION_SUBMIT: 'auditAction.promotionSubmit',
+  PROMOTION_APPROVE: 'auditAction.promotionApprove',
+  PROMOTION_REJECT: 'auditAction.promotionReject',
+  PROMOTION_REVOCATION_SUBMIT: 'auditAction.promotionRevocationSubmit',
+  PROMOTION_REVOCATION_APPROVE: 'auditAction.promotionRevocationApprove',
+  PROMOTION_REVOCATION_REJECT: 'auditAction.promotionRevocationReject',
+  PROMOTION_REVOCATION_DIRECT: 'auditAction.promotionRevocationDirect',
+  // 空间与成员
+  FREEZE_NAMESPACE: 'auditAction.freezeNamespace',
+  UNFREEZE_NAMESPACE: 'auditAction.unfreezeNamespace',
+  ARCHIVE_NAMESPACE: 'auditAction.archiveNamespace',
+  RESTORE_NAMESPACE: 'auditAction.restoreNamespace',
+  NAMESPACE_INVITE_CREATED: 'auditAction.namespaceInviteCreated',
+  NAMESPACE_INVITE_REPLACED: 'auditAction.namespaceInviteReplaced',
+  NAMESPACE_INVITE_REVOKED: 'auditAction.namespaceInviteRevoked',
+  NAMESPACE_INVITE_ACCEPTED: 'auditAction.namespaceInviteAccepted',
+  TEAM_AUTO_PUBLICATION_CHANGE: 'auditAction.teamAutoPublicationChange',
+  // 技能套件
+  CREATE_SKILL_SUITE_DRAFT: 'auditAction.createSkillSuiteDraft',
+  UPDATE_SKILL_SUITE_DRAFT: 'auditAction.updateSkillSuiteDraft',
+  CREATE_SKILL_SUITE_VERSION_DRAFT: 'auditAction.createSkillSuiteVersionDraft',
+  SUBMIT_SKILL_SUITE_REVIEW: 'auditAction.submitSkillSuiteReview',
+  APPROVE_SKILL_SUITE_REVIEW: 'auditAction.approveSkillSuiteReview',
+  REJECT_SKILL_SUITE_REVIEW: 'auditAction.rejectSkillSuiteReview',
+  WITHDRAW_SKILL_SUITE_REVIEW: 'auditAction.withdrawSkillSuiteReview',
+  PUBLISH_SKILL_SUITE_VERSION: 'auditAction.publishSkillSuiteVersion',
+  REOPEN_SKILL_SUITE_VERSION: 'auditAction.reopenSkillSuiteVersion',
+  YANK_SKILL_SUITE_VERSION: 'auditAction.yankSkillSuiteVersion',
+  HIDE_SKILL_SUITE: 'auditAction.hideSkillSuite',
+  RESTORE_SKILL_SUITE: 'auditAction.restoreSkillSuite',
+  ARCHIVE_SKILL_SUITE: 'auditAction.archiveSkillSuite',
+  UNARCHIVE_SKILL_SUITE: 'auditAction.unarchiveSkillSuite',
+  DELETE_SKILL_SUITE: 'auditAction.deleteSkillSuite',
+  SKILL_SUITE_LABEL_ATTACH: 'auditAction.skillSuiteLabelAttach',
+  SKILL_SUITE_LABEL_DETACH: 'auditAction.skillSuiteLabelDetach',
+  ISSUE_SKILL_SUITE_INSTALL_PLAN: 'auditAction.issueSkillSuiteInstallPlan',
+  ISSUE_SKILL_DOWNLOAD: 'auditAction.issueSkillDownload',
+  // 用户与档案
+  PROFILE_UPDATE: 'auditAction.profileUpdate',
+  PROFILE_REVIEW_APPROVE: 'auditAction.profileReviewApprove',
+  PROFILE_REVIEW_REJECT: 'auditAction.profileReviewReject',
+  // 系统配置与运维
+  SYSTEM_AUTH_SETTINGS_UPDATE: 'auditAction.systemAuthSettingsUpdate',
+  INITIAL_ROLE_RULE_CREATE: 'auditAction.initialRoleRuleCreate',
+  INITIAL_ROLE_RULE_UPDATE: 'auditAction.initialRoleRuleUpdate',
+  INITIAL_ROLE_RULE_DISABLE: 'auditAction.initialRoleRuleDisable',
+  INITIAL_ROLE_GRANTED: 'auditAction.initialRoleGranted',
+  SITE_PRESENTATION_UPDATE: 'auditAction.sitePresentationUpdate',
+  NOTIFICATION_EMAIL_SETTINGS_UPDATE: 'auditAction.notificationEmailSettingsUpdate',
+  NOTIFICATION_EMAIL_RETRY: 'auditAction.notificationEmailRetry',
+  RECOMMENDATIONS_DRAFT_SAVE: 'auditAction.recommendationsDraftSave',
+  RECOMMENDATIONS_PUBLISH: 'auditAction.recommendationsPublish',
+  LABEL_CREATE: 'auditAction.labelCreate',
+  LABEL_UPDATE: 'auditAction.labelUpdate',
+  LABEL_DELETE: 'auditAction.labelDelete',
+  LABEL_SORT_ORDER_UPDATE: 'auditAction.labelSortOrderUpdate',
   REBUILD_SEARCH_INDEX: 'auditAction.rebuildSearchIndex',
+  CLIENT_PLATFORM_CREATE: 'auditAction.clientPlatformCreate',
+  CLIENT_PLATFORM_UPDATE: 'auditAction.clientPlatformUpdate',
+  CLIENT_PLATFORM_DELETE: 'auditAction.clientPlatformDelete',
+  CLIENT_PLATFORM_MOVE: 'auditAction.clientPlatformMove',
+  CLIENT_RELEASE_CREATE: 'auditAction.clientReleaseCreate',
+  CLIENT_RELEASE_DELETE: 'auditAction.clientReleaseDelete',
+  CLIENT_RELEASE_PUBLISH: 'auditAction.clientReleasePublish',
+  CLIENT_RELEASE_UNPUBLISH: 'auditAction.clientReleaseUnpublish',
+  ORGANIZATION_CREATED: 'auditAction.organizationCreated',
+  DEVICE_AUTHORIZE: 'auditAction.deviceAuthorize',
+}
+
+/**
+ * 历史行旧码 -> 现行文案：只收录能无歧义归一的重命名，避免旧数据在页面上显示英文原码。
+ * 语义已拆分的旧码（如 `SUBMIT_REVIEW`）不在其中，宁可回显原码也不猜错归属。
+ */
+const LEGACY_AUDIT_ACTION_LABEL_KEYS: Readonly<Record<string, string>> = {
+  PLUGIN_PUBLISH_RETRY: 'auditAction.pluginVersionPublishRetry',
+  PLUGIN_PUBLISH_FAILED: 'auditAction.pluginVersionPublishFailed',
+  PLUGIN_REVIEW_APPROVED: 'auditAction.pluginVersionReviewApproved',
+  PLUGIN_VERSION_REJECTED: 'auditAction.pluginVersionReviewRejected',
+  PLUGIN_VISIBILITY_REQUESTED: 'auditAction.pluginVisibilitySubmitted',
+  RETRY_SECURITY_SCAN: 'auditAction.pluginSecurityScanRetry',
 }
 
 type Translate = (key: string) => string
@@ -46,6 +187,6 @@ type Translate = (key: string) => string
  * 同时一眼能看出漏了哪条文案。
  */
 export function resolveAuditActionLabel(action: string, t: Translate): string {
-  const key = AUDIT_ACTION_LABEL_KEYS[action]
+  const key = AUDIT_ACTION_LABEL_KEYS[action] ?? LEGACY_AUDIT_ACTION_LABEL_KEYS[action]
   return key ? t(key) : action
 }

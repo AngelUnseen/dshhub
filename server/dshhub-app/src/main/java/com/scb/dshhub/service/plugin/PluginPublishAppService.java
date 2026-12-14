@@ -29,8 +29,6 @@ import org.springframework.stereotype.Service;
 @Service
 public class PluginPublishAppService {
 
-    public static final String AUDIT_ACTION_ACCEPTED = "PLUGIN_VERSION_ACCEPTED";
-
     private final PluginPublishAccessGuard accessGuard;
     private final PluginPackageIntakeService intake;
     private final PluginPackageValidator validator;

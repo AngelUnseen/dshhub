@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 
 
@@ -152,7 +153,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
             version.queueInternalPublication();
             versions.save(version);
             publicationTasks.save(new PluginPublicationTask(versionId, Instant.now(clock)));
-            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_PUBLISH_SCHEDULED", versionId,
+            recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_PUBLISH_SCHEDULED, versionId,
                     Map.of("version", version.getVersion()));
             return;
         }
@@ -163,7 +164,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         avatarUploads.activate(version, plugin);
         plugins.save(plugin);
         markIndexDirty();
-        recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_LISTED", versionId,
+        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_LISTED, versionId,
                 Map.of("version", version.getVersion()));
     }
 
@@ -189,17 +190,17 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         versions.save(version);
 
         if (reviewRequired && version.getStatus() == PluginVersionStatus.PENDING_REVIEW) {
-            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_AWAITING_REVIEW", versionId,
+            recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_AWAITING_REVIEW, versionId,
                     Map.of("version", version.getVersion()));
             return;
         }
         if (!version.isAutoPublish()) {
-            recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_UPLOADED", versionId,
+            recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_UPLOADED, versionId,
                     Map.of("version", version.getVersion()));
             return;
         }
         // Direct publish: the version was already released at acceptance, the scan is only an audit.
-        recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_LISTED", versionId,
+        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_LISTED, versionId,
                 Map.of("version", version.getVersion()));
     }
 
@@ -212,7 +213,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         }
         version.failScan();
         versions.save(version);
-        recordVersion(version.getCreatedBy(), "PLUGIN_SCAN_FAILED", versionId,
+        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_SCAN_FAILED, versionId,
                 Map.of("version", version.getVersion(), "errorCode", sanitize(failureReason)));
     }
 
@@ -303,8 +304,8 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
                 "version", version.getVersion(),
                 "packageName", plugin.getPackageName(),
                 "sourceType", version.getSubmissionSource().dbValue());
-        recordVersion(version.getCreatedBy(), "PLUGIN_VERSION_LISTED", versionId, detail);
-        recordVersion(version.getCreatedBy(), "PLUGIN_LISTED", versionId, detail);
+        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_LISTED, versionId, detail);
+        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_LISTED, versionId, detail);
     }
 
     /**
@@ -316,7 +317,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         PluginVersion version = requireVersion(versionId);
         // 版本状态不变，无需回写：重试线索全部在 plugin_publication_task 上。
         PluginPublicationTask task = requirePublicationTask(versionId);
-        recordVersion(version.getCreatedBy(), "PLUGIN_PUBLISH_RETRY", versionId,
+        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_PUBLISH_RETRY, versionId,
                 Map.of("version", version.getVersion(),
                         "errorCode", sanitizedErrorCode,
                         "level", "warning",
@@ -333,7 +334,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         PluginVersion version = requireVersion(versionId);
         version.failPublication();
         versions.save(version);
-        recordVersion(version.getCreatedBy(), "PLUGIN_PUBLISH_FAILED", versionId,
+        recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_PUBLISH_FAILED, versionId,
                 Map.of("version", version.getVersion(),
                         "errorCode", sanitizedErrorCode,
                         "retryable", false));
@@ -457,13 +458,13 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         }
     }
 
-    private void recordVersion(String actor, String action, Long versionId, Map<String, Object> detail) {
+    private void recordVersion(String actor, AuditAction action, Long versionId, Map<String, Object> detail) {
         auditLogService.record(actor, action, "PLUGIN_VERSION", versionId,
                 requestIdAccessor.current(), null, null, toJson(detail));
     }
 
     /** 用户在界面上发起的动作带客户端上下文，便于事后区分「谁在什么时候点的重试」。 */
-    private void recordVersion(String actor, String action, Long versionId, Map<String, Object> detail,
+    private void recordVersion(String actor, AuditAction action, Long versionId, Map<String, Object> detail,
                                com.scb.dshhub.service.AuditRequestContext context) {
         auditLogService.record(actor, action, "PLUGIN_VERSION", versionId,
                 requestIdAccessor.current(),

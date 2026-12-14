@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -223,7 +224,7 @@ class PluginVersionStateServiceTest {
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(task.getAttemptCount()).isEqualTo(1);
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
-        verify(auditLogService).record(eq("user-1"), eq("PLUGIN_PUBLISH_RETRY"), eq("PLUGIN_VERSION"),
+        verify(auditLogService).record(eq("user-1"), eq(AuditAction.PLUGIN_VERSION_PUBLISH_RETRY), eq("PLUGIN_VERSION"),
                 eq(VERSION_ID), any(), any(), any(), detail.capture());
         assertThat(detail.getValue()).contains("PLUGIN_NPM_REGISTRY_UNREACHABLE");
     }
@@ -237,7 +238,7 @@ class PluginVersionStateServiceTest {
         service.markQueuedVersionFailed(VERSION_ID, "PLUGIN_NPM_UNAUTHORIZED");
 
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISH_FAILED);
-        verify(auditLogService).record(eq("user-1"), eq("PLUGIN_PUBLISH_FAILED"), eq("PLUGIN_VERSION"),
+        verify(auditLogService).record(eq("user-1"), eq(AuditAction.PLUGIN_VERSION_PUBLISH_FAILED), eq("PLUGIN_VERSION"),
                 eq(VERSION_ID), any(), any(), any(), any());
     }
 

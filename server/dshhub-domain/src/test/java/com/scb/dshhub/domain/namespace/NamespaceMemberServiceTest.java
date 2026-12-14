@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.namespace;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.review.ReviewAutoPublicationHandoff;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -64,7 +65,7 @@ class NamespaceMemberServiceTest {
         assertTrue(result.isTeamAutoPublicationGranted());
         assertEquals(NamespaceRole.MEMBER, result.getRole());
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
-        verify(auditLogService).record(eq("admin"), eq("TEAM_AUTO_PUBLICATION_CHANGE"), eq("NAMESPACE_MEMBER"),
+        verify(auditLogService).record(eq("admin"), eq(AuditAction.TEAM_AUTO_PUBLICATION_CHANGE), eq("NAMESPACE_MEMBER"),
                 isNull(), isNull(), isNull(), isNull(), detail.capture());
         assertTrue(detail.getValue().contains("\"reason\":\"GRANT\""));
         assertTrue(detail.getValue().contains(result.getTeamAutoPublicationGrantId().toString()));
@@ -141,7 +142,7 @@ class NamespaceMemberServiceTest {
 
         assertFalse(member.isTeamAutoPublicationGranted());
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
-        verify(auditLogService).record(eq("owner"), eq("TEAM_AUTO_PUBLICATION_CHANGE"), eq("NAMESPACE_MEMBER"),
+        verify(auditLogService).record(eq("owner"), eq(AuditAction.TEAM_AUTO_PUBLICATION_CHANGE), eq("NAMESPACE_MEMBER"),
                 isNull(), isNull(), isNull(), isNull(), detail.capture());
         assertTrue(detail.getValue().contains(before.toString()));
         assertTrue(detail.getValue().contains("\"handedOffTasks\":2"));
@@ -178,7 +179,7 @@ class NamespaceMemberServiceTest {
         assertFalse(removed.isTeamAutoPublicationGranted());
         verify(autoPublicationHandoff).handOffMember(1L, "publisher");
         verify(autoPublicationHandoff).handOffMember(1L, "leaver");
-        verify(auditLogService, times(2)).record(eq("owner"), eq("TEAM_AUTO_PUBLICATION_CHANGE"),
+        verify(auditLogService, times(2)).record(eq("owner"), eq(AuditAction.TEAM_AUTO_PUBLICATION_CHANGE),
                 eq("NAMESPACE_MEMBER"), isNull(), isNull(), isNull(), isNull(), anyString());
     }
 

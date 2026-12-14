@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.settings.*;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.*;
 import com.scb.dshhub.notification.email.*;
 import jakarta.persistence.*;
@@ -135,7 +136,7 @@ public class NotificationEmailSettingsService implements NotificationEmailPolicy
         if (!enabled)
             cancellation.cancelAll();
         audit.record(
-                actor, "NOTIFICATION_EMAIL_SETTINGS_UPDATE", "SYSTEM_SETTING", setting.getId(), null, null, null, null);
+                actor, AuditAction.NOTIFICATION_EMAIL_SETTINGS_UPDATE, "SYSTEM_SETTING", setting.getId(), null, null, null, null);
         return policy(setting);
     }
     private void validate(boolean enabled, int window, String url) {

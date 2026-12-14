@@ -101,7 +101,7 @@ public class AdminUserAppService {
 
         return new PageResponse<>(items, result.getTotalElements(), result.getNumber(), result.getSize());
     }
-    
+
     @Transactional
     public AdminUserMutationResponse createUser(String username, String password, String email) {
         PlatformPrincipal principal = localAuthService.createLocalAccount(username, password, email);

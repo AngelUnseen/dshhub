@@ -2,6 +2,7 @@ package com.scb.dshhub.controller;
 
 import com.scb.dshhub.auth.device.DeviceAuthService;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.dto.ApiResponse;
@@ -51,7 +52,7 @@ public class DeviceAuthWebController extends BaseApiController {
         deviceAuthService.authorizeDeviceCode(request.userCode(), principal.userId());
         auditLogService.record(
             principal.userId(),
-            "DEVICE_AUTHORIZE",
+            AuditAction.DEVICE_AUTHORIZE,
             "DEVICE_CODE",
             null,
             requestIdAccessor.current(),

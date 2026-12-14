@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.user;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
@@ -66,7 +67,7 @@ class ProfileReviewServiceTest {
         assertEquals("NewName", user.getDisplayName());
         verify(userAccountRepository).save(user);
         verify(changeRequestRepository).save(request);
-        verify(auditLogService).record(eq("admin-1"), eq("PROFILE_REVIEW_APPROVE"),
+        verify(auditLogService).record(eq("admin-1"), eq(AuditAction.PROFILE_REVIEW_APPROVE),
                 eq("PROFILE_CHANGE_REQUEST"), eq(1L), any(), any(), any(), any());
     }
 
@@ -84,7 +85,7 @@ class ProfileReviewServiceTest {
         assertEquals("Not appropriate", result.getReviewComment());
         assertNotNull(result.getReviewedAt());
         verify(userAccountRepository, never()).save(any());
-        verify(auditLogService).record(eq("admin-1"), eq("PROFILE_REVIEW_REJECT"),
+        verify(auditLogService).record(eq("admin-1"), eq(AuditAction.PROFILE_REVIEW_REJECT),
                 eq("PROFILE_CHANGE_REQUEST"), eq(1L), any(), any(), any(), any());
     }
 

@@ -2,6 +2,7 @@ package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.settings.SystemSetting;
 import com.scb.dshhub.auth.settings.SystemSettingRepository;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -74,7 +75,7 @@ public class SitePresentationService {
         Map<String, Object> previous = stored.getValue();
         stored.update(next, actor);
         repository.saveAndFlush(stored);
-        audit.record(actor, "SITE_PRESENTATION_UPDATE", "SYSTEM_SETTING", stored.getId(), requestIds.current(),
+        audit.record(actor, AuditAction.SITE_PRESENTATION_UPDATE, "SYSTEM_SETTING", stored.getId(), requestIds.current(),
                 context.clientIp(), context.userAgent(),
                 AuditDetail.builder().put("previous", previous).put("current", next).build());
         return response(stored);

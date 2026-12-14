@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -276,7 +277,7 @@ class PluginRereleaseAppServiceTest {
                 Map.of(NAMESPACE_ID, NamespaceRole.OWNER), false, auditContext);
 
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
-        verify(auditLogService).record(eq("user-1"), eq("RERELEASE_PLUGIN_VERSION"), eq("PLUGIN_VERSION"),
+        verify(auditLogService).record(eq("user-1"), eq(AuditAction.RERELEASE_PLUGIN_VERSION), eq("PLUGIN_VERSION"),
                 eq(NEW_VERSION_ID), any(), eq("10.0.0.7"), eq("JUnit"), detail.capture());
         assertThat(detail.getValue())
                 .contains("\"sourceVersion\":\"1.0.0\"")

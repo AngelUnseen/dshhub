@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.plugin.Plugin;
@@ -95,7 +96,7 @@ public class PluginHardDeleteService {
 
         auditLogService.record(
                 actorId,
-                "DELETE_PLUGIN",
+                AuditAction.DELETE_PLUGIN,
                 "PLUGIN", plugin.getId(),
                 requestIdAccessor.current(),
                 clientIp,

@@ -1,5 +1,6 @@
 package com.scb.dshhub.repository;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.support.PostgresTestImage;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.audit.AuditLogService;
@@ -204,7 +205,7 @@ class SkillAvatarUploadPostgresTest {
         new TransactionTemplate(transactions).executeWithoutResult(ignored ->
                 ((SkillVersionRepository) versions).findById(old.version().getId()).orElseThrow().setStatus(SkillVersionStatus.UPLOADED));
         String fresh = upload();
-        when(audit.record(anyString(), eq("SKILL_AVATAR_SUBMIT"), anyString(), anyLong(), any(), any(), any(), anyString()))
+        when(audit.record(anyString(), eq(AuditAction.SKILL_AVATAR_SUBMIT), anyString(), anyLong(), any(), any(), any(), anyString()))
                 .thenThrow(new IllegalStateException("audit unavailable"));
         clearInvocations(storage);
         assertThatThrownBy(() -> publish("1.0.0", SkillPublishAppService.AvatarAction.REPLACE, fresh, null))
@@ -472,7 +473,7 @@ class SkillAvatarUploadPostgresTest {
         var task = reviewRows.findByAvatarCandidateIdAndStatus(status.candidateId(),
                 com.scb.dshhub.domain.review.ReviewTaskStatus.PENDING).getFirst();
         assertThat(task.getSkillVersionId()).isNull();
-        doThrow(new IllegalStateException("test audit failure")).when(audit).record(any(), eq("SKILL_AVATAR_APPROVE"), any(), any(), any(), any(), any(), any());
+        doThrow(new IllegalStateException("test audit failure")).when(audit).record(any(), eq(AuditAction.SKILL_AVATAR_APPROVE), any(), any(), any(), any(), any(), any());
         assertThatThrownBy(() -> reviews.approveReview(task.getId(), "owner", "approved",
                 java.util.Map.of(namespaceId(), com.scb.dshhub.domain.namespace.NamespaceRole.OWNER), Set.of()))
                 .isInstanceOf(IllegalStateException.class);

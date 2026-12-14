@@ -27,6 +27,12 @@ describe('audit action label map', () => {
   })
 
   it('covers skill and plugin governance actions symmetrically', () => {
+    for (const action of ['SUBMIT_REVIEW', 'CONFIRM_PUBLISH', 'REVIEW_WITHDRAW']) {
+      expect(AUDIT_ACTION_LABEL_KEYS[`SKILL_${action}`], `SKILL_${action}`).toBeDefined()
+      expect(AUDIT_ACTION_LABEL_KEYS[`PLUGIN_${action}`], `PLUGIN_${action}`).toBeDefined()
+    }
+    expect(AUDIT_ACTION_LABEL_KEYS.RERELEASE_SKILL_VERSION).toBeDefined()
+    expect(AUDIT_ACTION_LABEL_KEYS.RERELEASE_PLUGIN_VERSION).toBeDefined()
     for (const action of ['HIDE', 'UNHIDE', 'ARCHIVE', 'UNARCHIVE']) {
       expect(AUDIT_ACTION_LABEL_KEYS[`${action}_SKILL`]).toBeDefined()
       expect(AUDIT_ACTION_LABEL_KEYS[`${action}_PLUGIN`]).toBeDefined()
@@ -37,11 +43,23 @@ describe('audit action label map', () => {
     expect(AUDIT_ACTION_LABEL_KEYS.REVIEW_WITHDRAW).toBeDefined()
   })
 
+  it('drops the retired CLI publish action', () => {
+    expect(AUDIT_ACTION_LABEL_KEYS.CLI_PUBLISH).toBeUndefined()
+    expect(resolveAuditActionLabel('CLI_PUBLISH', identity)).toBe('CLI_PUBLISH')
+  })
+
   it('translates known codes and keeps unknown codes readable instead of blank', () => {
     expect(resolveAuditActionLabel('HIDE_PLUGIN', identity)).toBe('t:auditAction.hidePlugin')
     expect(resolveAuditActionLabel('REVIEW_WITHDRAW', identity)).toBe('t:auditAction.reviewWithdraw')
-    expect(resolveAuditActionLabel('CONFIRM_PUBLISH', identity)).toBe('CONFIRM_PUBLISH')
+    expect(resolveAuditActionLabel('SUBMIT_REVIEW', identity)).toBe('SUBMIT_REVIEW')
     expect(resolveAuditActionLabel('', identity)).toBe('')
+  })
+
+  it('maps renamed legacy codes that cannot be confused with another subject', () => {
+    expect(resolveAuditActionLabel('PLUGIN_PUBLISH_FAILED', identity))
+      .toBe('t:auditAction.pluginVersionPublishFailed')
+    expect(resolveAuditActionLabel('RETRY_SECURITY_SCAN', identity))
+      .toBe('t:auditAction.pluginSecurityScanRetry')
   })
 
   it('has non-empty copy for every mapped action in all four locales', () => {

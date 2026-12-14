@@ -1,6 +1,7 @@
 package com.scb.dshhub.domain.skill.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.report.SkillReportRepository;
 import com.scb.dshhub.domain.review.PromotionRequestRepository;
@@ -150,7 +151,7 @@ class SkillHardDeleteServiceTest {
         verify(skillRepository).delete(skill);
         verify(auditLogService).record(
                 "super-1",
-                "DELETE_SKILL_HARD",
+                AuditAction.DELETE_SKILL_HARD,
                 "SKILL",
                 7L,
                 "req-abc",
@@ -239,7 +240,7 @@ class SkillHardDeleteServiceTest {
                         && keys.contains("target/unique/README.md")
                         && keys.contains("packages/7/22/bundle.zip")));
         verify(promotionRequestRepository, never()).deleteBySourceSkillIdOrTargetSkillId(7L, 7L);
-        verify(auditLogService).record(eq("admin-1"), eq("REVOKE_PROMOTION_TARGET"),
+        verify(auditLogService).record(eq("admin-1"), eq(AuditAction.REVOKE_PROMOTION_TARGET),
                 eq("SKILL"), eq(7L), eq(null), eq(null), eq(null),
                 eq("{\"namespaceId\":9,\"slug\":\"demo-skill\"}"));
     }

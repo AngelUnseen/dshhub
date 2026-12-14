@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -105,7 +106,7 @@ public class SkillReviewAppService {
                                     String reason,
                                     AuditRequestContext auditContext) {
         SkillRating review = ratingService.hideReview(reviewId, moderatorId, reason);
-        recordModerationAudit("SKILL_REVIEW_HIDE", review, moderatorId, reason, auditContext);
+        recordModerationAudit(AuditAction.SKILL_REVIEW_HIDE, review, moderatorId, reason, auditContext);
         return toModerationResponse(review);
     }
 
@@ -114,7 +115,7 @@ public class SkillReviewAppService {
                                        String moderatorId,
                                        AuditRequestContext auditContext) {
         SkillRating review = ratingService.restoreReview(reviewId, moderatorId);
-        recordModerationAudit("SKILL_REVIEW_RESTORE", review, moderatorId, null, auditContext);
+        recordModerationAudit(AuditAction.SKILL_REVIEW_RESTORE, review, moderatorId, null, auditContext);
         return toModerationResponse(review);
     }
 
@@ -184,7 +185,7 @@ public class SkillReviewAppService {
                 && (platformRoles.contains("SKILL_ADMIN") || platformRoles.contains("SUPER_ADMIN"));
     }
 
-    private void recordModerationAudit(String action,
+    private void recordModerationAudit(AuditAction action,
                                        SkillRating review,
                                        String moderatorId,
                                        String reason,

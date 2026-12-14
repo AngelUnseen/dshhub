@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.notificationemail;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.*;
 import com.scb.dshhub.dto.*;
@@ -109,7 +110,7 @@ public class NotificationEmailDeliveryQueryService {
             throw new DomainBadRequestException("error.notification.email.delivery.retry.duplicateRisk");
         }
         repository.retry(id, clock.instant());
-        audit.record(actor, "NOTIFICATION_EMAIL_RETRY", "NOTIFICATION_EMAIL_DELIVERY", id, null, null, null,
+        audit.record(actor, AuditAction.NOTIFICATION_EMAIL_RETRY, "NOTIFICATION_EMAIL_DELIVERY", id, null, null, null,
                 "{\"previousStatus\":\"" + batch.status() + "\",\"duplicateRiskAcknowledged\":" + confirmDuplicateRisk
                         + ",\"previousDeadline\":"
                         + (batch.retryDeadline() == null ? "null" : "\"" + batch.retryDeadline() + "\"")

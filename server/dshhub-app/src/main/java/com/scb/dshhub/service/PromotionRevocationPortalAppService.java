@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -61,7 +62,7 @@ public class PromotionRevocationPortalAppService {
                                               String reason, AuditRequestContext context) {
         PromotionRevocationRequest request = revocationService.submit(sourceSkillId, userId,
                 roles(namespaceRoles), platformRoles(userId), reason);
-        audit("PROMOTION_REVOCATION_SUBMIT", request, userId, context);
+        audit(AuditAction.PROMOTION_REVOCATION_SUBMIT, request, userId, context);
         return PromotionRevocationResponse.from(request);
     }
 
@@ -72,7 +73,7 @@ public class PromotionRevocationPortalAppService {
                 .ifPresent(pending -> searchIndexService.remove(pending.getTargetSkillId()));
         PromotionRevocationRequest request = revocationService.approve(requestId, userId,
                 platformRoles(userId), comment, clientIp(context), userAgent(context));
-        audit("PROMOTION_REVOCATION_APPROVE", request, userId, context);
+        audit(AuditAction.PROMOTION_REVOCATION_APPROVE, request, userId, context);
         return PromotionRevocationResponse.from(request);
     }
 
@@ -81,7 +82,7 @@ public class PromotionRevocationPortalAppService {
                                               String comment, AuditRequestContext context) {
         PromotionRevocationRequest request = revocationService.reject(requestId, userId,
                 platformRoles(userId), comment);
-        audit("PROMOTION_REVOCATION_REJECT", request, userId, context);
+        audit(AuditAction.PROMOTION_REVOCATION_REJECT, request, userId, context);
         return PromotionRevocationResponse.from(request);
     }
 
@@ -92,7 +93,7 @@ public class PromotionRevocationPortalAppService {
                 .ifPresent(initial -> searchIndexService.remove(initial.getTargetSkillId()));
         PromotionRevocationRequest request = revocationService.revokeDirect(sourceSkillId, userId,
                 platformRoles(userId), reason, clientIp(context), userAgent(context));
-        audit("PROMOTION_REVOCATION_DIRECT", request, userId, context);
+        audit(AuditAction.PROMOTION_REVOCATION_DIRECT, request, userId, context);
         return PromotionRevocationResponse.from(request);
     }
 
@@ -169,7 +170,7 @@ public class PromotionRevocationPortalAppService {
     private String clientIp(AuditRequestContext context) { return context != null ? context.clientIp() : null; }
     private String userAgent(AuditRequestContext context) { return context != null ? context.userAgent() : null; }
 
-    private void audit(String action, PromotionRevocationRequest request, String actorId,
+    private void audit(AuditAction action, PromotionRevocationRequest request, String actorId,
                        AuditRequestContext context) {
         auditLogService.record(actorId, action, "PROMOTION_REVOCATION_REQUEST", request.getId(),
                 requestIdAccessor.current(), clientIp(context), userAgent(context),

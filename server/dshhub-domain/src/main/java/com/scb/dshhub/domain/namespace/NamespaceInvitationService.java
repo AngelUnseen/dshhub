@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.namespace;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
@@ -86,7 +87,7 @@ public class NamespaceInvitationService {
         }
         invitation.setHistoryId(history.getId());
         invitations.save(invitation);
-        record(actorId, replaced ? "NAMESPACE_INVITE_REPLACED" : "NAMESPACE_INVITE_CREATED", namespace.getId(), history.getId());
+        record(actorId, replaced ? AuditAction.NAMESPACE_INVITE_REPLACED : AuditAction.NAMESPACE_INVITE_CREATED, namespace.getId(), history.getId());
         return new Created(token, invitation.getExpiresAt(), replaced);
     }
 
@@ -101,7 +102,7 @@ public class NamespaceInvitationService {
         history.end("REVOKED", clock.instant());
         histories.save(history);
         invitations.deleteByNamespaceId(namespace.getId());
-        record(actorId, "NAMESPACE_INVITE_REVOKED", namespace.getId(), history.getId());
+        record(actorId, AuditAction.NAMESPACE_INVITE_REVOKED, namespace.getId(), history.getId());
     }
 
     @Transactional(readOnly = true)
@@ -151,7 +152,7 @@ public class NamespaceInvitationService {
         history.consume(userId, users.findById(userId).orElseThrow(this::invalid).getDisplayName(), acceptedAt);
         histories.save(history);
         invitations.save(invitation);
-        record(userId, "NAMESPACE_INVITE_ACCEPTED", namespace.getId(), history.getId());
+        record(userId, AuditAction.NAMESPACE_INVITE_ACCEPTED, namespace.getId(), history.getId());
         return new Accepted(namespace.getSlug(), AcceptOutcome.JOINED);
     }
 
@@ -223,7 +224,7 @@ public class NamespaceInvitationService {
         }
     }
 
-    private void record(String actorId, String action, Long namespaceId, String invitationId) {
+    private void record(String actorId, AuditAction action, Long namespaceId, String invitationId) {
         audit.record(actorId, action, "NAMESPACE", namespaceId, null, null, null, "{\"invitationId\":\"" + invitationId + "\"}");
     }
 }

@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.namespace;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
@@ -51,7 +52,7 @@ public class NamespaceGovernanceService {
         }
         namespace.setStatus(NamespaceStatus.FROZEN);
         Namespace updated = namespaceRepository.save(namespace);
-        record("FREEZE_NAMESPACE", actorUserId, updated.getId(), requestId, clientIp, userAgent, reason);
+        record(AuditAction.FREEZE_NAMESPACE, actorUserId, updated.getId(), requestId, clientIp, userAgent, reason);
         return updated;
     }
 
@@ -69,7 +70,7 @@ public class NamespaceGovernanceService {
         }
         namespace.setStatus(NamespaceStatus.FROZEN);
         Namespace updated = namespaceRepository.save(namespace);
-        record("FREEZE_NAMESPACE", actorUserId, updated.getId(), requestId, clientIp, userAgent, reason);
+        record(AuditAction.FREEZE_NAMESPACE, actorUserId, updated.getId(), requestId, clientIp, userAgent, reason);
         return updated;
     }
 
@@ -90,7 +91,7 @@ public class NamespaceGovernanceService {
         }
         namespace.setStatus(NamespaceStatus.ACTIVE);
         Namespace updated = namespaceRepository.save(namespace);
-        record("UNFREEZE_NAMESPACE", actorUserId, updated.getId(), requestId, clientIp, userAgent, null);
+        record(AuditAction.UNFREEZE_NAMESPACE, actorUserId, updated.getId(), requestId, clientIp, userAgent, null);
         return updated;
     }
 
@@ -107,7 +108,7 @@ public class NamespaceGovernanceService {
         }
         namespace.setStatus(NamespaceStatus.ACTIVE);
         Namespace updated = namespaceRepository.save(namespace);
-        record("UNFREEZE_NAMESPACE", actorUserId, updated.getId(), requestId, clientIp, userAgent, null);
+        record(AuditAction.UNFREEZE_NAMESPACE, actorUserId, updated.getId(), requestId, clientIp, userAgent, null);
         return updated;
     }
 
@@ -129,7 +130,7 @@ public class NamespaceGovernanceService {
         }
         namespace.setStatus(NamespaceStatus.ARCHIVED);
         Namespace updated = namespaceRepository.save(namespace);
-        record("ARCHIVE_NAMESPACE", actorUserId, updated.getId(), requestId, clientIp, userAgent, reason);
+        record(AuditAction.ARCHIVE_NAMESPACE, actorUserId, updated.getId(), requestId, clientIp, userAgent, reason);
         return updated;
     }
 
@@ -147,7 +148,7 @@ public class NamespaceGovernanceService {
         }
         namespace.setStatus(NamespaceStatus.ARCHIVED);
         Namespace updated = namespaceRepository.save(namespace);
-        record("ARCHIVE_NAMESPACE", actorUserId, updated.getId(), requestId, clientIp, userAgent, reason);
+        record(AuditAction.ARCHIVE_NAMESPACE, actorUserId, updated.getId(), requestId, clientIp, userAgent, reason);
         return updated;
     }
 
@@ -168,7 +169,7 @@ public class NamespaceGovernanceService {
         }
         namespace.setStatus(NamespaceStatus.ACTIVE);
         Namespace updated = namespaceRepository.save(namespace);
-        record("RESTORE_NAMESPACE", actorUserId, updated.getId(), requestId, clientIp, userAgent, null);
+        record(AuditAction.RESTORE_NAMESPACE, actorUserId, updated.getId(), requestId, clientIp, userAgent, null);
         return updated;
     }
 
@@ -185,7 +186,7 @@ public class NamespaceGovernanceService {
         }
         namespace.setStatus(NamespaceStatus.ACTIVE);
         Namespace updated = namespaceRepository.save(namespace);
-        record("RESTORE_NAMESPACE", actorUserId, updated.getId(), requestId, clientIp, userAgent, null);
+        record(AuditAction.RESTORE_NAMESPACE, actorUserId, updated.getId(), requestId, clientIp, userAgent, null);
         return updated;
     }
 
@@ -206,7 +207,7 @@ public class NamespaceGovernanceService {
                 .orElseThrow(() -> new DomainForbiddenException("error.namespace.membership.required"));
     }
 
-    private void record(String action,
+    private void record(AuditAction action,
                         String actorUserId,
                         Long namespaceId,
                         String requestId,

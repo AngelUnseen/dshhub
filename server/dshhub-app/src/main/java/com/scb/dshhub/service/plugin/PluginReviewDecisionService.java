@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
@@ -101,7 +102,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
             task.setStatus(approve ? ReviewTaskStatus.APPROVED : ReviewTaskStatus.REJECTED);
             task.setReviewedAt(Instant.now()); task.setReviewedBy(userId); task.setReviewComment(comment);
             task.recordDecision(ReviewDecisionMethod.HUMAN, null);
-            record(task, userId, approve ? "PLUGIN_VISIBILITY_APPROVED" : "PLUGIN_VISIBILITY_REJECTED", comment, context);
+            record(task, userId, approve ? AuditAction.PLUGIN_VISIBILITY_APPROVED : AuditAction.PLUGIN_VISIBILITY_REJECTED, comment, context);
             return task;
         }
         PluginVersion version = version(task);
@@ -123,7 +124,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
         task.setReviewedBy(userId);
         task.setReviewComment(comment);
         task.recordDecision(ReviewDecisionMethod.HUMAN, null);
-        record(task, userId, approve ? "PLUGIN_REVIEW_APPROVED" : "PLUGIN_VERSION_REJECTED", comment, context);
+        record(task, userId, approve ? AuditAction.PLUGIN_VERSION_REVIEW_APPROVED : AuditAction.PLUGIN_VERSION_REVIEW_REJECTED, comment, context);
 
         if (!approve) {
             version.reject("PLUGIN_REVIEW_REJECTED");
@@ -173,7 +174,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
                 || !plugin.getId().equals(version.getPluginId())) {
             throw new DomainBadRequestException("review.unsupported_subject");
         }
-        record(task, "system", "PLUGIN_REVIEW_APPROVED", null, null);
+        record(task, "system", AuditAction.PLUGIN_VERSION_REVIEW_APPROVED, null, null);
         releaseApproved(plugin, version, Instant.now(), "system", task, null);
         return true;
     }
@@ -199,7 +200,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
             avatarUploads.activate(version, plugin);
             plugins.save(plugin);
             index.rebuild();
-            record(task, actor, "PLUGIN_VERSION_LISTED", null, context);
+            record(task, actor, AuditAction.PLUGIN_VERSION_LISTED, null, context);
         } else {
             // 审核通过与内部代发任务同一事务登记：提交后由任务 worker 领走。
             version.queueInternalPublication();
@@ -215,7 +216,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", task.getId()));
     }
 
-    private void record(ReviewTask task, String userId, String action, String comment, AuditRequestContext context) {
+    private void record(ReviewTask task, String userId, AuditAction action, String comment, AuditRequestContext context) {
         try {
             String detail = mapper.writeValueAsString(Map.of(
                     "selfReview", task.getSubmittedBy().equals(userId),

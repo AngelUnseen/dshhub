@@ -1,5 +1,6 @@
 package com.scb.dshhub.domain.review;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.namespace.Namespace;
@@ -152,7 +153,7 @@ public class TeamAutoPublicationService {
         if (!reviewService.approveAutomatically(task, skill, version, scanTaskId)) {
             return;
         }
-        auditLogService.record(null, "TEAM_AUTO_PUBLICATION_APPROVE", "REVIEW_TASK", task.getId(),
+        auditLogService.record(null, AuditAction.TEAM_AUTO_PUBLICATION_APPROVE, "REVIEW_TASK", task.getId(),
                 null, null, null, AuditDetail.builder()
                         .put("namespaceId", task.getNamespaceId())
                         .put("submittedBy", task.getSubmittedBy())
@@ -215,7 +216,7 @@ public class TeamAutoPublicationService {
         if (!pluginAutoPublication.approveAutomatically(task, versionId, scanTaskId)) {
             return;
         }
-        auditLogService.record(null, "TEAM_AUTO_PUBLICATION_APPROVE", "REVIEW_TASK", task.getId(),
+        auditLogService.record(null, AuditAction.TEAM_AUTO_PUBLICATION_APPROVE, "REVIEW_TASK", task.getId(),
                 null, null, null, AuditDetail.builder()
                         .put("namespaceId", task.getNamespaceId())
                         .put("submittedBy", task.getSubmittedBy())
@@ -441,7 +442,7 @@ public class TeamAutoPublicationService {
         if (!firstHandoff) {
             return;
         }
-        auditLogService.record(null, "TEAM_AUTO_PUBLICATION_FALLBACK", "REVIEW_TASK", task.getId(),
+        auditLogService.record(null, AuditAction.TEAM_AUTO_PUBLICATION_FALLBACK, "REVIEW_TASK", task.getId(),
                 null, null, null, AuditDetail.builder()
                         .put("namespaceId", task.getNamespaceId())
                         .put("submittedBy", task.getSubmittedBy())

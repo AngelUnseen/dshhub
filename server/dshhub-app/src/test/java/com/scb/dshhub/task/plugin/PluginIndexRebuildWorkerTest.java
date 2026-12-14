@@ -11,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
@@ -222,7 +223,7 @@ class PluginIndexRebuildWorkerTest {
         assertThat(state.getLastError()).startsWith("V16: ");
         assertThat(state.getLastError()).doesNotContain("PLUGIN_");
         // 审计动作名是运维口径，不是 API 错误码。
-        verify(auditLogService, times(1)).record(anyString(), anyString(), anyString(), anyLong(),
+        verify(auditLogService, times(1)).record(anyString(), any(AuditAction.class), anyString(), anyLong(),
                 any(), any(), any(), anyString());
     }
 

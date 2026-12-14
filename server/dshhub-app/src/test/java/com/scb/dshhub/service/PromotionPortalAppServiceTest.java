@@ -1,6 +1,7 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.rbac.RbacService;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.review.PromotionRequest;
 import com.scb.dshhub.domain.review.PromotionRequestRepository;
@@ -72,7 +73,7 @@ class PromotionPortalAppServiceTest {
 
         verify(auditLogService).record(
                 eq(SUPER_ADMIN_ID),
-                eq("PROMOTION_APPROVE"),
+                eq(AuditAction.PROMOTION_APPROVE),
                 eq("PROMOTION_REQUEST"),
                 eq(PROMOTION_ID),
                 eq(null),
@@ -99,7 +100,7 @@ class PromotionPortalAppServiceTest {
 
         verify(auditLogService).record(
                 eq(SUPER_ADMIN_ID),
-                eq("PROMOTION_REJECT"),
+                eq(AuditAction.PROMOTION_REJECT),
                 eq("PROMOTION_REQUEST"),
                 eq(PROMOTION_ID),
                 eq(null),
@@ -128,7 +129,7 @@ class PromotionPortalAppServiceTest {
 
         verify(auditLogService).record(
                 eq(REVIEWER_ID),
-                eq("PROMOTION_APPROVE"),
+                eq(AuditAction.PROMOTION_APPROVE),
                 eq("PROMOTION_REQUEST"),
                 eq(PROMOTION_ID),
                 eq(null),
@@ -161,7 +162,7 @@ class PromotionPortalAppServiceTest {
 
         verify(auditLogService).record(
                 eq(REVIEWER_ID),
-                eq("PROMOTION_APPROVE"),
+                eq(AuditAction.PROMOTION_APPROVE),
                 eq("PROMOTION_REQUEST"),
                 eq(PROMOTION_ID),
                 eq(null),

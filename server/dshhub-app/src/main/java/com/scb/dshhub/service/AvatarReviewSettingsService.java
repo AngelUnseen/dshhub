@@ -2,6 +2,7 @@ package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.settings.SystemSetting;
 import com.scb.dshhub.auth.settings.SystemSettingRepository;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditDetail;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
@@ -51,7 +52,7 @@ public class AvatarReviewSettingsService {
         setting.update(Map.of("machineEnabled", request.machineEnabled(),
                 "manualEnabled", request.manualEnabled()), actor);
         settings.saveAndFlush(setting);
-        audit.record(actor, "SKILL_AVATAR_SETTINGS_UPDATE", "SYSTEM_SETTING", setting.getId(),
+        audit.record(actor, AuditAction.SKILL_AVATAR_SETTINGS_UPDATE, "SYSTEM_SETTING", setting.getId(),
                 requestIds.current(), context.clientIp(), context.userAgent(),
                 AuditDetail.builder().put("previous", previous).put("current", setting.getValue()).build());
         return current();

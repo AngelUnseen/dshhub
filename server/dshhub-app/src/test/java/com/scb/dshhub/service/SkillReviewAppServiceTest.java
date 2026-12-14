@@ -1,5 +1,6 @@
 package com.scb.dshhub.service;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
@@ -180,7 +181,7 @@ class SkillReviewAppServiceTest {
 
         verify(auditLogService).record(
                 eq("admin"),
-                eq("SKILL_REVIEW_HIDE"),
+                eq(AuditAction.SKILL_REVIEW_HIDE),
                 eq("SKILL_REVIEW"),
                 eq(null),
                 eq("request-1"),

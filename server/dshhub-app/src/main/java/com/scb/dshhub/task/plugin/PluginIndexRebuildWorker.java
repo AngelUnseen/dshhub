@@ -1,5 +1,6 @@
 package com.scb.dshhub.task.plugin;
 
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import com.scb.dshhub.config.PluginIndexSchedulingConfig;
@@ -234,7 +235,7 @@ public class PluginIndexRebuildWorker {
                     stateRepository.save(state);
                 }));
         try {
-            auditLogService.record("system", "PLUGIN_INDEX_BUILD_FAILED", "PLUGIN_INDEX_STATE",
+            auditLogService.record("system", AuditAction.PLUGIN_INDEX_BUILD_FAILED, "PLUGIN_INDEX_STATE",
                     (long) STATE_ID, null, null, null,
                     "{\"gen\":" + claim.gen() + ",\"error\":\"" + lastError.replace("\"", "'") + "\"}");
         } catch (RuntimeException e) {

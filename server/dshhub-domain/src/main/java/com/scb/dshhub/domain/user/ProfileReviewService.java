@@ -2,6 +2,7 @@ package com.scb.dshhub.domain.user;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.audit.AuditAction;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
@@ -88,7 +89,7 @@ public class ProfileReviewService {
         request.setReviewedAt(Instant.now());
         changeRequestRepository.save(request);
 
-        auditLogService.record(reviewerId, "PROFILE_REVIEW_APPROVE", "PROFILE_CHANGE_REQUEST",
+        auditLogService.record(reviewerId, AuditAction.PROFILE_REVIEW_APPROVE, "PROFILE_CHANGE_REQUEST",
                 requestId, httpReqId, clientIp, userAgent, null);
 
         return request;
@@ -116,7 +117,7 @@ public class ProfileReviewService {
         request.setReviewComment(comment);
         changeRequestRepository.save(request);
 
-        auditLogService.record(reviewerId, "PROFILE_REVIEW_REJECT", "PROFILE_CHANGE_REQUEST",
+        auditLogService.record(reviewerId, AuditAction.PROFILE_REVIEW_REJECT, "PROFILE_CHANGE_REQUEST",
                 requestId, httpReqId, clientIp, userAgent,
                 toJson(Map.of("comment", comment)));
 
