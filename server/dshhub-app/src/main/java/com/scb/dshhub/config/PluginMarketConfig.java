@@ -90,8 +90,9 @@ public class PluginMarketConfig {
      * 探测专用的 registry 适配器：与受理链路的 {@code NpmRegistryHttpAdapter} 分开，
      * 因为适配器绑定客户端、两者超时预算不同（2s vs 15s）。
      *
-     * <p>这里保留工厂方法是因为同一个类需要绑定两个不同客户端；分发解析器本身已改为
-     * {@code @Component}，通过 {@code @Qualifier("probeRegistryPort")} 注入这个实例。
+     * <p><b>当前无消费者</b>：分发来源判定已改为以本地库状态为准
+     * （{@code DefaultPluginDistributionSourceResolver} 不再读 registry），这里保留工厂方法
+     * 是为了让"落地巡检"这类旁路任务复用同一份短超时客户端，而不是回头把判据搬进读路径。
      */
     @Bean
     @Qualifier("probeRegistryPort")

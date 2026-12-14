@@ -1,12 +1,11 @@
 package com.scb.dshhub.domain.plugin.source;
 
-import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.plugin.PluginVersion;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 
 import java.util.Map;
 import java.util.Objects;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -15,29 +14,32 @@ import org.springframework.stereotype.Component;
  *
  * <p>判定顺序<b>固定</b>：
  * <ol>
- *   <li>镜像里存在该 {@code name@version} → {@code Npm}；</li>
- *   <li>镜像返回<b>明确 404</b>（{@code PLUGIN_NPM_PACKAGE_NOT_FOUND}）→
- *       {@code Unavailable("NOT_PUBLISHED")}：包还不在镜像里，说明收敛式代发尚未完成。
- *       提交来源是 git 也不行——索引不写 git，客户端不会被指去 clone 仓库；</li>
- *   <li>超时 / 5xx / 401 / 429 / 连接失败——任何"我不确定" → {@code Unavailable(reason)}，
- *       调用方必须让构建失败，<b>绝不降级</b>。</li>
+ *   <li>registry 未配置 → {@code Unavailable("REGISTRY_NOT_CONFIGURED")}：不猜默认值、不静默
+ *       降级到公网 npm；</li>
+ *   <li>该版本在本地库中不是 {@code PUBLISHED} → {@code Unavailable("NOT_PUBLISHED")}；</li>
+ *   <li>其余 → {@code Npm(registryUrl)}。</li>
  * </ol>
  *
- * <p>为什么抖动必须失败：降级会让同一个 {@code name@version} 在两次构建里给出两个不同的安装路径，
- * 用户装到的那份可能不是详情页承诺的那份，而 sha512 断言管不到"索引到底写了什么"这一层
- * （{@code PRD §13} R13）。四种提交来源收敛为 npm 分发之后，404 同样不能被当成"那就走 git"——
- * 它只说明代发没成功，此时该版本本就不该被上架。
+ * <p><b>判据只看本地库，不再读 registry</b>（2026-12-14 变更）。原实现向
+ * {@code GET {registry}/{name}/{version}} 要一个"存在"的答案，但私服配了
+ * {@code proxy: taobao}——本地没有的包会回源公共 npm，于是"上游有同名同版本"被当成
+ * "平台可分发"：一个从未在本实例发布过的包也能进索引、详情页给出安装命令，而字节来自公网。
+ * 判据被代理污染之后，外部可用性还会反过来决定详情页有没有安装入口（2s 预算、不许降级）。
+ *
+ * <p>本地库为什么够：能走到这里的版本已被调用方过滤为 {@code PUBLISHED}
+ * （{@code PluginQueryService#assertVersionReadable}、{@code PluginIndexQueryRepository}），
+ * 而 {@code PUBLISHED} 是代发 worker 成功之后写入的（409 那条路还额外比对过 integrity）。
+ * 也就是说"本地已上架"本身就记录了"代发成功"这个事实，再问一次 registry 属于重复验证，
+ * 而验证源恰好不可信。
+ *
+ * <p>已知代价：私服被清库或换环境时，索引与详情页仍会指向一个取不到的地址。这一点由
+ * "代发失败即不上架"兜住；若要做落地巡检，应另起任务，不要把判据搬回读路径。
  */
 @Component
 public class DefaultPluginDistributionSourceResolver implements PluginDistributionSourceResolver {
 
     /**
-     * 明确"包/版本不存在"的稳定码：它只说明代发未完成，不再退到 git。
-     */
-    public static final String NPM_PACKAGE_NOT_FOUND = "PLUGIN_NPM_PACKAGE_NOT_FOUND";
-
-    /**
-     * 镜像里没有该 {@code name@version}：代发未完成，不可分发。
+     * 本地库里该版本还没到 {@code PUBLISHED}：代发未完成或已下架，不可分发。
      */
     public static final String NOT_PUBLISHED = "NOT_PUBLISHED";
 
@@ -46,13 +48,10 @@ public class DefaultPluginDistributionSourceResolver implements PluginDistributi
      */
     public static final String REGISTRY_NOT_CONFIGURED = "REGISTRY_NOT_CONFIGURED";
 
-    private final NpmRegistryPort npmRegistry;
     private final String registryUrl;
 
     public DefaultPluginDistributionSourceResolver(
-            @Qualifier("probeRegistryPort") NpmRegistryPort npmRegistry,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl) {
-        this.npmRegistry = Objects.requireNonNull(npmRegistry, "npmRegistry must not be null");
         String trimmed = registryUrl == null ? "" : registryUrl.trim();
         this.registryUrl = trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
     }
@@ -64,31 +63,21 @@ public class DefaultPluginDistributionSourceResolver implements PluginDistributi
         if (packageName == null || packageName.isBlank()) {
             return new DistributionSource.Unavailable(ProbeContext.PACKAGE_NAME_MISSING);
         }
-        // 记忆化键：name@version。同一版本可能被索引与详情页同时问，单次构建内只探一次。
+        // 记忆化键：name@version。同一版本可能被索引与详情页同时问，单次构建内只算一次。
         String key = packageName + "@" + version.getVersion();
-        return ctx.computeIfAbsent(key, ignored -> probe(packageName, version));
+        return ctx.computeIfAbsent(key, ignored -> resolveLocally(packageName, version));
     }
 
-    private DistributionSource probe(String packageName, PluginVersion version) {
+    private DistributionSource resolveLocally(String packageName, PluginVersion version) {
         if (registryUrl.isBlank()) {
             // 未配置 registry 是确定性事实（不是"不确定"），但同样不能猜：没有 npm 来源可用。
             return new DistributionSource.Unavailable(REGISTRY_NOT_CONFIGURED);
         }
-        try {
-            npmRegistry.resolveMetadata(packageName, version.getVersion());
-            return new DistributionSource.Npm(registryUrl, packageName, version.getVersion());
-        } catch (LocalizedDomainException e) {
-            if (NPM_PACKAGE_NOT_FOUND.equals(e.errorCode())) {
-                // 明确 404：镜像里没有这个版本。四种来源都走代发，所以这不是"退到 git"的信号，
-                // 而是"代发还没成功"——此时该版本本就不该出现在索引里。
-                return new DistributionSource.Unavailable(NOT_PUBLISHED);
-            }
-            // 超时 / 5xx / 401 / 429 / 连接失败 / 预发布-only：一律"不确定"，不许降级。
-            return new DistributionSource.Unavailable(e.errorCode());
-        } catch (RuntimeException e) {
-            // 任何未归类的运行时异常（含 HTTP 客户端超时包装）同样是"我不确定"。
-            return new DistributionSource.Unavailable(e.getClass().getSimpleName());
+        if (version.getStatus() != PluginVersionStatus.PUBLISHED) {
+            // 以本地库为准：没上架就没有可安装的东西，与 registry 上恰好有什么无关。
+            return new DistributionSource.Unavailable(NOT_PUBLISHED);
         }
+        return new DistributionSource.Npm(registryUrl, packageName, version.getVersion());
     }
 
     /**

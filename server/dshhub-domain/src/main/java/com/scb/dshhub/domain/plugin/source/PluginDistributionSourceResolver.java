@@ -10,8 +10,12 @@ import java.util.Objects;
  * （第二个 {@code instanceof NpmRegistryPort}、第二次 registry 探测、从 {@code submission_source}
  * 回填）都算缺陷（§16 S18）。
  *
- * <p>入参为什么需要包名：registry 的判定端点是 {@code GET {registry}/{name}/{version}}，
- * 只给 {@link PluginVersion} 无法拼出请求。因此唯一入口取
+ * <p>判据以<b>本地库</b>为准（版本已 {@code PUBLISHED} 才算可分发），不向 registry 询问存在性：
+ * 私服会代理公共源，"上游有"不等于"平台发过"。详见
+ * {@code DefaultPluginDistributionSourceResolver} 的类注释。
+ *
+ * <p>入参为什么仍然需要包名：判定结果要落成安装坐标（{@code name@version} + registry），
+ * 只给 {@link PluginVersion} 拼不出来。因此唯一入口取
  * {@link #resolve(String, PluginVersion, ProbeContext)}；2 参重载保留给"手上只有版本行"的
  * 调用方，它拿不到包名时会返回 {@code Unavailable("PACKAGE_NAME_MISSING")} 而<b>不是</b>猜一个来源。
  */
@@ -28,7 +32,7 @@ public interface PluginDistributionSourceResolver {
      */
     DistributionSource resolve(String packageName, PluginVersion version, ProbeContext ctx);
 
-    /** 2 参重载：没有包名自然无法探测，交由实现返回 {@code Unavailable}。 */
+    /** 2 参重载：没有包名就拼不出安装坐标，交由实现返回 {@code Unavailable}。 */
     default DistributionSource resolve(PluginVersion version, ProbeContext ctx) {
         Objects.requireNonNull(version, "version must not be null");
         return resolve(null, version, ctx);

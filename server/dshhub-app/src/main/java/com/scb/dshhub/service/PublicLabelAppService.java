@@ -2,8 +2,11 @@ package com.scb.dshhub.service;
 
 import com.scb.dshhub.domain.label.LabelDefinition;
 import com.scb.dshhub.domain.label.LabelDefinitionService;
+import com.scb.dshhub.domain.label.LabelTranslation;
 import com.scb.dshhub.dto.LabelDto;
 import java.util.List;
+import java.util.Map;
+
 import org.springframework.stereotype.Service;
 
 @Service
@@ -20,7 +23,7 @@ public class PublicLabelAppService {
 
     public List<LabelDto> listVisibleFilters() {
         List<LabelDefinition> definitions = labelDefinitionService.listVisibleFilters();
-        java.util.Map<Long, java.util.List<com.scb.dshhub.domain.label.LabelTranslation>> translationsByLabelId =
+        Map<Long, List<LabelTranslation>> translationsByLabelId =
                 labelDefinitionService.listTranslationsByLabelIds(definitions.stream().map(LabelDefinition::getId).toList());
         return definitions.stream()
                 .map(labelDefinition -> toDto(labelDefinition, translationsByLabelId))
@@ -28,7 +31,7 @@ public class PublicLabelAppService {
     }
 
     private LabelDto toDto(LabelDefinition labelDefinition,
-                           java.util.Map<Long, java.util.List<com.scb.dshhub.domain.label.LabelTranslation>> translationsByLabelId) {
+                           Map<Long, List<LabelTranslation>> translationsByLabelId) {
         return new LabelDto(
                 labelDefinition.getSlug(),
                 labelDefinition.getType().name(),

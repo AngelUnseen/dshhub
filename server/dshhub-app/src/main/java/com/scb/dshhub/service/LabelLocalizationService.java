@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 
@@ -13,7 +15,7 @@ public class LabelLocalizationService {
 
     public String resolveDisplayName(String slug, List<LabelTranslation> translations) {
         Map<String, String> values = translations.stream()
-                .collect(java.util.stream.Collectors.toMap(
+                .collect(Collectors.toMap(
                         translation -> normalizeLocale(translation.getLocale()),
                         LabelTranslation::getDisplayName,
                         (left, right) -> left
