@@ -118,7 +118,7 @@ class SkillVersionDeleteFlowIntegrationTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.skillId").value(skillId))
+                .andExpect(jsonPath("$.data.resourceId").value(skillId))
                 .andExpect(jsonPath("$.data.versionId").value(rejectedVersionId))
                 .andExpect(jsonPath("$.data.action").value("DELETE_VERSION"))
                 .andExpect(jsonPath("$.data.status").value("1.0.0"));

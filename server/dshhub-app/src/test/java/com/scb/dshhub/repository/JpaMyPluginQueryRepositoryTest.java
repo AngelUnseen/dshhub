@@ -2,6 +2,7 @@ package com.scb.dshhub.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +33,7 @@ import com.scb.dshhub.service.plugin.PluginOwnerDisplayNames;
 import com.scb.dshhub.domain.user.UserAccountRepository;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -63,6 +65,7 @@ class JpaMyPluginQueryRepositoryTest {
     private PluginVersionRepository versions;
     private com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository publicationTasks;
     private PluginQueryService queryService;
+    private EntityManager entityManager;
     private JpaMyPluginQueryRepository repository;
 
     @BeforeEach
@@ -71,7 +74,14 @@ class JpaMyPluginQueryRepositoryTest {
         versions = mock(PluginVersionRepository.class);
         publicationTasks = mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class);
         queryService = mock(PluginQueryService.class);
-        repository = new JpaMyPluginQueryRepository(mock(EntityManager.class), namespaces, versions,
+        entityManager = mock(EntityManager.class);
+        // 摘要投影会顺带读待审可见范围（原生 SQL 查 review_task）；单测没有真库，
+        // 这里让原生查询返回空结果，避免 createNativeQuery 未打桩返回 null 触发 NPE。
+        Query nativeQuery = mock(Query.class);
+        when(entityManager.createNativeQuery(anyString())).thenReturn(nativeQuery);
+        when(nativeQuery.setParameter(anyString(), any())).thenReturn(nativeQuery);
+        when(nativeQuery.getResultList()).thenReturn(List.of());
+        repository = new JpaMyPluginQueryRepository(entityManager, namespaces, versions,
                 new PluginNamespaceContexts(), queryService,
                 new PluginOwnerDisplayNames(mock(UserAccountRepository.class)),
                 new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(

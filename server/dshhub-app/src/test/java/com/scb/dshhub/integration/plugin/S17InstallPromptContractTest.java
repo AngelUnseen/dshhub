@@ -132,12 +132,12 @@ class S17InstallPromptContractTest {
     }
 
     @Test
-    @DisplayName("版本行契约：八个白名单字段，不含安装提示词 / 安装路径 / registry 主机")
+    @DisplayName("版本行契约：九个白名单字段，不含安装提示词 / 安装路径 / registry 主机")
     void versionsPayloadCarriesNoInstallPath() {
         assertThat(Arrays.stream(PluginVersionResponse.class.getRecordComponents())
                 .map(component -> component.getName()).toList())
                 .containsExactly("id", "version", "status", "changelog", "publishedAt",
-                        "totalSize", "enginesDsh", "sourceType");
+                        "totalSize", "fileCount", "enginesDsh", "sourceType");
     }
 
     @Test

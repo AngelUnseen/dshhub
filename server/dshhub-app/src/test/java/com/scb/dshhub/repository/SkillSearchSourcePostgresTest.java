@@ -2,6 +2,8 @@ package com.scb.dshhub.repository;
 
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.skill.Skill;
+import com.scb.dshhub.domain.skill.SkillVersion;
+import com.scb.dshhub.domain.skill.SkillVersionStatus;
 import com.scb.dshhub.domain.skill.SkillVisibility;
 import com.scb.dshhub.domain.user.UserAccount;
 import com.scb.dshhub.infra.jpa.SkillSearchDocumentEntity;
@@ -10,6 +12,7 @@ import com.scb.dshhub.search.SearchVisibilityScope;
 import com.scb.dshhub.search.postgres.PostgresSkillFullTextQueryService;
 import com.scb.dshhub.support.PostgresTestImage;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
@@ -125,6 +128,16 @@ class SkillSearchSourcePostgresTest {
         skill.setSummary("Shared content from distinct sources");
         skill.setHidden(hiddenFlag);
         em.persist(skill);
+        em.flush();
+        // 市场口径要求「有已上架版本」才可见（SearchQuery.includeUnpublished=false 时按
+        // latest_version_id 判定，未上架只对作者本人开放）。没有版本的技能一律查不出来。
+        SkillVersion published = new SkillVersion(skill.getId(), "1.0.0", "source-owner");
+        published.setStatus(SkillVersionStatus.PUBLISHED);
+        published.setPublishedAt(Instant.parse("2026-07-28T00:00:00Z"));
+        published.setDownloadReady(true);
+        em.persist(published);
+        em.flush();
+        skill.setLatestVersionId(published.getId());
         em.flush();
         // Deliberately identical titles and stale PUBLIC index visibility: current Skill must authorize.
         em.persist(new SkillSearchDocumentEntity(skill.getId(), team.getId(), team.getSlug(), "source-owner",

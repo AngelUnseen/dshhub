@@ -116,12 +116,12 @@ class SkillControllerTest {
                 .andExpect(jsonPath("$.components.schemas.SkillVersionResponse.properties.changelog.nullable").value(true))
                 .andExpect(jsonPath("$.components.schemas.PluginCategory").doesNotExist())
                 .andExpect(jsonPath("$.components.schemas.PluginLabelSlug").doesNotExist())
-                .andExpect(jsonPath("$.components.schemas.NpmSubmissionRequest.required",
-                        org.hamcrest.Matchers.containsInAnyOrder("namespace", "visibility", "sourceType", "packageName")))
-                .andExpect(jsonPath("$.components.schemas.GitSubmissionRequest.required",
-                        org.hamcrest.Matchers.containsInAnyOrder("namespace", "visibility", "sourceType", "url")))
-                .andExpect(jsonPath("$.components.schemas.MultipartSubmissionRequest.required",
-                        org.hamcrest.Matchers.containsInAnyOrder("namespace", "visibility", "sourceType", "package")))
+                // 插件提交契约以 multipart 的发布入口为准：sourceType / visibility 是必填表单参数，
+                // 包本身是可选 part（npm / git 来源只传 gitUrl）。原先的 npm / git JSON schema 已随
+                // `/api/v1/plugins/submissions` 一并废弃，不再出现在文档里。
+                .andExpect(jsonPath("$.paths['/api/v1/plugins/{namespace}/publish'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/plugins/{namespace}/publish'].post.requestBody.content['multipart/form-data']").exists())
+                .andExpect(jsonPath("$.components.schemas.PluginSubmissionAcceptedResponse").exists())
                 .andReturn().getResponse();
         Files.writeString(Path.of("target", "registry-openapi.json"), response.getContentAsString(StandardCharsets.UTF_8));
     }

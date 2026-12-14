@@ -28,6 +28,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.review.ReviewTask;
 import com.scb.dshhub.domain.user.UserAccountRepository;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PluginSummaryResponse;
@@ -58,8 +59,18 @@ class PluginMarketLabelFilterTest {
                 .addAnnotatedClass(Namespace.class)
                 .addAnnotatedClass(PluginLabel.class)
                 .addAnnotatedClass(LabelDefinition.class)
+                // 分页摘要会顺带读待审可见范围：原生 SQL 直接 join `review_task` / `plugin_version`，
+                // 实体单元里不映射这两张表，H2 就会报 "Table REVIEW_TASK not found"。
+                .addAnnotatedClass(ReviewTask.class)
+                .addAnnotatedClass(PluginVersion.class)
                 .setProperty("hibernate.connection.driver_class", "org.h2.Driver")
-                .setProperty("hibernate.connection.url", "jdbc:h2:mem:plugin-market-label-filter")
+                // 与 application-test.yml 同一套 H2 兼容参数：PluginVersion 的两个 jsonb 列
+                // 在纯 H2 下建表会失败（"Unknown data type: JSONB"），而 hbm2ddl 默认吞掉 DDL 错误，
+                // 表现为后面原生 join 报 "Table plugin_version not found"。
+                .setProperty("hibernate.connection.url",
+                        "jdbc:h2:mem:plugin-market-label-filter;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE"
+                        + ";DEFAULT_NULL_ORDERING=HIGH;INIT=CREATE DOMAIN IF NOT EXISTS JSONB AS JSON"
+                        + ";DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE")
                 .setProperty("hibernate.hbm2ddl.auto", "create-drop");
         try (var factory = hibernate.buildSessionFactory(); var session = factory.openSession()) {
             var transaction = session.beginTransaction();

@@ -101,7 +101,7 @@ class SkillLifecycleControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.skillId").value(1))
+                .andExpect(jsonPath("$.data.resourceId").value(1))
                 .andExpect(jsonPath("$.data.action").value("ARCHIVE"))
                 .andExpect(jsonPath("$.data.status").value("ARCHIVED"));
     }
@@ -127,7 +127,7 @@ class SkillLifecycleControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.skillId").value(1))
+                .andExpect(jsonPath("$.data.resourceId").value(1))
                 .andExpect(jsonPath("$.data.action").value("UNARCHIVE"))
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"));
     }
@@ -155,7 +155,7 @@ class SkillLifecycleControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.skillId").value(1))
+                .andExpect(jsonPath("$.data.resourceId").value(1))
                 .andExpect(jsonPath("$.data.versionId").value(2))
                 .andExpect(jsonPath("$.data.action").value("DELETE_VERSION"))
                 .andExpect(jsonPath("$.data.status").value("1.0.0"));
@@ -191,7 +191,7 @@ class SkillLifecycleControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.skillId").value(1))
+                .andExpect(jsonPath("$.data.resourceId").value(1))
                 .andExpect(jsonPath("$.data.versionId").value(2))
                 .andExpect(jsonPath("$.data.action").value("YANK"))
                 .andExpect(jsonPath("$.data.status").value("YANKED"));
@@ -256,7 +256,7 @@ class SkillLifecycleControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.skillId").value(1))
+                .andExpect(jsonPath("$.data.resourceId").value(1))
                 .andExpect(jsonPath("$.data.versionId").value(2))
                 .andExpect(jsonPath("$.data.action").value("WITHDRAW_REVIEW"))
                 .andExpect(jsonPath("$.data.status").value("DRAFT"));
@@ -297,7 +297,7 @@ class SkillLifecycleControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.skillId").value(1))
+                .andExpect(jsonPath("$.data.resourceId").value(1))
                 .andExpect(jsonPath("$.data.versionId").value(3))
                 .andExpect(jsonPath("$.data.action").value("RERELEASE_VERSION"))
                 .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
@@ -325,7 +325,7 @@ class SkillLifecycleControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
-                .andExpect(jsonPath("$.data.skillId").value(1))
+                .andExpect(jsonPath("$.data.resourceId").value(1))
                 .andExpect(jsonPath("$.data.action").value("ARCHIVE"))
                 .andExpect(jsonPath("$.data.status").value("ARCHIVED"));
     }

@@ -59,7 +59,9 @@ class SkillVisibilityControllerTest {
                 .path("properties").has("managementState")).isTrue();
         assertThat(schema.path("components").path("schemas").path("ManagementState")
                 .path("properties").has("requestedVisibility")).isTrue();
-        assertThat(schema.path("components").path("schemas").path("PluginVersionReview")
+        // 插件版本审核详情早已由 `ReviewPluginDetailResponse` 承载（含 plugin / version / versionId），
+        // 早期的 `PluginVersionReview` schema 已不存在，断言跟着现行契约走。
+        assertThat(schema.path("components").path("schemas").path("ReviewPluginDetailResponse")
                 .path("properties").has("versionId")).isTrue();
         String output = System.getProperty("dshhub.openapi.output");
         if (output != null && !output.isBlank()) { Files.writeString(Path.of(output), json); }

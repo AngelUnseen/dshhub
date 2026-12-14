@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.Network;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 import org.testcontainers.utility.MountableFile;
@@ -30,6 +31,8 @@ import org.testcontainers.utility.MountableFile;
 class PostgresVersionCompatibilityTest {
     /** Flyway engine bundled by releases before PostgreSQL 17 support (Spring Boot 3.2 default). */
     private static final String LEGACY_FLYWAY_IMAGE = "flyway/flyway:9.22.3";
+    /** 共享网络里旧版 Flyway 容器找到 Postgres 用的别名。 */
+    private static final String POSTGRES_ALIAS = "legacy-postgres";
     private static final String LEGACY_TARGET = "100";
     private static final Logger FLYWAY_LOGGER = (Logger) LoggerFactory.getLogger("org.flywaydb");
     private static final String HISTORY =
@@ -62,7 +65,12 @@ class PostgresVersionCompatibilityTest {
 
     @Test
     void historyAndDataFromLegacyFlywaySurviveUpgradeAndValidate() {
-        try (var postgres = new PostgreSQLContainer<>(PostgresTestImage.name())) {
+        // 两个容器放同一个自定义网络里用别名互相寻址；默认 bridge 在 Docker Desktop 上
+        // getIpAddress() 常为 null，拼出来的 JDBC URL 会变成 //null:5432。
+        try (var network = Network.newNetwork();
+             var postgres = new PostgreSQLContainer<>(PostgresTestImage.name())
+                     .withNetwork(network)
+                     .withNetworkAliases(POSTGRES_ALIAS)) {
             postgres.start();
             runLegacyFlyway(postgres);
 
@@ -113,11 +121,10 @@ class PostgresVersionCompatibilityTest {
     }
 
     private static void runLegacyFlyway(PostgreSQLContainer<?> postgres) {
-        // Both containers share Docker's default bridge network; no extra network is created.
-        String postgresIp = postgres.getContainerInfo().getNetworkSettings().getIpAddress();
         try (var legacy = new GenericContainer<>(LEGACY_FLYWAY_IMAGE)
                 .withCopyFileToContainer(MountableFile.forClasspathResource("db/migration"), "/flyway/sql")
-                .withCommand("-url=jdbc:postgresql://" + postgresIp + ":5432/" + postgres.getDatabaseName(),
+                .withNetwork(postgres.getNetwork())
+                .withCommand("-url=jdbc:postgresql://" + POSTGRES_ALIAS + ":5432/" + postgres.getDatabaseName(),
                         "-user=" + postgres.getUsername(), "-password=" + postgres.getPassword(),
                         "-locations=filesystem:/flyway/sql", "-target=" + LEGACY_TARGET, "migrate")
                 .withStartupCheckStrategy(new OneShotStartupCheckStrategy().withTimeout(Duration.ofMinutes(3)))) {
