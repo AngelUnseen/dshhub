@@ -4,13 +4,13 @@ import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.auth.local.PasswordResetService;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.dto.AdminUserMutationResponse;
+import com.scb.dshhub.dto.AdminUserCreateRequest;
 import com.scb.dshhub.dto.AdminUserRoleUpdateRequest;
 import com.scb.dshhub.dto.AdminUserStatusUpdateRequest;
 import com.scb.dshhub.dto.AdminUserSummaryResponse;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.dto.PageResponse;
-import com.scb.dshhub.exception.UnauthorizedException;
 import com.scb.dshhub.service.AdminUserAppService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -49,6 +49,16 @@ public class UserManagementController extends BaseApiController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         return ok("response.success.read", adminUserAppService.listUsers(search, status, page, size));
+    }
+
+    /**
+     * 创建本地用户。
+     */
+    @PostMapping
+    @PreAuthorize("hasAnyRole('USER_ADMIN', 'SUPER_ADMIN')")
+    public ApiResponse<AdminUserMutationResponse> createUser(@Valid @RequestBody AdminUserCreateRequest request) {
+        return ok("response.success.created",
+                adminUserAppService.createUser(request.username(), request.password(), request.email()));
     }
 
     /**

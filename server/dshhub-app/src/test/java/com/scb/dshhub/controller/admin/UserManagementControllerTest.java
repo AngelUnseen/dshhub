@@ -32,6 +32,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -55,6 +57,74 @@ class UserManagementControllerTest {
 
     @MockBean
     private PasswordResetService passwordResetService;
+
+    @Test
+    void createUser_withUserAdminRoleAndNoEmail_returns201Envelope() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "user-42", "admin", "admin@example.com", "", "github", Set.of("USER_ADMIN")
+        );
+        var auth = new UsernamePasswordAuthenticationToken(
+            principal, null, List.of(new SimpleGrantedAuthority("ROLE_USER_ADMIN"))
+        );
+
+        when(adminUserAppService.createUser("carol", "Abcd123!", null))
+                .thenReturn(new AdminUserMutationResponse("user-789", "USER", "ACTIVE"));
+
+        mockMvc.perform(post("/api/v1/admin/users")
+                .with(authentication(auth))
+                .with(csrf())
+                .contentType(APPLICATION_JSON)
+                .content("""
+                    {"username":"carol","password":"Abcd123!"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value(0))
+            .andExpect(jsonPath("$.data.userId").value("user-789"))
+            .andExpect(jsonPath("$.data.role").value("USER"))
+            .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
+    void createUser_withInvalidEmailFormat_returns400() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "user-42", "admin", "admin@example.com", "", "github", Set.of("USER_ADMIN")
+        );
+        var auth = new UsernamePasswordAuthenticationToken(
+            principal, null, List.of(new SimpleGrantedAuthority("ROLE_USER_ADMIN"))
+        );
+
+        mockMvc.perform(post("/api/v1/admin/users")
+                .with(authentication(auth))
+                .with(csrf())
+                .contentType(APPLICATION_JSON)
+                .content("""
+                    {"username":"carol","password":"Abcd123!","email":"not-an-email"}
+                    """))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value(400));
+
+        verify(adminUserAppService, never()).createUser(any(), any(), any());
+    }
+
+    @Test
+    void createUser_withSkillAdminRole_returns403() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "user-77", "skilladmin", "skilladmin@example.com", "", "github", Set.of("SKILL_ADMIN")
+        );
+        var auth = new UsernamePasswordAuthenticationToken(
+            principal, null, List.of(new SimpleGrantedAuthority("ROLE_SKILL_ADMIN"))
+        );
+
+        mockMvc.perform(post("/api/v1/admin/users")
+                .with(authentication(auth))
+                .with(csrf())
+                .contentType(APPLICATION_JSON)
+                .content("""
+                    {"username":"carol","password":"Abcd123!"}
+                    """))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.code").value(403));
+    }
 
     @Test
     void listUsers_unauthenticated_returns401() throws Exception {

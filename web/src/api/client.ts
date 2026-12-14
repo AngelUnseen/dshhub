@@ -1821,6 +1821,14 @@ export const adminApi = {
     }
   },
 
+  async createUser(request: { username: string; password: string; email?: string }): Promise<void> {
+    await fetchJson<void>('/api/v1/admin/users', {
+      method: 'POST',
+      headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(request),
+    })
+  },
+
   async updateUserRole(userId: string, role: string): Promise<void> {
     await fetchJson<void>(`/api/v1/admin/users/${userId}/role`, {
       method: 'PUT',

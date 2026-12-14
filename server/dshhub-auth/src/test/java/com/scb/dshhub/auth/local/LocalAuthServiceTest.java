@@ -317,6 +317,21 @@ class LocalAuthServiceTest {
     }
 
     @Test
+    void createLocalAccount_doesNotRequireSelfRegistrationSwitch() {
+        given(credentialRepository.existsByUsernameIgnoreCase("carol")).willReturn(false);
+        given(passwordEncoder.encode("Abcd123!")).willReturn("encoded");
+        given(userAccountRepository.save(any(UserAccount.class))).willAnswer(invocation -> invocation.getArgument(0));
+        given(userRoleBindingRepository.findByUserId(any())).willReturn(List.of());
+
+        var principal = service.createLocalAccount("Carol", "Abcd123!", null);
+
+        assertThat(principal.displayName()).isEqualTo("carol");
+        assertThat(principal.email()).isNull();
+        verify(authSettings, never()).requireSelfRegistration();
+        verify(credentialRepository).save(any(LocalCredential.class));
+    }
+
+    @Test
     void register_withoutEmailCreatesUserWithoutEmail() {
         given(credentialRepository.existsByUsernameIgnoreCase("alice")).willReturn(false);
         given(passwordEncoder.encode("Abcd123!")).willReturn("encoded");

@@ -6,14 +6,17 @@ import org.springframework.stereotype.Component;
 /**
  * Deployment defaults for personal namespace provisioning.
  *
- * <p>Deployments can disable provisioning with the environment-backed {@code enabled} property.
+ * <p>Provisioning is on by default. Deployments that must not create a namespace per account set
+ * {@code DSHHUB_NAMESPACE_PERSONAL_PROVISIONING_ENABLED=false}. The value is read once at startup
+ * and is not refreshable, so changing it requires a restart.
  */
 @Component
 @ConfigurationProperties(prefix = "dshhub.namespace.personal-provisioning")
 public class PersonalNamespaceProvisioningProperties {
 
     /**
-     * Off by default: existing deployments must not start creating namespaces after an upgrade.
+     * Matches the {@code application.yml} default: a new account is expected to get a workspace of
+     * its own. Turn it off with {@code DSHHUB_NAMESPACE_PERSONAL_PROVISIONING_ENABLED=false}.
      */
     private boolean enabled = true;
 

@@ -39,13 +39,27 @@ class AdminUserAppServiceTest {
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
     private final com.scb.dshhub.notification.email.NotificationEmailPolicyProvider emailPolicy = mock(com.scb.dshhub.notification.email.NotificationEmailPolicyProvider.class);
     private final com.scb.dshhub.notification.email.delivery.NotificationEmailCancellation emailCancellation = mock(com.scb.dshhub.notification.email.delivery.NotificationEmailCancellation.class);
+    private final com.scb.dshhub.auth.local.LocalAuthService localAuthService = mock(com.scb.dshhub.auth.local.LocalAuthService.class);
     private final AdminUserAppService service = new AdminUserAppService(
             adminUserSearchRepository,
             userAccountRepository,
             userRoleBindingRepository,
             roleRepository,
-            eventPublisher, emailPolicy, emailCancellation, mock(com.scb.dshhub.notification.email.NotificationEmailAccountLifecycle.class)
+            eventPublisher, emailPolicy, emailCancellation, mock(com.scb.dshhub.notification.email.NotificationEmailAccountLifecycle.class),
+            localAuthService
     );
+
+    @Test
+    void createUser_provisionsActiveAccountWithDefaultUserRole() {
+        when(localAuthService.createLocalAccount("carol", "Abcd123!", null))
+                .thenReturn(new com.scb.dshhub.auth.rbac.PlatformPrincipal(
+                        "user-789", "carol", null, null, "local", Set.of("USER")));
+
+        var response = service.createUser("carol", "Abcd123!", null);
+
+        assertThat(response).extracting("userId", "role", "status")
+                .containsExactly("user-789", "USER", "ACTIVE");
+    }
 
     @Test
     void listUsers_returnsPagedUsersFromRepository() {

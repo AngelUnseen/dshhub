@@ -61,6 +61,7 @@ vi.mock('@/shared/ui/label', () => ({
 const useAdminUsersMock = vi.fn()
 vi.mock('@/features/admin/use-admin-users', () => ({
   useAdminUsers: () => useAdminUsersMock(),
+  useCreateUser: () => ({ mutateAsync: vi.fn(), isPending: false, reset: vi.fn() }),
   useApproveUser: () => ({ mutate: vi.fn(), isPending: false }),
   useDisableUser: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEnableUser: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -86,7 +87,7 @@ describe('AdminUsersPage', () => {
     expect(html).toContain('adminUsers.empty')
   })
 
-  it('renders the page title and search UI', () => {
+  it('renders the page title, search UI and the add-user entry point', () => {
     useAdminUsersMock.mockReturnValue({
       data: null,
       isLoading: true,
@@ -95,5 +96,9 @@ describe('AdminUsersPage', () => {
     const html = renderToStaticMarkup(<AdminUsersPage />)
     expect(html).toContain('adminUsers.title')
     expect(html).toContain('adminUsers.subtitle')
+    expect(html).toContain('adminUsers.addUser')
+    expect(html).toContain('adminUsers.addUserTitle')
+    expect(html).toContain('adminUsers.emailLabel')
+    expect(html).toContain('adminUsers.passwordLabel')
   })
 })

@@ -1,5 +1,6 @@
-import { KeyboardEvent, useEffect, useState } from 'react'
+import { FormEvent, KeyboardEvent, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ApiError } from '@/api/client'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { Card } from '@/shared/ui/card'
 import { Input } from '@/shared/ui/input'
@@ -31,14 +32,36 @@ import {
 import { Label } from '@/shared/ui/label'
 import { CopyButton } from '@/shared/components/copy-button'
 import {
+  validateAccountEmail,
+  validateAccountPassword,
+  validateAccountUsername,
+  type AccountFieldIssue,
+} from '@/shared/lib/account-validation'
+import {
   useAdminUsers,
   useApproveUser,
+  useCreateUser,
   useDisableUser,
   useEnableUser,
   useTriggerUserPasswordReset,
   useUpdateUserRole,
 } from '@/features/admin/use-admin-users'
 import type { AdminUser } from '@/features/admin/use-admin-users'
+
+type CreateUserFieldErrors = {
+  username?: string
+  email?: string
+  password?: string
+}
+
+const createUserFieldErrorKeys: Record<AccountFieldIssue, string> = {
+  usernameRequired: 'adminUsers.usernameRequired',
+  usernameInvalid: 'adminUsers.usernameInvalid',
+  emailInvalid: 'adminUsers.emailInvalid',
+  passwordRequired: 'adminUsers.passwordRequired',
+  passwordTooShort: 'adminUsers.passwordTooShort',
+  passwordTooWeak: 'adminUsers.passwordTooWeak',
+}
 
 /**
  * Admin user management page that combines search, status filtering, approval,
@@ -66,6 +89,10 @@ export function AdminUsersPage() {
   const [newRole, setNewRole] = useState('')
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false)
   const [actionType, setActionType] = useState<'ban' | 'unban' | 'reset'>('ban')
+  const [createDialogOpen, setCreateDialogOpen] = useState(false)
+  const [createForm, setCreateForm] = useState({ username: '', email: '', password: '' })
+  const [createFieldErrors, setCreateFieldErrors] = useState<CreateUserFieldErrors>({})
+  const [createFormError, setCreateFormError] = useState<string | null>(null)
 
   const { data, isLoading } = useAdminUsers({
     search,
@@ -79,6 +106,7 @@ export function AdminUsersPage() {
   const disableUserMutation = useDisableUser()
   const enableUserMutation = useEnableUser()
   const triggerPasswordResetMutation = useTriggerUserPasswordReset()
+  const createUserMutation = useCreateUser()
 
   const formatDate = (dateString: string) => {
     return formatLocalDateTime(dateString, i18n.language)
@@ -151,11 +179,93 @@ export function AdminUsersPage() {
     }
   }
 
+  const fieldError = (issue: AccountFieldIssue | null) =>
+    issue ? t(createUserFieldErrorKeys[issue]) : undefined
+
+  const resetCreateUserForm = () => {
+    setCreateForm({ username: '', email: '', password: '' })
+    setCreateFieldErrors({})
+    setCreateFormError(null)
+    createUserMutation.reset()
+  }
+
+  const closeCreateUserDialog = () => {
+    setCreateDialogOpen(false)
+    resetCreateUserForm()
+  }
+
+  const mapCreateUserError = (error: unknown): { fieldErrors?: CreateUserFieldErrors, formError?: string } => {
+    if (!(error instanceof ApiError)) {
+      return { formError: error instanceof Error ? error.message : t('apiError.unknown') }
+    }
+    const errorKey = error.serverMessageKey ?? error.serverMessage ?? error.message
+    switch (errorKey) {
+      case 'validation.auth.local.username.notBlank':
+        return { fieldErrors: { username: t('adminUsers.usernameRequired') } }
+      case 'error.auth.local.username.invalid':
+        return { fieldErrors: { username: t('adminUsers.usernameInvalid') } }
+      case 'error.auth.local.username.exists':
+        return { fieldErrors: { username: t('adminUsers.usernameExists') } }
+      case 'validation.auth.local.email.invalid':
+        return { fieldErrors: { email: t('adminUsers.emailInvalid') } }
+      case 'error.auth.local.email.exists':
+        return { fieldErrors: { email: t('adminUsers.emailExists') } }
+      case 'validation.auth.local.password.notBlank':
+        return { fieldErrors: { password: t('adminUsers.passwordRequired') } }
+      case 'error.auth.local.password.tooShort':
+        return { fieldErrors: { password: t('adminUsers.passwordTooShort') } }
+      case 'error.auth.local.password.tooLong':
+        return { fieldErrors: { password: t('adminUsers.passwordTooLong') } }
+      case 'error.auth.local.password.tooWeak':
+        return { fieldErrors: { password: t('adminUsers.passwordTooWeak') } }
+      default:
+        return { formError: error.serverMessage || error.message || t('apiError.unknown') }
+    }
+  }
+
+  const submitCreateUser = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const username = createForm.username.trim()
+    const email = createForm.email.trim().toLowerCase()
+    const nextFieldErrors: CreateUserFieldErrors = {
+      username: fieldError(validateAccountUsername(createForm.username)),
+      email: fieldError(validateAccountEmail(createForm.email)),
+      password: fieldError(validateAccountPassword(createForm.password)),
+    }
+
+    if (nextFieldErrors.username || nextFieldErrors.email || nextFieldErrors.password) {
+      setCreateFieldErrors(nextFieldErrors)
+      setCreateFormError(null)
+      createUserMutation.reset()
+      return
+    }
+
+    setCreateFieldErrors({})
+    setCreateFormError(null)
+    try {
+      await createUserMutation.mutateAsync({
+        username,
+        password: createForm.password,
+        email: email || undefined,
+      })
+      closeCreateUserDialog()
+    } catch (error) {
+      const { fieldErrors: nextApiFieldErrors, formError: nextFormError } = mapCreateUserError(error)
+      setCreateFieldErrors(nextApiFieldErrors ?? {})
+      setCreateFormError(nextFormError ?? null)
+    }
+  }
+
   return (
     <div className="space-y-8 animate-fade-up">
-      <div>
-        <h1 className="text-4xl font-bold font-heading mb-2">{t('adminUsers.title')}</h1>
-        <p className="text-muted-foreground text-lg">{t('adminUsers.subtitle')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-bold font-heading mb-2">{t('adminUsers.title')}</h1>
+          <p className="text-muted-foreground text-lg">{t('adminUsers.subtitle')}</p>
+        </div>
+        <Button data-analytics-id="admin.user.create.open" type="button" onClick={() => setCreateDialogOpen(true)}>
+          {t('adminUsers.addUser')}
+        </Button>
       </div>
 
       <Card className="p-5">
@@ -327,7 +437,86 @@ export function AdminUsersPage() {
         </>
       )}
 
-   <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
+      <Dialog open={createDialogOpen} onOpenChange={(open) => (open ? setCreateDialogOpen(true) : closeCreateUserDialog())}>
+        <DialogContent closeAnalyticsId="admin.user.create.cancel">
+          <form className="space-y-4" onSubmit={submitCreateUser}>
+            <DialogHeader>
+              <DialogTitle>{t('adminUsers.addUserTitle')}</DialogTitle>
+              <DialogDescription>{t('adminUsers.addUserDesc')}</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2">
+              <Label htmlFor="create-user-username">{t('adminUsers.usernameLabel')}</Label>
+              <Input
+                data-analytics-id="admin.user.create.input"
+                id="create-user-username"
+                autoComplete="off"
+                value={createForm.username}
+                onChange={(event) => {
+                  setCreateForm((current) => ({ ...current, username: event.target.value }))
+                  if (createFieldErrors.username || createFormError) {
+                    setCreateFieldErrors((current) => ({ ...current, username: undefined }))
+                    setCreateFormError(null)
+                  }
+                }}
+                placeholder={t('adminUsers.usernamePlaceholder')}
+                aria-invalid={createFieldErrors.username ? 'true' : 'false'}
+              />
+              {createFieldErrors.username ? <p className="text-sm text-red-600">{createFieldErrors.username}</p> : null}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="create-user-email">{t('adminUsers.emailLabel')}</Label>
+              <Input
+                data-analytics-id="admin.user.create.input"
+                id="create-user-email"
+                type="email"
+                autoComplete="off"
+                value={createForm.email}
+                onChange={(event) => {
+                  setCreateForm((current) => ({ ...current, email: event.target.value }))
+                  if (createFieldErrors.email || createFormError) {
+                    setCreateFieldErrors((current) => ({ ...current, email: undefined }))
+                    setCreateFormError(null)
+                  }
+                }}
+                placeholder={t('adminUsers.emailPlaceholder')}
+                aria-invalid={createFieldErrors.email ? 'true' : 'false'}
+              />
+              {createFieldErrors.email ? <p className="text-sm text-red-600">{createFieldErrors.email}</p> : null}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="create-user-password">{t('adminUsers.passwordLabel')}</Label>
+              <Input
+                data-analytics-id="admin.user.create.input"
+                id="create-user-password"
+                type="password"
+                autoComplete="new-password"
+                value={createForm.password}
+                onChange={(event) => {
+                  setCreateForm((current) => ({ ...current, password: event.target.value }))
+                  if (createFieldErrors.password || createFormError) {
+                    setCreateFieldErrors((current) => ({ ...current, password: undefined }))
+                    setCreateFormError(null)
+                  }
+                }}
+                placeholder={t('adminUsers.passwordPlaceholder')}
+                aria-invalid={createFieldErrors.password ? 'true' : 'false'}
+              />
+              {createFieldErrors.password ? <p className="text-sm text-red-600">{createFieldErrors.password}</p> : null}
+            </div>
+            {createFormError ? <p className="text-sm text-red-600">{createFormError}</p> : null}
+            <DialogFooter>
+              <Button data-analytics-id="admin.user.create.cancel" type="button" variant="outline" onClick={closeCreateUserDialog}>
+                {t('dialog.cancel')}
+              </Button>
+              <Button data-analytics-id="admin.user.create.submit" type="submit" disabled={createUserMutation.isPending}>
+                {createUserMutation.isPending ? t('adminUsers.addUserSubmitting') : t('adminUsers.addUserSubmit')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={roleDialogOpen} onOpenChange={setRoleDialogOpen}>
         <DialogContent closeAnalyticsId="admin.user.role.cancel">
           <DialogHeader>
             <DialogTitle>{t('adminUsers.changeRoleTitle')}</DialogTitle>

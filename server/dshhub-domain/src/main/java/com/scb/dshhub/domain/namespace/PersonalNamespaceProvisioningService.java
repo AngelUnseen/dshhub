@@ -9,7 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 /**
- * Gives each newly activated account a namespace of its own, when the operator has asked for it.
+ * Gives each newly activated account a namespace of its own, unless the deployment turns
+ * provisioning off (it is on by default).
  *
  * <p>The namespace is an ordinary team namespace whose only member is its owner, which is what
  * "private" means in this model: there is no namespace-level visibility flag, and skill visibility
@@ -52,7 +53,8 @@ public class PersonalNamespaceProvisioningService {
     }
 
     /**
-     * Returns the effective policy: the administrator's stored choice, or the deployment defaults.
+     * Returns the policy currently in force: the deployment's configured properties. There is no
+     * stored per-instance override yet, so the answer is the same for every account.
      */
     public PersonalNamespaceSettings currentSettings() {
         return defaults.toSettings();

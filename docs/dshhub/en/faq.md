@@ -91,6 +91,10 @@ A: The web password-reset flow uses email verification; the authenticated change
 
 A: No. A username and password are enough; the email is optional and is used for web password reset and email notifications. Leave it empty when the intranet instance has no reachable mail service. An account without an email cannot reset its own password and needs an administrator's help.
 
+## Q: Can an administrator create accounts directly?
+
+A: Yes. An account with the USER_ADMIN or SUPER_ADMIN role can open User Management and click Add User, then submit a username and password to create a local account; the email is optional. The new account is active with the USER role by default. The email only serves password reset and email notifications, so an account without one needs an administrator to reset its password.
+
 ## Q: Can a skill have a Chinese name?
 
 A: The `name`/slug remains a validated identifier. The user-facing display name supports Chinese through `metadata.display-name`. Changing it does not change the coordinate or installation directory. See [publishing](./guide/skill-publish.html).

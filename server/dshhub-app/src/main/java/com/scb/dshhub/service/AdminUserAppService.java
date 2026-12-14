@@ -2,6 +2,8 @@ package com.scb.dshhub.service;
 
 import com.scb.dshhub.auth.entity.Role;
 import com.scb.dshhub.auth.entity.UserRoleBinding;
+import com.scb.dshhub.auth.local.LocalAuthService;
+import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.auth.repository.RoleRepository;
 import com.scb.dshhub.auth.repository.UserRoleBindingRepository;
 import com.scb.dshhub.domain.event.UserActivatedEvent;
@@ -53,6 +55,7 @@ public class AdminUserAppService {
     private final NotificationEmailPolicyProvider emailPolicy;
     private final NotificationEmailCancellation emailCancellation;
     private final com.scb.dshhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle;
+    private final LocalAuthService localAuthService;
 
     public AdminUserAppService(
             AdminUserSearchRepository adminUserSearchRepository,
@@ -62,7 +65,8 @@ public class AdminUserAppService {
             ApplicationEventPublisher eventPublisher,
             NotificationEmailPolicyProvider emailPolicy,
             NotificationEmailCancellation emailCancellation,
-            com.scb.dshhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle) {
+            com.scb.dshhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle,
+            LocalAuthService localAuthService) {
         this.adminUserSearchRepository = adminUserSearchRepository;
         this.userAccountRepository = userAccountRepository;
         this.userRoleBindingRepository = userRoleBindingRepository;
@@ -71,6 +75,7 @@ public class AdminUserAppService {
         this.emailPolicy = emailPolicy;
         this.emailCancellation = emailCancellation;
         this.emailLifecycle = emailLifecycle;
+        this.localAuthService = localAuthService;
     }
 
     @Transactional(readOnly = true)
@@ -95,6 +100,12 @@ public class AdminUserAppService {
                 .toList();
 
         return new PageResponse<>(items, result.getTotalElements(), result.getNumber(), result.getSize());
+    }
+    
+    @Transactional
+    public AdminUserMutationResponse createUser(String username, String password, String email) {
+        PlatformPrincipal principal = localAuthService.createLocalAccount(username, password, email);
+        return new AdminUserMutationResponse(principal.userId(), USER_ROLE, UserStatus.ACTIVE.name());
     }
 
     @Transactional

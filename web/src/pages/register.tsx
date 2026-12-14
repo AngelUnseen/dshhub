@@ -10,9 +10,12 @@ import { useLocalRegister } from '@/features/auth/use-local-auth'
 import { Button } from '@/shared/ui/button'
 import { Input } from '@/shared/ui/input'
 import { resolveAuthReturnTo } from '@/shared/lib/auth-route'
-
-const USERNAME_PATTERN = /^[A-Za-z0-9_]{3,64}$/
-const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/
+import {
+  validateAccountEmail,
+  validateAccountPassword,
+  validateAccountUsername,
+  type AccountFieldIssue,
+} from '@/shared/lib/account-validation'
 
 type RegisterFieldErrors = {
   username?: string
@@ -20,21 +23,13 @@ type RegisterFieldErrors = {
   password?: string
 }
 
-function countPasswordCharacterTypes(password: string) {
-  let typeCount = 0
-  if (/[a-z]/.test(password)) {
-    typeCount += 1
-  }
-  if (/[A-Z]/.test(password)) {
-    typeCount += 1
-  }
-  if (/\d/.test(password)) {
-    typeCount += 1
-  }
-  if (/[^A-Za-z0-9]/.test(password)) {
-    typeCount += 1
-  }
-  return typeCount
+const registerFieldErrorKeys: Record<AccountFieldIssue, string> = {
+  usernameRequired: 'register.usernameRequired',
+  usernameInvalid: 'register.usernameInvalid',
+  emailInvalid: 'register.emailInvalid',
+  passwordRequired: 'register.passwordRequired',
+  passwordTooShort: 'register.passwordTooShort',
+  passwordTooWeak: 'register.passwordTooWeak',
 }
 
 function isDuplicateUsernameError(errorKey: string) {
@@ -68,40 +63,21 @@ export function RegisterPage() {
   const { data: capabilities, isError: capabilitiesError } = useLocalAuthCapabilities()
   const hasExternalMethods = authMethods?.some((method) => method.methodType === 'OAUTH_REDIRECT')
 
+  function fieldError(issue: AccountFieldIssue | null) {
+    return issue ? t(registerFieldErrorKeys[issue]) : undefined
+  }
+
   function validateUsername(value: string) {
-    const trimmed = value.trim()
-    if (!trimmed) {
-      return t('register.usernameRequired')
-    }
-    if (!USERNAME_PATTERN.test(trimmed)) {
-      return t('register.usernameInvalid')
-    }
-    return undefined
+    return fieldError(validateAccountUsername(value))
   }
 
   function validateEmail(value: string) {
-    const trimmed = value.trim().toLowerCase()
-    if (!trimmed) {
-      // Email is optional: intranet deployments may not provide mailboxes.
-      return undefined
-    }
-    if (!EMAIL_PATTERN.test(trimmed)) {
-      return t('register.emailInvalid')
-    }
-    return undefined
+    // Email is optional: intranet deployments may not provide mailboxes.
+    return fieldError(validateAccountEmail(value))
   }
 
   function validatePassword(value: string) {
-    if (!value) {
-      return t('register.passwordRequired')
-    }
-    if (value.length < 8) {
-      return t('register.passwordTooShort')
-    }
-    if (countPasswordCharacterTypes(value) < 3) {
-      return t('register.passwordTooWeak')
-    }
-    return undefined
+    return fieldError(validateAccountPassword(value))
   }
 
   function mapRegisterApiError(error: unknown): { fieldErrors?: RegisterFieldErrors, formError?: string } {

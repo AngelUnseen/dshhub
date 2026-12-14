@@ -79,6 +79,17 @@ public class LocalAuthService {
     @Transactional
     public PlatformPrincipal register(String username, String password, String email) {
         authSettings.requireSelfRegistration();
+        return createLocalAccount(username, password, email);
+    }
+
+    /**
+     * Creates an active local account with the supplied credentials. Unlike
+     * {@link #register}, this entry point does not require the instance
+     * self-registration switch; the caller is responsible for authorizing the
+     * provisioning actor. Email remains optional.
+     */
+    @Transactional
+    public PlatformPrincipal createLocalAccount(String username, String password, String email) {
         String normalizedUsername = normalizeUsername(username);
         validateUsername(normalizedUsername);
 
