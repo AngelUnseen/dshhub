@@ -49,7 +49,7 @@ export function InstallForAgentButton({ namespace, slug, version, disabled = fal
   }
 
   const label = copied
-    ? t('skillDetail.installForAgent.copied')
+    ? t('detail.installCopied')
     : t('skillDetail.installForAgent.button')
 
   return (

@@ -127,10 +127,10 @@ describe('ReviewPresentationComparison', () => {
     const baseline = screen.getByText('reviewWorkbench.baseline').parentElement!
     const pending = screen.getByText('reviewWorkbench.pending').parentElement!
     expect(baseline.textContent).toContain('1.0.0')
-    expect(baseline.textContent).toContain('skillDetail.fileCount:3')
+    expect(baseline.textContent).toContain('detail.fileCount:3')
     expect(baseline.textContent).toContain('2.0 KB')
     expect(pending.textContent).toContain('1.1.0')
-    expect(pending.textContent).toContain('skillDetail.fileCount:0')
+    expect(pending.textContent).toContain('detail.fileCount:0')
     expect(pending.textContent).toContain('0 B')
     expect(screen.getByText('suite.changelog').parentElement?.textContent).toContain('Current release notes')
     expect(screen.queryByText('Old release notes')).toBeNull()
@@ -143,7 +143,7 @@ describe('ReviewPresentationComparison', () => {
     render(<ReviewPresentationComparison detail={value} />)
     const baseline = screen.getByText('reviewWorkbench.baseline').parentElement!
     expect(baseline.textContent).toContain('1.0.0')
-    expect(baseline.textContent).not.toContain('skillDetail.fileCount')
+    expect(baseline.textContent).not.toContain('detail.fileCount')
     expect(baseline.textContent).not.toContain(' B')
     expect(screen.queryByText('suite.changelog')).toBeNull()
     expect(screen.queryByText('Unrelated notes')).toBeNull()
@@ -159,9 +159,9 @@ describe('ReviewPresentationComparison', () => {
     render(<ReviewPresentationComparison detail={value} />)
     const baseline = screen.getByText('reviewWorkbench.baseline').parentElement!
     const pending = screen.getByText('reviewWorkbench.pending').parentElement!
-    expect(baseline.textContent).toContain('skillDetail.fileCount:12')
+    expect(baseline.textContent).toContain('detail.fileCount:12')
     expect(baseline.textContent).toContain('4.0 KB')
-    expect(pending.textContent).toContain('skillDetail.fileCount:13')
+    expect(pending.textContent).toContain('detail.fileCount:13')
     expect(pending.textContent).toContain('5.0 KB')
     expect(screen.getByText('suite.changelog').parentElement?.textContent).toContain('新增 src/entry.ts')
   })
@@ -172,8 +172,8 @@ describe('ReviewPresentationComparison', () => {
     value.comparison!.baselineStats = { fileCount: 3, totalSize: 2048, changelog: null }
     value.comparison!.currentStats = { fileCount: 4, totalSize: 3072, changelog: '本次说明' }
     render(<ReviewPresentationComparison detail={value} />)
-    expect(screen.getByText('skillDetail.fileCount:3')).toBeTruthy()
-    expect(screen.getByText('skillDetail.fileCount:4')).toBeTruthy()
+    expect(screen.getByText('detail.fileCount:3')).toBeTruthy()
+    expect(screen.getByText('detail.fileCount:4')).toBeTruthy()
     expect(screen.getByText('suite.changelog').parentElement?.textContent).toContain('本次说明')
     expect(screen.queryByText('历史里的旧说明')).toBeNull()
   })
@@ -188,7 +188,7 @@ describe('ReviewPresentationComparison', () => {
     expect(screen.getByText('reviewWorkbench.pending')).toBeTruthy()
     expect(screen.queryByText(value.activeVersion)).toBeNull()
     expect(screen.queryByText(value.comparison!.baseVersion)).toBeNull()
-    expect(screen.getByText('skillDetail.fileCount:2')).toBeTruthy()
+    expect(screen.getByText('detail.fileCount:2')).toBeTruthy()
     expect(screen.getByText('1.0 KB')).toBeTruthy()
   })
 

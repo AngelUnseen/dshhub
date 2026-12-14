@@ -71,7 +71,7 @@ export function PluginReadme({ content, onLinkClick }: {
             onClick={() => setExpanded(current => !current)}
           >
             {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            {expanded ? t('plugin.detail.collapseReadme') : t('plugin.detail.expandReadme')}
+            {expanded ? t('detail.collapseOverview') : t('detail.expandOverview')}
           </Button>
         </div>
       )}

@@ -415,7 +415,7 @@ export function SkillDetailPage() {
       return
     }
 
-    toast.error(t('skillDetail.packageLinkMissingTitle'), t('skillDetail.packageLinkMissingDescription'))
+    toast.error(t('detail.packageLinkMissingTitle'), t('detail.packageLinkMissingDescription'))
   }, [files, t])
 
   const handleOverviewLinkClick = useCallback((href: string, event: MouseEvent<HTMLAnchorElement>) => {
@@ -521,27 +521,27 @@ export function SkillDetailPage() {
 
   const resolveSkillStatusLabel = (status?: string) => {
     if (status === 'ARCHIVED') {
-      return t('skillDetail.statusArchived')
+      return t('detail.statusArchived')
     }
     if (status === 'ACTIVE') {
-      return t('skillDetail.statusActive')
+      return t('detail.statusActive')
     }
     if (status === 'HIDDEN') {
-      return t('skillDetail.statusHidden')
+      return t('detail.statusHidden')
     }
     return status ?? ''
   }
 
   const resolveVersionStatusLabel = (status?: string) => {
     const map: Record<string, string> = {
-      DRAFT: t('skillDetail.versionStatusDraft'),
-      SCANNING: t('skillDetail.versionStatusScanning'),
-      SCAN_FAILED: t('skillDetail.versionStatusScanFailed'),
-      UPLOADED: t('skillDetail.versionStatusUploaded'),
-      PENDING_REVIEW: t('skillDetail.versionStatusPendingReview'),
-      PUBLISHED: t('skillDetail.versionStatusPublished'),
-      REJECTED: t('skillDetail.versionStatusRejected'),
-      YANKED: t('skillDetail.versionStatusYanked'),
+      DRAFT: t('detail.versionStatus.DRAFT'),
+      SCANNING: t('detail.versionStatus.SCANNING'),
+      SCAN_FAILED: t('detail.versionStatus.SCAN_FAILED'),
+      UPLOADED: t('detail.versionStatus.UPLOADED'),
+      PENDING_REVIEW: t('detail.versionStatus.PENDING_REVIEW'),
+      PUBLISHED: t('detail.versionStatus.PUBLISHED'),
+      REJECTED: t('detail.versionStatus.REJECTED'),
+      YANKED: t('detail.versionStatus.YANKED'),
     }
     return status ? (map[status] ?? status) : ''
   }
@@ -662,12 +662,12 @@ export function SkillDetailPage() {
     try {
       await deleteVersionMutation.mutateAsync({ namespace, slug, version: deleteVersionTarget })
       toast.success(
-        t('skillDetail.deleteVersionSuccessTitle'),
-        t('skillDetail.deleteVersionSuccessDescription', { version: deleteVersionTarget }),
+        t('detail.deleteVersionSuccessTitle'),
+        t('detail.deleteVersionSuccessDescription', { version: deleteVersionTarget }),
       )
       setDeleteVersionTarget(null)
     } catch (error) {
-      toast.error(t('skillDetail.deleteVersionErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.deleteVersionErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -679,15 +679,15 @@ export function SkillDetailPage() {
     try {
       await withdrawReviewMutation.mutateAsync({ namespace, slug, version: withdrawVersionTarget })
       toast.success(
-        t('skillDetail.withdrawReviewSuccessTitle'),
-        t('skillDetail.withdrawReviewSuccessDescription', { version: withdrawVersionTarget }),
+        t('detail.withdrawReviewSuccessTitle'),
+        t('detail.withdrawReviewSuccessDescription', { version: withdrawVersionTarget }),
       )
       setWithdrawVersionTarget(null)
       navigateAfterOverlays(() => {
         navigate({ to: '/dashboard/skills' })
       })
     } catch (error) {
-      toast.error(t('skillDetail.withdrawReviewErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.withdrawReviewErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -704,7 +704,7 @@ export function SkillDetailPage() {
       )
       setConfirmPublishTarget(null)
     } catch (error) {
-      toast.error(t('skillDetail.confirmPublishErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.confirmPublishErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -716,12 +716,12 @@ export function SkillDetailPage() {
     try {
       await submitForReviewMutation.mutateAsync({ namespace, slug, version: submitReviewTarget, targetVisibility: 'PUBLIC' })
       toast.success(
-        t('skillDetail.submitReviewSuccessTitle'),
-        t('skillDetail.submitReviewSuccessDescription', { version: submitReviewTarget }),
+        t('detail.submitReviewSuccessTitle'),
+        t('detail.submitReviewSuccessDescription', { version: submitReviewTarget }),
       )
       setSubmitReviewTarget(null)
     } catch (error) {
-      toast.error(t('skillDetail.submitReviewErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.submitReviewErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -744,8 +744,8 @@ export function SkillDetailPage() {
         confirmWarnings,
       })
       toast.success(
-        t('skillDetail.rereleaseSuccessTitle'),
-        t('skillDetail.rereleaseSuccessDescription', { source: rereleaseTarget, target: targetVersionInput.trim() }),
+        t('detail.rereleaseSuccessTitle'),
+        t('detail.rereleaseSuccessDescription', { source: rereleaseTarget, target: targetVersionInput.trim() }),
       )
       setRereleaseTarget(null)
       setTargetVersionInput('')
@@ -758,7 +758,7 @@ export function SkillDetailPage() {
         setRereleaseWarningDialogOpen(true)
         return
       }
-      toast.error(t('skillDetail.rereleaseErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.rereleaseErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -847,7 +847,7 @@ export function SkillDetailPage() {
     if (isForbidden && !user) {
       return (
         <div className="text-center py-20 animate-fade-up">
-          <h2 className="text-2xl font-bold font-heading mb-2">{t('skillDetail.loginRequired')}</h2>
+          <h2 className="text-2xl font-bold font-heading mb-2">{t('detail.loginRequired')}</h2>
           <p className="text-muted-foreground mb-6">{t('skillDetail.loginRequiredDesc')}</p>
           <Button data-analytics-id="auth.login.open" onClick={requireLogin}>{t('common.login')}</Button>
         </div>
@@ -865,7 +865,7 @@ export function SkillDetailPage() {
 
     return (
       <div className="text-center py-20 animate-fade-up">
-        <h2 className="text-2xl font-bold font-heading mb-2">{t('skillDetail.accessDenied')}</h2>
+        <h2 className="text-2xl font-bold font-heading mb-2">{t('detail.accessDenied')}</h2>
         <p className="text-muted-foreground">{t('skillDetail.accessDeniedDesc')}</p>
       </div>
     )
@@ -883,23 +883,23 @@ export function SkillDetailPage() {
   if (requestedVersion && versionDetailError && !unavailableVersion) {
     return (
       <Card className="p-6 space-y-4" role="alert">
-        <p>{t('skillDetail.versionLoadError')}</p>
+        <p>{t('detail.versionLoadError')}</p>
         <Button variant="outline" data-analytics-id="skill.version.retry" onClick={() => void retryVersionDetail()}>
-          {t('skillDetail.instructionsRetry')}
+          {t('detail.instructionsRetry')}
         </Button>
       </Card>
     )
   }
   if (requestedVersion && versionDetailLoading) {
-    return <Card className="p-6" role="status">{t('skillDetail.versionLoading')}</Card>
+    return <Card className="p-6" role="status">{t('detail.versionLoading')}</Card>
   }
   if (unavailableVersion) {
     return (
       <Card className="p-6 space-y-4" role="alert">
-        <p>{t('skillDetail.versionUnavailable', { version: requestedVersion })}</p>
+        <p>{t('detail.versionUnavailable', { version: requestedVersion })}</p>
         {publishedVersion && (
           <Button variant="outline" data-analytics-id="skill.version.latest" onClick={() => showVersion(publishedVersion.version)}>
-            {t('skillDetail.returnLatestPublished')}
+            {t('detail.returnLatestPublished')}
           </Button>
         )}
       </Card>
@@ -923,7 +923,7 @@ export function SkillDetailPage() {
             onClick={handleBack}
           >
             <ArrowLeft className="h-4 w-4" />
-            {t('skillDetail.back')}
+            {t('detail.back')}
           </Button>
           <div className="flex items-center gap-3 mb-1">
             <NamespaceBadge type={namespaceBadgeType(namespace)} name={namespace} />
@@ -955,12 +955,12 @@ export function SkillDetailPage() {
             )}
             {isReviewFlowPending && (
               <span className="badge-soft bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300">
-                {t('skillDetail.versionStatusPendingReview')}
+                {t('detail.versionStatus.PENDING_REVIEW')}
               </span>
             )}
             {!isPendingPreview && (isRejectedPreview || hasRejectedOwnerPreview) && skill.canManageLifecycle && (
               <span className="badge-soft bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-300">
-                {t('skillDetail.rejectedBadge')}
+                {t('detail.rejectedTitle')}
               </span>
             )}
           </div>
@@ -979,7 +979,7 @@ export function SkillDetailPage() {
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
                   <User className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
-                <span className="min-w-0 truncate">{t('skillDetail.authorLabel', { name: skill.ownerDisplayName })}</span>
+                <span className="min-w-0 truncate">{t('detail.authorLabel', { name: skill.ownerDisplayName })}</span>
               </div>
             </div>
           )}
@@ -1007,20 +1007,20 @@ export function SkillDetailPage() {
           )}
           {showingUnpublishedPreview && (
             <Card className="border-amber-500/30 bg-amber-500/5 p-4 text-sm text-muted-foreground">
-              <div className="font-medium text-foreground">{t('skillDetail.unpublishedPreviewTitle')}</div>
-              <p className="mt-1">{t('skillDetail.unpublishedPreviewDescription')}</p>
+              <div className="font-medium text-foreground">{t('detail.unpublishedPreviewTitle')}</div>
+              <p className="mt-1">{t('detail.unpublishedPreviewDescription')}</p>
             </Card>
           )}
           {hasRejectedOwnerPreview && (
             <Card className="border-red-500/30 bg-red-500/5 p-4 text-sm text-muted-foreground">
-              <div className="font-medium text-foreground">{t('skillDetail.rejectedFeedbackTitle')}</div>
-              <p className="mt-1">{t('skillDetail.rejectedPreviewDescription')}</p>
+              <div className="font-medium text-foreground">{t('detail.rejectedTitle')}</div>
+              <p className="mt-1">{t('detail.rejectedPreviewDescription')}</p>
               <div className="mt-3 rounded-xl border border-red-500/20 bg-background/80 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('skillDetail.rejectedFeedbackLabel')}
+                  {t('detail.rejectedFeedbackLabel')}
                 </div>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">
-                  {skill.ownerPreviewReviewComment || t('skillDetail.rejectedFeedbackFallback')}
+                  {skill.ownerPreviewReviewComment || t('detail.rejectedFeedbackFallback')}
                 </p>
               </div>
             </Card>
@@ -1028,15 +1028,15 @@ export function SkillDetailPage() {
         </div>
 
         {(requestedVersion || showingUnpublishedPreview) && <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 px-4 py-3 text-sm">
-          <span>{t(unavailableVersion ? 'skillDetail.versionUnavailable' : showingUnpublishedPreview ? 'skillDetail.viewingUnpublishedVersion' : selectedVersion !== publishedVersion?.version ? 'skillDetail.viewingHistoricalVersion' : 'skillDetail.viewingVersion', { version: selectedVersion })}</span>
-          {publishedVersion && selectedVersion !== publishedVersion.version && <Button variant="outline" size="sm" data-analytics-id="skill.version.latest" onClick={() => showVersion(publishedVersion.version === headlineVersion?.version ? undefined : publishedVersion.version)}>{t('skillDetail.returnLatestPublished')}</Button>}
+          <span>{t(unavailableVersion ? 'detail.versionUnavailable' : showingUnpublishedPreview ? 'detail.viewingUnpublishedVersion' : selectedVersion !== publishedVersion?.version ? 'detail.viewingHistoricalVersion' : 'detail.viewingVersion', { version: selectedVersion })}</span>
+          {publishedVersion && selectedVersion !== publishedVersion.version && <Button variant="outline" size="sm" data-analytics-id="skill.version.latest" onClick={() => showVersion(publishedVersion.version === headlineVersion?.version ? undefined : publishedVersion.version)}>{t('detail.returnLatestPublished')}</Button>}
         </div>}
         <Tabs value={activeTab} onValueChange={(value) => setTabState({ version: selectedVersion, value })}>
           <TabsList className="max-w-full flex-wrap h-auto">
-            <TabsTrigger ref={overviewTabRef} data-analytics-id="skill.overview.tab" value="readme">{t('skillDetail.tabOverview')}</TabsTrigger>
+            <TabsTrigger ref={overviewTabRef} data-analytics-id="skill.overview.tab" value="readme">{t('detail.tabOverview')}</TabsTrigger>
             <TabsTrigger data-analytics-id="skill.instructions.tab" value="instructions">{t('skillDetail.tabInstructions')}</TabsTrigger>
-            <TabsTrigger data-analytics-id="skill.files.tab" value="files">{t('skillDetail.tabFiles')}</TabsTrigger>
-            <TabsTrigger data-analytics-id="skill.versions.tab" value="versions">{t('skillDetail.tabVersions')}</TabsTrigger>
+            <TabsTrigger data-analytics-id="skill.files.tab" value="files">{t('detail.tabFiles')}</TabsTrigger>
+            <TabsTrigger data-analytics-id="skill.versions.tab" value="versions">{t('detail.tabVersions')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="readme" className="mt-6">
@@ -1044,7 +1044,7 @@ export function SkillDetailPage() {
               <Card className="p-8 space-y-4">
                 {!historicalMetadata.overview && documentationPath ? (
                   <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                    {t('skillDetail.documentationSource', { path: documentationPath })}
+                    {t('detail.documentationSource', { path: documentationPath })}
                   </div>
                 ) : null}
                 <div ref={overviewSectionRef} className="space-y-4">
@@ -1073,7 +1073,7 @@ export function SkillDetailPage() {
                         onClick={handleToggleOverview}
                       >
                         {isOverviewExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                        {isOverviewExpanded ? t('skillDetail.collapseOverview') : t('skillDetail.expandOverview')}
+                        {isOverviewExpanded ? t('detail.collapseOverview') : t('detail.expandOverview')}
                       </Button>
                     </div>
                   ) : null}
@@ -1087,13 +1087,13 @@ export function SkillDetailPage() {
             ) : (
               <Card className="p-8 space-y-4">
                 <div>
-                  <div className="text-base font-semibold text-foreground">{t('skillDetail.noDocumentationTitle')}</div>
+                  <div className="text-base font-semibold text-foreground">{t('detail.noDocumentationTitle')}</div>
                   <p className="mt-2 text-sm text-muted-foreground">{t('skillDetail.noDocumentationDescription')}</p>
                 </div>
                 {skill.summary ? (
                   <div className="rounded-xl border border-border/60 bg-secondary/20 p-4">
                     <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                      {t('skillDetail.summaryLabel')}
+                      {t('detail.summaryLabel')}
                     </div>
                     <p className="mt-2 text-sm leading-6 text-foreground">{selectedSummary}</p>
                   </div>
@@ -1137,13 +1137,13 @@ export function SkillDetailPage() {
                           {headlineVersion?.version === version.version && (
                             <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs text-primary-foreground">
                               {t(hasPublishedPendingReview && publishedVersion?.version === version.version
-                                ? 'skillDetail.currentPublicVersion'
-                                : 'skillDetail.currentVersion')}
+                                ? 'detail.currentPublicVersion'
+                                : 'detail.currentVersion')}
                             </span>
                           )}
                         </span>
                         <div className="flex flex-wrap items-center gap-3">
-                          <Button size="sm" variant="outline" disabled={version.version === selectedVersion} data-analytics-id="skill.version.view" onClick={() => showVersion(version.version)}>{t(version.version === selectedVersion ? 'skillDetail.viewingThisVersion' : 'skillDetail.viewThisVersion')}</Button>
+                          <Button size="sm" variant="outline" disabled={version.version === selectedVersion} data-analytics-id="skill.version.view" onClick={() => showVersion(version.version)}>{t(version.version === selectedVersion ? 'detail.viewingThisVersion' : 'detail.viewThisVersion')}</Button>
                           <span className="text-sm text-muted-foreground">
                             {formatLocalDateTime(version.publishedAt, i18n.language)}
                           </span>
@@ -1161,7 +1161,7 @@ export function SkillDetailPage() {
                                 variant="outline"
                                 onClick={() => handleOpenRerelease(version.version)}
                               >
-                                {t('skillDetail.rereleaseVersion')}
+                                {t('detail.rereleaseVersion')}
                               </Button>
                             </>
                           )}
@@ -1171,7 +1171,7 @@ export function SkillDetailPage() {
                               variant="outline"
                               onClick={() => setDeleteVersionTarget(version.version)}
                             >
-                              {t('skillDetail.deleteVersion')}
+                              {t('detail.deleteVersion')}
                             </Button>
                           )}
                           {skill.canManageLifecycle && canWithdrawVersion(version.status) && (
@@ -1180,7 +1180,7 @@ export function SkillDetailPage() {
                               variant="outline"
                               onClick={() => setWithdrawVersionTarget(version.version)}
                             >
-                              {t('skillDetail.withdrawReview')}
+                              {t('detail.withdrawReview')}
                             </Button>
                           )}
                           {skill.canManageLifecycle && version.status === 'UPLOADED' && skill.visibility === 'PRIVATE' && (
@@ -1189,7 +1189,7 @@ export function SkillDetailPage() {
                               variant="outline"
                               onClick={() => setConfirmPublishTarget(version.version)}
                             >
-                              {t('skillDetail.confirmPublish')}
+                              {t('detail.confirmPublish')}
                             </Button>
                           )}
                           {skill.canManageLifecycle && version.status === 'UPLOADED' && skill.visibility === 'PRIVATE' && (
@@ -1198,7 +1198,7 @@ export function SkillDetailPage() {
                               variant="outline"
                               onClick={() => setSubmitReviewTarget(version.version)}
                             >
-                              {t('skillDetail.submitReview')}
+                              {t('detail.submitReview')}
                             </Button>
                           )}
                         </div>
@@ -1208,7 +1208,7 @@ export function SkillDetailPage() {
                       )}
                       <ComplianceSnapshotPanel snapshot={version.complianceSnapshot} className="mt-3" />
                       <div className="text-xs text-muted-foreground mt-2 flex items-center gap-3">
-                        <span>{t('skillDetail.fileCount', { count: version.fileCount })}</span>
+                        <span>{t('detail.fileCount', { count: version.fileCount })}</span>
                         <span className="w-1 h-1 rounded-full bg-muted-foreground/40" />
                         <span>{(version.totalSize / 1024).toFixed(1)} KB</span>
                       </div>
@@ -1216,7 +1216,7 @@ export function SkillDetailPage() {
                   ))}
                 </div>
               ) : (
-                <Card className="p-8 text-muted-foreground text-center">{t('skillDetail.noVersions')}</Card>
+                <Card className="p-8 text-muted-foreground text-center">{t('detail.noVersions')}</Card>
               )}
             </Card>
           </TabsContent>
@@ -1260,7 +1260,7 @@ export function SkillDetailPage() {
 
         <Card className="p-5 space-y-5">
           <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">{t('skillDetail.version')}</div>
+            <div className="text-sm text-muted-foreground">{t('detail.version')}</div>
             <div className="max-w-[11rem] break-all text-right font-mono font-semibold leading-snug text-foreground">
               {selectedVersionEntry ? `v${selectedVersionEntry.version}` : '—'}
             </div>
@@ -1285,7 +1285,7 @@ export function SkillDetailPage() {
           <div className="h-px bg-border/40" />
 
           <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">{t('skillDetail.namespaceLabel')}</div>
+            <div className="text-sm text-muted-foreground">{t('detail.namespaceLabel')}</div>
             <NamespaceBadge type={namespaceBadgeType(namespace)} name={namespace} />
           </div>
 
@@ -1304,7 +1304,7 @@ export function SkillDetailPage() {
                 ) : null}
                 {canReport ? (
                   <Button data-analytics-id="report.create.open" variant="outline" className="w-full" onClick={handleOpenReport} disabled={hasReported || reportMutation.isPending}>
-                    {hasReported ? t('skillDetail.reportedSkill') : reportMutation.isPending ? t('skillDetail.processing') : t('skillDetail.reportSkill')}
+                    {hasReported ? t('skillDetail.reportedSkill') : reportMutation.isPending ? t('detail.processing') : t('skillDetail.reportSkill')}
                   </Button>
                 ) : null}
               </>
@@ -1436,10 +1436,10 @@ export function SkillDetailPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-amber-600" />
-                <span className="text-sm font-semibold font-heading text-foreground">{t('skillDetail.pendingReviewSectionTitle')}</span>
+                <span className="text-sm font-semibold font-heading text-foreground">{t('detail.pendingReviewSectionTitle')}</span>
               </div>
               <p className="text-sm text-muted-foreground">
-                {t('skillDetail.pendingReviewSectionDescription', {
+                {t('detail.pendingReviewSectionDescription', {
                   pendingVersion: ownerPreviewVersion.version,
                   publishedVersion: publishedVersion?.version ?? '',
                 })}
@@ -1448,7 +1448,7 @@ export function SkillDetailPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-amber-500/20 bg-background/70 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('skillDetail.pendingReviewVersionLabel')}
+                  {t('detail.pendingReviewVersionLabel')}
                 </div>
                 <div className="mt-2 break-all font-mono text-sm font-semibold leading-snug text-foreground">
                   v{ownerPreviewVersion.version}
@@ -1456,10 +1456,10 @@ export function SkillDetailPage() {
               </div>
               <div className="rounded-xl border border-amber-500/20 bg-background/70 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('skillDetail.pendingReviewStatusLabel')}
+                  {t('detail.pendingReviewStatusLabel')}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-amber-700">
-                  {t('skillDetail.pendingReviewStatusValue')}
+                  {t('detail.versionStatus.PENDING_REVIEW')}
                 </div>
               </div>
             </div>
@@ -1468,7 +1468,7 @@ export function SkillDetailPage() {
               onClick={() => setWithdrawVersionTarget(ownerPreviewVersion.version)}
               disabled={!skill.canManageLifecycle || withdrawReviewMutation.isPending}
             >
-              {withdrawReviewMutation.isPending ? t('skillDetail.processing') : t('skillDetail.withdrawReview')}
+              {withdrawReviewMutation.isPending ? t('detail.processing') : t('detail.withdrawReview')}
             </Button>
           </Card>
         )}
@@ -1527,7 +1527,7 @@ export function SkillDetailPage() {
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <RefreshCw className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm font-semibold font-heading text-foreground">{t('skillDetail.lifecycle')}</span>
+              <span className="text-sm font-semibold font-heading text-foreground">{t('detail.lifecycleTitle')}</span>
             </div>
             <p className="text-sm text-muted-foreground">
               {skill.status === 'ARCHIVED'
@@ -1537,20 +1537,20 @@ export function SkillDetailPage() {
             <div className="space-y-3">
               <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('skillDetail.lifecyclePublicVersionLabel')}
+                  {t('detail.currentPublicVersion')}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-foreground">
-                  {publishedVersion ? `v${publishedVersion.version}` : t('skillDetail.lifecycleNoPublishedVersion')}
+                  {publishedVersion ? `v${publishedVersion.version}` : t('detail.lifecycleNoPublishedVersion')}
                 </div>
               </div>
               <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('skillDetail.lifecyclePendingVersionLabel')}
+                  {t('detail.pendingReviewVersionLabel')}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-foreground">
                   {hasPendingOwnerPreview && ownerPreviewVersion
-                    ? t('skillDetail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
-                    : t('skillDetail.lifecycleNoPendingVersion')}
+                    ? t('detail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
+                    : t('detail.lifecycleNoPendingVersion')}
                 </div>
               </div>
               <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
@@ -1568,11 +1568,11 @@ export function SkillDetailPage() {
 
               {skill.status === 'ARCHIVED' ? (
                 <Button data-analytics-id="skill.unarchive.request" variant="outline" onClick={() => setUnarchiveConfirmOpen(true)} disabled={unarchiveMutation.isPending}>
-                  {unarchiveMutation.isPending ? t('skillDetail.processing') : t('skillDetail.unarchiveSkill')}
+                  {unarchiveMutation.isPending ? t('detail.processing') : t('skillDetail.unarchiveSkill')}
                 </Button>
               ) : publishedVersion ? (
                 <Button data-analytics-id="skill.archive.request" variant="outline" onClick={() => setArchiveConfirmOpen(true)} disabled={archiveMutation.isPending}>
-                  {archiveMutation.isPending ? t('skillDetail.processing') : t('skillDetail.archiveSkill')}
+                  {archiveMutation.isPending ? t('detail.processing') : t('skillDetail.archiveSkill')}
                 </Button>
               ) : null}
               {canHardDeleteSkill && (
@@ -1581,7 +1581,7 @@ export function SkillDetailPage() {
                   onClick={() => setDeleteSkillConfirmOpen(true)}
                   disabled={deleteSkillMutation.isPending}
                 >
-                  {deleteSkillMutation.isPending ? t('skillDetail.processing') : t('skillDetail.deleteSkill')}
+                  {deleteSkillMutation.isPending ? t('detail.processing') : t('skillDetail.deleteSkill')}
                 </Button>
               )}
             </div>
@@ -1623,7 +1623,7 @@ export function SkillDetailPage() {
                   <p className="text-sm text-muted-foreground">{t('skillDetail.promotionPending')}</p>
                 ) : promotionVersion ? (
                   <Button data-analytics-id={promotionState.requestKind === 'UPDATE' ? 'skill.promotion.update.request' : 'skill.promotion.create.request'} variant="outline" onClick={() => setPromotionConfirmOpen(true)} disabled={!(skill.canSubmitPromotion || isPromotionAdmin) || Boolean(pendingRevocation) || submitPromotionMutation.isPending || !promotionVersion}>
-                    {submitPromotionMutation.isPending ? t('skillDetail.processing') : t(promotionState.requestKind === 'UPDATE' ? 'skillDetail.submitGlobalUpdate' : 'skillDetail.promoteToGlobal')}
+                    {submitPromotionMutation.isPending ? t('detail.processing') : t(promotionState.requestKind === 'UPDATE' ? 'skillDetail.submitGlobalUpdate' : 'skillDetail.promoteToGlobal')}
                   </Button>
                 ) : null}
                 {promotionState.targetSkillId && (
@@ -1669,23 +1669,23 @@ export function SkillDetailPage() {
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm font-semibold font-heading text-foreground">{t('skillDetail.governance')}</span>
+              <span className="text-sm font-semibold font-heading text-foreground">{t('detail.governance')}</span>
             </div>
             <div className="flex flex-col gap-3">
               {canHideSkill ? (
                 !skill.hidden ? (
                   <Button data-analytics-id="skill.hide.request" variant="outline" onClick={() => hideMutation.mutate()} disabled={hideMutation.isPending}>
-                    {hideMutation.isPending ? t('skillDetail.processing') : t('skillDetail.hideSkill')}
+                    {hideMutation.isPending ? t('detail.processing') : t('skillDetail.hideSkill')}
                   </Button>
                 ) : (
                   <Button data-analytics-id="skill.unhide.request" variant="outline" onClick={() => unhideMutation.mutate()} disabled={unhideMutation.isPending}>
-                    {unhideMutation.isPending ? t('skillDetail.processing') : t('skillDetail.unhideSkill')}
+                    {unhideMutation.isPending ? t('detail.processing') : t('skillDetail.unhideSkill')}
                   </Button>
                 )
               ) : null}
               {selectedVersionEntry && (
                 <Button data-analytics-id="skill.version.yank" variant="destructive" onClick={() => yankMutation.mutate()} disabled={yankMutation.isPending}>
-                  {yankMutation.isPending ? t('skillDetail.processing') : t('skillDetail.yankVersion')}
+                  {yankMutation.isPending ? t('detail.processing') : t('detail.yankVersion')}
                 </Button>
               )}
             </div>
@@ -1718,7 +1718,7 @@ export function SkillDetailPage() {
               {t('dialog.cancel')}
             </Button>
             <Button data-analytics-id="report.create.request" onClick={handleSubmitReport} disabled={reportMutation.isPending}>
-              {reportMutation.isPending ? t('skillDetail.processing') : t('skillDetail.submitReport')}
+              {reportMutation.isPending ? t('detail.processing') : t('skillDetail.submitReport')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1787,7 +1787,7 @@ export function SkillDetailPage() {
         onOpenChange={setDeleteSkillConfirmOpen}
         title={t('skillDetail.deleteSkillConfirmTitle')}
         description={t('skillDetail.deleteSkillConfirmDescription', { skill: skill.displayName })}
-        confirmText={t('skillDetail.deleteSkillContinue')}
+        confirmText={t('detail.deleteContinue')}
         variant="destructive"
         onConfirm={handleOpenDeleteSkillInput}
       />
@@ -1825,7 +1825,7 @@ export function SkillDetailPage() {
               onClick={handleDeleteSkill}
               disabled={!isDeleteSlugConfirmationValid(skill.slug, deleteSkillInput) || deleteSkillMutation.isPending}
             >
-              {deleteSkillMutation.isPending ? t('skillDetail.processing') : t('skillDetail.deleteSkillFinal')}
+              {deleteSkillMutation.isPending ? t('detail.processing') : t('detail.deleteFinal')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1838,9 +1838,9 @@ export function SkillDetailPage() {
             setDeleteVersionTarget(null)
           }
         }}
-        title={t('skillDetail.deleteVersionConfirmTitle')}
-        description={deleteVersionTarget ? t('skillDetail.deleteVersionConfirmDescription', { version: deleteVersionTarget }) : ''}
-        confirmText={t('skillDetail.deleteVersion')}
+        title={t('detail.deleteVersionConfirmTitle')}
+        description={deleteVersionTarget ? t('detail.deleteVersionConfirmDescription', { version: deleteVersionTarget }) : ''}
+        confirmText={t('detail.deleteVersion')}
         variant="destructive"
         onConfirm={handleDeleteVersion}
       />
@@ -1852,9 +1852,9 @@ export function SkillDetailPage() {
             setWithdrawVersionTarget(null)
           }
         }}
-        title={t('skillDetail.withdrawReviewConfirmTitle')}
-        description={withdrawVersionTarget ? t('skillDetail.withdrawReviewConfirmDescription', { version: withdrawVersionTarget }) : ''}
-        confirmText={t('skillDetail.withdrawReview')}
+        title={t('detail.withdrawReviewConfirmTitle')}
+        description={withdrawVersionTarget ? t('detail.withdrawReviewConfirmDescription', { version: withdrawVersionTarget }) : ''}
+        confirmText={t('detail.withdrawReview')}
         onConfirm={handleWithdrawVersion}
       />
 
@@ -1871,20 +1871,20 @@ export function SkillDetailPage() {
       >
         <DialogContent closeAnalyticsId="skill.rerelease.cancel">
           <DialogHeader>
-            <DialogTitle>{t('skillDetail.rereleaseDialogTitle')}</DialogTitle>
+            <DialogTitle>{t('detail.rereleaseDialogTitle')}</DialogTitle>
             <DialogDescription>
               {rereleaseTarget ? t('skillDetail.rereleaseDialogDescription', { version: rereleaseTarget }) : ''}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">{t('skillDetail.rereleaseSourceVersion')}</div>
+              <div className="text-sm text-muted-foreground">{t('detail.rereleaseSourceVersion')}</div>
               <div className="rounded-lg border border-border/60 bg-secondary/30 px-3 py-2 font-mono text-sm text-foreground">
                 {rereleaseTarget ? `v${rereleaseTarget}` : '—'}
               </div>
             </div>
             <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">{t('skillDetail.rereleaseTargetVersion')}</div>
+              <div className="text-sm text-muted-foreground">{t('detail.rereleaseTargetVersion')}</div>
               <Input value={targetVersionInput} onChange={(event) => setTargetVersionInput(event.target.value)} />
             </div>
           </div>
@@ -1893,7 +1893,7 @@ export function SkillDetailPage() {
               {t('dialog.cancel')}
             </Button>
             <Button data-analytics-id="skill.rerelease.request" onClick={() => handleRereleaseVersion()} disabled={rereleaseVersionMutation.isPending || !targetVersionInput.trim()}>
-              {rereleaseVersionMutation.isPending ? t('skillDetail.processing') : t('skillDetail.rereleaseVersion')}
+              {rereleaseVersionMutation.isPending ? t('detail.processing') : t('detail.rereleaseVersion')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1902,10 +1902,10 @@ export function SkillDetailPage() {
       <ConfirmDialog confirmAnalyticsId="skill.rerelease.confirm" cancelAnalyticsId="skill.rerelease.cancel"
         open={rereleaseWarningDialogOpen}
         onOpenChange={setRereleaseWarningDialogOpen}
-        title={t('skillDetail.rereleaseWarningTitle')}
+        title={t('detail.rereleaseWarningTitle')}
         description={
           <div className="space-y-2">
-            <p>{t('skillDetail.rereleaseWarningDescription')}</p>
+            <p>{t('detail.rereleaseWarningDescription')}</p>
             <ul className="list-disc space-y-1 pl-5 text-sm">
               {rereleaseWarnings.map((warning, index) => (
                 <li key={index}>{warning}</li>
@@ -1913,7 +1913,7 @@ export function SkillDetailPage() {
             </ul>
           </div>
         }
-        confirmText={t('skillDetail.rereleaseWarningConfirm')}
+        confirmText={t('detail.rereleaseWarningConfirm')}
         onConfirm={() => {
           setRereleaseWarningDialogOpen(false)
           handleRereleaseVersion(true)
@@ -1927,9 +1927,9 @@ export function SkillDetailPage() {
             setConfirmPublishTarget(null)
           }
         }}
-        title={t('skillDetail.confirmPublishDialogTitle')}
+        title={t('detail.confirmPublish')}
         description={confirmPublishTarget ? t('skillDetail.confirmPublishDialogDescription', { version: confirmPublishTarget }) : ''}
-        confirmText={t('skillDetail.confirmPublish')}
+        confirmText={t('detail.confirmPublish')}
         onConfirm={handleConfirmPublish}
       />
 
@@ -1940,9 +1940,9 @@ export function SkillDetailPage() {
             setSubmitReviewTarget(null)
           }
         }}
-        title={t('skillDetail.submitReviewDialogTitle')}
-        description={submitReviewTarget ? t('skillDetail.submitReviewDialogDescription', { version: submitReviewTarget }) : ''}
-        confirmText={t('skillDetail.submitReview')}
+        title={t('detail.submitReview')}
+        description={submitReviewTarget ? t('detail.submitReviewDialogDescription', { version: submitReviewTarget }) : ''}
+        confirmText={t('detail.submitReview')}
         onConfirm={handleSubmitForReview}
       />
 

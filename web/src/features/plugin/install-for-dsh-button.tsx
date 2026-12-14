@@ -37,7 +37,7 @@ export function InstallForDshButton({ value, analyticsId, disabled = false, onCo
     }
   }
 
-  const label = t(copied ? 'plugin.detail.copyForDsh.copied' : 'plugin.detail.copyForDsh.button')
+  const label = t(copied ? 'detail.installCopied' : 'plugin.detail.copyForDsh.button')
 
   return (
     <button data-analytics-id={analyticsId}

@@ -75,6 +75,6 @@ describe('plugin governance split', () => {
     expect(screen.getByRole('button', { name: copy.ARCHIVE }).className).not.toContain('control-sm-height')
     cleanup()
     await mount(<PluginVersionYankButton namespace="team" slug="demo" version="1.0.0" onSuccess={() => {}} />)
-    expect(screen.getByRole('button', { name: copy.YANK }).className).not.toContain('control-sm-height')
+    expect(screen.getByRole('button', { name: en.detail.yankVersion }).className).not.toContain('control-sm-height')
   })
 })

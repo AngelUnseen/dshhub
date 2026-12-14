@@ -167,7 +167,7 @@ describe('ReviewSkillDetailSection', () => {
   it('does not create empty compliance or full historical-version disclosures', () => {
     render(<ReviewSkillChangesSection detail={createDetail()} />)
     expect(screen.queryByText('review.complianceChanges')).toBeNull()
-    expect(screen.queryByText('skillDetail.tabVersions')).toBeNull()
+    expect(screen.queryByText('detail.tabVersions')).toBeNull()
     expect(screen.queryByText('review.technicalDetails')).toBeNull()
   })
 

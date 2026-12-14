@@ -220,8 +220,8 @@ export function PluginDetailPage() {
     ? ownerPreviewVersion.version : selectedVersionRow?.version ?? selectedVersion
   // 与技能详情页同口径：状态徽标只认 status 一个字段，hidden 不参与展示、只用于动作门控。
   const resolvePluginStatusLabel = (status?: string) => {
-    if (status === 'ARCHIVED') return t('plugin.detail.status.ARCHIVED')
-    if (status === 'ACTIVE') return t('plugin.detail.status.ACTIVE')
+    if (status === 'ARCHIVED') return t('detail.statusArchived')
+    if (status === 'ACTIVE') return t('detail.statusActive')
     return status ?? ''
   }
   // 审核流程徽标与技能侧同一判定，但按实际阶段出文案：扫描中 / 扫描失败 / 审核中。
@@ -329,8 +329,8 @@ export function PluginDetailPage() {
         confirmWarnings,
       })
       toast.success(
-        t('plugin.rerelease.successTitle'),
-        t('plugin.rerelease.successDescription', {
+        t('detail.rereleaseSuccessTitle'),
+        t('detail.rereleaseSuccessDescription', {
           source: rereleaseTarget,
           target: rereleaseTargetVersion.trim(),
         }),
@@ -352,7 +352,7 @@ export function PluginDetailPage() {
       // 技能详情页把这条 throw 交给全局 MutationCache；插件页的 mutation 显式跳过全局处理，
       // 且不渲染错误态，所以在这里就地收口（与插件发布页同一条纪律）。
       // 无稳定码时用服务端原文当描述，重发失败的原因（包元数据、冲突等）才看得见。
-      toast.error(t('plugin.rerelease.errorTitle'), descriptor.upstreamMessage || t(descriptor.i18nKey))
+      toast.error(t('detail.rereleaseErrorTitle'), descriptor.upstreamMessage || t(descriptor.i18nKey))
       console.error('Plugin re-release failed', { errorCode: descriptor.errorCode })
     }
   }
@@ -407,12 +407,12 @@ export function PluginDetailPage() {
     try {
       await deleteVersion.mutateAsync(deleteVersionTarget)
       toast.success(
-        t('skillDetail.deleteVersionSuccessTitle'),
-        t('skillDetail.deleteVersionSuccessDescription', { version: deleteVersionTarget }),
+        t('detail.deleteVersionSuccessTitle'),
+        t('detail.deleteVersionSuccessDescription', { version: deleteVersionTarget }),
       )
       setDeleteVersionTarget(null)
     } catch (error) {
-      toast.error(t('skillDetail.deleteVersionErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.deleteVersionErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -422,12 +422,12 @@ export function PluginDetailPage() {
     try {
       await withdrawReview.mutateAsync(withdrawVersionTarget)
       toast.success(
-        t('skillDetail.withdrawReviewSuccessTitle'),
-        t('skillDetail.withdrawReviewSuccessDescription', { version: withdrawVersionTarget }),
+        t('detail.withdrawReviewSuccessTitle'),
+        t('detail.withdrawReviewSuccessDescription', { version: withdrawVersionTarget }),
       )
       setWithdrawVersionTarget(null)
     } catch (error) {
-      toast.error(t('skillDetail.withdrawReviewErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.withdrawReviewErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -444,7 +444,7 @@ export function PluginDetailPage() {
       )
       setConfirmPublishTarget(null)
     } catch (error) {
-      toast.error(t('skillDetail.confirmPublishErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.confirmPublishErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -454,12 +454,12 @@ export function PluginDetailPage() {
     try {
       await submitReview.mutateAsync(submitReviewTarget)
       toast.success(
-        t('skillDetail.submitReviewSuccessTitle'),
-        t('skillDetail.submitReviewSuccessDescription', { version: submitReviewTarget }),
+        t('detail.submitReviewSuccessTitle'),
+        t('detail.submitReviewSuccessDescription', { version: submitReviewTarget }),
       )
       setSubmitReviewTarget(null)
     } catch (error) {
-      toast.error(t('skillDetail.submitReviewErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.submitReviewErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -540,7 +540,7 @@ export function PluginDetailPage() {
         path: file.filePath, type: 'file', file, depth: 0 })
       return
     }
-    toast.error(t('skillDetail.packageLinkMissingTitle'), t('skillDetail.packageLinkMissingDescription'))
+    toast.error(t('detail.packageLinkMissingTitle'), t('detail.packageLinkMissingDescription'))
   }
 
   // 删除成功后插件已不存在：按来源回列表（与返回按钮同一落点），不做「留在原地看 404」。
@@ -577,7 +577,7 @@ export function PluginDetailPage() {
     if (status === 403 && !user) {
       return (
         <div className="text-center py-20 animate-fade-up">
-          <h2 className="text-2xl font-bold font-heading mb-2">{t('plugin.detail.loginRequired')}</h2>
+          <h2 className="text-2xl font-bold font-heading mb-2">{t('detail.loginRequired')}</h2>
           <p className="text-muted-foreground mb-6">{t('plugin.detail.loginRequiredDesc')}</p>
           <Button data-analytics-id="auth.login.open" onClick={requireLogin}>{t('plugin.detail.loginButton')}</Button>
         </div>
@@ -595,7 +595,7 @@ export function PluginDetailPage() {
 
     return (
       <div className="text-center py-20 animate-fade-up">
-        <h2 className="text-2xl font-bold font-heading mb-2">{t('plugin.detail.accessDenied')}</h2>
+        <h2 className="text-2xl font-bold font-heading mb-2">{t('detail.accessDenied')}</h2>
         <p className="text-muted-foreground">{t('plugin.detail.accessDeniedDesc')}</p>
       </div>
     )
@@ -614,24 +614,24 @@ export function PluginDetailPage() {
   if (requestedVersion && presentation.isError && !unavailableVersion) {
     return (
       <Card className="p-6 space-y-4" role="alert">
-        <p>{t('skillDetail.versionLoadError')}</p>
+        <p>{t('detail.versionLoadError')}</p>
         <Button variant="outline" data-analytics-id="plugin.version.retry" onClick={() => void presentation.refetch()}>
-          {t('skillDetail.instructionsRetry')}
+          {t('detail.instructionsRetry')}
         </Button>
       </Card>
     )
   }
   if (requestedVersion && presentation.isPending && presentation.isFetching) {
-    return <Card className="p-6" role="status">{t('skillDetail.versionLoading')}</Card>
+    return <Card className="p-6" role="status">{t('detail.versionLoading')}</Card>
   }
   if (unavailableVersion) {
     return (
       <Card className="p-6 space-y-4" role="alert">
-        <p>{t('skillDetail.versionUnavailable', { version: requestedVersion })}</p>
+        <p>{t('detail.versionUnavailable', { version: requestedVersion })}</p>
         {publishedVersion && (
           <Button variant="outline" data-analytics-id="plugin.version.latest"
             onClick={() => showVersion(publishedVersion.version === headlineVersion?.version ? undefined : publishedVersion.version)}>
-            {t('skillDetail.returnLatestPublished')}
+            {t('detail.returnLatestPublished')}
           </Button>
         )}
       </Card>
@@ -648,14 +648,14 @@ export function PluginDetailPage() {
           </p>
         )}
         <div className="space-y-3">
-          <Button data-analytics-id="plugin.detail.back"
+          <Button data-analytics-id="detail.back"
             variant="ghost"
             size="sm"
             className="gap-2 px-0 text-muted-foreground hover:text-foreground"
             onClick={handleBack}
           >
             <ArrowLeft className="h-4 w-4" />
-            {t('plugin.detail.back')}
+            {t('detail.back')}
           </Button>
           <div className="flex items-center gap-3 mb-1">
             <NamespaceBadge type={namespaceType} name={namespace} />
@@ -673,7 +673,7 @@ export function PluginDetailPage() {
             )}
             {detail.data.hidden && (
               <span className="badge-soft bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
-                {t('skillDetail.statusHidden')}
+                {t('detail.statusHidden')}
               </span>
             )}
             {/* 可见范围与技能详情页同口径：只读 visibility 一个字段翻译，服务端不再下发状态文案。 */}
@@ -699,7 +699,7 @@ export function PluginDetailPage() {
             )}
             {!isPendingPreview && (isRejectedPreview || hasRejectedOwnerPreview) && detail.data.canManageLifecycle && (
               <span className="badge-soft bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-300">
-                {t('plugin.detail.rejectedBadge')}
+                {t('detail.rejectedTitle')}
               </span>
             )}
           </div>
@@ -725,7 +725,7 @@ export function PluginDetailPage() {
                 <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">
                   <User className="h-3.5 w-3.5" aria-hidden="true" />
                 </span>
-                <span className="min-w-0 truncate">{t('plugin.detail.authorLabel', { name: detail.data.ownerDisplayName })}</span>
+                <span className="min-w-0 truncate">{t('detail.authorLabel', { name: detail.data.ownerDisplayName })}</span>
               </div>
             </div>
           )}
@@ -739,8 +739,8 @@ export function PluginDetailPage() {
               这是插件链路独有的动作（技能侧的重试在版本 Tab）。 */}
           {isDraft && (
             <Card data-testid="plugin-draft-banner" className="border-amber-500/30 bg-amber-500/5 p-4 space-y-2 text-sm text-muted-foreground">
-              <div className="font-medium text-foreground">{t('plugin.detail.unpublishedPreviewTitle')}</div>
-              <p>{t('plugin.detail.unpublishedPreviewDescription')}</p>
+              <div className="font-medium text-foreground">{t('detail.unpublishedPreviewTitle')}</div>
+              <p>{t('detail.unpublishedPreviewDescription')}</p>
               {draftVersion && RETRYABLE_VERSION_STATUSES.includes(draftStatus ?? '') && (
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
@@ -765,14 +765,14 @@ export function PluginDetailPage() {
           {/* 驳回是审核结论，与技能侧同形单独成卡：红边框比塞进琥珀色预览卡更能说明严重性。 */}
           {isDraft && hasRejectedOwnerPreview && (
             <Card className="border-red-500/30 bg-red-500/5 p-4 text-sm text-muted-foreground">
-              <div className="font-medium text-foreground">{t('plugin.detail.rejectedFeedbackTitle')}</div>
-              <p className="mt-1">{t('plugin.detail.rejectedPreviewDescription')}</p>
+              <div className="font-medium text-foreground">{t('detail.rejectedTitle')}</div>
+              <p className="mt-1">{t('detail.rejectedPreviewDescription')}</p>
               <div className="mt-3 rounded-xl border border-red-500/20 bg-background/80 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('plugin.detail.rejectedFeedbackLabel')}
+                  {t('detail.rejectedFeedbackLabel')}
                 </div>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">
-                  {reviewComment || t('plugin.detail.rejectedFeedbackFallback')}
+                  {reviewComment || t('detail.rejectedFeedbackFallback')}
                 </p>
               </div>
             </Card>
@@ -785,17 +785,17 @@ export function PluginDetailPage() {
           <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-secondary/30 px-4 py-3 text-sm">
             <span>
               {t(
-                unavailableVersion ? 'skillDetail.versionUnavailable'
-                  : showingUnpublishedPreview || (isDraft && draftVersion) ? 'skillDetail.viewingUnpublishedVersion'
-                    : selectedVersion !== publishedVersion?.version ? 'skillDetail.viewingHistoricalVersion'
-                      : 'skillDetail.viewingVersion',
+                unavailableVersion ? 'detail.versionUnavailable'
+                  : showingUnpublishedPreview || (isDraft && draftVersion) ? 'detail.viewingUnpublishedVersion'
+                    : selectedVersion !== publishedVersion?.version ? 'detail.viewingHistoricalVersion'
+                      : 'detail.viewingVersion',
                 { version: selectedVersion },
               )}
             </span>
             {publishedVersion && selectedVersion !== publishedVersion.version && (
               <Button variant="outline" size="sm" data-analytics-id="plugin.version.latest"
                 onClick={() => showVersion(publishedVersion.version === headlineVersion?.version ? undefined : publishedVersion.version)}>
-                {t('skillDetail.returnLatestPublished')}
+                {t('detail.returnLatestPublished')}
               </Button>
             )}
           </div>
@@ -803,9 +803,9 @@ export function PluginDetailPage() {
 
         <Tabs value={activeTab} onValueChange={(value) => setTabState({ version: selectedVersion, value })}>
           <TabsList className="max-w-full flex-wrap h-auto">
-            <TabsTrigger ref={overviewTabRef} data-analytics-id="plugin.overview.tab" value="overview">{t('plugin.detail.tabOverview')}</TabsTrigger>
-            <TabsTrigger data-analytics-id="plugin.files.tab" value="files">{t('skillDetail.tabFiles')}</TabsTrigger>
-            <TabsTrigger data-analytics-id="plugin.versions.tab" value="versions">{t('plugin.detail.tabVersions')}</TabsTrigger>
+            <TabsTrigger ref={overviewTabRef} data-analytics-id="plugin.overview.tab" value="overview">{t('detail.tabOverview')}</TabsTrigger>
+            <TabsTrigger data-analytics-id="plugin.files.tab" value="files">{t('detail.tabFiles')}</TabsTrigger>
+            <TabsTrigger data-analytics-id="plugin.versions.tab" value="versions">{t('detail.tabVersions')}</TabsTrigger>
           </TabsList>
 
           <TabsContent value="overview" className="mt-6 space-y-6">
@@ -815,7 +815,7 @@ export function PluginDetailPage() {
             {readme ? (
               <Card className="p-8 space-y-4">
                 {!presentation.data?.overview && <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                  {t('plugin.detail.documentationSource', { path: 'README.md' })}
+                  {t('detail.documentationSource', { path: 'README.md' })}
                 </div>}
                 <PluginReadme key={`plugin-readme/${selectedVersion ?? ''}`} content={readme} onLinkClick={(href, event) =>
                   openPackageLink(href, event, presentation.data?.overview ? undefined : 'README.md')} />
@@ -823,7 +823,7 @@ export function PluginDetailPage() {
             ) : (presentation.isPending && presentation.isFetching) || (readmeQuery.isPending && readmeQuery.isFetching) ? (
               // 骨架只在真正取数时出现：没有可读版本时 query 是 disabled，isPending 恒 true，
               // 不能把它当成「加载中」（否则一版都没有的插件会永远转圈）。
-              <Card className="p-8 space-y-3" role="status" aria-label={t('plugin.detail.readmeTitle')}>
+              <Card className="p-8 space-y-3" role="status" aria-label={t('detail.readmeTitle')}>
                 <div className="h-4 w-24 animate-shimmer rounded" />
                 <div className="h-4 w-full animate-shimmer rounded" />
                 <div className="h-4 w-5/6 animate-shimmer rounded" />
@@ -837,13 +837,13 @@ export function PluginDetailPage() {
             ) : (
               <Card className="p-8 space-y-4">
                 <div>
-                  <div className="text-base font-semibold text-foreground">{t('plugin.detail.noSummaryTitle')}</div>
+                  <div className="text-base font-semibold text-foreground">{t('detail.noDocumentationTitle')}</div>
                   <p className="mt-2 text-sm text-muted-foreground">{t('plugin.detail.noSummaryDescription')}</p>
                 </div>
                 {selectedSummary ? (
                   <div className="rounded-xl border border-border/60 bg-secondary/20 p-4">
                     <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                      {t('plugin.detail.summaryLabel')}
+                      {t('detail.summaryLabel')}
                     </div>
                     <p className="mt-2 text-sm leading-6 text-foreground">{selectedSummary}</p>
                   </div>
@@ -895,14 +895,14 @@ export function PluginDetailPage() {
                             </span>
                             {version.status && (
                               <span className="rounded-full border border-border/60 bg-secondary/40 px-2.5 py-0.5 text-xs text-muted-foreground">
-                                {t(`plugin.versionState.${version.status}`, { defaultValue: version.status })}
+                                {t(`detail.versionStatus.${version.status}`, { defaultValue: version.status })}
                               </span>
                             )}
                             {isCurrentVersion && (
                               <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs text-primary-foreground">
                                 {t(hasPublishedPendingReview && publishedVersion?.version === version.version
-                                  ? 'skillDetail.currentPublicVersion'
-                                  : 'skillDetail.currentVersion')}
+                                  ? 'detail.currentPublicVersion'
+                                  : 'detail.currentVersion')}
                               </span>
                             )}
                             {version.sourceType && (
@@ -917,7 +917,7 @@ export function PluginDetailPage() {
                           <div className="flex flex-wrap items-center gap-3">
                             <Button size="sm" variant="outline" disabled={version.version === selectedVersion}
                               data-analytics-id="plugin.version.view" onClick={() => showVersion(version.version)}>
-                              {t(version.version === selectedVersion ? 'skillDetail.viewingThisVersion' : 'skillDetail.viewThisVersion')}
+                              {t(version.version === selectedVersion ? 'detail.viewingThisVersion' : 'detail.viewThisVersion')}
                             </Button>
                             {/* 与技能侧同一形态：发布时间恒占位，未上架的版本由 formatLocalDateTime 渲染成「—」，
                                 不能整段隐藏——否则右侧按钮组会随状态左右跳动。 */}
@@ -931,7 +931,7 @@ export function PluginDetailPage() {
                                 variant="outline"
                                 onClick={() => openRerelease(version.version ?? '')}
                               >
-                                {t('plugin.rerelease.version')}
+                                {t('detail.rereleaseVersion')}
                               </Button>
                             )}
                             {detail.data?.canManageLifecycle && canDeleteVersion(version.status) && !isLastVersion && (
@@ -940,7 +940,7 @@ export function PluginDetailPage() {
                                 variant="outline"
                                 onClick={() => setDeleteVersionTarget(version.version ?? '')}
                               >
-                                {t('skillDetail.deleteVersion')}
+                                {t('detail.deleteVersion')}
                               </Button>
                             )}
                             {detail.data?.canManageLifecycle && canWithdrawVersion(version.status) && (
@@ -949,7 +949,7 @@ export function PluginDetailPage() {
                                 variant="outline"
                                 onClick={() => setWithdrawVersionTarget(version.version ?? '')}
                               >
-                                {t('skillDetail.withdrawReview')}
+                                {t('detail.withdrawReview')}
                               </Button>
                             )}
                             {detail.data?.canManageLifecycle && canPublishVersion(version.status) && (
@@ -958,7 +958,7 @@ export function PluginDetailPage() {
                                 variant="outline"
                                 onClick={() => setConfirmPublishTarget(version.version ?? '')}
                               >
-                                {t('skillDetail.confirmPublish')}
+                                {t('detail.confirmPublish')}
                               </Button>
                             )}
                             {detail.data?.canManageLifecycle && canPublishVersion(version.status) && (
@@ -967,7 +967,7 @@ export function PluginDetailPage() {
                                 variant="outline"
                                 onClick={() => setSubmitReviewTarget(version.version ?? '')}
                               >
-                                {t('skillDetail.submitReview')}
+                                {t('detail.submitReview')}
                               </Button>
                             )}
                           </div>
@@ -979,7 +979,7 @@ export function PluginDetailPage() {
                             两项恒占位（插件没有合规快照，这一段只到这两项）：包体大小在 npm / git
                             来源下没有暂存 tarball，用「—」占位，不能把整行藏起来。 */}
                         <div className="text-xs text-muted-foreground mt-2 flex items-center gap-3">
-                          <span>{t('skillDetail.fileCount', { count: version.fileCount ?? 0 })}</span>
+                          <span>{t('detail.fileCount', { count: version.fileCount ?? 0 })}</span>
                           <span className="w-1 h-1 rounded-full bg-muted-foreground/40" />
                           <span>{version.totalSize != null ? `${(version.totalSize / 1024).toFixed(1)} KB` : '—'}</span>
                         </div>
@@ -988,7 +988,7 @@ export function PluginDetailPage() {
                   })}
                 </div>
               ) : (
-                <Card className="p-8 text-muted-foreground text-center">{t('skillDetail.noVersions')}</Card>
+                <Card className="p-8 text-muted-foreground text-center">{t('detail.noVersions')}</Card>
               )}
             </Card>
           </TabsContent>
@@ -1012,7 +1012,7 @@ export function PluginDetailPage() {
         </Card>}
         <Card className="p-5 space-y-5">
           <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">{t('plugin.detail.version')}</div>
+            <div className="text-sm text-muted-foreground">{t('detail.version')}</div>
             <div className="max-w-[11rem] break-all text-right font-mono font-semibold leading-snug text-foreground">
               {selectedVersion ? `v${selectedVersion}` : '—'}
             </div>
@@ -1028,7 +1028,7 @@ export function PluginDetailPage() {
           <div className="h-px bg-border/40" />
 
           <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">{t('plugin.detail.namespaceLabel')}</div>
+            <div className="text-sm text-muted-foreground">{t('detail.namespaceLabel')}</div>
             <NamespaceBadge type={namespaceType} name={namespace} />
           </div>
         </Card>
@@ -1050,11 +1050,11 @@ export function PluginDetailPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Clock className="w-4 h-4 text-amber-600" />
-                <span className="text-sm font-semibold font-heading text-foreground">{t('skillDetail.pendingReviewSectionTitle')}</span>
+                <span className="text-sm font-semibold font-heading text-foreground">{t('detail.pendingReviewSectionTitle')}</span>
               </div>
               <p className="text-sm text-muted-foreground">
                 {publishedVersion
-                  ? t('skillDetail.pendingReviewSectionDescription', {
+                  ? t('detail.pendingReviewSectionDescription', {
                     pendingVersion: ownerPreviewVersion.version,
                     publishedVersion: publishedVersion.version,
                   })
@@ -1064,7 +1064,7 @@ export function PluginDetailPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-amber-500/20 bg-background/70 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('skillDetail.pendingReviewVersionLabel')}
+                  {t('detail.pendingReviewVersionLabel')}
                 </div>
                 <div className="mt-2 break-all font-mono text-sm font-semibold leading-snug text-foreground">
                   v{ownerPreviewVersion.version}
@@ -1072,12 +1072,12 @@ export function PluginDetailPage() {
               </div>
               <div className="rounded-xl border border-amber-500/20 bg-background/70 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('skillDetail.pendingReviewStatusLabel')}
+                  {t('detail.pendingReviewStatusLabel')}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-amber-700">
                   {ownerPreviewVersion.status
-                    ? t(`plugin.draft.stage.${ownerPreviewVersion.status}`, { defaultValue: t('skillDetail.pendingReviewStatusValue') })
-                    : t('skillDetail.pendingReviewStatusValue')}
+                    ? t(`plugin.draft.stage.${ownerPreviewVersion.status}`, { defaultValue: t('detail.versionStatus.PENDING_REVIEW') })
+                    : t('detail.versionStatus.PENDING_REVIEW')}
                 </div>
               </div>
             </div>
@@ -1087,7 +1087,7 @@ export function PluginDetailPage() {
                 onClick={() => setWithdrawVersionTarget(ownerPreviewVersion.version ?? '')}
                 disabled={!detail.data.canManageLifecycle || withdrawReview.isPending}
               >
-                {withdrawReview.isPending ? t('skillDetail.processing') : t('skillDetail.withdrawReview')}
+                {withdrawReview.isPending ? t('detail.processing') : t('detail.withdrawReview')}
               </Button>
             )}
           </Card>
@@ -1114,7 +1114,7 @@ export function PluginDetailPage() {
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <RefreshCw className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.lifecycleTitle')}</span>
+              <span className="text-sm font-semibold font-heading text-foreground">{t('detail.lifecycleTitle')}</span>
             </div>
             <p className="text-sm text-muted-foreground">
               {detail.data.status === 'ARCHIVED'
@@ -1124,15 +1124,15 @@ export function PluginDetailPage() {
             <div className="space-y-3">
               <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('plugin.detail.lifecyclePublicVersionLabel')}
+                  {t('detail.currentPublicVersion')}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-foreground">
-                  {publishedVersion ? `v${publishedVersion.version}` : t('plugin.detail.lifecycleNoPublishedVersion')}
+                  {publishedVersion ? `v${publishedVersion.version}` : t('detail.lifecycleNoPublishedVersion')}
                 </div>
               </div>
               <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  {t('plugin.detail.lifecyclePendingVersionLabel')}
+                  {t('detail.pendingReviewVersionLabel')}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-foreground">
                   {isBuildInFlight && ownerPreviewVersion
@@ -1140,8 +1140,8 @@ export function PluginDetailPage() {
                     : hasBuildFailed && ownerPreviewVersion
                       ? t('plugin.detail.lifecycleBuildFailedValue', { version: ownerPreviewVersion.version })
                       : hasPendingOwnerPreview && ownerPreviewVersion
-                        ? t('plugin.detail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
-                        : t('plugin.detail.lifecycleNoPendingVersion')}
+                        ? t('detail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
+                        : t('detail.lifecycleNoPendingVersion')}
                 </div>
                 {isBuildInFlight && (
                   <p className="mt-1 text-xs text-muted-foreground">{t('plugin.detail.lifecycleBuildingHint')}</p>
@@ -1188,7 +1188,7 @@ export function PluginDetailPage() {
           <Card className="p-5 space-y-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.detail.governanceTitle')}</span>
+              <span className="text-sm font-semibold font-heading text-foreground">{t('detail.governance')}</span>
             </div>
             <div className="flex flex-col gap-3">
               {hasRole('SUPER_ADMIN') && (
@@ -1219,20 +1219,20 @@ export function PluginDetailPage() {
       >
         <DialogContent closeAnalyticsId="plugin.rerelease.cancel">
           <DialogHeader>
-            <DialogTitle>{t('plugin.rerelease.dialogTitle')}</DialogTitle>
+            <DialogTitle>{t('detail.rereleaseDialogTitle')}</DialogTitle>
             <DialogDescription>
               {rereleaseTarget ? t('plugin.rerelease.dialogDescription', { version: rereleaseTarget }) : ''}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">{t('plugin.rerelease.sourceVersion')}</div>
+              <div className="text-sm text-muted-foreground">{t('detail.rereleaseSourceVersion')}</div>
               <div className="rounded-lg border border-border/60 bg-secondary/30 px-3 py-2 font-mono text-sm text-foreground">
                 {rereleaseTarget ? `v${rereleaseTarget}` : '—'}
               </div>
             </div>
             <div className="space-y-2">
-              <div className="text-sm text-muted-foreground">{t('plugin.rerelease.targetVersion')}</div>
+              <div className="text-sm text-muted-foreground">{t('detail.rereleaseTargetVersion')}</div>
               <Input value={rereleaseTargetVersion} onChange={(event) => setRereleaseTargetVersion(event.target.value)} />
             </div>
           </div>
@@ -1242,7 +1242,7 @@ export function PluginDetailPage() {
             </Button>
             <Button data-analytics-id="plugin.rerelease.request" onClick={() => void submitRerelease()}
               disabled={rerelease.isPending || !rereleaseTargetVersion.trim()}>
-              {rerelease.isPending ? t('dialog.processing') : t('plugin.rerelease.version')}
+              {rerelease.isPending ? t('dialog.processing') : t('detail.rereleaseVersion')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1252,10 +1252,10 @@ export function PluginDetailPage() {
       <ConfirmDialog confirmAnalyticsId="plugin.rerelease.confirm" cancelAnalyticsId="plugin.rerelease.cancel"
         open={rereleaseWarningOpen}
         onOpenChange={setRereleaseWarningOpen}
-        title={t('plugin.rerelease.warningTitle')}
+        title={t('detail.rereleaseWarningTitle')}
         description={
           <div className="space-y-2">
-            <p>{t('plugin.rerelease.warningDescription')}</p>
+            <p>{t('detail.rereleaseWarningDescription')}</p>
             <ul className="list-disc space-y-1 pl-5 text-sm">
               {rereleaseWarnings.map((warning, index) => (
                 <li key={index}>{warning}</li>
@@ -1263,7 +1263,7 @@ export function PluginDetailPage() {
             </ul>
           </div>
         }
-        confirmText={t('plugin.rerelease.warningConfirm')}
+        confirmText={t('detail.rereleaseWarningConfirm')}
         onConfirm={() => {
           setRereleaseWarningOpen(false)
           void submitRerelease(true)
@@ -1276,9 +1276,9 @@ export function PluginDetailPage() {
         onOpenChange={(open) => {
           if (!open) setDeleteVersionTarget(null)
         }}
-        title={t('skillDetail.deleteVersionConfirmTitle')}
-        description={deleteVersionTarget ? t('skillDetail.deleteVersionConfirmDescription', { version: deleteVersionTarget }) : ''}
-        confirmText={t('skillDetail.deleteVersion')}
+        title={t('detail.deleteVersionConfirmTitle')}
+        description={deleteVersionTarget ? t('detail.deleteVersionConfirmDescription', { version: deleteVersionTarget }) : ''}
+        confirmText={t('detail.deleteVersion')}
         variant="destructive"
         onConfirm={handleDeleteVersion}
       />
@@ -1288,9 +1288,9 @@ export function PluginDetailPage() {
         onOpenChange={(open) => {
           if (!open) setWithdrawVersionTarget(null)
         }}
-        title={t('skillDetail.withdrawReviewConfirmTitle')}
-        description={withdrawVersionTarget ? t('skillDetail.withdrawReviewConfirmDescription', { version: withdrawVersionTarget }) : ''}
-        confirmText={t('skillDetail.withdrawReview')}
+        title={t('detail.withdrawReviewConfirmTitle')}
+        description={withdrawVersionTarget ? t('detail.withdrawReviewConfirmDescription', { version: withdrawVersionTarget }) : ''}
+        confirmText={t('detail.withdrawReview')}
         onConfirm={handleWithdrawVersion}
       />
 
@@ -1299,9 +1299,9 @@ export function PluginDetailPage() {
         onOpenChange={(open) => {
           if (!open) setConfirmPublishTarget(null)
         }}
-        title={t('skillDetail.confirmPublishDialogTitle')}
+        title={t('detail.confirmPublish')}
         description={confirmPublishTarget ? t('plugin.detail.confirmPublishDialogDescription', { version: confirmPublishTarget }) : ''}
-        confirmText={t('skillDetail.confirmPublish')}
+        confirmText={t('detail.confirmPublish')}
         onConfirm={handleConfirmPublish}
       />
 
@@ -1310,9 +1310,9 @@ export function PluginDetailPage() {
         onOpenChange={(open) => {
           if (!open) setSubmitReviewTarget(null)
         }}
-        title={t('skillDetail.submitReviewDialogTitle')}
-        description={submitReviewTarget ? t('skillDetail.submitReviewDialogDescription', { version: submitReviewTarget }) : ''}
-        confirmText={t('skillDetail.submitReview')}
+        title={t('detail.submitReview')}
+        description={submitReviewTarget ? t('detail.submitReviewDialogDescription', { version: submitReviewTarget }) : ''}
+        confirmText={t('detail.submitReview')}
         onConfirm={handleSubmitForReview}
       />
 

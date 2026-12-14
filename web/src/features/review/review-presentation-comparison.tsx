@@ -62,7 +62,7 @@ export function ReviewPresentationComparison({ detail, concealTechnicalVersions 
             <p className="text-xs font-medium text-muted-foreground">{t(`reviewWorkbench.${label}`)}</p>
             {!concealTechnicalVersions && <p className="break-all font-mono text-base font-semibold">{number}</p>}
             {stats && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              {stats.fileCount != null && <span>{t('skillDetail.fileCount', { count: stats.fileCount })}</span>}
+              {stats.fileCount != null && <span>{t('detail.fileCount', { count: stats.fileCount })}</span>}
               {stats.totalSize != null && <span>{formatFileSize(stats.totalSize)}</span>}
             </div>}
           </div>

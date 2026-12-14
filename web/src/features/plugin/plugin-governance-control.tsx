@@ -83,7 +83,9 @@ function PluginActionButton({ namespace, slug, pluginId, name, action }: {
   const [open, setOpen] = useState(false)
   const mutation = usePluginGovernanceAction()
   return <>
-    <Button variant="outline" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + action)}</Button>
+    <Button variant="outline" disabled={mutation.isPending} onClick={() => { mutation.reset(); setOpen(true) }}>
+      {mutation.isPending ? t('detail.processing') : t(prefix + action)}
+    </Button>
     <ConfirmDialog open={open} onOpenChange={setOpen}
       title={t(prefix + action)}
       description={<>{name}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
@@ -135,10 +137,12 @@ export function PluginVersionYankButton({ namespace, slug, version, versionId, a
   const mutation = usePluginGovernanceAction()
   return <>
     {/* 与技能页治理卡里的撤版按钮同尺寸：同为默认高度，不降成 sm。 */}
-    <Button variant="destructive" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + 'YANK')}</Button>
-    <ConfirmDialog open={open} onOpenChange={setOpen} title={t(prefix + 'YANK')}
+    <Button variant="destructive" disabled={mutation.isPending} onClick={() => { mutation.reset(); setOpen(true) }}>
+      {mutation.isPending ? t('detail.processing') : t('detail.yankVersion')}
+    </Button>
+    <ConfirmDialog open={open} onOpenChange={setOpen} title={t('detail.yankVersion')}
       description={<>{version}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
-      confirmText={t(prefix + 'YANK')} variant="destructive" closeOnConfirm={false}
+      confirmText={t('detail.yankVersion')} variant="destructive" closeOnConfirm={false}
       onConfirm={async () => {
         try {
           await mutation.mutateAsync({ action: 'YANK', namespace, slug, version, versionId, asAdmin }, { onSuccess })

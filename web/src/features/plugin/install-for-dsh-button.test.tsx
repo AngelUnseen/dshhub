@@ -25,7 +25,7 @@ it('copies the prompt verbatim and switches to the copied state', async () => {
 
   await waitFor(() => expect(copy).toHaveBeenCalledExactlyOnceWith('Install demo@2.0.0'))
   await waitFor(() => expect(onCopied).toHaveBeenCalledOnce())
-  expect(await screen.findByText('plugin.detail.copyForDsh.copied')).toBeTruthy()
+  expect(await screen.findByText('detail.installCopied')).toBeTruthy()
 })
 
 it('resolves a lazy value before copying so a stale detail refreshes first', async () => {

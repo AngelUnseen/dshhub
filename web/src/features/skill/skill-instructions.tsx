@@ -26,7 +26,7 @@ export function SkillInstructions({ namespace, slug, version, available, loading
         <p>{t('skillDetail.instructionsError')}</p>
         <Button data-analytics-id="skill.instructions.retry" variant="outline"
           onClick={() => error ? retryFiles() : void query.refetch()}>
-          {t('skillDetail.instructionsRetry')}
+          {t('detail.instructionsRetry')}
         </Button>
       </Card>
     )

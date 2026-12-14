@@ -59,7 +59,7 @@ describe('i18n interpolation placeholders', () => {
       'plugin.delete.confirmDescription',
       'plugin.delete.inputDescription',
       'plugin.delete.successDescription',
-      'plugin.delete.versionConfirmDescription',
+      'detail.deleteVersionConfirmDescription',
       'plugin.delete.versionSuccessDescription',
     ] as const) {
       const rendered = instance.t(key, values)
@@ -79,8 +79,8 @@ describe('i18n interpolation placeholders', () => {
   it('mirrors the skill delete copy with 技能 renamed to 插件', () => {
     const pairs: Array<[string, string]> = [
       ['deletePlugin', 'deleteSkill'],
-      ['continue', 'deleteSkillContinue'],
-      ['final', 'deleteSkillFinal'],
+      ['continue', 'deleteContinue'],
+      ['final', 'deleteFinal'],
       ['confirmTitle', 'deleteSkillConfirmTitle'],
       ['confirmDescription', 'deleteSkillConfirmDescription'],
       ['inputTitle', 'deleteSkillInputTitle'],
@@ -92,14 +92,20 @@ describe('i18n interpolation placeholders', () => {
       ['errorTitle', 'deleteSkillErrorTitle'],
     ]
     for (const [pluginKey, skillKey] of pairs) {
+      const source = skillKey === 'deleteContinue' ? zh.detail.deleteContinue
+        : skillKey === 'deleteFinal' ? zh.detail.deleteFinal
+        : readCopy(zh.skillDetail, skillKey)
       const expected = normalizeSpacing(
-        readCopy(zh.skillDetail, skillKey)
+        source
           .replaceAll('技能', '插件')
           .replaceAll('{{skill}}', '{{plugin}}')
           // 只换名词：插件的制品是 npm tarball（技能侧叫「下载包」），句式仍与技能侧同形。
           .replaceAll('下载包', ' npm 包'),
       )
-      expect(normalizeSpacing(readCopy(zh.plugin.delete, pluginKey)), pluginKey).toBe(expected)
+      const actual = pluginKey === 'continue' ? zh.detail.deleteContinue
+        : pluginKey === 'final' ? zh.detail.deleteFinal
+        : readCopy(zh.plugin.delete, pluginKey)
+      expect(normalizeSpacing(actual), pluginKey).toBe(expected)
     }
   })
 })

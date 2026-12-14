@@ -9,9 +9,9 @@ describe('skill detail lifecycle locales', () => {
   })
 
   it('defines package relative link missing messages in both locales', () => {
-    expect(zh.skillDetail.packageLinkMissingTitle).toBe('文件未找到')
-    expect(zh.skillDetail.packageLinkMissingDescription).toBe('该链接指向的文件不在当前技能版本中。')
-    expect(en.skillDetail.packageLinkMissingTitle).toBe('File not found')
-    expect(en.skillDetail.packageLinkMissingDescription).toBe('This link points to a file that is not included in the current skill version.')
+    expect(zh.detail.packageLinkMissingTitle).toBe('文件未找到')
+    expect(zh.detail.packageLinkMissingDescription).toBe('该链接指向的文件不在当前技能版本中。')
+    expect(en.detail.packageLinkMissingTitle).toBe('File not found')
+    expect(en.detail.packageLinkMissingDescription).toBe('This link points to a file that is not included in the current skill version.')
   })
 })

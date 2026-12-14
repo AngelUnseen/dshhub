@@ -80,7 +80,7 @@ describe('plugin labels', () => {
       </QueryClientProvider>,
     )
     expect(await screen.findByRole('button', { name: 'Featured' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'plugin.labels.removeLabel' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'detail.labels.removeLabel' })).toBeNull()
     expect(labelApi.listPluginLabels).toHaveBeenCalledWith('team', 'demo')
   })
 

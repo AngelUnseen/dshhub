@@ -43,12 +43,12 @@ export function PluginVersionDeleteButton({ namespace, slug, version, onDeleted 
     try {
       await remove.mutateAsync()
       toast.success(
-        t('plugin.delete.versionSuccessTitle'),
+        t('detail.deleteVersionSuccessTitle'),
         t('plugin.delete.versionSuccessDescription', { version }),
       )
       onDeleted?.()
     } catch (error) {
-      toast.error(t('plugin.delete.versionErrorTitle'), error instanceof Error ? error.message : '')
+      toast.error(t('detail.deleteVersionErrorTitle'), error instanceof Error ? error.message : '')
       throw error
     }
   }
@@ -65,8 +65,8 @@ export function PluginVersionDeleteButton({ namespace, slug, version, onDeleted 
       <ConfirmDialog confirmAnalyticsId="plugin.version.delete.confirm" cancelAnalyticsId="plugin.version.delete.cancel"
         open={open}
         onOpenChange={setOpen}
-        title={t('plugin.delete.versionConfirmTitle')}
-        description={t('plugin.delete.versionConfirmDescription', { version })}
+        title={t('detail.deleteVersionConfirmTitle')}
+        description={t('detail.deleteVersionConfirmDescription', { version })}
         confirmText={t('plugin.delete.deleteVersion')}
         variant="destructive"
         onConfirm={handleConfirm}
@@ -134,12 +134,12 @@ export function PluginDeleteButton({ namespace, slug, name, onDeleted }: {
         {remove.isPending ? t('plugin.delete.processing') : t('plugin.delete.deletePlugin')}
       </Button>
 
-      <ConfirmDialog confirmAnalyticsId="plugin.delete.continue" cancelAnalyticsId="plugin.delete.continue.cancel"
+      <ConfirmDialog confirmAnalyticsId="detail.deleteContinue" cancelAnalyticsId="plugin.delete.continue.cancel"
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={t('plugin.delete.confirmTitle')}
         description={t('plugin.delete.confirmDescription', { plugin: name })}
-        confirmText={t('plugin.delete.continue')}
+        confirmText={t('detail.deleteContinue')}
         variant="destructive"
         onConfirm={openInput}
       />
@@ -172,7 +172,7 @@ export function PluginDeleteButton({ namespace, slug, name, onDeleted }: {
               disabled={typed !== slug || remove.isPending}
               onClick={() => void handleConfirm()}
             >
-              {remove.isPending ? t('plugin.delete.processing') : t('plugin.delete.final')}
+              {remove.isPending ? t('plugin.delete.processing') : t('detail.deleteFinal')}
             </Button>
           </DialogFooter>
         </DialogContent>

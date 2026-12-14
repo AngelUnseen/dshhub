@@ -380,7 +380,7 @@ describe('ReviewDetailPage', () => {
     expect(screen.getByText('1.1.0')).toBeTruthy()
     expect(screen.getByText('4.0 KB')).toBeTruthy()
     expect(screen.getByText('5.0 KB')).toBeTruthy()
-    expect(screen.getAllByText('skillDetail.fileCount')).toHaveLength(2)
+    expect(screen.getAllByText('detail.fileCount')).toHaveLength(2)
     expect(screen.getByText('reviewWorkbench.fileADDED')).toBeTruthy()
     expect(screen.getByText('suite.changelog').parentElement?.textContent).toContain('新增 src/entry.ts')
   })

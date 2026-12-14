@@ -217,7 +217,7 @@ export function MySkillsPage() {
       return t('mySkills.statusScanFailed')
     }
     if (status === 'UPLOADED') {
-      return t('skillDetail.versionStatusUploaded')
+      return t('mySkills.statusUploaded')
     }
     return status
   }

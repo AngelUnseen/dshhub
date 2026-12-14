@@ -64,7 +64,7 @@ export function pluginStatusLabelKey(status: string | null | undefined, hasPubli
     case 'SCAN_FAILED':
       return 'mySkills.statusScanFailed'
     case 'UPLOADED':
-      return 'skillDetail.versionStatusUploaded'
+      return 'detail.versionStatus.UPLOADED'
     case 'PENDING_REVIEW':
       return hasPublished ? 'mySkills.statusUpdatePendingReview' : 'plugin.visibility.namespaceList.status.PENDING'
     case 'BUILDING':

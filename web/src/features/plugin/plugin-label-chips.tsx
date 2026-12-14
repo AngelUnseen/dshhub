@@ -19,7 +19,7 @@ export function PluginHeaderLabels({ labels, labelSearch }: {
   if (labels.length === 0) return null
 
   return (
-    <ul className="flex flex-wrap gap-2" aria-label={t('plugin.labels.labelsSectionTitle')}>
+    <ul className="flex flex-wrap gap-2" aria-label={t('detail.labels.labelsSectionTitle')}>
       {labels.map(label => {
         const chipClassName = cn(
           'inline-flex max-w-full break-all rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2',

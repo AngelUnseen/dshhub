@@ -260,7 +260,7 @@ afterEach(() => {
 
 /** 版本历史与技能侧同形后收进 Tab：断言版本行前先切到「版本」页。 */
 function openVersionsTab() {
-  fireEvent.click(screen.getByRole('tab', { name: 'plugin.detail.tabVersions' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'detail.tabVersions' }))
 }
 
 it('renders the owner preview for an unpublished plugin without any install information', () => {
@@ -270,13 +270,13 @@ it('renders the owner preview for an unpublished plugin without any install info
 
   const banner = screen.getByTestId('plugin-draft-banner')
   // 与技能详情页同形：卡片标题换成「未公开版本预览」，不再自造「尚未上架」。
-  expect(banner.textContent).toContain('plugin.detail.unpublishedPreviewTitle')
+  expect(banner.textContent).toContain('detail.unpublishedPreviewTitle')
   // 卡片内文字与技能详情页同一句：只交代「公众仍看到已发布版本」，不再追加审核口径与可见范围说明。
-  expect(banner.textContent).toContain('plugin.detail.unpublishedPreviewDescription')
+  expect(banner.textContent).toContain('detail.unpublishedPreviewDescription')
   expect(banner.textContent).not.toContain('plugin.review.notListed')
   expect(banner.textContent).not.toContain('plugin.draft.visibilityLocked')
   // 与技能侧同形：版本号只在版本信息条上出现一次，不再在卡片里重复。
-  expect(screen.getByRole('status').textContent).toContain('skillDetail.viewingUnpublishedVersion 0.1.0')
+  expect(screen.getByRole('status').textContent).toContain('detail.viewingUnpublishedVersion 0.1.0')
   // 与技能侧 SkillDetailDTO 同口径：详情不带发布失败码，横幅只交代阶段，不出现错误行。
   expect(banner.querySelector('[role="alert"]')).toBeNull()
   // 未上架没有可安装制品：页面上不出现任何提示词，复制给 DSH 安装的按钮按技能侧口径置灰，可见性编辑入口不出现。
@@ -319,12 +319,12 @@ it('renders the reviewer feedback in its own card when the owner preview was rej
   render(<PluginDetailPage />)
 
   // 与技能详情页同形：驳回结论单独成卡，不再塞进琥珀色预览卡。
-  expect(screen.getByText('plugin.detail.rejectedFeedbackTitle')).toBeTruthy()
-  expect(screen.getByText('plugin.detail.rejectedPreviewDescription')).toBeTruthy()
-  expect(screen.getByText('plugin.detail.rejectedFeedbackLabel')).toBeTruthy()
+  expect(screen.getAllByText('detail.rejectedTitle').length).toBeGreaterThan(0)
+  expect(screen.getByText('detail.rejectedPreviewDescription')).toBeTruthy()
+  expect(screen.getByText('detail.rejectedFeedbackLabel')).toBeTruthy()
   // 审核原文直接展示，不再只给一句通用提示。
   expect(screen.getByText('README 缺少安装说明')).toBeTruthy()
-  expect(screen.getByText('plugin.detail.rejectedBadge')).toBeTruthy()
+  expect(screen.getAllByText('detail.rejectedTitle').length).toBeGreaterThan(0)
 })
 
 it('labels the UPLOADED stage for a private version that passed the scan', () => {
@@ -338,7 +338,7 @@ it('labels the UPLOADED stage for a private version that passed the scan', () =>
   expect(screen.queryByText(/dsh plugin --profile/)).toBeNull()
   expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(true)
   // 该阶段不在审核流程徽标里，只在版本行上出现。
-  expect(screen.queryByText('plugin.versionState.UPLOADED')).toBeNull()
+  expect(screen.queryByText('detail.versionStatus.UPLOADED')).toBeNull()
 })
 
 it('shows a separate hidden badge without touching the status badge', () => {
@@ -348,8 +348,8 @@ it('shows a separate hidden badge without touching the status badge', () => {
 
   // 与技能详情页同口径：status 只翻译自身（ARCHIVED），隐藏是独立维度，
   // 统一补一枚「已隐藏」，不再像以前那样把 hidden 完全吞掉。
-  expect(screen.getByText('plugin.detail.status.ARCHIVED')).toBeTruthy()
-  expect(screen.getByText('skillDetail.statusHidden')).toBeTruthy()
+  expect(screen.getByText('detail.statusArchived')).toBeTruthy()
+  expect(screen.getByText('detail.statusHidden')).toBeTruthy()
 })
 
 it('shows the build in progress without offering a retry while it is still running', () => {
@@ -363,7 +363,7 @@ it('shows the build in progress without offering a retry while it is still runni
   // 构建中不给按钮：服务端对 BUILDING 的重试是静默成功的，按钮只会让人以为点了没反应。
   expect(screen.queryByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' })).toBeNull()
   // 还没进审核，所以「撤销审核」不该出现——构建中撤不掉，只能等它跑完。
-  expect(screen.queryByRole('button', { name: 'skillDetail.withdrawReview' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'detail.withdrawReview' })).toBeNull()
 })
 
 it('shows a sanitized build failure from a legacy version without offering a retry', () => {
@@ -389,7 +389,7 @@ it('hides the build state and the retry from users who cannot manage the plugin'
   render(<PluginDetailPage />)
 
   // 生命周期卡整张只给可管理者：既没有「构建失败」格，也没有重试按钮与原因。
-  expect(screen.queryByText('plugin.detail.lifecycleTitle')).toBeNull()
+  expect(screen.queryByText('detail.lifecycleTitle')).toBeNull()
   expect(screen.queryByText('Plugin build failed: esbuild exited with code 1')).toBeNull()
   expect(screen.queryByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' })).toBeNull()
 })
@@ -401,18 +401,18 @@ it('shows the in-flight version beside a published plugin with the skill page la
 
   const block = screen.getByTestId('plugin-pending-version')
   // 与技能侧同一张卡：标题、说明、两个信息盒（版本 / 状态）。
-  expect(block.textContent).toContain('skillDetail.pendingReviewSectionTitle')
-  expect(block.textContent).toContain('skillDetail.pendingReviewSectionDescription 2.1.0 2.0.0')
-  expect(block.textContent).toContain('skillDetail.pendingReviewVersionLabel')
+  expect(block.textContent).toContain('detail.pendingReviewSectionTitle')
+  expect(block.textContent).toContain('detail.pendingReviewSectionDescription 2.1.0 2.0.0')
+  expect(block.textContent).toContain('detail.pendingReviewVersionLabel')
   expect(block.textContent).toContain('2.1.0')
-  expect(block.textContent).toContain('skillDetail.pendingReviewStatusLabel')
+  expect(block.textContent).toContain('detail.pendingReviewStatusLabel')
   expect(block.textContent).toContain('plugin.draft.stage.PENDING_REVIEW')
   // 待审时可撤销审核（技能侧同一位置同一动作）。
-  expect(within(block).getByRole('button', { name: 'skillDetail.withdrawReview' })).toBeTruthy()
+  expect(within(block).getByRole('button', { name: 'detail.withdrawReview' })).toBeTruthy()
   // 已上架口径不变：草稿横幅不出现，安装入口与版本历史仍指向已上架版本。
   expect(screen.queryByTestId('plugin-draft-banner')).toBeNull()
   expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(false)
-  expect(screen.getByText('plugin.detail.tabVersions')).toBeTruthy()
+  expect(screen.getByText('detail.tabVersions')).toBeTruthy()
 })
 
 it('shows visibility editing only for eligible managed details', () => {
@@ -440,11 +440,11 @@ it('renders the lifecycle card with the same three information boxes as the skil
   render(<PluginDetailPage />)
 
   // 与技能详情页同一张卡：提示语 + 当前公开版本 / 待审核版本 / 容器状态三个信息盒。
-  expect(screen.getByText('plugin.detail.lifecycleTitle')).toBeTruthy()
+  expect(screen.getByText('detail.lifecycleTitle')).toBeTruthy()
   expect(screen.getByText('plugin.detail.lifecycleHint')).toBeTruthy()
-  expect(screen.getByText('plugin.detail.lifecyclePublicVersionLabel')).toBeTruthy()
-  expect(screen.getByText('plugin.detail.lifecyclePendingVersionLabel')).toBeTruthy()
-  expect(screen.getByText('plugin.detail.lifecyclePendingVersionValue 2.1.0')).toBeTruthy()
+  expect(screen.getByText('detail.currentPublicVersion')).toBeTruthy()
+  expect(screen.getAllByText('detail.pendingReviewVersionLabel').length).toBeGreaterThan(0)
+  expect(screen.getByText('detail.lifecyclePendingVersionValue 2.1.0')).toBeTruthy()
   expect(screen.getByText('plugin.detail.lifecycleContainerStateLabel')).toBeTruthy()
 })
 
@@ -455,7 +455,7 @@ it('swaps the lifecycle hint for the restore guidance when the plugin is archive
 
   expect(screen.getByText('plugin.detail.archivedPublishHint')).toBeTruthy()
   expect(screen.queryByText('plugin.detail.lifecycleHint')).toBeNull()
-  expect(screen.getByText('plugin.detail.lifecycleNoPendingVersion')).toBeTruthy()
+  expect(screen.getByText('detail.lifecycleNoPendingVersion')).toBeTruthy()
 })
 
 it('shows the owner-read-only banner and drops every management entry', () => {
@@ -476,8 +476,8 @@ it('keeps per-version lifecycle entries scoped to the states the server accepts'
   openVersionsTab()
 
   // 2.0.0 是 PUBLISHED：不可删、不可撤审核、不发确认发布。
-  expect(screen.queryByRole('button', { name: 'skillDetail.deleteVersion' })).toBeNull()
-  expect(screen.queryByRole('button', { name: 'skillDetail.withdrawReview' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'detail.deleteVersion' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'detail.withdrawReview' })).toBeNull()
   // 作者不是治理角色，治理卡整块不渲染，撤版入口不出现。
   expect(screen.queryByRole('button', { name: 'Yank 2.0.0' })).toBeNull()
   expect(screen.getAllByText('v2.0.0').length).toBeGreaterThan(0)
@@ -490,7 +490,7 @@ it('S19 renders one install action for the latest version and read-only history'
   expect(container.querySelector('select,[role=listbox],input[type=radio],input[name=version]')).toBeNull()
   // 页面只有「返回、复制标识、复制给 DSH 安装」三个动作：没有任何版本切换器或第二套安装块。
   expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
-    'plugin.detail.back',
+    'detail.back',
     'copyButton.copy',
     'plugin.detail.copyForDsh.button',
   ])
@@ -498,7 +498,7 @@ it('S19 renders one install action for the latest version and read-only history'
   expect(screen.queryByText(prompt)).toBeNull()
   expect(screen.queryByText('Managed scan evidence')).toBeNull()
   // 作者身份与技能侧同口径：页面用 ownerDisplayName 渲染，不再读预先拼好的 author 串。
-  expect(screen.getByText('plugin.detail.authorLabel Alice')).toBeTruthy()
+  expect(screen.getByText('detail.authorLabel Alice')).toBeTruthy()
   // 侧栏统计卡给出复制次数：复制前是服务端下发的 4。
   expect(screen.getByTestId('plugin-copy-count').textContent).toBe('4')
   fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }))
@@ -508,9 +508,9 @@ it('S19 renders one install action for the latest version and read-only history'
   // 版本行按契约渲染：版本号前缀、状态徽标、当前版本徽标（由详情 headline 比对得出）、文件数 · 体积。
   openVersionsTab()
   expect(screen.getByText('v1.0.0')).toBeTruthy()
-  expect(screen.getByText('plugin.versionState.YANKED')).toBeTruthy()
-  expect(screen.getByText('skillDetail.currentVersion')).toBeTruthy()
-  expect(screen.getByText('skillDetail.fileCount 12')).toBeTruthy()
+  expect(screen.getByText('detail.versionStatus.YANKED')).toBeTruthy()
+  expect(screen.getByText('detail.currentVersion')).toBeTruthy()
+  expect(screen.getByText('detail.fileCount 12')).toBeTruthy()
 })
 
 it('S17 refreshes stale details and copies the replacement prompt verbatim', async () => {
@@ -567,7 +567,7 @@ it('asks an anonymous visitor to log in when the detail answers 403', () => {
   detailError = Object.assign(new Error('forbidden'), { status: 403 })
   render(<PluginDetailPage />)
 
-  expect(screen.getByText('plugin.detail.loginRequired')).toBeTruthy()
+  expect(screen.getByText('detail.loginRequired')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.loginButton' }))
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/login' }))
 })
@@ -576,7 +576,7 @@ it('keeps no retry action on the remaining failures, same as the skill detail pa
   detailError = Object.assign(new Error('boom'), { status: 500 })
   render(<PluginDetailPage />)
 
-  expect(screen.getByText('plugin.detail.accessDenied')).toBeTruthy()
+  expect(screen.getByText('detail.accessDenied')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'plugin.labels.retry' })).toBeNull()
 })
 
@@ -599,9 +599,9 @@ it('prefers the selected version overview to README', () => {
 it('shows a file tab and the skill-style sidebar browser when files exist', () => {
   fileEntries = [{ path: 'index.js', size: 4, binary: false, sensitive: false }]
   render(<PluginDetailPage />)
-  expect(screen.getByRole('tab', { name: 'skillDetail.tabFiles' })).toBeTruthy()
+  expect(screen.getByRole('tab', { name: 'detail.tabFiles' })).toBeTruthy()
   expect(screen.getByRole('button', { name: /fileTree.title/ })).toBeTruthy()
-  fireEvent.click(screen.getByRole('tab', { name: 'skillDetail.tabFiles' }))
+  fireEvent.click(screen.getByRole('tab', { name: 'detail.tabFiles' }))
   expect(screen.getAllByText('index.js').length).toBeGreaterThan(0)
 })
 
@@ -611,7 +611,7 @@ it('shows governance to platform admins with role-scoped actions', () => {
   manager = true
   skillAdmin = true
   const view = render(<PluginDetailPage />)
-  expect(screen.getByText('plugin.detail.governanceTitle')).toBeTruthy()
+  expect(screen.getByText('detail.governance')).toBeTruthy()
   expect(screen.queryByText('Governance action')).toBeNull()
   expect(screen.getByRole('button', { name: 'Yank 2.0.0' })).toBeTruthy()
   skillAdmin = false
@@ -625,9 +625,9 @@ it('falls back to the skill-style empty overview when the package has no README'
 
   // 204 → 空串：不渲染 README 块，也不编一段正文；与技能侧同形给空态卡 + 摘要盒。
   expect(screen.queryByTestId('plugin-readme')).toBeNull()
-  expect(screen.getByText('plugin.detail.noSummaryTitle')).toBeTruthy()
+  expect(screen.getByText('detail.noDocumentationTitle')).toBeTruthy()
   expect(screen.getByText('plugin.detail.noSummaryDescription')).toBeTruthy()
-  expect(screen.getByText('plugin.detail.summaryLabel')).toBeTruthy()
+  expect(screen.getByText('detail.summaryLabel')).toBeTruthy()
   // 头部摘要 + 空态里的摘要盒，同一段文字出现两次是设计：空态需要给出可读的替代内容。
   expect(screen.getAllByText('Demo summary')).toHaveLength(2)
   // 安装信息不再借位到概述里，仍在右侧栏的「复制给 DSH 安装」按钮上。
@@ -659,7 +659,7 @@ it('offers version deletion only for the states the server accepts', () => {
   render(<PluginDetailPage />)
   openVersionsTab()
 
-  expect(screen.getAllByRole('button', { name: 'skillDetail.deleteVersion' })).toHaveLength(1)
+  expect(screen.getAllByRole('button', { name: 'detail.deleteVersion' })).toHaveLength(1)
   expect(screen.getByText('v0.2.0')).toBeTruthy()
   expect(screen.getByText('v0.3.0')).toBeTruthy()
   expect(screen.queryByRole('button', { name: 'Yank 2.0.0' })).toBeNull()
@@ -679,7 +679,7 @@ it('keeps the publish time slot on every row, like the skill detail page', () =>
   expect(screen.getByText('v0.3.0')).toBeTruthy()
   // 未上架那一行：时间与包体大小各一个「—」，文件数照常。
   expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2)
-  expect(screen.getByText('skillDetail.fileCount 3')).toBeTruthy()
+  expect(screen.getByText('detail.fileCount 3')).toBeTruthy()
 })
 
 it('re-releases a published version through the same dialog as the skill detail page', async () => {
@@ -688,18 +688,18 @@ it('re-releases a published version through the same dialog as the skill detail 
   openVersionsTab()
 
   // 只有已上架版本给入口：YANKED 那行不该出现按钮。
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.rerelease.version' }))
-  const dialog = await screen.findByRole('dialog', { name: 'plugin.rerelease.dialogTitle' })
+  fireEvent.click(screen.getByRole('button', { name: 'detail.rereleaseVersion' }))
+  const dialog = await screen.findByRole('dialog', { name: 'detail.rereleaseDialogTitle' })
   // 与技能侧同一预填规则：3 段式 semver 只把 patch +1。
   expect(within(dialog).getByDisplayValue('2.0.1')).toBeTruthy()
   expect(within(dialog).getByText('v2.0.0')).toBeTruthy()
 
-  fireEvent.click(within(dialog).getByRole('button', { name: 'plugin.rerelease.version' }))
+  fireEvent.click(within(dialog).getByRole('button', { name: 'detail.rereleaseVersion' }))
 
   await waitFor(() => expect(rereleasePlugin).toHaveBeenCalledWith('team', 'demo', '2.0.0', '2.0.1', false))
   expect(toastSuccess).toHaveBeenCalledWith(
-    'plugin.rerelease.successTitle',
-    'plugin.rerelease.successDescription 2.0.0 2.0.1',
+    'detail.rereleaseSuccessTitle',
+    'detail.rereleaseSuccessDescription 2.0.0 2.0.1',
   )
   // 成功后详情与版本历史一起失效，否则返回列表看到的还是旧版本号。
   await waitFor(() => expect(refetch).toHaveBeenCalled())
@@ -720,16 +720,16 @@ it('asks for confirmation when re-release reports unconfirmed warnings, then res
   render(<PluginDetailPage />)
   openVersionsTab()
 
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.rerelease.version' }))
-  const dialog = await screen.findByRole('dialog', { name: 'plugin.rerelease.dialogTitle' })
-  fireEvent.click(within(dialog).getByRole('button', { name: 'plugin.rerelease.version' }))
+  fireEvent.click(screen.getByRole('button', { name: 'detail.rereleaseVersion' }))
+  const dialog = await screen.findByRole('dialog', { name: 'detail.rereleaseDialogTitle' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'detail.rereleaseVersion' }))
 
   // 漏确认不是失败：弹清单，用户确认后带 confirmWarnings 再发一次。
-  const warning = await screen.findByRole('dialog', { name: 'plugin.rerelease.warningTitle' })
+  const warning = await screen.findByRole('dialog', { name: 'detail.rereleaseWarningTitle' })
   expect(within(warning).getByText('ENTRY_COUNT_LARGE')).toBeTruthy()
   expect(toastError).not.toHaveBeenCalled()
 
-  fireEvent.click(within(warning).getByRole('button', { name: 'plugin.rerelease.warningConfirm' }))
+  fireEvent.click(within(warning).getByRole('button', { name: 'detail.rereleaseWarningConfirm' }))
   await waitFor(() => expect(rereleasePlugin).toHaveBeenLastCalledWith('team', 'demo', '2.0.0', '2.0.1', true))
   expect(toastSuccess).toHaveBeenCalled()
 })
@@ -771,25 +771,25 @@ it('lands on the overview tab when the URL pins a version, with the shared versi
   search = { version: '1.5.0' }
   render(<PluginDetailPage />)
 
-  expect(screen.getByRole('tab', { name: 'plugin.detail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByRole('tab', { name: 'detail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
   const bar = screen.getByRole('status')
-  expect(bar.textContent).toContain('skillDetail.viewingHistoricalVersion 1.5.0')
+  expect(bar.textContent).toContain('detail.viewingHistoricalVersion 1.5.0')
   // 旧版本的正文必须能一键回到最新已发布版（技能页同一颗按钮）。
-  expect(within(bar).getByRole('button', { name: 'skillDetail.returnLatestPublished' })).toBeTruthy()
+  expect(within(bar).getByRole('button', { name: 'detail.returnLatestPublished' })).toBeTruthy()
 })
 
 it('switches back to the overview tab when picking another version, without replacing history', () => {
   render(<PluginDetailPage />)
   openVersionsTab()
 
-  fireEvent.click(screen.getByRole('button', { name: 'skillDetail.viewThisVersion' }))
+  fireEvent.click(screen.getByRole('button', { name: 'detail.viewThisVersion' }))
 
   // 技能页同一动作：push 一条历史记录（不带 replace），并把页签切回概述。
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({
     search: expect.objectContaining({ version: '1.0.0' }),
   }))
   expect(navigate).not.toHaveBeenCalledWith(expect.objectContaining({ replace: true }))
-  expect(screen.getByRole('tab', { name: 'plugin.detail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
+  expect(screen.getByRole('tab', { name: 'detail.tabOverview' }).getAttribute('aria-selected')).toBe('true')
 })
 
 it('shows the skill-style unavailable card when ?version= points at a version the visitor cannot read', () => {
@@ -797,8 +797,8 @@ it('shows the skill-style unavailable card when ?version= points at a version th
   presentationError = Object.assign(new Error('not found'), { status: 404 })
   render(<PluginDetailPage />)
 
-  expect(screen.getByText('skillDetail.versionUnavailable 9.9.9')).toBeTruthy()
-  expect(screen.getByRole('button', { name: 'skillDetail.returnLatestPublished' })).toBeTruthy()
+  expect(screen.getByText('detail.versionUnavailable 9.9.9')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'detail.returnLatestPublished' })).toBeTruthy()
 })
 
 it('shows the site coordinate in the header and copies that exact string, not the npm package name', () => {

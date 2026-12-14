@@ -80,6 +80,13 @@ function sortByPresentation(left: { displayName: string; slug: string; sortOrder
     || left.slug.localeCompare(right.slug, undefined, { sensitivity: 'base' })
 }
 
+const SHARED_LABEL_KEYS = new Set([
+  'labelsSectionTitle', 'currentLabelsTitle', 'availableLabelsTitle', 'noAvailableLabels',
+  'addLabel', 'removeLabel', 'labelRestrictedHint',
+  'labelAttachSuccessTitle', 'labelAttachErrorTitle', 'labelDetachSuccessTitle', 'labelDetachErrorTitle',
+  'labelActionFallbackError',
+])
+
 export function ResourceLabelPanel({
   initialLabels,
   canManage,
@@ -95,7 +102,11 @@ export function ResourceLabelPanel({
   compact = false,
 }: ResourceLabelPanelProps) {
   const { t, i18n } = useTranslation()
-  const text = (key: string) => t(`${translationPrefix}.${key}`)
+  const text = (key: string) => {
+    if (SHARED_LABEL_KEYS.has(key)) return t(`detail.labels.${key}`)
+    if (key === 'processing' && translationPrefix !== 'suite') return t('detail.processing')
+    return t(`${translationPrefix}.${key}`)
+  }
   const locale = i18n.resolvedLanguage || i18n.language || 'en'
   const useAdminCatalog = isSuperAdmin && !visibleCandidatesOnly
   const { data: visibleLabels, isLoading: visibleLabelsLoading, isError: visibleLabelsError } = useVisibleLabels(canManage && !useAdminCatalog)
@@ -237,7 +248,7 @@ export function ResourceLabelPanel({
                 onClick={() => handleAttach(label.slug)}
                 disabled={isMutating}
               >
-                {attachPending ? text('processing') : t(`${translationPrefix}.addLabel`, { label: label.displayName })}
+                {attachPending ? text('processing') : t('detail.labels.addLabel', { label: label.displayName })}
               </Button>
             ))}
           </div>
