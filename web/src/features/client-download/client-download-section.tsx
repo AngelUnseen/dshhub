@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Download, RefreshCw, Sparkles } from 'lucide-react'
+import { ChevronDown, Download, Sparkles } from 'lucide-react'
 import { clientDownloadFileUrl } from '@/api/client-downloads'
 import { APP_FRAME_CLASS_NAME } from '@/shared/lib/layout-frame'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
@@ -21,14 +21,13 @@ const SECTION_CLASS_NAME = 'relative w-full border-y border-border/70 bg-backgro
  * come from the backstage-configured catalogue. Only the latest published package of each
  * platform is ever exposed here.
  *
- * The band has four explicit states and every one of them keeps the section anchor in place:
- * loading renders a skeleton (never a button that cannot be clicked), an empty catalogue keeps the
- * product copy with a muted button, a failed request keeps the copy with a neutral notice and a
- * retry, and only the ready state renders the split download button.
+ * The band has three explicit states and every one of them keeps the section anchor in place:
+ * loading renders a skeleton (never a button that cannot be clicked), nothing to offer renders a
+ * muted button, and only the ready state renders the split download button.
  */
 export function ClientDownloadSection() {
   const { t } = useTranslation()
-  const { data, isPending, isError, refetch } = useClientDownloadCatalogue()
+  const { data, isPending } = useClientDownloadCatalogue()
   const [platformId, setPlatformId] = useState('')
   const [menuOffset, setMenuOffset] = useState(0)
   const groupRef = useRef<HTMLDivElement>(null)
@@ -38,11 +37,10 @@ export function ClientDownloadSection() {
 
   if (isPending) return <ClientDownloadSkeleton />
 
-  // A catalogue cached by an earlier success still beats every fallback below: a refetch that
-  // failed must not take a working download button away from the visitor.
-  if (downloads.length === 0 || !active) {
-    return isError ? <ClientDownloadUnavailable onRetry={() => void refetch()} /> : <ClientDownloadComingSoon />
-  }
+  // No package to offer — an empty catalogue and a failed request look the same to a visitor, so
+  // both keep the product copy and show the muted button. A catalogue cached by an earlier success
+  // still wins over this branch: a failed refetch must not take a working button away.
+  if (downloads.length === 0 || !active) return <ClientDownloadNotReady />
 
   /**
    * The Radix trigger is only the chevron, while the reference page anchors the menu to the left
@@ -168,8 +166,12 @@ function ClientDownloadSkeleton() {
   )
 }
 
-/** Catalogue answered successfully but nothing is published: keep the promise, mute the button. */
-function ClientDownloadComingSoon() {
+/**
+ * Nothing to download: the catalogue is empty or the request failed. An anonymous visitor has no
+ * use for the distinction, so the product copy stays intact and the split button gives way to a
+ * single muted button whose own label says the package is not available yet.
+ */
+function ClientDownloadNotReady() {
   const { t } = useTranslation()
 
   return (
@@ -179,48 +181,14 @@ function ClientDownloadComingSoon() {
         <p>{t('landing.download.descriptionSecondary')}</p>
       </div>
 
-      <div className="mt-10 flex flex-col items-center gap-3">
+      <div className="mt-10 flex justify-center">
         <button
           type="button"
           disabled
-          aria-describedby="client-download-coming-soon"
           className="inline-flex cursor-not-allowed items-center gap-2.5 rounded-full bg-secondary py-[1.05rem] pl-7 pr-6 text-sm font-semibold text-muted-foreground"
         >
           <Download className="h-[18px] w-[18px]" strokeWidth={2} />
-          {t('landing.download.actionFallback')}
-        </button>
-        <p id="client-download-coming-soon" className="text-xs text-muted-foreground">
           {t('landing.download.comingSoon')}
-        </p>
-      </div>
-    </ClientDownloadShell>
-  )
-}
-
-/**
- * The request failed and there is nothing cached to fall back on. The product copy stays, the
- * details give way to a neutral notice so a visitor is not handed a server error in engineering
- * terms, and the retry is the only action on offer.
- */
-function ClientDownloadUnavailable({ onRetry }: { onRetry: () => void }) {
-  const { t } = useTranslation()
-
-  return (
-    <ClientDownloadShell>
-      <div className="mx-auto mt-6 max-w-2xl md:mt-7">
-        <p role="alert" className="text-[15px] leading-7 text-muted-foreground md:text-base md:leading-8">
-          {t('landing.download.unavailable')}
-        </p>
-      </div>
-
-      <div className="mt-8 flex justify-center">
-        <button
-          type="button"
-          onClick={onRetry}
-          className="btn-pill btn-pill-outline inline-flex items-center gap-2"
-        >
-          <RefreshCw className="h-4 w-4" strokeWidth={1.75} />
-          {t('landing.download.retry')}
         </button>
       </div>
     </ClientDownloadShell>

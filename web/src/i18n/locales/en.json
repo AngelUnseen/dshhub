@@ -51,8 +51,6 @@
       "action": "Download for {{platform}}",
       "actionFallback": "Download package",
       "comingSoon": "Coming soon",
-      "unavailable": "The download service is temporarily unavailable. Please try again later.",
-      "retry": "Retry",
       "optionsLabel": "Desktop download options"
     },
     "hero": {

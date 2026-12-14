@@ -51,8 +51,6 @@
       "action": "下载 {{platform}} 版",
       "actionFallback": "下载安装包",
       "comingSoon": "即将上线",
-      "unavailable": "下载服务暂时不可用，请稍后重试。",
-      "retry": "重试",
       "optionsLabel": "桌面端下载选项"
     },
     "hero": {

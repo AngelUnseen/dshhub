@@ -41,8 +41,6 @@
       "action": "{{platform}}용 다운로드",
       "actionFallback": "설치 패키지 다운로드",
       "comingSoon": "곧 출시됩니다",
-      "unavailable": "다운로드 서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
-      "retry": "다시 시도",
       "optionsLabel": "데스크톱 다운로드 옵션"
     },
     "hero": {

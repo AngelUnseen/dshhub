@@ -27,8 +27,6 @@ const buildDownloads = () =>
 const state = vi.hoisted(() => ({
   downloads: [] as Array<{ platform: Record<string, unknown>; release: Record<string, unknown> }>,
   pending: false,
-  error: false,
-  refetch: vi.fn(),
 }))
 
 vi.mock('react-i18next', () => ({
@@ -41,11 +39,9 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('./use-client-downloads', () => ({
   useClientDownloadCatalogue: () => ({
-    // Cached data survives a failed refetch, exactly like TanStack Query keeps the last success.
+    // A failed request arrives here as an empty catalogue: TanStack keeps no data on error.
     data: state.pending ? undefined : { downloads: state.downloads },
     isPending: state.pending,
-    isError: state.error,
-    refetch: state.refetch,
   }),
 }))
 
@@ -62,7 +58,6 @@ function openPlatformMenu() {
 describe('ClientDownloadSection', () => {
   beforeEach(() => {
     state.pending = false
-    state.error = false
     state.downloads = buildDownloads()
     vi.clearAllMocks()
   })
@@ -113,15 +108,16 @@ describe('ClientDownloadSection', () => {
     expect(link.getAttribute('download')).toBe('dsh-windows.pkg')
   })
 
-  it('keeps the product copy and mutes the button when nothing is published', () => {
+  it('keeps the product copy and mutes the button when the catalogue has nothing to offer', () => {
     state.downloads = []
     render(<ClientDownloadSection />)
 
     expect(screen.getByText('landing.download.title')).toBeTruthy()
     expect(screen.getByText('landing.download.description')).toBeTruthy()
-    const button = screen.getByRole('button', { name: 'landing.download.actionFallback' })
+    expect(screen.getByText('landing.download.descriptionSecondary')).toBeTruthy()
+    const button = screen.getByRole('button', { name: 'landing.download.comingSoon' })
     expect((button as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getByText('landing.download.comingSoon')).toBeTruthy()
+    expect(screen.queryByText('landing.download.actionFallback')).toBeNull()
     expect(screen.queryByRole('link')).toBeNull()
   })
 
@@ -135,24 +131,16 @@ describe('ClientDownloadSection', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
-  it('keeps the anchor, explains the failure neutrally and retries on demand', () => {
-    state.error = true
+  it('offers no retry and keeps the promise when the request fails', () => {
+    // A failure reaches the band as an empty catalogue; it must not swap the marketing copy for a
+    // server-state notice nor offer a retry button.
     state.downloads = []
     render(<ClientDownloadSection />)
 
-    expect(screen.getByText('landing.download.title')).toBeTruthy()
-    expect(screen.getByRole('alert').textContent).toBe('landing.download.unavailable')
+    expect(screen.getByText('landing.download.description')).toBeTruthy()
+    expect(screen.queryByText('landing.download.unavailable')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'landing.download.retry' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'landing.download.comingSoon' })).toBeTruthy()
     expect(screen.queryByRole('link')).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: 'landing.download.retry' }))
-    expect(state.refetch).toHaveBeenCalledTimes(1)
-  })
-
-  it('keeps cached platforms visible when a refetch fails', () => {
-    state.error = true
-    render(<ClientDownloadSection />)
-
-    expect(screen.getByRole('link', { name: /landing.download.action::Windows/ })).toBeTruthy()
-    expect(screen.queryByRole('alert')).toBeNull()
   })
 })
