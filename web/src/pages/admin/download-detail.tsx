@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from '@tanstack/react-router'
 import { ChevronLeft } from 'lucide-react'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
+import { UploadField } from '@/shared/components/upload-field'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
 import { handleApiError } from '@/shared/lib/api-error'
 import { toast } from '@/shared/lib/toast'
@@ -44,6 +45,9 @@ import {
   useSetClientReleasePublished,
 } from '@/features/client-download/use-client-downloads'
 
+/** Installer formats the backend accepts; kept next to the field that filters on them. */
+const RELEASE_FILE_ACCEPT = '.exe,.msi,.deb,.rpm,.AppImage,.tar.gz,.zip'
+
 function statusPill(published: boolean, label: string) {
   const tone = published
     ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
@@ -69,6 +73,7 @@ export function AdminDownloadDetailPage() {
 
   const [releaseDialogOpen, setReleaseDialogOpen] = useState(false)
   const [releaseForm, setReleaseForm] = useState<ReleaseFormState>(EMPTY_RELEASE_FORM)
+  const [releaseFileError, setReleaseFileError] = useState<string | null>(null)
   const [pendingDeleteRelease, setPendingDeleteRelease] = useState<ClientDownloadRelease | null>(null)
   const [pendingUnpublish, setPendingUnpublish] = useState<ClientDownloadRelease | null>(null)
 
@@ -79,6 +84,7 @@ export function AdminDownloadDetailPage() {
 
   const openUploadRelease = () => {
     setReleaseForm({ ...EMPTY_RELEASE_FORM, platformId })
+    setReleaseFileError(null)
     setReleaseDialogOpen(true)
   }
 
@@ -91,12 +97,17 @@ export function AdminDownloadDetailPage() {
     }
     const problem = validateReleaseForm(normalized)
     if (problem) {
+      // 文件问题归上传区自己说明（设计系统 UploadField 的错误态），其余仍走 toast。
+      if (problem.startsWith('adminDownloads.errorReleaseFile')) {
+        setReleaseFileError(problem)
+        return
+      }
       toast.error(t('adminDownloads.errorTitle'), t(problem))
       return
     }
 
     if (!normalized.file) {
-      toast.error(t('adminDownloads.errorTitle'), t('adminDownloads.errorReleaseFileRequired'))
+      setReleaseFileError('adminDownloads.errorReleaseFileRequired')
       return
     }
 
@@ -300,31 +311,44 @@ export function AdminDownloadDetailPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="release-version">{t('adminDownloads.releaseVersionLabel')}</Label>
+              <Label htmlFor="release-version">
+                {t('adminDownloads.releaseVersionLabel')}{' '}
+                <span aria-hidden className="text-destructive">*</span>
+              </Label>
               <Input
                 id="release-version"
+                required
                 value={releaseForm.version}
                 placeholder={t('adminDownloads.releaseVersionPlaceholder')}
                 onChange={(event) => setReleaseForm((current) => ({ ...current, version: event.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="release-file">{t('adminDownloads.releaseFileLabel')}</Label>
-              <Input
+              <Label htmlFor="release-file">
+                {t('adminDownloads.releaseFileLabel')}{' '}
+                <span aria-hidden className="text-destructive">*</span>
+              </Label>
+              <UploadField
                 id="release-file"
-                type="file"
-                accept=".exe,.msi,.deb,.rpm,.AppImage,.tar.gz,.zip"
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  if (!file) return
+                accept={RELEASE_FILE_ACCEPT}
+                file={releaseForm.file}
+                required
+                title={t('adminDownloads.releaseFileEmptyTitle')}
+                description={t('adminDownloads.releaseFileHelp')}
+                fileMeta={releaseForm.file ? formatPackageSize(releaseForm.file.size) : undefined}
+                actionLabel={t('adminDownloads.chooseFileAction')}
+                removeLabel={t('adminDownloads.removeFileAction')}
+                error={releaseFileError ? t(releaseFileError) : undefined}
+                analyticsId="admin.downloads.release.file"
+                onSelect={(file) => {
+                  setReleaseFileError(null)
                   setReleaseForm((current) => ({ ...current, file }))
                 }}
+                onRemove={() => {
+                  setReleaseFileError(null)
+                  setReleaseForm((current) => ({ ...current, file: null }))
+                }}
               />
-              <p className="text-xs text-muted-foreground">
-                {releaseForm.file
-                  ? `${releaseForm.file.name} · ${formatPackageSize(releaseForm.file.size)}`
-                  : t('adminDownloads.releaseFileHelp')}
-              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="release-notes">{t('adminDownloads.releaseNotesLabel')}</Label>

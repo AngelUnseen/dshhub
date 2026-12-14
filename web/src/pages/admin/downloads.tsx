@@ -265,9 +265,13 @@ export function AdminDownloadsPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="platform-id">{t('adminDownloads.platformIdLabel')}</Label>
+              <Label htmlFor="platform-id">
+                {t('adminDownloads.platformIdLabel')}{' '}
+                <span aria-hidden className="text-destructive">*</span>
+              </Label>
               <Input
                 id="platform-id"
+                required
                 value={platformForm.id}
                 placeholder={t('adminDownloads.platformIdPlaceholder')}
                 disabled={Boolean(editingPlatform)}
@@ -276,18 +280,26 @@ export function AdminDownloadsPage() {
               <p className="text-xs text-muted-foreground">{t('adminDownloads.platformIdHelp')}</p>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="platform-label">{t('adminDownloads.platformLabelLabel')}</Label>
+              <Label htmlFor="platform-label">
+                {t('adminDownloads.platformLabelLabel')}{' '}
+                <span aria-hidden className="text-destructive">*</span>
+              </Label>
               <Input
                 id="platform-label"
+                required
                 value={platformForm.label}
                 placeholder={t('adminDownloads.platformLabelPlaceholder')}
                 onChange={(event) => setPlatformForm((current) => ({ ...current, label: event.target.value }))}
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="platform-requirement">{t('adminDownloads.platformRequirementLabel')}</Label>
+              <Label htmlFor="platform-requirement">
+                {t('adminDownloads.platformRequirementLabel')}{' '}
+                <span aria-hidden className="text-destructive">*</span>
+              </Label>
               <Input
                 id="platform-requirement"
+                required
                 value={platformForm.requirement}
                 placeholder={t('adminDownloads.platformRequirementPlaceholder')}
                 onChange={(event) => setPlatformForm((current) => ({ ...current, requirement: event.target.value }))}
