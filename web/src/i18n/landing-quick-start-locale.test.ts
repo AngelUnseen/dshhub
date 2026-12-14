@@ -44,7 +44,7 @@ describe('landing quick start locales', () => {
     expect(skillGuideTemplate).toContain('npm install --global @astron-team/skillhub')
     expect(skillGuideTemplate).not.toContain('@astron-team/skillhub@0.1.12')
     expect(skillGuideTemplate).toContain('the `registry` field in `~/.skillhub/config.json`')
-    expect(skillGuideTemplate).toContain('`https://skill.xfyun.cn`')
+    expect(skillGuideTemplate).toContain('`http://localhost:8080`')
     expect(skillGuideTemplate).not.toContain('${DSHHUB_PUBLIC_BASE_URL}')
     expect(skillGuideTemplate).toContain('separately confirms removal of that exact identified launcher')
     expect(skillGuideTemplate).toContain('Never unlink an executable directly')

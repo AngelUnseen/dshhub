@@ -8,7 +8,7 @@ describe('registry-service', () => {
     expect(resolveRegistry({}, { DSHHUB_REGISTRY: 'https://env.example.com' }, { registry: 'https://config.example.com' }))
       .toBe('https://env.example.com')
     expect(resolveRegistry({}, {}, { registry: 'https://config.example.com' })).toBe('https://config.example.com')
-    expect(resolveRegistry({}, {}, {})).toBe('https://skill.xfyun.cn')
+    expect(resolveRegistry({}, {}, {})).toBe('http://localhost:8080')
   })
 
   test('resolves token by cli arg, env, credentials order', () => {

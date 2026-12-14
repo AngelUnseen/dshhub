@@ -16,7 +16,7 @@ Resolve `<registry>` once before composing commands. For an already installed Sk
 1. the absolute HTTP(S) registry explicitly selected by the user, including the base URL obtained by removing the trailing `/registry/skill.md` from the URL used to fetch this guide;
 2. `DSHHUB_REGISTRY`;
 3. the `registry` field in `~/.skillhub/config.json`;
-4. `https://skill.xfyun.cn`.
+4. `http://localhost:8080`.
 
 Use only an absolute HTTP(S) URL. Treat `<registry>` below as a value to replace, not shell syntax or an environment variable.
 

@@ -141,10 +141,10 @@ Cookie 密钥。
 
 ```bash
 # 安装 CLI
-npm install -g @astron-team/skillhub
+npm install -g dshhub
 
 # 或直接运行
-npx @astron-team/skillhub@latest version
+npx dshhub@latest version
 
 # 登录
 dshhub login --token sk_xxx --registry https://skill.xfyun.cn
@@ -430,7 +430,7 @@ git clone https://github.com/anthropics/skills
 # ……并将其发布到你的私有 DSHHub 注册中心
 export DSHHUB_REGISTRY=https://dshhub.your-company.com
 export DSHHUB_TOKEN=YOUR_API_TOKEN
-npx @astron-team/skillhub@latest publish ./skills/<分类>/<技能名>
+npx dshhub@latest publish ./skills/<分类>/<技能名>
 ```
 
 > ⚖️ **许可提示**：转发布时请遵守每个技能各自的许可证。`anthropics/skills` 中大多数技能
@@ -462,7 +462,7 @@ npx clawhub install my-namespace--my-skill
 # 发布请使用第一方 DSHHub CLI
 export DSHHUB_REGISTRY=https://dshhub.your-company.com
 export DSHHUB_TOKEN=YOUR_API_TOKEN
-npx @astron-team/skillhub@latest publish ./my-skill --namespace my-space
+npx dshhub@latest publish ./my-skill --namespace my-space
 ```
 
 其中 `my-space--my-skill` 是兼容层使用的 canonical slug，DSHHub 会将其解析为

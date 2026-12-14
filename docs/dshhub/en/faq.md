@@ -35,7 +35,7 @@ Also check proxy body and Scanner upload limits; multipart settings alone do not
 A: Use the first-party CLI:
 
 ```bash
-npm install -g @astron-team/skillhub
+npm install -g dshhub
 dshhub search pdf
 ```
 

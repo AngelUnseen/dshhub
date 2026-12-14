@@ -35,13 +35,13 @@ DSHHub CLI 是 DSHHub 的第一方命令行工具，用于搜索、安装、管�
 
 ```bash
 # 通过 npm 全局安装
-npm install -g @astron-team/skillhub
+npm install -g dshhub
 
 # 或使用 npx 直接运行（无需安装）
-npx @astron-team/skillhub@latest version
+npx dshhub@latest version
 
 # 或通过 Bun 全局安装
-bun add -g @astron-team/skillhub
+bun add -g dshhub
 ```
 
 ## 快速开始
@@ -70,7 +70,7 @@ dshhub publish ./my-skill --namespace myspace
 1. `--registry <url>` 命令行参数
 2. `DSHHUB_REGISTRY` 环境变量
 3. 用户配置文件 `~/.skillhub/config.json` 中的 `registry` 字段
-4. 默认值 `https://skill.xfyun.cn`
+4. 默认值 `http://localhost:8080`
 
 ```bash
 # 临时使用其他 registry
@@ -410,8 +410,8 @@ dshhub update
 ```
 
 更新机制：
-- 通过 npm 全局安装：自动执行 `npm install -g @astron-team/skillhub@latest`
-- 通过 Bun 全局安装：自动执行 `bun add -g @astron-team/skillhub@latest`
+- 通过 npm 全局安装：自动执行 `npm install -g dshhub@latest`
+- 通过 Bun 全局安装：自动执行 `bun add -g dshhub@latest`
 - 通过 npx 运行：提示手动更新命令
 - 未知安装方式：提示手动更新
 

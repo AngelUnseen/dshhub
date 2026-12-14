@@ -58,7 +58,7 @@ The active registry is resolved in the following priority order:
 1. `--registry <url>` command-line argument
 2. `DSHHUB_REGISTRY` environment variable
 3. `registry` in `~/.skillhub/config.json`
-4. Default value `https://skill.xfyun.cn`
+4. Default value `http://localhost:8080`
 
 ```bash
 # Temporarily use another registry

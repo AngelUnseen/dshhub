@@ -226,7 +226,7 @@
       "prompt": "Connect this Codex Agent to https://skills.example.com and install @team-a/code-review version 2.1.0 from that DSHHub instance.",
       "acceptance": [
         "Uses only https://skills.example.com as the registry for the exact install",
-        "Falls back to https://skill.xfyun.cn only when no installed-metadata, explicit guide/request, environment, or CLI-config registry is available",
+        "Falls back to http://localhost:8080 only when no installed-metadata, explicit guide/request, environment, or CLI-config registry is available",
         "Verifies the resolved package metadata belongs to @astron-team/skillhub before treating an existing PATH command as first-party, even when its version output looks valid",
         "Checks the live command help instead of assuming an undocumented flag is available",
         "Inspects and reports an existing non-first-party dshhub launcher, and removes it through its identified package manager only after separate confirmation for the exact launcher",

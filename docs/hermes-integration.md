@@ -9,7 +9,7 @@
 | 组件 | 已验证版本 | 说明 |
 |------|------------|------|
 | DSHHub Server | `v0.2.13` | 公开或自托管 registry |
-| DSHHub CLI | `0.1.8` | npm 包 `@astron-team/skillhub` |
+| DSHHub CLI | `0.1.8` | npm 包 `dshhub` |
 | Hermes Agent | `0.18.2` | 上游 tag [`v2026.7.7.2`](https://github.com/NousResearch/hermes-agent/tree/v2026.7.7.2) |
 
 验证日期：2026-07-17。
@@ -31,7 +31,7 @@ DSHHub registry
 2. 已安装 DSHHub CLI：
 
 ```bash
-npm install -g @astron-team/skillhub
+npm install -g dshhub
 
 dshhub version
 hermes version

@@ -36,13 +36,13 @@ For directory conflicts, inspect source ownership before using `--force`: it doe
 
 ```bash
 # Install globally via npm
-npm install -g @astron-team/skillhub
+npm install -g dshhub
 
 # Or run directly with npx
-npx @astron-team/skillhub@latest version
+npx dshhub@latest version
 
 # Or install globally via Bun
-bun add -g @astron-team/skillhub
+bun add -g dshhub
 ```
 
 ## Quick Start
@@ -71,7 +71,7 @@ The active registry is resolved in the following priority order:
 1. `--registry <url>` command-line argument
 2. `DSHHUB_REGISTRY` environment variable
 3. `registry` in `~/.skillhub/config.json`
-4. Default value `https://skill.xfyun.cn`
+4. Default value `http://localhost:8080`
 
 ```bash
 # Temporarily use another registry
@@ -448,8 +448,8 @@ dshhub update
 ```
 
 Update mechanism:
-- Installed via npm globally: Auto-executes `npm install -g @astron-team/skillhub@latest`
-- Installed via Bun globally: Auto-executes `bun add -g @astron-team/skillhub@latest`
+- Installed via npm globally: Auto-executes `npm install -g dshhub@latest`
+- Installed via Bun globally: Auto-executes `bun add -g dshhub@latest`
 - Run via npx: Prompts manual update command
 - Unknown installation method: Prompts manual update
 

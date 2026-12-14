@@ -120,8 +120,8 @@ The ClawHub CLI `0.23.3` publishing protocol is not compatible with DSHHub. Use 
 ```bash
 export DSHHUB_REGISTRY=https://dshhub.your-company.com
 export DSHHUB_TOKEN=YOUR_API_TOKEN
-npx @astron-team/skillhub@latest publish ./my-skill --namespace global
-npx @astron-team/skillhub@latest publish ./my-skill --namespace my-space
+npx dshhub@latest publish ./my-skill --namespace global
+npx dshhub@latest publish ./my-skill --namespace my-space
 ```
 
 Notes:

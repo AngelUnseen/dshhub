@@ -13,7 +13,7 @@
 | 项目 | 要求或取值 | 检查与生效方式 |
 | --- | --- | --- |
 | Node.js | 最低18，且 npm 可用 | 执行 `node --version`、`npm --version`；更换运行环境后重新打开终端 |
-| 注册中心 | 内置地址为 `https://skill.xfyun.cn` | 选择顺序为命令参数、`DSHHUB_REGISTRY`、本地配置、内置地址；环境变量在当前终端生效 |
+| 注册中心 | 内置地址为 `http://localhost:8080` | 选择顺序为命令参数、`DSHHUB_REGISTRY`、本地配置、内置地址；环境变量在当前终端生效 |
 | 安装范围 | `project` 或 `user` | 本页显式使用项目级；用户级位于主目录，不等于所有 Agent 都会自动加载 |
 | 目标 Agent | 本页使用 `codex` | Claude Code 改用 `claude-code`；必须与实际打开项目的 Agent 一致 |
 
@@ -22,7 +22,7 @@
 ## 1. 安装 CLI 并选择注册中心
 
 ```bash
-npm install -g @astron-team/skillhub
+npm install -g dshhub
 dshhub version
 ```
 
