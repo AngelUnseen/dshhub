@@ -87,6 +87,10 @@ A: `BOOTSTRAP_ADMIN_PASSWORD` initializes an account. `BootstrapAdminInitializer
 
 A: The web password-reset flow uses email verification; the authenticated change-password endpoint uses the current password instead. Email reset requires [SMTP configuration](https://github.com/iflytek/skillhub/blob/main/docs/19-smtp-password-reset-email-setup.md). Bootstrap environment variables do not reset existing passwords.
 
+## Q: Is an email address required to register a local account?
+
+A: No. A username and password are enough; the email is optional and is used for web password reset and email notifications. Leave it empty when the intranet instance has no reachable mail service. An account without an email cannot reset its own password and needs an administrator's help.
+
 ## Q: Can a skill have a Chinese name?
 
 A: The `name`/slug remains a validated identifier. The user-facing display name supports Chinese through `metadata.display-name`. Changing it does not change the coordinate or installation directory. See [publishing](./guide/skill-publish.html).

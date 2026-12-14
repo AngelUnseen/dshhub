@@ -9,8 +9,10 @@ Open `/login` on your instance and use an available method:
 | Method | Prerequisite | Successful outcome |
 | --- | --- | --- |
 | Username and password | Local password login is enabled and you have an account | A browser session is established |
-| Self-registration | The instance allows registration | Submit username, password, and email; success establishes a session |
+| Self-registration | The instance allows registration | Submit a username and password; email is optional. Success establishes a session |
 | Organization or external login | The provider is configured on the instance | Complete external authentication and return to DSHHub |
+
+Email is optional for local accounts: intranet deployments may not have a reachable mail service, so an account without an email can still register and sign in. Password reset by email and email notifications both require the account email, so an account without one cannot reset its password by itself and needs an administrator's help.
 
 A missing registration button is not necessarily a UI failure. The page loads local authentication capabilities and available external methods. Disabling password login or self-registration changes the available entry points. Provider extensibility does not mean every provider is configured.
 

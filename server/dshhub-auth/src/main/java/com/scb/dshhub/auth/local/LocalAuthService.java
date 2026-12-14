@@ -72,7 +72,9 @@ public class LocalAuthService {
 
     /**
      * Registers a new local user, creates the credential record, and ensures
-     * the user is enrolled in the global namespace.
+     * the user is enrolled in the global namespace. The email is optional
+     * because intranet deployments may not provide mailbox access; without an
+     * email the account simply cannot use the email-code password reset.
      */
     @Transactional
     public PlatformPrincipal register(String username, String password, String email) {
@@ -243,7 +245,7 @@ public class LocalAuthService {
 
     private void validateEmail(String email) {
         if (email == null) {
-            throw new AuthFlowException(HttpStatus.BAD_REQUEST, "validation.auth.local.email.notBlank");
+            return;
         }
         if (!EMAIL_PATTERN.matcher(email).matches()) {
             throw new AuthFlowException(HttpStatus.BAD_REQUEST, "validation.auth.local.email.invalid");

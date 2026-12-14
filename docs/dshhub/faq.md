@@ -87,6 +87,10 @@ A: `BOOTSTRAP_ADMIN_PASSWORD` 用于初始化账号。`BootstrapAdminInitializer
 
 A: 网页找回密码使用邮箱验证码；已登录且知道原密码的修改接口不使用该验证码。找回流程需先配置 [SMTP](https://github.com/iflytek/skillhub/blob/main/docs/19-smtp-password-reset-email-setup.md)。修改 bootstrap 环境变量不能重置已经初始化的密码。
 
+## Q: 注册本地账号必须填写邮箱吗？
+
+A: 不必。用户名和密码即可完成本地注册，邮箱是选填项，主要供网页找回密码和邮件通知使用。内网实例没有可用邮箱服务时可以留空；但未填写邮箱的账号无法自助找回密码，需要管理员协助处理。
+
 ## Q: skill 可以起中文名吗？
 
 A: 技能标识 `name` / slug 使用符合校验规则的名称；面向用户的展示名支持中文，可通过 `metadata.display-name` 配置。展示名不改变安装坐标或目录名。见 [发布指南](./guide/skill-publish.html)。

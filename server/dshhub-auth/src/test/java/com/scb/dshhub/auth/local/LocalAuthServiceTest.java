@@ -317,11 +317,19 @@ class LocalAuthServiceTest {
     }
 
     @Test
-    void register_rejectsBlankEmail() {
+    void register_withoutEmailCreatesUserWithoutEmail() {
         given(credentialRepository.existsByUsernameIgnoreCase("alice")).willReturn(false);
+        given(passwordEncoder.encode("Abcd123!")).willReturn("encoded");
+        given(userAccountRepository.save(any(UserAccount.class))).willAnswer(invocation -> invocation.getArgument(0));
+        given(userRoleBindingRepository.findByUserId(any())).willReturn(List.of());
 
-        assertThatThrownBy(() -> service.register("Alice", "Abcd123!", "   "))
-            .isInstanceOf(AuthFlowException.class)
-            .hasMessageContaining("validation.auth.local.email.notBlank");
+        var principal = service.register("Alice", "Abcd123!", "   ");
+
+        ArgumentCaptor<UserAccount> userCaptor = ArgumentCaptor.forClass(UserAccount.class);
+        verify(userAccountRepository).save(userCaptor.capture());
+        assertThat(userCaptor.getValue().getEmail()).isNull();
+        assertThat(principal.email()).isNull();
+        verify(userAccountRepository, never()).findByEmailIgnoreCase(any());
+        verify(credentialRepository).save(any(LocalCredential.class));
     }
 }

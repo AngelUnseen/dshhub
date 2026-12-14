@@ -82,7 +82,8 @@ export function RegisterPage() {
   function validateEmail(value: string) {
     const trimmed = value.trim().toLowerCase()
     if (!trimmed) {
-      return t('register.emailRequired')
+      // Email is optional: intranet deployments may not provide mailboxes.
+      return undefined
     }
     if (!EMAIL_PATTERN.test(trimmed)) {
       return t('register.emailInvalid')
@@ -207,7 +208,11 @@ export function RegisterPage() {
             {fieldErrors.username ? <p className="text-sm text-red-600">{fieldErrors.username}</p> : null}
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="register-email">{t('register.email')}</label>
+            <label className="text-sm font-medium" htmlFor="register-email">
+              {t('register.email')}
+              {' '}
+              <span className="font-normal text-muted-foreground">{t('register.emailOptional')}</span>
+            </label>
             <Input
               id="register-email"
               type="email"
@@ -222,7 +227,6 @@ export function RegisterPage() {
                 }
               }}
               placeholder={t('register.emailPlaceholder')}
-              required
               aria-invalid={fieldErrors.email ? 'true' : 'false'}
               onBlur={() => {
                 setFieldErrors((current) => ({ ...current, email: validateEmail(email) }))

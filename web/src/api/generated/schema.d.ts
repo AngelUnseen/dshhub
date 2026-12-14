@@ -9849,7 +9849,7 @@ export interface components {
         LocalRegisterRequest: {
             username: string;
             password: string;
-            email: string;
+            email?: string;
         };
         PasswordResetRequestDto: {
             email: string;

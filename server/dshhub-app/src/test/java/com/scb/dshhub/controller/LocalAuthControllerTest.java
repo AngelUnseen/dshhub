@@ -158,17 +158,53 @@ class LocalAuthControllerTest {
     }
 
     @Test
-    void register_rejectsBlankEmail() throws Exception {
+    void register_acceptsEmptyEmail() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "usr_3",
+            "bob",
+            null,
+            "",
+            "local",
+            Set.of()
+        );
+        given(localAuthService.register("bob", "Abcd123!", "")).willReturn(principal);
+        given(localCredentialRepository.existsByUserId("usr_3")).willReturn(true);
+
         mockMvc.perform(post("/api/v1/auth/local/register")
                 .with(csrf())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""
-                    {"username":"bob","password":"Abcd123!","email":" "}
+                    {"username":"bob","password":"Abcd123!","email":""}
                     """))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.code").value(400));
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value(0));
 
-        verify(localAuthService, never()).register("bob", "Abcd123!", " ");
+        verify(localAuthService).register("bob", "Abcd123!", "");
+    }
+
+    @Test
+    void register_acceptsMissingEmailField() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+            "usr_4",
+            "bob",
+            null,
+            "",
+            "local",
+            Set.of()
+        );
+        given(localAuthService.register("bob", "Abcd123!", null)).willReturn(principal);
+        given(localCredentialRepository.existsByUserId("usr_4")).willReturn(true);
+
+        mockMvc.perform(post("/api/v1/auth/local/register")
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"username":"bob","password":"Abcd123!"}
+                    """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.code").value(0));
+
+        verify(localAuthService).register("bob", "Abcd123!", null);
     }
 
     @Test
