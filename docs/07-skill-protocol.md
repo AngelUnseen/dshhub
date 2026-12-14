@@ -57,6 +57,9 @@ description: When to use
 x-astron-category: code-review
 x-astron-runtime: claude-code        # 预留
 x-astron-min-version: "1.0"          # 预留
+x-astron-discovery-examples:         # 可选，用于验证环境的任务向量召回
+  - "把协议译成法语，保留条款编号。"
+  - "Translate the agreement into French and preserve clause numbering."
 x-astron-compliance:                 # 可选，平台私有合规元数据
   - standard: mitre-attack
     version: "v19.1"
@@ -67,6 +70,10 @@ x-astron-compliance:                 # 可选，平台私有合规元数据
         path: references/standards.md
 ---
 ```
+
+任务示例应描述技能实际支持的动作、输入和交付物。启用任务示例索引时，SkillHub 检查列表前四项，
+使用其中去除首尾空白后为 1–120 个字符的字符串。缺少示例、类型不符或长度超限均跳过，技能包仍可发布。
+该字段只用于任务发现的语义索引。
 
 > 合规元数据先按 SkillHub/Astron 私有扩展实现，字段名采用 `x-astron-compliance`。
 > 当前支持发布校验、版本级 `complianceSnapshot` 固化、详情展示、审核 diff 和轻量搜索投影。
@@ -79,7 +86,7 @@ x-astron-compliance:                 # 可选，平台私有合规元数据
 | 字段 | 必填 | 说明 |
 |------|------|------|
 | `standard` | 是 | 合规标准、框架或知识库标识，例如 `mitre-attack`、`nist-csf`、`soc2` |
-| `version` | 是 | 标准版本或适用版本，例如 `v19.1`、`2.0` |
+| `version` | 是 | 版本标识，不是严格 SemVer：允许 `1.0.0`、`v19.1`、`2.0`、`20261202.143000` 等，字符集为 `[A-Za-z0-9][A-Za-z0-9._+-]{0,63}`；未提供时由服务端生成 `yyyyMMdd.HHmmss` |
 | `controlId` | 是 | 控制项、技术编号或条款 ID，例如 `T1059`、`PR.AA-01` |
 | `title` | 否 | 人类可读的控制项名称 |
 | `evidence` | 否 | 证据列表，指向包内文件或外部 URL |
@@ -121,9 +128,9 @@ my-skill/
 校验规则：
 - 根目录必须包含规范入口文件 `SKILL.md`；上传时服务端兼容 `skill.md`、`Skill.md` 等大小写变体，并在内部归一化为 `SKILL.md`
 - 文件类型白名单：`.md`, `.txt`, `.json`, `.yaml`, `.yml`, `.js`, `.cjs`, `.mjs`, `.ts`, `.py`, `.sh`, `.png`, `.jpg`, `.svg`
-- 单文件大小限制：1MB（可配置）
-- 总包大小限制：10MB（可配置）
-- 文件数量限制：100 个（可配置）
+- 单文件大小限制：10MB（可配置）
+- 总包大小限制：100MB（可配置）
+- 文件数量限制：500 个（可配置）
 
 ## 8.4 客户端安装目录约定
 

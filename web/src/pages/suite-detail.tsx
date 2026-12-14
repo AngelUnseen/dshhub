@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
-import { AlertTriangle, Boxes, CheckCircle2, Copy, Download } from 'lucide-react'
+import { AlertTriangle, BookOpen, Boxes, CheckCircle2, Copy, Download } from 'lucide-react'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { MarkdownRenderer } from '@/features/skill/markdown-renderer'
+import { SkillInstructions } from '@/features/skill/skill-instructions'
 import { getBaseUrl, isPortableSkillVersion } from '@/features/skill/install-command'
 import { SuiteMemberTable } from '@/features/suite/suite-member-table'
 import { SuiteVersionLedger } from '@/features/suite/suite-version-ledger'
@@ -38,6 +39,7 @@ export function SuiteDetailPage() {
   const suitePath = `/suite/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}`
   const returnTo = `${suitePath}?version=${encodeURIComponent(suite.version)}`
   const entryMember = suite.members.find(member => member.entry)
+  const orderedMembers = [...suite.members].sort((left, right) => (left.position ?? 0) - (right.position ?? 0))
   const command = isPortableSkillVersion(suite.version)
     ? `skillhub suite install @${suite.namespace}/${suite.slug} --version ${suite.version} --registry ${registryUrl}`
     : ''
@@ -46,7 +48,10 @@ export function SuiteDetailPage() {
     if (!command) return
     try {
       await copyToClipboard(command)
-      toast.success(t('suite.commandCopied'))
+      toast.success(
+        t('suite.commandCopied'),
+        entryMember ? t('suite.installNextStep', { entry: entryMember.displayName || entryMember.slug }) : undefined,
+      )
     } catch (copyError) {
       toast.error(t('suite.actionFailed'), copyError instanceof Error ? copyError.message : '')
     }
@@ -75,6 +80,9 @@ export function SuiteDetailPage() {
               <span className="badge-soft badge-soft-blue inline-flex items-center gap-1.5">
                 <Boxes className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('suite.resourceTypeSuite')}
+              </span>
+              <span className="badge-soft inline-flex items-center gap-1.5 text-muted-foreground">
+                {suiteVisibilityLabel(t, suite.visibility)}
               </span>
             </div>
             <div>
@@ -152,14 +160,57 @@ export function SuiteDetailPage() {
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger data-analytics-id="suite.overview.tab" value="overview" className="py-2 text-xs">{t('suite.overviewTab')}</TabsTrigger>
+          <TabsTrigger data-analytics-id="suite.overview.tab" value="overview" className="py-2 text-xs">{t('suite.workflowTab')}</TabsTrigger>
+          <TabsTrigger data-analytics-id="suite.instructions.tab" value="instructions" className="flex items-center gap-1.5 py-2 text-xs">
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('suite.tabInstructions')}
+          </TabsTrigger>
           <TabsTrigger data-analytics-id="suite.members.tab" value="members" className="py-2 text-xs">{t('suite.membersTabShort', { count: suite.members.length })}</TabsTrigger>
           <TabsTrigger data-analytics-id="suite.versions.tab" value="versions" className="py-2 text-xs">{t('suite.versionsTab', { count: versions.length })}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="mt-4">
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
-            <article className="min-w-0">
+          <article className="min-w-0">
+              <section aria-labelledby="suite-workflow" className="mb-6">
+                <h2 id="suite-workflow" className="text-sm font-semibold">{t('suite.workflowTitle')}</h2>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{t('suite.workflowNote')}</p>
+                <ol className="mt-4 space-y-3">
+                  {orderedMembers.map((member, index) => (
+                    <li key={`${member.skillId ?? member.slug}-${index}`} className="flex items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border text-xs font-semibold',
+                          member.entry
+                            ? 'border-blue-600 bg-blue-600 text-white'
+                            : 'border-border bg-background text-muted-foreground',
+                        )}
+                      >
+                        {index + 1}
+                      </span>
+                      <div className={cn(
+                        'min-w-0 flex-1 rounded-lg border p-3',
+                        member.entry ? 'border-blue-500/25 bg-blue-500/5' : 'border-border',
+                      )}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium">{member.displayName || `@${member.namespace}/${member.slug}`}</span>
+                          {member.entry ? <span className="badge-soft badge-soft-blue text-[11px]">{t('suite.entrySkill')}</span> : null}
+                          <span className="font-mono text-[11px] text-muted-foreground">
+                            @{member.namespace}/{member.slug}@{member.version}
+                          </span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 max-w-[72ch] text-xs leading-5 text-muted-foreground">
+                          {member.entry
+                            ? t('suite.entryRoleHint')
+                            : member.summary || t('suite.memberSummaryFallback')}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+              <section aria-labelledby="suite-overview-section" className="border-t pt-5">
+                <h2 id="suite-overview-section" className="mb-3 text-sm font-semibold">{t('suite.overviewTitle')}</h2>
               {suite.overview ? (
                 <MarkdownRenderer content={withoutDuplicateSuiteTitle(suite.overview, suite.displayName)} />
               ) : (
@@ -167,48 +218,53 @@ export function SuiteDetailPage() {
                   {suite.summary || t('suite.noOverview')}
                 </div>
               )}
-            </article>
-            <aside className="space-y-5 border-l border-border/70 pl-5" aria-label={t('suite.overviewSupport')}>
-              {entryMember ? (
-                <section>
-                  <h2 className="text-sm font-semibold">{t('suite.startWithEntry')}</h2>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{t('suite.entrySnapshotDescription')}</p>
-                  <div className="mt-3 border-y py-3">
-                    <p className="truncate text-sm font-medium">
-                      {entryMember.displayName || `@${entryMember.namespace}/${entryMember.slug}`}
-                    </p>
-                    <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
-                      @{entryMember.namespace}/{entryMember.slug}@{entryMember.version}
-                    </p>
-                  </div>
-                  {entryMember.browsable && !entryMember.blockingReason && entryMember.skillId && entryMember.skillVersionId ? (
-                    <Button data-analytics-id="skill.version.open" size="sm" variant="soft" className="mt-3" onClick={() => navigate({
-                      to: '/space/$namespace/$slug',
-                      params: { namespace: entryMember.namespace, slug: entryMember.slug },
-                      search: { returnTo, version: entryMember.version },
-                    })}>
-                      {t('suite.viewPinnedVersion')}
-                    </Button>
-                  ) : (
-                    <p className="mt-3 text-xs text-amber-700">{t('suite.memberUnavailable')}</p>
-                  )}
-                </section>
-              ) : null}
-              <section className="border-t pt-5">
-                <h2 className="text-sm font-semibold">{t('suite.thisVersionContains')}</h2>
-                <dl className="mt-3 space-y-3 text-xs">
-                  <div className="flex items-center justify-between gap-4">
-                    <dt className="text-muted-foreground">{t('suite.memberCount')}</dt>
-                    <dd className="font-medium">{suite.members.length}</dd>
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <dt className="text-muted-foreground">{t('suite.visibility')}</dt>
-                    <dd className="font-medium">{suiteVisibilityLabel(t, suite.visibility)}</dd>
-                  </div>
-                </dl>
               </section>
-            </aside>
-          </div>
+          </article>
+        </TabsContent>
+
+        <TabsContent value="instructions" className="mt-4">
+          {entryMember && entryMember.browsable && !entryMember.blockingReason && entryMember.skillId && entryMember.skillVersionId ? (
+            <div className="space-y-4">
+              <section
+                aria-labelledby="suite-entry-guide"
+                className="rounded-xl border border-blue-500/25 bg-blue-500/5 p-4"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <BookOpen className="h-4 w-4 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+                  <h2 id="suite-entry-guide" className="text-sm font-semibold text-blue-700 dark:text-blue-300">
+                    {t('suite.entryGuideTitle')}
+                  </h2>
+                  <span className="badge-soft badge-soft-blue text-[11px]">{t('suite.entrySkill')}</span>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                  {t('suite.entryGuideSource', { coordinate: `@${entryMember.namespace}/${entryMember.slug}`, version: entryMember.version })}
+                </p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  {entryMember.summary || t('suite.entrySummaryFallback')}
+                </p>
+              </section>
+              <SkillInstructions
+                key={`${entryMember.namespace}/${entryMember.slug}/${entryMember.version}`}
+                namespace={entryMember.namespace}
+                slug={entryMember.slug}
+                version={entryMember.version}
+                available
+                loading={false}
+                error={null}
+                retryFiles={() => {}}
+                onLinkClick={(_href, event) => {
+                  event.preventDefault()
+                  navigate({
+                    to: '/space/$namespace/$slug',
+                    params: { namespace: entryMember.namespace, slug: entryMember.slug },
+                    search: { returnTo, version: entryMember.version },
+                  })
+                }}
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">{t('suite.entryGuideUnavailable')}</p>
+          )}
         </TabsContent>
 
         <TabsContent value="members" className="mt-4">

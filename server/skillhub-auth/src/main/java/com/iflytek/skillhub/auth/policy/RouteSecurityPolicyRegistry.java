@@ -1,10 +1,11 @@
 package com.iflytek.skillhub.auth.policy;
 
+import com.iflytek.skillhub.auth.token.ApiTokenScopes;
 import java.util.List;
 import java.util.Set;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
@@ -15,6 +16,13 @@ import org.springframework.util.AntPathMatcher;
  */
 @Component
 public class RouteSecurityPolicyRegistry {
+    public static final java.util.regex.Pattern DIRECTORY_SCIM_PATH = java.util.regex.Pattern.compile(
+            "^/api/v1/organizations/([^/]+)/directory-connections/([^/]+)/scim/v2(?:/.*)?$");
+    private static final String ENTERPRISE_CONFIRMATION_PREFIX = "/api/v1/auth/enterprise/confirmation/";
+    private static final String SAML_PREFIX = "/api/v1/auth/enterprise/saml/";
+    private static final String SAML_CONFIRMATION_PREFIX = SAML_PREFIX + "confirmations/";
+    private static final java.util.regex.Pattern SAML_ACS = java.util.regex.Pattern.compile(
+            SAML_PREFIX + "(?!confirmations/)[A-Za-z0-9][A-Za-z0-9_-]{7,127}/acs");
 
     private static final List<RouteAuthorizationPolicy> AUTHORIZATION_POLICIES = List.of(
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/health"),
@@ -34,6 +42,13 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.permitAll(null, "/login/oauth2/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/local/**"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/device/**"),
+            RouteAuthorizationPolicy.permitAll(null, "/api/v1/auth/enterprise/**"),
+            RouteAuthorizationPolicy.roles(null, "/api/v1/organizations/*/directory-connections/*/scim/v2/**", "SCIM_DIRECTORY"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/cas-self-link/options"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/cas-self-link/*/prepare"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/organizations/*/saml-self-link/options"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/saml-self-link/*/prepare"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/organizations/*/saml-connections/*/trial"),
             RouteAuthorizationPolicy.permitAll(null, "/api/v1/check"),
             RouteAuthorizationPolicy.permitAll(null, "/actuator/health"),
             RouteAuthorizationPolicy.permitAll(null, "/v3/api-docs/**"),
@@ -65,6 +80,7 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.PUT, "/api/web/skills/*/subscription"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/web/skills/*/subscription"),
             RouteAuthorizationPolicy.permitAll(HttpMethod.GET, "/api/v1/skills"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/skills/discover"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/skills/avatar-uploads"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/v1/skills/package-preview"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/v1/skills/avatar-uploads/*/image"),
@@ -163,7 +179,7 @@ public class RouteSecurityPolicyRegistry {
             RouteAuthorizationPolicy.authenticated(HttpMethod.GET, "/api/web/suite-bundles/operations/*"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/suite-bundles/operations/*/cancel"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.POST, "/api/web/suite-bundles/operations/*/retry"),
-            RouteAuthorizationPolicy.roles(HttpMethod.DELETE, "/api/v1/skills/id/*", "SUPER_ADMIN"),
+            RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/v1/skills/id/*"),
             RouteAuthorizationPolicy.roles(HttpMethod.DELETE, "/api/v1/skills/*/*", "SUPER_ADMIN"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/web/skills/id/*"),
             RouteAuthorizationPolicy.authenticated(HttpMethod.DELETE, "/api/web/skills/*/*"),
@@ -199,6 +215,7 @@ public class RouteSecurityPolicyRegistry {
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/whoami"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/search"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/skills"),
+            ApiTokenPolicy.require(HttpMethod.POST, "/api/v1/skills/discover", ApiTokenScopes.READ),
             ApiTokenPolicy.require(HttpMethod.POST, "/api/v1/skills/package-preview", "skill:submit"),
             ApiTokenPolicy.require(HttpMethod.POST, "/api/web/skills/package-preview", "skill:submit"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/skills/**"),
@@ -216,6 +233,12 @@ public class RouteSecurityPolicyRegistry {
             ApiTokenPolicy.allow(HttpMethod.PUT, "/api/web/skills/*/rating"),
             ApiTokenPolicy.allow(HttpMethod.PUT, "/api/web/skills/*/reviews/me"),
             ApiTokenPolicy.allow(HttpMethod.DELETE, "/api/web/skills/*/reviews/me"),
+            ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/me/skills", "skill:read"),
+            ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/namespaces/*/members", "namespace:read"),
+            ApiTokenPolicy.require(HttpMethod.GET, "/api/v1/namespaces/*/member-candidates", "namespace:manage"),
+            ApiTokenPolicy.require(HttpMethod.POST, "/api/v1/namespaces/*/members", "namespace:manage"),
+            ApiTokenPolicy.require(HttpMethod.DELETE, "/api/v1/namespaces/*/members/*", "namespace:manage"),
+            ApiTokenPolicy.require(HttpMethod.PUT, "/api/v1/namespaces/*/members/*/role", "namespace:manage"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/namespaces"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/v1/namespaces/*"),
             ApiTokenPolicy.allow(HttpMethod.GET, "/api/web/namespaces"),
@@ -330,15 +353,21 @@ public class RouteSecurityPolicyRegistry {
      * {@code "<METHOD|ANY> <pattern>"} to match {@link #routeKey(HttpMethod, String)}.
      *
      * <p>These are browser-session surfaces: the interactive login flows, the admin console,
-     * the GitHub repository catalog, team-only automatic publication grants, and skill deletion, which goes through {@code /api/v1} or
-     * {@code /api/cli/v1} with the {@code skill:delete} scope instead. Bearer tokens are
-     * deliberately rejected on exactly these routes and nowhere else &mdash; anything else the
-     * authorization list opens must also be reachable with a token holding the required scope.</p>
+     * the GitHub repository catalog, team-only automatic publication grants, skill deletion, and
+     * custom-credential provisioning endpoints. Ordinary bearer tokens are deliberately rejected
+     * on exactly these routes; custom credential filters own their authentication.</p>
      */
     private static final Set<String> SESSION_ONLY_ROUTES = Set.of(
             "ANY /api/v1/auth/session/bootstrap",
             "ANY /api/v1/auth/direct/login",
             "ANY /api/v1/auth/local/**",
+            "ANY /api/v1/auth/enterprise/**",
+            "ANY /api/v1/organizations/*/directory-connections/*/scim/v2/**",
+            "GET /api/v1/organizations/*/cas-self-link/options",
+            "POST /api/v1/organizations/*/cas-self-link/*/prepare",
+            "GET /api/v1/organizations/*/saml-self-link/options",
+            "POST /api/v1/organizations/*/saml-self-link/*/prepare",
+            "POST /api/v1/organizations/*/saml-connections/*/trial",
             "ANY /api/v1/admin/**",
             "GET /api/web/github-repositories",
             "GET /api/web/github-repositories/*",
@@ -408,7 +437,25 @@ public class RouteSecurityPolicyRegistry {
         if (servletPath != null && !servletPath.isBlank()) {
             return servletPath;
         }
-        return request.getRequestURI();
+        String uri = request.getRequestURI();
+        String context = request.getContextPath();
+        if (context != null && !context.isEmpty() && uri.startsWith(context + "/")) {
+            return uri.substring(context.length());
+        }
+        return uri;
+    }
+
+    public static boolean isEnterpriseConfirmationPath(String path) {
+        return path != null && (path.startsWith(ENTERPRISE_CONFIRMATION_PREFIX) || path.startsWith(SAML_CONFIRMATION_PREFIX));
+    }
+
+    public static String diagnosticRequestTarget(HttpServletRequest request) {
+        return isEnterpriseConfirmationPath(requestPath(request))
+                ? ENTERPRISE_CONFIRMATION_PREFIX + "[redacted]" : request.getRequestURI();
+    }
+
+    public static boolean isDirectoryScimPath(String path) {
+        return path != null && path.startsWith("/api/v1/organizations/") && DIRECTORY_SCIM_PATH.matcher(path).matches();
     }
 
     public ApiTokenAuthorizationDecision authorizeApiToken(String method, String path, Set<String> tokenScopes) {
@@ -434,6 +481,17 @@ public class RouteSecurityPolicyRegistry {
     }
 
     public boolean shouldIgnoreCsrf(String method, String path, String authorizationHeader, boolean hasSessionCookie) {
+        if (path != null && path.startsWith(SAML_PREFIX)) {
+            return "POST".equals(method) && SAML_ACS.matcher(path).matches();
+        }
+        // Enterprise credential and confirmation actions use browser CSRF protection.
+        if (path != null && (isEnterpriseConfirmationPath(path)
+                || path.startsWith("/api/v1/auth/enterprise/ldap/")
+                || (path.startsWith("/api/v1/organizations/")
+                        && (path.contains("/ldap-link/") || path.contains("/cas-self-link/")
+                            || path.contains("/saml-self-link/") || path.contains("/saml-connections/"))))) {
+            return false;
+        }
         if (!hasSessionCookie && authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
             return true;
         }
@@ -444,7 +502,9 @@ public class RouteSecurityPolicyRegistry {
             return false;
         }
         return "/api/v1/auth/device/code".equals(path)
-                || "/api/v1/auth/device/token".equals(path);
+                || (!hasSessionCookie && "/api/v1/skills/discover".equals(path))
+                || "/api/v1/auth/device/token".equals(path)
+                || "/api/v1/auth/enterprise/discovery".equals(path);
     }
 
     public boolean shouldProjectRequestContext(String path) {
@@ -490,8 +550,8 @@ public class RouteSecurityPolicyRegistry {
 
         public RequestMatcher toRequestMatcher() {
             return method == null
-                    ? new AntPathRequestMatcher(pattern)
-                    : new AntPathRequestMatcher(pattern, method.name());
+                    ? PathPatternRequestMatcher.pathPattern(pattern)
+                    : PathPatternRequestMatcher.pathPattern(method, pattern);
         }
 
         boolean matches(String requestMethod, String requestPath, AntPathMatcher matcher) {

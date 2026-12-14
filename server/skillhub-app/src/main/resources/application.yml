@@ -10,7 +10,16 @@ server:
         secure: ${SESSION_COOKIE_SECURE:false}
         same-site: lax
 
+springdoc:
+  api-docs:
+    version: OPENAPI_3_0
+
 spring:
+  http:
+    converters:
+      preferred-json-mapper: jackson2
+    codecs:
+      preferred-json-mapper: jackson2
   messages:
     basename: messages
     fallback-to-system-locale: false
@@ -45,9 +54,9 @@ spring:
       password: ${SPRING_DATA_REDIS_PASSWORD:${REDIS_PASSWORD:}}
       database: ${SPRING_DATA_REDIS_DATABASE:0}
   session:
-    store-type: redis
-    redis:
-      namespace: ${SESSION_REDIS_NAMESPACE:skillhub:session}
+    data:
+      redis:
+        namespace: ${spring.session.redis.namespace:${SESSION_REDIS_NAMESPACE:skillhub:session}}
   security:
     oauth2:
       client:
@@ -88,10 +97,8 @@ spring:
             # nonce, which DingTalk rejects. DingTalkAuthorizationRequestCustomizer adds the
             # scope back to the outgoing URI without turning this into an OIDC flow.
             authorization-grant-type: authorization_code
-            # DingTalk is a confidential client that happens to carry its secret in a JSON body,
-            # which DingTalkTokenResponseClient builds. client-secret-post is the honest
-            # description; "none" would additionally make Spring apply PKCE, and the DingTalk token
-            # request sends no code_verifier to match the challenge.
+            # DingTalkTokenResponseClient authenticates using a secret in the JSON body.
+            # Its token exchange has no verifier, so the DingTalk customizer removes PKCE.
             client-authentication-method: client_secret_post
             redirect-uri: "${OAUTH2_DINGTALK_REDIRECT_URI:{baseUrl}/login/oauth2/code/{registrationId}}"
             client-name: ${OAUTH2_DINGTALK_DISPLAY_NAME:钉钉}
@@ -137,6 +144,36 @@ spring:
             enable: ${SPRING_MAIL_SMTP_STARTTLS_ENABLE:false}
 
 skillhub:
+  ai:
+    enabled: ${SKILLHUB_AI_ENABLED:false}
+    base-url: ${SKILLHUB_AI_BASE_URL:}
+    model: ${SKILLHUB_AI_MODEL:}
+    api-key: ${SKILLHUB_AI_API_KEY:}
+    timeout: ${SKILLHUB_AI_TIMEOUT:30s}
+  handover:
+    enabled: ${SKILLHUB_HANDOVER_ENABLED:false}
+  ownership-conversion:
+    enabled: ${SKILLHUB_OWNERSHIP_CONVERSION_ENABLED:false}
+    batch-size: ${SKILLHUB_OWNERSHIP_CONVERSION_BATCH_SIZE:50}
+    interval-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INTERVAL_MS:60000}
+    initial-delay-ms: ${SKILLHUB_OWNERSHIP_CONVERSION_INITIAL_DELAY_MS:30000}
+  identity:
+    feishu-directory:
+      enabled: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ENABLED:false}
+      organization-id: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_ORGANIZATION_ID:}
+      app-id: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_ID:}
+      app-secret: ${SKILLHUB_IDENTITY_FEISHU_DIRECTORY_APP_SECRET:}
+    directory:
+      enabled: ${SKILLHUB_IDENTITY_DIRECTORY_ENABLED:false}
+      groups-enabled: ${SKILLHUB_IDENTITY_DIRECTORY_GROUPS_ENABLED:false}
+      max-group-members: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_GROUP_MEMBERS:1000}
+      organization-allowlist: ${SKILLHUB_IDENTITY_DIRECTORY_ORGANIZATION_ALLOWLIST:}
+      max-request-bytes: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_REQUEST_BYTES:65536}
+      max-field-length: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_FIELD_LENGTH:256}
+      max-filter-length: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_FILTER_LENGTH:512}
+      max-patch-operations: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_PATCH_OPERATIONS:32}
+      max-page-count: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_PAGE_COUNT:100}
+      max-start-index: ${SKILLHUB_IDENTITY_DIRECTORY_MAX_START_INDEX:10000}
   notification:
     email:
       # Seed only when notification.email is absent; subsequent changes use the admin UI.
@@ -213,7 +250,35 @@ skillhub:
   redis:
     sentinel:
       check-sentinels-list: ${SKILLHUB_REDIS_SENTINEL_CHECK_SENTINELS_LIST:true}
+  enterprise:
+    oidc-login-enabled: ${SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED:false}
+    oidc-self-link-enabled: ${SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED:false}
+    oidc-callback-base-uri: ${SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI:}
+    organization-allowlist: ${SKILLHUB_ENTERPRISE_ORGANIZATION_ALLOWLIST:}
+    oidc:
+      enabled: ${SKILLHUB_ENTERPRISE_OIDC_ENABLED:false}
+      private-host-allowlist: ${SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST:}
+    secret-envelope:
+      active-key-id: ${SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID:}
+      keys: ${SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS:}
   auth:
+    enterprise:
+      ldap:
+        enabled: ${SKILLHUB_AUTH_ENTERPRISE_LDAP_ENABLED:false}
+        self-link-enabled: ${SKILLHUB_AUTH_ENTERPRISE_LDAP_SELF_LINK_ENABLED:false}
+        allowed-organizations: ${SKILLHUB_AUTH_ENTERPRISE_LDAP_ALLOWED_ORGANIZATIONS:}
+      cas:
+        enabled: ${SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED:false}
+        self-link-enabled: ${SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED:false}
+        allowed-organizations: ${SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS:}
+        approved-endpoint-entries: ${SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES:}
+        public-base-url: ${SKILLHUB_PUBLIC_BASE_URL:}
+        allow-insecure-loopback: ${SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOW_INSECURE_LOOPBACK:false}
+      saml:
+        enabled: ${SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED:false}
+        allowed-organizations: ${SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS:}
+        public-base-url: ${SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL:}
+        approved-endpoints: ${SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS:}
     initial-settings:
       password-login-enabled: ${SKILLHUB_AUTH_INITIAL_PASSWORD_LOGIN_ENABLED:true}
       self-registration-enabled: ${SKILLHUB_AUTH_INITIAL_SELF_REGISTRATION_ENABLED:true}
@@ -233,6 +298,8 @@ skillhub:
     # Slug and display-name templates use safe code defaults in PersonalNamespaceProvisioningProperties.
     personal-provisioning:
       enabled: ${SKILLHUB_NAMESPACE_PERSONAL_PROVISIONING_ENABLED:true}
+    enrollment:
+      enabled: ${SKILLHUB_NAMESPACE_ENROLLMENT_ENABLED:false}
   public:
     base-url: ${SKILLHUB_PUBLIC_BASE_URL:}
   access-policy:
@@ -297,6 +364,8 @@ skillhub:
     max-file-count: 100
     max-single-file-size: 10485760 # 10MB
     max-package-size: 104857600 # 100MB
+    # Detailed overview character limit (default 20,000; self-hosted deployments may raise it).
+    overview-max-length: ${SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH:20000}
     # allowed-file-extensions: uses SkillPackagePolicy.ALLOWED_EXTENSIONS by default
     # Override via SKILLHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS env var if needed
   profile:
@@ -365,10 +434,13 @@ management:
       enabled: false
     propagation:
       type: W3C
-  otlp:
+  opentelemetry:
     tracing:
-      timeout: ${SKILLHUB_OTLP_TIMEOUT:5s}
-      compression: ${SKILLHUB_OTLP_COMPRESSION:gzip}
+      export:
+        otlp:
+          endpoint: ${management.otlp.tracing.endpoint:}
+          timeout: ${SKILLHUB_OTLP_TIMEOUT:5s}
+          compression: ${SKILLHUB_OTLP_COMPRESSION:gzip}
   health:
     mail:
       enabled: ${MANAGEMENT_HEALTH_MAIL_ENABLED:false}

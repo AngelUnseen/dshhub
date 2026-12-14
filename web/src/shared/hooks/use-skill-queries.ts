@@ -2,50 +2,61 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { SkillSummary, SkillDetail, SkillVersion, SkillVersionDetail, SkillVersionCompare, SkillFile, SearchParams, PagedResponse, PublishResult } from '@/api/types'
 import { fetchJson, fetchText, getCsrfHeaders, skillLifecycleApi, WEB_API_PREFIX } from '@/api/client'
 import { clearDeletedSkillQueries } from '@/features/skill/skill-delete-flow'
+import { announcePublication } from '@/shared/lib/catalog-updates'
 import { getSkillDetailQueryKey } from './query-keys'
 import { buildSkillSearchUrl } from './skill-query-helpers'
 
 const PUBLISH_REQUEST_TIMEOUT_MS = 60_000
 const SCAN_POLL_INTERVAL_MS = 5_000
 
+function withSkillId(key: unknown[], skillId?: number): unknown[] {
+  return skillId == null ? key : [...key, skillId]
+}
+
 async function searchSkills(params: SearchParams): Promise<PagedResponse<SkillSummary>> {
   return fetchJson<PagedResponse<SkillSummary>>(buildSkillSearchUrl(params))
 }
 
-async function getSkillDetail(namespace: string, slug: string): Promise<SkillDetail> {
+async function getSkillDetail(namespace: string, slug: string, skillId?: number): Promise<SkillDetail> {
   const cleanNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
-  return fetchJson<SkillDetail>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}`)
+  const selection = skillId == null ? '' : `?skillId=${skillId}`
+  return fetchJson<SkillDetail>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}${selection}`)
 }
 
-async function getSkillVersions(namespace: string, slug: string): Promise<SkillVersion[]> {
+async function getSkillVersions(namespace: string, slug: string, skillId?: number): Promise<SkillVersion[]> {
   const cleanNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
-  const page = await fetchJson<PagedResponse<SkillVersion>>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions`)
+  const selection = skillId == null ? '' : `?skillId=${skillId}`
+  const page = await fetchJson<PagedResponse<SkillVersion>>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions${selection}`)
   return page.items
 }
 
-async function getSkillFiles(namespace: string, slug: string, version: string): Promise<SkillFile[]> {
+async function getSkillFiles(namespace: string, slug: string, version: string, skillId?: number): Promise<SkillFile[]> {
   const cleanNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
-  return fetchJson<SkillFile[]>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/files`)
+  const selection = skillId == null ? '' : `?skillId=${skillId}`
+  return fetchJson<SkillFile[]>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/files${selection}`)
 }
 
-async function getSkillVersionDetail(namespace: string, slug: string, version: string): Promise<SkillVersionDetail> {
+async function getSkillVersionDetail(namespace: string, slug: string, version: string, skillId?: number): Promise<SkillVersionDetail> {
   const cleanNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
-  return fetchJson<SkillVersionDetail>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}`)
+  const selection = skillId == null ? '' : `?skillId=${skillId}`
+  return fetchJson<SkillVersionDetail>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}${selection}`)
 }
 
-async function getSkillVersionCompare(namespace: string, slug: string, from: string, to: string): Promise<SkillVersionCompare> {
+async function getSkillVersionCompare(namespace: string, slug: string, from: string, to: string, skillId?: number): Promise<SkillVersionCompare> {
   const cleanNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
+  const selection = skillId == null ? '' : `&skillId=${skillId}`
   return fetchJson<SkillVersionCompare>(
-    `${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+    `${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/compare?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${selection}`
   )
 }
 
-async function getSkillDocumentation(namespace: string, slug: string, version: string, path: string): Promise<string> {
+async function getSkillDocumentation(namespace: string, slug: string, version: string, path: string, skillId?: number): Promise<string> {
   const cleanNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
-  return fetchText(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/file?path=${encodeURIComponent(path)}`)
+  const selection = skillId == null ? '' : `&skillId=${skillId}`
+  return fetchText(`${WEB_API_PREFIX}/skills/${cleanNamespace}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/file?path=${encodeURIComponent(path)}${selection}`)
 }
 
-async function publishSkill(params: { namespace: string; file: File; visibility: string; confirmWarnings?: boolean; avatarAction?: 'KEEP' | 'REPLACE' | 'REMOVE'; avatarUploadId?: string; expectedSlug?: string; displayName?: string; shortDescription?: string; overview?: string; resetPresentation?: boolean }): Promise<PublishResult> {
+async function publishSkill(params: { namespace: string; file: File; visibility: string; confirmWarnings?: boolean; avatarAction?: 'KEEP' | 'REPLACE' | 'REMOVE'; avatarUploadId?: string; expectedSlug?: string; displayName?: string; shortDescription?: string; overview?: string; resetPresentation?: boolean; changelog?: string; skillId?: number }): Promise<PublishResult> {
   const cleanNamespace = params.namespace.startsWith('@') ? params.namespace.slice(1) : params.namespace
   const formData = new FormData()
   formData.append('file', params.file)
@@ -58,6 +69,8 @@ async function publishSkill(params: { namespace: string; file: File; visibility:
   if (params.shortDescription !== undefined) formData.append('shortDescription', params.shortDescription)
   if (params.overview !== undefined) formData.append('overview', params.overview)
   if (params.resetPresentation) formData.append('resetPresentation', 'true')
+  if (params.changelog !== undefined) formData.append('changelog', params.changelog)
+  if (params.skillId !== undefined) formData.append('skillId', String(params.skillId))
 
   return fetchJson<PublishResult>(`${WEB_API_PREFIX}/skills/${cleanNamespace}/publish`, {
     method: 'POST',
@@ -83,6 +96,10 @@ export function useSearchSkills(params: SearchParams, enabled = true) {
     queryKey: ['skills', 'search', params],
     queryFn: () => searchSkills(params),
     enabled: enabled && params.starredOnly !== true,
+    ...(params.sort === 'newest' && {
+      staleTime: 0,
+      refetchOnWindowFocus: true,
+    }),
     // Keep prior results while typing/debouncing so the grid is not swapped for
     // skeletons (unmount churn that races header portals under React 19).
     placeholderData: (previousData, previousQuery) => {
@@ -92,11 +109,12 @@ export function useSearchSkills(params: SearchParams, enabled = true) {
   })
 }
 
-export function useSkillDetail(namespace: string, slug: string, enabled = true) {
+export function useSkillDetail(namespace: string, slug: string, enabled = true, skillId?: number, handleAccessErrorsLocally = false) {
   return useQuery({
-    queryKey: getSkillDetailQueryKey(namespace, slug),
-    queryFn: () => getSkillDetail(namespace, slug),
+    queryKey: getSkillDetailQueryKey(namespace, slug, skillId),
+    queryFn: () => getSkillDetail(namespace, slug, skillId),
     enabled: enabled && !!namespace && !!slug,
+    meta: { handleAccessErrorsLocally },
     refetchOnMount: 'always',
     refetchInterval: query => query.state.status !== 'error'
       && (query.state.data?.headlineVersion?.status === 'SCANNING'
@@ -105,10 +123,10 @@ export function useSkillDetail(namespace: string, slug: string, enabled = true) 
   })
 }
 
-export function useSkillVersions(namespace: string, slug: string, enabled = true) {
+export function useSkillVersions(namespace: string, slug: string, enabled = true, skillId?: number) {
   return useQuery({
-    queryKey: ['skills', namespace, slug, 'versions'],
-    queryFn: () => getSkillVersions(namespace, slug),
+    queryKey: withSkillId(['skills', namespace, slug, 'versions'], skillId),
+    queryFn: () => getSkillVersions(namespace, slug, skillId),
     enabled: enabled && !!namespace && !!slug,
     refetchInterval: query => query.state.status !== 'error'
       && query.state.data?.some(version => version.status === 'SCANNING')
@@ -116,18 +134,18 @@ export function useSkillVersions(namespace: string, slug: string, enabled = true
   })
 }
 
-export function useSkillFiles(namespace: string, slug: string, version?: string, enabled = true) {
+export function useSkillFiles(namespace: string, slug: string, version?: string, enabled = true, skillId?: number) {
   return useQuery({
-    queryKey: ['skills', namespace, slug, 'versions', version, 'files'],
-    queryFn: () => getSkillFiles(namespace, slug, version!),
+    queryKey: withSkillId(['skills', namespace, slug, 'versions', version, 'files'], skillId),
+    queryFn: () => getSkillFiles(namespace, slug, version!, skillId),
     enabled: enabled && !!namespace && !!slug && !!version,
   })
 }
 
-export function useSkillReadme(namespace: string, slug: string, version?: string, path?: string | null, enabled = true) {
+export function useSkillReadme(namespace: string, slug: string, version?: string, path?: string | null, enabled = true, skillId?: number) {
   return useQuery({
-    queryKey: ['skills', namespace, slug, 'versions', version, 'readme', path],
-    queryFn: () => getSkillDocumentation(namespace, slug, version!, path!),
+    queryKey: withSkillId(['skills', namespace, slug, 'versions', version, 'readme', path], skillId),
+    queryFn: () => getSkillDocumentation(namespace, slug, version!, path!, skillId),
     enabled: enabled && !!namespace && !!slug && !!version && !!path,
   })
 }
@@ -137,30 +155,31 @@ export function useSkillFile(
   slug: string,
   version: string | undefined,
   filePath: string | null,
-  enabled: boolean = true
+  enabled: boolean = true,
+  skillId?: number
 ) {
   return useQuery({
-    queryKey: ['skills', namespace, slug, 'versions', version, 'file', filePath],
-    queryFn: () => getSkillDocumentation(namespace, slug, version!, filePath!),
+    queryKey: withSkillId(['skills', namespace, slug, 'versions', version, 'file', filePath], skillId),
+    queryFn: () => getSkillDocumentation(namespace, slug, version!, filePath!, skillId),
     enabled: enabled && !!namespace && !!slug && !!version && !!filePath,
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   })
 }
 
-export function useSkillVersionDetail(namespace: string, slug: string, version?: string, enabled = true) {
+export function useSkillVersionDetail(namespace: string, slug: string, version?: string, enabled = true, skillId?: number) {
   return useQuery({
-    queryKey: ['skills', namespace, slug, 'versions', version, 'detail'],
-    queryFn: () => getSkillVersionDetail(namespace, slug, version!),
+    queryKey: withSkillId(['skills', namespace, slug, 'versions', version, 'detail'], skillId),
+    queryFn: () => getSkillVersionDetail(namespace, slug, version!, skillId),
     enabled: enabled && !!namespace && !!slug && !!version,
     refetchInterval: query => query.state.status !== 'error' && query.state.data?.status === 'SCANNING'
       ? SCAN_POLL_INTERVAL_MS : false,
   })
 }
 
-export function useSkillVersionCompare(namespace: string, slug: string, from?: string, to?: string, enabled = true) {
+export function useSkillVersionCompare(namespace: string, slug: string, from?: string, to?: string, enabled = true, skillId?: number) {
   return useQuery({
-    queryKey: ['skills', namespace, slug, 'versions', 'compare', from, to],
-    queryFn: () => getSkillVersionCompare(namespace, slug, from!, to!),
+    queryKey: withSkillId(['skills', namespace, slug, 'versions', 'compare', from, to], skillId),
+    queryFn: () => getSkillVersionCompare(namespace, slug, from!, to!, skillId),
     enabled: enabled && !!namespace && !!slug && !!from && !!to,
   })
 }
@@ -174,6 +193,7 @@ export function usePublishSkill() {
       skipGlobalErrorHandler: true,
     },
     onSuccess: async (result, variables) => {
+      if (result.status === 'PUBLISHED') announcePublication()
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['skills'], refetchType: variables.avatarAction === 'REMOVE' ? 'all' : 'active' }),
         queryClient.invalidateQueries({ queryKey: ['skill-avatar', result.namespace, result.slug] }),
@@ -303,6 +323,7 @@ export function useConfirmPublish() {
     mutationFn: ({ namespace, slug, version }: { namespace: string; slug: string; version: string }) =>
       skillLifecycleApi.confirmPublish(namespace, slug, version),
     onSuccess: (_data, variables) => {
+      announcePublication()
       queryClient.invalidateQueries({ queryKey: ['skills', 'my'] })
       queryClient.invalidateQueries({ queryKey: ['skills', variables.namespace, variables.slug] })
       queryClient.invalidateQueries({ queryKey: ['skills', variables.namespace, variables.slug, 'versions'] })

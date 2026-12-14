@@ -347,7 +347,9 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
             throw notFound();
         }
         if (!visibility.canAccess(skill, actor, namespaceRoles, platformRoles)
-                || skill.getVisibility() == SkillVisibility.PRIVATE && !skill.getOwnerId().equals(actor)
+                || skill.getVisibility() == SkillVisibility.PRIVATE
+                && !(actor != null && actor.equals(skill.getOwnerId()))
+                && !ownerAccess.isResponsible(skill, actor)
                 || SkillAvatarUrls.current(skill, namespaceSlug) == null) {
             throw notFound();
         }
@@ -363,9 +365,10 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
                                      Map<Long, NamespaceRole> namespaceRoles, Set<String> platformRoles) {
         SkillAvatarCandidate candidate = findCandidate(candidateId);
         Skill skill = findCandidateSkill(namespaceSlug, slug, candidate);
+        boolean ownerReads = visibility.canReadAsOwner(skill, actor);
         if (!skill.getId().equals(candidate.getSkillId()) || candidate.getObjectKey() == null
-                || candidate.getAudience() == SkillVisibility.PRIVATE && !skill.getOwnerId().equals(actor)
-                || !skill.getOwnerId().equals(actor) && !canReview(skill, actor, namespaceRoles, platformRoles)) {
+                || candidate.getAudience() == SkillVisibility.PRIVATE && !ownerReads
+                || !ownerReads && !canReview(skill, actor, namespaceRoles, platformRoles)) {
             throw notFound();
         }
         return storage.getObject(candidate.getObjectKey());
@@ -640,8 +643,14 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
             throw new DomainForbiddenException("error.skill.avatar.ownerOnly");
         }
         Namespace namespace = namespaces.findBySlug(namespaceSlug).orElseThrow(() -> notFound());
-        return skills.findByNamespaceIdAndSlugAndOwnerId(namespace.getId(), slug, actor)
+        // A namespace-owned Skill has no owner user, so matching on owner_id alone would lock its
+        // maintainer out of the avatar surface (REQ-HO-12). Keep the exact owner match as before and
+        // add the recorded responsibility, so a same-slug Skill owned by someone else still cannot
+        // be reached through this path.
+        return skills.findByNamespaceIdAndSlug(namespace.getId(), slug).stream()
                 .filter(skill -> skill.getStatus() == SkillStatus.ACTIVE)
+                .filter(skill -> actor.equals(skill.getOwnerId()) || ownerAccess.isResponsible(skill, actor))
+                .findFirst()
                 .orElseThrow(() -> new DomainForbiddenException("error.skill.avatar.ownerOnly"));
     }
 
@@ -670,7 +679,7 @@ public class SkillAvatarAppService implements ReviewAvatarParticipant {
     }
 
     private void requireOwner(Skill skill, String actor) {
-        if (actor == null || !skill.getOwnerId().equals(actor)) {
+        if (actor == null || !actor.equals(skill.getOwnerId()) && !ownerAccess.isResponsible(skill, actor)) {
             throw new DomainForbiddenException("error.skill.avatar.ownerOnly");
         }
     }

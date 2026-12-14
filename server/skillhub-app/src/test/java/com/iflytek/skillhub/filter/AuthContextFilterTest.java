@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.iflytek.skillhub.auth.policy.RouteSecurityPolicyRegistry;
 import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
+import com.iflytek.skillhub.auth.session.IdentitySessionOriginGuard;
 import com.iflytek.skillhub.domain.namespace.NamespaceMember;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
@@ -12,6 +13,7 @@ import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.dto.ApiResponseFactory;
 import com.iflytek.skillhub.observability.RequestIdAccessor;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpSession;
 import java.time.Clock;
@@ -43,7 +45,11 @@ import static org.mockito.Mockito.when;
 class AuthContextFilterTest {
 
     private final NamespaceMemberRepository namespaceMemberRepository = mock(NamespaceMemberRepository.class);
+    private final com.iflytek.skillhub.domain.namespace.NamespaceAccessGrantRepository
+            namespaceAccessGrantRepository = mock(
+                    com.iflytek.skillhub.domain.namespace.NamespaceAccessGrantRepository.class);
     private final UserAccountRepository userAccountRepository = mock(UserAccountRepository.class);
+    private final IdentitySessionOriginGuard identitySessionOriginGuard = mock(IdentitySessionOriginGuard.class);
     private final AuthContextFilter filter;
 
     AuthContextFilterTest() {
@@ -53,13 +59,16 @@ class AuthContextFilterTest {
         ApiResponseFactory apiResponseFactory =
                 new ApiResponseFactory(messageSource, clock, new RequestIdAccessor());
         filter = new AuthContextFilter(
-                namespaceMemberRepository,
+                NamespaceAccessTestSupport.of(namespaceMemberRepository, namespaceAccessGrantRepository),
                 userAccountRepository,
                 apiResponseFactory,
                 new ObjectMapper().registerModule(new JavaTimeModule()),
                 true,
-                new RouteSecurityPolicyRegistry()
+                new RouteSecurityPolicyRegistry(),
+                identitySessionOriginGuard
         );
+        when(identitySessionOriginGuard.isAllowed(org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any())).thenReturn(true);
     }
 
     @AfterEach
@@ -124,6 +133,22 @@ class AuthContextFilterTest {
         FilterChain filterChain = mock(FilterChain.class);
         when(userAccountRepository.findById("user-protected"))
                 .thenReturn(java.util.Optional.of(disabledUser("user-protected")));
+
+        filter.doFilter(request, response, filterChain);
+
+        assertEquals(401, response.getStatus());
+        verify(filterChain, never()).doFilter(request, response);
+    }
+
+    @Test
+    void disabledEnterpriseSession_shouldBlockProtectedManagementEndpoint() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal("disabled-saml-user", "Disabled", null, null,
+                "enterprise-saml:connection-a", Set.of("SUPER_ADMIN"));
+        MockHttpServletRequest request = authenticatedRequest("GET", "/actuator/prometheus", principal);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain filterChain = mock(FilterChain.class);
+        when(userAccountRepository.findById("disabled-saml-user")).thenReturn(
+                java.util.Optional.of(disabledUser("disabled-saml-user")));
 
         filter.doFilter(request, response, filterChain);
 
@@ -209,6 +234,39 @@ class AuthContextFilterTest {
         assertEquals("user-3", request.getAttribute("userId"));
         assertTrue(((java.util.Map<Long, NamespaceRole>) request.getAttribute("userNsRoles")).isEmpty());
         verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void sourceGrant_shouldUnionWithManualMembershipAndKeepHighestRole() throws Exception {
+        PlatformPrincipal principal = new PlatformPrincipal(
+                "user-4", "Dora", "dora@example.com", null, "local", Set.of("USER"));
+        UserAccount user = new UserAccount("user-4", "Dora", "dora@example.com", null);
+        user.setStatus(UserStatus.ACTIVE);
+        NamespaceMember manual = mock(NamespaceMember.class);
+        when(manual.getNamespaceId()).thenReturn(9L);
+        when(manual.getRole()).thenReturn(NamespaceRole.MEMBER);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRequestURI("/api/v1/auth/me");
+        request.getSession(true).setAttribute("platformPrincipal", principal);
+        SecurityContextHolder.getContext().setAuthentication(
+                new UsernamePasswordAuthenticationToken(principal, null, List.of())
+        );
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain filterChain = mock(FilterChain.class);
+
+        when(userAccountRepository.findById("user-4")).thenReturn(java.util.Optional.of(user));
+        when(namespaceMemberRepository.findByUserId("user-4")).thenReturn(List.of(manual));
+        when(namespaceAccessGrantRepository.findActiveRoleGrantsForUser("user-4"))
+                .thenReturn(java.util.Map.of(9L, NamespaceRole.ADMIN, 10L, NamespaceRole.MEMBER));
+
+        filter.doFilter(request, response, filterChain);
+
+        @SuppressWarnings("unchecked")
+        java.util.Map<Long, NamespaceRole> roles =
+                (java.util.Map<Long, NamespaceRole>) request.getAttribute("userNsRoles");
+        assertEquals(NamespaceRole.ADMIN, roles.get(9L));
+        assertEquals(NamespaceRole.MEMBER, roles.get(10L));
     }
 
     @Test

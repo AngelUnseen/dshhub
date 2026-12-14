@@ -1,6 +1,7 @@
 import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
 import { z } from 'zod'
+import type { GithubSource } from '../shared/github-source'
 
 const repositoryInstallPlanSchema = z.object({
   repositoryId: z.string().regex(/^[1-9]\d*$/),
@@ -58,6 +59,14 @@ export interface SearchResponse {
   limit: number
 }
 
+export interface DiscoveryItem extends SearchItem {
+  displayName: string
+  source: 'platform' | 'github'
+  rank: number
+  matchType: 'exact' | 'lexical' | 'semantic' | 'hybrid'
+  fitReason: string
+}
+
 export interface ResolveResponse {
   namespace: string
   slug: string
@@ -65,6 +74,8 @@ export interface ResolveResponse {
   versionId: number
   fingerprint: string
   downloadUrl: string
+  /** Present only for GitHub-synced versions on registries that record provenance. */
+  githubSource?: GithubSource | null
 }
 
 export interface DeleteResponse {
@@ -229,11 +240,11 @@ export class SkillHubClient {
   }
 
   async requestDeviceCode(): Promise<DeviceCodeResponse> {
-    return this.postPublicJson('/api/v1/auth/device/code')
+    return this.postJson('/api/v1/auth/device/code')
   }
 
   async pollDeviceToken(deviceCode: string): Promise<DeviceTokenResponse> {
-    return this.postPublicJson('/api/v1/auth/device/token', { deviceCode })
+    return this.postJson('/api/v1/auth/device/token', { deviceCode })
   }
 
   async serverMetadata(): Promise<ServerMetadata> {
@@ -328,9 +339,19 @@ export class SkillHubClient {
     return this.getJson(`/skills/search?${params}`)
   }
 
-  async resolve(namespace: string, slug: string, version?: string): Promise<ResolveResponse> {
-    const params = version ? `?version=${encodeURIComponent(version)}` : ''
-    return this.getJson(`/skills/${namespace}/${slug}/resolve${params}`)
+  async discover(task: string, filters: {
+    limit?: number | undefined; topK?: number | undefined; cursor?: string | undefined
+    namespace?: string | undefined; locale?: string | undefined; source?: string | undefined
+  }): Promise<{ items: DiscoveryItem[]; nextCursor?: string }> {
+    return this.postJson('/api/v1/skills/discover', { task, ...filters }, this.headers())
+  }
+
+  async resolve(namespace: string, slug: string, version?: string, skillId?: string): Promise<ResolveResponse> {
+    const params = new URLSearchParams()
+    if (version) params.set('version', version)
+    if (skillId) params.set('skillId', skillId)
+    const query = params.toString()
+    return this.getJson(`/skills/${namespace}/${slug}/resolve${query ? `?${query}` : ''}`)
   }
 
   async listNamespaceSkills(namespace: string, cursor?: string, limit = 100): Promise<NamespaceSyncResponse> {
@@ -339,15 +360,16 @@ export class SkillHubClient {
     return this.getJson(`/namespaces/${encodeURIComponent(namespace)}/skills?${params}`)
   }
 
-  async downloadUrl(namespace: string, slug: string, version?: string): Promise<string> {
+  async downloadUrl(namespace: string, slug: string, version?: string, skillId?: string): Promise<string> {
+    const query = skillId ? `?skillId=${encodeURIComponent(skillId)}` : ''
     if (version) {
-      return `${this.registry}/api/cli/v1/skills/${namespace}/${slug}/versions/${version}/download`
+      return `${this.registry}/api/cli/v1/skills/${namespace}/${slug}/versions/${version}/download${query}`
     }
-    return `${this.registry}/api/cli/v1/skills/${namespace}/${slug}/download`
+    return `${this.registry}/api/cli/v1/skills/${namespace}/${slug}/download${query}`
   }
 
-  async download(namespace: string, slug: string, version?: string): Promise<Response> {
-    const url = await this.downloadUrl(namespace, slug, version)
+  async download(namespace: string, slug: string, version?: string, skillId?: string): Promise<Response> {
+    const url = await this.downloadUrl(namespace, slug, version, skillId)
     let response: Response
     try {
       response = await this.fetchImpl(url, { headers: this.headers() })
@@ -369,12 +391,16 @@ export class SkillHubClient {
     file: Blob,
     visibility: string,
     fileName = 'skill.zip',
-    rejectExistingVersion = false
+    rejectExistingVersion = false,
+    changelog?: string,
+    skillId?: string
   ): Promise<PublishResponse> {
     const formData = new FormData()
     formData.append('file', file, fileName)
     formData.append('visibility', visibility)
     if (rejectExistingVersion) formData.append('rejectExistingVersion', 'true')
+    if (changelog) formData.append('changelog', changelog)
+    if (skillId) formData.append('skillId', skillId)
     let response: Response
     try {
       response = await this.fetchImpl(`${this.registry}/api/cli/v1/skills/${namespace}/publish`, {
@@ -448,12 +474,12 @@ export class SkillHubClient {
     }
   }
 
-  private async postPublicJson<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+  private async postJson<T>(path: string, body?: Record<string, unknown>, headers: Record<string, string> = {}): Promise<T> {
     let response: Response
     try {
       response = await this.fetchImpl(`${this.registry}${path}`, {
         method: 'POST',
-        headers: body ? { 'Content-Type': 'application/json' } : {},
+        headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers,
         ...(body ? { body: JSON.stringify(body) } : {})
       })
     } catch {
@@ -504,7 +530,7 @@ export class SkillHubClient {
         : `registry returned ${response.status}`
     }
 
-    return new CliError(publicFields.msg ?? fallback, exitCode, details)
+    return new CliError(publicFields.msg ?? fallback, exitCode, details, response.status)
   }
 
   private async readPublicErrorFields(response: Response): Promise<PublicErrorFields> {
@@ -534,7 +560,7 @@ export class SkillHubClient {
     }
   }
 
-  private headers(): HeadersInit {
+  private headers(): Record<string, string> {
     return this.token ? { Authorization: `Bearer ${this.token}` } : {}
   }
 

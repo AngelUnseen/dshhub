@@ -1,10 +1,18 @@
 # 快速开始：安装并使用技能
 
-本页从已有可访问的注册中心开始，完成单个技能的安装、Agent 发现及首次使用检查。不涉及部署注册中心或发布技能。流程终点是 Agent 能读取技能并完成一次具体任务，而不只是 CLI 返回安装成功。
+在 Codex 将要打开的项目根目录操作。准备好 Node.js 18 或更高版本和 npm，公共技能可直接从默认注册中心安装。
+
+1. 运行 `npm install -g @astron-team/skillhub` 安装 CLI，再用 `skillhub search pdf` 查找 PDF 技能。
+2. 从结果中复制技能坐标，用它替换下方命令中的 `@team/example-skill`：`skillhub install @team/example-skill --scope project --agent codex`。
+3. 用 Codex 打开同一项目，按技能说明提供一份示例文件，点名调用该技能并检查输出。
 
 ![选择注册中心、安装文件、确认发现与验收执行的顺序](/diagrams/first-install-flow.svg)
 
 图：每一步均有独立完成标准；后一步失败时，应先定位对应阶段，而不是重新安装全部内容。
+
+接口文档（部署启用了 springdoc 时）位于 `/swagger-ui/index.html`；CLI 使用 `/api/cli/v1/*`，与浏览器会话共享同一套权限和审计。
+
+使用 DeepSeek Harness Web 时，可按 [SkillHub 插件快速上手](https://github.com/iflytek/skillhub/blob/main/plugins/dsh/QUICKSTART.md#中文) 在 DSH 内浏览和安装技能，另有模型路由插件的集成示例。
 
 ## 前置准备
 

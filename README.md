@@ -2,6 +2,7 @@
   <img src="./skillhub-logo.svg" alt="SkillHub Logo" width="120" height="120" />
   <h1>SkillHub</h1>
   <p>An enterprise-grade, open-source agent skill registry — publish, discover, and manage reusable skill packages across your organization. </p>
+  <p><a href="./docs/skillhub/en/quickstart.md">Getting started · Use your first skill in Codex</a></p>
 </div>
 
 <div align="center">
@@ -494,7 +495,7 @@ password defaults.
   <img src="./docs/skillhub/public/diagrams/architecture-overview.png" alt="SkillHub system architecture" width="900" />
 </div>
 
-**Backend (Spring Boot 3.2.3, Java 21):**
+**Backend (Spring Boot 4.1.3, Java 21, optional Spring AI 2.0.3):**
 - Multi-module Maven project with clean architecture
 - Modules: app, domain, auth, search, storage, infra
 - PostgreSQL with Flyway migrations (16 by default, 17 verified)
@@ -599,7 +600,7 @@ skillhub install my-skill --agent dsh --scope user
 
 Project-scoped installs use `<repository>/.dsh/skills`; run them from the repository root. dsh watches its skill roots, so newly installed skills are discovered without restarting the process.
 
-📖 **[Complete DeepSeek Harness Integration Guide →](./docs/dsh-integration-en.md)**
+📖 **[Complete DeepSeek Harness Integration Guide →](./docs/dsh-integration-en.md)** · [Web plugin quickstart and model routing](./plugins/dsh/QUICKSTART.md#english)
 
 ### [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine)
 

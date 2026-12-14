@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Context, Service } from '@deepseek-ai/cordis';
 import * as clientPlugin from '../src/client/index.js';
+import { zhT } from '../src/client/strings.js';
 
 test('layout loss removes only catalog entries and preserves conversation registrations', async () => {
   const ctx = new Context();
@@ -22,11 +23,12 @@ test('layout loss removes only catalog entries and preserves conversation regist
   const removeSkillHub = ctx.provide('remote.skillhub', {} as never);
   const removeSessions = ctx.provide('sessions', { scope: () => undefined } as never);
   const removeUiSession = ctx.provide('uiSession', {} as never);
+  const removeLocale = ctx.provide('locale', { register: () => () => {}, bind: () => zhT } as never);
   const plugin = ctx.plugin(clientPlugin);
   const flush = async () => { await new Promise(resolve => setTimeout(resolve, 25)); };
   try {
     await plugin; await flush();
-    const tools = ['conversation.input.dock/skillhub-case-choices', 'conversation.input.left/skillhub-use-focus', 'tool.call.toolview/astron_skillhub_check_availability', 'tool.call.toolview/astron_skillhub_check_update', 'tool.call.toolview/astron_skillhub_disable', 'tool.call.toolview/astron_skillhub_enable', 'tool.call.toolview/astron_skillhub_install', 'tool.call.toolview/astron_skillhub_list_installed', 'tool.call.toolview/astron_skillhub_operation', 'tool.call.toolview/astron_skillhub_search', 'tool.call.toolview/astron_skillhub_uninstall', 'tool.call.toolview/astron_skillhub_upgrade'];
+    const tools = ['conversation.input.dock/skillhub-case-choices', 'conversation.input.left/skillhub-use-focus', 'tool.call.toolview/astron_skillhub_check_availability', 'tool.call.toolview/astron_skillhub_check_update', 'tool.call.toolview/astron_skillhub_disable', 'tool.call.toolview/astron_skillhub_discover', 'tool.call.toolview/astron_skillhub_enable', 'tool.call.toolview/astron_skillhub_install', 'tool.call.toolview/astron_skillhub_list_installed', 'tool.call.toolview/astron_skillhub_operation', 'tool.call.toolview/astron_skillhub_search', 'tool.call.toolview/astron_skillhub_uninstall', 'tool.call.toolview/astron_skillhub_upgrade'];
     expect([...entries.keys()].sort()).toEqual(tools);
     const original = tools.map(key => entries.get(key));
     for (let cycle = 0; cycle < 2; cycle++) {
@@ -45,6 +47,6 @@ test('layout loss removes only catalog entries and preserves conversation regist
     expect([...entries.keys()].sort()).toEqual(tools);
     await restored.dispose(); expect(entries.size).toBe(0);
   } finally {
-    await plugin.dispose(); await removeUiSession(); await removeSessions(); await removeSkillHub(); await removeRemote(); await slots.dispose();
+    await plugin.dispose(); await removeLocale(); await removeUiSession(); await removeSessions(); await removeSkillHub(); await removeRemote(); await slots.dispose();
   }
 });

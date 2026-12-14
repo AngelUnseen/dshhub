@@ -5,6 +5,7 @@ import com.iflytek.skillhub.auth.rbac.PlatformPrincipal;
 import com.iflytek.skillhub.auth.settings.LocalAuthSettingsService;
 import com.iflytek.skillhub.auth.rbac.PlatformRoleDefaults;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
+import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
 import com.iflytek.skillhub.domain.event.UserActivatedEvent;
 import com.iflytek.skillhub.domain.namespace.GlobalNamespaceMembershipService;
 import com.iflytek.skillhub.domain.user.UserAccount;
@@ -22,6 +23,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -110,6 +112,7 @@ public class LocalAuthService {
             passwordEncoder.encode(password)
         ));
         globalNamespaceMembershipService.ensureMember(user.getId());
+        eventPublisher.publishEvent(new NamespaceEnrollmentIdentityEvent.Activated(user.getId()));
         eventPublisher.publishEvent(new UserActivatedEvent(user.getId(), normalizedUsername, normalizedEmail));
 
         return buildPrincipal(user);
@@ -146,6 +149,39 @@ public class LocalAuthService {
         credential.setLockedUntil(null);
         credentialRepository.save(credential);
         return buildPrincipal(user);
+    }
+
+    public boolean canReauthenticate(String userId) {
+        return authSettings.current().passwordLoginEnabled()
+                && credentialRepository.existsByUserId(userId)
+                && userAccountRepository.findById(userId)
+                        .filter(LocalAuthService::isUsableForReauthentication).isPresent();
+    }
+
+    /** Verifies the current account's credential without creating or rotating a session. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW, noRollbackFor = AuthFlowException.class)
+    public void reauthenticate(String userId, String password) {
+        authSettings.requirePasswordLogin();
+        // Account merge locks the user before modifying related credentials.
+        userAccountRepository.findLockedFreshById(userId)
+                .filter(LocalAuthService::isUsableForReauthentication)
+                .orElseThrow(this::invalidCredentials);
+        LocalCredential credential = credentialRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(this::invalidCredentials);
+        ensureNotLocked(credential);
+
+        if (password == null || !passwordEncoder.matches(password, credential.getPasswordHash())) {
+            handleFailedLogin(credential);
+            throw invalidCredentials();
+        }
+
+        credential.setFailedAttempts(0);
+        credential.setLockedUntil(null);
+        credentialRepository.save(credential);
+    }
+
+    private static boolean isUsableForReauthentication(UserAccount user) {
+        return user.isActive() && !user.isSystemAccount() && user.getMergedToUserId() == null;
     }
 
     /**

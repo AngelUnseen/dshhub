@@ -3,8 +3,8 @@
 ## 1. 技术基线
 
 - JDK: 21
-- Framework: Spring Boot 3.x（最新稳定版）
-- Security: Spring Security + spring-boot-starter-oauth2-client
+- Framework: Spring Boot 4.1.3, Spring AI 2.0.3
+- Security: Spring Security + spring-boot-starter-security-oauth2-client
 - Database: PostgreSQL 16.x
 - Cache/Session: Redis 7.x（一期必须依赖，用于 Session 存储 + 分布式锁 + 幂等去重）
 - Object Storage: `LocalFile` + S3 协议兼容对象存储双实现
@@ -24,6 +24,7 @@ server/
 ├── skillhub-auth                # OAuth2 认证 + RBAC + 授权判定
 ├── skillhub-search              # 搜索 SPI + PostgreSQL 全文实现
 ├── skillhub-storage             # 对象存储抽象 + LocalFile/S3 双实现
+├── skillhub-notification        # 通知模型、投递与邮件策略
 ├── skillhub-infra               # JPA、通用工具、配置基础
 └── skillhub-github-sync         # GitHub 来源与同步控制面模型；仍在 Java 应用进程内
 ```
@@ -102,7 +103,6 @@ web/
 │   ├── app/              # 路由、全局 Provider、布局
 │   ├── pages/            # 页面入口
 │   ├── features/         # 搜索、上传、版本管理、审核等业务功能
-│   ├── entities/         # skill、user、namespace 等领域展示逻辑
 │   ├── shared/           # 通用组件、hooks、工具
 │   └── api/              # openapi-typescript 生成的类型 + openapi-fetch 客户端
 ├── package.json
@@ -145,7 +145,7 @@ skillhub/
 单机运行时统一入口：
 - `http://localhost/` → Web 容器（Nginx）
 - `http://localhost/api/*` → Web 容器反向代理到 Spring Boot
-- `http://localhost:8080/actuator/health` → 后端健康检查
+- `http://localhost:8080/api/v1/health` → 后端健康检查
 
 单机运行时默认使用 `docker` profile：
 - `docker` 负责容器运行时初始化，例如首个管理员账户

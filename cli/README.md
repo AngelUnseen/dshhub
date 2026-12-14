@@ -86,7 +86,7 @@ retain that prefix when following application-relative download URLs.
 
 ## 🔐 Authentication
 
-`skillhub login` uses OAuth Device Flow only when no API token is resolved from arguments, environment variables, or saved credentials for the selected registry. An invalid resolved token does not automatically fall back to Device Flow. Token resolution priority for
+`skillhub login` resolves a token from arguments, environment variables, or saved credentials for the selected registry, and starts OAuth Device Flow when none is resolved. A saved credential that the registry rejects with HTTP 401 does not dead-end the command: `login` reports it and continues with Device Flow, leaving the saved credential on disk until a new login succeeds. A token supplied by `--token` or `SKILLHUB_TOKEN` is never replaced automatically: the CLI names the rejected input and explains how to retry without it. HTTP 403 is a permission denial and does not start a new login. Token resolution priority for
 explicit token-based login and all other authenticated commands is:
 
 1. `--token <token>` command-line argument
@@ -169,6 +169,14 @@ skillhub search pdf --json
 ```
 
 Output format: `namespace/slug  version  summary`
+
+On a registry with task discovery enabled, use a READ token to find versioned skills for a natural-language task. The text output includes each match reason. `--json` returns `ok`, an ordered `items` array and `nextCursor` when candidates remain. To continue, repeat the same command with `--cursor <nextCursor>`, even after an empty page. `--limit` sets the page size and `--top-k` sets the candidate window.
+
+```bash
+skillhub discover "Turn meeting notes into assigned action items" --limit 5 --source platform --locale en
+```
+
+`discover` fails with a validation error when the registry has no task-discovery route (the current SaaS deployment answers 405); task discovery must be enabled on the server. `--skill-id` on `install` and `publish` requires the registry to advertise `skill-exact-addressing-v1` at `/.well-known/clawhub.json`; the current SaaS deployment and servers that predate the capability advertisement (v0.2.32) are rejected before any installation or publish request.
 
 ## 📥 Install Skills
 
@@ -541,6 +549,43 @@ skillhub doctor
 
 Versions are tracked per target. Doctor reports recovery problems; it does not download or upgrade skills.
 
+### Read-only Health Diagnosis
+
+```bash
+skillhub doctor --health
+skillhub doctor --health --registry https://skillhub.example.com --json
+skillhub doctor --health --offline --json
+```
+
+`--health` selects diagnosis instead of inventory maintenance. It reports the actual config,
+credential and inventory paths, registry/credential sources, selected-registry connectivity and
+registered installation findings. It never repairs files, creates inventory backups, locks an
+installation, removes credentials or starts login. `--offline` makes no network requests and
+marks connectivity and identity checks as skipped; it does not certify a saved token.
+
+Online diagnosis makes one identity request to the selected registry with a five-second limit.
+Redirects are refused, credentials and raw server error bodies are not printed, and no optional
+GitHub/Suite or server-internal health endpoints are probed. A successful identity check does not
+certify publish/delete permissions. Read access does not prove future write access.
+
+Missing login, modified content and legacy missing integrity baselines are warnings, not automatic
+repairs. Unsafe, unreadable or inconsistent installations are failures. Both enabled and disabled
+installations retain their state. Only records for the selected registry are inspected.
+
+Health JSON is one stdout object with `schemaVersion: 1`, `mode: "health"`, `ok`, `registry`,
+`registrySource`, `credentialSource`, `paths`, `checks` and `exitCode`. Checks use `pass`, `warn`,
+`fail` or `skipped`, with stable `id`/`code`, a safe message and an optional next step. Failed
+health runs still print the complete JSON report to stdout without stderr chatter.
+
+Exit 0 means no failed checks (warnings and skipped checks can remain). When failures coexist,
+the priority is filesystem 4, authentication 2, network 3, then other HTTP/protocol failures 1.
+Usage errors remain exit 5. Plain `doctor --json` retains its existing inventory schema; health-only
+options `--offline`, `--registry` and `--token` require `--health` so they cannot trigger maintenance.
+
+If a stored credential is rejected with HTTP 401, registry-scoped login starts sign-in again;
+logout is not required. HTTP 403 calls for checking permissions, not replacing the credential. Argument/environment overrides are identified separately. Diagnosis does not start login or alter credentials. `whoami` remains the direct identity command and `outdated` remains
+the installed-update check.
+
 ## 🚢 Publishing
 
 ```bash
@@ -552,6 +597,9 @@ skillhub publish ./my-skill.zip --namespace myspace
 
 # Specify visibility
 skillhub publish ./my-skill --namespace myspace --visibility private
+
+# Record what changed in this version (shown in the skill's version list)
+skillhub publish ./my-skill --namespace myspace --changelog "Fixed the parser, added a regression test"
 ```
 
 Visibility options:
@@ -605,13 +653,15 @@ Update mechanism:
 | `skillhub logout [--registry <url>] [--json]` | Remove token for specified registry |
 | `skillhub whoami [--registry <url>] [--token <token>] [--json]` | Validate current token and display user information |
 | `skillhub search [query] [--registry <url>] [--token <token>] [--limit <n>] [--json]` | Search published skills |
-| `skillhub install <coordinate> [--scope <user\|project>] [--namespace <slug>] [--version <v>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]` | Install a skill |
+| `skillhub discover <task> [--registry <url>] [--token <token>] [--limit <n>] [--top-k <n>] [--cursor <cursor>] [--locale <tag>] [--namespace <slug>] [--source <source>] [--json]` | Discover installable skill versions for a task |
+| `skillhub install <coordinate> [--scope <user\|project>] [--namespace <slug>] [--version <v>] [--skill-id <id>] [--agent <profile>] [--dir <path>] [--force] [--registry <url>] [--token <token>] [--json]` | Install a skill |
 | `skillhub upgrade <coordinate...> [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--check] [--force] [--json]` | Upgrade explicitly selected installed skills |
 | `skillhub outdated [--namespace <slug>] [--agent <profile>] [--dir <path>] [--registry <url>] [--token <token>] [--json]` | List installed skills with newer registry versions (read-only) |
 | `skillhub list [--agent <profile>] [--dir <path>] [--registry <url>] [--json]` | List installed skills |
 | `skillhub remove <coordinate> [--agent <profile>] [--all] [--remote] [--hard] [--namespace <slug>] [--registry <url>] [--token <token>] [--json]` | Remove a skill |
 | `skillhub doctor [--json]` | Scan project metadata and merge into inventory, preserving entries outside the scan |
-| `skillhub publish <path> [--namespace <slug>] [--visibility <v>] [--registry <url>] [--token <token>] [--json]` | Publish a skill |
+| `skillhub doctor --health [--offline] [--registry <url>] [--token <token>] [--json]` | Read-only health diagnosis; does not repair inventory or start login |
+| `skillhub publish <path> [--namespace <slug>] [--visibility <v>] [--changelog <text>] [--registry <url>] [--token <token>] [--json]` | Publish a skill |
 | `skillhub sync pull --namespace <slug> [--skill <slug>]... [options]` | Pull explicitly selected skills from a non-global namespace |
 | `skillhub sync <status\|diff\|push> --namespace <slug> [options]` | Inspect or push a non-global namespace workspace |
 | `skillhub suite <install\|check\|upgrade\|remove> <coordinate> [options]` | Manage a pinned Skill Suite installation |

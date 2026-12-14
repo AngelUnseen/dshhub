@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   versions: [] as SkillSuiteVersion[],
   submit: { mutateAsync: vi.fn(), isPending: false },
   suiteLabels: [] as Array<{ slug: string; type: string; displayName: string }>,
-  entryGuideCalls: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }))
@@ -47,6 +46,20 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/features/skill/markdown-renderer', () => ({
   MarkdownRenderer: ({ content }: { content: string }) => <div data-testid="suite-overview">{content}</div>,
 }))
+vi.mock('@/features/skill/skill-instructions', () => ({
+  SkillInstructions: ({ namespace, slug, version, available }: {
+    namespace: string
+    slug: string
+    version?: string
+    available: boolean
+  }) => (
+    <div data-testid="suite-entry-instructions">
+      {available
+        ? `SKILL.md @${namespace}/${slug}@${version}`
+        : 'suite.entryGuideUnavailable'}
+    </div>
+  ),
+}))
 vi.mock('@/features/auth/use-auth', () => ({ useAuth: () => ({ user: null, hasRole: () => false }) }))
 vi.mock('@/shared/hooks/use-label-queries', () => ({
   useSuiteLabels: () => ({ data: mocks.suiteLabels }),
@@ -55,9 +68,6 @@ vi.mock('@/shared/hooks/use-suite-queries', () => ({
   useSuiteDetail: () => mocks.detail,
   useSuiteVersions: () => ({ data: mocks.versions }),
   useSubmitSuite: () => mocks.submit,
-}))
-vi.mock('@/shared/hooks/use-skill-queries', () => ({
-  useSkillFile: (...args: unknown[]) => mocks.entryGuideCalls(...args),
 }))
 
 function suite(): SkillSuite {
@@ -137,7 +147,7 @@ describe('SuiteDetailPage', () => {
     window.__SKILLHUB_RUNTIME_CONFIG__ = originalRuntimeConfig
   })
 
-  it('shows Suite labels and separates overview, members, and versions', () => {
+  it('shows Suite labels and separates overview, instructions, members, and versions', () => {
     mocks.detail = { data: suite(), isLoading: false, error: null }
     mocks.versions = versions()
     mocks.suiteLabels = [{ slug: 'healthcare', type: 'RECOMMENDED', displayName: '医疗健康' }]
@@ -145,23 +155,52 @@ describe('SuiteDetailPage', () => {
     render(<SuiteDetailPage />)
 
     expect(screen.getByText('医疗健康')).not.toBeNull()
-    expect(screen.getAllByRole('tab')).toHaveLength(3)
+    expect(screen.getAllByRole('tab')).toHaveLength(4)
     expect(screen.getByTestId('suite-overview').textContent).toContain('Run the entry skill first.')
-    expect(screen.queryByText('Structures medical records.')).toBeNull()
+    expect(screen.getByTestId('suite-overview').textContent).not.toContain('Structures medical records.')
   })
 
-  it('does not fetch or embed the Entry Skill SKILL.md in the Suite overview', () => {
+  it('keeps the entry skill out of the header and surfaces it in the Instructions tab', () => {
     mocks.detail = { data: suite(), isLoading: false, error: null }
 
     render(<SuiteDetailPage />)
 
-    expect(mocks.entryGuideCalls).not.toHaveBeenCalled()
-    expect(screen.getByText('suite.startWithEntry')).not.toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'suite.viewPinnedVersion' }))
-    expect(mocks.navigate).toHaveBeenCalledWith(expect.objectContaining({
-      to: '/space/$namespace/$slug',
-      search: expect.objectContaining({ version: '1.0.0' }),
-    }))
+    // Header no longer carries an entry-skill card.
+    expect(document.querySelectorAll('[data-analytics-id="suite.entry.card"]')).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'suite.viewEntryInstructions' })).toBeNull()
+
+    // The Instructions tab exists and is the entry skill's only surface.
+    const instructionsTab = screen.getByRole('tab', { name: 'suite.tabInstructions' })
+    fireEvent.click(instructionsTab)
+
+    expect(screen.getByText('suite.entryGuideTitle')).not.toBeNull()
+    expect(screen.getByTestId('suite-entry-instructions').textContent)
+      .toContain('SKILL.md @global/medical-records@1.0.0')
+    expect(screen.getByText('Structures medical records.')).not.toBeNull()
+  })
+
+  it('lists members in pinned order and marks the entry step without repeating its summary', () => {
+    mocks.detail = { data: suite(), isLoading: false, error: null }
+
+    render(<SuiteDetailPage />)
+
+    const steps = screen.getAllByRole('listitem')
+    expect(steps[0].textContent).toContain('Medical Records')
+    expect(steps[0].textContent).toContain('suite.entryRoleHint')
+    expect(steps[0].textContent).not.toContain('Structures medical records.')
+    expect(steps[1].textContent).toContain('deleted-helper')
+  })
+
+  it('does not load the entry SKILL.md until the Instructions tab is opened', () => {
+    mocks.detail = { data: suite(), isLoading: false, error: null }
+
+    render(<SuiteDetailPage />)
+
+    // Instructions content is lazy: no SKILL.md surface while on another tab.
+    expect(screen.queryByTestId('suite-entry-instructions')).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: 'suite.tabInstructions' }))
+    expect(screen.getByTestId('suite-entry-instructions')).not.toBeNull()
   })
 
   it('links a browsable member to its exact pinned version and keeps a deleted member as text', () => {
@@ -250,7 +289,7 @@ describe('SuiteDetailPage', () => {
     render(<SuiteDetailPage />)
     fireEvent.click(screen.getByRole('button', { name: button }))
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('suite.commandCopied'))
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('suite.commandCopied', expect.any(String)))
     expect(execCommand).toHaveBeenCalledWith('copy')
     expect(mocks.toastError).not.toHaveBeenCalled()
     expect(document.querySelector('textarea')).toBeNull()
@@ -264,7 +303,7 @@ describe('SuiteDetailPage', () => {
     render(<SuiteDetailPage />)
     fireEvent.click(screen.getByRole('button', { name: 'suite.copyInstallCommand' }))
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('suite.commandCopied'))
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('suite.commandCopied', expect.any(String)))
     expect(writeText).toHaveBeenCalledWith(
       `skillhub suite install @global/care-workflow --version 1.0.0 --registry ${window.location.origin}`,
     )

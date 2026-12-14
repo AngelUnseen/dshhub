@@ -4,12 +4,14 @@ import com.iflytek.skillhub.auth.entity.Role;
 import com.iflytek.skillhub.auth.entity.UserRoleBinding;
 import com.iflytek.skillhub.auth.repository.RoleRepository;
 import com.iflytek.skillhub.auth.repository.UserRoleBindingRepository;
+import com.iflytek.skillhub.domain.event.NamespaceEnrollmentIdentityEvent;
 import com.iflytek.skillhub.domain.event.UserActivatedEvent;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.shared.exception.DomainNotFoundException;
 import com.iflytek.skillhub.domain.user.UserAccount;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.dto.AdminUserMutationResponse;
 import com.iflytek.skillhub.dto.AdminUserSummaryResponse;
@@ -53,6 +55,7 @@ public class AdminUserAppService {
     private final NotificationEmailPolicyProvider emailPolicy;
     private final NotificationEmailCancellation emailCancellation;
     private final com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle;
+    private final SkillHandoverService handoverService;
 
     public AdminUserAppService(
             AdminUserSearchRepository adminUserSearchRepository,
@@ -62,7 +65,8 @@ public class AdminUserAppService {
             ApplicationEventPublisher eventPublisher,
             NotificationEmailPolicyProvider emailPolicy,
             NotificationEmailCancellation emailCancellation,
-            com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle) {
+            com.iflytek.skillhub.notification.email.NotificationEmailAccountLifecycle emailLifecycle,
+            SkillHandoverService handoverService) {
         this.adminUserSearchRepository = adminUserSearchRepository;
         this.userAccountRepository = userAccountRepository;
         this.userRoleBindingRepository = userRoleBindingRepository;
@@ -71,6 +75,7 @@ public class AdminUserAppService {
         this.emailPolicy = emailPolicy;
         this.emailCancellation = emailCancellation;
         this.emailLifecycle = emailLifecycle;
+        this.handoverService = handoverService;
     }
 
     @Transactional(readOnly = true)
@@ -99,7 +104,8 @@ public class AdminUserAppService {
 
     @Transactional
     public AdminUserMutationResponse updateUserRole(String userId, String roleCode, Set<String> actorPlatformRoles) {
-        UserAccount user = loadUser(userId);
+        UserAccount user = userAccountRepository.findLockedFreshById(userId)
+                .orElseThrow(() -> new DomainNotFoundException("error.admin.user.notFound", userId));
         rejectSystemAccountMutation(user);
         String normalizedRoleCode = normalizeRoleCode(roleCode);
         boolean targetHasSuperAdminRole = userRoleBindingRepository.findByUserId(user.getId()).stream()
@@ -132,11 +138,19 @@ public class AdminUserAppService {
         UserStatus previousStatus = user.getStatus();
         user.setStatus(nextStatus);
         userAccountRepository.save(user);
+        if (previousStatus == UserStatus.PENDING && nextStatus == UserStatus.DISABLED) {
+            eventPublisher.publishEvent(new NamespaceEnrollmentIdentityEvent.Pending(userId));
+        }
+        if (nextStatus != UserStatus.ACTIVE) {
+            handoverService.invalidateForAccountStatus(userId, "ACCOUNT_INACTIVE");
+        }
         if (nextStatus != UserStatus.ACTIVE) {
             emailCancellation.cancelCategories(userId, Set.of(NotificationCategory.values()));
         }
         if (nextStatus == UserStatus.ACTIVE && previousStatus != UserStatus.ACTIVE) {
             emailLifecycle.markActive(userId);
+            eventPublisher.publishEvent(new NamespaceEnrollmentIdentityEvent.Approved(
+                    userId, previousStatus == UserStatus.PENDING));
             eventPublisher.publishEvent(
                     new UserActivatedEvent(user.getId(), user.getDisplayName(), user.getEmail()));
         }

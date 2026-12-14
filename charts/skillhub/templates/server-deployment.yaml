@@ -295,6 +295,18 @@ spec:
                   optional: true
             {{- end }}
 
+            # Handover and post-removal ownership conversion
+            - name: SKILLHUB_HANDOVER_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "skillhub.fullname" . }}-config
+                  key: handover-enabled
+            - name: SKILLHUB_OWNERSHIP_CONVERSION_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "skillhub.fullname" . }}-config
+                  key: ownership-conversion-enabled
+
             # Scanner
             - name: SKILLHUB_SECURITY_SCANNER_ENABLED
               valueFrom:
@@ -352,6 +364,56 @@ spec:
                 configMapKeyRef:
                   name: {{ include "skillhub.fullname" . }}-config
                   key: public-base-url
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_ENABLED
+              value: {{ .Values.server.enterpriseCas.enabled | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_SELF_LINK_ENABLED
+              value: {{ .Values.server.enterpriseCas.selfLinkEnabled | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_ALLOWED_ORGANIZATIONS
+              value: {{ join "," .Values.server.enterpriseCas.allowedOrganizations | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_CAS_APPROVED_ENDPOINT_ENTRIES
+              value: {{ join "," .Values.server.enterpriseCas.approvedEndpoints | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_ENABLED
+              value: {{ .Values.server.enterpriseSaml.enabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_ENABLED
+              value: {{ .Values.server.enterpriseOidc.enabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_LOGIN_ENABLED
+              value: {{ .Values.server.enterpriseOidc.loginEnabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_SELF_LINK_ENABLED
+              value: {{ .Values.server.enterpriseOidc.selfLinkEnabled | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_CALLBACK_BASE_URI
+              value: {{ .Values.server.enterpriseOidc.callbackBaseUrl | quote }}
+            - name: SKILLHUB_ENTERPRISE_OIDC_PRIVATE_HOST_ALLOWLIST
+              value: {{ .Values.server.enterpriseOidc.privateHostAllowlist | quote }}
+            {{- if and .Values.server.enterpriseOidc.enabled (not .Values.server.enterpriseSaml.enabled) }}
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.server.enterpriseOidc.envelopeSecretName | quote }}
+                  key: active-key-id
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.server.enterpriseOidc.envelopeSecretName | quote }}
+                  key: keys
+            {{- end }}
+            {{- if .Values.server.enterpriseSaml.enabled }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_PUBLIC_BASE_URL
+              value: {{ .Values.publicBaseUrl | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_ALLOWED_ORGANIZATIONS
+              value: {{ join "," .Values.server.enterpriseSaml.allowedOrganizations | quote }}
+            - name: SKILLHUB_AUTH_ENTERPRISE_SAML_APPROVED_ENDPOINTS
+              value: {{ join "," .Values.server.enterpriseSaml.approvedEndpoints | quote }}
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_ACTIVE_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.server.enterpriseSaml.envelopeSecretName | quote }}
+                  key: active-key-id
+            - name: SKILLHUB_ENTERPRISE_SECRET_ENVELOPE_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.server.enterpriseSaml.envelopeSecretName | quote }}
+                  key: keys
+            {{- end }}
             - name: DEVICE_AUTH_VERIFICATION_URI
               valueFrom:
                 configMapKeyRef:

@@ -3,6 +3,7 @@ package com.iflytek.skillhub.domain.namespace;
 import com.iflytek.skillhub.domain.audit.AuditLogService;
 import com.iflytek.skillhub.domain.review.ReviewAutoPublicationHandoff;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.domain.skill.handover.SkillHandoverService;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.user.UserAccountRepository;
 import org.junit.jupiter.api.Test;
@@ -38,9 +39,26 @@ class NamespaceMemberServiceTest {
     private AuditLogService auditLogService;
     @Mock
     private ReviewAutoPublicationHandoff autoPublicationHandoff;
+    @Mock
+    private SkillHandoverService handoverService;
+    @Mock
+    private com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService conversionService;
 
     @InjectMocks
     private NamespaceMemberService namespaceMemberService;
+
+    @Test
+    void ownerCannotBeDemotedByOrdinaryRoleChange() {
+        Namespace ns = new Namespace("team-a", "Team A", "owner");
+        when(namespaceService.getNamespace(1L)).thenReturn(ns);
+        when(namespaceAccessPolicy.canManageMembers(ns)).thenReturn(true);
+        when(namespaceMemberRepository.findByNamespaceIdAndUserId(1L, "owner"))
+                .thenReturn(Optional.of(new NamespaceMember(1L, "owner", NamespaceRole.OWNER)));
+        assertThrows(DomainBadRequestException.class,
+                () -> namespaceMemberService.updateMemberRole(1L, "owner", NamespaceRole.MEMBER, "admin"));
+        verify(namespaceMemberRepository, never()).save(any());
+        verifyNoInteractions(auditLogService);
+    }
 
     @Test
     void teamAutoPublicationIsAbsentByDefault() {
@@ -193,6 +211,8 @@ class NamespaceMemberServiceTest {
         when(namespaceAccessPolicy.canManageMembers(namespace)).thenReturn(true);
         when(namespaceMemberRepository.findByNamespaceIdAndUserId(namespaceId, userId))
                 .thenReturn(Optional.empty());
+        when(userAccountRepository.findById(userId)).thenReturn(Optional.of(
+                new com.iflytek.skillhub.domain.user.UserAccount(userId, "Alice", null, null)));
         when(namespaceMemberRepository.save(any(NamespaceMember.class)))
                 .thenReturn(new NamespaceMember(namespaceId, userId, role));
 

@@ -23,6 +23,23 @@ export interface AuthMethod {
   actionUrl: string
 }
 
+export interface EnterpriseLoginOption {
+  displayName: string
+  actionUrl: string
+  protocol?: components['schemas']['LoginOption']['protocol']
+}
+
+export interface EnterpriseLoginOrganization {
+  slug: string
+  displayName: string
+  loginOptions: EnterpriseLoginOption[]
+}
+
+export interface EnterpriseLoginDiscovery {
+  publicMethods: AuthMethod[]
+  organizations: EnterpriseLoginOrganization[]
+}
+
 export interface LocalAuthCapabilities {
   passwordLoginEnabled: boolean
   selfRegistrationEnabled: boolean
@@ -357,6 +374,7 @@ export type SkillSuiteReference = Omit<
 }
 
 type GeneratedSkillDetail = components['schemas']['SkillDetailResponse']
+export type GithubUpstreamTag = components['schemas']['UpstreamTag']
 export interface GithubSkillSource {
   ownerLogin: string
   repositoryName: string
@@ -365,6 +383,10 @@ export interface GithubSkillSource {
   syncRevision: number
   licenseStatus: string
   licenseDocuments: Array<{ scope: string; path: string; bundled: boolean }>
+  /** Repository-level tag relation captured at sync time; absent from older servers. */
+  upstreamTag?: GithubUpstreamTag
+  /** Version declared in this Skill's own SKILL.md. */
+  declaredVersion?: string | null
 }
 export type SkillDetail = Omit<
   RequiredGenerated<

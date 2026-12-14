@@ -93,11 +93,6 @@ public class JpaSkillRepositoryAdapter implements SkillRepository {
     }
 
     @Override
-    public Page<Skill> findVisibleByOwnerId(String ownerId, Pageable pageable) {
-        return delegate.findVisibleByOwnerId(ownerId, pageable);
-    }
-
-    @Override
     public void incrementDownloadCount(Long skillId) {
         delegate.incrementDownloadCount(skillId);
     }
@@ -115,6 +110,11 @@ public class JpaSkillRepositoryAdapter implements SkillRepository {
     @Override
     public List<Skill> findBySlug(String slug) {
         return delegate.findBySlug(slug);
+    }
+
+    @Override
+    public List<Skill> findBySourceSkillIdIn(List<Long> sourceSkillIds) {
+        return delegate.findBySourceSkillIdIn(sourceSkillIds);
     }
 
     @Override

@@ -15,6 +15,7 @@ import com.iflytek.skillhub.domain.review.ReviewTask;
 import com.iflytek.skillhub.domain.review.ReviewTaskRepository;
 import com.iflytek.skillhub.domain.review.TeamAutoPublicationPolicy;
 import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
+import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.skill.*;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadata;
 import com.iflytek.skillhub.domain.skill.metadata.SkillMetadataParser;
@@ -84,6 +85,10 @@ class SkillPublishServiceTest {
     private ApplicationEventPublisher eventPublisher;
     @Mock
     private SkillStorageDeletionCompensationService compensationService;
+    @Mock
+    private org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService> conversionRestriction;
+    private final com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy ownerAccess =
+            org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class);
 
     private SkillPublishService service;
     private ObjectMapper objectMapper;
@@ -91,8 +96,24 @@ class SkillPublishServiceTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        service = new SkillPublishService(org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy.class), namespaceRepository,
-                namespaceMemberRepository,
+        // Default responsibility mirrors the real policy for these fixtures; individual tests can
+        // still override it to model a departed owner or a pending conversion.
+        lenient().when(ownerAccess.isResponsible(
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(invocation -> {
+                    com.iflytek.skillhub.domain.skill.Skill skill = invocation.getArgument(0);
+                    String user = invocation.getArgument(1);
+                    return user != null && (user.equals(skill.getOwnerId())
+                            || (skill.isNamespaceOwned() && user.equals(skill.getMaintainerId())));
+                });
+        lenient().when(conversionRestriction.getIfAvailable()).thenReturn(null);
+        service = new SkillPublishService(ownerAccess,
+                conversionRestriction,
+                namespaceRepository,
+                com.iflytek.skillhub.domain.namespace.NamespaceAccessTestSupport
+                        .manual(namespaceMemberRepository),
+
                 skillRepository,
                 skillVersionRepository,
                 skillFileRepository,
@@ -108,6 +129,7 @@ class SkillPublishServiceTest {
                 CLOCK
         );
         lenient().when(securityScanService.isEnabled()).thenReturn(true);
+        lenient().when(skillMetadataParser.getMaxOverviewLength()).thenReturn(20_000);
         lenient().when(skillVersionRepository.findBySkillIdAndStatus(anyLong(), eq(SkillVersionStatus.PENDING_REVIEW)))
                 .thenReturn(List.of());
         lenient().when(reviewTaskRepository.save(any(ReviewTask.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -2412,5 +2434,192 @@ class SkillPublishServiceTest {
         Field idField = entity.getClass().getDeclaredField("id");
         idField.setAccessible(true);
         idField.set(entity, id);
+    }
+
+    @Test
+    void publishFromEntries_SelectedSkillIdUpdatesThatRecord() throws Exception {
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        Skill own = new Skill(1L, "sample", "publisher", SkillVisibility.NAMESPACE_ONLY);
+        setId(own, 7L);
+        own.setLatestVersionId(70L);
+        Skill other = new Skill(1L, "sample", "someone-else", SkillVisibility.NAMESPACE_ONLY);
+        setId(other, 8L);
+        stubTeamPublish(member, own, "1.0.1");
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own, other));
+        lenient().when(skillVersionRepository.findBySkillIdAndStatus(
+                org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.eq(SkillVersionStatus.PUBLISHED)))
+                .thenReturn(List.of());
+
+        SkillPublishService.PublishResult result = service.publishFromEntries(
+                "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
+                true, null, null, null, false, 7L);
+
+        assertEquals(7L, result.skillId());
+    }
+
+    @Test
+    void publishFromEntries_RejectsAResponsibilityThatHasEnded() throws Exception {
+        // A departed owner or a pending removal conversion leaves the historical owner id intact,
+        // so the write must be refused by responsibility rather than by that id.
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        Skill own = new Skill(1L, "sample", "publisher", SkillVisibility.NAMESPACE_ONLY);
+        setId(own, 7L);
+        own.setLatestVersionId(70L);
+        stubTeamPublish(member, own, "1.0.1");
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own));
+        when(ownerAccess.isResponsible(own, "publisher")).thenReturn(false);
+
+        DomainBadRequestException error = assertThrows(DomainBadRequestException.class, () -> service.publishFromEntries(
+                "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
+                true, null, null, null, false, 7L));
+        assertEquals("error.skill.notFound", error.messageCode());
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void publishFromEntries_RejectsSelectedRecordOfAnotherOwner() throws Exception {
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        Skill own = new Skill(1L, "sample", "publisher", SkillVisibility.NAMESPACE_ONLY);
+        setId(own, 7L);
+        Skill other = new Skill(1L, "sample", "someone-else", SkillVisibility.NAMESPACE_ONLY);
+        setId(other, 8L);
+        stubTeamPublish(member, own, "1.0.1");
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own, other));
+
+        // Fails exactly like an id that does not exist, so the id confirms nothing (REQ-ADDR-02).
+        DomainBadRequestException error = assertThrows(DomainBadRequestException.class, () -> service.publishFromEntries(
+                "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
+                true, null, null, null, false, 8L));
+        assertEquals("error.skill.notFound", error.messageCode());
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void publishFromEntries_RejectsUnknownSelectedRecord() throws Exception {
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        Skill own = new Skill(1L, "sample", "publisher", SkillVisibility.NAMESPACE_ONLY);
+        setId(own, 7L);
+        stubTeamPublish(member, own, "1.0.1");
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(own));
+
+        assertThrows(DomainBadRequestException.class, () -> service.publishFromEntries(
+                "team", teamEntries("1.0.1"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(),
+                true, null, null, null, false, 999L));
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void slugOnlyUploadOffersOnlyTheRecordTheCallerMaintains() throws Exception {
+        TwoMaintainedRecords records = twoPublishedNamespaceRecords();
+
+        SkillSelectionRequiredException error = assertThrows(SkillSelectionRequiredException.class,
+                () -> service.publishFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.NAMESPACE_ONLY, Set.of(), true));
+
+        assertEquals("error.skill.selectionRequired", error.messageCode());
+        assertEquals(List.of(202L), error.candidates().stream()
+                .map(SkillSelectionRequiredException.Candidate::skillId).toList());
+        verify(skillRepository, never()).save(any(Skill.class));
+        verify(skillVersionRepository, never()).save(any());
+        assertEquals(2020L, records.maintained().getLatestVersionId());
+    }
+
+    @Test
+    void selectedMaintainedRecordGetsTheVersionDespiteAnotherPublishedRecord() throws Exception {
+        TwoMaintainedRecords records = twoPublishedNamespaceRecords();
+
+        SkillPublishService.PublishResult result = service.publishFromEntries("team", teamEntries("2.0.0"),
+                "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(), true, null, null, null, false, 202L);
+
+        assertEquals(202L, result.skillId());
+        ArgumentCaptor<SkillVersion> saved = ArgumentCaptor.forClass(SkillVersion.class);
+        verify(skillVersionRepository, atLeastOnce()).save(saved.capture());
+        assertTrue(saved.getAllValues().stream().allMatch(version -> version.getSkillId().equals(202L)));
+        assertEquals(2030L, records.foreign().getLatestVersionId());
+    }
+
+    @Test
+    void selectingARecordTheCallerDoesNotMaintainFailsLikeAMissingId() throws Exception {
+        twoPublishedNamespaceRecords();
+
+        DomainBadRequestException foreign = assertThrows(DomainBadRequestException.class,
+                () -> service.publishFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.NAMESPACE_ONLY, Set.of(), true, null, null, null, false, 203L));
+        DomainBadRequestException missing = assertThrows(DomainBadRequestException.class,
+                () -> service.publishFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.NAMESPACE_ONLY, Set.of(), true, null, null, null, false, 999L));
+
+        assertEquals(missing.messageCode(), foreign.messageCode());
+        assertArrayEquals(missing.messageArgs(), foreign.messageArgs());
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void selectedRecordStillMeetsTheNameConflictWhenItsVisibilityChanges() throws Exception {
+        twoPublishedNamespaceRecords();
+
+        DomainBadRequestException error = assertThrows(DomainBadRequestException.class,
+                () -> service.publishFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.PUBLIC, Set.of(), true, null, null, null, false, 202L));
+
+        assertEquals("error.skill.publish.nameConflict", error.messageCode());
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    @Test
+    void tokenPublishWithSkillIdUpdatesThatRecordUnderTheTokenCapabilities() throws Exception {
+        twoPublishedNamespaceRecords();
+
+        SkillPublishService.PublishResult result = service.publishCandidateFromEntries("team",
+                teamEntries("2.0.0"), "publisher", SkillVisibility.NAMESPACE_ONLY, Set.of(), true,
+                null, null, null, false, Set.of(SkillTokenCapabilityPolicy.SUBMIT), 202L);
+
+        assertEquals(202L, result.skillId());
+        assertEquals(202L, savedReviewTask().getSkillId());
+    }
+
+    @Test
+    void tokenPublishWithSkillIdOfAnotherRecordFailsLikeAMissingId() throws Exception {
+        twoPublishedNamespaceRecords();
+
+        DomainBadRequestException error = assertThrows(DomainBadRequestException.class,
+                () -> service.publishCandidateFromEntries("team", teamEntries("2.0.0"), "publisher",
+                        SkillVisibility.NAMESPACE_ONLY, Set.of(), true, null, null, null, false,
+                        Set.of(SkillTokenCapabilityPolicy.SUBMIT, SkillTokenCapabilityPolicy.MANAGE), 203L));
+
+        assertEquals("error.skill.notFound", error.messageCode());
+        verify(skillVersionRepository, never()).save(any());
+    }
+
+    private record TwoMaintainedRecords(Skill maintained, Skill foreign) {
+    }
+
+    /** Namespace-owned 202 (maintained by the publisher) and 203 (someone else), both published. */
+    private TwoMaintainedRecords twoPublishedNamespaceRecords() throws Exception {
+        NamespaceMember member = new NamespaceMember(1L, "publisher", NamespaceRole.MEMBER);
+        stubTeamPublish(member, null, "2.0.0");
+        Skill maintained = Skill.namespaceOwned(1L, "sample", SkillVisibility.NAMESPACE_ONLY);
+        setId(maintained, 202L);
+        maintained.assignMaintainer("publisher");
+        maintained.setLatestVersionId(2020L);
+        Skill foreign = Skill.namespaceOwned(1L, "sample", SkillVisibility.NAMESPACE_ONLY);
+        setId(foreign, 203L);
+        foreign.assignMaintainer("someone-else");
+        foreign.setLatestVersionId(2030L);
+        when(skillRepository.findByNamespaceIdAndSlug(1L, "sample")).thenReturn(List.of(maintained, foreign));
+        lenient().when(skillRepository.findById(202L)).thenReturn(Optional.of(maintained));
+        lenient().when(skillRepository.findById(203L)).thenReturn(Optional.of(foreign));
+        lenient().when(skillVersionRepository.findBySkillIdAndStatus(202L, SkillVersionStatus.PUBLISHED))
+                .thenReturn(List.of(publishedVersion(202L, 2020L)));
+        lenient().when(skillVersionRepository.findBySkillIdAndStatus(203L, SkillVersionStatus.PUBLISHED))
+                .thenReturn(List.of(publishedVersion(203L, 2030L)));
+        return new TwoMaintainedRecords(maintained, foreign);
+    }
+
+    private SkillVersion publishedVersion(Long skillId, Long versionId) throws Exception {
+        SkillVersion version = new SkillVersion(skillId, "1.0.0", "publisher");
+        setId(version, versionId);
+        version.setStatus(SkillVersionStatus.PUBLISHED);
+        return version;
     }
 }

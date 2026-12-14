@@ -15,6 +15,7 @@ import com.iflytek.skillhub.domain.user.UserStatus;
 import com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException;
 import com.iflytek.skillhub.domain.social.event.SkillSubscribedEvent;
 import com.iflytek.skillhub.domain.social.event.SkillUnsubscribedEvent;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,8 +58,9 @@ class SkillSubscriptionServiceTest {
     @BeforeEach
     void setUp() {
         service = new SkillSubscriptionService(subscriptionRepository, skillRepository, eventPublisher,
-                namespaceRepository, namespaceMemberRepository, userAccountRepository,
-                new SubscriptionMetadataAccessPolicy());
+                namespaceRepository, NamespaceAccessTestSupport.manual(namespaceMemberRepository),
+                userAccountRepository,
+                new SubscriptionMetadataAccessPolicy(new com.iflytek.skillhub.domain.skill.VisibilityChecker(skill -> true)));
     }
 
     @Test

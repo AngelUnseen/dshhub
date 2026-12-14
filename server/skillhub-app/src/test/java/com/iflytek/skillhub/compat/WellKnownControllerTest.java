@@ -4,12 +4,16 @@ import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
 import com.iflytek.skillhub.auth.device.DeviceAuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -21,10 +25,10 @@ class WellKnownControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private NamespaceMemberRepository namespaceMemberRepository;
 
-    @MockBean
+    @MockitoBean
     private DeviceAuthService deviceAuthService;
 
     @Test
@@ -32,7 +36,17 @@ class WellKnownControllerTest {
         mockMvc.perform(get("/.well-known/clawhub.json"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.apiBase").value("/api/v1"))
-                .andExpect(jsonPath("$.capabilities[0]").value("skill-suite-v1"));
+                .andExpect(jsonPath("$.capabilities[0]").value("skill-suite-v1"))
+                .andExpect(jsonPath("$.capabilities[1]").value("skill-exact-addressing-v1"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void discoveryCapabilityFollowsConfiguration() {
+        var enabled = new WellKnownController(true).clawhubConfig(new MockHttpServletRequest());
+        var disabled = new WellKnownController(false).clawhubConfig(new MockHttpServletRequest());
+        assertThat((List<String>) enabled.get("capabilities")).contains("skill-discovery-v1");
+        assertThat((List<String>) disabled.get("capabilities")).doesNotContain("skill-discovery-v1");
     }
 
     @Test

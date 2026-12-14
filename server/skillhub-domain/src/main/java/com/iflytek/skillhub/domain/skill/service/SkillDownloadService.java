@@ -23,6 +23,7 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -92,10 +93,29 @@ public class SkillDownloadService {
             String skillSlug,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
+        return downloadLatest(namespaceSlug, skillSlug, null, currentUserId, userNsRoles);
+    }
+
+    public DownloadResult downloadLatest(
+            String namespaceSlug,
+            String skillSlug,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles) {
+        return downloadLatest(namespaceSlug, skillSlug, skillId, currentUserId, userNsRoles, Set.of());
+    }
+
+    public DownloadResult downloadLatest(
+            String namespaceSlug,
+            String skillSlug,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles,
+            Set<String> platformRoles) {
 
         Namespace namespace = findNamespace(namespaceSlug);
-        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId);
-        assertCanDownload(namespace, skill, currentUserId, userNsRoles);
+        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
+        assertCanDownload(namespace, skill, currentUserId, userNsRoles, platformRoles);
 
         if (skill.getLatestVersionId() == null) {
             throw new DomainBadRequestException("error.skill.version.latest.unavailable", skillSlug);
@@ -117,10 +137,31 @@ public class SkillDownloadService {
             String versionStr,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
+        return downloadVersion(namespaceSlug, skillSlug, versionStr, null, currentUserId, userNsRoles);
+    }
+
+    public DownloadResult downloadVersion(
+            String namespaceSlug,
+            String skillSlug,
+            String versionStr,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles) {
+        return downloadVersion(namespaceSlug, skillSlug, versionStr, skillId, currentUserId, userNsRoles, Set.of());
+    }
+
+    public DownloadResult downloadVersion(
+            String namespaceSlug,
+            String skillSlug,
+            String versionStr,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles,
+            Set<String> platformRoles) {
 
         Namespace namespace = findNamespace(namespaceSlug);
-        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId);
-        assertCanDownload(namespace, skill, currentUserId, userNsRoles);
+        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
+        assertCanDownload(namespace, skill, currentUserId, userNsRoles, platformRoles);
 
         SkillVersion version = skillVersionRepository.findBySkillIdAndVersion(skill.getId(), versionStr)
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.version.notFound", versionStr));
@@ -137,10 +178,31 @@ public class SkillDownloadService {
             String tagName,
             String currentUserId,
             Map<Long, NamespaceRole> userNsRoles) {
+        return downloadByTag(namespaceSlug, skillSlug, tagName, null, currentUserId, userNsRoles);
+    }
+
+    public DownloadResult downloadByTag(
+            String namespaceSlug,
+            String skillSlug,
+            String tagName,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles) {
+        return downloadByTag(namespaceSlug, skillSlug, tagName, skillId, currentUserId, userNsRoles, Set.of());
+    }
+
+    public DownloadResult downloadByTag(
+            String namespaceSlug,
+            String skillSlug,
+            String tagName,
+            Long skillId,
+            String currentUserId,
+            Map<Long, NamespaceRole> userNsRoles,
+            Set<String> platformRoles) {
 
         Namespace namespace = findNamespace(namespaceSlug);
-        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, currentUserId);
-        assertCanDownload(namespace, skill, currentUserId, userNsRoles);
+        Skill skill = resolveVisibleSkill(namespace.getId(), skillSlug, skillId, currentUserId);
+        assertCanDownload(namespace, skill, currentUserId, userNsRoles, platformRoles);
 
         SkillTag tag = skillTagRepository.findBySkillIdAndTagName(skill.getId(), tagName)
                 .orElseThrow(() -> new DomainBadRequestException("error.skill.tag.notFound", tagName));
@@ -193,7 +255,9 @@ public class SkillDownloadService {
         if (objectStorageService.exists(storageKey)) {
             ObjectMetadata metadata = objectStorageService.getMetadata(storageKey);
             String filename = buildFilename(skill, version);
-            String presignedUrl = objectStorageService.generatePresignedUrl(storageKey, Duration.ofMinutes(10), filename);
+            // Pass no explicit expiry so the storage provider applies its configured lifetime
+            // (SKILLHUB_STORAGE_S3_PRESIGN_EXPIRY); a hard-coded window ignores that setting.
+            String presignedUrl = objectStorageService.generatePresignedUrl(storageKey, null, filename);
             result = new DownloadResult(
                     () -> objectStorageService.getObject(storageKey),
                     filename,
@@ -295,11 +359,19 @@ public class SkillDownloadService {
                                    Skill skill,
                                    String currentUserId,
                                    Map<Long, NamespaceRole> userNsRoles) {
+        assertCanDownload(namespace, skill, currentUserId, userNsRoles, Set.of());
+    }
+
+    private void assertCanDownload(Namespace namespace,
+                                   Skill skill,
+                                   String currentUserId,
+                                   Map<Long, NamespaceRole> userNsRoles,
+                                   Set<String> platformRoles) {
         if (currentUserId == null && !isAnonymousDownloadAllowed(skill)) {
             throw new DomainForbiddenException("error.skill.access.denied", skill.getSlug());
         }
-        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles)) {
-            throw new DomainForbiddenException("error.skill.access.denied", skill.getSlug());
+        if (!visibilityChecker.canAccess(skill, currentUserId, userNsRoles, platformRoles)) {
+            throw VisibilityChecker.readDenied(skill, visibilityChecker.isDepartedOwner(skill, currentUserId));
         }
         if (namespace.getStatus() == NamespaceStatus.ARCHIVED
                 && !isNamespaceMember(namespace.getId(), currentUserId, userNsRoles)) {
@@ -316,9 +388,14 @@ public class SkillDownloadService {
     }
 
     private Skill resolveVisibleSkill(Long namespaceId, String slug, String currentUserId) {
+        return resolveVisibleSkill(namespaceId, slug, null, currentUserId);
+    }
+
+    private Skill resolveVisibleSkill(Long namespaceId, String slug, Long skillId, String currentUserId) {
         return skillSlugResolutionService.resolve(
                 namespaceId,
                 slug,
+                skillId,
                 currentUserId,
                 SkillSlugResolutionService.Preference.CURRENT_USER);
     }
@@ -345,13 +422,13 @@ public class SkillDownloadService {
                 }
             }
             case DRAFT, REJECTED -> {
-                if (!skill.getOwnerId().equals(currentUserId) || version.getYankedAt() != null) {
-                    throw new DomainForbiddenException("error.skill.access.denied", skill.getSlug());
+                if (!visibilityChecker.canReadAsOwner(skill, currentUserId) || version.getYankedAt() != null) {
+                    throw VisibilityChecker.readDenied(skill, visibilityChecker.isDepartedOwner(skill, currentUserId));
                 }
             }
             case UPLOADED, PENDING_REVIEW -> {
                 if (!canManageSkillDraft(skill, currentUserId, userNsRoles)) {
-                    throw new DomainForbiddenException("error.skill.access.denied", skill.getSlug());
+                    throw VisibilityChecker.readDenied(skill, visibilityChecker.isDepartedOwner(skill, currentUserId));
                 }
             }
             default -> throw new DomainBadRequestException("error.skill.version.notDownloadable", version.getVersion());
@@ -362,10 +439,8 @@ public class SkillDownloadService {
         if (currentUserId == null) {
             return false;
         }
-        if (skill.getOwnerId().equals(currentUserId)) {
-            return true;
-        }
         NamespaceRole role = userNsRoles == null ? null : userNsRoles.get(skill.getNamespaceId());
-        return role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN;
+        return role == NamespaceRole.OWNER || role == NamespaceRole.ADMIN
+                || visibilityChecker.canReadAsOwner(skill, currentUserId);
     }
 }

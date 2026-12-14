@@ -1,7 +1,11 @@
 package com.iflytek.skillhub.service;
 
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
+import com.iflytek.skillhub.domain.shared.exception.DomainBadRequestException;
 import com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy;
 import com.iflytek.skillhub.domain.namespace.Namespace;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.repository.StarredSkillQueryRepository;
 import java.util.Map;
@@ -46,6 +50,7 @@ public class MySkillAppService {
     private final HiddenSkillQueryRepository hiddenSkillQueryRepository;
     private final SkillLifecycleProjectionService skillLifecycleProjectionService;
     private final NamespaceRepository namespaceRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final SkillSuiteMembershipProjectionService suiteMembershipProjection;
 
     public MySkillAppService(
@@ -57,23 +62,8 @@ public class MySkillAppService {
             MySkillQueryRepository mySkillQueryRepository,
             HiddenSkillQueryRepository hiddenSkillQueryRepository,
             SkillLifecycleProjectionService skillLifecycleProjectionService,
-            NamespaceRepository namespaceRepository) {
-        this(ownerAccess, skillRepository, skillVersionRepository, starredSkillQueryRepository,
-                skillSubscriptionRepository, mySkillQueryRepository, hiddenSkillQueryRepository,
-                skillLifecycleProjectionService, namespaceRepository, null);
-    }
-
-    @org.springframework.beans.factory.annotation.Autowired
-    public MySkillAppService(
-            SkillOwnerAccessPolicy ownerAccess,
-            SkillRepository skillRepository,
-            SkillVersionRepository skillVersionRepository,
-            StarredSkillQueryRepository starredSkillQueryRepository,
-            SkillSubscriptionRepository skillSubscriptionRepository,
-            MySkillQueryRepository mySkillQueryRepository,
-            HiddenSkillQueryRepository hiddenSkillQueryRepository,
-            SkillLifecycleProjectionService skillLifecycleProjectionService,
             NamespaceRepository namespaceRepository,
+            NamespaceAccessService namespaceAccessService,
             SkillSuiteMembershipProjectionService suiteMembershipProjection) {
         this.suiteMembershipProjection = suiteMembershipProjection;
         this.ownerAccess = ownerAccess;
@@ -85,6 +75,24 @@ public class MySkillAppService {
         this.hiddenSkillQueryRepository = hiddenSkillQueryRepository;
         this.skillLifecycleProjectionService = skillLifecycleProjectionService;
         this.namespaceRepository = namespaceRepository;
+        this.namespaceAccessService = namespaceAccessService;
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public PageResponse<SkillSummaryResponse> listTokenUploads(String userId, int page, int size,
+                                                               String filter, String keyword, String namespace) {
+        if (!"all".equals(filter) || namespace == null || namespace.isBlank() || page < 0 || size < 1
+                || size > 100 || (long) page * size > Integer.MAX_VALUE) {
+            throw new DomainBadRequestException("error.badRequest");
+        }
+        var selected = mySkillQueryRepository.findOwnedNamespaceSkills(
+                userId,
+                namespace,
+                namespaceAccessService.rolesForUser(userId).keySet(),
+                keyword == null ? "" : keyword.strip().toLowerCase(java.util.Locale.ROOT),
+                PageRequest.of(page, size));
+        return new PageResponse<>(mySkillQueryRepository.getSkillSummaries(selected.getContent(), userId),
+                selected.getTotalElements(), page, size);
     }
 
     public PageResponse<SkillSummaryResponse> listMySkills(String userId, int page, int size) {
@@ -107,16 +115,19 @@ public class MySkillAppService {
                                                            String namespace,
                                                            java.util.Set<String> platformRoles) {
         MySkillFilter normalizedFilter = parseFilter(filter);
+        Set<Long> accessibleNamespaceIds = namespaceAccessService.rolesForUser(userId).keySet();
 
         Page<Skill> skillPage;
         if (normalizedFilter == MySkillFilter.PENDING_REVIEW) {
-            skillPage = mySkillQueryRepository.findPendingSkills(userId, keyword, resolveNamespaceId(namespace), PageRequest.of(page, size));
+            skillPage = mySkillQueryRepository.findPendingSkills(
+                    userId, keyword, resolveNamespaceId(namespace), accessibleNamespaceIds, PageRequest.of(page, size));
         } else if (normalizedFilter == MySkillFilter.HIDDEN) {
             skillPage = listHiddenSkills(page, size, keyword, namespace, platformRoles);
         } else if (normalizedFilter == MySkillFilter.ALL
                 && (keyword == null || keyword.isBlank())
                 && (namespace == null || namespace.isBlank())) {
-            skillPage = skillRepository.findVisibleByOwnerId(userId, PageRequest.of(page, size));
+            skillPage = mySkillQueryRepository.findOwnedReadableSkills(
+                    userId, accessibleNamespaceIds, PageRequest.of(page, size));
         } else {
             skillPage = filterSkills(userId, page, size, normalizedFilter, keyword, namespace, platformRoles);
         }
@@ -126,12 +137,14 @@ public class MySkillAppService {
                 : mySkillQueryRepository.getSkillSummaries(skillPage.getContent(), userId);
 
         if (normalizedFilter != MySkillFilter.HIDDEN) {
-            var managementStates = mySkillQueryRepository.getManagementStates(skillPage.getContent(), userId);
+            var managementStates = mySkillQueryRepository.getManagementStates(
+                    skillPage.getContent(), userId, accessibleNamespaceIds);
             Map<Long, Skill> skillsById = skillPage.getContent().stream()
                     .collect(java.util.stream.Collectors.toMap(Skill::getId, skill -> skill));
             items = items.stream().map(item -> {
-                var state = managementStates.get(item.id());
                 boolean readOnly = ownerAccess.isReadOnly(skillsById.get(item.id()), userId, platformRoles);
+                // An owner who has left sees only what is public: no pending requests or promotion links.
+                var state = readOnly ? null : managementStates.get(item.id());
                 return item.withManagementState(new SkillSummaryResponse.ManagementState(
                         state == null ? null : state.requestedVisibility(),
                         state == null ? null : state.reviewTaskId(),
@@ -209,12 +222,21 @@ public class MySkillAppService {
         String normalizedKeyword = normalizeKeyword(keyword);
 
         List<Skill> filtered = skills.stream()
+                .filter(this::ownerMayStillRead)
                 .filter(skill -> matchesNamespace(skill, finalNamespaceId))
                 .filter(skill -> matchesKeyword(skill, normalizedKeyword))
                 .filter(skill -> matchesFilter(skill, filter, platformRoles))
                 .toList();
 
         return page(filtered, page, size);
+    }
+
+    /** Mirrors the owned-readable rule of {@link MySkillQueryRepository#findOwnedReadableSkills}. */
+    private boolean ownerMayStillRead(Skill skill) {
+        boolean publiclyReadable = skill.getVisibility() == com.iflytek.skillhub.domain.skill.SkillVisibility.PUBLIC
+                && skill.getStatus() == com.iflytek.skillhub.domain.skill.SkillStatus.ACTIVE
+                && skill.getLatestVersionId() != null;
+        return publiclyReadable || ownerAccess.ownerRetainsAccess(skill);
     }
 
     private Long resolveNamespaceId(String namespace) {
@@ -282,7 +304,8 @@ public class MySkillAppService {
             return false;
         }
 
-        SkillLifecycleProjectionService.Projection projection = skillLifecycleProjectionService.projectForOwnerSummary(skill);
+        SkillLifecycleProjectionService.Projection projection =
+                skillLifecycleProjectionService.projectForViewer(skill, ownerAccess.ownerRetainsAccess(skill));
         SkillLifecycleProjectionService.VersionProjection ownerPreviewVersion = projection.ownerPreviewVersion();
         SkillLifecycleProjectionService.VersionProjection publishedVersion = projection.publishedVersion();
 

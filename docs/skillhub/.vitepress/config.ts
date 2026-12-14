@@ -42,6 +42,7 @@ export default defineConfig({
             text: '使用技能',
             items: [
               { text: '搜索与安装技能', link: '/guide/skill-discovery' },
+              { text: '本地 Spark 证据提取实践', link: '/guide/source-grounded-extraction' },
               { text: '管理技能套装', link: '/guide/skill-suites' },
               { text: 'CLI 使用参考', link: '/guide/cli' },
               { text: '收藏、评分与通知', link: '/guide/social' },
@@ -60,6 +61,7 @@ export default defineConfig({
             collapsed: false,
             items: [
               { text: '管理命名空间', link: '/guide/namespace' },
+              { text: '企业登录接入', link: '/guide/enterprise-login' },
               { text: '审核技能与套装', link: '/guide/review' },
               { text: '团队内自动发布', link: '/guide/team-auto-publication' },
               { text: '安全扫描与报告', link: '/guide/scanner' },
@@ -120,6 +122,7 @@ export default defineConfig({
             text: 'Use skills',
             items: [
               { text: 'Find and install skills', link: '/en/guide/skill-discovery' },
+              { text: 'Source-grounded extraction with local Spark', link: '/en/guide/source-grounded-extraction' },
               { text: 'Manage skill suites', link: '/en/guide/skill-suites' },
               { text: 'CLI reference', link: '/en/guide/cli' },
               { text: 'Stars, ratings and notifications', link: '/en/guide/social' },
@@ -138,6 +141,7 @@ export default defineConfig({
             collapsed: false,
             items: [
               { text: 'Manage namespaces', link: '/en/guide/namespace' },
+              { text: 'Enterprise sign-in', link: '/en/guide/enterprise-login' },
               { text: 'Review submissions', link: '/en/guide/review' },
               { text: 'Team-only automatic publication', link: '/en/guide/team-auto-publication' },
               { text: 'Configure scanning', link: '/en/guide/scanner' },

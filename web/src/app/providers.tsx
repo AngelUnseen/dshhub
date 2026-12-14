@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider, QueryCache, MutationCache } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { listenForPublications } from '@/shared/lib/catalog-updates'
 import { RouterProvider } from '@tanstack/react-router'
 import { Toaster } from '@/shared/components/toaster'
-import { handleApiError } from '@/shared/lib/api-error'
+import { ApiError, handleApiError } from '@/shared/lib/api-error'
 import { refreshSkillPermissionsAfterForbidden } from '@/features/skill/refresh-skill-permissions'
 import { router } from './router'
 import { useSitePresentation } from '@/shared/hooks/use-site-presentation'
@@ -30,7 +32,8 @@ const queryClient = new QueryClient({
   },
   queryCache: new QueryCache({
     onError: (error, query) => {
-      if (query.meta?.skipGlobalErrorHandler) {
+      if (query.meta?.skipGlobalErrorHandler || (query.meta?.handleAccessErrorsLocally
+        && error instanceof ApiError && (error.status === 401 || error.status === 403))) {
         return
       }
       handleApiError(error)
@@ -58,6 +61,7 @@ function ConfiguredApplication() {
 }
 
 export function App() {
+  useEffect(() => listenForPublications(queryClient), [])
   return (
     <QueryClientProvider client={queryClient}>
       <ConfiguredApplication />

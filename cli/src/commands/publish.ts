@@ -8,6 +8,7 @@ import { CliError } from '../shared/errors'
 import { EXIT } from '../shared/constants'
 import { createZip, isZipFile } from '../platform/archive'
 import { inspectPackagedExamples, examplesPreflightLine } from '../services/skill-examples-preflight'
+import { assertRegistryCapability, EXACT_ADDRESSING_CAPABILITY } from '../services/capability-service'
 
 export interface PublishCommandOptions {
   namespace?: string
@@ -16,6 +17,9 @@ export interface PublishCommandOptions {
   token?: string
   json?: boolean
   dryRun?: boolean
+  changelog?: string | undefined
+  /** Update this exact record instead of resolving the slug (REQ-ADDR-05). */
+  skillId?: string | undefined
 }
 
 export async function publishCommand(path: string, options: PublishCommandOptions): Promise<string> {
@@ -33,6 +37,10 @@ export async function publishCommand(path: string, options: PublishCommandOption
   const token = resolveToken(options, process.env, await credentialsStore.getToken(registry))
   const namespace = options.namespace ?? 'global'
   const visibility = options.visibility ?? 'public'
+  const changelog = String(options.changelog ?? '').trim()
+  if (changelog.length > 4000) {
+    throw new CliError('--changelog is limited to 4000 characters', EXIT.usage, { length: changelog.length })
+  }
 
   if (!token) {
     throw new CliError('authentication required for publish', EXIT.auth, { next: 'run `skillhub login`' })
@@ -61,6 +69,14 @@ export async function publishCommand(path: string, options: PublishCommandOption
   const examples = await inspectPackagedExamples(archiveBlob)
   const summary = examplesPreflightLine(examples)
   const client = new SkillHubClient(registry, token)
+  if (options.skillId !== undefined) {
+    await assertRegistryCapability(
+      client,
+      EXACT_ADDRESSING_CAPABILITY,
+      'registry does not support exact skill selection',
+      'upgrade the SkillHub server or remove --skill-id'
+    )
+  }
 
   if (options.dryRun) {
     const validation = await client.validatePublish(namespace, archiveBlob, toServerVisibility(visibility), archiveName)
@@ -106,7 +122,7 @@ export async function publishCommand(path: string, options: PublishCommandOption
     return lines.join('\n')
   }
 
-  const result = await client.publish(namespace, archiveBlob, toServerVisibility(visibility), archiveName)
+  const result = await client.publish(namespace, archiveBlob, toServerVisibility(visibility), archiveName, false, changelog || undefined, options.skillId)
 
   const detailUrl = `${registry}/space/${result.namespace}/${encodeURIComponent(result.slug)}`
 
@@ -125,7 +141,8 @@ export async function publishCommand(path: string, options: PublishCommandOption
   }
   return [
     `Submitted successfully: ${result.namespace}/${result.slug}@${result.version}`,
-    `Status: ${result.status}`,
+    // A registry older than this CLI does not send a status; do not print "Status: undefined".
+    ...(result.status ? [`Status: ${result.status}`] : []),
     `Detail: ${detailUrl}`,
     'Check the Web page for final publish or review status.',
     ...(summary ? [summary] : []),

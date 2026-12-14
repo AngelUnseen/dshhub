@@ -1,10 +1,16 @@
 import { expect, test } from 'bun:test';
 import { Context } from '@deepseek-ai/cordis';
+import type { SidebarPanelIconOwnerProps } from '@deepseek-ai/dsh-client-ui-sidebar/client';
+import { createElement, type ComponentType } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import * as clientPlugin from '../src/client/index.js';
+import { zhT } from '../src/client/strings.js';
+
+const localeMock = { register: () => () => {}, bind: () => zhT };
 
 // Exercise the published slot lifecycle without mounting a React DOM tree.
 async function loadSlotRegistry() {
@@ -45,20 +51,28 @@ test('official slot declaration loss preserves catalog and independently removes
     ctx.provide('layout', { selectPanel: () => {} } as never),
   ];
   providers.push(ctx.provide('uiSession', {} as never));
+  providers.push(ctx.provide('locale', localeMock as never));
   const plugin = ctx.plugin(clientPlugin);
   const flush = async () => { await new Promise(resolve => setTimeout(resolve, 25)); };
   try {
     await plugin; await flush();
     const catalog = slots.entriesOfSlot('main')[0]?.component;
     expect(catalog).toBeDefined();
-    expect(slots.entriesOfSlot('sidebar.panellist')).toHaveLength(1);
+    const sidebarEntries = slots.entriesOfSlot('sidebar.panellist');
+    expect(sidebarEntries).toHaveLength(1);
+    const SidebarIcon = sidebarEntries[0]!.component as ComponentType<SidebarPanelIconOwnerProps>;
+    for (const size of [16, 18]) {
+      const icon = renderToStaticMarkup(createElement(SidebarIcon, { size, active: false }));
+      expect(icon).toContain(`width="${size}"`);
+      expect(icon).toContain(`height="${size}"`);
+    }
     expect(slots.entriesOfSlot('tool.call.toolview')).toHaveLength(0);
     expect(slots.entriesOfSlot('plugins.bundle.config')).toHaveLength(0);
     for (let cycle = 0; cycle < 2; cycle++) {
       const tools = slots.register({ name: 'test.tools', children: {
         'tool.call.toolview': { kind: 'keyed', scope: 'session' },
       } } as never, empty);
-      expect(slots.entriesOfSlot('tool.call.toolview')).toHaveLength(10);
+      expect(slots.entriesOfSlot('tool.call.toolview')).toHaveLength(11);
       tools(); await flush();
       expect(slots.entriesOfSlot('tool.call.toolview')).toHaveLength(0);
       expect(slots.entriesOfSlot('main')[0]?.component).toBe(catalog);
@@ -105,6 +119,7 @@ test('session adapter loss removes scoped catalog contributions and restoration 
     ctx.provide('remote.skillhub', {} as never),
     ctx.provide('sessions', { scope: () => undefined } as never),
     ctx.provide('layout', { selectPanel: () => {} } as never),
+    ctx.provide('locale', localeMock as never),
   ];
   const plugin = ctx.plugin(clientPlugin);
   const flush = async () => { await new Promise(resolve => setTimeout(resolve, 25)); };

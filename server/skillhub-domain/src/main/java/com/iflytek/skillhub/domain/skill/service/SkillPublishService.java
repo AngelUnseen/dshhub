@@ -10,6 +10,7 @@ import com.iflytek.skillhub.domain.event.ReviewSubmittedEvent;
 import com.iflytek.skillhub.domain.event.SkillPublishedEvent;
 import com.iflytek.skillhub.domain.namespace.Namespace;
 import com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository;
+import com.iflytek.skillhub.domain.namespace.NamespaceAccessService;
 import com.iflytek.skillhub.domain.namespace.NamespaceRepository;
 import com.iflytek.skillhub.domain.namespace.NamespaceRole;
 import com.iflytek.skillhub.domain.namespace.NamespaceStatus;
@@ -76,6 +77,9 @@ import java.util.zip.ZipOutputStream;
 @Service
 public class SkillPublishService {
     private final SkillOwnerAccessPolicy ownerAccess;
+    // Optional so partially wired contexts (focused slice tests) still boot; production always
+    // provides it and then every publish target check follows current responsibility.
+    private final org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService> conversionRestriction;
 
     private static final DateTimeFormatter AUTO_VERSION_FORMATTER =
             DateTimeFormatter.ofPattern("yyyyMMdd.HHmmss").withZone(ZoneId.systemDefault());
@@ -130,7 +134,7 @@ public class SkillPublishService {
     ) {}
 
     private final NamespaceRepository namespaceRepository;
-    private final NamespaceMemberRepository namespaceMemberRepository;
+    private final NamespaceAccessService namespaceAccessService;
     private final SkillRepository skillRepository;
     private final SkillVersionRepository skillVersionRepository;
     private final SkillFileRepository skillFileRepository;
@@ -148,8 +152,9 @@ public class SkillPublishService {
 
     public SkillPublishService(
             SkillOwnerAccessPolicy ownerAccess,
+            org.springframework.beans.factory.ObjectProvider<com.iflytek.skillhub.domain.skill.conversion.SkillOwnershipConversionService> conversionRestriction,
             NamespaceRepository namespaceRepository,
-            NamespaceMemberRepository namespaceMemberRepository,
+            NamespaceAccessService namespaceAccessService,
             SkillRepository skillRepository,
             SkillVersionRepository skillVersionRepository,
             SkillFileRepository skillFileRepository,
@@ -164,8 +169,9 @@ public class SkillPublishService {
             ApplicationEventPublisher eventPublisher,
             Clock clock) {
         this.ownerAccess = ownerAccess;
+        this.conversionRestriction = conversionRestriction;
         this.namespaceRepository = namespaceRepository;
-        this.namespaceMemberRepository = namespaceMemberRepository;
+        this.namespaceAccessService = namespaceAccessService;
         this.skillRepository = skillRepository;
         this.skillVersionRepository = skillVersionRepository;
         this.skillFileRepository = skillFileRepository;
@@ -227,8 +233,7 @@ public class SkillPublishService {
         // 2. Check membership
         boolean isSuperAdmin = platformRoles.contains("SUPER_ADMIN");
         if (!isSuperAdmin) {
-            var member = namespaceMemberRepository.findByNamespaceIdAndUserId(namespace.getId(), publisherId);
-            if (member.isEmpty()) {
+            if (!namespaceAccessService.isMember(namespace.getId(), publisherId)) {
                 errors.add("Publisher is not a member of namespace: " + namespaceSlug);
             }
         }
@@ -287,7 +292,7 @@ public class SkillPublishService {
         if (resolvedSlug != null && errors.isEmpty()) {
             List<Skill> existingSkills = skillRepository.findByNamespaceIdAndSlug(namespace.getId(), resolvedSlug);
             for (Skill existing : existingSkills) {
-                if (existing.getOwnerId().equals(publisherId)) {
+                if (publisherId.equals(existing.getOwnerId())) {
                     if (existing.getStatus() == SkillStatus.ARCHIVED) {
                         errors.add("Cannot publish to archived skill: " + resolvedSlug);
                     }
@@ -360,6 +365,25 @@ public class SkillPublishService {
                 confirmWarnings, false, false, null, null, displayName, shortDescription, overview, resetPresentation);
     }
 
+
+    /**
+     * Publishes into one explicitly selected record (REQ-ADDR-05).
+     *
+     * <p>The record must exist under the same namespace and slug, and the publisher must be allowed to
+     * update it. Without an id the established rule applies: an own record is updated, otherwise a new
+     * record is created unless the publication-coordinate rules refuse it.
+     */
+    @Transactional
+    public PublishResult publishFromEntries(
+            String namespaceSlug, List<PackageEntry> entries, String publisherId,
+            SkillVisibility visibility, Set<String> platformRoles, boolean confirmWarnings,
+            String displayName, String shortDescription, String overview, boolean resetPresentation,
+            Long requestedSkillId) {
+        return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles,
+                confirmWarnings, false, false, null, null, displayName, shortDescription, overview,
+                resetPresentation, null, false, requestedSkillId);
+    }
+
     /** Publishes a request carrying an explicit Token capability ceiling. */
     @Transactional
     public PublishResult publishCandidateFromEntries(
@@ -367,9 +391,26 @@ public class SkillPublishService {
             SkillVisibility visibility, Set<String> platformRoles, boolean confirmWarnings,
             String displayName, String shortDescription, String overview, boolean resetPresentation,
             Set<String> tokenCapabilities) {
+        return publishCandidateFromEntries(namespaceSlug, entries, publisherId, visibility, platformRoles,
+                confirmWarnings, displayName, shortDescription, overview, resetPresentation, tokenCapabilities,
+                null);
+    }
+
+    /**
+     * Publishes a Token request into one explicitly selected record, or by slug when no id is given.
+     *
+     * <p>The Token capabilities and the publisher's right to update the selected record both apply
+     * (REQ-ADDR-02, REQ-ADDR-05).
+     */
+    @Transactional
+    public PublishResult publishCandidateFromEntries(
+            String namespaceSlug, List<PackageEntry> entries, String publisherId,
+            SkillVisibility visibility, Set<String> platformRoles, boolean confirmWarnings,
+            String displayName, String shortDescription, String overview, boolean resetPresentation,
+            Set<String> tokenCapabilities, Long requestedSkillId) {
         return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles,
                 confirmWarnings, false, false, null, null, displayName, shortDescription, overview,
-                resetPresentation, tokenCapabilities);
+                resetPresentation, tokenCapabilities, false, requestedSkillId);
     }
 
     /** Publishes a validated GitHub package into the dedicated sync review queue. */
@@ -507,7 +548,7 @@ public class SkillPublishService {
                 presentationOverrideForRerelease(publishedVersion, "overviewOverride"),
                 presentationOverrideForRerelease(publishedVersion, "shortDescriptionOverride") == null
                         && presentationOverrideForRerelease(publishedVersion, "overviewOverride") == null,
-                tokenCapabilities, true
+                tokenCapabilities, true, null
         );
     }
 
@@ -597,7 +638,7 @@ public class SkillPublishService {
             String shortDescription, String overview, boolean resetPresentation, Set<String> tokenCapabilities) {
         return publishFromEntriesInternal(namespaceSlug, entries, publisherId, visibility, platformRoles,
                 confirmWarnings, forceAutoPublish, bypassMembershipCheck, bundleTarget, syncTarget,
-                displayName, shortDescription, overview, resetPresentation, tokenCapabilities, false);
+                displayName, shortDescription, overview, resetPresentation, tokenCapabilities, false, null);
     }
 
     private PublishResult publishFromEntriesInternal(
@@ -606,7 +647,7 @@ public class SkillPublishService {
             boolean forceAutoPublish, boolean bypassMembershipCheck,
             BundlePublicationTarget bundleTarget, GithubSyncPublicationTarget syncTarget, String displayName,
             String shortDescription, String overview, boolean resetPresentation,
-            Set<String> tokenCapabilities, boolean rerelease) {
+            Set<String> tokenCapabilities, boolean rerelease, Long requestedSkillId) {
 
         // 1. Find namespace by slug
         Namespace namespace = namespaceRepository.findBySlug(namespaceSlug)
@@ -626,8 +667,10 @@ public class SkillPublishService {
 
         // 2. Check publisher is member unless SUPER_ADMIN short-circuits permission checks
         if (!isSuperAdmin && !bypassMembershipCheck) {
-            namespaceMemberRepository.findByNamespaceIdAndUserId(namespace.getId(), publisherId)
-                    .orElseThrow(() -> new DomainBadRequestException("error.skill.publish.publisher.notMember", namespaceSlug));
+            if (!namespaceAccessService.isMember(namespace.getId(), publisherId)) {
+                throw new DomainBadRequestException(
+                        "error.skill.publish.publisher.notMember", namespaceSlug);
+            }
         }
 
         // 3. Validate package
@@ -647,7 +690,7 @@ public class SkillPublishService {
         String skillMdContent = new String(skillMd.content());
         SkillMetadata metadata = skillMetadataParser.parse(skillMdContent).withDisplayNameOverride(displayName);
         metadata = metadata.withPresentation(resetPresentation ? null : shortDescription,
-                resetPresentation ? null : overview, null);
+                resetPresentation ? null : overview, null, skillMetadataParser.getMaxOverviewLength());
         String upstreamVersion = syncTarget == null ? null : metadata.version();
         if (syncTarget != null) {
             // A reverted upstream package is a new review target after an intervening update.
@@ -696,6 +739,26 @@ public class SkillPublishService {
 
         // 6. Find or create Skill record (with owner isolation)
         List<Skill> existingSkills = skillRepository.findByNamespaceIdAndSlug(namespace.getId(), skillSlug);
+        Long selectedSkillId = null;
+        boolean updatesPublishedRecord = false;
+        if (requestedSkillId != null) {
+            // A record the publisher may not update fails like a missing one, so an id confirms
+            // nothing about records the caller cannot use (REQ-ADDR-02).
+            Skill requested = existingSkills.stream()
+                    .filter(existing -> Objects.equals(existing.getId(), requestedSkillId))
+                    .filter(existing -> isResponsiblePublisher(existing, publisherId))
+                    .findFirst()
+                    .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillSlug));
+            selectedSkillId = requested.getId();
+            // Updating a record that already holds a published version, without changing its
+            // visibility, claims no new publication coordinate, so other same-slug records do not
+            // block it (REQ-ADDR-01, REQ-ADDR-05).
+            updatesPublishedRecord = requested.getVisibility() == visibility
+                    && !skillVersionRepository.findBySkillIdAndStatus(
+                            requested.getId(), SkillVersionStatus.PUBLISHED).isEmpty();
+        }
+        List<Skill> publishedWithoutPersonalRecord = new ArrayList<>();
+        DomainBadRequestException slugOnlyConflict = null;
         boolean exactBoundSkill = syncTarget != null && syncTarget.expectedSkillId() != null
                 && existingSkills.stream().anyMatch(existing ->
                         Objects.equals(existing.getId(), syncTarget.expectedSkillId()));
@@ -720,8 +783,11 @@ public class SkillPublishService {
             if (syncTarget != null && exactBoundSkill && !isBoundTarget) {
                 continue;
             }
-            if (!existing.getOwnerId().equals(publisherId) && !isBoundTarget) {
-                if (existing.getOwnerId().equals("github-sync-publisher")) {
+            if (Objects.equals(existing.getId(), selectedSkillId)) {
+                continue;
+            }
+            if (!publisherId.equals(existing.getOwnerId()) && !isBoundTarget) {
+                if ("github-sync-publisher".equals(existing.getOwnerId())) {
                     throw new DomainBadRequestException(
                             "error.skill.publish.githubSync.slugConflict", skillSlug);
                 }
@@ -729,14 +795,38 @@ public class SkillPublishService {
                         .findBySkillIdAndStatus(existing.getId(), SkillVersionStatus.PUBLISHED)
                         .isEmpty();
                 if (hasPublished) {
+                    if (updatesPublishedRecord) {
+                        continue;
+                    }
+                    if (requestedSkillId == null && isResponsiblePublisher(existing, publisherId)) {
+                        // A namespace-owned record the caller now maintains: a slug-only upload cannot
+                        // choose between it and any personal record, so it asks for an explicit id.
+                        publishedWithoutPersonalRecord.add(existing);
+                        continue;
+                    }
                     // Distinguish between PRIVATE and PUBLIC/NAMESPACE_ONLY conflicts
-                    if (existing.getVisibility() == SkillVisibility.PRIVATE) {
-                        throw new DomainBadRequestException("error.skill.publish.nameConflict.private", skillSlug);
-                    } else {
-                        throw new DomainBadRequestException("error.skill.publish.nameConflict", skillSlug);
+                    DomainBadRequestException conflict = existing.getVisibility() == SkillVisibility.PRIVATE
+                            ? new DomainBadRequestException("error.skill.publish.nameConflict.private", skillSlug)
+                            : new DomainBadRequestException("error.skill.publish.nameConflict", skillSlug);
+                    if (requestedSkillId != null) {
+                        throw conflict;
+                    }
+                    // A slug-only upload may still be meant for a record the caller maintains; that
+                    // case asks for a selection below, otherwise this conflict stands.
+                    if (slugOnlyConflict == null) {
+                        slugOnlyConflict = conflict;
                     }
                 }
             }
+        }
+
+        if (requestedSkillId == null
+                && !publishedWithoutPersonalRecord.isEmpty()
+                && skillRepository.findByNamespaceIdAndSlugAndOwnerId(namespace.getId(), skillSlug, publisherId).isEmpty()) {
+            throw new SkillSelectionRequiredException(skillSlug, publishedWithoutPersonalRecord);
+        }
+        if (slugOnlyConflict != null) {
+            throw slugOnlyConflict;
         }
 
         Skill skill;
@@ -746,12 +836,22 @@ public class SkillPublishService {
                     .filter(existing -> Objects.equals(existing.getId(), syncTarget.expectedSkillId()))
                     .findFirst().orElseThrow();
         } else if (bundleTarget == null) {
-            var owned = skillRepository.findByNamespaceIdAndSlugAndOwnerId(namespace.getId(), skillSlug, publisherId);
-            if (owned.isPresent()) {
-                skill = owned.get();
+            if (requestedSkillId != null) {
+                // An explicitly selected record is updated or refused; a wrong id never falls back to
+                // creating a new record (REQ-ADDR-05).
+                skill = existingSkills.stream()
+                        .filter(existing -> Objects.equals(existing.getId(), requestedSkillId))
+                        .findFirst()
+                        .orElseThrow(() -> new DomainBadRequestException("error.skill.notFound", skillSlug));
             } else {
-                skill = createSkill(namespace, skillSlug, publisherId, visibility);
-                newSkill = true;
+                var owned = skillRepository.findByNamespaceIdAndSlugAndOwnerId(
+                        namespace.getId(), skillSlug, publisherId);
+                if (owned.isPresent()) {
+                    skill = owned.get();
+                } else {
+                    skill = createSkill(namespace, skillSlug, publisherId, visibility);
+                    newSkill = true;
+                }
             }
         } else {
             skill = resolveBundleTargetSkill(namespace, existingSkills, publisherId, visibility,
@@ -781,7 +881,8 @@ public class SkillPublishService {
                             .readValue(published.getParsedMetadataJson());
                     if (previous.shortDescriptionOverride() != null || previous.overviewOverride() != null) {
                         metadata = metadata.withPresentation(previous.shortDescriptionOverride(),
-                                previous.overviewOverride(), published.getVersion());
+                                previous.overviewOverride(), published.getVersion(),
+                                skillMetadataParser.getMaxOverviewLength());
                     }
                 } catch (java.io.IOException e) {
                     throw new IllegalStateException("Failed to deserialize published skill metadata", e);
@@ -803,7 +904,7 @@ public class SkillPublishService {
             }
             visibilityService.assertNoPendingVisibility(skill.getId());
         }
-        if (skill.getStatus() == SkillStatus.ARCHIVED) {
+        if (skill.isHidden() || skill.getStatus() == SkillStatus.ARCHIVED) {
             throw new DomainBadRequestException("error.skill.publish.archived", skillSlug);
         }
 
@@ -1020,6 +1121,7 @@ public class SkillPublishService {
                     : ReviewTask.forGithubSyncSkillVersion(version.getId(), skill.getId(),
                             namespace.getId(), version.getVersion(), publisherId,
                             syncTarget.ingestionId());
+            reviewTask.captureOwnershipRevision(skill.getOwnershipRevision());
             // Only ordinary single-Skill submissions may capture team-only automatic eligibility.
             // Privileged direct publish, GitHub sync and Bundle orchestration keep their own rules.
             boolean maySubmit = tokenCapabilities == null
@@ -1202,6 +1304,17 @@ public class SkillPublishService {
         return String.format("packages/%d/%d/bundle.zip", skillId, versionId);
     }
 
+    /** The owner, or the maintainer of a namespace-owned record, may update it. */
+    private boolean isResponsiblePublisher(Skill skill, String publisherId) {
+        // Responsibility, not the historical owner id: membership decides, and a pending removal
+        // conversion keeps the recorded user out even after they rejoin (REQ-OWN-02, REQ-DEP-09).
+        if (!ownerAccess.isResponsible(skill, publisherId)) {
+            return false;
+        }
+        var conversion = conversionRestriction.getIfAvailable();
+        return conversion == null || !conversion.isRestricted(skill, publisherId);
+    }
+
     private String formatValidationMessages(List<String> warnings) {
         return warnings.stream()
                 .map(warning -> "- " + warning)
@@ -1223,7 +1336,8 @@ public class SkillPublishService {
                                           Set<String> platformRoles) {
         ownerAccess.assertCanWrite(skill, actorUserId, platformRoles);
         NamespaceRole namespaceRole = userNamespaceRoles.get(skill.getNamespaceId());
-        boolean canManage = skill.getOwnerId().equals(actorUserId)
+        boolean canManage = (actorUserId != null && actorUserId.equals(skill.getOwnerId()))
+                || ownerAccess.isResponsible(skill, actorUserId)
                 || namespaceRole == NamespaceRole.ADMIN
                 || namespaceRole == NamespaceRole.OWNER
                 || platformRoles.contains("SUPER_ADMIN");

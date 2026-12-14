@@ -9,9 +9,9 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -34,13 +34,13 @@ class SkillDeleteControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private SkillDeleteAppService skillDeleteAppService;
 
-    @MockBean
+    @MockitoBean
     private NamespaceMemberRepository namespaceMemberRepository;
 
-    @MockBean
+    @MockitoBean
     private DeviceAuthService deviceAuthService;
 
     @Test
@@ -94,20 +94,20 @@ class SkillDeleteControllerTest {
     }
 
     @Test
-    void deleteSkillById_allowsSuperAdminAndReturnsDeletedResponse() throws Exception {
-        given(skillDeleteAppService.deleteSkillById(
+    void deleteSkillById_delegatesAuthorAuthorizationAndReturnsDeletedResponse() throws Exception {
+        given(skillDeleteAppService.deleteSkillByIdFromPortal(
                 org.mockito.ArgumentMatchers.eq(11L),
-                org.mockito.ArgumentMatchers.eq("super-1"),
+                org.mockito.ArgumentMatchers.argThat(actor -> actor.userId().equals("author-1")),
                 org.mockito.ArgumentMatchers.any()))
                 .willReturn(new SkillDeleteAppService.DeleteResult(11L, "global", "demo-skill", true));
 
         PlatformPrincipal principal = new PlatformPrincipal(
-                "super-1", "Super", "super@example.com", "", "api_token", Set.of("SUPER_ADMIN"));
+                "author-1", "Author", "super@example.com", "", "api_token", Set.of("USER"));
         var auth = new UsernamePasswordAuthenticationToken(
                 principal,
                 null,
                 List.of(
-                        new SimpleGrantedAuthority("ROLE_SUPER_ADMIN"),
+                        new SimpleGrantedAuthority("ROLE_USER"),
                         new SimpleGrantedAuthority("SCOPE_skill:delete")
                 ));
 

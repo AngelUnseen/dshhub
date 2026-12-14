@@ -37,6 +37,10 @@ function ensureRuntimeConfigFallback() {
       authSessionBootstrapEnabled: 'false',
       authSessionBootstrapProvider: '',
       authSessionBootstrapAuto: 'false',
+      authEnterpriseOidcEnabled: 'false',
+      authEnterpriseLdapEnabled: '',
+      authEnterpriseCasEnabled: '',
+      authEnterpriseSamlEnabled: '',
     }
   }
 }

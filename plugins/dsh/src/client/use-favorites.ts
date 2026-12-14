@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient, type UseMutationOptions } from '@tanstack/react-query';
 import type { TypertRemoteNamespaceMap } from '@deepseek-ai/dsh-typert-protocol';
 import type { FavoriteList, FavoriteSkill } from '../host/types.js';
-import { catalogErrorMessage } from './catalog-error.js';
+import { catalogError } from './catalog-error.js';
 import { favoriteSnapshot, favoritesKey } from './favorites.js';
+import { useT } from './use-t.js';
 import '../../lib/typert.remote-client.js';
 
 type Remote = Pick<TypertRemoteNamespaceMap['skillhub'], 'listFavorites' | 'setFavorite'>;
@@ -11,7 +12,7 @@ interface FavoriteMutation { sourceRevision: string; item: FavoriteSkill; favori
 
 function unwrap<T>(result: { ok: true; value: T } | { ok: false; error: { code: string; details?: unknown } }): T {
   if (result.ok) return result.value;
-  throw new Error(catalogErrorMessage(result.error));
+  throw catalogError(result.error);
 }
 
 /** Share serialization across observers of the same source, including a detail/card pair. */
@@ -35,6 +36,7 @@ export function favoriteMutationOptions(remote: Pick<Remote, 'setFavorite'>, cli
 }
 
 export function useFavorites(remote: Remote, sourceRevision: string | undefined, enabled: boolean) {
+  const t = useT();
   const client = useQueryClient();
   const controllers = useRef(new Set<AbortController>());
   useLayoutEffect(() => () => {
@@ -45,7 +47,7 @@ export function useFavorites(remote: Remote, sourceRevision: string | undefined,
     // Re-entry/focus/reconnect can discover changes from another Host; filtering stays in memory.
     retry: false, staleTime: 0,
     queryFn: async ({ signal }) => {
-      if (!sourceRevision) throw new Error('请先连接技能来源。');
+      if (!sourceRevision) throw new Error(t('skillhub.ui.connectSourceFirst'));
       return unwrap(await remote.listFavorites(sourceRevision, signal));
     },
   });

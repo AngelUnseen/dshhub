@@ -15,9 +15,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.ByteArrayInputStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -50,17 +50,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CliSkillControllerTest {
     @Autowired MockMvc mockMvc;
     @Autowired NamespaceMemberRepository namespaceMemberRepository;
-    @MockBean CliSkillAppService cliSkillAppService;
-    @MockBean ApiTokenService apiTokenService;
-    @MockBean UserAccountRepository userAccountRepository;
-    @MockBean UserRoleBindingRepository userRoleBindingRepository;
+    @MockitoBean CliSkillAppService cliSkillAppService;
+    @MockitoBean ApiTokenService apiTokenService;
+    @MockitoBean UserAccountRepository userAccountRepository;
+    @MockitoBean UserRoleBindingRepository userRoleBindingRepository;
 
     @Test
     void downloadRoutesUseDownloadRateLimit() throws Exception {
         Method latest = CliSkillController.class.getMethod(
-                "downloadLatest", String.class, String.class, HttpServletRequest.class);
+                "downloadLatest", String.class, String.class, Long.class, HttpServletRequest.class);
         Method version = CliSkillController.class.getMethod(
-                "downloadVersion", String.class, String.class, String.class, HttpServletRequest.class);
+                "downloadVersion", String.class, String.class, String.class, Long.class, HttpServletRequest.class);
 
         assertDownloadRateLimit(latest.getAnnotation(RateLimit.class));
         assertDownloadRateLimit(version.getAnnotation(RateLimit.class));
@@ -69,7 +69,7 @@ class CliSkillControllerTest {
     @Test
     void publishConsumesMultipartFormData() throws Exception {
         Method publish = CliSkillController.class.getMethod(
-                "publish", String.class, MultipartFile.class, String.class, PlatformPrincipal.class);
+                "publish", String.class, MultipartFile.class, String.class, String.class, String.class, PlatformPrincipal.class);
 
         PostMapping mapping = publish.getAnnotation(PostMapping.class);
         assertNotNull(mapping);
@@ -166,7 +166,7 @@ class CliSkillControllerTest {
 
     @Test
     void resolveReturnsCliResolveResponse() throws Exception {
-        given(cliSkillAppService.resolve("global", "demo", null, null, null)).willReturn(
+        given(cliSkillAppService.resolve("global", "demo", null, null, null, null)).willReturn(
                 new com.iflytek.skillhub.dto.cli.CliResolveResponse(
                         "global", "demo", "2.0.0", 42L, "abc123",
                         "/api/v1/skills/global/demo/versions/2.0.0/download"
@@ -185,7 +185,7 @@ class CliSkillControllerTest {
     @Test
     void resolveRejectsInvalidBearerBeforeAnonymousAccess() throws Exception {
         givenInvalidBearerToken();
-        given(cliSkillAppService.resolve("global", "demo", null, null, null)).willReturn(
+        given(cliSkillAppService.resolve("global", "demo", null, null, null, null)).willReturn(
                 new com.iflytek.skillhub.dto.cli.CliResolveResponse(
                         "global", "demo", "2.0.0", 42L, "abc123",
                         "/api/v1/skills/global/demo/versions/2.0.0/download"
@@ -196,31 +196,31 @@ class CliSkillControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer unknown-token"))
                 .andExpect(status().isUnauthorized());
 
-        verify(cliSkillAppService, never()).resolve(any(), any(), any(), any(), any());
+        verify(cliSkillAppService, never()).resolve(any(), any(), any(), any(), any(), any());
     }
 
     @Test
     void downloadLatestRejectsInvalidBearerBeforeAnonymousAccess() throws Exception {
         givenInvalidBearerToken();
-        given(cliSkillAppService.downloadLatest(any(), any(), any())).willReturn(downloadResponse());
+        given(cliSkillAppService.downloadLatest(any(), any(), any(), any())).willReturn(downloadResponse());
 
         mockMvc.perform(get("/api/cli/v1/skills/global/demo/download")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer unknown-token"))
                 .andExpect(status().isUnauthorized());
 
-        verify(cliSkillAppService, never()).downloadLatest(any(), any(), any());
+        verify(cliSkillAppService, never()).downloadLatest(any(), any(), any(), any());
     }
 
     @Test
     void downloadVersionRejectsInvalidBearerBeforeAnonymousAccess() throws Exception {
         givenInvalidBearerToken();
-        given(cliSkillAppService.downloadVersion(any(), any(), any(), any())).willReturn(downloadResponse());
+        given(cliSkillAppService.downloadVersion(any(), any(), any(), any(), any())).willReturn(downloadResponse());
 
         mockMvc.perform(get("/api/cli/v1/skills/global/demo/versions/1.0.0/download")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer unknown-token"))
                 .andExpect(status().isUnauthorized());
 
-        verify(cliSkillAppService, never()).downloadVersion(any(), any(), any(), any());
+        verify(cliSkillAppService, never()).downloadVersion(any(), any(), any(), any(), any());
     }
 
     @Test
@@ -241,7 +241,8 @@ class CliSkillControllerTest {
         given(cliSkillAppService.deleteRemote(
                 org.mockito.ArgumentMatchers.eq("global"),
                 org.mockito.ArgumentMatchers.eq("demo"),
-                org.mockito.ArgumentMatchers.eq("user-1"),
+                org.mockito.ArgumentMatchers.argThat(principal -> principal.userId().equals("user-1")
+                        && "api_token".equals(principal.oauthProvider())),
                 org.mockito.ArgumentMatchers.any()
         )).willReturn(new com.iflytek.skillhub.dto.cli.CliDeleteResponse(
                 true, "remote", "delete", "global", "demo"

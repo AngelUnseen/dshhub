@@ -14,6 +14,7 @@ Select the required task. [Quick Start](../quickstart.html) covers the first ins
 | Task | Read |
 | --- | --- |
 | Find a skill and inspect its versions and visibility | [Find and install skills](./skill-discovery.html) |
+| Extract cited facts with local Spark and verify each quote and value | [Source-grounded extraction with local Spark](./source-grounded-extraction.html) |
 | Install pinned members together and start with their entry skill | [Manage skill suites](./skill-suites.html) |
 | Choose an Agent and scope; update, remove, or sync a workspace | [CLI reference](./cli.html) |
 | Save and rate skills, and check notifications | [Stars, ratings and notifications](./social.html) |
@@ -28,6 +29,7 @@ Prepare `SKILL.md` and its supporting files, then submit. An accepted submission
 ## Team governance
 
 - [Manage namespaces](./namespace.html): members, roles, and resource visibility.
+- [Enterprise sign-in](./enterprise-login.html): choose OIDC / Feishu / LDAP / CAS / SAML, set the switches, run the console steps, and hand employees a working sign-in path.
 - [Review submissions](./review.html): handle Skill and Suite applications.
 - [Configure scanning](./scanner.html): connect the scanning service and interpret results.
 - [Skill avatars and moderation](./skill-avatars.html): skill-owner submissions, authorized review, and moderation policy managed by super administrators.

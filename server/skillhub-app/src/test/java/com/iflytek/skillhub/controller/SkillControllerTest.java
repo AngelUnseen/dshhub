@@ -15,9 +15,9 @@ import com.iflytek.skillhub.service.SkillLabelAppService;
 import com.iflytek.skillhub.service.SkillSuiteAppService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -52,27 +52,27 @@ class SkillControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private NamespaceMemberRepository namespaceMemberRepository;
 
-    @MockBean
+    @MockitoBean
     private SkillQueryService skillQueryService;
 
-    @MockBean
+    @MockitoBean
     private SkillDownloadService skillDownloadService;
 
-    @MockBean
+    @MockitoBean
     private SkillLabelAppService skillLabelAppService;
 
-    @MockBean
+    @MockitoBean
     private SkillSuiteAppService skillSuiteAppService;
 
-    @MockBean
+    @MockitoBean
     private GithubSkillSourceQueryRepository githubSkillSourceQueryRepository;
 
     @Test
     void getSkillDetailShouldExposeOnlyPublishedGithubSource() throws Exception {
-        when(skillQueryService.getSkillDetail(eq("team"), eq("demo"), eq((String) null), eq(Map.of()), eq(Set.of())))
+        when(skillQueryService.getSkillDetail(eq("team"), eq("demo"), org.mockito.ArgumentMatchers.<Long>isNull(), eq((String) null), eq(Map.of()), eq(Set.of())))
                 .thenReturn(publishedGithubSkill());
         when(skillSuiteAppService.findVisibleMemberships(
                 eq(1L), eq((String) null), eq(Map.of()), anySet(), eq(0), eq(20)))
@@ -81,7 +81,10 @@ class SkillControllerTest {
                 .thenReturn(Optional.of(new GithubSkillSourceResponse(
                         "upstream", "skills", "agents/demo", "a".repeat(40),
                         2, "PRESENT_UNCLASSIFIED", List.of(new GithubSkillSourceResponse.LicenseDocument(
-                        "REPOSITORY_ROOT", "LICENSE", true)))));
+                        "REPOSITORY_ROOT", "LICENSE", true)),
+                        new GithubSkillSourceResponse.UpstreamTag("AFTER_TAG", "REPOSITORY", "v1.3.2",
+                                "d".repeat(40), 3, null),
+                        null)));
 
         mockMvc.perform(get("/api/web/skills/team/demo"))
                 .andExpect(status().isOk())
@@ -90,12 +93,17 @@ class SkillControllerTest {
                 .andExpect(jsonPath("$.data.githubSource.skillPath").value("agents/demo"))
                 .andExpect(jsonPath("$.data.githubSource.commitSha").value("a".repeat(40)))
                 .andExpect(jsonPath("$.data.githubSource.licenseDocuments[0].path").value("LICENSE"))
+                .andExpect(jsonPath("$.data.githubSource.upstreamTag.status").value("AFTER_TAG"))
+                .andExpect(jsonPath("$.data.githubSource.upstreamTag.scope").value("REPOSITORY"))
+                .andExpect(jsonPath("$.data.githubSource.upstreamTag.tag").value("v1.3.2"))
+                .andExpect(jsonPath("$.data.githubSource.upstreamTag.commitsAfterTag").value(3))
+                .andExpect(jsonPath("$.data.githubSource.declaredVersion").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.data.githubSource.ingestionStatus").doesNotExist());
     }
 
     @Test
     void getSkillDetailShouldNotReadGithubSourceWhenTeamSkillIsForbidden() throws Exception {
-        when(skillQueryService.getSkillDetail(eq("team"), eq("demo"), eq((String) null), eq(Map.of()), eq(Set.of())))
+        when(skillQueryService.getSkillDetail(eq("team"), eq("demo"), org.mockito.ArgumentMatchers.<Long>isNull(), eq((String) null), eq(Map.of()), eq(Set.of())))
                 .thenThrow(new DomainForbiddenException("error.skill.access.denied", "demo"));
 
         mockMvc.perform(get("/api/web/skills/team/demo"))
@@ -119,6 +127,31 @@ class SkillControllerTest {
     }
 
     @Test
+    void getSkillDetailHandlesAHandedOverNamespaceOwnedArchivedSkill() throws Exception {
+        SkillQueryService.SkillDetailDTO dto = new SkillQueryService.SkillDetailDTO(
+                1L, "demo", "Demo", null, "Maintainer", "Handed over skill",
+                "PRIVATE", "ARCHIVED", 0L, 0, 0, null, 0, false, 1L,
+                Instant.parse("2026-03-15T10:00:00Z"),
+                Instant.parse("2026-03-15T10:00:00Z"),
+                true, false, true, false,
+                new com.iflytek.skillhub.domain.skill.service.SkillLifecycleProjectionService.VersionProjection(
+                        10L, "1.0.0", "PUBLISHED"),
+                new com.iflytek.skillhub.domain.skill.service.SkillLifecycleProjectionService.VersionProjection(
+                        10L, "1.0.0", "PUBLISHED"),
+                null, null, "PUBLISHED", null, null);
+        when(skillQueryService.getSkillDetail(eq("team"), eq("demo"), org.mockito.ArgumentMatchers.<Long>isNull(), eq((String) null), eq(Map.of()), eq(Set.of())))
+                .thenReturn(dto);
+        when(skillSuiteAppService.findVisibleMemberships(
+                eq(1L), eq((String) null), eq(Map.of()), anySet(), eq(0), eq(20)))
+                .thenReturn(new com.iflytek.skillhub.dto.PageResponse<>(List.of(), 0, 0, 20));
+
+        mockMvc.perform(get("/api/web/skills/team/demo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("ARCHIVED"))
+                .andExpect(jsonPath("$.data.ownerId").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
     void generatedOpenApiDescribesNativeRegistryFileAndDownloadContracts() throws Exception {
         var response = mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
@@ -136,7 +169,7 @@ class SkillControllerTest {
     @Test
     void anonymousVersionDownloadRetainsStreamAndRedirectDelivery() throws Exception {
         byte[] archive = new byte[] {80, 75, 3, 4};
-        when(skillDownloadService.downloadVersion("team", "demo", "1.0.0", null, Map.of()))
+        when(skillDownloadService.downloadVersion("team", "demo", "1.0.0", null, null, Map.of(), Set.of()))
                 .thenReturn(new SkillDownloadService.DownloadResult(() -> new ByteArrayInputStream(archive),
                         "demo.zip", archive.length, "application/zip", null, false));
         mockMvc.perform(get("/api/v1/skills/team/demo/versions/1.0.0/download"))
@@ -144,7 +177,7 @@ class SkillControllerTest {
                 .andExpect(content().contentType("application/zip"))
                 .andExpect(content().bytes(archive));
 
-        when(skillDownloadService.downloadVersion("team", "demo", "1.0.0", null, Map.of()))
+        when(skillDownloadService.downloadVersion("team", "demo", "1.0.0", null, null, Map.of(), Set.of()))
                 .thenReturn(new SkillDownloadService.DownloadResult(() -> { throw new AssertionError("Redirect must not open content"); },
                         "demo.zip", archive.length, "application/zip", "https://storage.example/demo.zip", false));
         mockMvc.perform(get("/api/v1/skills/team/demo/versions/1.0.0/download"))
@@ -157,7 +190,7 @@ class SkillControllerTest {
     void anonymousFixedVersionFileReturnsRawUtf8ForNativeClients() throws Exception {
         byte[] markdown = "# 技能说明\nRead references/note.md.\n".getBytes(StandardCharsets.UTF_8);
         when(skillQueryService.getFileContent(
-                "team", "demo", "1.0.0", "SKILL.md", null, Map.of()))
+                "team", "demo", "1.0.0", "SKILL.md", null, null, Map.of()))
                 .thenReturn(new ByteArrayInputStream(markdown));
 
         mockMvc.perform(get("/api/v1/skills/team/demo/versions/1.0.0/file")
@@ -172,7 +205,7 @@ class SkillControllerTest {
     void anonymousVersionProbePreservesPageSizeAndNullableFields() throws Exception {
         SkillVersion version = new SkillVersion(1L, "1.0.0", "owner-1");
         var pageable = org.springframework.data.domain.PageRequest.of(0, 1);
-        when(skillQueryService.listVersions("team", "demo", null, Map.of(), pageable))
+        when(skillQueryService.listVersions("team", "demo", null, null, Map.of(), pageable, false))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(version), pageable, 3));
         when(skillQueryService.isDownloadAvailable(eq(version), org.mockito.ArgumentMatchers.nullable(String.class))).thenReturn(true);
 
@@ -199,6 +232,7 @@ class SkillControllerTest {
                 eq("team"),
                 eq("demo"),
                 eq("1.0.0"),
+                eq((Long) null),
                 eq((String) null),
                 eq(Map.<Long, NamespaceRole>of())))
                 .thenReturn(new SkillQueryService.SkillVersionDetailDTO(
@@ -220,8 +254,34 @@ class SkillControllerTest {
                 .andExpect(jsonPath("$.data.parsedMetadataJson").value(parsedMetadata))
                 .andExpect(jsonPath("$.data.complianceSnapshot.items[0].controlId").value("T1059"))
                 .andExpect(jsonPath("$.data.manifestJson").value("[{\"path\":\"SKILL.md\"}]"))
+                .andExpect(jsonPath("$.data.githubSource").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty())
                 .andExpect(jsonPath("$.requestId").isNotEmpty());
+    }
+
+    @Test
+    void getVersionDetailShouldExposeThatVersionsGithubSource() throws Exception {
+        when(skillQueryService.getVersionDetail(eq("github"), eq("demo"), eq("0.0.0-gabc"),
+                eq((Long) null), eq((String) null), eq(Map.<Long, NamespaceRole>of())))
+                .thenReturn(new SkillQueryService.SkillVersionDetailDTO(
+                        11L, "0.0.0-gabc", "PUBLISHED", null, 1, 10L,
+                        Instant.parse("2026-11-01T00:00:00Z"), "{}", "[]"));
+        when(githubSkillSourceQueryRepository.findPublishedSyncedVersion(11L))
+                .thenReturn(Optional.of(new GithubSkillSourceResponse(
+                        "obra", "superpowers", "skills/brainstorming", "2ce8aa15".repeat(5), 1,
+                        "RECOGNIZED", List.of(),
+                        new GithubSkillSourceResponse.UpstreamTag("EXACT", "REPOSITORY", "v7.0.1",
+                                "2ce8aa15".repeat(5), 0, null),
+                        "2.1.0")));
+
+        mockMvc.perform(get("/api/v1/skills/github/demo/versions/0.0.0-gabc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.version").value("0.0.0-gabc"))
+                .andExpect(jsonPath("$.data.githubSource.commitSha").value("2ce8aa15".repeat(5)))
+                .andExpect(jsonPath("$.data.githubSource.upstreamTag.status").value("EXACT"))
+                .andExpect(jsonPath("$.data.githubSource.upstreamTag.tag").value("v7.0.1"))
+                .andExpect(jsonPath("$.data.githubSource.upstreamTag.commitsAfterTag").value(0))
+                .andExpect(jsonPath("$.data.githubSource.declaredVersion").value("2.1.0"));
     }
 
     @Test
@@ -230,6 +290,7 @@ class SkillControllerTest {
                 eq("team"),
                 eq("demo"),
                 eq("1.0.0"),
+                eq((Long) null),
                 eq((String) null),
                 eq(Map.<Long, NamespaceRole>of())))
                 .thenReturn(new SkillQueryService.SkillVersionDetailDTO(
@@ -293,6 +354,7 @@ class SkillControllerTest {
         when(skillQueryService.getSkillDetail(
                 eq("team"),
                 eq("demo"),
+                org.mockito.ArgumentMatchers.<Long>isNull(),
                 eq((String) null),
                 eq(Map.<Long, NamespaceRole>of()), org.mockito.ArgumentMatchers.anySet()))
                 .thenReturn(new SkillQueryService.SkillDetailDTO(
@@ -355,6 +417,7 @@ class SkillControllerTest {
         when(skillQueryService.getSkillDetail(
                 eq("team"),
                 eq("demo"),
+                org.mockito.ArgumentMatchers.<Long>isNull(),
                 eq((String) null),
                 eq(Map.<Long, NamespaceRole>of()), org.mockito.ArgumentMatchers.anySet()))
                 .thenThrow(new DomainForbiddenException("error.namespace.archived", "team"));
@@ -370,6 +433,7 @@ class SkillControllerTest {
                 eq("team"),
                 eq("demo"),
                 eq("latest"),
+                eq((Long) null),
                 eq((String) null),
                 eq(Map.<Long, NamespaceRole>of())))
                 .thenReturn(List.of(new SkillFile(20L, "README.md", 32L, "text/markdown", "hash", "key")));
@@ -386,7 +450,7 @@ class SkillControllerTest {
     void downloadableVersionFilterShouldPreserveFilteredPagination() throws Exception {
         SkillVersion version = new SkillVersion(1L, "2.0.0", "owner-1");
         var pageable = org.springframework.data.domain.PageRequest.of(1, 1);
-        when(skillQueryService.listVersions("team", "demo", null, Map.of(), pageable, true))
+        when(skillQueryService.listVersions("team", "demo", null, null, Map.of(), pageable, true))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(version), pageable, 3));
         when(skillQueryService.isDownloadAvailable(eq(version), org.mockito.ArgumentMatchers.nullable(String.class))).thenReturn(true);
 
@@ -397,7 +461,7 @@ class SkillControllerTest {
                 .andExpect(jsonPath("$.data.total").value(3))
                 .andExpect(jsonPath("$.data.items[0].version").value("2.0.0"))
                 .andExpect(jsonPath("$.data.items[0].downloadAvailable").value(true));
-        verify(skillQueryService).listVersions("team", "demo", null, Map.of(), pageable, true);
+        verify(skillQueryService).listVersions("team", "demo", null, null, Map.of(), pageable, true);
     }
 
     @Test
@@ -409,9 +473,11 @@ class SkillControllerTest {
         when(skillQueryService.listVersions(
                 eq("team"),
                 eq("demo"),
+                eq((Long) null),
                 eq((String) null),
                 eq(Map.<Long, NamespaceRole>of()),
-                any()))
+                any(),
+                eq(false)))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(version)));
         when(skillQueryService.isDownloadAvailable(eq(version), org.mockito.ArgumentMatchers.nullable(String.class))).thenReturn(false);
 
@@ -428,6 +494,7 @@ class SkillControllerTest {
                 eq("demo"),
                 eq("1.0.0"),
                 eq("1.1.0"),
+                eq((Long) null),
                 eq((String) null),
                 eq(Map.<Long, NamespaceRole>of())))
                 .thenReturn(new SkillQueryService.SkillVersionCompareDTO(
@@ -471,6 +538,7 @@ class SkillControllerTest {
                 eq("demo"),
                 eq("1.0.0"),
                 eq("1.0.0"),
+                eq((Long) null),
                 eq((String) null),
                 eq(Map.<Long, NamespaceRole>of())))
                 .thenThrow(new DomainBadRequestException("error.skill.version.compare.same"));

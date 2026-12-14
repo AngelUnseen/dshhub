@@ -16,19 +16,24 @@ import com.iflytek.skillhub.domain.skill.service.SkillLifecycleProjectionService
 import com.iflytek.skillhub.domain.skill.service.SkillPublishService;
 import com.iflytek.skillhub.domain.skill.service.SkillQueryService;
 import com.iflytek.skillhub.domain.skill.validation.PackageEntry;
+import com.iflytek.skillhub.dto.GithubSkillSourceResponse;
 import com.iflytek.skillhub.dto.SkillLifecycleVersionResponse;
 import com.iflytek.skillhub.dto.SkillSummaryResponse;
 import com.iflytek.skillhub.dto.cli.CliDeleteResponse;
 import com.iflytek.skillhub.dto.cli.CliPublishResponse;
 import com.iflytek.skillhub.dto.cli.CliResolveResponse;
+import com.iflytek.skillhub.repository.GithubSkillSourceQueryRepository;
 import com.iflytek.skillhub.service.AuditRequestContext;
 import com.iflytek.skillhub.service.SkillDeleteAppService;
 import com.iflytek.skillhub.service.SkillSearchAppService;
 import com.iflytek.skillhub.search.SearchQuery;
 import com.iflytek.skillhub.search.SearchQueryService;
 import com.iflytek.skillhub.search.SearchResult;
+import com.iflytek.skillhub.support.NamespaceAccessTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -209,7 +214,7 @@ class CliSkillAppServiceTest {
 
     @Test
     void resolve_delegatesToQueryService() {
-        given(skillQueryService.resolveVersion("global", "demo", "2.0.0", null, null, "user-1", Map.of()))
+        given(skillQueryService.resolveVersion("global", "demo", "2.0.0", null, null, null, "user-1", Map.of()))
                 .willReturn(new SkillQueryService.ResolvedVersionDTO(
                         10L, "global", "demo", "2.0.0", 42L, "abc123", null,
                         "/api/v1/skills/global/demo/versions/2.0.0/download"
@@ -225,6 +230,28 @@ class CliSkillAppServiceTest {
     }
 
     @Test
+    void resolve_includesGithubSourceOnlyForSyncedVersions() {
+        var sources = org.mockito.Mockito.mock(GithubSkillSourceQueryRepository.class);
+        var withSources = new CliSkillAppService(skillSearchAppService, skillQueryService,
+                skillDownloadService, skillDeleteAppService, skillPublishService, sources);
+        var source = new GithubSkillSourceResponse("mattpocock", "skills", "skills/tdd", "a".repeat(40), 2,
+                "RECOGNIZED", List.of(),
+                new GithubSkillSourceResponse.UpstreamTag("AFTER_TAG", "REPOSITORY", "v1.3.2", "d".repeat(40), 3, null),
+                null);
+        given(skillQueryService.resolveVersion("github", "tdd", null, null, null, null, "user-1", Map.of()))
+                .willReturn(new SkillQueryService.ResolvedVersionDTO(
+                        10L, "github", "tdd", "0.0.0-gabc", 42L, "sha256:f", null, "/download"));
+        given(skillQueryService.resolveVersion("global", "demo", null, null, null, null, "user-1", Map.of()))
+                .willReturn(new SkillQueryService.ResolvedVersionDTO(
+                        11L, "global", "demo", "1.0.0", 43L, "sha256:g", null, "/download"));
+        given(sources.findPublishedSyncedVersion(42L)).willReturn(java.util.Optional.of(source));
+        given(sources.findPublishedSyncedVersion(43L)).willReturn(java.util.Optional.empty());
+
+        assertEquals(source, withSources.resolve("github", "tdd", null, "user-1", Map.of()).githubSource());
+        assertNull(withSources.resolve("global", "demo", null, "user-1", Map.of()).githubSource());
+    }
+
+    @Test
     void listNamespaceSkills_mapsInstallableVersionsToCliManifest() {
         Skill skill = new Skill(7L, "demo", "user-1", SkillVisibility.NAMESPACE_ONLY);
         setField(skill, "id", 10L);
@@ -234,7 +261,7 @@ class CliSkillAppServiceTest {
         given(skillQueryService.listInstallableSkillsByNamespace(
                 eq("team-a"), eq("user-1"), eq(Map.of()), eq(PageRequest.of(0, 100))))
                 .willReturn(new PageImpl<>(List.of(skill), PageRequest.of(0, 100), 1));
-        given(skillQueryService.resolveVersion("team-a", "demo", null, null, null, "user-1", Map.of()))
+        given(skillQueryService.resolveVersionById(42L, "user-1", Map.of(), java.util.Set.of()))
                 .willReturn(new SkillQueryService.ResolvedVersionDTO(
                         10L, "team-a", "demo", "1.0.0", 42L, "sha256:fingerprint", null,
                         "/api/v1/skills/team-a/demo/versions/1.0.0/download"));
@@ -248,13 +275,62 @@ class CliSkillAppServiceTest {
         assertNull(result.nextCursor());
     }
 
+    @ParameterizedTest
+    @CsvSource({
+            "other-user, USER, true, false",
+            "author, SKILL_ADMIN, false, false",
+            "author, USER, true, true",
+            "platform-admin, SUPER_ADMIN, false, true"
+    })
+    void actualCliDeleteEnforcesOwnerAndCurrentTeamMembership(String actor, String role,
+                                                              boolean currentMember, boolean allowed) {
+        var members = org.mockito.Mockito.mock(com.iflytek.skillhub.domain.namespace.NamespaceMemberRepository.class);
+        var hardDelete = org.mockito.Mockito.mock(com.iflytek.skillhub.domain.skill.service.SkillHardDeleteService.class);
+        var searchIndex = org.mockito.Mockito.mock(com.iflytek.skillhub.search.SearchIndexService.class);
+        var namespace = new Namespace("team-a", "Team A", "author");
+        namespace.setType(com.iflytek.skillhub.domain.namespace.NamespaceType.TEAM);
+        var skill = new Skill(7L, "demo", "author", SkillVisibility.NAMESPACE_ONLY);
+        setField(skill, "id", 11L);
+        given(skillRepository.findByNamespaceSlugAndSlug("team-a", "demo")).willReturn(List.of(skill));
+        org.mockito.Mockito.lenient().when(namespaceRepository.findById(7L)).thenReturn(java.util.Optional.of(namespace));
+        org.mockito.Mockito.lenient().when(namespaceRepository.findLockedById(7L)).thenReturn(java.util.Optional.of(namespace));
+        org.mockito.Mockito.lenient().when(members.findByNamespaceIdAndUserId(7L, actor)).thenReturn(currentMember
+                ? java.util.Optional.of(new com.iflytek.skillhub.domain.namespace.NamespaceMember(7L, actor, NamespaceRole.MEMBER))
+                : java.util.Optional.empty());
+        var deleteService = new SkillDeleteAppService(
+                new com.iflytek.skillhub.domain.skill.SkillOwnerAccessPolicy(
+                        namespaceRepository, NamespaceAccessTestSupport.manual(members)),
+                skillRepository, namespaceRepository, NamespaceAccessTestSupport.manual(members),
+                hardDelete, searchIndex);
+        var cli = new CliSkillAppService(skillSearchAppService, skillQueryService,
+                skillDownloadService, deleteService, skillPublishService);
+        var controller = new com.iflytek.skillhub.controller.cli.CliSkillController(cli,
+                org.mockito.Mockito.mock(com.iflytek.skillhub.controller.support.SkillPackageArchiveExtractor.class),
+                org.mockito.Mockito.mock(com.iflytek.skillhub.dto.ApiResponseFactory.class));
+        var principal = new com.iflytek.skillhub.auth.rbac.PlatformPrincipal(actor, actor, null, null,
+                "api_token", Set.of(role), Set.of("skill:delete"));
+        var request = new org.springframework.mock.web.MockHttpServletRequest("DELETE", "/api/cli/v1/skills/team-a/demo");
+        request.setRemoteAddr("127.0.0.1");
+
+        if (allowed) {
+            controller.deleteRemote("team-a", "demo", principal, request);
+            org.mockito.Mockito.verify(hardDelete).hardDeleteSkill(skill, "team-a", actor, "127.0.0.1", null);
+        } else {
+            assertThrows(com.iflytek.skillhub.domain.shared.exception.DomainForbiddenException.class,
+                    () -> controller.deleteRemote("team-a", "demo", principal, request));
+            org.mockito.Mockito.verifyNoInteractions(searchIndex, hardDelete);
+        }
+    }
+
     @Test
     void deleteRemote_delegatesToDeleteAppService() {
         var auditContext = new AuditRequestContext("127.0.0.1", "CLI/1.0");
-        given(skillDeleteAppService.deleteSkill("global", "demo", null, "user-1", auditContext))
+        var principal = new com.iflytek.skillhub.auth.rbac.PlatformPrincipal(
+                "user-1", "User", null, null, "api_token", Set.of("USER"), Set.of("skill:delete"));
+        given(skillDeleteAppService.deleteSkillFromPortal("global", "demo", null, principal, auditContext))
                 .willReturn(new SkillDeleteAppService.DeleteResult(10L, "global", "demo", true));
 
-        CliDeleteResponse response = service.deleteRemote("global", "demo", "user-1", auditContext);
+        CliDeleteResponse response = service.deleteRemote("global", "demo", principal, auditContext);
 
         assertTrue(response.ok());
         assertEquals("remote", response.scope());
@@ -270,6 +346,7 @@ class CliSkillAppServiceTest {
         );
         var mockVersion = org.mockito.Mockito.mock(SkillVersion.class);
         given(mockVersion.getVersion()).willReturn("1.0.0");
+        given(mockVersion.getStatus()).willReturn(com.iflytek.skillhub.domain.skill.SkillVersionStatus.PUBLISHED);
         given(skillPublishService.publishFromEntries("global", entries, "user-1", SkillVisibility.PUBLIC, Set.of("USER"), false))
                 .willReturn(new SkillPublishService.PublishResult(1L, "test-skill", mockVersion));
 
@@ -279,6 +356,27 @@ class CliSkillAppServiceTest {
         assertEquals("test-skill", response.slug());
         assertEquals("1.0.0", response.version());
         assertEquals("PUBLIC", response.visibility());
+        assertEquals("PUBLISHED", response.status());
+    }
+
+    @Test
+    void publish_withTokenPassesTheSelectedRecordOn() {
+        // `skillhub publish --skill-id` with a Token used to be refused outright (REQ-ADDR-02).
+        List<PackageEntry> entries = List.of(
+                new PackageEntry("SKILL.md", "name: test".getBytes(), 10, "text/markdown"));
+        var mockVersion = org.mockito.Mockito.mock(SkillVersion.class);
+        given(mockVersion.getVersion()).willReturn("2.0.0");
+        given(mockVersion.getStatus()).willReturn(SkillVersionStatus.PENDING_REVIEW);
+        Set<String> capabilities = Set.of("skill:submit");
+        given(skillPublishService.publishCandidateFromEntries("team", entries, "user-1", SkillVisibility.NAMESPACE_ONLY,
+                Set.of("USER"), false, null, null, null, false, capabilities, 202L))
+                .willReturn(new SkillPublishService.PublishResult(202L, "test-skill", mockVersion));
+
+        CliPublishResponse response = service.publish("team", entries, "user-1", SkillVisibility.NAMESPACE_ONLY,
+                Set.of("USER"), capabilities, null, 202L);
+
+        assertEquals("test-skill", response.slug());
+        assertEquals("2.0.0", response.version());
     }
 
     private boolean requiresInstallableLatest(SearchQuery query) {

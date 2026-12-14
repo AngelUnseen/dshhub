@@ -2,6 +2,8 @@ package com.iflytek.skillhub.domain.organization;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 /** Tenant-scoped repository port for organization membership persistence. */
 public interface OrganizationMembershipRepository {
@@ -11,15 +13,37 @@ public interface OrganizationMembershipRepository {
             String membershipId
     );
 
+    List<OrganizationMembership> findByOrganizationIdAndIdIn(
+            String organizationId,
+            List<String> membershipIds
+    );
+
     Optional<OrganizationMembership> findCurrentByOrganizationIdAndUserId(
             String organizationId,
             String userId
     );
 
+    /** Holds a shared row lock for the transaction when the current authority matches this proof. */
+    boolean lockActiveAuthorityForRead(String organizationId, String membershipId, String userId, long authorityVersion);
+
     Optional<OrganizationMembership> findCurrentByOrganizationIdAndSource(
             String organizationId,
             MembershipSourceType sourceType,
             String sourceId
+    );
+
+    Optional<OrganizationMembership> findByOrganizationIdAndSource(
+            String organizationId,
+            MembershipSourceType sourceType,
+            String sourceId
+    );
+
+    Page<OrganizationMembership> findDirectoryMembers(
+            String organizationId,
+            String connectionId,
+            String sourceUserName,
+            String primaryEmail,
+            Pageable pageable
     );
 
     /**

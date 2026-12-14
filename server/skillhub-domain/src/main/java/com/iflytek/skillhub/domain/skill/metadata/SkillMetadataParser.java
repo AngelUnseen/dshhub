@@ -18,6 +18,34 @@ public class SkillMetadataParser {
     private static final int MAX_YAML_ALIASES = 20;
     private static final int MAX_YAML_NESTING_DEPTH = 20;
     private static final int MAX_YAML_CODE_POINTS = 200_000;
+    /** Finite upper bound for the configurable overview limit. */
+    public static final int MAX_OVERVIEW_LENGTH_CEILING = 200_000;
+    /**
+     * Allowed skill version charset, mirroring {@code docs/07-skill-protocol.md}
+     * and the suite bundle {@code PORTABLE_VERSION_PATTERN}. Intentionally not
+     * strict semver: {@code v19.1}, {@code 2.0} and generated {@code yyyyMMdd.HHmmss}
+     * versions are all valid.
+     */
+    static final java.util.regex.Pattern VERSION_PATTERN =
+            java.util.regex.Pattern.compile("[A-Za-z0-9][A-Za-z0-9._+-]{0,63}");
+    private final int maxOverviewLength;
+
+    public SkillMetadataParser() {
+        this(20_000);
+    }
+
+    public SkillMetadataParser(int maxOverviewLength) {
+        if (maxOverviewLength < 1 || maxOverviewLength > MAX_OVERVIEW_LENGTH_CEILING) {
+            throw new IllegalArgumentException(
+                    "maxOverviewLength must be between 1 and " + MAX_OVERVIEW_LENGTH_CEILING
+                            + ", got " + maxOverviewLength);
+        }
+        this.maxOverviewLength = maxOverviewLength;
+    }
+
+    public int getMaxOverviewLength() {
+        return maxOverviewLength;
+    }
 
     public SkillMetadata parse(String content) {
         if (content == null || content.isBlank()) {
@@ -58,6 +86,9 @@ public class SkillMetadataParser {
         if (version == null) {
             version = extractNestedOptionalField(frontmatter, "metadata", "version");
         }
+        if (version != null && !version.isBlank() && !VERSION_PATTERN.matcher(version).matches()) {
+            throw new DomainBadRequestException("error.skill.metadata.version.invalid", version);
+        }
 
         validateDisplayName(frontmatter);
         String shortDescription = extractNestedOptionalField(frontmatter, "metadata", "short-description");
@@ -65,8 +96,8 @@ public class SkillMetadataParser {
         if (shortDescription != null && shortDescription.length() > 200) {
             throw new DomainBadRequestException("error.skill.metadata.shortDescription.tooLong", 200);
         }
-        if (overview != null && overview.length() > 20000) {
-            throw new DomainBadRequestException("error.skill.metadata.overview.tooLong", 20000);
+        if (overview != null && overview.length() > maxOverviewLength) {
+            throw new DomainBadRequestException("error.skill.metadata.overview.tooLong", maxOverviewLength);
         }
         return new SkillMetadata(name, description, version, body, frontmatter);
     }

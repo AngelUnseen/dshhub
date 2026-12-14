@@ -1,6 +1,27 @@
 {
-  "latest": "2026-W47",
+  "latest": "2026-W50",
   "reports": [
+    {
+      "week": "2026-W50",
+      "title": "SkillHub 开源周报｜2026 年第 50 周",
+      "period": "2026-12-04—2026-12-10",
+      "snapshot": "2026-12-11 08:50 Asia/Shanghai",
+      "path": "reports/2026-W50/"
+    },
+    {
+      "week": "2026-W49",
+      "title": "SkillHub 开源周报｜2026 年第 49 周",
+      "period": "2026-11-27—2026-12-03",
+      "snapshot": "2026-12-03 23:38 Asia/Shanghai",
+      "path": "reports/2026-W49/"
+    },
+    {
+      "week": "2026-W48",
+      "title": "SkillHub 开源周报｜2026 年第 48 周",
+      "period": "2026-11-20—2026-11-26",
+      "snapshot": "2026-11-26 19:41 Asia/Shanghai",
+      "path": "reports/2026-W48/"
+    },
     {
       "week": "2026-W47",
       "title": "SkillHub 开源周报｜2026 年第 47 周",

@@ -73,12 +73,6 @@ public interface SkillJpaRepository extends JpaRepository<Skill, Long>, SkillRep
     List<Skill> findByNamespaceIdAndStatusOrderByCreatedAtDesc(Long namespaceId, SkillStatus status);
     Page<Skill> findByNamespaceIdAndStatus(Long namespaceId, SkillStatus status, Pageable pageable);
     List<Skill> findByOwnerId(String ownerId);
-    Page<Skill> findByOwnerIdAndHiddenFalseOrderByUpdatedAtDesc(String ownerId, Pageable pageable);
-
-    @Override
-    default Page<Skill> findVisibleByOwnerId(String ownerId, Pageable pageable) {
-        return findByOwnerIdAndHiddenFalseOrderByUpdatedAtDesc(ownerId, pageable);
-    }
 
     @Modifying
     @Transactional
@@ -96,6 +90,8 @@ public interface SkillJpaRepository extends JpaRepository<Skill, Long>, SkillRep
     void decrementSubscriptionCount(@Param("skillId") Long skillId);
 
     List<Skill> findBySlug(String slug);
+
+    List<Skill> findBySourceSkillIdIn(List<Long> sourceSkillIds);
 
     @Query("SELECT s FROM Skill s JOIN Namespace n ON s.namespaceId = n.id WHERE n.slug = :namespaceSlug AND s.slug = :slug")
     List<Skill> findByNamespaceSlugAndSlug(@Param("namespaceSlug") String namespaceSlug, @Param("slug") String slug);

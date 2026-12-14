@@ -71,7 +71,7 @@ WHERE (visibility = 'PUBLIC')
 | keywords | varchar(512) | |
 | search_text | text | `displayName`、`slug`、有效简短描述、原始包 `description`，以及 frontmatter 中除 `name` / `description` / `version` 与仅用于详情的 `metadata.overview` 外的字段展开结果 |
 | visibility | enum | 冗余，避免搜索时 join |
-| status | enum | |
+| status | varchar(32) | 技能状态（同 `skill.status`），搜索投影用于过滤已归档或不可见记录 |
 | updated_at | datetime | |
 
 唯一约束：`(skill_id)`
@@ -109,13 +109,13 @@ PostgreSQL 全文搜索索引：表增加 `search_vector tsvector` 生成列，�
 
 ### 5.2 演进阶段
 
-| 阶段 | 实现 | 索引粒度 | 切换方式 |
+| 阶段 | 实现 | 索引粒度 | 配置或规划状态 |
 |------|------|---------|---------|
-| 一期 | PostgreSQL Full-Text (tsvector + GIN) | 每 skill 一条（latest published） | 默认 |
-| 一点五期 | PostgreSQL Full-Text + 语义向量重排 | 每 skill 一条（latest published） | 配置 `skillhub.search.semantic.enabled=true` |
-| 二期 | ES / OpenSearch | 每 skill_version 一条 + skill 聚合文档 | 配置 `search.provider=elasticsearch` |
-| 三期 | 向量检索 | 每 skill_version 多条（chunk 级） | 配置 `search.provider=vector` |
-| 四期 | 混合排序 | 关键词 + 向量混合 | 配置 `search.provider=hybrid` |
+| 一期 | PostgreSQL Full-Text (tsvector + GIN) | 每 skill 一条（latest published） | `skillhub.search.engine=postgres`，设 `skillhub.search.semantic.enabled=false` 可关闭语义重排 |
+| 一点五期 | PostgreSQL Full-Text + 语义向量重排 | 每 skill 一条（latest published） | 默认启用 `skillhub.search.semantic.enabled=true` |
+| 二期 | ES / OpenSearch | 每 skill_version 一条 + skill 聚合文档 | 规划中 |
+| 三期 | 向量检索 | 每 skill_version 多条（chunk 级） | 规划中 |
+| 四期 | 混合排序 | 关键词 + 向量混合 | 规划中 |
 
 当前代码实现已落在“一点五期”：
 - 仍然使用 PostgreSQL 全文搜索作为主召回

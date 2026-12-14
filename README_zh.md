@@ -2,6 +2,7 @@
   <img src="./skillhub-logo.svg" alt="SkillHub Logo" width="120" height="120" />
   <h1>SkillHub</h1>
   <p>企业级开源智能体技能注册中心 — 在组织内发布、发现和管理可复用的技能包</p>
+  <p><a href="./docs/skillhub/quickstart.md">快速开始 · 在 Codex 中用上第一个技能</a></p>
 </div>
 
 <div align="center">
@@ -362,7 +363,7 @@ SkillHub 采用清晰的分层架构：
 
 ### 后端
 - **语言**：Java 21
-- **框架**：Spring Boot 3.2.3
+- **框架**：Spring Boot 4.1.3，可选 Spring AI 2.0.3
 - **数据库**：PostgreSQL（默认 16，已验证 17）+ Flyway 迁移
 - **缓存**：Redis 7
 - **存储**：S3/MinIO
@@ -491,7 +492,7 @@ skillhub install my-skill --agent dsh --scope user
 
 项目级安装会写入 `<仓库>/.dsh/skills`，请在仓库根目录执行。dsh 会监听技能根目录，因此安装后无需重启进程即可发现新技能。
 
-📖 **[完整 DeepSeek Harness 集成指南 →](./docs/dsh-integration.md)**
+📖 **[完整 DeepSeek Harness 集成指南 →](./docs/dsh-integration.md)** · [Web 插件快速上手与模型路由](./plugins/dsh/QUICKSTART.md#中文)
 
 ### [HarnessClaw Engine](https://github.com/harnessclaw/harnessclaw-engine)
 
@@ -528,7 +529,7 @@ SkillHub 是 **[讯飞 Astron](https://github.com/iflytek)** 开源生态的一�
 
 欢迎贡献。请先开启 issue 讨论您想要更改的内容。
 
-- 贡献指南：[`CONTRIBUTING.md`](./CONTRIBUTING.md)
+- 贡献指南：[中文](./CONTRIBUTING.zh-CN.md) · [English](./CONTRIBUTING.md)
 - 行为准则：[`CODE_OF_CONDUCT.md`](./CODE_OF_CONDUCT.md)
 
 ## 📞 支持

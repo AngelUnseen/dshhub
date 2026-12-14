@@ -125,7 +125,9 @@ public class ReviewService {
             ownerAccess.assertCanWrite(skill, userId, platformRoles);
         }
 
-        if (!permissionChecker.canSubmitForReview(skill, userId, userNamespaceRoles, platformRoles)) {
+        // The responsible user (owner, or the maintainer of a namespace-owned Skill) may submit.
+        if (!ownerAccess.isResponsible(skill, userId)
+                && !permissionChecker.canSubmitForReview(skill, userId, userNamespaceRoles, platformRoles)) {
             throw new DomainForbiddenException("review.submit.no_permission");
         }
 
@@ -144,6 +146,7 @@ public class ReviewService {
 
         ReviewTask task = new ReviewTask(
                 skillVersionId, skill.getId(), skill.getNamespaceId(), skillVersion.getVersion(), userId);
+        task.captureOwnershipRevision(skill.getOwnershipRevision());
         try {
             ReviewTask saved = reviewTaskRepository.save(task);
             eventPublisher.publishEvent(new ReviewSubmittedEvent(
@@ -198,6 +201,7 @@ public class ReviewService {
 
         ReviewTask task = new ReviewTask(
                 skillVersionId, skill.getId(), skill.getNamespaceId(), skillVersion.getVersion(), userId);
+        task.captureOwnershipRevision(skill.getOwnershipRevision());
         try {
             ReviewTask saved = reviewTaskRepository.save(task);
             eventPublisher.publishEvent(new ReviewSubmittedEvent(
@@ -236,6 +240,10 @@ public class ReviewService {
         Namespace namespace = namespaceRepository.findById(task.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
         assertNamespaceActive(namespace);
+        if (task.getSkillId() != null) {
+            // Serializes the human decision with handover completion; authorization is read after the lock.
+            skillRepository.findLockedById(task.getSkillId()).ifPresent(entityManager::refresh);
+        }
 
         if (!permissionChecker.canReview(task, reviewerId, namespace.getType(),
                 userNamespaceRoles, platformRoles)) {
@@ -389,6 +397,10 @@ public class ReviewService {
         Namespace namespace = namespaceRepository.findById(task.getNamespaceId())
                 .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
         assertNamespaceActive(namespace);
+        if (task.getSkillId() != null) {
+            // Serializes the human decision with handover completion; authorization is read after the lock.
+            skillRepository.findLockedById(task.getSkillId()).ifPresent(entityManager::refresh);
+        }
 
         if (!permissionChecker.canReview(task, reviewerId, namespace.getType(),
                 userNamespaceRoles, platformRoles)) {

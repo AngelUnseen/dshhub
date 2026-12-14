@@ -30,9 +30,9 @@
 | 搜索页 | `/search` | 关键词搜索 + 过滤 + 排序 |
 | 技能套件市场 | `/suites` | 浏览和搜索已发布的技能套件 |
 | 技能套件详情 | `/suite/{namespace}/{slug}` | 套件说明、成员技能和安装计划 |
-| 命名空间主页 | `/@{namespace}` | 空间介绍 + 技能列表 |
-| 技能详情页 | `/@{namespace}/{slug}` | README 渲染、版本、评分、收藏、下载 |
-| 版本历史 | `/@{namespace}/{slug}/versions` | 版本列表 + changelog |
+| 命名空间主页 | `/space/{namespace}` | 空间介绍 + 技能列表 |
+| 技能详情页 | `/space/{namespace}/{slug}` | README 渲染、版本、评分、收藏、下载；允许匿名访问公开技能 |
+| 版本历史 | `/space/{namespace}/{slug}/versions` | 版本列表 + changelog |
 
 门户区对符合读取条件的 PUBLIC 技能开放匿名浏览；PUBLIC 本身不保证可下载。隐藏及可见性检查、下载时容器须为 ACTIVE、目标版本的发布和可安装门禁仍然生效，归档技能的元数据可读不代表可下载。
 
@@ -58,14 +58,14 @@
 
 | 页面 | 路径 | 所需角色 | 说明 |
 |------|------|---------|------|
-| 审核中心 | `/admin/reviews` | SKILL_ADMIN | 全局待审核列表 |
-| 提升审核 | `/admin/promotions` | SKILL_ADMIN | 首次提升、再次更新和撤销申请的审核与历史 |
-| 技能管理 | `/admin/skills` | SKILL_ADMIN | 隐藏/恢复技能、撤回已发布版本 |
+| 审核中心 | `/dashboard/reviews` | SKILL_ADMIN | 全局待审核列表 |
+| 提升审核 | `/dashboard/promotions` | SKILL_ADMIN | 首次提升、再次更新和撤销申请的审核与历史 |
+| 技能管理 | `/dashboard/governance` | SKILL_ADMIN | 隐藏/恢复技能、撤回已发布版本 |
 | 用户管理 | `/admin/users` | USER_ADMIN | 用户列表、角色分配、准入审批、封禁/解封 |
-| 审计日志 | `/admin/audit-logs` | AUDITOR | 操作日志查询 |
+| 审计日志 | `/admin/audit-log` | AUDITOR | 操作日志查询 |
 | 命名空间管理 | `/admin/namespaces` | SUPER_ADMIN | 创建/归档/冻结 |
 
-SUPER_ADMIN 可访问所有管理页面。路由守卫检查用户是否持有对应角色。
+SUPER_ADMIN 可访问所有管理页面。路由守卫检查用户是否持有对应角色。命名空间主页 `/space/{namespace}` 需要登录；单个技能详情页允许匿名访问公开技能，受限内容仍由服务端校验。
 
 ## 3 布局结构
 
@@ -150,12 +150,14 @@ window.location.href = "/oauth2/authorization/github"
 - `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_ENABLED`
 - `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_PROVIDER`
 - `SKILLHUB_WEB_AUTH_SESSION_BOOTSTRAP_AUTO`
+- `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED`
 
 推荐策略：
 
 - 私有版密码直连：`auth_direct_enabled=true`，`auth_direct_provider=private-sso`
 - 私有版初期：`enabled=true`，`provider=private-sso`，`auto=false`
 - 验证稳定后：再评估是否切到 `auto=true`
+- 组织 OIDC 入口单独由 `SKILLHUB_WEB_AUTH_ENTERPRISE_OIDC_ENABLED=true` 打开；它只显示组织标识查找和服务端返回的 opaque 登录动作，不替代个人账号或公共 OAuth 入口。
 
 ### 4.3 登录态检测
 

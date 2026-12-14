@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
@@ -14,6 +14,7 @@ interface User {
   platformRoles?: string[]
   oauthProvider?: string
   canChangePassword?: boolean
+  skillHandoverEnabled?: boolean
 }
 
 interface UserMenuProps {
@@ -23,6 +24,9 @@ interface UserMenuProps {
 
 export function UserMenu({ user, triggerClassName }: UserMenuProps) {
   const { t } = useTranslation()
+  const logoutHintId = useId()
+  const logoutHint = user.oauthProvider?.startsWith('enterprise-cas:') ? 'organizationCas.logoutHint'
+    : user.oauthProvider?.startsWith('enterprise-saml:') ? 'employeeSaml.logoutHint' : undefined
   const queryClient = useQueryClient()
   const rootRef = useRef<HTMLDivElement | null>(null)
   const closeTimerRef = useRef<number | null>(null)
@@ -155,6 +159,11 @@ export function UserMenu({ user, triggerClassName }: UserMenuProps) {
             <Link data-analytics-id="navigation.owned.skills" to="/dashboard/skills" className={menuItemClassName} onClick={closeMenu}>
               {t('user.menu.mySkills')}
             </Link>
+            {user.skillHandoverEnabled === true ? (
+              <Link data-analytics-id="navigation.handover.open" to="/dashboard/handover" className={menuItemClassName} onClick={closeMenu}>
+                {t('handover.requestsTitle')}
+              </Link>
+            ) : null}
             <Link data-analytics-id="navigation.owned.suites" to="/dashboard/suites" className={menuItemClassName} onClick={closeMenu}>
               {t('user.menu.mySuites')}
             </Link>
@@ -192,6 +201,11 @@ export function UserMenu({ user, triggerClassName }: UserMenuProps) {
                 {t('user.menu.namespacesAdmin')}
               </Link>
             ) : null}
+            {isSuperAdmin ? (
+              <Link to="/admin/namespace-enrollment" className={menuItemClassName} onClick={closeMenu}>
+                {t('namespaceEnrollment.title')}
+              </Link>
+            ) : null}
             {isAuditor ? (
               <Link data-analytics-id="admin.audit.open" to="/admin/audit-log" className={menuItemClassName} onClick={closeMenu}>
                 {t('user.menu.auditLog')}
@@ -201,10 +215,14 @@ export function UserMenu({ user, triggerClassName }: UserMenuProps) {
             <button data-analytics-id="auth.logout.request"
               type="button"
               onClick={handleLogout}
+              aria-describedby={logoutHint ? logoutHintId : undefined}
               className={cn(menuItemClassName, 'text-destructive')}
             >
               {t('user.menu.logout')}
             </button>
+            {logoutHint ? (
+              <p id={logoutHintId} className="break-words px-2 pb-2 text-xs text-muted-foreground">{t(logoutHint)}</p>
+            ) : null}
           </div>
         </div>
       ) : null}

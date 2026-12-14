@@ -51,6 +51,9 @@ Edit `.env.release` before starting:
 | `SKILLHUB_PUBLIC_BASE_URL` | The address users actually visit; use HTTPS in production |
 | `WEB_PORT` / `API_PORT` | Defaults are 80 / 8080; check availability |
 | `SKILLHUB_DOWNLOAD_ANON_COOKIE_SECRET` | Generate a random value of at least 32 characters; the placeholder prevents startup |
+| `SKILLHUB_PUBLISH_OVERVIEW_MAX_LENGTH` | Detail-page Markdown overview limit in characters, default `20000`, allowed 1–200000. Recreate the `server` container after editing `.env.release`. This setting leaves ZIP size, scanning, and review limits unchanged |
+| `SKILLHUB_HANDOVER_ENABLED` | Enabled by default: Skill handover inside a TEAM namespace; browser sessions only, API tokens are refused |
+| `SKILLHUB_OWNERSHIP_CONVERSION_ENABLED` | Enabled by default: convert the responsibilities recorded when a member leaves; when off, removal still records them and keeps the temporary restriction |
 | `POSTGRES_PASSWORD` | Set your own database password |
 | `BOOTSTRAP_ADMIN_ENABLED` / `BOOTSTRAP_ADMIN_PASSWORD` | Decide whether to initialize an administrator; replace the example password when enabled |
 | Storage | Follow the template and the [object storage guide (Chinese)](https://github.com/iflytek/skillhub/blob/main/docs/object-storage.md) for external storage |
@@ -84,7 +87,7 @@ or installation; this lossy stream is not an audit or billing system.
 
 ## CLI device authorization URL
 
-`skillhub login --no-open --registry https://skills.example.com` first resolves `--token`, then `SKILLHUB_TOKEN`, then saved credentials for that registry. Device authorization starts only when no token is resolved; an invalid token does not automatically fall back. `--no-open` only disables automatic browser launch. Verify the resulting identity with `skillhub whoami --registry https://skills.example.com`.
+`skillhub login --no-open --registry https://skills.example.com` first resolves `--token`, then `SKILLHUB_TOKEN`, then saved credentials for that registry. Device authorization starts when no token is resolved, or after the registry rejects the saved credential with HTTP 401; a rejected explicit token is reported instead of being replaced automatically. `--no-open` only disables automatic browser launch. Verify the resulting identity with `skillhub whoami --registry https://skills.example.com`.
 
 - When `DEVICE_AUTH_VERIFICATION_URI` is unset, empty, or whitespace, the server appends `/device` to `SKILLHUB_PUBLIC_BASE_URL`, preserving sub-paths and trimming trailing slashes. For example, `https://skills.example.com/portal/` becomes `https://skills.example.com/portal/device`.
 - Without a public base URL, the compatibility fallback is `/device`, resolved by the CLI against the registry origin. Set the actual public Web URL for production, sub-path, or separate Web/API deployments.

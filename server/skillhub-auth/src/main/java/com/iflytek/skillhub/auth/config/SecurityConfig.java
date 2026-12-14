@@ -12,6 +12,7 @@ import com.iflytek.skillhub.auth.session.ExpiredPublicSessionFilter;
 import com.iflytek.skillhub.auth.session.CorruptSessionRemover;
 import com.iflytek.skillhub.auth.token.ApiTokenAuthenticationFilter;
 import com.iflytek.skillhub.auth.token.ApiTokenScopeFilter;
+import com.iflytek.skillhub.auth.token.ScimBearerAuthenticationFilter;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -33,11 +35,12 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /**
@@ -68,6 +71,7 @@ public class SecurityConfig {
     private final OAuth2LoginFailureHandler failureHandler;
     private final ApiTokenAuthenticationFilter apiTokenAuthenticationFilter;
     private final ApiTokenScopeFilter apiTokenScopeFilter;
+    private final ScimBearerAuthenticationFilter scimBearerAuthenticationFilter;
     private final AuthenticationEntryPoint apiAuthenticationEntryPoint;
     private final AccessDeniedHandler apiAccessDeniedHandler;
     private final ObjectProvider<MockAuthFilter> mockAuthFilterProvider;
@@ -83,6 +87,7 @@ public class SecurityConfig {
                           OAuth2LoginFailureHandler failureHandler,
                           ApiTokenAuthenticationFilter apiTokenAuthenticationFilter,
                           ApiTokenScopeFilter apiTokenScopeFilter,
+                          ScimBearerAuthenticationFilter scimBearerAuthenticationFilter,
                           AuthenticationEntryPoint apiAuthenticationEntryPoint,
                           AccessDeniedHandler apiAccessDeniedHandler,
                           ObjectProvider<MockAuthFilter> mockAuthFilterProvider,
@@ -97,6 +102,7 @@ public class SecurityConfig {
         this.failureHandler = failureHandler;
         this.apiTokenAuthenticationFilter = apiTokenAuthenticationFilter;
         this.apiTokenScopeFilter = apiTokenScopeFilter;
+        this.scimBearerAuthenticationFilter = scimBearerAuthenticationFilter;
         this.apiAuthenticationEntryPoint = apiAuthenticationEntryPoint;
         this.apiAccessDeniedHandler = apiAccessDeniedHandler;
         this.mockAuthFilterProvider = mockAuthFilterProvider;
@@ -105,6 +111,23 @@ public class SecurityConfig {
             throw new IllegalStateException("Corrupt session recovery is not configured");
         });
         this.sessionCookieName = sessionCookieName;
+    }
+
+    // SCIM clients retain cookies between writes. Only the directory bearer
+    // authenticates this chain, which never establishes a browser login.
+    @Bean
+    @Order(2)
+    SecurityFilterChain scimFilterChain(HttpSecurity http) throws Exception {
+        return http.securityMatcher(request -> RouteSecurityPolicyRegistry.isDirectoryScimPath(
+                        RouteSecurityPolicyRegistry.requestPath(request)))
+                // Even a stateless session policy can rotate an existing browser session ID.
+                .sessionManagement(session -> session.disable())
+                .securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
+                .requestCache(cache -> cache.disable())
+                .csrf(csrf -> csrf.disable())
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasRole("SCIM_DIRECTORY"))
+                .addFilterBefore(scimBearerAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .build();
     }
 
     /**
@@ -164,7 +187,7 @@ public class SecurityConfig {
                 .accessDeniedHandler(apiAccessDeniedHandler)
                 .defaultAuthenticationEntryPointFor(
                     apiAuthenticationEntryPoint,
-                    new AntPathRequestMatcher("/api/**")
+                    PathPatternRequestMatcher.pathPattern("/api/**")
                 )
             )
             .logout(logout -> logout
