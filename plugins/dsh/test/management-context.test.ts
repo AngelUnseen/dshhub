@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { Context } from '@deepseek-ai/cordis';
 import SystemPrompt, { type AssembleContext } from '@deepseek-ai/dsh-system-prompt';
 import type { Agent } from '@deepseek-ai/dsh-agent';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 import { installationContext, registerManagementContext } from '../src/host/management-context.js';
 import type { InstalledSkillList } from '../src/host/types.js';
 

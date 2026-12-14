@@ -3,6 +3,7 @@ package com.scb.dshhub.service.plugin;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.validation.PluginBuildArtifactRule;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
@@ -34,18 +35,15 @@ public class PluginPublishAppService {
     private final PluginPackageIntakeService intake;
     private final PluginPackageValidator validator;
     private final PluginVersionAcceptService acceptService;
-    private final com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits;
 
     public PluginPublishAppService(PluginPublishAccessGuard accessGuard,
                                    PluginPackageIntakeService intake,
                                    PluginPackageValidator validator,
-                                   PluginVersionAcceptService acceptService,
-                                   com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits) {
+                                   PluginVersionAcceptService acceptService) {
         this.accessGuard = Objects.requireNonNull(accessGuard);
         this.intake = Objects.requireNonNull(intake);
         this.validator = Objects.requireNonNull(validator);
         this.acceptService = Objects.requireNonNull(acceptService);
-        this.archiveLimits = Objects.requireNonNull(archiveLimits);
     }
 
     /**
@@ -64,21 +62,12 @@ public class PluginPublishAppService {
         PluginVisibility visibility = requireVisibility(command.visibility());
         assertAvatarCommand(command);
         PluginPackageIntakeService.Prepared pkg = intake.prepare(command.packageCommand());
-        // 构建判定先于内容校验：源码树本来就缺入口，按入口拒会把「该构建」误判成「包不合规」。
-        com.scb.dshhub.domain.plugin.build.PluginBuildDecision decision =
-                com.scb.dshhub.domain.plugin.build.PluginBuildDecision.decide(
-                        pkg.source() == com.scb.dshhub.domain.plugin.submit.PluginSubmitSource.GIT
-                                ? com.scb.dshhub.domain.plugin.build.PackageOrigin.GIT
-                                : com.scb.dshhub.domain.plugin.build.PackageOrigin.UPLOAD,
-                        pkg.entries(), pkg.metadata(), validator);
-        requireBuildable(decision);
-        // 不构建的包按发布包上限再复核一次：解包时用的是更宽的源码上限，不复核等于放宽了产物上限。
-        if (!decision.requiresBuild()) {
-            requireWithinProductLimits(pkg.entries());
-        }
+        // 平台只收构建产物：上传的字节必须已经构建好，源码树当场拒绝。
+        // 这条闸门先于内容校验——源码包同时会撞上「入口缺失」，而那句话指向「包被改坏了」，
+        // 真正可执行的下一步却是「先在本地构建」。判据只有一份，见 PluginBuildArtifactRule。
+        PluginBuildArtifactRule.requireBuiltArtifact(pkg.entries(), pkg.metadata(), validator);
         // 与预览同一条校验：包内容规则只存在一份，预览通过后不会再因为包内容被拒。
-        // 构建路径跳过入口检查——构建之后会带入口检查再校一次。
-        validator.requireValid(pkg.entries(), pkg.metadata(), !decision.requiresBuild());
+        validator.requireValid(pkg.entries(), pkg.metadata(), true);
         if ((command.expectedSlug() != null && !command.expectedSlug().equals(com.scb.dshhub.domain.plugin.validation.PluginSlugRules.fromPackageName(pkg.packageName())))
                 || (command.expectedPackageName() != null && !command.expectedPackageName().equals(pkg.packageName()))) {
             throw new DomainBadRequestException("error.badRequest");
@@ -88,55 +77,7 @@ public class PluginPublishAppService {
         boolean autoPublish = tokenCapabilities == null
                 && platformRoles != null && platformRoles.contains("SUPER_ADMIN");
         return acceptService.accept(pkg, command, namespace, visibility, actorId, autoPublish,
-                tokenCapabilities, auditContext, decision);
-    }
-
-    /**
-     * 产物口径的资源复核：条目数、单文件、总量三项，错误码与解包层逐字一致。
-     *
-     * <p>为什么必须在受理里再算一遍：解包阶段为了看清源码树用了更宽的上限，
-     * 而「作者交的其实就是产物」这个结论要到判定之后才知道。少了这一步，
-     * 一个 3000 文件的 {@code npm pack} 产物会从改造前被拒变成改造后被接受。
-     */
-    private void requireWithinProductLimits(List<com.scb.dshhub.domain.shared.validation.PackageEntry> entries) {
-        long total = 0L;
-        int count = 0;
-        for (com.scb.dshhub.domain.shared.validation.PackageEntry entry : entries) {
-            count++;
-            if (count > archiveLimits.maxEntries()) {
-                throw limitExceeded("maxEntries", archiveLimits.maxEntries(), count);
-            }
-            if (entry.size() > archiveLimits.maxEntryBytes()) {
-                throw new DomainBadRequestException("plugin.error.archiveTooLarge",
-                        "PLUGIN_ARCHIVE_TOO_LARGE",
-                        Map.of("actualBytes", entry.size(), "limitBytes", archiveLimits.maxEntryBytes()));
-            }
-            total += entry.size();
-            if (total > archiveLimits.maxUncompressedBytes()) {
-                throw limitExceeded("maxUncompressedBytes", archiveLimits.maxUncompressedBytes(), total);
-            }
-        }
-    }
-
-    private static DomainBadRequestException limitExceeded(String limit, long limitValue, long actualValue) {
-        return new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded",
-                "PLUGIN_ARCHIVE_LIMIT_EXCEEDED",
-                Map.of("limit", limit, "limitValue", limitValue, "actualValue", actualValue));
-    }
-
-    /**
-     * 判定为「构建不出来」时当场 400，并说清缺哪个入口、要跑什么命令。
-     *
-     * <p>这是这次改造里对作者体验最直接的一条：改造前源码包能一路受理进 {@code SCANNING}，
-     * 然后在扫描阶段因为「主入口读不到」失败，作者要等一个恢复窗口才知道原因。
-     *
-     * <p>文案与 {@link PluginBuildRequired} 共用一份：预检阶段同一个包会先撞到这条闸门，
-     * 两处各拼一句的话，作者会在「选包后」与「点发布」看到两种说法。
-     */
-    private void requireBuildable(com.scb.dshhub.domain.plugin.build.PluginBuildDecision decision) {
-        if (decision.isUnbuildable()) {
-            throw PluginBuildRequired.of(decision);
-        }
+                tokenCapabilities, auditContext);
     }
 
     /**

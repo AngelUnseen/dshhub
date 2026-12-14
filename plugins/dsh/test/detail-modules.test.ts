@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Context } from '@deepseek-ai/cordis';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 import type { SkillHubConfig } from '../src/host/types.ts';
 
 describe('optional detail modules', () => {

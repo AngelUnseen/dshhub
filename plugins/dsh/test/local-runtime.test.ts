@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 import { OperationStore, operationRequestDigest, openNativeRuntime } from './lib/local-core.js';
 const ctx = new Context();
 const state = join(process.env.DSH_HOME, 'skillhub/operations');

@@ -10,7 +10,6 @@ import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
-import com.scb.dshhub.domain.plugin.build.PluginBuildTask;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -114,16 +113,13 @@ public class PluginLifecycleProjectionService {
 
     private final PluginVersionRepository pluginVersionRepository;
     private final PluginPublicationTaskRepository publicationTasks;
-    private final com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository buildTasks;
     private final ObjectReader metadataReader;
 
     public PluginLifecycleProjectionService(PluginVersionRepository pluginVersionRepository,
                                             PluginPublicationTaskRepository publicationTasks,
-                                            com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository buildTasks,
                                             ObjectMapper objectMapper) {
         this.pluginVersionRepository = pluginVersionRepository;
         this.publicationTasks = publicationTasks;
-        this.buildTasks = buildTasks;
         this.metadataReader = objectMapper.readerFor(PluginMetadata.class)
                 .without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     }
@@ -283,7 +279,6 @@ public class PluginLifecycleProjectionService {
             }
         }
         PluginPublicationTask task = diagnostics.publicationOf(version.getId());
-        PluginBuildTask build = diagnostics.buildOf(version.getId());
         return new VersionProjection(
                 version.getId(),
                 version.getVersion(),
@@ -293,33 +288,29 @@ public class PluginLifecycleProjectionService {
                 metadata == null ? null : metadata.shortDescription(),
                 task == null ? null : task.getAttemptCount(),
                 task == null ? null : task.getLastErrorCode(),
-                build == null ? null : build.getAttemptCount(),
+                // 平台没有构建任务可读；字段保留只为不改动已冻结的接口形态，
+                // 历史 BUILD_FAILED 行里的原因仍然照旧下发。
+                null,
                 version.getBuildError());
     }
 
     /**
      * 在途诊断的两张表；空表比 {@code null} 更好用，调用方不必判空。
      */
-    private record Diagnostics(Map<Long, PluginPublicationTask> publication,
-                               Map<Long, PluginBuildTask> build) {
+    private record Diagnostics(Map<Long, PluginPublicationTask> publication) {
 
-        static final Diagnostics EMPTY = new Diagnostics(Map.of(), Map.of());
+        static final Diagnostics EMPTY = new Diagnostics(Map.of());
 
         PluginPublicationTask publicationOf(Long versionId) {
             return versionId == null ? null : publication.get(versionId);
-        }
-
-        PluginBuildTask buildOf(Long versionId) {
-            return versionId == null ? null : build.get(versionId);
         }
     }
 
     /**
      * 一次性取回本批版本的在途诊断。
      *
-     * <p>代发诊断只有 {@code PUBLISHING} / {@code PUBLISH_FAILED} 才有；构建诊断同样只在
-     * {@code BUILDING} / {@code BUILD_FAILED} 期间有意义，其余状态不发查询——列表页上
-     * 在途版本通常是零个。
+     * <p>代发诊断只有 {@code PUBLISHING} / {@code PUBLISH_FAILED} 才有，其余状态不发查询——
+     * 列表页上在途版本通常是零个。服务端构建已停用，这里不再有第二张表要读。
      */
     private Diagnostics loadDiagnostics(List<PluginVersion> versions) {
         List<Long> publishing = versions.stream()
@@ -330,29 +321,13 @@ public class PluginLifecycleProjectionService {
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        List<Long> building = versions.stream()
-                .filter(Objects::nonNull)
-                .filter(version -> version.getStatus() == PluginVersionStatus.BUILDING
-                        || version.getStatus() == PluginVersionStatus.BUILD_FAILED)
-                .map(PluginVersion::getId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        if (publishing.isEmpty() && building.isEmpty()) {
+        if (publishing.isEmpty()) {
             return Diagnostics.EMPTY;
         }
         Map<Long, PluginPublicationTask> publication = new HashMap<>();
-        if (!publishing.isEmpty()) {
-            for (PluginPublicationTask task : publicationTasks.findByVersionIdIn(publishing)) {
-                publication.put(task.getPluginVersionId(), task);
-            }
+        for (PluginPublicationTask task : publicationTasks.findByVersionIdIn(publishing)) {
+            publication.put(task.getPluginVersionId(), task);
         }
-        Map<Long, PluginBuildTask> build = new HashMap<>();
-        if (!building.isEmpty()) {
-            for (PluginBuildTask task : buildTasks.findByVersionIdIn(building)) {
-                build.put(task.getPluginVersionId(), task);
-            }
-        }
-        return new Diagnostics(publication, build);
+        return new Diagnostics(publication);
     }
 }

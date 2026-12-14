@@ -65,7 +65,6 @@ public class PluginVersionAcceptService {
     private final PluginVersionStateService versionState;
     private final com.scb.dshhub.domain.review.TeamAutoPublicationPolicy teamAutoPublicationPolicy;
     private final org.springframework.context.ApplicationEventPublisher events;
-    private final com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository buildTasks;
 
     public PluginVersionAcceptService(PluginRepository plugins,
                                       PluginVersionRepository versions,
@@ -80,8 +79,7 @@ public class PluginVersionAcceptService {
                                       SecurityScanService securityScanService,
                                       PluginVersionStateService versionState,
                                       com.scb.dshhub.domain.review.TeamAutoPublicationPolicy teamAutoPublicationPolicy,
-                                      org.springframework.context.ApplicationEventPublisher events,
-                                      com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository buildTasks) {
+                                      org.springframework.context.ApplicationEventPublisher events) {
         this.plugins = Objects.requireNonNull(plugins);
         this.versions = Objects.requireNonNull(versions);
         this.governance = Objects.requireNonNull(governance);
@@ -96,13 +94,13 @@ public class PluginVersionAcceptService {
         this.versionState = Objects.requireNonNull(versionState);
         this.teamAutoPublicationPolicy = Objects.requireNonNull(teamAutoPublicationPolicy);
         this.events = Objects.requireNonNull(events);
-        this.buildTasks = Objects.requireNonNull(buildTasks);
     }
 
     /**
      * 建版本并写制品。
      *
-     * @param decision 构建判定；{@code NO_BUILD} 时后续流程与改造前逐字节一致
+     * <p>受理的字节已经是构建产物（平台不代作者构建，源码树在 {@code PluginPublishAppService}
+     * 就被拒），所以这里只有一条路径：一次写入整包与逐文件，再走待审 / 直发 / 扫描。
      */
     @Transactional
     public PluginSubmitAccepted accept(PluginPackageIntakeService.Prepared pkg,
@@ -112,8 +110,7 @@ public class PluginVersionAcceptService {
                                        String actorId,
                                        boolean autoPublish,
                                        java.util.Set<String> tokenCapabilities,
-                                       AuditRequestContext auditContext,
-                                       com.scb.dshhub.domain.plugin.build.PluginBuildDecision decision) {
+                                       AuditRequestContext auditContext) {
         // 同空间已有该包名时返回聚合本身：后续「撤回旧待审 / 替换同坐标版本」都要用它。
         Plugin owner = checkPackageNameAvailability(pkg.packageName(), namespace.getId());
         if (owner != null) {
@@ -134,7 +131,7 @@ public class PluginVersionAcceptService {
             }
         }
         return createVersion(pkg, command, namespace, owner == null ? null : owner.getId(),
-                visibility, actorId, autoPublish, tokenCapabilities, auditContext, decision);
+                visibility, actorId, autoPublish, tokenCapabilities, auditContext);
     }
 
     /** 与技能侧 {@code SkillVisibilityService#assertNoPendingVisibility} 同名同义。 */
@@ -228,15 +225,12 @@ public class PluginVersionAcceptService {
                                                String actorId,
                                                boolean autoPublish,
                                                java.util.Set<String> tokenCapabilities,
-                                               AuditRequestContext auditContext,
-                                               com.scb.dshhub.domain.plugin.build.PluginBuildDecision decision) {
+                                               AuditRequestContext auditContext) {
         String slug = PluginSlugRules.fromPackageName(pkg.packageName());
         boolean git = pkg.source() == PluginSubmitSource.GIT;
         PluginSourceType sourceType = git ? PluginSourceType.GIT : PluginSourceType.NPM;
         // 首次受理时两者相同；重发时 source 恒为 ZIP、submissionSource 继承源版本。
         PluginSubmitSource submissionSource = pkg.submissionSource();
-        // 构建路径：状态停在 BUILDING，制品的写入与「待审 / 直发 / 扫描」判定都后移到构建成功之后。
-        boolean requiresBuild = decision.requiresBuild();
         // 展示三项先过长度校验（与技能侧共用同一组上限），再随 source_payload 冻结进版本。
         PluginMetadata presented = presentationOf(
                 new PluginMetadata(pkg.packageName(), null, pkg.version(), null, Map.of()), command);
@@ -266,15 +260,10 @@ public class PluginVersionAcceptService {
             }
             created = PluginVersion.newSubmission(plugin.getId(), pkg.version(), sourceType,
                     submissionSource, actorId);
-            if (requiresBuild) {
-                // BUILDING 是「尚未对外存在」的位置：不进索引、不能代发、不可被同坐标顶替。
-                created.startBuild();
-            } else {
-                // 技能直发可立即 PUBLISHED；插件 ZIP/GIT 还需平台代发，先从 UPLOADED
-                // 进入 PUBLISHING，代发成功后才 PUBLISHED。扫描不改变直发版本的状态。
-                created.setStatus(autoPublish || visibility == PluginVisibility.PRIVATE
-                        ? PluginVersionStatus.UPLOADED : PluginVersionStatus.PENDING_REVIEW);
-            }
+            // 技能直发可立即 PUBLISHED；插件 ZIP/GIT 还需平台代发，先从 UPLOADED
+            // 进入 PUBLISHING，代发成功后才 PUBLISHED。扫描不改变直发版本的状态。
+            created.setStatus(autoPublish || visibility == PluginVisibility.PRIVATE
+                    ? PluginVersionStatus.UPLOADED : PluginVersionStatus.PENDING_REVIEW);
             // 与技能侧同构：受理时的可见范围就是本次版本请求的范围，审核通过时写回容器。
             created.setRequestedVisibility(visibility);
             created.setAutoPublish(autoPublish);
@@ -282,10 +271,6 @@ public class PluginVersionAcceptService {
                     payloadFor(pkg, visibility),
                     presented.displayNameOverride(), presented.shortDescriptionOverride(),
                     presented.overviewOverride()));
-            if (requiresBuild) {
-                created.setSourcePayload(withBuildPayload(created.getSourcePayload(), decision,
-                        pkg.packageName()));
-            }
             if (git) {
                 created.setGitUrl(pkg.repositoryUrl());
                 created.setGitCommit(pkg.gitCommit());
@@ -310,34 +295,6 @@ public class PluginVersionAcceptService {
                                 "ownerNamespace", namespace.getSlug()));
             }
             throw bumpVersion(pkg, PluginVersionStatus.DRAFT.name());
-        }
-
-        if (requiresBuild) {
-            // Tx1 的后半段：只写「作者提交的字节」（逐文件行 + 源码快照），
-            // 产物要等构建完成才存在，因此 fileCount / totalSize 此刻保持 0。
-            PluginVersionArtifactWriter.WrittenSource sourceRows =
-                    artifactWriter.writeSource(created.getId(), pkg.entries());
-            artifactWriter.writeSourceTarball(created.getId(), pkg.tarball());
-            // 指纹与 lockfile 摘要只能写完行之后才有，合并进同一个 build 记录：
-            // 它们是「这份产物来自哪份源码」的唯一证据，不能等事后补。
-            created.setSourcePayload(withSourceEvidence(created.getSourcePayload(), sourceRows));
-            // 头像与受理同一事务：消费暂存并把私有对象键冻结到版本上。
-            // 构建失败也不退票：作者改完构建脚本重试时，头像选择不该丢。
-            if (command.avatarAction() == PluginPublishCommand.AvatarAction.REPLACE) {
-                avatarUploads.bind(created, actorId, command.avatarUploadId());
-            }
-            created = versions.save(created);
-
-            recordAccepted(created, pkg, namespace.getId(), created.getAvatarUploadId() != null,
-                    auditContext);
-            // 快照冻结的是**作者提交的清单**：审核看的就是这份，构建改写的清单不能反客为主。
-            created = versionState.freezeMetadataSnapshot(created, PluginMetadataJson.toJson(presented));
-
-            buildTasks.save(new com.scb.dshhub.domain.plugin.build.PluginBuildTask(
-                    created.getId(), java.time.Instant.now(), autoPublicationGrant, maySubmit));
-            recordBuildScheduled(created, decision, sourceRows);
-            // 待审 / 直发 / 触发扫描全部后移到构建成功之后（PluginBuildWorker 的 Tx3）。
-            return PluginSubmitAccepted.building(created.getId());
         }
 
         // 制品写入：整包 + 逐文件。键依赖 versionId，所以只能在这里做。
@@ -378,67 +335,6 @@ public class PluginVersionAcceptService {
         Map<String, Object> payload = PluginSubmitPayload.git(
                 pkg.repositoryUrl() == null ? "" : pkg.repositoryUrl(), visibility);
         return PluginSubmitPayload.withGitRef(payload, pkg.gitCommit(), pkg.gitResolvedAt());
-    }
-
-    /**
-     * 把构建判定写进 {@code source_payload.build}。
-     *
-     * <p>写在这里而不是 worker 里：判定发生在受理那一刻，重试构建时还要据此回答
-     * 「当初为什么构建它」。{@code attempt} 由任务行推进，成功后再补耗时与产物哈希。
-     *
-     * <p>{@code packageName} 必须一起冻结：{@code archive} / {@code git} 两种来源的载荷里没有
-     * 包名，而 worker 调构建器要用它，构建产物也要按它核对坐标。
-     */
-    private static Map<String, Object> withBuildPayload(Map<String, Object> payload,
-                                                        com.scb.dshhub.domain.plugin.build.PluginBuildDecision decision,
-                                                        String packageName) {
-        Map<String, Object> build = new LinkedHashMap<>();
-        build.put("mode", "server");
-        build.put(PluginSubmitPayload.PACKAGE_NAME, packageName);
-        build.put("reason", decision.reason().name());
-        build.put("packageManager", decision.packageManager() == null
-                ? "" : decision.packageManager().label());
-        if (decision.lockfileName() != null) {
-            build.put("lockfile", decision.lockfileName());
-        }
-        if (decision.entryPath() != null) {
-            build.put("entryPath", decision.entryPath());
-            build.put("entryDeclaredBy", decision.declaredBy());
-        }
-        build.put("attempt", 1);
-        // builder 镜像 digest 由部署侧固定，进程内拿不到；键先占位，缺值就是「本次构建没取证」。
-        build.put("builderImageDigest", "");
-        return PluginSubmitPayload.withBuild(payload, build);
-    }
-
-    /** 把写源码时顺手算出的取证信息合并进 {@code source_payload.build}。 */
-    private static Map<String, Object> withSourceEvidence(Map<String, Object> payload,
-                                                          PluginVersionArtifactWriter.WrittenSource source) {
-        Map<String, Object> build = PluginSubmitPayload.build(payload);
-        build.put("sourceFingerprint", source.fingerprint());
-        build.put("sourceFileCount", source.fileCount());
-        build.put("sourceSize", source.totalSize());
-        if (source.lockfile() != null) {
-            build.put("lockfile", source.lockfile());
-            build.put("lockfileSha256", source.lockfileSha256());
-        }
-        return PluginSubmitPayload.withBuild(payload, build);
-    }
-
-    /** 受理即入队的审计：证明「这个版本为什么会出现在构建队列里」。 */
-    private void recordBuildScheduled(PluginVersion version,
-                                      com.scb.dshhub.domain.plugin.build.PluginBuildDecision decision,
-                                      PluginVersionArtifactWriter.WrittenSource sourceRows) {
-        Map<String, Object> detail = new LinkedHashMap<>();
-        detail.put("version", version.getVersion());
-        detail.put("reason", decision.reason().name());
-        detail.put("packageManager", decision.packageManager() == null
-                ? "" : decision.packageManager().label());
-        detail.put("sourceFileCount", sourceRows.fileCount());
-        detail.put("sourceSize", sourceRows.totalSize());
-        detail.put("sourceFingerprint", sourceRows.fingerprint());
-        auditLogService.record(version.getCreatedBy(), "PLUGIN_BUILD_SCHEDULED", "PLUGIN_VERSION",
-                version.getId(), requestIdAccessor.current(), null, null, toJson(detail));
     }
 
     /**

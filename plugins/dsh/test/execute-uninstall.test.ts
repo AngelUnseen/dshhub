@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { realpath, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 import { TogglePlans, RemovalPlans } from '../src/host/upgrade-plans.js';
 import type { PreparedNativeRemoval } from '../src/host/local-runtime.js';
 import type { NativeOperation, RemovalBaseline } from '../src/host/generated/native-contract.js';

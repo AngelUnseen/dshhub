@@ -73,14 +73,14 @@ describe('install-command', () => {
   it('builds a one-line DSHHub npx command for the global namespace', () => {
     expect(buildDshhubCoordinate('global', 'my-skill')).toBe('@global/my-skill')
     expect(buildDshhubInstallCommand('global', 'my-skill', 'https://skill.xfyun.cn', '1.2.3')).toBe(
-      'npx @astron-team/skillhub@latest install @global/my-skill --version 1.2.3 --registry https://skill.xfyun.cn',
+      'npx dshhub@latest install @global/my-skill --version 1.2.3 --registry https://skill.xfyun.cn',
     )
   })
 
   it('builds a one-line DSHHub npx command with namespace for team skills', () => {
     expect(buildDshhubCoordinate('team-alpha', 'my-skill')).toBe('@team-alpha/my-skill')
     expect(buildDshhubInstallCommand('team-alpha', 'my-skill', 'https://skill.xfyun.cn')).toBe(
-      'npx @astron-team/skillhub@latest install @team-alpha/my-skill --registry https://skill.xfyun.cn',
+      'npx dshhub@latest install @team-alpha/my-skill --registry https://skill.xfyun.cn',
     )
   })
 
@@ -153,7 +153,7 @@ describe('install-command', () => {
     expect(html).toContain('skillDetail.installMethodClawhub')
     expect(html).toContain('skillDetail.installMethodDshhub')
     expect(html).toContain('aria-selected="true"')
-    expect(html).toContain('npx @astron-team/skillhub@latest install @team-alpha/meeting-minutes-generator --version 2.0.0 --registry https://app.example.com')
+    expect(html).toContain('npx dshhub@latest install @team-alpha/meeting-minutes-generator --version 2.0.0 --registry https://app.example.com')
     expect(html).not.toContain('npx clawhub install team-alpha--meeting-minutes-generator --registry https://app.example.com')
   })
 })

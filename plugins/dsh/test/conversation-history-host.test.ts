@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { Context } from '@deepseek-ai/cordis';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 
 async function fixture() {
   let afterFetch = () => {};

@@ -35,16 +35,13 @@ public class PluginLifecycleController extends BaseApiController {
 
     private final PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService;
     private final PluginPublishRetryService publishRetryService;
-    private final com.scb.dshhub.service.plugin.PluginBuildRetryService buildRetryService;
 
     public PluginLifecycleController(PluginGovernanceWorkFlowAppService pluginGovernanceWorkFlowAppService,
                                      PluginPublishRetryService publishRetryService,
-                                     com.scb.dshhub.service.plugin.PluginBuildRetryService buildRetryService,
                                      ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pluginGovernanceWorkFlowAppService = pluginGovernanceWorkFlowAppService;
         this.publishRetryService = publishRetryService;
-        this.buildRetryService = buildRetryService;
     }
 
     /**
@@ -234,28 +231,6 @@ public class PluginLifecycleController extends BaseApiController {
         requiredLogin(principal);
         String userId = principal.userId();
         publishRetryService.retryPublish(namespace, slug, version, userId, userNsRoles,
-                principal.platformRoles(), AuditRequestContext.from(httpRequest));
-        return ok("response.success.updated", null);
-    }
-
-    /**
-     * 重试一次失败的服务端构建。
-     *
-     * <p>与 {@code /retry}（重试代发）并列但语义不同：那个重发已有产物，这个重跑构建。
-     * 放在生命周期侧是因为它由「生命周期管理」卡片里的失败态触发，与归档/撤下同处一栏。
-     *
-     * <p>不带请求体：重试没有参数，动作本身就是参数。
-     */
-    @PostMapping("/{namespace}/{slug}/versions/{version}/build/retry")
-    @RateLimit(category = "publish", authenticated = 10, anonymous = 0)
-    public ApiResponse<Void> retryBuild(@PathVariable String namespace,
-                                        @PathVariable String slug,
-                                        @PathVariable String version,
-                                        @AuthenticationPrincipal PlatformPrincipal principal,
-                                        @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> userNsRoles,
-                                        HttpServletRequest httpRequest) {
-        requiredLogin(principal);
-        buildRetryService.retryBuild(namespace, slug, version, principal.userId(), userNsRoles,
                 principal.platformRoles(), AuditRequestContext.from(httpRequest));
         return ok("response.success.updated", null);
     }

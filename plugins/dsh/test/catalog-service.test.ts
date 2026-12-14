@@ -1,6 +1,6 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { Context } from '@deepseek-ai/cordis';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 import { Config } from '../src/host/config.ts';
 import type { TabMode } from '../src/host/types.ts';
 

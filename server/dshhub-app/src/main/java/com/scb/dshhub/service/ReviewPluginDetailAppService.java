@@ -99,8 +99,6 @@ public class ReviewPluginDetailAppService {
     private final PluginStagedFileIndexCache pluginStagedFileIndexCache;
     private final PluginStagedFileProperties pluginStagedFileProperties;
     private final ArchiveLimits archiveLimits;
-    /** 构建开关与源码上限：审核看的是源码行，逐文件行数可能超过发布包上限。 */
-    private final com.scb.dshhub.config.PluginBuildProperties buildProperties;
     private final AuditLogService auditLogService;
     private final ObjectMapper objectMapper;
     private final RequestIdAccessor requestIdAccessor;
@@ -124,7 +122,6 @@ public class ReviewPluginDetailAppService {
                                         PluginStagedFileIndexCache pluginStagedFileIndexCache,
                                         PluginStagedFileProperties pluginStagedFileProperties,
                                         ArchiveLimits archiveLimits,
-                                        com.scb.dshhub.config.PluginBuildProperties buildProperties,
                                         AuditLogService auditLogService, ObjectMapper objectMapper,
                                         RequestIdAccessor requestIdAccessor,
                                         MeterRegistry meterRegistry,
@@ -145,7 +142,6 @@ public class ReviewPluginDetailAppService {
         this.pluginStagedFileIndexCache = pluginStagedFileIndexCache;
         this.pluginStagedFileProperties = pluginStagedFileProperties;
         this.archiveLimits = archiveLimits;
-        this.buildProperties = buildProperties;
         this.auditLogService = auditLogService;
         this.objectMapper = objectMapper;
         this.requestIdAccessor = requestIdAccessor;
@@ -670,14 +666,11 @@ public class ReviewPluginDetailAppService {
     /**
      * 这个版本该按哪套上限读。
      *
-     * <p>构建过的版本，{@code plugin_file} 里是作者的<b>源码</b>：{@code test/} 与 fixture 都在，
-     * 条目数天然超过发布包上限。按产物上限读会让审核员看不到自己正要审的那棵树。
-     * 判定只看 {@code source_payload.build} 有没有写过——那是「本次受理判定了要构建」的唯一痕迹。
+     * <p>只剩一套上限：{@code plugin_file} 里存的就是作者提交的构建产物，不再有「源码行比产物
+     * 大」的情况（服务端构建已停用，源码树在受理前就被拒）。
      */
     private ArchiveLimits limitsFor(PluginVersion version) {
-        boolean sourceRows = !com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload
-                .build(version.getSourcePayload()).isEmpty();
-        return sourceRows ? buildProperties.sourceLimits(archiveLimits) : archiveLimits;
+        return archiveLimits;
     }
 
     /**

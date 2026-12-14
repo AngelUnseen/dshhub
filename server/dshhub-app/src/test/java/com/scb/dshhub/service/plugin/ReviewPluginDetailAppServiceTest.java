@@ -120,7 +120,7 @@ class ReviewPluginDetailAppServiceTest {
         service = new ReviewPluginDetailAppService(versions, files, reviewTasks, plugins,
                 namespaces, reviewPermissions, rbac, storage, archive, storedFiles,
                 new PluginStagedFileIndexCache(properties, CLOCK), properties, LIMITS,
-                new com.scb.dshhub.config.PluginBuildProperties(), audit, mapper,
+                audit, mapper,
                 requestIds, meters, CLOCK, mock(SecurityAuditRepository.class),
                 mock(com.scb.dshhub.domain.plugin.index.PluginIconStorePort.class),
                 new com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder("https://hub.example", "/"));

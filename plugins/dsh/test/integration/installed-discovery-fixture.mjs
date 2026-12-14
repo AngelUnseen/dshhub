@@ -18,8 +18,8 @@ export function apply(ctx,config){
  return ()=>{clearTimeout(timer);abort.abort();};
 }
 async function run(ctx,root,signal){
- const client=await realpath(ctx.clientModules.clientPath('@astron-team/skillhub-dsh'));
- assert.equal(client,await realpath(join(root,'home/profiles/skillhub-m0/node_modules/@astron-team/skillhub-dsh/lib/client.js')));
+ const client=await realpath(ctx.clientModules.clientPath('skillhub-dsh'));
+ assert.equal(client,await realpath(join(root,'home/profiles/skillhub-m0/node_modules/skillhub-dsh/lib/client.js')));
  const project=join(root,'discovery-'+randomUUID());await mkdir(project);
  const workspace=await ctx.workspaceRegistry.create(project);
  const created=await ctx.sessionController.create({workspaceId:workspace.id,agentPreset:'standard'});

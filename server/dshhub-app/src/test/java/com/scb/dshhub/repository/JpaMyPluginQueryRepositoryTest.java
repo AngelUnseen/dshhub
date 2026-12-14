@@ -75,7 +75,7 @@ class JpaMyPluginQueryRepositoryTest {
                 new PluginNamespaceContexts(), queryService,
                 new PluginOwnerDisplayNames(mock(UserAccountRepository.class)),
                 new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(
-                        versions, publicationTasks, mock(com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository.class), MAPPER));
+                        versions, publicationTasks, MAPPER));
         when(versions.findPublishedByPluginIdIn(anyList())).thenReturn(List.of());
     }
 

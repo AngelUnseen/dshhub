@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 
 test('recovery Remote binds host and owner, rejects raw extra fields and never creates missing operations', async () => {
   const input = { operationId: randomUUID(), hostInstanceId: randomUUID() };

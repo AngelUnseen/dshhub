@@ -53,7 +53,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
     const form = ctx.configForms.get<SkillHubConfig>('astron-skillhub');
     ctx.slots.inject('plugins.bundle.config', () => availability.enable('configuration'));
     ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
-      name: 'plugins.bundle.config', key: '@astron-team/skillhub-dsh',
+      name: 'plugins.bundle.config', key: 'skillhub-dsh',
     }, () => <ConfigPage form={form} testConnection={(url, signal) => ctx.remote.skillhub.testRegistryConnection(url, signal)} />));
   });
   const panel = ctx.inject(['remote.skillhub', 'slots', 'sessions', 'uiSession'], (ctx) => {
@@ -342,7 +342,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
           } } satisfies InstalledServices : undefined }),
       }, ({ installation, installed, inputActions, sessionId }) => <SkillUseBinding controller={useSkills} sessionId={sessionId} actions={inputActions}><CatalogPage remote={ctx.remote.skillhub} navigation={navigation} client={client}
         installation={installation} installed={installed} availability={availability}
-        onSettings={ctx.get('pluginNavigation') ? () => ctx.get('pluginNavigation')?.openBundle('@astron-team/skillhub-dsh') : undefined}
+        onSettings={ctx.get('pluginNavigation') ? () => ctx.get('pluginNavigation')?.openBundle('skillhub-dsh') : undefined}
         onReturn={() => ctx.layout.selectPanel(null)} /></SkillUseBinding>));
       ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: panelId, label: '技能中心', order: 10 }, () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.6" /><rect x="3" y="14" width="7" height="7" rx="1.6" /><rect x="14" y="14" width="7" height="7" rx="1.6" /><path d="M17.5 2.5v8M13.5 6.5h8" /></svg>));
     });

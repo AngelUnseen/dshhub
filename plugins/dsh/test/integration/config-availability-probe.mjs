@@ -33,7 +33,7 @@ try {
     stage = `${mode}:plugins`;
     await page.getByText('插件', { exact: true }).or(page.getByText('Plugins', { exact: true })).click();
     stage = `${mode}:package`;
-    await page.getByText('@astron-team/skillhub-dsh', { exact: true }).first().click();
+    await page.getByText('skillhub-dsh', { exact: true }).first().click();
     stage = `${mode}:form`;
     const form = page.getByRole('form', { name: 'SkillHub 配置' });
     if (mode === 'unavailable') {

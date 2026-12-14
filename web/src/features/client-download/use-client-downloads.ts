@@ -11,12 +11,19 @@ import {
 export const CLIENT_DOWNLOADS_QUERY_KEY = ['client-downloads', 'latest'] as const
 export const ADMIN_CLIENT_DOWNLOADS_QUERY_KEY = ['client-downloads', 'admin'] as const
 
-/** Public catalogue read; the band only needs the live package of each platform. */
+/**
+ * Public catalogue read; the band only needs the live package of each platform.
+ *
+ * <p>A failure is rendered inline by the band itself (neutral notice + retry), which is the one
+ * place an anonymous visitor can act on it. The global handler is skipped so the same failure is
+ * not also announced as a generic toast on a page the visitor never asked anything of.
+ */
 export function useClientDownloadCatalogue() {
   return useQuery<ClientDownloadCatalogue>({
     queryKey: CLIENT_DOWNLOADS_QUERY_KEY,
     queryFn: clientDownloadsApi.catalogue,
     staleTime: 5 * 60 * 1000,
+    meta: { skipGlobalErrorHandler: true },
   })
 }
 

@@ -10,7 +10,7 @@ export type PluginLifecycle = 'PENDING' | 'PUBLISHED' | 'HIDDEN' | 'ARCHIVED'
 /**
  * 插件生命周期版本快照；与技能侧 `SkillLifecycleVersionResponse` 同一组字段。
  *
- * `buildAttempt` / `buildError` 是服务端构建的两项诊断（owner 视角才有）。生成契约尚未同步
+ * `buildAttempt` / `buildError` 是两项构建诊断（owner 视角才有）。生成契约尚未同步
  * 这两个字段，这里做**增量扩展**：不改 `api/generated/schema.d.ts`（生成文件禁手改），
  * 只在消费端声明可选字段。
  */

@@ -13,7 +13,7 @@ describe('NpmRegistryClient', () => {
     })
 
     await expect(client.latestVersion()).resolves.toBe('1.2.3')
-    expect(requestedUrl).toBe('https://registry.npmmirror.com/%40astron-team%2Fdshhub/latest')
+    expect(requestedUrl).toBe('https://registry.npmmirror.com/dshhub/latest')
   })
 
   test('uses DSHHub registry override before npm registry env vars', async () => {
@@ -29,7 +29,7 @@ describe('NpmRegistryClient', () => {
     })
 
     await expect(client.latestVersion()).resolves.toBe('1.2.3')
-    expect(requestedUrl).toBe('https://dshhub-registry.example.test/npm/%40astron-team%2Fdshhub/latest')
+    expect(requestedUrl).toBe('https://dshhub-registry.example.test/npm/dshhub/latest')
   })
 
   test('resolves registry env names case-insensitively for Windows compatibility', async () => {
@@ -43,7 +43,7 @@ describe('NpmRegistryClient', () => {
     })
 
     await expect(client.latestVersion()).resolves.toBe('1.2.3')
-    expect(requestedUrl).toBe('https://windows-env.example.test/%40astron-team%2Fdshhub/latest')
+    expect(requestedUrl).toBe('https://windows-env.example.test/dshhub/latest')
   })
 
   test('ignores empty registry env values before falling back', async () => {
@@ -59,7 +59,7 @@ describe('NpmRegistryClient', () => {
     })
 
     await expect(client.latestVersion()).resolves.toBe('1.2.3')
-    expect(requestedUrl).toBe('https://registry.example.test/%40astron-team%2Fdshhub/latest')
+    expect(requestedUrl).toBe('https://registry.example.test/dshhub/latest')
   })
 
   test('uses the default npm registry when no registry is configured', async () => {
@@ -71,7 +71,7 @@ describe('NpmRegistryClient', () => {
     const client = new NpmRegistryClient(successfulFetch, 10_000, {})
 
     await expect(client.latestVersion()).resolves.toBe('1.2.3')
-    expect(requestedUrl).toBe('https://registry.npmjs.org/%40astron-team%2Fdshhub/latest')
+    expect(requestedUrl).toBe('https://registry.npmjs.org/dshhub/latest')
   })
 
   test('classifies network failures as CLI errors', async () => {
@@ -109,7 +109,7 @@ describe('NpmRegistryClient', () => {
   })
 
   test('rejects registry responses without a version', async () => {
-    const failingFetch = (async () => Response.json({ name: '@astron-team/skillhub' })) as unknown as typeof fetch
+    const failingFetch = (async () => Response.json({ name: 'dshhub' })) as unknown as typeof fetch
     const client = new NpmRegistryClient(failingFetch, 10_000, {
       npm_config_registry: 'https://registry.example.test'
     })

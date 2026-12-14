@@ -186,7 +186,6 @@ class PluginMarketLabelFilterTest {
                     new PluginOwnerDisplayNames(mock(UserAccountRepository.class)),
                     new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(
                             versions, mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class),
-                            mock(com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository.class),
                             new com.fasterxml.jackson.databind.ObjectMapper()));
             // 「我的插件」同样不检索 npm 包名：`dsh-` 只出现在 packageName 上，应 0 命中。
             assertThat(workspace.findOwnPlugins("owner", "dsh-", null)).isEmpty();
@@ -214,7 +213,6 @@ class PluginMarketLabelFilterTest {
                     mock(HiddenPluginQueryRepository.class),
                     new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions,
                             mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class),
-                            mock(com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository.class),
                             new com.fasterxml.jackson.databind.ObjectMapper()), namespaces,
                     mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class));
             assertThat(workspaceService.listMyPlugins("owner", 0, 20, "PUBLISHED", null, "sample", Set.of()).items())

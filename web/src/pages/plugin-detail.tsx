@@ -27,7 +27,7 @@ import {
   pluginAvatarPath,
   PluginCopyButton,
 } from '@/features/plugin/plugin-page-display'
-import { describePublishRetryError, retryPluginBuild, retryPluginPublish } from '@/features/plugin/plugin-publish'
+import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
 import { recordPromptCopy } from '@/features/plugin/plugin-prompt-copy'
 import {
   canRereleasePluginVersion,
@@ -103,7 +103,6 @@ export function PluginDetailPage() {
   const [copies, setCopies] = useState<Record<string, number>>({})
   const [retryErrorKey, setRetryErrorKey] = useState<string | null>(null)
   // 构建重试的失败与重试发布分开存：两者按钮同列，混用一个 key 会让错误提示串到另一个按钮上。
-  const [buildRetryErrorKey, setBuildRetryErrorKey] = useState<string | null>(null)
   const [fileBrowserOpen, setFileBrowserOpen] = useState(true)
   const [previewNode, setPreviewNode] = useState<FileTreeNode | null>(null)
   // 重发对话框的三件状态与技能详情页同名同义：来源版本 / 新版本号 / 待确认的提示码。
@@ -297,17 +296,6 @@ export function PluginDetailPage() {
       // 与技能侧同口径：重试发布改变了版本状态，详情、版本历史与「我的插件」列表一起失效，
       // 否则用户从详情返回列表时看到的还是旧的待审状态。
       void detail.refetch()
-      void queryClient.invalidateQueries({ queryKey: ['plugins'] })
-    },
-  })
-
-  // 重试构建：与上面重试发布同形，但改的是「版本还没产物」那种失败。
-  // 成功后版本回到 BUILDING，轮询（PLUGIN_IN_FLIGHT_STATUSES 含 BUILDING）会接手后续刷新。
-  const buildRetry = useMutation({
-    mutationFn: (version: string) => retryPluginBuild(namespace, slug, version),
-    onSuccess: () => {
-      void detail.refetch()
-      void versions.refetch()
       void queryClient.invalidateQueries({ queryKey: ['plugins'] })
     },
   })
@@ -1201,27 +1189,6 @@ export function PluginDetailPage() {
               {detail.data.status === 'ACTIVE' && !detail.data.hidden && publishedVersion && (
                <PluginVisibilityDialog key={(user?.userId ?? 'anonymous') + '/' + coordinate} namespace={namespace} slug={slug}
                   visibility={detail.data.visibility ?? 'PRIVATE'} disabled={hasPendingOwnerPreview} />
-              )}
-              {hasBuildFailed && ownerPreviewVersion?.version && (
-                // 与同列的生命周期按钮同形：flex-col 直接子项会撑满整列宽度，
-                // 不再套行内容器——那会让它退化成左侧一个小按钮，和上下的归档/删除不对齐。
-                <div className="flex flex-col gap-1">
-                  <Button variant="outline" size="sm" data-analytics-id="plugin.build.retry"
-                    disabled={buildRetry.isPending}
-                    onClick={() => {
-                      setBuildRetryErrorKey(null)
-                      buildRetry.mutate(ownerPreviewVersion.version as string, {
-                        onError: error => setBuildRetryErrorKey(describePublishRetryError(error).i18nKey),
-                      })
-                    }}>
-                    {buildRetry.isPending
-                      ? t('plugin.detail.lifecycleBuildRetrying')
-                      : t('plugin.detail.lifecycleBuildRetry')}
-                  </Button>
-                  {buildRetryErrorKey && (
-                    <span role="alert" className="text-sm text-destructive">{t(buildRetryErrorKey)}</span>
-                  )}
-                </div>
               )}
               <PluginLifecycleControl namespace={namespace} slug={slug} name={displayName}
                 status={detail.data.status} canManage hasPublishedVersion={Boolean(publishedVersion)} />

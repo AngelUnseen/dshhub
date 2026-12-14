@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const pkg = { name: '@astron-team/skillhub-dsh', version: '0.1.0', private: false };
+const pkg = { name: 'skillhub-dsh', version: '0.1.0', private: false };
 test('release requires an exact independent tag and explicit publishability', () => {
   expect(releasePolicy(pkg, 'dsh-v0.1.0', true)).toMatchObject({ dist_tag: 'latest', version: '0.1.0' });
   for (const tag of ['cli-v0.1.0', 'v0.1.0', 'dsh-v0.2.0', 'dsh-v0.1.0\n']) {
@@ -39,7 +39,7 @@ test('Node entry validates the packed manifest and emits no outputs on rejection
     const accepted = run();
     expect(accepted.status).toBe(0);
     const original = await readFile(output, 'utf8');
-    expect(original).toBe('version=0.1.0\npackage_name=@astron-team/skillhub-dsh\ndist_tag=latest\n');
+    expect(original).toBe('version=0.1.0\npackage_name=skillhub-dsh\ndist_tag=latest\n');
     const rejectedContexts: Record<string, string>[] = [{ GITHUB_REF_TYPE: 'branch' }, { RELEASE_TAG: 'dsh-v9.9.9' }];
     for (const overrides of rejectedContexts) {
       expect(run(overrides).status).not.toBe(0);

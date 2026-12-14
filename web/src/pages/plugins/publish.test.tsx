@@ -239,8 +239,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(screen.getByTestId('plugin-package-meta')).toBeTruthy()
   })
 
-  it('tells the author up front that a source tree gets built on the server', async () => {
-    previewBody = { ...PREVIEW, buildRequired: true }
+  it('tells the author up front that only a built artifact is accepted', async () => {
     mount()
     // 还没选包就不预判：提示跟着预检结论走，不跟着页面加载走。
     expect(screen.queryByTestId('plugin-build-hint')).toBeNull()
@@ -248,22 +247,9 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     await waitForReady(() => expect(screen.getByTestId('plugin-build-hint')).toBeTruthy())
 
     const hint = screen.getByTestId('plugin-build-hint')
-    expect(hint.getAttribute('data-build-required')).toBe('true')
-    // 「上传的字节不会被原样分发」必须在点「下一步」之前就说出来。
-    expect(hint.textContent).toContain('plugin.submit.build.required.title')
-    expect(hint.textContent).toContain('plugin.submit.build.required.description')
-    expect(screen.queryByText('plugin.submit.build.direct.title')).toBeNull()
-  })
-
-  it('says an already-built package is listed exactly as uploaded', async () => {
-    mount()
-    await dropZip()
-    await waitForReady(() => expect(screen.getByTestId('plugin-build-hint')).toBeTruthy())
-
-    const hint = screen.getByTestId('plugin-build-hint')
+    // 提示只有一句「先本地 build + package 再上传」，不涉及任何代构建的说法。
     expect(hint.getAttribute('data-build-required')).toBe('false')
-    expect(hint.textContent).toContain('plugin.submit.build.direct.title')
-    expect(hint.textContent).toContain('plugin.submit.build.direct.description')
+    expect(hint.textContent).toContain('plugin.submit.build.artifact.title')
   })
 
   it('explains an unreadable package document and offers a retry instead of claiming emptiness', async () => {
@@ -338,11 +324,14 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     await waitForReady(() => expect(screen.getByLabelText('publish.shortDescription').textContent).toBe('My custom summary'))
     expect(screen.getByText('publish.form.customized')).toBeTruthy()
   })
-  it('offers exactly two sources (git / package) and no npm field', async () => {
+  it('offers the package source only: the Git repository tab stays hidden', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    expect(screen.getByRole('tab', { name: 'plugin.submit.source.tab.git' })).toBeTruthy()
+    // 平台已改为「只收构建产物」，从仓库地址拿到的源码树注定在提交时被拒，
+    // 因此 Git 来源暂时下线：只留插件包文件一个入口。
     expect(screen.getByRole('tab', { name: 'plugin.submit.source.tab.package' })).toBeTruthy()
+    expect(screen.queryByRole('tab', { name: 'plugin.submit.source.tab.git' })).toBeNull()
+    expect(screen.queryByLabelText('plugin.submit.source.git.url')).toBeNull()
     expect(screen.queryByRole('tab', { name: 'plugin.submit.source.tab.npm' })).toBeNull()
     expect(screen.queryByLabelText('plugin.submit.source.npm.name')).toBeNull()
     // 页头没有返回入口（两页统一「无返回」）。

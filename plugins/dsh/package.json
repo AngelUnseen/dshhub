@@ -1,5 +1,5 @@
 {
-  "name": "@astron-team/skillhub-dsh",
+  "name": "skillhub-dsh",
   "version": "0.6.4",
   "private": false,
   "type": "module",
@@ -161,9 +161,6 @@
   "homepage": "https://github.com/iflytek/skillhub/tree/main/plugins/dsh#readme",
   "bugs": {
     "url": "https://github.com/iflytek/skillhub/issues"
-  },
-  "publishConfig": {
-    "access": "public"
   },
   "overrides": {
     "zod": "4.6.6",

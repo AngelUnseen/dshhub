@@ -1,5 +1,5 @@
 services:
-  skill-scanner:
+  scanner:
     image: ${DSHHUB_SCANNER_IMAGE:-ghcr.io/iflytek/dshhub-scanner}:${DSHHUB_VERSION:-latest}
     restart: unless-stopped
     environment:

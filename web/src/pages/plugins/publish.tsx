@@ -88,6 +88,18 @@ export function PluginPublishPage() {
   return <PluginPublishForm key={`${readNamespacePrefill(search)}/${readStringPrefill(search, 'updatePlugin')}`} />
 }
 
+/**
+ * Git 来源暂时下线。
+ *
+ * <p>原因不在入口本身，而在这条来源的<b>语义</b>：从仓库地址拿到的是一棵源码树，
+ * 必须先构建才有可分发的东西。平台只收构建产物，不在服务端构建、也不代作者构建，
+ * 因此这条入口一旦打开，用户只会在提交时被拒。
+ *
+ * <p>代码整段保留（含解析、`gitUrl` 表单与发布入参），构建能力恢复后把开关改回真即可，
+ * 不要顺手删掉——那会让恢复时重写一遍已对齐的解析与文案。
+ */
+const GIT_SOURCE_ENABLED = false
+
 function PluginPublishForm() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -180,14 +192,6 @@ function PluginPublishForm() {
 
   const sourceValue = sourceType === 'zip' ? packageFile?.name ?? '' : gitUrl.trim()
   const previewReady = previewStatus === 'ready' && preview !== null
-  /**
-   * 预检随包带回「这次发布要不要在服务端构建」。
-   *
-   * `true` 表示上传的是源码树（package.json + lockfile），最终分发的是构建产物而不是这些字节；
-   * 缺省（旧服务端）按「不构建」处理，也就是改造前的行为。两种情况的说法必须分开：
-   * 作者有权在点「发布」之前就知道上架的到底是不是自己上传的文件。
-   */
-  const buildRequired = preview?.buildRequired === true
   /**
    * 包内自带的简介 / 概览：服务端已经把概览按「`dsh.overview` → 根目录 README 正文」回落过了
    * （Git 来源的包在浏览器里拿不到 README，回落只能由服务端做），所以这里直接取字段。
@@ -505,51 +509,55 @@ function PluginPublishForm() {
             {isUpdate && <p className="text-sm text-muted-foreground">{t('publish.optionalPackage')}</p>}
             <Tabs value={sourceType} onValueChange={handleSourceChange}>
               <TabsList className="mb-3 w-full flex-wrap gap-4">
-                <TabsTrigger value="git" disabled={submitting || ownerReadOnly}>{t('plugin.submit.source.tab.git')}</TabsTrigger>
+                {GIT_SOURCE_ENABLED && (
+                  <TabsTrigger value="git" disabled={submitting || ownerReadOnly}>{t('plugin.submit.source.tab.git')}</TabsTrigger>
+                )}
                 <TabsTrigger value="zip" disabled={submitting || ownerReadOnly}>{t('plugin.submit.source.tab.package')}</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="git" className="space-y-2">
-                <Label htmlFor="plugin-source-git-url">{t('plugin.submit.source.git.url')}</Label>
-                <Input
-                  id="plugin-source-git-url"
-                  aria-label={t('plugin.submit.source.git.url')}
-                  value={gitUrl}
-                  maxLength={1000}
-                  disabled={submitting || ownerReadOnly}
-                  aria-invalid={attempted && gitUrl.trim().length === 0}
-                  onChange={(event) => {
-                    setGitUrl(event.target.value)
-                    generation.current += 1
-                    setPreview(null)
-                    setPreviewStatus('idle')
-                    setPreviewError(undefined)
-                  }}
-                />
-                <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.source.git.urlHint')}</p>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    data-testid="plugin-git-resolve"
-                    disabled={!gitUrl.trim() || previewStatus === 'reading' || submitting || ownerReadOnly}
-                    onClick={() => { void runPreview({ kind: 'git', url: gitUrl.trim() }) }}
-                  >
-                    {previewStatus === 'reading'
-                      ? t('plugin.submit.source.git.resolving')
-                      : t('plugin.submit.source.git.resolve')}
-                  </Button>
-                  {previewStatus === 'ready' && preview && (
-                    <p role="status" data-testid="plugin-git-resolve-result" className="text-xs text-muted-foreground">
-                      {t('plugin.submit.source.git.parsed', { name: preview.name, version: preview.version })}
-                    </p>
-                  )}
-                  {previewStatus === 'error' && previewError && (
-                    <p role="alert" data-testid="plugin-git-resolve-error" className="text-xs text-destructive">{previewError}</p>
-                  )}
-                </div>
-              </TabsContent>
+              {GIT_SOURCE_ENABLED && (
+                <TabsContent value="git" className="space-y-2">
+                  <Label htmlFor="plugin-source-git-url">{t('plugin.submit.source.git.url')}</Label>
+                  <Input
+                    id="plugin-source-git-url"
+                    aria-label={t('plugin.submit.source.git.url')}
+                    value={gitUrl}
+                    maxLength={1000}
+                    disabled={submitting || ownerReadOnly}
+                    aria-invalid={attempted && gitUrl.trim().length === 0}
+                    onChange={(event) => {
+                      setGitUrl(event.target.value)
+                      generation.current += 1
+                      setPreview(null)
+                      setPreviewStatus('idle')
+                      setPreviewError(undefined)
+                    }}
+                  />
+                  <p className="text-xs leading-5 text-muted-foreground">{t('plugin.submit.source.git.urlHint')}</p>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      data-testid="plugin-git-resolve"
+                      disabled={!gitUrl.trim() || previewStatus === 'reading' || submitting || ownerReadOnly}
+                      onClick={() => { void runPreview({ kind: 'git', url: gitUrl.trim() }) }}
+                    >
+                      {previewStatus === 'reading'
+                        ? t('plugin.submit.source.git.resolving')
+                        : t('plugin.submit.source.git.resolve')}
+                    </Button>
+                    {previewStatus === 'ready' && preview && (
+                      <p role="status" data-testid="plugin-git-resolve-result" className="text-xs text-muted-foreground">
+                        {t('plugin.submit.source.git.parsed', { name: preview.name, version: preview.version })}
+                      </p>
+                    )}
+                    {previewStatus === 'error' && previewError && (
+                      <p role="alert" data-testid="plugin-git-resolve-error" className="text-xs text-destructive">{previewError}</p>
+                    )}
+                  </div>
+                </TabsContent>
+              )}
 
               <TabsContent value="zip" className="space-y-2">
                 <UploadZone
@@ -585,23 +593,16 @@ function PluginPublishForm() {
                 )}
               </TabsContent>
             </Tabs>
-            {/* 构建提示放在两个来源共用的位置：git 与 zip 走同一个预检、同一套判定，
-                写进各自的 tab 里必然出现两份互相漂移的说法。 */}
+            {/* 这里只有一种说法：只有构建产物会被接受。
+                与技能页的「包内格式提示」同位置：选完包就该知道自己要交什么。 */}
             {previewReady && preview && (
               <div
                 role="status"
                 data-testid="plugin-build-hint"
-                data-build-required={buildRequired ? 'true' : 'false'}
+                data-build-required="false"
                 className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground"
               >
-                <p className="font-medium text-foreground">
-                  {t(buildRequired ? 'plugin.submit.build.required.title' : 'plugin.submit.build.direct.title')}
-                </p>
-                <p className="mt-1">
-                  {t(buildRequired
-                    ? 'plugin.submit.build.required.description'
-                    : 'plugin.submit.build.direct.description')}
-                </p>
+                <p className="font-medium text-foreground">{t('plugin.submit.build.artifact.title')}</p>
               </div>
             )}
           </section>

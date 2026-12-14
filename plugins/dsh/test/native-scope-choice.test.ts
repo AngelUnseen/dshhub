@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 
 test.each([undefined, 'user', 'project'] as const)('explicit install defaults to user and honors supplied scope: %s', async scope => {
   const requests: unknown[] = [];

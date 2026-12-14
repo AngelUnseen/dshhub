@@ -123,12 +123,12 @@ describe('plugin submit result: server-side build states', () => {
     expect(screen.getByRole('status').textContent).toContain(acceptedCopy.BUILDING.description)
   })
 
-  it('treats a failed build as nothing published, and names the repair action', async () => {
+  it('treats a failed build as nothing published and points at this version', async () => {
     await mount(acceptedState('BUILD_FAILED'))
     const panel = screen.getByRole('alert').textContent ?? ''
     expect(panel).toContain(acceptedCopy.BUILD_FAILED.description)
-    // 作者要知道下一步在哪：面板本身不给按钮，修复入口是本次版本生命周期卡里的「重试构建」。
-    expect(panel).toContain('Retry build')
+    // 面板只说结论与下一步去哪看原因，不承诺任何「平台重试构建」的动作。
+    expect(panel).not.toContain('Retry build')
     expect(screen.getByRole('button', { name: copy.viewVersion })).toBeTruthy()
   })
 })

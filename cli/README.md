@@ -6,13 +6,13 @@ DSHHub CLI is the official command-line tool for DSHHub, designed for searching,
 
 ```bash
 # Install globally via npm
-npm install -g @astron-team/skillhub
+npm install -g dshhub
 
 # Or run directly with npx
-npx @astron-team/skillhub@latest version
+npx dshhub@latest version
 
 # Or install globally via Bun
-bun add -g @astron-team/skillhub
+bun add -g dshhub
 ```
 
 ## 🚀 Quick Start
@@ -572,8 +572,8 @@ dshhub update
 ```
 
 Update mechanism:
-- Installed via npm globally: Auto-executes `npm install -g @astron-team/skillhub@latest`
-- Installed via Bun globally: Auto-executes `bun add -g @astron-team/skillhub@latest`
+- Installed via npm globally: Auto-executes `npm install -g dshhub@latest`
+- Installed via Bun globally: Auto-executes `bun add -g dshhub@latest`
 - Run via npx: Prompts manual update command
 - Unknown installation method: Prompts manual update
 

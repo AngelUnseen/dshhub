@@ -113,7 +113,6 @@ class S18DistributionSourceSinglePointTest {
                 mock(PluginOwnerDisplayNames.class),
                 new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions,
                         mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class),
-                        mock(com.scb.dshhub.domain.plugin.build.PluginBuildTaskRepository.class),
                         new com.fasterxml.jackson.databind.ObjectMapper()),
                 org.mockito.Mockito.mock(com.scb.dshhub.domain.review.ReviewTaskRepository.class),
                 new com.scb.dshhub.domain.plugin.PluginVisibilityChecker(),

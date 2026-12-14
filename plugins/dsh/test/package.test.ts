@@ -3,7 +3,7 @@ import { Context } from '@deepseek-ai/cordis';
 import { access, readFile } from 'node:fs/promises';
 import { runInNewContext } from 'node:vm';
 import { createRequire, isBuiltin } from 'node:module';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 import { TYPERT } from '../lib/typert.host.js';
 import { TYPERT_REMOTE } from '../lib/typert.remote-client.js';
 
@@ -13,7 +13,7 @@ describe('native M0 package', () => {
     const entries = [...patch.matchAll(/^\s*- id: (\S+)$/gm)].map(match => match[1]);
     expect(entries).toEqual(['astron-skillhub']);
     expect(entries).not.toContain('skillhub');
-    expect(patch).toContain('name: "@astron-team/skillhub-dsh"');
+    expect(patch).toContain('name: "skillhub-dsh"');
   });
 
   test('Host and generated Remote imports use only declared runtime dependencies', async () => {
@@ -96,7 +96,7 @@ describe('native M0 package', () => {
     });
     expect(elements).toHaveLength(0);
     expect(entries).toHaveLength(1);
-    expect(entries[0]?.id).toBe('@astron-team/skillhub-dsh');
+    expect(entries[0]?.id).toBe('skillhub-dsh');
     expect(typeof entries[0]?.factory).toBe('function');
     const require = createRequire(import.meta.url);
     const module = entries[0]!.factory(id => {
@@ -127,7 +127,7 @@ describe('native M0 package', () => {
 test('shared RPC ABI keeps Host/Client descriptors, cancellation, argument order and historical receipts', async () => {
   if (!TYPERT || typeof TYPERT !== 'object' || !('package' in TYPERT)
     || typeof TYPERT.package !== 'string' || !('invocations' in TYPERT) || !Array.isArray(TYPERT.invocations)) throw new Error('Expected shared Host reflection');
-  expect(TYPERT.package).toBe('@astron-team/skillhub-dsh');
+  expect(TYPERT.package).toBe('skillhub-dsh');
   expect(TYPERT_REMOTE.package).toBe(TYPERT.package);
   const wireContract = (descriptor: typeof TYPERT_REMOTE.descriptors[number]) => ({
     id: descriptor.id, service: descriptor.service, namespace: descriptor.namespace, method: descriptor.method,

@@ -142,14 +142,11 @@ public class PluginRereleaseAppService {
         assertWarningsConfirmed(prepared.warnings(), confirmWarnings);
 
         // 4. 与首次发布同一条受理流水线：建版本 → 写整包与逐文件 → 审核/直发 → 触发扫描。
-        //    来源明确声明为 RERELEASE：读回的是本站已有版本的制品，永远不重建。
+        //    读回的是本站已有版本的制品（本身就是构建产物），因此不涉及任何构建判定。
         Namespace namespace = namespaceOf(plugin);
         PluginSubmitAccepted accepted = acceptService.accept(
                 prepared, command(prepared, plugin, namespace, target, source), namespace,
-                plugin.getVisibility(), actorUserId, false, null, auditContext,
-                com.scb.dshhub.domain.plugin.build.PluginBuildDecision.decide(
-                        com.scb.dshhub.domain.plugin.build.PackageOrigin.RERELEASE,
-                        prepared.entries(), prepared.metadata(), packageValidator));
+                plugin.getVisibility(), actorUserId, false, null, auditContext);
         PluginVersion rereleased = pluginVersionRepository.findById(accepted.versionId())
                 .orElseThrow(() -> new DomainNotFoundException("plugin.error.versionNotFound"));
         // 重新发布是同一份内容的再次上架，说明跟随源版本——与技能侧复制 changelog 同口径。

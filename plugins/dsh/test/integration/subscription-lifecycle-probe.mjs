@@ -38,7 +38,7 @@ page.on('request', r => { if (new URL(r.url()).pathname.endsWith('/getOperation'
 const count = () => page.evaluate(() => window.__skillhubVisibilityCount());
 const settings = async () => {
   await page.getByText(/^(Plugins|插件)$/).first().click();
-  await page.getByText('@astron-team/skillhub-dsh', { exact: true }).first().click();
+  await page.getByText('skillhub-dsh', { exact: true }).first().click();
   return page.getByRole('switch', { name: /(?:Enable|启用).*skillhub/i }).first();
 };
 const waitCount = async expected => {

@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { withFileLock } from '@deepseek-ai/dsh-atomic-write';
-import SkillHubService from '@astron-team/skillhub-dsh';
+import SkillHubService from 'skillhub-dsh';
 
 const item = { namespace: 'team', slug: 'writer', summary: 'Write documents.' };
 async function privateHome(run: (home: string) => Promise<void>) {

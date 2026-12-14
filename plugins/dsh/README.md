@@ -105,8 +105,8 @@ npm pack --ignore-scripts --pack-destination /absolute/path/to/candidate-output
 先查询 npm 上的精确版本，确认可用后安装。核对 DSH、Node 最低要求及实际 Host 依赖图，停止目标 Web Profile 的 Host，再执行插件安装；也可按下一节安装已验证的本地 tarball：
 
 ```sh
-npm view @astron-team/skillhub-dsh@0.6.4 version
-dsh plugin --profile skillhub-test add @astron-team/skillhub-dsh@0.6.4 --ignore-scripts
+npm view skillhub-dsh@0.6.4 version
+dsh plugin --profile skillhub-test add skillhub-dsh@0.6.4 --ignore-scripts
 dsh --profile skillhub-test --host 127.0.0.1 --port 0 --no-open
 ```
 
@@ -145,7 +145,7 @@ Loader entry ID 为 `astron-skillhub`；`skillhub` 是 Host/Remote 服务名。�
 
 ## 配置技能来源
 
-进入 DSH **Plugins/插件 → @astron-team/skillhub-dsh → SkillHub 设置**。
+进入 DSH **Plugins/插件 → skillhub-dsh → SkillHub 设置**。
 
 1. 在“技能来源”卡片中选择来源，或添加、编辑来源。地址使用实例的 HTTP(S) 基础地址，可包含部署子路径；不要填写 API 路由、凭证、查询参数或片段。
 2. 点击“测试连接”，使用当前草稿地址测试，不保存配置。结果显示公开目录可读或仅支持基础搜索及耗时；最长等待 10 秒，失败或超时可重试。修改地址后清除旧测试结果，连接成功不代表技能下载或所有可选接口可用。
@@ -217,7 +217,7 @@ bun run probe:registry --registry 'https://registry.example' --namespace 'demo' 
 临时停用可在 DSH 插件页关闭本包开关；启用后等待“技能中心”恢复。移除包使用：
 
 ```sh
-dsh plugin --profile skillhub-test remove @astron-team/skillhub-dsh
+dsh plugin --profile skillhub-test remove skillhub-dsh
 ```
 
 `remove` 不接受 `--ignore-scripts`。禁用或移除插件不等于卸载技能，不删除技能目录、inventory 或操作日志。操作结果未知时查询原请求；需要恢复时使用界面的“核验并恢复”，不要发起新请求替代恢复。

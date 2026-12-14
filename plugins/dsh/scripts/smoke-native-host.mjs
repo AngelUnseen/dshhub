@@ -405,8 +405,8 @@ async function main() {
       await writeFile(profileManifestPath, JSON.stringify(profileInstallManifest(profileManifest, 'retained'), null, 2) + '\n');
     }
     await run(summary.stage, [dsh, 'plugin', '--profile', 'skillhub-m0', 'add', artifact, '--ignore-scripts']);
-    const manifest = JSON.parse(await readFile(join(root, 'home/profiles/skillhub-m0/node_modules/@astron-team/skillhub-dsh/package.json'), 'utf8'));
-    if (manifest.name !== '@astron-team/skillhub-dsh') throw new Error('Unexpected installed candidate identity.');
+    const manifest = JSON.parse(await readFile(join(root, 'home/profiles/skillhub-m0/node_modules/skillhub-dsh/package.json'), 'utf8'));
+    if (manifest.name !== 'skillhub-dsh') throw new Error('Unexpected installed candidate identity.');
     const probeScript = fileURLToPath(new URL('./probe-host.mjs', import.meta.url));
     for (const probe of probes) {
       summary.stage = probe;

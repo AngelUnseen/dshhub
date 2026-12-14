@@ -32,19 +32,6 @@ export async function retryPluginPublish(namespace: string, slug: string, versio
   })
 }
 
-/**
- * 发起一次服务端构建的重试。
- *
- * 与 `retryPluginPublish` 并列但语义不同：那个重发已有产物，这个重跑构建（源码包专用）。
- * 端点不带请求体——重试没有参数，动作本身就是参数；服务端对「已在构建中」幂等返回 200。
- */
-export async function retryPluginBuild(namespace: string, slug: string, version: string): Promise<void> {
-  await fetchJson<null>(`${WEB_API_PREFIX}/plugins/${encodeURIComponent(namespace)}/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}/build/retry`, {
-    method: 'POST',
-    headers: getCsrfHeaders({ 'Content-Type': 'application/json' }),
-  })
-}
-
 /** 把重试请求的失败翻译成「错误码 + i18n key + 动作引导」（与提交错误同一套映射）。 */
 export function describePublishRetryError(error: unknown): PluginSubmissionErrorDescriptor {
   return describeSubmissionError(error)

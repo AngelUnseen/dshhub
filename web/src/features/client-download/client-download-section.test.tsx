@@ -27,6 +27,8 @@ const buildDownloads = () =>
 const state = vi.hoisted(() => ({
   downloads: [] as Array<{ platform: Record<string, unknown>; release: Record<string, unknown> }>,
   pending: false,
+  error: false,
+  refetch: vi.fn(),
 }))
 
 vi.mock('react-i18next', () => ({
@@ -39,8 +41,11 @@ vi.mock('react-i18next', () => ({
 }))
 vi.mock('./use-client-downloads', () => ({
   useClientDownloadCatalogue: () => ({
+    // Cached data survives a failed refetch, exactly like TanStack Query keeps the last success.
     data: state.pending ? undefined : { downloads: state.downloads },
     isPending: state.pending,
+    isError: state.error,
+    refetch: state.refetch,
   }),
 }))
 
@@ -57,6 +62,7 @@ function openPlatformMenu() {
 describe('ClientDownloadSection', () => {
   beforeEach(() => {
     state.pending = false
+    state.error = false
     state.downloads = buildDownloads()
     vi.clearAllMocks()
   })
@@ -107,9 +113,46 @@ describe('ClientDownloadSection', () => {
     expect(link.getAttribute('download')).toBe('dsh-windows.pkg')
   })
 
-  it('renders nothing when no platform has a published package', () => {
+  it('keeps the product copy and mutes the button when nothing is published', () => {
     state.downloads = []
-    const { container } = render(<ClientDownloadSection />)
-    expect(container.firstChild).toBeNull()
+    render(<ClientDownloadSection />)
+
+    expect(screen.getByText('landing.download.title')).toBeTruthy()
+    expect(screen.getByText('landing.download.description')).toBeTruthy()
+    const button = screen.getByRole('button', { name: 'landing.download.actionFallback' })
+    expect((button as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('landing.download.comingSoon')).toBeTruthy()
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('shows a skeleton instead of a dead button while the catalogue loads', () => {
+    state.pending = true
+    render(<ClientDownloadSection />)
+
+    expect(screen.getByText('landing.download.title')).toBeTruthy()
+    expect(screen.getByRole('status').textContent).toBe('common.loading')
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('keeps the anchor, explains the failure neutrally and retries on demand', () => {
+    state.error = true
+    state.downloads = []
+    render(<ClientDownloadSection />)
+
+    expect(screen.getByText('landing.download.title')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe('landing.download.unavailable')
+    expect(screen.queryByRole('link')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'landing.download.retry' }))
+    expect(state.refetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps cached platforms visible when a refetch fails', () => {
+    state.error = true
+    render(<ClientDownloadSection />)
+
+    expect(screen.getByRole('link', { name: /landing.download.action::Windows/ })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

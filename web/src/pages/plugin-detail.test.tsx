@@ -15,7 +15,6 @@ const invalidateQueries = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
 const toastSuccess = vi.hoisted(() => vi.fn())
 const retryPublish = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
-const retryBuild = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const rereleasePlugin = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 const describeRereleaseError = vi.hoisted(() => vi.fn())
 let dataUpdatedAt: number
@@ -83,7 +82,6 @@ vi.mock('@tanstack/react-query', async () => ({
 }))
 vi.mock('@/features/plugin/plugin-publish', () => ({
   retryPluginPublish: retryPublish,
-  retryPluginBuild: retryBuild,
   describePublishRetryError: () => ({ i18nKey: 'plugin.error.unknown' }),
 }))
 // 重发的传输层与状态判定单独测（plugin-rerelease.test.ts）：这里只保留与实现同规则的桩，
@@ -248,8 +246,6 @@ afterEach(() => {
   presentationError = null
   refetch.mockReset()
   versionsRefetch.mockReset()
-  retryBuild.mockReset()
-  retryBuild.mockResolvedValue(undefined)
   rereleasePlugin.mockReset()
   rereleasePlugin.mockResolvedValue(undefined)
   describeRereleaseError.mockReset()
@@ -371,7 +367,7 @@ it('shows the build in progress without offering a retry while it is still runni
   expect(screen.queryByRole('button', { name: 'skillDetail.withdrawReview' })).toBeNull()
 })
 
-it('shows the sanitized build failure and retries exactly once per click', async () => {
+it('shows a sanitized build failure from a legacy version without offering a retry', () => {
   manager = true
   pending = true
   pendingStage = 'BUILD_FAILED'
@@ -382,10 +378,8 @@ it('shows the sanitized build failure and retries exactly once per click', async
   expect(screen.getByText('plugin.detail.lifecycleBuildFailedHint')).toBeTruthy()
   // 失败原因是已脱敏的服务端句子，直接上屏；卡片用两行截断 + title 全文兜住长日志。
   expect(screen.getByText('Plugin build failed: esbuild exited with code 1')).toBeTruthy()
-
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' }))
-  await waitFor(() => expect(retryBuild).toHaveBeenCalledTimes(1))
-  expect(retryBuild).toHaveBeenCalledWith('team', 'demo', '2.1.0')
+  // 只剩解释：页面不提供「重试构建」，这条能力不在本次交付范围内。
+  expect(screen.queryByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' })).toBeNull()
 })
 
 it('hides the build state and the retry from users who cannot manage the plugin', () => {
