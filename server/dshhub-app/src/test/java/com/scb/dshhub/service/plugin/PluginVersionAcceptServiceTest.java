@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -79,6 +80,14 @@ class PluginVersionAcceptServiceTest {
 
     private final Namespace namespace = mock(Namespace.class);
 
+    /**
+     * {@code versions.save} 的最后一次入参。
+     *
+     * <p>单测没有 JPA，受理与状态推进本来靠「同一个托管实例」串联；把实体记下来，
+     * 才能让代发 / 扫描的桩像真实代码那样改到同一个对象上。
+     */
+    private PluginVersion lastSaved;
+
     @BeforeEach
     void setUp() {
         when(namespace.getId()).thenReturn(NAMESPACE_ID);
@@ -100,6 +109,7 @@ class PluginVersionAcceptServiceTest {
             if (version.getId() == null) {
                 ReflectionTestUtils.setField(version, "id", VERSION_ID);
             }
+            lastSaved = version;
             return version;
         });
         when(versionState.freezeMetadataSnapshot(any(), any()))
@@ -119,7 +129,9 @@ class PluginVersionAcceptServiceTest {
         PluginSubmitAccepted accepted = service.accept(prepared(), command(),
                 namespace, PluginVisibility.PUBLIC, ACTOR, false, null, null);
 
-        assertThat(accepted.status()).isEqualTo(PluginVersionStatus.DRAFT.name());
+        // 回执回传版本行的状态，不是常量：这里扫描被桩住，行停在 PENDING_REVIEW；
+        // 真实运行时 triggerScan 会 beginScan 把它推进到 SCANNING，回执跟着走。
+        assertThat(accepted.status()).isEqualTo(PluginVersionStatus.PENDING_REVIEW.name());
         assertThat(accepted.versionId()).isEqualTo(VERSION_ID);
         assertThat(accepted.pollAfterMs()).isEqualTo(PluginSubmitAccepted.DEFAULT_POLL_AFTER_MS);
 
@@ -144,10 +156,18 @@ class PluginVersionAcceptServiceTest {
     @Test
     @DisplayName("直发：受理时即上架，扫描作为上架后的审计")
     void directPublishReleasesAtAcceptance() {
+        // 直发走代发时版本行被推到 PUBLISHING：回执必须回这个真实状态，
+        // 曾经写死 DRAFT，导致直发成功也显示「本次版本为草稿」。
+        doAnswer(invocation -> {
+            lastSaved.queueInternalPublication();
+            return null;
+        }).when(versionState).releaseDirectlyAtAcceptance(VERSION_ID);
+
         PluginSubmitAccepted accepted = service.accept(prepared(), command(),
                 namespace, PluginVisibility.PUBLIC, ACTOR, true, null, null);
 
         assertThat(accepted.versionId()).isEqualTo(VERSION_ID);
+        assertThat(accepted.status()).isEqualTo(PluginVersionStatus.PUBLISHING.name());
         verify(versionState).releaseDirectlyAtAcceptance(VERSION_ID);
         verify(versionState, never()).openReviewIfNeeded(any(), any(), any(), any(Boolean.class));
     }

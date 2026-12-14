@@ -20,7 +20,8 @@
 
 - `preview` 与 `publish` 必须共用 `PluginPublishAccessGuard`，判定仅含：可信身份非空、
   目标是空间成员、空间非 `FROZEN`/`ARCHIVED`。
-- 多人团队空间提交必须被接受并返回 202 `DRAFT`，不得因分期开关返回 403。
+- 多人团队空间提交必须被接受并返回 202，`status` 为版本行受理结束时的真实状态
+  （非直发由扫描接手为 `SCANNING`），不得回受理动作的代号 `DRAFT`，不得因分期开关返回 403。
 - 冻结/归档空间必须返回 400（`error.namespace.frozen` / `error.namespace.archived`）；
   非成员必须返回 403 `plugin.error.noPermission`。
 
@@ -43,7 +44,15 @@
 
 - GIVEN 用户是多人团队空间成员
 - WHEN 通过提交页提交一个合法插件包
-- THEN 服务端返回 202、`status=DRAFT`，后续由扫描与人工审核决定上架，不返回能力类 403
+- THEN 服务端返回 202、`status` 为版本行受理结束时的真实状态（扫描已接手即 `SCANNING`），
+  后续由扫描与人工审核决定上架，不返回能力类 403
+
+### 特权直发
+
+- GIVEN 提交者具备直发资格（`SUPER_ADMIN`）
+- WHEN 通过提交页提交一个合法插件包
+- THEN 服务端返回 202、`status` 为 `PUBLISHING`（需平台代发，ZIP/GIT）或 `PUBLISHED`（免代发，NPM），
+  不得回 `DRAFT`——否则直发成功也会显示「本次版本为草稿」
 
 ### 非成员空间深链
 

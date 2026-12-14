@@ -83,7 +83,8 @@ const PREVIEW = {
   overview: '# 概览\n\n来自包内 README。',
   version: '1.2.3',
 }
-const ACCEPTED = { versionId: 4242, status: 'DRAFT', pollAfterMs: 2000, guidance: null }
+/** 受理回执带的是版本行真实状态：团队空间非直发提交，扫描已接手，所以是 SCANNING 而不是 DRAFT。 */
+const ACCEPTED = { versionId: 4242, status: 'SCANNING', pollAfterMs: 2000, guidance: null }
 
 const waitForReady: typeof waitFor = (callback, options) => waitFor(callback, { timeout: 5000, ...options })
 
@@ -419,9 +420,9 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
 
-    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.DRAFT.title')).toBeTruthy())
-    // 结果面板的文案粒度是「一个状态一条」：DRAFT 有自己的描述，不再把阶段标签拼进通用句。
-    expect(screen.getByText('plugin.submit.result.accepted.DRAFT.description')).toBeTruthy()
+    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.SCANNING.title')).toBeTruthy())
+    // 结果面板的文案粒度是「一个状态一条」：SCANNING 有自己的描述，不再把阶段标签拼进通用句。
+    expect(screen.getByText('plugin.submit.result.accepted.SCANNING.description')).toBeTruthy()
     // 坐标与技能侧同排版：包名只取主体段，不重复 scope。
     expect(screen.getByTestId('plugin-result-coordinate').textContent).toBe('@team-a/demo · 1.2.3')
     expect(screen.getByRole('button', { name: 'plugin.submit.result.viewVersion' })).toBeTruthy()
@@ -562,7 +563,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     await waitForReady(() => expect(callsTo('/publish')).toHaveLength(2))
     const body = callsTo('/publish')[1][1]?.body as FormData
     expect(body.getAll('confirmWarnings')).toEqual(['ENTRY_COUNT_LARGE'])
-    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.DRAFT.title')).toBeTruthy())
+    await waitForReady(() => expect(screen.getByText('plugin.submit.result.accepted.SCANNING.title')).toBeTruthy())
   })
 
   it('keeps the confirm dialog visibility line in sync with the submitted body', async () => {

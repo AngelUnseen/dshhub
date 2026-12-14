@@ -70,8 +70,9 @@ public class PluginPublishController extends BaseApiController {
     /**
      * 受理：一次请求完成解析、建版本与写制品，异步进入扫描。
      *
-     * <p>202 而不是 201：这一刻只写入了 {@code DRAFT}，离「上架」还隔着扫描（团队空间还有人工审核）。
-     * 把 201 用在这里等于承诺了一个还没有的资源状态。
+     * <p>202 而不是 201：这一刻版本还没有对外可见的稳定坐标（直发仍在代发，其余仍在扫描），
+     * 把 201 用在这里等于承诺了一个还没有的资源状态。响应里的 {@code status} 是版本行此刻的
+     * 真实状态，不是受理动作的代号。
      */
     @PostMapping(value = "/{namespace}/publish", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @RateLimit(category = "publish", authenticated = 10, anonymous = 0)

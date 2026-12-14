@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.namespace.Namespace;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
@@ -59,7 +60,7 @@ class PluginPublishAppServiceTest {
         when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
         when(intake.prepare(any())).thenReturn(prepared(List.of()));
         when(acceptService.accept(any(), any(), eq(namespace), eq(PluginVisibility.PUBLIC),
-                eq("author"), eq(true), any(), any())).thenReturn(PluginSubmitAccepted.of(9L));
+                eq("author"), eq(true), any(), any())).thenReturn(PluginSubmitAccepted.of(9L, PluginVersionStatus.PENDING_REVIEW));
 
         PluginSubmitAccepted accepted = service.publish(
                 command("public", List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
@@ -79,7 +80,7 @@ class PluginPublishAppServiceTest {
         when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
         when(intake.prepare(any())).thenReturn(prepared(List.of()));
         when(acceptService.accept(any(), any(), eq(namespace), eq(PluginVisibility.PUBLIC),
-                eq("author"), eq(false), any(), any())).thenReturn(PluginSubmitAccepted.of(9L));
+                eq("author"), eq(false), any(), any())).thenReturn(PluginSubmitAccepted.of(9L, PluginVersionStatus.PENDING_REVIEW));
 
         service.publish(command("public", List.of(), PluginPublishCommand.AvatarAction.KEEP, null),
                 "author", Map.of(), Set.of("SUPER_ADMIN"), Set.of("skill:submit"), null);
@@ -137,7 +138,7 @@ class PluginPublishAppServiceTest {
         when(accessGuard.requireWritableNamespace(eq("team"), eq("author"), any())).thenReturn(namespace);
         when(intake.prepare(any())).thenReturn(prepared(List.of("ENTRY_COUNT_LARGE")));
         when(acceptService.accept(any(), any(), any(), eq(PluginVisibility.NAMESPACE_ONLY),
-                any(), eq(false), any(), any())).thenReturn(PluginSubmitAccepted.of(11L));
+                any(), eq(false), any(), any())).thenReturn(PluginSubmitAccepted.of(11L, PluginVersionStatus.PENDING_REVIEW));
 
         PluginSubmitAccepted accepted = service.publish(
                 command("NAMESPACE_ONLY", List.of("ENTRY_COUNT_LARGE"),

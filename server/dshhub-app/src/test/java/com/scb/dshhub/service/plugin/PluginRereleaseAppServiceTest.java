@@ -116,7 +116,7 @@ class PluginRereleaseAppServiceTest {
 
         when(versions.findByPluginIdAndVersion(PLUGIN_ID, "1.0.1")).thenReturn(Optional.empty());
         when(acceptService.accept(any(), any(), any(), any(), anyString(), eq(false), any(), any()))
-                .thenReturn(PluginSubmitAccepted.of(NEW_VERSION_ID));
+                .thenReturn(PluginSubmitAccepted.of(NEW_VERSION_ID, PluginVersionStatus.PENDING_REVIEW));
 
         plugin = plugin();
         sourceVersion = publishedVersion(SOURCE_VERSION_ID, "1.0.0", PluginSubmitSource.ZIP);

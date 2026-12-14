@@ -37,7 +37,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 受理：把一次解析结果变成一个 {@code DRAFT} 版本，并同步写入制品。
+ * 受理：把一次解析结果变成一个待上架版本（{@code UPLOADED} / {@code PENDING_REVIEW}，
+ * 直发再经代发或直接落到 {@code PUBLISHING} / {@code PUBLISHED}），并同步写入制品。
  *
  * <p>与技能侧 {@code SkillPublishService} 同序：<b>先建版本行并 flush 拿到 id，再按 id 写对象</b>。
  * 顺序不能反——对象键由 versionId 决定。
@@ -328,7 +329,10 @@ public class PluginVersionAcceptService {
 
         securityScanService.triggerScan(created.getId(), written.tarballKey(), actorId,
                 scanOptions(pkg, git));
-        return PluginSubmitAccepted.of(created.getId());
+        // 回执回传版本行此刻的真实状态，而不是常量：直发在这里已经被 releaseDirectlyAtAcceptance
+        // 推进到 PUBLISHING（需平台代发）或 PUBLISHED（免代发），非直发刚被上面的扫描调度
+        // 推进到 SCANNING。三者都在同一个事务、同一个托管实例上改，所以读 created 就是读库。
+        return PluginSubmitAccepted.of(created.getId(), created.getStatus());
     }
 
     private Map<String, Object> payloadFor(PluginPackageIntakeService.Prepared pkg,

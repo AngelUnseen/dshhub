@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.support.PluginPackageArchiveExtractor;
+import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -62,7 +63,7 @@ class PluginPublishControllerTest {
     @DisplayName("publish：multipart 翻译成命令后原样转发，202 + guidance 透传")
     void publishForwardsCommandAndMapsAccepted() throws Exception {
         when(publishService.publish(any(), eq("author"), any(), any(), any(), any()))
-                .thenReturn(PluginSubmitAccepted.of(42L));
+                .thenReturn(PluginSubmitAccepted.of(42L, PluginVersionStatus.PUBLISHING));
         MockMultipartFile file = new MockMultipartFile("package", "p.zip", "application/zip",
                 new byte[] {1, 2, 3});
 
@@ -73,6 +74,8 @@ class PluginPublishControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().data().versionId()).isEqualTo(42L);
+        // 状态原样透传：受理层回什么就写什么，控制器不加工（直发是 PUBLISHING，不是 DRAFT）。
+        assertThat(response.getBody().data().status()).isEqualTo("PUBLISHING");
 
         ArgumentCaptor<PluginPublishCommand> captor =
                 ArgumentCaptor.forClass(PluginPublishCommand.class);
