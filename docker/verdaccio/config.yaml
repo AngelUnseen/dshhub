@@ -24,6 +24,14 @@ uplinks:
     url: https://registry.npmmirror.com/
     timeout: 30s
 
+# 发布只认本地 storage：不向上游确认「这个名字/版本在公共 npm 上有没有」。
+# 不开这一项（默认 false）时，verdaccio 在 PUT 前会 `syncUplinks` 后按同步结果判重，
+# 代理源上已存在同名同版本会让发布直接 409 "already exists (upstream)"——即使私服是空的。
+# 后端把这个 409 映射成 PLUGIN_CONFLICT_VERSION_EXISTS，作者只会看到「该版本已存在」。
+# 代价：不再有「禁止 shadow 公共包」的保护，内部包与公共包可以同名同版本并存（这正是本场景要的）。
+publish:
+  allow_offline: true
+
 packages:
   '**':
     access: $all
