@@ -72,4 +72,29 @@ describe('anonymous catalog labels', () => {
     await expect(registry.catalog('', 0, 'newest', undefined, 'writing')).rejects.toMatchObject({ status });
     expect(paths).toEqual(['/api/web/skills']);
   });
+
+  test('reports the Host language so the Registry localizes label names', async () => {
+    const sent: (string | null)[] = [];
+    const registry = new RegistryAdapter('https://registry.example', transport((_url, init) => {
+      sent.push(new Headers(init?.headers).get('accept-language'));
+      return Response.json({ data: [] });
+    }));
+    await registry.labels();
+    registry.setLocale('zh-CN');
+    await registry.labels();
+    registry.setLocale('en-US,en;q=0.9');
+    await registry.labels();
+    expect(sent).toEqual([null, 'zh-CN', 'en-US,en;q=0.9']);
+  });
+
+  test('drops a language value that would corrupt the request header', async () => {
+    const sent: (string | null)[] = [];
+    const registry = new RegistryAdapter('https://registry.example', transport((_url, init) => {
+      sent.push(new Headers(init?.headers).get('accept-language'));
+      return Response.json({ data: [] });
+    }));
+    for (const value of ['zh-CN\r\nX-Injected: 1', '\n', '   ', 'x'.repeat(65)]) registry.setLocale(value);
+    await registry.labels();
+    expect(sent).toEqual([null]);
+  });
 });

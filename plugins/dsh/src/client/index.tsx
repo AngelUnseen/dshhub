@@ -58,6 +58,20 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
   });
   const panel = ctx.inject(['remote.skillhub', 'slots', 'sessions', 'uiSession'], (ctx) => {
     const client = new QueryClient();
+    const isSkillhubQuery = (query: { queryKey: readonly unknown[] }) => String(query.queryKey[0]).startsWith('skillhub-');
+    // Registry-localized names must follow the Host UI language instead of the server's default.
+    const localeService = ctx.get('locale');
+    if (localeService) {
+      const syncLocale = (refresh: boolean) => {
+        void ctx.remote.skillhub.setLocale(localeService.getLocale().active).then(result => {
+          if (!refresh || !result.ok) return undefined;
+          return client.cancelQueries({ predicate: isSkillhubQuery })
+            .then(() => client.invalidateQueries({ predicate: isSkillhubQuery }));
+        }).catch(() => undefined);
+      };
+      syncLocale(false);
+      ctx.effect(() => ctx.on('locale/change', () => syncLocale(true)));
+    }
     ctx.inject(['configForms'], ctx => {
       const form = ctx.configForms.get<SkillHubConfig>('astron-skillhub');
       let previous = form.getSnapshot().value?.registryUrl;
@@ -65,8 +79,8 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
         const current = form.getSnapshot().value?.registryUrl;
         if (current === previous) return;
         previous = current;
-        void client.cancelQueries({ predicate: query => String(query.queryKey[0]).startsWith('skillhub-') }).then(() =>
-          client.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('skillhub-') }));
+        void client.cancelQueries({ predicate: isSkillhubQuery }).then(() =>
+          client.invalidateQueries({ predicate: isSkillhubQuery }));
       }));
     });
     ctx.slots.inject('tool.call.toolview', () => availability.enable('conversation'));
