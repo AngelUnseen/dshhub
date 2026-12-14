@@ -1,12 +1,17 @@
-# 本地私服（dev 环境）配置：只服务 DSHHub 自己的插件代发。
+# 本地私服（dev 环境）配置：主要用途是让开发机和用户从这里安装依赖与插件。
 #
-# 为什么不配 uplinks：平台把作者提交的 tarball 以自己的包名（`@astron-team/...`、`@scb/...`
-# 等任意 scope）重新推到这里。verdaccio 默认在 PUT 之前先向上游问「这个包名存不存在」，
-# 只要 registry.npmjs.org 不可达（内网、TLS 被拦、超时）整个发布就变成
-# `503 resource unavailable`，平台侧记成 PLUGIN_NPM_REGISTRY_UNREACHABLE，作者只看到「发布失败」。
-# 本地代发链路的语义是「把审核通过的包放进内部源」，与公共 npm 无关，所以这里直接断开上游。
+# 上游（uplinks + `proxy`）：本地 storage 里没有的包/版本才回源 npmmirror（淘宝镜像），
+# 这样 4873 可以当公共 npm 用，不必让每台机器再配一份公网 registry。本地已有的版本
+# 优先命中，不会被上游覆盖，所以平台自己发的包不会被公共源抢走。
 #
-# 代价（有意接受）：4873 不能再当作公共 npm 的代理来安装外部依赖，它只存放本平台发布的包。
+# 注意（PUT 路径）：后端默认把 `DSHHUB_NPM_REGISTRY_URL` 指向 http://localhost:4873
+# （server/dshhub-app/src/main/resources/application.yml），发布请求也会落到本实例。
+# verdaccio 在 PUT 前会向上游问「这个包名存不存在」，因此上游不可达时 PUT 会变成
+# `503 resource unavailable`（平台侧 PLUGIN_NPM_REGISTRY_UNREACHABLE，后端按可重试处理、
+# 最多 3 次、退避 30s）。本实例不是发布链路的目标，正式代发应把该环境变量指向真实私服；
+# 熔断也兜不住这一点——第一条 PUT 必然打上游。
+#
+# 已接受的代价：代理到的公共包 tarball 会落进 verdaccio_data 卷，卷体积随安装增长。
 storage: /verdaccio/storage
 
 auth:
@@ -14,14 +19,17 @@ auth:
     file: /verdaccio/storage/htpasswd
     max_users: 1000
 
-uplinks: {}
+uplinks:
+  taobao:
+    url: https://registry.npmmirror.com/
+    timeout: 30s
 
 packages:
-  # 作者 scope 不受平台控制，按通配匹配；省略 `proxy` 即任何请求都不查 uplink。
   '**':
     access: $all
     publish: $authenticated
     unpublish: $authenticated
+    proxy: taobao
 
 middlewares:
   audit:

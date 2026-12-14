@@ -69,7 +69,13 @@ function errorKey(error: unknown) {
     : prefix + 'error'
 }
 
-/** 单个生命周期动作按钮：确认弹窗、失败原因与成功回调都在这一处，调用方只管给出动作。 */
+/**
+ * 单个生命周期动作按钮：确认弹窗、失败原因与成功回调都在这一处，调用方只管给出动作。
+ *
+ * <p>尺寸取默认值，不写 {@code size="sm"}：技能详情页侧栏的归档 / 下架 / 撤版按钮
+ * （{@code skill-detail.tsx}）都是默认尺寸，两页同一张卡必须同高。卡片内还并排着
+ * 默认尺寸的「彻底删除」，混用 sm 会让同一张卡里的按钮高低不齐。
+ */
 function PluginActionButton({ namespace, slug, pluginId, name, action }: {
   namespace: string; slug: string; pluginId?: number; name: string; action: Action
 }) {
@@ -77,7 +83,7 @@ function PluginActionButton({ namespace, slug, pluginId, name, action }: {
   const [open, setOpen] = useState(false)
   const mutation = usePluginGovernanceAction()
   return <>
-    <Button size="sm" variant="outline" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + action)}</Button>
+    <Button variant="outline" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + action)}</Button>
     <ConfirmDialog open={open} onOpenChange={setOpen}
       title={t(prefix + action)}
       description={<>{name}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
@@ -128,7 +134,8 @@ export function PluginVersionYankButton({ namespace, slug, version, versionId, a
   const [open, setOpen] = useState(false)
   const mutation = usePluginGovernanceAction()
   return <>
-    <Button size="sm" variant="destructive" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + 'YANK')}</Button>
+    {/* 与技能页治理卡里的撤版按钮同尺寸：同为默认高度，不降成 sm。 */}
+    <Button variant="destructive" onClick={() => { mutation.reset(); setOpen(true) }}>{t(prefix + 'YANK')}</Button>
     <ConfirmDialog open={open} onOpenChange={setOpen} title={t(prefix + 'YANK')}
       description={<>{version}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
       confirmText={t(prefix + 'YANK')} variant="destructive" closeOnConfirm={false}

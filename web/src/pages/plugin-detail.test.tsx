@@ -279,8 +279,8 @@ it('renders the owner preview for an unpublished plugin without any install info
   expect(screen.getByRole('status').textContent).toContain('skillDetail.viewingUnpublishedVersion 0.1.0')
   // 与技能侧 SkillDetailDTO 同口径：详情不带发布失败码，横幅只交代阶段，不出现错误行。
   expect(banner.querySelector('[role="alert"]')).toBeNull()
-  // 未上架没有可安装制品：不渲染安装块，复制给 DSH 安装的按钮按技能侧口径置灰，可见性编辑入口不出现。
-  expect(screen.queryByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeNull()
+  // 未上架没有可安装制品：页面上不出现任何提示词，复制给 DSH 安装的按钮按技能侧口径置灰，可见性编辑入口不出现。
+  expect(screen.queryByText(/dsh plugin --profile/)).toBeNull()
   expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(true)
   expect(screen.queryByRole('button', { name: 'Change visibility' })).toBeNull()
   expect(screen.getByText('Managed scan evidence')).toBeTruthy()
@@ -301,16 +301,15 @@ it('labels the in-flight stage by its real status instead of a blanket review la
   expect(screen.queryByText('plugin.draft.stage.PENDING_REVIEW')).toBeNull()
 })
 
-it('hides both copy-prompt buttons when the published version is not actually PUBLISHED', () => {
+it('leaves only the DSH install button when the published version is not actually PUBLISHED', () => {
   // 已上架版本一旦不是 PUBLISHED（撤版/在途），提示词就没有可安装的坐标：
-  // 概述里的复制按钮与侧栏「复制给 DSH 安装」必须一起消失，避免复制出一条装不上的命令。
+  // 页面上不该出现任何提示词，「复制给 DSH 安装」必须置灰，避免复制出一条装不上的命令。
   publishedStatus = 'YANKED'
   render(<PluginDetailPage />)
 
-  expect(screen.queryByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeNull()
+  expect(screen.queryByText(/dsh plugin --profile/)).toBeNull()
   // 技能侧在这一状态也是灰按钮而不是隐藏：插件页跟着置灰，动作位置不跳。
   expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(true)
-  expect(screen.queryByText(/dsh plugin --profile/)).toBeNull()
 })
 
 it('renders the reviewer feedback in its own card when the owner preview was rejected', () => {
@@ -336,7 +335,7 @@ it('labels the UPLOADED stage for a private version that passed the scan', () =>
   render(<PluginDetailPage />)
 
   // 免审不等于已上架：仍不给任何可安装制品，复制入口与技能侧一致地置灰。
-  expect(screen.queryByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeNull()
+  expect(screen.queryByText(/dsh plugin --profile/)).toBeNull()
   expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(true)
   // 该阶段不在审核流程徽标里，只在版本行上出现。
   expect(screen.queryByText('plugin.versionState.UPLOADED')).toBeNull()
@@ -410,9 +409,9 @@ it('shows the in-flight version beside a published plugin with the skill page la
   expect(block.textContent).toContain('plugin.draft.stage.PENDING_REVIEW')
   // 待审时可撤销审核（技能侧同一位置同一动作）。
   expect(within(block).getByRole('button', { name: 'skillDetail.withdrawReview' })).toBeTruthy()
-  // 已上架口径不变：草稿横幅不出现，安装块与版本历史仍指向已上架版本。
+  // 已上架口径不变：草稿横幅不出现，安装入口与版本历史仍指向已上架版本。
   expect(screen.queryByTestId('plugin-draft-banner')).toBeNull()
-  expect(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(false)
   expect(screen.getByText('plugin.detail.tabVersions')).toBeTruthy()
 })
 
@@ -484,34 +483,28 @@ it('keeps per-version lifecycle entries scoped to the states the server accepts'
   expect(screen.getAllByText('v2.0.0').length).toBeGreaterThan(0)
 })
 
-it('S19 renders one copy action for the latest version and read-only history', async () => {
+it('S19 renders one install action for the latest version and read-only history', async () => {
   dataUpdatedAt = Date.now()
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
   const { container } = render(<PluginDetailPage />)
   expect(container.querySelector('select,[role=listbox],input[type=radio],input[name=version]')).toBeNull()
-  // 页面只有「返回、复制标识、复制安装提示词、侧栏复制给 DSH 安装」四个动作：没有任何版本切换器或额外入口。
+  // 页面只有「返回、复制标识、复制给 DSH 安装」三个动作：没有任何版本切换器或第二套安装块。
   expect(screen.getAllByRole('button').map(button => button.textContent)).toEqual([
     'plugin.detail.back',
     'copyButton.copy',
-    'plugin.pages.copyPrompt',
     'plugin.detail.copyForDsh.button',
   ])
-  expect(screen.getAllByRole('button', { name: 'plugin.pages.copyPrompt' })).toHaveLength(1)
+  // 提示词不再上屏：它只活在按钮的复制动作里，安装区只有那一颗按钮。
+  expect(screen.queryByText(prompt)).toBeNull()
   expect(screen.queryByText('Managed scan evidence')).toBeNull()
   // 作者身份与技能侧同口径：页面用 ownerDisplayName 渲染，不再读预先拼好的 author 串。
   expect(screen.getByText('plugin.detail.authorLabel Alice')).toBeTruthy()
-  // 安装卡只留提示词与复制（与技能侧同形：装的就是当前选中版本，不再单列一行「当前版本」）。
-  expect(screen.getByText(prompt)).toBeTruthy()
-  // 安装提示词在「概述」正文：先验复制行为，再切到「历史版本」验版本行。
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
-  expect(copy).toHaveBeenCalledExactlyOnceWith(prompt)
-  expect(await screen.findByText(/plugin\.pages\.copies 5/)).toBeTruthy()
-  expect(screen.getByText(/plugin\.pages\.reference/)).toBeTruthy()
-  // 侧栏「复制给 DSH 安装」与概述里的复制同源：复制同一句提示词，也累加复制次数。
+  // 侧栏统计卡给出复制次数：复制前是服务端下发的 4。
+  expect(screen.getByTestId('plugin-copy-count').textContent).toBe('4')
   fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }))
-  expect(copy).toHaveBeenCalledTimes(2)
-  expect(copy).toHaveBeenLastCalledWith(prompt)
-  expect(await screen.findByText(/plugin\.pages\.copies 6/)).toBeTruthy()
+  expect(copy).toHaveBeenCalledExactlyOnceWith(prompt)
+  // 本地乐观 +1（计数卡随复制动作更新，无需等接口）。
+  await waitFor(() => expect(screen.getByTestId('plugin-copy-count').textContent).toBe('5'))
   // 版本行按契约渲染：版本号前缀、状态徽标、当前版本徽标（由详情 headline 比对得出）、文件数 · 体积。
   openVersionsTab()
   expect(screen.getByText('v1.0.0')).toBeTruthy()
@@ -532,7 +525,7 @@ it('S17 refreshes stale details and copies the replacement prompt verbatim', asy
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
 
   render(<PluginDetailPage />)
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }))
 
   expect(refetch).toHaveBeenCalledExactlyOnceWith({ throwOnError: true, cancelRefetch: false })
   await waitFor(() => expect(copy).toHaveBeenCalledExactlyOnceWith(replacement))
@@ -544,19 +537,20 @@ it('S17 does not copy the stale prompt when the refresh fails', async () => {
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
 
   render(<PluginDetailPage />)
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }))
 
   await waitFor(() => expect(toastError).toHaveBeenCalledWith('plugin.pages.copyFailed'))
   expect(copy).not.toHaveBeenCalled()
 })
 
-it('renders only the copy action in the install block and never the equivalent command', () => {
-  // PRD §5.1（v2.20 裁决）：安装区只留「当前版本 + 提示词 + 复制」，不展示等价命令。
+it('never renders a second install block or the equivalent command', () => {
+  // 安装区只有「复制给 DSH 安装」一颗按钮：提示词、等价命令（npm install）都不上屏。
   render(<PluginDetailPage />)
 
   expect(screen.queryByText('plugin.pages.manualInstall')).toBeNull()
   expect(screen.queryByText(/^npm install demo/)).toBeNull()
-  expect(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeTruthy()
+  expect(screen.queryByText(/dsh plugin --profile/)).toBeNull()
+  expect(screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' })).toBeTruthy()
 })
 
 it('shows the not-found page for a 404 detail without a retry button', () => {
@@ -636,8 +630,8 @@ it('falls back to the skill-style empty overview when the package has no README'
   expect(screen.getByText('plugin.detail.summaryLabel')).toBeTruthy()
   // 头部摘要 + 空态里的摘要盒，同一段文字出现两次是设计：空态需要给出可读的替代内容。
   expect(screen.getAllByText('Demo summary')).toHaveLength(2)
-  // 安装信息不再借位到概述里，仍在右侧栏的安装卡。
-  expect(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' })).toBeTruthy()
+  // 安装信息不再借位到概述里，仍在右侧栏的「复制给 DSH 安装」按钮上。
+  expect((screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }) as HTMLButtonElement).disabled).toBe(false)
 })
 
 it('offers hard delete to the plugin owner and to platform admins only', () => {
@@ -746,10 +740,11 @@ it('reports the copy count for an anonymous visitor too', async () => {
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
 
   render(<PluginDetailPage />)
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }))
 
   await waitFor(() => expect(recordPromptCopy).toHaveBeenCalledExactlyOnceWith('team', 'demo'))
-  expect(await screen.findByText(/plugin\.pages\.copies 5/)).toBeTruthy()
+  // 本地乐观 +1：统计卡从服务端的 4 变成 5，不等上报返回。
+  await waitFor(() => expect(screen.getByTestId('plugin-copy-count').textContent).toBe('5'))
 })
 
 it('reports one prompt copy for a logged-in visitor', async () => {
@@ -759,12 +754,12 @@ it('reports one prompt copy for a logged-in visitor', async () => {
   vi.stubGlobal('navigator', { clipboard: { writeText: copy } })
 
   render(<PluginDetailPage />)
-  fireEvent.click(screen.getByRole('button', { name: 'plugin.pages.copyPrompt' }))
+  fireEvent.click(screen.getByRole('button', { name: 'plugin.detail.copyForDsh.button' }))
 
   // 上报的是路由里的坐标，不是包名：服务端据此解析插件与已上架版本。
   await waitFor(() => expect(recordPromptCopy).toHaveBeenCalledExactlyOnceWith('team', 'demo'))
   // 本地仍然乐观 +1，不等服务端返回。
-  expect(await screen.findByText(/plugin\.pages\.copies 5/)).toBeTruthy()
+  await waitFor(() => expect(screen.getByTestId('plugin-copy-count').textContent).toBe('5'))
 })
 
 it('lands on the overview tab when the URL pins a version, with the shared version bar', () => {

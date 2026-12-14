@@ -21,6 +21,8 @@ import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
+import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.service.PluginGovernanceService;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
@@ -150,6 +152,30 @@ class PluginVersionAcceptServiceTest {
         verify(versionState, never()).openReviewIfNeeded(any(), any(), any(), any(Boolean.class));
     }
 
+    @Test
+    @DisplayName("冻结的元数据快照保留包内简介与清单：上架写回的 summary 才有来源")
+    void frozenMetadataSnapshotKeepsPackagePresentation() {
+        // 回归点：快照曾以「空壳元数据」打底，description / frontmatter 全部丢失，
+        // 上架时 applyListedPresentation 只能把 plugin.summary 写成 null，
+        // 于是「我的插件」列表的简介恒为空（技能侧读整份解析结果，不会这样）。
+        String manifest = "{\"name\":\"dsh-plugin-demo\",\"version\":\"1.0.0\","
+                + "\"description\":\"一句话简介\","
+                + "\"dsh\":{\"bundle\":{\"patch\":\"./cordis.patch.yml\"},\"overview\":\"包内概览\"}}";
+
+        service.accept(prepared(manifest), command(),
+                namespace, PluginVisibility.PUBLIC, ACTOR, false, null, null);
+
+        ArgumentCaptor<String> snapshot = ArgumentCaptor.forClass(String.class);
+        verify(versionState).freezeMetadataSnapshot(any(), snapshot.capture());
+        PluginMetadata frozen = PluginMetadataJson.fromJson(snapshot.getValue());
+        assertThat(frozen).isNotNull();
+        assertThat(frozen.description()).isEqualTo("一句话简介");
+        // 与技能侧 shortDescription() 同一条回落链：覆盖值优先，其次包内 description。
+        assertThat(frozen.shortDescription()).isEqualTo("一句话简介");
+        // 审核详情与详情概览都从这份快照读包内概览，清单丢了它们也一起变空。
+        assertThat(frozen.packageOverview()).isEqualTo("包内概览");
+    }
+
     /** 受理链路的最后一次落库视图：对象键与状态都以它为准。 */
     private PluginVersion capturedVersion() {
         ArgumentCaptor<PluginVersion> captor = ArgumentCaptor.forClass(PluginVersion.class);
@@ -168,6 +194,11 @@ class PluginVersionAcceptServiceTest {
         String manifest = "{\"name\":\"dsh-plugin-demo\",\"version\":\"1.0.0\","
                 + "\"dsh\":{\"main\":\"lib/index.js\",\"bundle\":{\"patch\":\"./cordis.patch.yml\"}},"
                 + "\"scripts\":{\"build\":\"bun build\"}}";
+        return prepared(manifest);
+    }
+
+    /** 同一份包，换成给定清单：用来验证清单里的展示字段有没有被冻结进快照。 */
+    private PluginPackageIntakeService.Prepared prepared(String manifest) {
         byte[] manifestBytes = manifest.getBytes(StandardCharsets.UTF_8);
         List<PackageEntry> entries = List.of(entry("package.json", manifestBytes),
                 entry("lib/index.js", new byte[]{2}));

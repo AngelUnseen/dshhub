@@ -232,8 +232,12 @@ public class PluginVersionAcceptService {
         // 首次受理时两者相同；重发时 source 恒为 ZIP、submissionSource 继承源版本。
         PluginSubmitSource submissionSource = pkg.submissionSource();
         // 展示三项先过长度校验（与技能侧共用同一组上限），再随 source_payload 冻结进版本。
-        PluginMetadata presented = presentationOf(
-                new PluginMetadata(pkg.packageName(), null, pkg.version(), null, Map.of()), command);
+        // 打底的是包内解析出来的那份元数据（name / description / frontmatter + README 正文），
+        // 不是空壳：下面把它序列化成 parsed_metadata_json，而简介、dsh.overview、engines.dsh
+        // 都只活在这份快照里——空壳打底会让快照的 description 恒为 null，
+        // 上架时 applyListedPresentation 写回的 plugin.summary 也就恒为 null（「我的插件」简介空白）。
+        // 与技能侧 buildParsedMetadata 同形：技能侧落库的就是解析出来的整份元数据。
+        PluginMetadata presented = presentationOf(pkg.metadata().withBody(pkg.readme()), command);
 
         // 与技能侧 SkillPublishService 同一条口径：null 表示会话（非 API token），恒可提交。
         boolean maySubmit = tokenCapabilities == null

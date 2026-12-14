@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ChevronDown, Clock, Folder, Globe, Lock, RefreshCw, ShieldCheck, Terminal, User, Users } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Clock, Folder, Globe, Lock, RefreshCw, ShieldCheck, User, Users } from 'lucide-react'
 import { useAuth } from '@/features/auth/use-auth'
 import { SkillAvatar } from '@/features/skill/skill-avatar'
 import { PluginVisibilityDialog } from '@/features/plugin/plugin-visibility-dialog'
@@ -25,7 +25,6 @@ import {
   isPluginOwnerPreview,
   pluginAvatarInitial,
   pluginAvatarPath,
-  PluginCopyButton,
 } from '@/features/plugin/plugin-page-display'
 import { describePublishRetryError, retryPluginPublish } from '@/features/plugin/plugin-publish'
 import { recordPromptCopy } from '@/features/plugin/plugin-prompt-copy'
@@ -87,8 +86,8 @@ function errorStatus(error: unknown): number | undefined {
  *
  * 版式与技能详情页（pages/skill-detail.tsx）同形：主栏承载「概述 / 文件 / 版本」，
  * 右侧栏承载文件树、统计、安装、在途版本、扫描报告、标签、生命周期与治理。
- * 概述优先显示选中版本的冻结 overview，未设置时读取 README 快照；安装区按 PRD §5.1 只保留
- * 「当前版本 + 安装提示词 + 复制」，不展示等价命令（避免两种装法并存）。
+ * 概述优先显示选中版本的冻结 overview，未设置时读取 README 快照；安装区只有一颗
+ * 「复制给 DSH 安装」按钮（提示词按当前选中版本组装），不再单列一张提示词卡。
  */
 export function PluginDetailPage() {
   const { namespace, slug } = useParams({ from: '/plugins/$namespace/$slug' })
@@ -812,7 +811,7 @@ export function PluginDetailPage() {
           <TabsContent value="overview" className="mt-6 space-y-6">
             {/* 概述与技能详情页同名同职责：先用冻结 overview，再回退 README（Markdown），
                 来源标签、无正文时的空态（含摘要）与「展开全文」折叠都按同一形态呈现。
-                安装区不在这里：PRD §5.1 只要一条提示词，位置与技能侧一样落在右侧栏。 */}
+                安装入口不在这里：它只有一颗按钮，位置与技能侧一样落在右侧栏。 */}
             {readme ? (
               <Card className="p-8 space-y-4">
                 {!presentation.data?.overview && <div className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
@@ -1023,7 +1022,7 @@ export function PluginDetailPage() {
 
           <div className="flex items-center justify-between">
             <div className="text-sm text-muted-foreground">{t('plugin.detail.copies')}</div>
-            <div className="font-semibold text-foreground">{formatCompactCount(promptCopyCount)}</div>
+            <div data-testid="plugin-copy-count" className="font-semibold text-foreground">{formatCompactCount(promptCopyCount)}</div>
           </div>
 
           <div className="h-px bg-border/40" />
@@ -1034,27 +1033,10 @@ export function PluginDetailPage() {
           </div>
         </Card>
 
-        {/* 安装区：与技能侧「安装」卡同一位置（统计卡之后、动作按钮之前），也同一语义——
-            装的就是当前选中的版本（技能页 InstallCommand 同样跟随 selectedVersion）。
-            下面只保留「提示词 + 复制」这一条，不展示额外的等价命令块。 */}
-        {installVersion && installPrompt && (
-          <Card className="p-5 space-y-4">
-            <div className="flex items-center gap-2">
-              <Terminal className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm font-semibold font-heading text-foreground">{t('plugin.pages.install')}</span>
-            </div>
-            <div className="space-y-2">
-              <p className="whitespace-pre-wrap break-words rounded-md bg-muted p-3 font-mono text-sm">{installPrompt}</p>
-              <PluginCopyButton value={resolveInstallPrompt.bind(null, installPrompt)} prompt
-                onCopied={handlePromptCopied} />
-              <p className="text-sm text-muted-foreground">{t('plugin.pages.copies', { count: promptCopyCount })} · {t('plugin.pages.reference')}</p>
-            </div>
-          </Card>
-        )}
-
-        {/* 与技能侧「安装 Agent」同形：按钮始终渲染，没有可安装制品（草稿 / 在途 / 已撤版）
-            或插件已归档时置灰，而不是整块消失——技能页同一状态也是灰按钮，两页动作位置一致。
-            与上面的安装卡同源、同一条提示词。 */}
+        {/* 安装入口只有这一颗按钮：装的就是当前选中的版本（技能页 InstallCommand 同样跟随 selectedVersion）。
+            按钮始终渲染，没有可安装制品（草稿 / 在途 / 已撤版）或插件已归档时置灰，
+            而不是整块消失——技能页同一状态也是灰按钮，两页动作位置一致。
+            提示词与复制次数不再单独占一张卡：次数在上面的统计卡里，复制动作由这里承担。 */}
         <InstallForDshButton analyticsId="plugin.install.copy"
           value={installPrompt ? resolveInstallPrompt.bind(null, installPrompt) : ''}
           disabled={!installPrompt || detail.data.status === 'ARCHIVED'}

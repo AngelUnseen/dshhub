@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import en from '@/i18n/locales/en.json'
-import { PluginGovernanceControl, PluginLifecycleControl } from './plugin-governance-control'
+import { PluginGovernanceControl, PluginLifecycleControl, PluginVersionYankButton } from './plugin-governance-control'
 
 const copy = en.plugin.governance
 
@@ -63,5 +63,18 @@ describe('plugin governance split', () => {
     cleanup()
     await mount(<PluginGovernanceControl pluginId={7} namespace="team" slug="demo" name="demo" status="ACTIVE" canGovern={false} />)
     expect(buttons()).toEqual([])
+  })
+
+  it('keeps every action button at the default control size', async () => {
+    // 技能详情页侧栏的生命周期 / 治理按钮都是默认尺寸（skill-detail.tsx 不传 size）。
+    // 这里写死 size="sm" 会让插件页同一张卡里的按钮比技能页矮一档，也与并排的「彻底删除」不齐。
+    await mount(<PluginGovernanceControl pluginId={7} namespace="team" slug="demo" name="demo" status="ACTIVE" canGovern />)
+    expect(screen.getByRole('button', { name: copy.HIDE }).className).not.toContain('control-sm-height')
+    cleanup()
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo" status="ACTIVE" canManage hasPublishedVersion />)
+    expect(screen.getByRole('button', { name: copy.ARCHIVE }).className).not.toContain('control-sm-height')
+    cleanup()
+    await mount(<PluginVersionYankButton namespace="team" slug="demo" version="1.0.0" onSuccess={() => {}} />)
+    expect(screen.getByRole('button', { name: copy.YANK }).className).not.toContain('control-sm-height')
   })
 })
