@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ReactNode } from 'react'
 import { createInstance } from 'i18next'
@@ -63,6 +63,50 @@ describe('plugin governance split', () => {
     cleanup()
     await mount(<PluginGovernanceControl pluginId={7} namespace="team" slug="demo" name="demo" status="ACTIVE" canGovern={false} />)
     expect(buttons()).toEqual([])
+  })
+
+  it('confirms archive with the same copy and non-destructive button as the skill page', async () => {
+    // 归档在技能详情页是可撤销的主色确认（skill-detail.tsx / my-skills.tsx / my-plugins.tsx 同一套文案），
+    // 插件详情页不能只把插件名丢进弹窗、再用 red 按钮暗示不可逆。
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo-plugin" status="ACTIVE" canManage hasPublishedVersion />)
+    fireEvent.click(screen.getByRole('button', { name: copy.ARCHIVE }))
+    const dialog = await screen.findByRole('dialog', { name: en.plugin.owned.archiveConfirmTitle })
+    expect(dialog.textContent).toContain(en.plugin.owned.archiveConfirmDescription.replace('{{plugin}}', 'demo-plugin'))
+    const confirm = within(dialog).getByRole('button', { name: copy.ARCHIVE })
+    expect(confirm.className).not.toContain('bg-destructive')
+  })
+
+  it('confirms unarchive with the restore copy instead of the bare plugin name', async () => {
+    await mount(<PluginLifecycleControl namespace="team" slug="demo" name="demo-plugin" status="ARCHIVED" canManage hasPublishedVersion={false} />)
+    fireEvent.click(screen.getByRole('button', { name: copy.UNARCHIVE }))
+    const dialog = await screen.findByRole('dialog', { name: en.plugin.owned.unarchiveConfirmTitle })
+    expect(dialog.textContent).toContain(en.plugin.owned.unarchiveConfirmDescription.replace('{{plugin}}', 'demo-plugin'))
+  })
+
+  it('confirms the platform hide with an impact sentence and keeps it destructive', async () => {
+    // 平台下架是裁决动作，红色保留；但说明同样要交代后果，不能只把插件名丢进弹窗。
+    await mount(<PluginGovernanceControl pluginId={7} namespace="team" slug="demo" name="demo-plugin" status="ACTIVE" canGovern />)
+    fireEvent.click(screen.getByRole('button', { name: copy.HIDE }))
+    const dialog = await screen.findByRole('dialog', { name: copy.hideConfirmTitle })
+    expect(dialog.textContent).toContain(copy.hideConfirmDescription.replace('{{plugin}}', 'demo-plugin'))
+    expect(within(dialog).getByRole('button', { name: copy.HIDE }).className).toContain('bg-destructive')
+  })
+
+  it('explains what yanking a version costs instead of showing the bare version number', async () => {
+    // 与技能详情页共用同一组 key：同一个动作在两页不能有两套确认文案。
+    await mount(<PluginVersionYankButton namespace="team" slug="demo" version="1.4.2" onSuccess={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: en.detail.yankVersion }))
+    const dialog = await screen.findByRole('dialog', { name: en.detail.yankVersionConfirmTitle })
+    expect(dialog.textContent).toContain(en.detail.yankVersionConfirmDescription.replace('{{version}}', '1.4.2'))
+  })
+
+  it('greys out the yank entry once the version is no longer published', async () => {
+    // 撤过 / 未上架的版本再点撤版只会拿到 409；按钮保留占位但必须置灰。
+    await mount(<PluginVersionYankButton namespace="team" slug="demo" version="1.4.2" disabled onSuccess={() => {}} />)
+    expect(screen.getByRole('button', { name: en.detail.yankVersion }).hasAttribute('disabled')).toBe(true)
+    cleanup()
+    await mount(<PluginVersionYankButton namespace="team" slug="demo" version="1.4.2" onSuccess={() => {}} />)
+    expect(screen.getByRole('button', { name: en.detail.yankVersion }).hasAttribute('disabled')).toBe(false)
   })
 
   it('keeps every action button at the default control size', async () => {

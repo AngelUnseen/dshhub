@@ -11,11 +11,11 @@ type PluginDetail = components['schemas']['PluginDetailResponse']
 /**
  * 在途状态：命中任意一个就按 5s 轮询，与技能侧 `SCAN_POLL_INTERVAL_MS` 同一节奏。
  *
- * `BUILDING` 必须在列：源码包受理后先构建再扫描，构建期间没有轮询就看不到它变成
- * 待审核 / 构建失败——作者会以为「传上去没反应」。
- * `BUILD_FAILED` 不在列：它是终态，再点重试前不会有新状态，5s 一次只是白打请求。
+ * `SCANNING` / `PENDING_REVIEW` / `PUBLISHING` 都是「服务端还在推进」，不轮询就看不到它们
+ * 变成已上架或失败，作者会以为「传上去没反应」。终态不进列：再点重试前不会有新状态，
+ * 5s 一次只是白打请求。
  */
-export const PLUGIN_IN_FLIGHT_STATUSES = ['BUILDING', 'SCANNING', 'PENDING_REVIEW', 'PUBLISHING'] as const
+export const PLUGIN_IN_FLIGHT_STATUSES = ['SCANNING', 'PENDING_REVIEW', 'PUBLISHING'] as const
 const PLUGIN_POLL_INTERVAL_MS = 5_000
 
 /** 与技能侧同口径：路由参数里可能带 `@` 前缀（`/plugins/@global/x`），请求前统一去掉。 */

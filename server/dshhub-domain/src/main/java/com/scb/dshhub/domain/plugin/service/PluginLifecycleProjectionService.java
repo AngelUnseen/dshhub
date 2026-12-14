@@ -58,9 +58,6 @@ public class PluginLifecycleProjectionService {
      * <p>{@code publishAttempt} / {@code publishError} 是插件独有的在途诊断（技能侧没有"代发"这一步），
      * 取数来自 {@code plugin_publication_task} 的认领次数与末次错误码，不再由版本行镜像一份；
      * 不在代发态时为 {@code null}。
-     *
-     * <p>{@code buildAttempt} / {@code buildError} 同理，来自 {@code plugin_build_task} 与版本行：
-     * 构建失败的重试按钮要能回答「这是第几次」，否则作者点第二次时看不出有没有效果。
      */
     public record VersionProjection(
             Long id,
@@ -70,21 +67,19 @@ public class PluginLifecycleProjectionService {
             String displayName,
             String summary,
             Integer publishAttempt,
-            String publishError,
-            Integer buildAttempt,
-            String buildError
+            String publishError
     ) {
         public VersionProjection(Long id, String version, String status, String parsedMetadataJson,
                                  String displayName, String summary) {
-            this(id, version, status, parsedMetadataJson, displayName, summary, null, null, null, null);
+            this(id, version, status, parsedMetadataJson, displayName, summary, null, null);
         }
 
         public VersionProjection(Long id, String version, String status, String parsedMetadataJson) {
-            this(id, version, status, parsedMetadataJson, null, null, null, null, null, null);
+            this(id, version, status, parsedMetadataJson, null, null, null, null);
         }
 
         public VersionProjection(Long id, String version, String status) {
-            this(id, version, status, null, null, null, null, null, null, null);
+            this(id, version, status, null, null, null, null, null);
         }
     }
 
@@ -287,11 +282,7 @@ public class PluginLifecycleProjectionService {
                 metadata == null ? null : metadata.displayName(),
                 metadata == null ? null : metadata.shortDescription(),
                 task == null ? null : task.getAttemptCount(),
-                task == null ? null : task.getLastErrorCode(),
-                // 平台没有构建任务可读；字段保留只为不改动已冻结的接口形态，
-                // 历史 BUILD_FAILED 行里的原因仍然照旧下发。
-                null,
-                version.getBuildError());
+                task == null ? null : task.getLastErrorCode());
     }
 
     /**

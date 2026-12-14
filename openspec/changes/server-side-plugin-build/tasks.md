@@ -1,5 +1,8 @@
 # Tasks: 服务端构建插件包（server-side-plugin-build）
 
+> **已下线（2026-12-14，`5114695e`）**：本清单只是历史记录。被勾选项对应的实现大多已删除，
+> 不要照着它恢复代码；当前契约见 [docs/28](../../../docs/28-plugin-build-and-publish.md)。
+
 设计见 `design.md`。勾选只代表代码与定向验证完成，不代表全量验收。
 开工前提：`dshhub.plugin.build.enabled` 默认 `false`，未开启时全链路行为与今天逐字节一致；每个阶段结束时都必须保持这一点。
 

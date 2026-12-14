@@ -151,14 +151,9 @@ public class PluginGovernanceService {
      * 刻意不在集合内：前者的待审任务由受理链路先撤回（{@code withdrawPendingVersions}）再落到
      * {@code UPLOADED}，后两者已经有制品在路上或已进过私服；{@code PUBLISHED} / {@code YANKED}
      * 则是对外存在过的坐标，绝不允许被顶替。
-     *
-     * <p>{@code BUILD_FAILED} 在集合内：它连产物都没有，同一个 {@code name@version} 重新提交
-     * 应该原地顶替，否则作者要先去删掉那条失败行才能重传——那不是治理，是刁难。
-     * {@code BUILDING} 不在：构建任务正在跑，此时顶替会让产物写到一条已经被别的提交占用的坐标上。
      */
     private static final Set<PluginVersionStatus> REPLACEABLE_VERSION_STATUSES = Set.of(
             PluginVersionStatus.DRAFT,
-            PluginVersionStatus.BUILD_FAILED,
             PluginVersionStatus.SCAN_FAILED,
             PluginVersionStatus.UPLOADED,
             PluginVersionStatus.REJECTED);

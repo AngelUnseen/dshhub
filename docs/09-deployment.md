@@ -845,34 +845,21 @@ SkyWalking 中没有被保留的 Trace。这是头部采样的预期行为。
 - `scripts/verify-scanner.sh`
 - `docs/security-scanning.md`
 
-## 12 服务端构建服务（builder）
+## 12 插件构建门禁（无构建服务）
 
-作者上传的是**源码树**（`package.json` + lockfile）时，安装依赖与执行 `build` 由独立容器完成，
-后端进程内不执行任何作者代码。时序、判定与状态机见[插件构建与发布](./28-plugin-build-and-publish.md)。
+平台**不构建**插件包：作者在本地跑完 `build` + `pack` 后上传，平台按原样分发，
+后端进程内不执行任何作者代码。门禁判据与时序见[插件构建门禁与发布](./28-plugin-build-and-publish.md)。
 
-- 开关：**没有**。源码树一律构建（判定只看包内容，见 `PluginBuildDecision`）。
-  `DSHHUB_PLUGIN_BUILD_ENABLED` 已删除，配置它不会有任何效果；builder 是**必需组件**，
-  它不可用时版本落 `BUILD_FAILED`（可重试），而不是把作者的包拒在提交页。
-- 地址：`DSHHUB_PLUGIN_BUILD_URL`（compose 默认 `http://localhost:8090`）
-- 预算：`DSHHUB_PLUGIN_BUILD_TIMEOUT`（默认 `260s`）必须**大于** builder 内部硬超时
-  `DSHHUB_BUILDER_BUILD_TIMEOUT_SECONDS`（默认 `240`），且**小于** `DSHHUB_PLUGIN_BUILD_LEASE`
-  （默认 `10m`）；三者关系在应用启动时校验，配反了会直接启动失败，而不是产出两份产物
-- 重试：`DSHHUB_PLUGIN_BUILD_MAX_ATTEMPTS`（默认 `3`）、`DSHHUB_PLUGIN_BUILD_RETRY_BACKOFF`（默认 `30s`）
-- 源码受理上限：`DSHHUB_PLUGIN_BUILD_SOURCE_MAX_ENTRIES` / `_MAX_UNCOMPRESSED_BYTES` / `_MAX_ENTRY_BYTES`，
-  与发布包上限取较大者；产物仍按发布包上限判
+- 部署上**没有** builder 镜像、没有独立网络、没有上线顺序要求：后端 + scanner + 存储即可。
+- 配置上**没有** `DSHHUB_PLUGIN_BUILD_*` / `DSHHUB_BUILDER_*` 变量；`DSHHUB_PLUGIN_BUILD_URL`、
+  `_TIMEOUT`、`_LEASE`、`_MAX_ATTEMPTS` 等随服务一并删除，配置它们不会有任何效果。
+- 源码工程（包内 `package.json` 同层还有 lockfile）或声明入口文件缺失，在预览与受理时直接
+  400 `PLUGIN_PACKAGE_BUILD_REQUIRED`，`details.reason` 拼出具体缺哪个文件。
+- 「构建服务不可用」这一失败档不再存在，部署问题不会再表现成某个版本卡住。
 
-网络与隔离（`docker-compose.yml` 的 `builder` 服务）：
-
-- builder 只接 `builder_egress` 网络，与数据库、Redis、对象存储不同网；后端经端口映射访问它
-- `read_only` 根文件系统 + `tmpfs /work`、`cap_drop: ALL`、`no-new-privileges`、`mem_limit`/`cpus`/`pids_limit` 限制
-- 容器内 `/work` 每次请求独立目录，构建结束后清理；输出只有整包 gzip tarball
-- 构建脚本的临时目录不是共享 `/tmp`：`TMPDIR`/`TMP`/`TEMP` 指向本请求目录下的 `tmp/`，
-  否则 `os.tmpdir()` 会撞只读根文件系统（`EROFS`），而这是 bundler / tsc 的常规用法
-- 条目清单上限 `DSHHUB_BUILDER_MAX_LISTING_BYTES`（默认 4 MiB）：清单必须整份读到才能判
-  包装目录与越界路径，读不全直接 `too_many_entries`——不要为了「能跑」把它调小或忽略
-
-上线顺序：builder 与后端必须一起上线，先起 builder 并确认 `/health` 通过再放流量给后端。
-顺序反了会让每次源码发布都落到「构建服务不可用」的终态失败（可重试，但作者要先等一轮）。
+历史：服务端构建（builder 容器 + 构建任务表）在 `5114695e` 下线，容器实现见提交 `19abf9c0`；
+版本状态里的 `BUILDING` / `BUILD_FAILED` 由 `V10006__drop_plugin_build_states.sql` 一并移除
+（滞留行归一化到 `DRAFT`）。`openspec/changes/server-side-plugin-build/` 仅作设计存档。
 
 ## 13 数据迁移
 

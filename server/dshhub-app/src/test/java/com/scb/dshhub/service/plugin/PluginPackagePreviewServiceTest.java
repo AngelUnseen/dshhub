@@ -169,23 +169,24 @@ class PluginPackagePreviewServiceTest {
         assertThat(rendered)
                 .doesNotContain("{0}")
                 .contains("lib/index.js")
-                .contains("本地构建");
+                .contains("本地执行构建");
     }
 
     @Test
-    void sourceTreeIsAlwaysBuiltInsteadOfBeingGatedByADeploymentSwitch() {
-        // 有 lockfile = 源码树 → 一律构建。曾经存在 enabled=false 把这类包降级成
-        // UNBUILDABLE 的分支，结果是「本机开着 builder 也发不出去」。
+    void sourceTreeIsRejectedBecauseThePlatformDoesNotBuild() {
+        // 有 lockfile = 源码树。平台不构建（builder 已下线），所以这里必须是拒绝，
+        // 而不是「预检回 buildRequired=true 然后服务端构建」。原因要指出是哪个 lockfile。
         var files = new ArrayList<>(packageWith("""
                 {"name":"@team/demo","version":"1.0.0",
                  "dsh":{"bundle":{"patch":"./cordis.patch.yml"}}}
                 """, patch("- remove: demo\n"), entry("src/index.ts", new byte[] {1})));
         files.add(entry("bun.lock", new byte[] {1}));
 
-        var response = service.preview(files);
+        DomainBadRequestException failure = catchThrowableOfType(
+                () -> service.preview(files), DomainBadRequestException.class);
 
-        assertThat(response.buildRequired()).isTrue();
-        assertThat(response.name()).isEqualTo("@team/demo");
+        assertThat(failure.errorCode()).isEqualTo("PLUGIN_PACKAGE_BUILD_REQUIRED");
+        assertThat(failure.details().get("reason")).asString().contains("bun.lock");
     }
 
     /** 用真实的 messages_zh.properties 渲染一次，与 ApiResponseFactory#localizedOrNull 同一条路。 */

@@ -2,6 +2,7 @@ import { KeyboardEvent, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AdminNamespace, NamespaceMember, NamespaceRole } from '@/api/types'
 import { formatLocalDateTime } from '@/shared/lib/date-time'
+import { namespaceRoleLabel } from '@/shared/lib/namespace-role'
 import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/button'
 import { Card } from '@/shared/ui/card'
@@ -92,13 +93,6 @@ function statusClassName(status: string) {
 
 function namespaceTypeLabel(t: (key: string) => string, type: string) {
   return type === 'GLOBAL' ? t('adminNamespaces.typeGlobal') : t('adminNamespaces.typeTeam')
-}
-
-function displayRole(t: (key: string) => string, role?: string) {
-  if (!role) return t('adminNamespaces.noMembership')
-  if (role === 'OWNER') return t('members.roleOwner')
-  if (role === 'ADMIN') return t('members.roleAdmin')
-  return t('members.roleMember')
 }
 
 export function AdminNamespacesPage() {
@@ -245,7 +239,7 @@ export function AdminNamespacesPage() {
         delete next[member.userId]
         return next
       })
-      toast.success(t('adminNamespaces.memberRoleUpdated'), t('members.updateRoleSuccessDescription', { userId: member.userId, role: nextRole }))
+      toast.success(t('adminNamespaces.memberRoleUpdated'), t('members.updateRoleSuccessDescription', { userId: member.userId, role: namespaceRoleLabel(t, nextRole) }))
     } catch (error) {
       toast.error(t('members.updateRoleErrorTitle'), error instanceof Error ? error.message : '')
     }
@@ -442,7 +436,7 @@ export function AdminNamespacesPage() {
               <div className="grid grid-cols-2 gap-3">
                 <SmallFact label={t('adminNamespaces.members')} value={selectedNamespace.stats.memberCount} />
                 <SmallFact label={t('adminNamespaces.skills')} value={selectedNamespace.stats.skillCount} />
-                <SmallFact label={t('adminNamespaces.currentRole')} value={displayRole(t, selectedNamespace.permissions.currentUserRole)} />
+                <SmallFact label={t('adminNamespaces.currentRole')} value={selectedNamespace.permissions.currentUserRole ? namespaceRoleLabel(t, selectedNamespace.permissions.currentUserRole) : t('adminNamespaces.noMembership')} />
                 <SmallFact label={t('adminNamespaces.platformOverride')} value={selectedNamespace.permissions.platformOverride ? t('adminNamespaces.yes') : t('adminNamespaces.no')} />
               </div>
 
@@ -605,7 +599,7 @@ export function AdminNamespacesPage() {
                 <SelectContent>
                   {transferCandidates.map((candidate) => (
                     <SelectItem data-analytics-id="admin.namespace.ownership.select" key={candidate.userId} value={candidate.userId}>
-                      {candidate.displayName || candidate.userId} ({candidate.role})
+                      {candidate.displayName || candidate.userId} ({namespaceRoleLabel(t, candidate.role)})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -813,8 +807,10 @@ function MembersTable({
                     </Button>
                   </div>
                 ) : (
-                  <span className="inline-flex rounded-full border border-accent/20 bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent">
-                    {displayRole(t, member.role)}
+                  // 角色是信息标签，不是交互强调：--accent 是淡蓝 hover 底色，拿来当文字色几乎看不见，
+                  // 这里与命名空间成员页（dashboard/namespace-members.tsx）共用同一套中性样式。
+                  <span className="inline-flex items-center rounded-full border border-border/60 bg-secondary px-2.5 py-1 text-xs font-medium text-foreground">
+                    {namespaceRoleLabel(t, member.role)}
                   </span>
                 )}
               </TableCell>

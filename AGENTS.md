@@ -46,9 +46,10 @@ Read [README](./README.md) for setup and [CONTRIBUTING](./CONTRIBUTING.md) for c
   This does not imply that every resource ID is String.
 - Use existing localized domain exceptions and request-tracing facilities.
 - Store API tokens using the existing secure hashing mechanism, never plaintext.
-- Never execute author code inside the backend process. Plugin source builds
-  happen in the builder container only; see
-  [build boundary](./.trellis/spec/backend/plugin-build.md).
+- Never execute author code inside the backend process. The platform does not
+  build packages: uploads must already be built artifacts, and source trees are
+  rejected by the build gate; see
+  [build gate](./.trellis/spec/backend/plugin-build.md).
 
 ## Frontend essentials
 

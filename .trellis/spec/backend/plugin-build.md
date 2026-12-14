@@ -1,47 +1,29 @@
-# 服务端构建边界
+# 插件包构建门禁
 
-适用插件源码包的受理、构建、产物落库与重试。时序与判定表见[插件构建与发布](../../../docs/28-plugin-build-and-publish.md)，
-部署与配置见[部署文档 §12](../../../docs/09-deployment.md)。本页只写工程约束。
+适用插件包的预览/受理门禁、产物落库与文件浏览。时序与判定表见[插件构建门禁与发布](../../../docs/28-plugin-build-and-publish.md)，
+部署见[§12](../../../docs/09-deployment.md)。
 
 ## 硬性边界
 
-- **后端进程内不得执行作者代码**：安装依赖、跑 `build`、跑 `pack` 只能发生在 builder 容器里。
-  受理与代发之所以可以在进程内完成，是因为它们只解析字节与转发字节，不加载包内代码。
-- 新增「需要读懂或运行包内容」的能力时，先判断它属于哪一侧：只读字节 → 可在进程内；
-  需要执行 → 追加到 builder 的能力与协议里，不在后端引入 `ProcessBuilder`。
-- builder 的输入输出只有字节：请求体是源码整包 gzip，响应体是产物整包 gzip。
-  不传对象存储凭据、不传数据库连接、不传签名密钥；builder 不与后端共享网络。
-- 构建类失败必须在**独立容器**里产生原因，不带容器绝对路径上屏：走 `PackageReasonRedactor`
-  的脱敏（去路径、单条 200 字、整句 400 字），原因写进版本 `build_error`。
+- **后端进程内不得执行作者代码**：平台不做 `install` / `build` / `pack`，也不提供代构建端点。
+  上传的字节必须已经是构建产物；源码树只有一条去处——400 `PLUGIN_PACKAGE_BUILD_REQUIRED`。
+- 任何「需要执行包内容」的需求都意味着推翻这条边界，必须先走 OpenSpec 决策，
+  不要在服务里引入 `ProcessBuilder`，也不要把「构建」翻译成「临时起个进程再说」。
+- 门禁判据只有一份：`PluginBuildArtifactRule`（`package.json` 同层 lockfile、声明入口缺失）。
+  预览与发布共用它，不要在 controller / service 里另写一条更宽松或更严格的检查。
+- 门禁先于完整内容校验执行：源码包会同时触发若干「包被改坏了」的规则，而可执行的下一步是「先在本地构建」。
+- 拒绝原因放 `details.reason`（英文串：缺哪个入口、谁声明的、包里有哪个 lockfile），
+  文案走 `messages*.properties`；不在 Java 里拼中文，也不把文件系统路径带上界面。
 
-## 状态与事务
+## 存储口径
 
-- 受理分三段事务：Tx1 建版本 + 写源码 + 建构建任务；Tx2 写产物；Tx3 尾段（审核或直发 + 置 `SCANNING`）。
-  可恢复点是 `version.tarball_key != null`——有产物才允许进入 Tx3。
-- 「要不要审核 / 是否直发」的判定放在构建成功之后。不要在 Tx1 里提前建审核任务：
-  构建失败的版本会占着审核队列。
-- 构建任务用**表 + 租约**（`plugin_build_task`，`for update skip locked`），不引入第二套队列基础设施。
-  租约必须长于一次构建，否则会产出两份产物；`PluginBuildProperties` 启动时校验 `lease > timeout`。
-- 构建失败不回退作者产物。回退会把「源码包缺入口」这类问题藏起来，回到卡住的老路上。
-
-## 判定与上限
-
-- 构建判定只有两个输入：`PackageOrigin` 与 lockfile。新增来源要显式声明它是不是产物，
-  不要让「有没有 lockfile」替来源表态。
-- 源码受理与产物复核是**两套上限**：解包先按宽上限（源码树天然更大），判定为 `NO_BUILD` 后
-  再按产物上限复核。只留一套的结果必然是「误拒大仓库」或「放宽产物上限」。
-- 上限值经响应下发，前端不硬编码；两套上限都来自配置，取较大者而不是让一套覆盖另一套。
-
-## 哈希
-
-- 源码用内容指纹（`path:sha256` 排序派生），产物用 `sha512`。两者不互相替代：
-  构建每次重写整包字节，`sha512` 恒变，不能当「这是同一个包吗」的答案。
-- 文件浏览的身份是内容指纹，`sha512` 只作兼容兜底。
+- 逐文件行（`plugin_file`）+ 每文件对象 + 整包对象存的是**同一份字节**：审核、扫描、分发看到的是同一个东西
+- 不存在「源码树 vs 产物」两套字节，也没有 `tarball_key != null` 这类可恢复点
+- 文件浏览的身份是内容指纹；`sha512` 只作整包完整性与代发复核
 
 ## 验证锚点
 
-- 判定（无开关，只看包内容）：`PluginBuildDecisionTest`
-- builder 协议与隔离：`builder/tests/harness.mjs`
-- 受理分支与任务创建：`PluginVersionAcceptServiceTest`
-- 状态流转、重入跳过 Tx2、重试：`PluginVersionStateServiceTest`、`PluginBuildWorkerTest`
-- 回归：`NO_BUILD` 路径的 `sha512`、文件数、时序逐字节不变，且不产生 `plugin_build_task`
+- 门禁判据：`PluginBuildArtifactRuleTest`
+- 门禁接线（预览 / 发布）：`PluginPackagePreviewServiceTest`、`PluginPublishAppServiceTest`
+- 落盘与哈希：`PluginVersionArtifactWriterTest`
+- 受理回执状态：`PluginVersionAcceptServiceTest`

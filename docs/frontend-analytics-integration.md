@@ -281,7 +281,7 @@ Nginx 的运行时 DNS 不自动补 Pod 的搜索后缀。
 | skill.download.request | click |
 | skill.file.download | click |
 | skill.command.copy | click |
-| skill.prompt.copy | click |
+| skill.prompt.copy | click（本期「安装到 Agent」按钮未下发，id 与组件保留在 `skill-detail.tsx` 注释中，恢复时沿用） |
 | skill.publish.request | click |
 | skill.publish.confirm | click |
 | skill.publish.cancel | click |

@@ -26,6 +26,8 @@ const submitPromotionMock = vi.fn()
 const submitRevocationMock = vi.fn()
 const directRevocationMock = vi.fn()
 const deleteSkillMock = vi.fn()
+// api client 的 mock 工厂在 import 阶段就会执行，引用普通 const 会踩 TDZ（vi.hoisted 提升）。
+const yankVersionMock = vi.hoisted(() => vi.fn())
 const useRevocationHistoryMock = vi.fn()
 const routeParams = { namespace: 'global', slug: 'demo-skill' }
 const searchMock = vi.hoisted(() => ({ value: { returnTo: '/dashboard/skills', version: undefined as string | undefined } }))
@@ -72,7 +74,7 @@ vi.mock('react-i18next', async () => {
 
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: null, isLoading: false, error: null }),
-  useMutation: () => ({ mutate: vi.fn(), isPending: false }),
+  useMutation: () => ({ mutate: vi.fn(), mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
 
@@ -98,7 +100,7 @@ vi.mock('@/api/client', () => ({
   adminApi: {
     hideSkill: vi.fn(),
     unhideSkill: vi.fn(),
-    yankVersion: vi.fn(),
+    yankVersion: yankVersionMock,
   },
   ApiError: class ApiError extends Error {
     serverMessageKey?: string
@@ -549,6 +551,53 @@ describe('SkillDetailPage', () => {
     const dialog = screen.getByRole('dialog', { name: 'skillDetail.revocationConfirmTitle' })
     fireEvent.click(within(dialog).getByRole('button', { name: 'skillDetail.directRevocation' }))
     await waitFor(() => expect(directRevocationMock).toHaveBeenCalledWith({ sourceSkillId: 1, reason: '' }))
+  })
+
+  it('asks for confirmation before yanking a published version', async () => {
+    // 撤版不可恢复，与插件详情页同一套二次确认：点按钮只开弹窗，不能一点即发。
+    hasRoleMock.mockImplementation((role: string) => role === 'SKILL_ADMIN')
+    yankVersionMock.mockClear()
+
+    render(<SkillDetailPage />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'detail.yankVersion' }))
+    const dialog = await screen.findByRole('dialog', { name: 'detail.yankVersionConfirmTitle' })
+    expect(dialog.textContent).toContain('detail.yankVersionConfirmDescription')
+    expect(yankVersionMock).not.toHaveBeenCalled()
+  })
+
+  it('greys out yank once the selected version is no longer published', () => {
+    // 撤过 / 未上架的版本再点只会拿到 409：按钮保留占位，但必须置灰。
+    hasRoleMock.mockImplementation((role: string) => role === 'SKILL_ADMIN')
+    searchMock.value = { returnTo: '/dashboard/skills', version: '0.9.0' }
+    useSkillVersionsMock.mockReturnValue({
+      data: [
+        {
+          id: 10,
+          version: '1.0.0',
+          status: 'PUBLISHED',
+          changelog: '',
+          fileCount: 1,
+          totalSize: 12,
+          publishedAt: '2026-03-20T00:00:00Z',
+          downloadAvailable: true,
+        },
+        {
+          id: 9,
+          version: '0.9.0',
+          status: 'YANKED',
+          changelog: '',
+          fileCount: 1,
+          totalSize: 12,
+          publishedAt: '2026-03-19T00:00:00Z',
+          downloadAvailable: false,
+        },
+      ],
+    })
+
+    render(<SkillDetailPage />)
+
+    expect(screen.getByRole('button', { name: 'detail.yankVersion' }).hasAttribute('disabled')).toBe(true)
   })
 
   it('loads the exact version requested by a Suite member link', () => {

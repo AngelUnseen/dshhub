@@ -15,14 +15,6 @@ public record PluginSubmitAccepted(Long versionId, String status, long pollAfter
 
     public static final long DEFAULT_POLL_AFTER_MS = 2000L;
 
-    /**
-     * 构建路径的轮询间隔。
-     *
-     * <p>冷装依赖 1–3 分钟，2s 一次轮询只会在两分钟内打 60 次空查询；5s 与扫描中的既有节奏一致，
-     * 又不会让「构建完成」延迟可见。
-     */
-    public static final long BUILD_POLL_AFTER_MS = 5000L;
-
     public static final String GUIDANCE_RETRY = "RETRY";
 
     /**
@@ -33,12 +25,6 @@ public record PluginSubmitAccepted(Long versionId, String status, long pollAfter
      */
     public static PluginSubmitAccepted of(Long versionId, PluginVersionStatus status) {
         return new PluginSubmitAccepted(versionId, status.name(), DEFAULT_POLL_AFTER_MS, null);
-    }
-
-    /** 受理后进入服务端构建：状态是真实的 {@code BUILDING}，不是 {@code DRAFT}。 */
-    public static PluginSubmitAccepted building(Long versionId) {
-        return new PluginSubmitAccepted(versionId,
-                PluginVersionStatus.BUILDING.name(), BUILD_POLL_AFTER_MS, null);
     }
 
     /**

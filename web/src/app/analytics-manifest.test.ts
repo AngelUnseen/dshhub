@@ -1,5 +1,6 @@
 import { buildManifest } from '../../scripts/analytics-manifest.mjs'
 import manifestText from '../../../docs/frontend-analytics-manifest.json?raw'
+import skillDetailSource from '../pages/skill-detail.tsx?raw'
 import { describe, expect, it } from 'vitest'
 
 
@@ -37,7 +38,11 @@ describe('frontend semantic marker source contract', () => {
   })
 
   it('retains the original eight meanings and explicit meaningful cancellation categories', () => {
-    for (const id of ['skill.query.submit', 'skill.card.open', 'skill.detail.render', 'skill.download.request', 'skill.command.copy', 'skill.prompt.copy', 'skill.publish.request', 'skill.publish.confirm', 'skill.publish.cancel', 'skill.delete.cancel', 'review.reject.cancel', 'suite.draft.cancel']) expect(ids.has(id)).toBe(true)
+    // 「安装到 Agent」本期不下发（skill-detail.tsx 里整段 JSX 连同 id 被注释保留），
+    // 所以运行时清单里没有 `skill.prompt.copy`。这里改为校验停用现场仍留着这个 id，
+    // 恢复按钮时不必重造一个语义标记。
+    for (const id of ['skill.query.submit', 'skill.card.open', 'skill.detail.render', 'skill.download.request', 'skill.command.copy', 'skill.publish.request', 'skill.publish.confirm', 'skill.publish.cancel', 'skill.delete.cancel', 'review.reject.cancel', 'suite.draft.cancel']) expect(ids.has(id)).toBe(true)
+    expect(skillDetailSource).toContain('analyticsId="skill.prompt.copy"')
     expect(manifest.sites.filter(site => site.ids?.includes('skill.detail.render')).map(site => [site.file, site.host, site.event])).toEqual([['web/src/pages/skill-detail.tsx', 'div', 'structural']])
     // 发布确认弹窗收敛成共享组件后，id 挂在 `PublishConfirmDialog` 宿主上，
     // 由它在内部转发给 `ConfirmDialog`；语义仍是「发布确认/取消」，没有第三条弹窗。

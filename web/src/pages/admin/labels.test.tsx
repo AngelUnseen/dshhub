@@ -76,6 +76,9 @@ describe('AdminLabelsPage', () => {
     expect(html).toContain('Official')
     expect(html).toContain('adminLabels.editAction')
     expect(html).toContain('adminLabels.deleteAction')
+    // 类型列走文案 key，不再直接印 RECOMMENDED 这类后端枚举。
+    expect(html).toContain('adminLabels.typeRecommended')
+    expect(html).not.toContain('>RECOMMENDED<')
   })
 
   it('renders edit and delete actions for each label definition', () => {

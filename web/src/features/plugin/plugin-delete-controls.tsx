@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { deletePlugin, deletePluginVersion } from '@/features/plugin/plugin-delete'
+import { deletePlugin } from '@/features/plugin/plugin-delete'
 import { toast } from '@/shared/lib/toast'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { Button } from '@/shared/ui/button'
@@ -14,66 +14,6 @@ import {
   DialogTitle,
 } from '@/shared/ui/dialog'
 import { Input } from '@/shared/ui/input'
-
-/**
- * 单个版本的彻底删除（与技能详情页 `deleteVersionTarget` 同一交互：一次确认）。
- *
- * <p>只在可删状态（草稿 / 驳回 / 扫描失败 / 已上传）出现——已上架或审核中的版本必须先撤下，
- * 由服务端拦截，前端不给出会 409 的按钮。
- */
-export function PluginVersionDeleteButton({ namespace, slug, version, onDeleted }: {
-  namespace: string
-  slug: string
-  version: string
-  onDeleted?: () => void
-}) {
-  const { t } = useTranslation()
-  const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
-
-  const remove = useMutation({
-    mutationFn: () => deletePluginVersion(namespace, slug, version),
-    onSuccess: () => {
-      // 版本历史与「我的插件」都要跟着变：删掉的是列表里的一行。
-      void queryClient.invalidateQueries({ queryKey: ['plugins'] })
-    },
-  })
-
-  const handleConfirm = async () => {
-    try {
-      await remove.mutateAsync()
-      toast.success(
-        t('detail.deleteVersionSuccessTitle'),
-        t('plugin.delete.versionSuccessDescription', { version }),
-      )
-      onDeleted?.()
-    } catch (error) {
-      toast.error(t('detail.deleteVersionErrorTitle'), error instanceof Error ? error.message : '')
-      throw error
-    }
-  }
-
-  return (
-    <>
-      <Button data-analytics-id="plugin.version.delete.request"
-        variant="ghost" size="sm" className="text-destructive hover:text-destructive"
-        disabled={remove.isPending}
-        onClick={() => setOpen(true)}
-      >
-        {t('plugin.delete.deleteVersion')}
-      </Button>
-      <ConfirmDialog confirmAnalyticsId="plugin.version.delete.confirm" cancelAnalyticsId="plugin.version.delete.cancel"
-        open={open}
-        onOpenChange={setOpen}
-        title={t('detail.deleteVersionConfirmTitle')}
-        description={t('detail.deleteVersionConfirmDescription', { version })}
-        confirmText={t('plugin.delete.deleteVersion')}
-        variant="destructive"
-        onConfirm={handleConfirm}
-      />
-    </>
-  )
-}
 
 /**
  * 整个插件的彻底删除：两级确认（先警告，再输入 slug），与技能详情页逐字同形。
@@ -134,7 +74,9 @@ export function PluginDeleteButton({ namespace, slug, name, onDeleted }: {
         {remove.isPending ? t('plugin.delete.processing') : t('plugin.delete.deletePlugin')}
       </Button>
 
-      <ConfirmDialog confirmAnalyticsId="detail.deleteContinue" cancelAnalyticsId="plugin.delete.continue.cancel"
+      {/* 埋点与技能页彻底删除同形：第一级「继续」是 plugin.delete.continue，
+          第二级输入 slug 后的最终确认才是 plugin.delete.confirm。 */}
+      <ConfirmDialog confirmAnalyticsId="plugin.delete.continue" cancelAnalyticsId="plugin.delete.continue.cancel"
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={t('plugin.delete.confirmTitle')}

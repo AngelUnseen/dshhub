@@ -5,12 +5,46 @@ import { ApiError, fetchJson, getCsrfHeaders, WEB_API_PREFIX } from '@/api/clien
 import type { components } from '@/api/generated/schema'
 import { ConfirmDialog } from '@/shared/components/confirm-dialog'
 import { getPluginVersionsQueryKey } from '@/shared/hooks/query-keys'
+import { toast } from '@/shared/lib/toast'
 import { Button } from '@/shared/ui/button'
 import { resolvePluginError } from './plugin-error-codes'
 import { pluginLabelQueryKeys } from './plugin-label-queries'
 
 type Action = 'HIDE' | 'RESTORE' | 'YANK' | 'ARCHIVE' | 'UNARCHIVE'
 const prefix = 'plugin.governance.'
+
+/**
+ * 确认弹窗的文案表：标题是「确认 + 动作」，说明交代这一步之后会发生什么，
+ * 不拿按钮名当标题、也不再把插件名当成整段说明。
+ *
+ * <p>归档 / 恢复复用「我的插件」与技能详情页那套 key——三处入口同一动作，用户看到的确认内容必须一致；
+ * 隐藏 / 恢复显示是插件独有动作，用 {@code plugin.governance.*} 自己的 key。
+ * 只有归档 / 恢复有结果提示（与技能页对齐）；隐藏、撤版原本就不弹 toast，这里不新增反馈面。
+ */
+const confirmCopy: Partial<Record<Action, {
+  title: string; description: string; successTitle?: string; successDescription?: string
+}>> = {
+  ARCHIVE: {
+    title: 'plugin.owned.archiveConfirmTitle',
+    description: 'plugin.owned.archiveConfirmDescription',
+    successTitle: 'plugin.owned.archiveSuccessTitle',
+    successDescription: 'plugin.owned.archiveSuccessDescription',
+  },
+  UNARCHIVE: {
+    title: 'plugin.owned.unarchiveConfirmTitle',
+    description: 'plugin.owned.unarchiveConfirmDescription',
+    successTitle: 'plugin.owned.unarchiveSuccessTitle',
+    successDescription: 'plugin.owned.unarchiveSuccessDescription',
+  },
+  HIDE: {
+    title: prefix + 'hideConfirmTitle',
+    description: prefix + 'hideConfirmDescription',
+  },
+  RESTORE: {
+    title: prefix + 'restoreConfirmTitle',
+    description: prefix + 'restoreConfirmDescription',
+  },
+}
 
 export interface PluginGovernanceAction {
   action: Action
@@ -49,15 +83,19 @@ export function usePluginGovernanceAction() {
         ...(action === 'UNARCHIVE' ? {} : { body: JSON.stringify({ reason: '' } satisfies components['schemas']['AdminPluginActionRequest']) }),
       })
     },
-    onSuccess: async (_data, { namespace, slug }) => {
-      await Promise.all([
-        client.invalidateQueries({ queryKey: ['plugins', 'owned'] }),
-        client.invalidateQueries({ queryKey: pluginLabelQueryKeys.namespace(namespace) }),
-        client.invalidateQueries({ queryKey: pluginLabelQueryKeys.list }),
-        client.invalidateQueries({ queryKey: pluginLabelQueryKeys.detail(namespace, slug) }),
-        // 版本历史现在由 GET /versions 单独提供（不再内联在详情里），撤版后必须一起失效。
-        client.invalidateQueries({ queryKey: getPluginVersionsQueryKey(namespace, slug) }),
-      ])
+    onSuccess: (_data, { namespace, slug }) => {
+      // 路由参数可能带 `@` 前缀（旧链接 /plugins/@global/x），而缓存键一律用去前缀的 namespace：
+      // 直接拿入参拼键会静默漏失效，详情卡片就停在撤版前的「当前公开版本」。与 usePluginVersions /
+      // usePluginLabelDetail 的 key 生成保持同一条规则。
+      const keyNamespace = namespace.startsWith('@') ? namespace.slice(1) : namespace
+      // 失效只发出、不 await：调用方（插件详情页）的 onSuccess 要立刻刷新详情，
+      // 不能被「我的插件」列表这类无关重取排到后面。
+      void client.invalidateQueries({ queryKey: ['plugins', 'owned'] })
+      void client.invalidateQueries({ queryKey: pluginLabelQueryKeys.namespace(keyNamespace) })
+      void client.invalidateQueries({ queryKey: pluginLabelQueryKeys.list })
+      void client.invalidateQueries({ queryKey: pluginLabelQueryKeys.detail(keyNamespace, slug) })
+      // 版本历史现在由 GET /versions 单独提供（不再内联在详情里），撤版后必须一起失效。
+      void client.invalidateQueries({ queryKey: getPluginVersionsQueryKey(keyNamespace, slug) })
     },
   })
 }
@@ -75,6 +113,9 @@ function errorKey(error: unknown) {
  * <p>尺寸取默认值，不写 {@code size="sm"}：技能详情页侧栏的归档 / 下架 / 撤版按钮
  * （{@code skill-detail.tsx}）都是默认尺寸，两页同一张卡必须同高。卡片内还并排着
  * 默认尺寸的「彻底删除」，混用 sm 会让同一张卡里的按钮高低不齐。
+ *
+ * <p>归档 / 恢复的确认弹窗与技能页同形：标题是「确认归档 X」、说明交代影响、确认按钮是主色。
+ * 归档可撤销，不是删除，不能借 destructive 的红按钮暗示不可逆；只有平台下架（HIDE）才是红色。
  */
 function PluginActionButton({ namespace, slug, pluginId, name, action }: {
   namespace: string; slug: string; pluginId?: number; name: string; action: Action
@@ -82,18 +123,25 @@ function PluginActionButton({ namespace, slug, pluginId, name, action }: {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const mutation = usePluginGovernanceAction()
+  const copy = confirmCopy[action]
   return <>
     <Button variant="outline" disabled={mutation.isPending} onClick={() => { mutation.reset(); setOpen(true) }}>
       {mutation.isPending ? t('detail.processing') : t(prefix + action)}
     </Button>
     <ConfirmDialog open={open} onOpenChange={setOpen}
-      title={t(prefix + action)}
-      description={<>{name}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
+      title={t(copy?.title ?? prefix + action)}
+      description={<>{copy ? t(copy.description, { plugin: name }) : name}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
       confirmText={t(prefix + action)}
-      variant={action === 'ARCHIVE' || action === 'HIDE' ? 'destructive' : 'default'}
+      variant={action === 'HIDE' ? 'destructive' : 'default'}
       closeOnConfirm={false}
       onConfirm={async () => {
-        try { await mutation.mutateAsync({ action, namespace, slug, pluginId }); setOpen(false) } catch { /* Error is shown in the dialog. */ }
+        try {
+          await mutation.mutateAsync({ action, namespace, slug, pluginId })
+          if (copy?.successTitle && copy.successDescription) {
+            toast.success(t(copy.successTitle), t(copy.successDescription, { plugin: name }))
+          }
+          setOpen(false)
+        } catch { /* Error is shown in the dialog. */ }
       }} />
   </>
 }
@@ -129,19 +177,27 @@ export function PluginGovernanceControl({ pluginId, namespace, slug, name, statu
     action={hidden ? 'RESTORE' : 'HIDE'} />
 }
 
-export function PluginVersionYankButton({ namespace, slug, version, versionId, asAdmin, onSuccess }: {
-  namespace: string; slug: string; version: string; versionId?: number; asAdmin?: boolean; onSuccess: () => void
+/**
+ * 撤版：与技能详情页同一个确认弹窗（{@code detail.yankVersionConfirm*} 文案，两页共用一份）。
+ *
+ * <p>{@code disabled} 由调用方按版本状态给：撤版只对 {@code PUBLISHED} 成立，撤过的那一版
+ * 必须置灰——否则按钮可点、点了必然 409，等于把「不能做」画成「能做」。
+ */
+export function PluginVersionYankButton({ namespace, slug, version, versionId, asAdmin, disabled, onSuccess }: {
+  namespace: string; slug: string; version: string; versionId?: number; asAdmin?: boolean; disabled?: boolean
+  onSuccess: () => void
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const mutation = usePluginGovernanceAction()
   return <>
     {/* 与技能页治理卡里的撤版按钮同尺寸：同为默认高度，不降成 sm。 */}
-    <Button variant="destructive" disabled={mutation.isPending} onClick={() => { mutation.reset(); setOpen(true) }}>
+    <Button variant="destructive" disabled={disabled || mutation.isPending} onClick={() => { mutation.reset(); setOpen(true) }}>
       {mutation.isPending ? t('detail.processing') : t('detail.yankVersion')}
     </Button>
-    <ConfirmDialog open={open} onOpenChange={setOpen} title={t('detail.yankVersion')}
-      description={<>{version}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
+    {/* 撤版不可恢复，说明必须说清后果：只丢一个版本号进弹窗，用户无法判断这一步意味着什么。 */}
+    <ConfirmDialog open={open} onOpenChange={setOpen} title={t('detail.yankVersionConfirmTitle')}
+      description={<>{t('detail.yankVersionConfirmDescription', { version })}{mutation.isError && <p role="alert" className="text-destructive">{t(errorKey(mutation.error))}</p>}</>}
       confirmText={t('detail.yankVersion')} variant="destructive" closeOnConfirm={false}
       onConfirm={async () => {
         try {

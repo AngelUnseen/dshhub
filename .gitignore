@@ -33,8 +33,10 @@ yarn-error.log*
 *.local.json
 
 # Java / Spring Boot
+# 只忽略仓库根的 build/：早期写成 `build/` 会连 `src/**/build/` 这类源码包一起吞掉
+# （插件的 domain/plugin/build 就这么从 git 里消失了），源码包名不能再被误伤。
 .gradle/
-build/
+/build/
 out/
 target/
 *.class

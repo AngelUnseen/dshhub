@@ -215,7 +215,6 @@ public class PluginController extends BaseApiController {
         }
         return new PluginLifecycleVersionResponse(projection.id(), projection.version(),
                 projection.status(), projection.displayName(), projection.summary(),
-                projection.publishAttempt(), projection.publishError(),
-                projection.buildAttempt(), projection.buildError());
+                projection.publishAttempt(), projection.publishError());
     }
 }

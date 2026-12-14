@@ -231,9 +231,6 @@ export function PluginDetailPage() {
     : null
   // 按技能详情页口径，待审核的 owner 预览会将可见性入口置灰。
   const hasPendingOwnerPreview = ownerPreviewVersion?.status === 'PENDING_REVIEW'
-  // 服务端构建：在途与失败两种形态都挂在「待审核版本」格里，与待审核互斥（构建成功后才进审核）。
-  const isBuildInFlight = ownerPreviewVersion?.status === 'BUILDING'
-  const hasBuildFailed = ownerPreviewVersion?.status === 'BUILD_FAILED'
   const hasRejectedOwnerPreview = ownerPreviewVersion?.status === 'REJECTED'
   // 与技能侧同一张「待审核新版本」卡的条件：已上架 + 有一个待审的 owner 预览。
   const hasPublishedPendingReview = Boolean(publishedVersion && hasPendingOwnerPreview)
@@ -648,7 +645,7 @@ export function PluginDetailPage() {
           </p>
         )}
         <div className="space-y-3">
-          <Button data-analytics-id="detail.back"
+          <Button data-analytics-id="plugin.detail.back"
             variant="ghost"
             size="sm"
             className="gap-2 px-0 text-muted-foreground hover:text-foreground"
@@ -1135,28 +1132,10 @@ export function PluginDetailPage() {
                   {t('detail.pendingReviewVersionLabel')}
                 </div>
                 <div className="mt-2 text-sm font-semibold text-foreground">
-                  {isBuildInFlight && ownerPreviewVersion
-                    ? t('plugin.detail.lifecycleBuildingValue', { version: ownerPreviewVersion.version })
-                    : hasBuildFailed && ownerPreviewVersion
-                      ? t('plugin.detail.lifecycleBuildFailedValue', { version: ownerPreviewVersion.version })
-                      : hasPendingOwnerPreview && ownerPreviewVersion
-                        ? t('detail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
-                        : t('detail.lifecycleNoPendingVersion')}
+                  {hasPendingOwnerPreview && ownerPreviewVersion
+                    ? t('detail.lifecyclePendingVersionValue', { version: ownerPreviewVersion.version })
+                    : t('detail.lifecycleNoPendingVersion')}
                 </div>
-                {isBuildInFlight && (
-                  <p className="mt-1 text-xs text-muted-foreground">{t('plugin.detail.lifecycleBuildingHint')}</p>
-                )}
-                {hasBuildFailed && (
-                  <>
-                    <p className="mt-1 text-xs text-muted-foreground">{t('plugin.detail.lifecycleBuildFailedHint')}</p>
-                    {ownerPreviewVersion?.buildError && (
-                      // 两行截断 + title 全文：失败原因来自容器输出，可能很长，卡片不能被它撑开。
-                      <p className="mt-1 line-clamp-2 text-xs text-destructive" title={ownerPreviewVersion.buildError}>
-                        {ownerPreviewVersion.buildError}
-                      </p>
-                    )}
-                  </>
-                )}
               </div>
               <div className="rounded-xl border border-border/60 bg-secondary/20 p-3">
                 <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
@@ -1199,6 +1178,7 @@ export function PluginDetailPage() {
                 <PluginVersionYankButton namespace={namespace} slug={slug} version={selectedVersionRow.version}
                   versionId={selectedVersionRow.id}
                   asAdmin={!detail.data.canManageLifecycle}
+                  disabled={selectedVersionRow.status !== 'PUBLISHED'}
                   onSuccess={refreshAfterVersionMutation} />
               )}
             </div>

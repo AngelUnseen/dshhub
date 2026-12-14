@@ -9,8 +9,8 @@
  * 1. **坐标**：受理响应只回 `versionId / status / pollAfterMs / guidance`，没有 slug，
  *    所以坐标取提交前冻结的 {@link PluginSubmissionSnapshot}，用 `pluginSlugFromPackageName`
  *    （后端 `PluginSlugRules` 的前端镜像）归一成 slug 后再排版 `@ns/slug · version`。
- * 2. **状态表**：插件版本状态比技能多两态（`BUILDING` / `BUILD_FAILED`）
- *    与「代发」两态（`PUBLISHING` / `PUBLISH_FAILED`），每态各有自己的文案。
+ * 2. **状态表**：插件版本状态比技能多「代发」两态（`PUBLISHING` / `PUBLISH_FAILED`），
+ *    每态各有自己的文案。
  * 3. **版本冲突的下一步**：标题/按钮/状态机与技能一致；来源是 git 或 npm 时，
  *    描述在技能那句之后追加来源动作句（PRD §6.4 要求作者知道去仓库升版本还是去上游发），
  *    技能侧没有「来源分流」这层，故不对齐。
@@ -56,8 +56,6 @@ export interface PluginSubmitResultProps {
 /** 与后端插件版本状态对齐；表内每态都有独立标题与描述，其余落到 unrecognized。 */
 const RESULT_STAGES = [
   'DRAFT',
-  'BUILDING',
-  'BUILD_FAILED',
   'SCANNING',
   'UPLOADED',
   'PENDING_REVIEW',
@@ -74,10 +72,10 @@ export type PluginResultPhase = typeof RESULT_STAGES[number] | 'unrecognized'
 /**
  * 已是结论、无法再推进的阶段：红态 + `role="alert"`。
  *
- * `BUILD_FAILED` 属于这一类：这次提交没有东西上架，
- * 说成「已受理」会让作者以为再等等就好。它的下一步是本次版本里的「重试构建」。
+ * `SCAN_FAILED` 属于这一类：这次提交没有东西上架，
+ * 说成「已受理」会让作者以为再等等就好。
  */
-const FAILED_STAGES = new Set<string>(['BUILD_FAILED', 'SCAN_FAILED', 'PUBLISH_FAILED', 'REJECTED', 'YANKED'])
+const FAILED_STAGES = new Set<string>(['SCAN_FAILED', 'PUBLISH_FAILED', 'REJECTED', 'YANKED'])
 
 export function pluginResultPhase(status: string | undefined): PluginResultPhase {
   return RESULT_STAGES.find(value => value === status) ?? 'unrecognized'

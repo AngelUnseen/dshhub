@@ -1,5 +1,11 @@
 # Proposal: 服务端构建插件包（server-side-plugin-build）
 
+> **状态：已下线（2026-12-14，`5114695e`）。** builder 容器、`PluginBuildWorker`、`plugin_build_task`、
+> `BUILDING` / `BUILD_FAILED` 分支与 `.../build/retry` 端点已从产品移除；方向改为「作者本地构建 +
+> 上传产物」，源码树在受理门禁被拒（`PLUGIN_PACKAGE_BUILD_REQUIRED`）。本文与同目录的 `design.md`
+> 只作当时的设计记录，不再作为实施依据；当前契约见 [docs/28](../../../docs/28-plugin-build-and-publish.md) 与
+> [构建门禁规范](../../../.trellis/spec/backend/plugin-build.md)。
+
 ## Why
 
 今天插件发布只接受**已构建的 npm 包**：受理时把字节规范化成 tarball、算 sha512、冻结成版本制品，扫描与代发都只认这一份字节。作者如果传的是源码（ZIP 源码树，或填一个只有 `src/` 的 Git 仓库），这份 tarball 里就没有 `lib/index.js`，而 `package.json` 的 `exports` 又指向它，于是：

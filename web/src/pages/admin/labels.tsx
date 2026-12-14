@@ -115,6 +115,16 @@ function moveItem(definitions: LabelDefinition[], fromIndex: number, toIndex: nu
   return next.map((definition, index) => ({ ...definition, sortOrder: index }))
 }
 
+/**
+ * 标签类型是后端枚举（RECOMMENDED / PRIVILEGED），表格与表单下拉必须共用同一套文案；
+ * 直接印枚举会在中文界面露出英文。未知类型原样返回，避免把新类型显示成空白。
+ */
+function labelTypeText(t: (key: string) => string, type: string) {
+  if (type === 'RECOMMENDED') return t('adminLabels.typeRecommended')
+  if (type === 'PRIVILEGED') return t('adminLabels.typePrivileged')
+  return type
+}
+
 export function AdminLabelsPage() {
   const { t, i18n } = useTranslation()
   const { data: definitions, isLoading } = useAdminLabelDefinitions()
@@ -305,7 +315,7 @@ export function AdminLabelsPage() {
                       {definition.translations[0]?.displayName ?? definition.slug}
                     </div>
                   </TableCell>
-                  <TableCell>{definition.type}</TableCell>
+                  <TableCell>{labelTypeText(t, definition.type)}</TableCell>
                   <TableCell>
                     {definition.visibleInFilter ? t('adminLabels.visibilityVisible') : t('adminLabels.visibilityHidden')}
                   </TableCell>

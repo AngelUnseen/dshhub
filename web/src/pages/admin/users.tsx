@@ -54,6 +54,9 @@ export function AdminUsersPage() {
     { value: 'AUDITOR', label: t('adminUsers.roleAuditor') },
     { value: 'SUPER_ADMIN', label: t('adminUsers.roleSuperAdmin') },
   ]
+  // 表格里的角色与下拉共用同一份 roleOptions：接口给的是 RBAC role code，
+  // 直接 join 出来就是 USER / SUPER_ADMIN 这种英文枚举；未知 code 原样返回，保留排查线索。
+  const roleLabel = (role: string) => roleOptions.find((option) => option.value === role)?.label ?? role
   const [search, setSearch] = useState('')
   const [searchInput, setSearchInput] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('')
@@ -246,7 +249,7 @@ export function AdminUsersPage() {
                         {user.status === 'ACTIVE' ? t('adminUsers.statusActive') : user.status === 'PENDING' ? t('adminUsers.statusPending') : t('adminUsers.statusDisabled')}
                       </span>
                     </TableCell>
-                    <TableCell>{user.platformRoles.join(', ')}</TableCell>
+                    <TableCell>{user.platformRoles.map(roleLabel).join(', ')}</TableCell>
                     <TableCell>{formatDate(user.createdAt)}</TableCell>
                     <TableCell>
                       <div className="flex gap-2">

@@ -26,9 +26,8 @@ let active = true
 let draft = false
 // 已上架插件仍带一个更新的在途版本（后端只对管理者下发）。
 let pending = false
-// 在途版本的状态与构建失败原因：构建两态（BUILDING / BUILD_FAILED）挂在同一格，与待审互斥。
+// 在途版本的状态：与待审互斥，挂在「待审核版本」那一格里。
 let pendingStage = 'PENDING_REVIEW'
-let pendingBuildError: string | null = null
 // 作者预览被审核驳回（详情带审核意见）。
 let rejected = false
 // 在途版本阶段：默认走已过审待上架；PRIVATE 版本扫描通过后停在 UPLOADED，等作者确认发布。
@@ -179,7 +178,7 @@ vi.mock('@/features/plugin/plugin-label-queries', () => ({
         ownerPreviewVersion: draft
           ? { id: 2, version: '0.1.0', status: rejected ? 'REJECTED' : draftStage }
           : pending
-            ? { id: 3, version: '2.1.0', status: pendingStage, buildError: pendingBuildError }
+            ? { id: 3, version: '2.1.0', status: pendingStage }
             : null,
         ownerPreviewReviewComment: rejected ? 'README 缺少安装说明' : null,
         ownerReadOnly: readOnly,
@@ -231,7 +230,6 @@ afterEach(() => {
   draftStage = 'APPROVED'
   pending = false
   pendingStage = 'PENDING_REVIEW'
-  pendingBuildError = null
   rejected = false
   readOnly = false
   publishedStatus = 'PUBLISHED'
@@ -350,48 +348,6 @@ it('shows a separate hidden badge without touching the status badge', () => {
   // 统一补一枚「已隐藏」，不再像以前那样把 hidden 完全吞掉。
   expect(screen.getByText('detail.statusArchived')).toBeTruthy()
   expect(screen.getByText('detail.statusHidden')).toBeTruthy()
-})
-
-it('shows the build in progress without offering a retry while it is still running', () => {
-  manager = true
-  pending = true
-  pendingStage = 'BUILDING'
-  render(<PluginDetailPage />)
-
-  expect(screen.getByText('plugin.detail.lifecycleBuildingValue 2.1.0')).toBeTruthy()
-  expect(screen.getByText('plugin.detail.lifecycleBuildingHint')).toBeTruthy()
-  // 构建中不给按钮：服务端对 BUILDING 的重试是静默成功的，按钮只会让人以为点了没反应。
-  expect(screen.queryByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' })).toBeNull()
-  // 还没进审核，所以「撤销审核」不该出现——构建中撤不掉，只能等它跑完。
-  expect(screen.queryByRole('button', { name: 'detail.withdrawReview' })).toBeNull()
-})
-
-it('shows a sanitized build failure from a legacy version without offering a retry', () => {
-  manager = true
-  pending = true
-  pendingStage = 'BUILD_FAILED'
-  pendingBuildError = 'Plugin build failed: esbuild exited with code 1'
-  render(<PluginDetailPage />)
-
-  expect(screen.getByText('plugin.detail.lifecycleBuildFailedValue 2.1.0')).toBeTruthy()
-  expect(screen.getByText('plugin.detail.lifecycleBuildFailedHint')).toBeTruthy()
-  // 失败原因是已脱敏的服务端句子，直接上屏；卡片用两行截断 + title 全文兜住长日志。
-  expect(screen.getByText('Plugin build failed: esbuild exited with code 1')).toBeTruthy()
-  // 只剩解释：页面不提供「重试构建」，这条能力不在本次交付范围内。
-  expect(screen.queryByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' })).toBeNull()
-})
-
-it('hides the build state and the retry from users who cannot manage the plugin', () => {
-  manager = false
-  pending = true
-  pendingStage = 'BUILD_FAILED'
-  pendingBuildError = 'Plugin build failed: esbuild exited with code 1'
-  render(<PluginDetailPage />)
-
-  // 生命周期卡整张只给可管理者：既没有「构建失败」格，也没有重试按钮与原因。
-  expect(screen.queryByText('detail.lifecycleTitle')).toBeNull()
-  expect(screen.queryByText('Plugin build failed: esbuild exited with code 1')).toBeNull()
-  expect(screen.queryByRole('button', { name: 'plugin.detail.lifecycleBuildRetry' })).toBeNull()
 })
 
 it('shows the in-flight version beside a published plugin with the skill page layout', () => {

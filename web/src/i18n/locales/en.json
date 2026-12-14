@@ -3,6 +3,8 @@
     "governance": "Governance actions",
     "processing": "Processing...",
     "yankVersion": "Yank Current Version",
+    "yankVersionConfirmTitle": "Yank version",
+    "yankVersionConfirmDescription": "After yanking, version {{version}} can no longer be downloaded or installed, and it is not restored automatically.",
     "confirmPublish": "Confirm Publish",
     "confirmPublishErrorTitle": "Failed to confirm publish",
     "currentPublicVersion": "Current Public Version",
@@ -864,7 +866,6 @@
     "typeGlobal": "Global",
     "typeTeam": "Team",
     "roleLabel": "Current role",
-    "roleUnknown": "Unknown",
     "manageMembers": "Manage Members",
     "reviewTasks": "Review Tasks",
     "freeze": "Freeze",
@@ -1673,6 +1674,7 @@
     "roleOwner": "OWNER",
     "roleAdmin": "ADMIN",
     "roleMember": "MEMBER",
+    "roleUnknown": "Unknown role",
     "saveRole": "Save role",
     "savingRole": "Saving...",
     "changeRole": "Change role",
@@ -3272,8 +3274,6 @@
     "createVersion": "Create new version",
     "yankVersion": "Yank current version",
     "yanked": "Suite version yanked",
-    "yankConfirmTitle": "Yank suite version",
-    "yankConfirmDescription": "After v{{version}} is yanked, new users cannot install it. Member skills are unaffected.",
     "yankReasonPlaceholder": "Reason for yanking this version",
     "hide": "Hide suite",
     "restore": "Restore visibility",
@@ -4136,7 +4136,11 @@
       "HIDE": "Hide Plugin",
       "RESTORE": "Unhide Plugin",
       "ARCHIVE": "Archive plugin",
-      "UNARCHIVE": "Unarchive plugin",
+      "UNARCHIVE": "Restore plugin",
+      "hideConfirmTitle": "Hide plugin",
+      "hideConfirmDescription": "After hiding, “{{plugin}}” is removed from the market and search results, so regular users can no longer reach it. You can restore it at any time.",
+      "restoreConfirmTitle": "Restore plugin",
+      "restoreConfirmDescription": "After restoring, “{{plugin}}” returns to the product entries regular users can see.",
       "QUALITY": "Quality issue",
       "SECURITY": "Security issue",
       "MAINTENANCE": "Maintenance",
@@ -4189,11 +4193,7 @@
         "repo": "Repository",
         "commit": "Commit",
         "resolvedHint": "Resolved by the server, not the values entered at submission time"
-      },
-      "lifecycleBuildingValue": "v{{version}} is building",
-      "lifecycleBuildingHint": "This page refreshes automatically.",
-      "lifecycleBuildFailedValue": "v{{version}} failed to build",
-      "lifecycleBuildFailedHint": "This submission was not published. Check the package contents and submit again."
+      }
     },
     "draft": {
       "title": "Not published yet",
@@ -4211,9 +4211,7 @@
         "APPROVED": "Approved, awaiting publish",
         "PUBLISHING": "Publishing",
         "PUBLISH_FAILED": "Publish failed",
-        "REJECTED": "Rejected",
-        "BUILDING": "Building",
-        "BUILD_FAILED": "Build failed"
+        "REJECTED": "Rejected"
       }
     },
     "review": {
@@ -4475,14 +4473,6 @@
           "DRAFT": {
             "title": "Draft version",
             "description": "The version has not been listed."
-          },
-          "BUILDING": {
-            "title": "Accepted, processing",
-            "description": "Open this version to follow the latest progress."
-          },
-          "BUILD_FAILED": {
-            "title": "This version did not pass",
-            "description": "This submission was not published. Open this version for the reason, fix it, and submit again."
           },
           "SCANNING": {
             "title": "Submitted; awaiting security scanning",

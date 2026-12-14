@@ -23,7 +23,7 @@ public class PluginVisibilityQueryRepository {
     public boolean hasPendingContent(Plugin plugin) {
         return entities.createQuery("""
                 select count(v) from PluginVersion v where v.pluginId = :id
-                and v.status in ('DRAFT','BUILDING','BUILD_FAILED','SCANNING','SCAN_FAILED','UPLOADED',
+                and v.status in ('DRAFT','SCANNING','SCAN_FAILED','UPLOADED',
                                  'PENDING_REVIEW','PUBLISHING','PUBLISH_FAILED')
                 """, Long.class).setParameter("id", plugin.getId()).getSingleResult() > 0;
     }

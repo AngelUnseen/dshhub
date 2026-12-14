@@ -141,6 +141,8 @@ export function SkillDetailPage() {
   const [hasReported, setHasReported] = useState(false)
   const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false)
   const [unarchiveConfirmOpen, setUnarchiveConfirmOpen] = useState(false)
+  // 撤版不可恢复：与插件详情页同一套二次确认，不再一点即发。
+  const [yankConfirmOpen, setYankConfirmOpen] = useState(false)
   const [promotionConfirmOpen, setPromotionConfirmOpen] = useState(false)
   const [promotionVersionId, setPromotionVersionId] = useState<string | null>(null)
   const [revocationMode, setRevocationMode] = useState<'request' | 'direct' | null>(null)
@@ -209,6 +211,9 @@ export function SkillDetailPage() {
   const selectedDisplayName = selectedMetadata?.displayName ?? historicalMetadata.displayName ?? skill?.displayName
   const selectedSummary = selectedMetadata?.summary ?? historicalMetadata.summary ?? skill?.summary
   const showingUnpublishedPreview = selectedVersionEntry != null && selectedVersionEntry.status !== 'PUBLISHED'
+  // 撤版只对已上架版本成立（服务端同样只接受 PUBLISHED → YANKED）：其余状态按钮保留但置灰，
+  // 撤过的那一版自然落到这里，避免用户对着一个必然 409 的按钮反复点。
+  const canYankSelectedVersion = selectedVersionEntry?.status === 'PUBLISHED'
 
   const { data: files, isLoading: filesLoading, error: filesError, refetch: retryFiles } = useSkillFiles(qns, qslug, selectedVersion, skillReady && !unavailableVersion)
   const documentationPath = resolveDocumentationFilePath(files)
@@ -1684,7 +1689,8 @@ export function SkillDetailPage() {
                 )
               ) : null}
               {selectedVersionEntry && (
-                <Button data-analytics-id="skill.version.yank" variant="destructive" onClick={() => yankMutation.mutate()} disabled={yankMutation.isPending}>
+                <Button data-analytics-id="skill.version.yank" variant="destructive"
+                  onClick={() => setYankConfirmOpen(true)} disabled={yankMutation.isPending || !canYankSelectedVersion}>
                   {yankMutation.isPending ? t('detail.processing') : t('detail.yankVersion')}
                 </Button>
               )}
@@ -1780,6 +1786,21 @@ export function SkillDetailPage() {
         description={t('skillDetail.unarchiveConfirmDescription', { skill: skill.displayName })}
         confirmText={t('skillDetail.unarchiveSkill')}
         onConfirm={handleUnarchive}
+      />
+
+      <ConfirmDialog confirmAnalyticsId="skill.version.yank.confirm" cancelAnalyticsId="skill.version.yank.cancel"
+        open={yankConfirmOpen}
+        onOpenChange={setYankConfirmOpen}
+        title={t('detail.yankVersionConfirmTitle')}
+        description={t('detail.yankVersionConfirmDescription', { version: selectedVersionEntry?.version ?? selectedVersion ?? '' })}
+        confirmText={t('detail.yankVersion')}
+        variant="destructive"
+        onConfirm={async () => {
+          try {
+            await yankMutation.mutateAsync()
+            setYankConfirmOpen(false)
+          } catch { /* 全局错误处理已提示失败原因，弹窗保持打开可重试。 */ }
+        }}
       />
 
       <ConfirmDialog confirmAnalyticsId="skill.delete.continue" cancelAnalyticsId="skill.delete.continue.cancel"

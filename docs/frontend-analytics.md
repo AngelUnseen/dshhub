@@ -44,7 +44,7 @@ pnpm -C web test src/app/analytics-manifest.test.ts src/features/analytics
 | skill.detail.render | Structural loaded detail root, not an automatic pageview. |
 | skill.download.request | Download attempt; guards may reject it. |
 | skill.command.copy | Command-copy attempt, not clipboard or installation success. |
-| skill.prompt.copy | Prompt-copy attempt, not execution or installation success. |
+| skill.prompt.copy | Prompt-copy attempt, not execution or installation success. The "install to Agent" button is not shipped in this release; the component and this id stay parked in a comment in `skill-detail.tsx`, so restoring the button reuses the same meaning. |
 | skill.publish.request | Publish/update/resubmit attempt, not avatar-only save. |
 | skill.publish.confirm | Explicit publish warning continuation, not every dialog. |
 
