@@ -27,7 +27,7 @@ import org.springframework.stereotype.Service;
  * 服务端不保存中间物，"预检留下的东西"这个状态因此不存在。
  *
  * <p>三条入口的差异只到「怎么拿到字节」为止：取包由
- * {@link PluginPackageArchiveExtractor} 负责（zip 安全解包 / git 检查 + 浅克隆），
+ * {@link PluginPackageArchiveExtractor} 负责（tarball 安全解包 / git 检查 + 浅克隆），
  * 重发由 {@code PluginRereleaseAppService} 逐文件读回已有版本。此后同一条路径：
  * 解析清单 → 规范化 tarball → sha512 → 返回内容清单，与技能侧
  * {@code SkillPublishService#publishFromEntries} 同构。

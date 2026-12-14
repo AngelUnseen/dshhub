@@ -24,8 +24,9 @@ import { resolvePluginError, PLUGIN_SERVER_COPY_CODES, type PluginErrorResolutio
 /**
  * 预检来源。
  *
- * 只有两种：`folder` 在浏览器里先打成一个 ZIP，与 `zip` 完全同形（服务端只看到文件），
- * 因此它不是一种独立来源，只是 UI 上的第二个选包按钮。
+ * 只有两种。`'zip'` 是「上传一个包文件」这条通道的**历史值**，线上载荷与存量
+ * `source_payload` 都写着它，所以不改名；它收到的字节现在只有 `npm pack` 的 tarball
+ * （服务端按字节头拒 zip），`folder` 作为更早的第三个值已不再由页面产生。
  */
 export type PluginSubmissionSourceType = 'git' | 'zip'
 

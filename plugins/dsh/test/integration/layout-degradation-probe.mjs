@@ -18,7 +18,7 @@ await page.addInitScript(() => {
     set: value => {
       loader = value;
       const wrapLoad = load => function(entry) {
-        if (entry.id === 'skillhub-dsh') {
+        if (entry.id === '@scb/dshhub-dsh') {
           const factory = entry.factory;
           entry = { ...entry, factory: require => {
             const module = factory(require);

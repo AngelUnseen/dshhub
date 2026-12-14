@@ -39,11 +39,14 @@ In [`cli/package.json`](./package.json):
 
 ```json
 {
-  "name": "dshhub"
+  "name": "@scb/dshhub",
+  "publishConfig": {
+    "access": "public"
+  }
 }
 ```
 
-The package name is unscoped, so `publishConfig.access` is not required.
+The `@scb` scope is required for a public scoped publish; dropping `publishConfig.access` would make the release private.
 
 ## Release Process
 
@@ -107,7 +110,7 @@ Pushing the tag triggers CI which builds, publishes to npm, and creates a GitHub
 
 - Workflow: https://github.com/iflytek/skillhub/actions/workflows/release-cli.yml
 - Release: https://github.com/iflytek/skillhub/releases
-- npm: `npm view dshhub@<version>`
+- npm: `npm view @scb/dshhub@<version>`
 
 ## Release Audit Trail
 
@@ -164,8 +167,8 @@ A previous release attempt left a stale branch. Delete it locally and/or on orig
 ### npm Publish Fails
 
 - **403 with 2FA message**: `NPM_TOKEN` is not an Automation Token, or bypass 2FA is not enabled — regenerate with the correct type
-- **403 Forbidden**: `NPM_TOKEN` lacks publish rights for the unscoped `dshhub` package — confirm the token owner is a package maintainer
-- **E404**: The registry doesn't host `dshhub` — check `NPM_REGISTRY`
+- **403 Forbidden**: `NPM_TOKEN` lacks publish rights for the `@scb` scope — confirm the token owner belongs to the `@scb` org
+- **E404**: The registry doesn't host the `@scb` scope — check `NPM_REGISTRY`
 
 ### Build / Test Fails
 

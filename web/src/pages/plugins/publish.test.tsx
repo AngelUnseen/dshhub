@@ -26,14 +26,12 @@ interface FakeItemProps {
 }
 
 const namespaces = vi.hoisted(() => vi.fn())
-const zipFolder = vi.hoisted(() => vi.fn())
 const navigate = vi.hoisted(() => vi.fn())
 const routeSearch = vi.hoisted(() => ({ value: { namespace: 'team-a' } as Record<string, string> }))
 
 vi.mock('@/shared/hooks/use-namespace-queries', () => ({
   useMyNamespaces: (...args: unknown[]) => namespaces(...args),
 }))
-vi.mock('@/features/publish/folder-zip', () => ({ packageFolderAsZip: (...args: unknown[]) => zipFolder(...args) }))
 // 头像编辑器本身由 `features/skill/skill-avatar-editor.test.tsx` 覆盖；这里只验证发布页的门控与提交体。
 vi.mock('@/features/skill/skill-avatar-editor', () => ({
   KEEP_AVATAR: { action: 'KEEP', ready: true },
@@ -141,9 +139,9 @@ function transfer(files: File[]) {
   return { files, items: files.map(file => ({ kind: 'file', type: file.type, getAsFile: () => file })), types: ['Files'] }
 }
 
-async function dropZip(name = 'demo.zip') {
-  const zone = screen.getByRole('button', { name: 'upload.dragHint' })
-  const file = new File(['zip-bytes'], name, { type: 'application/zip' })
+async function dropTgz(name = 'demo.tgz') {
+  const zone = screen.getByRole('button', { name: 'plugin.submit.upload.dragHint' })
+  const file = new File(['tgz-bytes'], name, { type: 'application/gzip' })
   await act(async () => { fireEvent.drop(zone, { dataTransfer: transfer([file]) }) })
   return file
 }
@@ -155,7 +153,6 @@ beforeEach(() => {
   targetBody = { id: 1, slug: 'demo', packageName: '@team/demo', avatarUrl: '/avatar.png' }
   publishResponse = () => envelope(ACCEPTED, 202)
   fetchMock.mockClear()
-  zipFolder.mockReset()
   navigate.mockClear()
   namespaces.mockReset()
   namespaces.mockReturnValue({
@@ -191,7 +188,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     routeSearch.value = { namespace: 'team-a', updatePlugin: 'demo' }
     previewBody = { ...PREVIEW, name: '@other/unrelated' }
     mount()
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByText('plugin.submit.targetMismatch')).toBeTruthy())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     expect(screen.queryByTestId('plugin-confirm-dialog')).toBeNull()
@@ -201,7 +198,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   it('requires the short description and overview before confirmation', async () => {
     previewBody = { ...PREVIEW, displayName: 'Demo', shortDescription: '', overview: '' }
     mount()
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByLabelText('plugin.submit.displayName').getAttribute('disabled')).toBeNull())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     expect(screen.queryByTestId('plugin-confirm-dialog')).toBeNull()
@@ -213,7 +210,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     // 服务端已按「dsh.overview → 根目录 README 正文」回落：README-only 的包不该卡在必填上。
     previewBody = { ...PREVIEW, overview: '# README 概览\n\n来自 README 正文。' }
     mount()
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
 
     expect(screen.getByText('来自 README 正文。')).toBeTruthy()
@@ -230,7 +227,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     let resolvePreview: (value: Response) => void = () => {}
     previewResponse = (() => new Promise<Response>((resolve) => { resolvePreview = resolve })) as unknown as () => Response
     mount()
-    await dropZip()
+    await dropTgz()
 
     // 解析中先报「正在读取」，而不是先甩一个「暂无详细概览」的空态出去。
     await waitForReady(() => expect(screen.getByText('publish.readingOverview')).toBeTruthy())
@@ -239,11 +236,34 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(screen.getByTestId('plugin-package-meta')).toBeTruthy()
   })
 
+  it('accepts the npm pack tarball as the package source', async () => {
+    // npm pack 的产物就是 .tgz：平台按字节头认载体，页面不该把 .tgz 挡在门外。
+    mount()
+    await dropTgz('scb-dshhub-dsh-0.6.4.tgz')
+
+    await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
+    expect(screen.getByText('scb-dshhub-dsh-0.6.4.tgz')).toBeTruthy()
+    expect(callsTo('/plugins/package-preview')).toHaveLength(1)
+  })
+
+  it('refuses a dropped folder and sends nothing to the server', async () => {
+    // 「选文件夹」已从插件页移除：拖文件夹必须当场拒绝，而不是打包后传上去再被 lockfile 判成源码树。
+    mount()
+    const zone = screen.getByRole('button', { name: 'plugin.submit.upload.dragHint' })
+    const directoryItem = { kind: 'file', type: '', getAsFile: () => null, webkitGetAsEntry: () => ({ isDirectory: true }) }
+    await act(async () => {
+      fireEvent.drop(zone, { dataTransfer: { files: [], items: [directoryItem], types: ['Files'] } })
+    })
+
+    expect(screen.getByText('plugin.submit.upload.errors.folderNotSupported')).toBeTruthy()
+    expect(callsTo('/plugins/package-preview')).toHaveLength(0)
+  })
+
   it('tells the author up front that only a built artifact is accepted', async () => {
     mount()
     // 还没选包就不预判：提示跟着预检结论走，不跟着页面加载走。
     expect(screen.queryByTestId('plugin-build-hint')).toBeNull()
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-build-hint')).toBeTruthy())
 
     const hint = screen.getByTestId('plugin-build-hint')
@@ -259,7 +279,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
       json: async () => ({ code: 4000, msg: '插件包无效：Missing required file: package.json at root', data: null }),
     } as unknown as Response)
     mount()
-    await dropZip()
+    await dropTgz()
 
     await waitForReady(() => expect(screen.getByText('publish.overviewPreviewUnavailable')).toBeTruthy())
     expect(screen.getByRole('button', { name: 'publish.retryPackagePreview' })).toBeTruthy()
@@ -268,7 +288,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
 
   it('marks custom text as customized and restores the package value on demand', async () => {
     mount()
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
     expect(screen.getAllByText('publish.form.packageContent')).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'publish.form.restore' })).toBeNull()
@@ -296,7 +316,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     mount()
     // 历史版本的自定义内容先回填，并标记为「已自定义」：换包不会把它冲成新包的包内文案。
     await waitForReady(() => expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('历史自定义简介'))
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
     expect((screen.getByLabelText('publish.shortDescription') as HTMLTextAreaElement).value).toBe('历史自定义简介')
     expect(screen.getAllByText('publish.form.customized').length).toBeGreaterThan(0)
@@ -315,11 +335,11 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
 
   it('preserves custom short descriptions when replacing the package', async () => {
     mount()
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByLabelText('publish.shortDescription').textContent).toBe(PREVIEW.shortDescription))
     fireEvent.change(screen.getByLabelText('publish.shortDescription'), { target: { value: 'My custom summary' } })
     previewBody = { ...PREVIEW, shortDescription: 'New package summary' }
-    const replacement = new File(['replacement'], 'replacement.zip', { type: 'application/zip' })
+    const replacement = new File(['replacement'], 'replacement.tgz', { type: 'application/gzip' })
     await act(async () => { fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [replacement] } }) })
     await waitForReady(() => expect(screen.getByLabelText('publish.shortDescription').textContent).toBe('My custom summary'))
     expect(screen.getByText('publish.form.customized')).toBeTruthy()
@@ -341,7 +361,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   it('previews a dropped package without any submit call', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    const file = await dropZip()
+    const file = await dropTgz()
 
     await waitForReady(() => expect(callsTo('/plugins/package-preview')).toHaveLength(1))
     const body = callsTo('/plugins/package-preview')[0][1]?.body as FormData
@@ -357,7 +377,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   it('sends zero publish on Next and exactly one on Confirm, carrying the package again', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    const dropped = await dropZip()
+    const dropped = await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
 
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
@@ -385,7 +405,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   it('blocks Next until the staged avatar finishes, then submits REPLACE with its uploadId', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
 
     fireEvent.click(screen.getByRole('button', { name: 'avatar pending' }))
@@ -407,7 +427,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   it('renders the accepted receipt with the submitted coordinate and no versionId leak', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
@@ -431,7 +451,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     previewBody = { ...PREVIEW, name: '@team/My_Plugin' }
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
 
@@ -443,7 +463,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   it('opens the plugin detail for this submission regardless of version status', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
@@ -461,7 +481,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     publishResponse = () => envelope({ ...ACCEPTED, status: 'PUBLISHED' }, 202)
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
@@ -474,7 +494,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     publishResponse = () => envelope({ ...ACCEPTED, status: 'SCAN_FAILED', guidance: 'RETRY' }, 202)
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
@@ -490,7 +510,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     publishResponse = () => envelope({ ...ACCEPTED, status: 'SOMETHING_NEW' }, 202)
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
@@ -503,7 +523,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   it('blocks Next with a clickable missing-field summary when the namespace is cleared', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
 
     const namespaceSelect = document.querySelectorAll('select')[0] as HTMLSelectElement
@@ -538,7 +558,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     }
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
 
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
@@ -561,7 +581,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
   it('keeps the confirm dialog visibility line in sync with the submitted body', async () => {
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
 
     const visibilitySelect = document.querySelectorAll('select')[1] as HTMLSelectElement
@@ -586,7 +606,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     })
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
 
     const visibilitySelect = document.querySelectorAll('select')[1] as HTMLSelectElement
@@ -605,7 +625,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     } as unknown as Response)
     mount()
     await waitForReady(() => expect(screen.getByRole('option', { name: /Team A/ })).toBeTruthy())
-    await dropZip()
+    await dropTgz()
     await waitForReady(() => expect(screen.getByTestId('plugin-package-meta')).toBeTruthy())
     fireEvent.click(screen.getByTestId('plugin-submit-next'))
     fireEvent.click(screen.getByTestId('plugin-confirm-publish'))
@@ -631,7 +651,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
       }),
     } as unknown as Response)
     mount()
-    await dropZip()
+    await dropTgz()
 
     await waitForReady(() => expect(screen.getByText(reason)).toBeTruthy())
     // 码表那句不再并排出现：同一件事说两遍，作者会以为是两个问题。
@@ -647,7 +667,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
       json: async () => ({ code: 4000, msg: '插件包无效：Missing required file: package.json at root', data: null }),
     } as unknown as Response)
     mount()
-    await dropZip()
+    await dropTgz()
 
     await waitForReady(() => expect(
       screen.getByText('插件包无效：Missing required file: package.json at root'),
@@ -662,7 +682,7 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
       json: async () => ({ code: 4000, msg: '', data: null }),
     } as unknown as Response)
     mount()
-    await dropZip()
+    await dropTgz()
 
     await waitForReady(() => expect(screen.getByText('plugin.submit.preview.failed')).toBeTruthy())
     expect(screen.queryByText('HTTP 400')).toBeNull()

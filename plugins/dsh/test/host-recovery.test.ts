@@ -19,7 +19,7 @@ import { mkdir, stat, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Context } from '@deepseek-ai/cordis';
 import { fileURLToPath } from 'node:url';
-import SkillHubService from 'skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 import { OperationStore, operationRequestDigest, createInstallTransactionObserver, openNativeRuntime,
   InventoryStore, snapshotSkillDirectory } from './lib/local-core.js';
 const cwd = process.env.HOME;

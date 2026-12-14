@@ -56,7 +56,7 @@ test.describe('Public Skill Detail Anonymous Access (Real API)', () => {
 
     await expect(page.getByRole('tab', { name: 'DSHHub CLI' })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByText(
-      `npx dshhub@latest install ${dshhubCoordinate} --version ${current.skill.version} --registry ${registryUrl}`,
+      `npx @scb/dshhub@latest install ${dshhubCoordinate} --version ${current.skill.version} --registry ${registryUrl}`,
       { exact: true },
     )).toBeVisible()
     await expect(page.getByRole('button', { name: 'Copy' }).first()).toBeVisible()

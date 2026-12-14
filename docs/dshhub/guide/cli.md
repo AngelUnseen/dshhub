@@ -35,13 +35,13 @@ DSHHub CLI 是 DSHHub 的第一方命令行工具，用于搜索、安装、管�
 
 ```bash
 # 通过 npm 全局安装
-npm install -g dshhub
+npm install -g @scb/dshhub
 
 # 或使用 npx 直接运行（无需安装）
-npx dshhub@latest version
+npx @scb/dshhub@latest version
 
 # 或通过 Bun 全局安装
-bun add -g dshhub
+bun add -g @scb/dshhub
 ```
 
 ## 快速开始
@@ -410,8 +410,8 @@ dshhub update
 ```
 
 更新机制：
-- 通过 npm 全局安装：自动执行 `npm install -g dshhub@latest`
-- 通过 Bun 全局安装：自动执行 `bun add -g dshhub@latest`
+- 通过 npm 全局安装：自动执行 `npm install -g @scb/dshhub@latest`
+- 通过 Bun 全局安装：自动执行 `bun add -g @scb/dshhub@latest`
 - 通过 npx 运行：提示手动更新命令
 - 未知安装方式：提示手动更新
 

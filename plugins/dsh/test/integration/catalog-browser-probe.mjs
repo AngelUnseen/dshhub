@@ -21,7 +21,7 @@ try {
  if(await welcome.isVisible()) await welcome.click();
  await later.click();
  await page.getByText(/^(Plugins|插件)$/).click();
- await page.getByText('skillhub-dsh',{exact:true}).first().click();
+ await page.getByText('@scb/dshhub-dsh',{exact:true}).first().click();
  await page.getByRole('form',{name:'SkillHub 配置'}).waitFor();
  await selectValue(page.getByRole('combobox').nth(0), 'auto');
  await selectValue(page.getByRole('combobox').nth(1), 'show');

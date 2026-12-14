@@ -31,7 +31,7 @@ DSHHub registry
 2. 已安装 DSHHub CLI：
 
 ```bash
-npm install -g dshhub
+npm install -g @scb/dshhub
 
 dshhub version
 hermes version

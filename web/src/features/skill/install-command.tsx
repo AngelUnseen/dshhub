@@ -55,7 +55,7 @@ export function buildDshhubInstallCommand(
   }
   const coordinate = buildDshhubCoordinate(namespace, slug)
   const versionArg = version ? ` --version ${version}` : ''
-  return `npx dshhub@latest install ${coordinate}${versionArg} --registry ${baseUrl}`
+  return `npx @scb/dshhub@latest install ${coordinate}${versionArg} --registry ${baseUrl}`
 }
 
 interface CommandBlockProps {

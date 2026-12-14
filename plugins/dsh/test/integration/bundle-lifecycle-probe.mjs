@@ -13,7 +13,7 @@ page.on('response', response => {
 });
 const settings = async () => {
   await page.getByText('Plugins', { exact: true }).first().click();
-  await page.getByText('skillhub-dsh', { exact: true }).first().click();
+  await page.getByText('@scb/dshhub-dsh', { exact: true }).first().click();
   return page.getByRole('switch', { name: /Enable.*skillhub/i }).first();
 };
 const checked = async (toggle, value) => {

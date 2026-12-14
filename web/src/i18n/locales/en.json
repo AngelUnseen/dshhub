@@ -150,7 +150,7 @@
       },
       "cli": {
         "description": "Install the DSHHub CLI locally to run dshhub install for skills.",
-        "command": "npm i -g dshhub"
+        "command": "npm i -g @scb/dshhub"
       },
       "agent": {
         "description": "Send a prompt to your Agent to set up the DSHHub Registry",
@@ -159,8 +159,8 @@
       },
       "human": {
         "description": "Use the DSHHub CLI to search for and install Skills",
-        "command": "npx dshhub@latest search <keyword> --registry https://www.example.com",
-        "commandTemplate": "npx dshhub@latest search <keyword> --registry {{url}}"
+        "command": "npx @scb/dshhub@latest search <keyword> --registry https://www.example.com",
+        "commandTemplate": "npx @scb/dshhub@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
@@ -4483,7 +4483,7 @@
           "parsed": "Resolved {{name}}@{{version}}"
         },
         "package": {
-          "hint": "Must be the output of a local build"
+          "hint": "Must be the .tgz (or .tar.gz) produced by npm pack"
         }
       },
       "displayName": "Display name",
@@ -4504,7 +4504,8 @@
       },
       "build": {
         "artifact": {
-          "title": "Run build + package locally, then upload"
+          "title": "Run build + package locally, then upload",
+          "body": "Build locally, run npm pack, and upload the resulting .tgz as-is. Only that tarball is accepted — a source tree or a .zip is rejected."
         }
       },
       "warning": {
@@ -4610,6 +4611,18 @@
       "shortDescriptionPlaceholder": "One sentence on what this plugin solves",
       "presentation": {
         "fromPackage": "From the current package"
+      },
+      "upload": {
+        "dragHint": "Drop the .tgz here",
+        "dropHint": "Release to read the package",
+        "selectFile": "Choose .tgz package",
+        "formatHint": "Only the .tgz (or .tar.gz) produced by npm pack is accepted",
+        "errors": {
+          "singleFile": "Select one package file at a time.",
+          "packageRequired": "Choose a plugin package in .tgz (or .tar.gz) format.",
+          "folderNotSupported": "Folders and .zip files cannot be uploaded: build locally, run npm pack, and upload the resulting .tgz.",
+          "emptySelection": "No file was read. Please choose again."
+        }
       }
     },
     "error": {
@@ -4674,7 +4687,8 @@
       "scanInvalidReport": "The scan report cannot be parsed",
       "unknown": "The operation did not complete; please retry later or contact an administrator",
       "buildNotRetryable": "This version cannot be built again",
-      "buildRequired": "The uploaded package is not a built artifact (it still contains a lockfile, or misses a declared entry file). Build it locally first, then upload the built package."
+      "buildRequired": "The uploaded package is not a built artifact (it still contains a lockfile, or misses a declared entry file). Build it locally first, then upload the built package.",
+      "tgzRequired": "Only the tarball produced by npm pack is accepted (.tgz / .tar.gz). Build and npm pack locally, then upload that .tgz."
     },
     "visibility": {
       "registry": "npm registry {{registry}}",

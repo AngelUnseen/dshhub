@@ -120,8 +120,8 @@ ClawHub CLI `0.23.3` 的发布协议与 DSHHub 不兼容。请使用第一方 DS
 ```bash
 export DSHHUB_REGISTRY=https://dshhub.your-company.com
 export DSHHUB_TOKEN=YOUR_API_TOKEN
-npx dshhub@latest publish ./my-skill --namespace global
-npx dshhub@latest publish ./my-skill --namespace my-space
+npx @scb/dshhub@latest publish ./my-skill --namespace global
+npx @scb/dshhub@latest publish ./my-skill --namespace my-space
 ```
 
 说明：

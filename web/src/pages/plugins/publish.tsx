@@ -24,8 +24,7 @@ import { stripMarkdownFrontmatter } from '@/features/skill/markdown-frontmatter'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { Pencil, RotateCcw } from 'lucide-react'
-import { packageFolderAsZip } from '@/features/publish/folder-zip'
-import { UploadZone } from '@/features/publish/upload-zone'
+import { PluginPackageUploadZone } from '@/features/plugin/plugin-package-upload-zone'
 import { PublishSettingsPanel } from '@/features/publish/publish-settings-panel'
 import { PublishConfirmDialog, type PublishConfirmSummary } from '@/features/publish/publish-confirm-dialog'
 import { PresentationEditor } from '@/features/publish/presentation-editor'
@@ -125,7 +124,6 @@ function PluginPublishForm() {
   const [sourceType, setSourceType] = useState<PluginSubmissionSourceType>('zip')
   const [gitUrl, setGitUrl] = useState('')
   const [packageFile, setPackageFile] = useState<File | null>(null)
-  const [isPackaging, setIsPackaging] = useState(false)
   const [preview, setPreview] = useState<PluginPreviewResult | null>(null)
   const [previewStatus, setPreviewStatus] = useState<'idle' | 'reading' | 'ready' | 'error'>('idle')
   const [previewError, setPreviewError] = useState<string | undefined>(undefined)
@@ -201,7 +199,7 @@ function PluginPublishForm() {
   const previewShortDescription = shortSource === 'custom' ? shortDescription : packageShortDescription
   const previewOverview = overviewSource === 'custom' ? overview : packageOverview
   /** 正在解析包体时概览还不可知：与技能页同一条「读取中」表达，不要先甩一个空态出来。 */
-  const readingOverview = overviewSource === 'package' && (previewStatus === 'reading' || isPackaging)
+  const readingOverview = overviewSource === 'package' && previewStatus === 'reading'
   const overviewPreviewFailed = overviewSource === 'package' && previewStatus === 'error'
   const targetMismatch = isUpdate && preview !== null && (
     pluginSlugFromPackageName(preview.name) !== updateSlug
@@ -215,7 +213,7 @@ function PluginPublishForm() {
   const spaceUnavailable = prefill.length > 0 && namespaces.isSuccess
     && !spaces.some(space => space.slug === namespace)
   const canProceed = sourceValue.length > 0 && previewReady && namespace.length > 0
-    && !spaceUnavailable && !isPackaging && !submitting && avatarEdit.ready
+    && !spaceUnavailable && !submitting && avatarEdit.ready
     && displayName.trim().length <= 200 && !readingHistory && !historyFailed
     && !shortInvalid && !overviewInvalid && !targetMismatch && !targetUnavailable
 
@@ -249,36 +247,12 @@ function PluginPublishForm() {
   }
 
   const handleFileSelect = (file: File) => {
-    setIsPackaging(false)
     setPackageFile(file)
     void runPreview({ kind: 'zip', file })
   }
 
-  const handleFolderSelect = async (files: File[]) => {
-    const current = ++generation.current
-    setIsPackaging(true)
-    setPreview(null)
-    setPreviewStatus('idle')
-    setPreviewError(undefined)
-    try {
-      const zip = await packageFolderAsZip(files)
-      if (current !== generation.current) return
-      setIsPackaging(false)
-      handleFileSelect(zip)
-    } catch (cause) {
-      if (current === generation.current) {
-        setPreviewStatus('error')
-        setPreviewError(t('publish.folderPackagingFailed'))
-      }
-      console.error('Plugin folder packaging failed', cause)
-    } finally {
-      if (current === generation.current) setIsPackaging(false)
-    }
-  }
-
   const handleRemoveFile = () => {
     generation.current += 1
-    setIsPackaging(false)
     setPackageFile(null)
     setPreview(null)
     setPreviewStatus('idle')
@@ -291,7 +265,6 @@ function PluginPublishForm() {
 
   const handleSourceChange = (value: string) => {
     generation.current += 1
-    setIsPackaging(false)
     setSourceType(value as PluginSubmissionSourceType)
     setPreview(null)
     setPreviewStatus('idle')
@@ -560,18 +533,14 @@ function PluginPublishForm() {
               )}
 
               <TabsContent value="zip" className="space-y-2">
-                <UploadZone
+                <PluginPackageUploadZone
                   formatHint={t('plugin.submit.source.package.hint')}
                   previewErrorFallbackKey="plugin.submit.preview.failed"
                   analyticsId="plugin.package.select"
-                  folderAnalyticsId="plugin.package.folder.select"
-                  pickerAnalyticsId="plugin.package.folder.open"
                   selectedFile={packageFile}
                   previewStatus={packageFile ? previewStatus : 'idle'}
                   previewError={previewError}
-                  isPackaging={isPackaging}
                   onFileSelect={handleFileSelect}
-                  onFolderSelect={handleFolderSelect}
                   onRemove={handleRemoveFile}
                   disabled={submitting || ownerReadOnly}
                 />
@@ -603,6 +572,7 @@ function PluginPublishForm() {
                 className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground"
               >
                 <p className="font-medium text-foreground">{t('plugin.submit.build.artifact.title')}</p>
+                <p className="mt-1">{t('plugin.submit.build.artifact.body')}</p>
               </div>
             )}
           </section>
@@ -767,7 +737,7 @@ function PluginPublishForm() {
             className="w-full text-primary-foreground disabled:text-primary-foreground sm:w-auto sm:min-w-40"
             size="lg"
             onClick={handleNext}
-            disabled={submitting || ownerReadOnly || targetUnavailable || isPackaging || previewStatus === 'reading' || (!avatarOnly && readingHistory) || !avatarEdit.ready || (avatarOnly && !canSaveAvatar)}
+            disabled={submitting || ownerReadOnly || targetUnavailable || previewStatus === 'reading' || (!avatarOnly && readingHistory) || !avatarEdit.ready || (avatarOnly && !canSaveAvatar)}
           >
             {submitting ? t('plugin.submit.action.submitting') : t(avatarOnly ? 'publish.saveAvatar' : 'plugin.submit.action.next')}
           </Button>

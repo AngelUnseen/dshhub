@@ -29,8 +29,8 @@ async function until(read, signal) {
 }
 async function run(ctx, root, signal) {
   await until(() => ctx.skillhub.getLocalRuntimeStatus()?.state === 'ready', signal);
-  assert.equal(await realpath(ctx.clientModules.clientPath('skillhub-dsh')),
-    await realpath(join(root, 'home/profiles/skillhub-m0/node_modules/skillhub-dsh/lib/client.js')));
+  assert.equal(await realpath(ctx.clientModules.clientPath('@scb/dshhub-dsh')),
+    await realpath(join(root, 'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh/lib/client.js')));
   const project = join(root, 'cancellation-project'); await mkdir(project);
   const workspace = await ctx.workspaceRegistry.create(project);
   const session = await ctx.sessionController.create({ workspaceId: workspace.id, agentPreset: 'standard' });

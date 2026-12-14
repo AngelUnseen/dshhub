@@ -156,10 +156,10 @@ Install and manage Agent skills from the command line:
 
 ```bash
 # Install CLI
-npm install -g dshhub
+npm install -g @scb/dshhub
 
 # Or run directly
-npx dshhub@latest version
+npx @scb/dshhub@latest version
 
 # Login
 dshhub login --token sk_xxx --registry https://skill.xfyun.cn
@@ -537,7 +537,7 @@ git clone https://github.com/anthropics/skills
 # ...and publish it into your private DSHHub registry
 export DSHHUB_REGISTRY=https://dshhub.your-company.com
 export DSHHUB_TOKEN=YOUR_API_TOKEN
-npx dshhub@latest publish ./skills/<category>/<skill-name>
+npx @scb/dshhub@latest publish ./skills/<category>/<skill-name>
 ```
 
 > ⚖️ **Licensing**: honor each skill's own license when republishing. Most skills in
@@ -570,7 +570,7 @@ npx clawhub install my-namespace--my-skill
 # Publishing uses the first-party DSHHub CLI
 export DSHHUB_REGISTRY=https://dshhub.your-company.com
 export DSHHUB_TOKEN=YOUR_API_TOKEN
-npx dshhub@latest publish ./my-skill --namespace my-space
+npx @scb/dshhub@latest publish ./my-skill --namespace my-space
 ```
 
 `my-space--my-skill` is the canonical compat slug. DSHHub parses it as

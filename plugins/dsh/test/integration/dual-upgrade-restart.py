@@ -34,7 +34,7 @@ if args.replacement_tarball:
  assert args.replacement_tarball.is_file()
  with tarfile.open(args.replacement_tarball) as archive:
   replacement=json.load(archive.extractfile('package/package.json'))
-  assert replacement['name']=='skillhub-dsh'
+  assert replacement['name']=='@scb/dshhub-dsh'
 (root/'update-state').write_text('current')
 out=root/'recovery-result';out.mkdir(exist_ok=False)
 children=[]
@@ -54,7 +54,7 @@ def start_host(port,first,bin_path=None,log_name=None):
  if first and args.crash:env['DSH_UPGRADE_CRASH_FIXTURE']='1'
  logpath=out/(log_name or ('host-initial.log' if first else 'host-restarted.log'))
  log=open(logpath,'w')
- installed=root/'home/profiles/skillhub-m0/node_modules/skillhub-dsh'
+ installed=root/'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh'
  ids=re.findall(r'^\s*- id: (\S+)$',(installed/'cordis.patch.yml').read_text(),re.M)
  assert len(ids)==1 and ids[0] in ['skillhub','astron-skillhub']
  overlay=out/'source.yml';overlay.write_text(f'- id: {ids[0]}\n  config:\n    registryUrl: http://127.0.0.1:43219\n')
@@ -95,7 +95,7 @@ try:
   env_install=dict(os.environ,HOME=str(root/'native-install-home'),USERPROFILE=str(root/'native-install-home'),DSH_HOME=str(root/'home'),DSH_AGENTS_HOME=str(root/'agents'))
   with (out/'replace-package.log').open('w') as install_log:
    subprocess.run([node,str(root/'node_modules/@deepseek-ai/dsh/lib/bin.js'),'plugin','--profile','skillhub-m0','add',str(args.replacement_tarball),'--ignore-scripts'],cwd=root,env=env_install,stdout=install_log,stderr=install_log,check=True,timeout=120)
-  installed=root/'home/profiles/skillhub-m0/node_modules/skillhub-dsh'
+  installed=root/'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh'
   with tarfile.open(args.replacement_tarball) as archive:
    for relative in ['lib/index.js','lib/local-core.js','lib/client.js','lib/typert.host.js','lib/typert.remote-client.js','cordis.patch.yml']:
     assert (installed/relative).read_bytes()==archive.extractfile('package/'+relative).read()
@@ -106,7 +106,7 @@ try:
   pending_inventory=inventory.read_bytes()
   intermediate,_=start_host(0,False,args.unsupported_dsh_bin,'host-unsupported.log')
   rejection=(out/'host-unsupported.log').read_text()
-  assert 'skipping profile bundle "skillhub-dsh"' in rejection and 'Exact-version exemption: not active' in rejection
+  assert 'skipping profile bundle "@scb/dshhub-dsh"' in rejection and 'Exact-version exemption: not active' in rejection
   intermediate.terminate();intermediate.wait(timeout=30)
   assert journal.read_bytes()==pending_journal and inventory.read_bytes()==pending_inventory
   assert [p.exists() for p in targets]==target_states

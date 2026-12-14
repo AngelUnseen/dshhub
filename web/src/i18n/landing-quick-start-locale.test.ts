@@ -64,10 +64,10 @@ describe('landing quick start locales', () => {
 
   it('exposes CLI install command in both locales', () => {
     expect(zh.landing.quickStart.tabs.cli).toBe('CLI')
-    expect(zh.landing.quickStart.cli.command).toBe('npm i -g dshhub')
+    expect(zh.landing.quickStart.cli.command).toBe('npm i -g @scb/dshhub')
     expect(zh.landing.quickStart.cli.description).toBe('安装 DSHHub CLI 到本地，后续可运行 dshhub install 安装技能')
     expect(en.landing.quickStart.tabs.cli).toBe('CLI')
-    expect(en.landing.quickStart.cli.command).toBe('npm i -g dshhub')
+    expect(en.landing.quickStart.cli.command).toBe('npm i -g @scb/dshhub')
     expect(en.landing.quickStart.cli.description).toBe('Install the DSHHub CLI locally to run dshhub install for skills.')
   })
 })

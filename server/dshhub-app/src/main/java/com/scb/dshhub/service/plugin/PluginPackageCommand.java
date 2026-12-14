@@ -12,8 +12,8 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
  *
  * @param source           提交来源，只可能是 {@link PluginSubmitSource#ZIP} 或 {@link PluginSubmitSource#GIT}
  * @param originalFilename 上传文件名，仅用于日志与错误上下文
- * @param bytes            zip 字节；git 来源为 {@code null}
- * @param gitUrl           仓库地址；zip 来源为 {@code null}
+ * @param bytes            上传的 tarball 字节（{@code npm pack} 产物）；git 来源为 {@code null}
+ * @param gitUrl           仓库地址；上传来源为 {@code null}
  */
 public record PluginPackageCommand(PluginSubmitSource source,
                                    String originalFilename,
@@ -44,7 +44,8 @@ public record PluginPackageCommand(PluginSubmitSource source,
     /**
      * 解析来源类型：只认 {@code zip} / {@code git}，其余一律 400。
      *
-     * <p>{@code folder} 在浏览器侧先打成 ZIP，服务端只看到 {@code zip}；
+     * <p>{@code folder} 是历史值：插件页已不提供「选文件夹」（打包进去的 lockfile 会被判成
+     * 源码树），上传来源只剩「传一个 tarball」，值仍叫 {@code zip}。
      * {@code npm} 是历史来源，不再由本入口受理。
      */
     public static PluginSubmitSource parseSourceType(String raw) {

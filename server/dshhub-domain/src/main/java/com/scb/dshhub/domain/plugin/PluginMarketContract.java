@@ -109,7 +109,7 @@ public final class PluginMarketContract {
         /** 索引文档路径。 */
     public static final String INDEX_DOC_PATH = "/dsh/index.json";
 
-        /** design §7.4.1 A–F 族的同步错误码（原 51 条 + 后补 `PLUGIN_VALIDATION_BUNDLE_PATCH_MISSING`）。 */
+        /** design §7.4.1 A–F 族的同步错误码（原 51 条 + 后补若干条，见各处注释）。 */
     public static final Set<String> SYNCHRONOUS_ERROR_CODES = Set.of(
             "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING",
             "PLUGIN_VALIDATION_PACKAGE_JSON_INVALID",
@@ -133,6 +133,10 @@ public final class PluginMarketContract {
             // 服务端构建（V10003 起）：状态不允许重试构建 / 这个包根本构建不出来。
             "PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE",
             "PLUGIN_PACKAGE_BUILD_REQUIRED",
+            // 上传通道只收 npm pack 产出的 tarball：作者交 .zip 时该说的是「换个格式」，
+            // 不是 `PLUGIN_ARCHIVE_UNSAFE` 的「包含不安全的路径或链接」——那会让作者去查一个
+            // 根本不存在的问题。两者都是 400，但下一步动作完全不同，所以不复用。
+            "PLUGIN_PACKAGE_TGZ_REQUIRED",
             "PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING",
             "PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH",
             "PLUGIN_CONFLICT_BUMP_VERSION",
@@ -177,7 +181,7 @@ public final class PluginMarketContract {
 
     static {
                 // 用静态块构造，显式区分“对外发布的不可变集合”与上面两份冻结源快照
-                // （即同步 51 条与异步 3 条）。
+                // （即同步 53 条与异步 3 条）。
         java.util.Set<String> all = new java.util.HashSet<>(SYNCHRONOUS_ERROR_CODES);
         all.addAll(ASYNC_SCAN_ERROR_CODES);
         ALL_ERROR_CODES = Set.copyOf(all);

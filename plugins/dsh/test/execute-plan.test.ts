@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { realpath, mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import SkillHubService from 'skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 import { TogglePlans, UpgradePlans, RemovalPlans } from '../src/host/upgrade-plans.js';
 import type { PreparedNativeUpgrade } from '../src/host/local-runtime.js';
 

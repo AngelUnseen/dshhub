@@ -35,7 +35,7 @@ Also check proxy body and Scanner upload limits; multipart settings alone do not
 A: Use the first-party CLI:
 
 ```bash
-npm install -g dshhub
+npm install -g @scb/dshhub
 dshhub search pdf
 ```
 

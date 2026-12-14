@@ -20,7 +20,7 @@
 从仓库根目录准备一个新的环境：
 
 ```bash
-probe_root=$(mktemp -d -t skillhub-dsh-probe-XXXXXX)
+probe_root=$(mktemp -d -t dshhub-dsh-probe-XXXXXX)
 mkdir -p "$probe_root/native-install-home" "$probe_root/agents"
 probe_module="$probe_root/discovery-probe.mjs"
 cp "$PWD/plugins/dsh/test/integration/discovery-probe.mjs" "$probe_module"

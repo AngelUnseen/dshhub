@@ -8,7 +8,7 @@ export function releasePolicy(pkg: { name: unknown; version: unknown; private?: 
   const match = typeof pkg.version === 'string' && versionPattern.exec(pkg.version);
   if (!match || match[0] !== pkg.version || match[1]?.split('.').some(part => /^0[0-9]+$/.test(part))) throw new Error('Invalid release version');
   if (tag !== `dsh-v${pkg.version}`) throw new Error('Tag must exactly match the plugin version');
-  if (pkg.name !== 'skillhub-dsh') throw new Error('Unexpected DSH package name');
+  if (pkg.name !== '@scb/dshhub-dsh') throw new Error('Unexpected DSH package name');
   if (publish && pkg.private !== false) throw new Error('Release package must explicitly set private: false');
   return { version: pkg.version, package_name: pkg.name, dist_tag: match[1] ? 'next' : 'latest' };
 }

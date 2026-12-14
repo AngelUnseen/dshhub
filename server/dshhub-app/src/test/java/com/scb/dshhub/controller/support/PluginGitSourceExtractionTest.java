@@ -11,7 +11,7 @@ import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
-import com.scb.dshhub.infra.plugin.archive.SafeZipExtractor;
+import com.scb.dshhub.infra.plugin.archive.SafeTarballExtractor;
 import com.scb.dshhub.infra.plugin.git.GitPreflightResult;
 import com.scb.dshhub.infra.plugin.git.GitRepositoryExporter;
 import com.scb.dshhub.infra.plugin.git.GitResolvedRef;
@@ -50,8 +50,8 @@ class PluginGitSourceExtractionTest {
 
     private PluginPackageArchiveExtractor extractor() {
         ArchiveLimits limits = limits();
-        return new PluginPackageArchiveExtractor(new SafeZipExtractor(), limits,
-                new GitRepositoryExporter(resolver, gitConfig(), limits));
+        return new PluginPackageArchiveExtractor(new SafeTarballExtractor(),
+                limits, new GitRepositoryExporter(resolver, gitConfig(), limits));
     }
 
     /** 只放开示例 host：其它 host 仍按白名单拒绝，避免测试绕过真实闸门。 */

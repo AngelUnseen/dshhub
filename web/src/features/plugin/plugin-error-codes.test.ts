@@ -19,8 +19,10 @@ describe('T01 frozen errorCode set (§7.4.1)', () => {
     // 与 `PLUGIN_PACKAGE_BUILD_REQUIRED`——前者是「只有构建失败才可重试」的冲突码，
     // 后者是「这个包必须先在服务端构建」的受理时拒绝码。两者都是新的失败形态，
     // 不登记就会塌成通用兜底句，作者不知道下一步该改包还是该点重试。
-    expect(PLUGIN_ERROR_CODES).toHaveLength(55)
-    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(55)
+    // 上传通道改收 npm pack 的 tarball 后又加 1 条（55 → 56）：`PLUGIN_PACKAGE_TGZ_REQUIRED`
+    // 与 `PLUGIN_ARCHIVE_UNSAFE` 分开，才不会把「请改用 .tgz」说成「包里有不安全路径」。
+    expect(PLUGIN_ERROR_CODES).toHaveLength(56)
+    expect(new Set(PLUGIN_ERROR_CODES).size).toBe(56)
     expect(PLUGIN_ERROR_CODES.slice(-3)).toEqual([
       'PLUGIN_SCAN_RED_LINE',
       'PLUGIN_SCAN_FAILED',

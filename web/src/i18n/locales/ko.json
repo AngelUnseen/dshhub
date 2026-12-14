@@ -140,7 +140,7 @@
       },
       "cli": {
         "description": "DSHHub CLI를 로컬에 설치하면 dshhub install 명령어로 스킬을 설치할 수 있습니다.",
-        "command": "npm i -g dshhub"
+        "command": "npm i -g @scb/dshhub"
       },
       "agent": {
         "description": "에이전트에 프롬프트를 보내 DSHHub 레지스트리를 설정하세요",
@@ -149,8 +149,8 @@
       },
       "human": {
         "description": "DSHHub CLI로 스킬을 검색하고 설치하세요",
-        "command": "npx dshhub@latest search <keyword> --registry https://www.example.com",
-        "commandTemplate": "npx dshhub@latest search <keyword> --registry {{url}}"
+        "command": "npx @scb/dshhub@latest search <keyword> --registry https://www.example.com",
+        "commandTemplate": "npx @scb/dshhub@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
@@ -4481,7 +4481,7 @@
           "parsed": "분석 완료 {{name}}@{{version}}"
         },
         "package": {
-          "hint": "로컬에서 빌드한 산출물이어야 합니다"
+          "hint": "npm pack이 만든 .tgz(.tar.gz)여야 합니다"
         }
       },
       "displayName": "표시 이름",
@@ -4502,7 +4502,8 @@
       },
       "build": {
         "artifact": {
-          "title": "로컬에서 build + package 후 업로드하세요"
+          "title": "로컬에서 build + package 후 업로드하세요",
+          "body": "로컬에서 build 후 npm pack하고, 생성된 .tgz를 그대로 업로드하세요. 이 tarball만 받으며, 소스 트리나 .zip은 거부됩니다."
         }
       },
       "warning": {
@@ -4608,6 +4609,18 @@
       "shortDescriptionPlaceholder": "이 플러그인이 해결하는 문제를 한 문장으로 설명하세요",
       "presentation": {
         "fromPackage": "현재 플러그인 패키지에서 가져옴"
+      },
+      "upload": {
+        "dragHint": "여기에 .tgz를 놓으세요",
+        "dropHint": "놓아서 패키지를 읽습니다",
+        "selectFile": ".tgz 패키지 선택",
+        "formatHint": "npm pack이 만든 .tgz(.tar.gz)만 받습니다",
+        "errors": {
+          "singleFile": "한 번에 패키지 파일 하나만 선택할 수 있습니다.",
+          "packageRequired": ".tgz(.tar.gz) 형식의 플러그인 패키지를 선택하세요.",
+          "folderNotSupported": "폴더와 .zip은 업로드할 수 없습니다. 로컬에서 빌드하고 npm pack한 뒤 생성된 .tgz를 업로드하세요.",
+          "emptySelection": "파일을 읽지 못했습니다. 다시 선택하세요."
+        }
       }
     },
     "error": {
@@ -4672,7 +4685,8 @@
       "scanInvalidReport": "검사 보고서를 해석할 수 없습니다",
       "unknown": "작업이 완료되지 않았습니다. 나중에 다시 시도하거나 관리자에게 문의하세요",
       "buildNotRetryable": "이 버전은 빌드를 다시 시도할 수 없습니다",
-      "buildRequired": "업로드한 패키지가 빌드 산출물이 아닙니다(lockfile 이 남아 있거나 선언된 진입 파일이 없음). 먼저 로컬에서 빌드한 뒤 산출물을 업로드하세요."
+      "buildRequired": "업로드한 패키지가 빌드 산출물이 아닙니다(lockfile 이 남아 있거나 선언된 진입 파일이 없음). 먼저 로컬에서 빌드한 뒤 산출물을 업로드하세요.",
+      "tgzRequired": "npm pack이 만든 .tgz(.tar.gz)만 받습니다. 먼저 로컬에서 빌드하고 npm pack한 뒤 해당 tarball을 업로드하세요."
     },
     "visibility": {
       "registry": "npm 레지스트리 {{registry}}",

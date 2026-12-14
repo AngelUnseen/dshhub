@@ -35,7 +35,7 @@ dshhub:
 A: 优先使用第一方 CLI：
 
 ```bash
-npm install -g dshhub
+npm install -g @scb/dshhub
 dshhub search pdf
 ```
 

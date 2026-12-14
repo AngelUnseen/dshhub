@@ -19,7 +19,7 @@ try {
   assert.equal(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('skillhub:')).length), 0);
   await page.getByRole('button', { name: 'Configure later', exact: true }).click();
   await page.getByText('Plugins', { exact: true }).click();
-  await page.getByText('skillhub-dsh', { exact: true }).first().click();
+  await page.getByText('@scb/dshhub-dsh', { exact: true }).first().click();
   const form = page.getByRole('form', { name: 'SkillHub 配置' });
   await form.waitFor();
   if (phase === 'save') {

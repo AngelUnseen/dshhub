@@ -20,7 +20,7 @@ page.on('pageerror', error => errors.push(error.message.replace(/token=[^\s&]+/g
 const requests = async () => (await readFile(log, 'utf8').catch(error => { if (error.code === 'ENOENT') return ''; throw error; })).trim().split('\n').filter(Boolean).map(line => JSON.parse(line));
 async function settings() {
   await page.getByText('Plugins', { exact: true }).click();
-  await page.getByText('skillhub-dsh', { exact: true }).first().click();
+  await page.getByText('@scb/dshhub-dsh', { exact: true }).first().click();
   const form = page.getByRole('form', { name: 'SkillHub 配置' });
   await form.waitFor();
   return form;

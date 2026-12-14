@@ -66,7 +66,7 @@ async function runStage(stage: string, args: string[], options: { cwd: string; e
 }
 
 test('published tarball core installs and reconciles under Node outside the repository', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-dsh-packed-core-')));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-dsh-packed-core-')));
   const packageRoot = fileURLToPath(new URL('..', import.meta.url));
   const cliRequire = createRequire(new URL('../../../cli/package.json', import.meta.url));
   const zipSync = cliRequire('fflate').zipSync as (files: Record<string, Uint8Array>) => Uint8Array;

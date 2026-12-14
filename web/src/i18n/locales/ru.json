@@ -140,7 +140,7 @@
       },
       "cli": {
         "description": "Установите DSHHub CLI локально, чтобы выполнять dshhub install для скиллов.",
-        "command": "npm i -g dshhub"
+        "command": "npm i -g @scb/dshhub"
       },
       "agent": {
         "description": "Отправьте промпт своему Agent, чтобы настроить DSHHub Registry",
@@ -149,8 +149,8 @@
       },
       "human": {
         "description": "Используйте DSHHub CLI для поиска и установки Skills",
-        "command": "npx dshhub@latest search <keyword> --registry https://www.example.com",
-        "commandTemplate": "npx dshhub@latest search <keyword> --registry {{url}}"
+        "command": "npx @scb/dshhub@latest search <keyword> --registry https://www.example.com",
+        "commandTemplate": "npx @scb/dshhub@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
@@ -4487,7 +4487,7 @@
           "parsed": "Разобрано {{name}}@{{version}}"
         },
         "package": {
-          "hint": "Это должен быть результат локальной сборки"
+          "hint": "Это должен быть .tgz (или .tar.gz) из npm pack"
         }
       },
       "displayName": "Отображаемое имя",
@@ -4508,7 +4508,8 @@
       },
       "build": {
         "artifact": {
-          "title": "Сначала build + package локально, затем загрузите"
+          "title": "Сначала build + package локально, затем загрузите",
+          "body": "Соберите локально, выполните npm pack и загрузите полученный .tgz как есть. Принимается только этот tarball — исходное дерево или .zip отклоняются."
         }
       },
       "warning": {
@@ -4614,6 +4615,18 @@
       "shortDescriptionPlaceholder": "Одно предложение о том, какую задачу решает плагин",
       "presentation": {
         "fromPackage": "Из текущего пакета плагина"
+      },
+      "upload": {
+        "dragHint": "Перетащите сюда .tgz",
+        "dropHint": "Отпустите, чтобы прочитать пакет",
+        "selectFile": "Выбрать пакет .tgz",
+        "formatHint": "Принимается только .tgz (или .tar.gz) из npm pack",
+        "errors": {
+          "singleFile": "За один раз можно выбрать только один файл пакета.",
+          "packageRequired": "Выберите пакет плагина в формате .tgz (или .tar.gz).",
+          "folderNotSupported": "Папки и .zip загружать нельзя: соберите локально, выполните npm pack и загрузите полученный .tgz.",
+          "emptySelection": "Файл не прочитан. Выберите снова."
+        }
       }
     },
     "error": {
@@ -4678,7 +4691,8 @@
       "scanInvalidReport": "Отчёт проверки не удалось разобрать",
       "unknown": "Операция не завершена; повторите позже или обратитесь к администратору",
       "buildNotRetryable": "Для этой версии повторная сборка недоступна",
-      "buildRequired": "Загруженный пакет не является собранным артефактом (в нём остался lockfile или отсутствует объявленный входной файл). Соберите пакет локально и загрузите результат."
+      "buildRequired": "Загруженный пакет не является собранным артефактом (в нём остался lockfile или отсутствует объявленный входной файл). Соберите пакет локально и загрузите результат.",
+      "tgzRequired": "Принимается только tarball, созданный npm pack (.tgz / .tar.gz). Соберите локально, выполните npm pack и загрузите этот .tgz."
     },
     "visibility": {
       "registry": "Реестр npm {{registry}}",

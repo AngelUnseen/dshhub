@@ -33,7 +33,7 @@ try {
   await drawer.getByRole('button', { name: '关闭技能详情', exact: true }).click();
   const changeSource = async (address) => {
     await page.getByText('Plugins', { exact: true }).click();
-    await page.getByText('skillhub-dsh', { exact: true }).first().click();
+    await page.getByText('@scb/dshhub-dsh', { exact: true }).first().click();
     const form = page.getByRole('form', { name: 'SkillHub 配置' });
     await form.getByRole('textbox', { name: 'Registry 地址' }).fill(address);
     await form.getByRole('button', { name: '保存配置', exact: true }).click();

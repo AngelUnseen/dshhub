@@ -22,7 +22,7 @@
 ## 1. 安装 CLI 并选择注册中心
 
 ```bash
-npm install -g dshhub
+npm install -g @scb/dshhub
 dshhub version
 ```
 

@@ -58,8 +58,8 @@ const pluginRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const fixtureRoot = join(pluginRoot, 'test/integration');
 const dshBin = join(root, 'node_modules/@deepseek-ai/dsh/lib/bin.js');
 await access(dshBin);
-await access(join(root, 'home/profiles/skillhub-m0/node_modules/skillhub-dsh/lib/client.js'));
-const installedPatch = await readFile(join(root, 'home/profiles/skillhub-m0/node_modules/skillhub-dsh/cordis.patch.yml'), 'utf8');
+await access(join(root, 'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh/lib/client.js'));
+const installedPatch = await readFile(join(root, 'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh/cordis.patch.yml'), 'utf8');
 const loaderIds = [...installedPatch.matchAll(/^\s*- id: (\S+)$/gm)].map(match => match[1]);
 if (loaderIds.length !== 1 || !['astron-skillhub', 'skillhub'].includes(loaderIds[0])) {
   throw new Error('Expected the current or retained development package Loader ID');
@@ -99,7 +99,7 @@ const patch = join(run, 'observer.yml');
 const config = { root, ...(values.probe === 'skill-toggle-watch-off' ? { watchOff: true } : {}), ...(['plugin-lifecycle', 'plugin-coexistence'].includes(values.probe) ? { bundle: true } : {}),
   ...(values.probe === 'plugin-coexistence' ? { referencePackage: '@cocofhu/skillhub' } : {}) };
 if (runtimeProbe) {
-  const installedPackage = join(root, 'home/profiles/skillhub-m0/node_modules/skillhub-dsh');
+  const installedPackage = join(root, 'home/profiles/skillhub-m0/node_modules/@scb/dshhub-dsh');
   const manifest = JSON.parse(await readFile(join(installedPackage, 'package.json'), 'utf8'));
   Object.assign(config, { output: resultName, pluginEntry: join(installedPackage, 'lib/index.js'),
     hostPackages: ['@deepseek-ai/dsh', '@deepseek-ai/dsh-app-boot', ...Object.keys(manifest.peerDependencies),

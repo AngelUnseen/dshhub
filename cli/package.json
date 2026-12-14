@@ -1,5 +1,5 @@
 {
-  "name": "dshhub",
+  "name": "@scb/dshhub",
   "version": "0.4.0",
   "description": "Manage and install skills for AI coding agents",
   "keywords": [
@@ -40,6 +40,9 @@
     "typecheck": "tsc --noEmit",
     "prelint": "bun run scripts/generate-pkg-info.ts",
     "lint": "eslint src test --ext .ts"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {
     "cac": "^6.7.14",

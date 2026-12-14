@@ -150,7 +150,7 @@
       },
       "cli": {
         "description": "安装 DSHHub CLI 到本地，后续可运行 dshhub install 安装技能",
-        "command": "npm i -g dshhub"
+        "command": "npm i -g @scb/dshhub"
       },
       "agent": {
         "description": "发送提示词给你的 Agent，以设置DSHHub Registry",
@@ -159,8 +159,8 @@
       },
       "human": {
         "description": "使用 DSHHub CLI 搜索和安装技能",
-        "command": "npx dshhub@latest search <keyword> --registry https://www.example.com",
-        "commandTemplate": "npx dshhub@latest search <keyword> --registry {{url}}"
+        "command": "npx @scb/dshhub@latest search <keyword> --registry https://www.example.com",
+        "commandTemplate": "npx @scb/dshhub@latest search <keyword> --registry {{url}}"
       },
       "steps": {
         "configureEnv": {
@@ -4481,7 +4481,7 @@
           "parsed": "已解析 {{name}}@{{version}}"
         },
         "package": {
-          "hint": "必须是本地构建后的产物"
+          "hint": "必须是 npm pack 产出的 .tgz（或 .tar.gz）"
         }
       },
       "displayName": "显示名称",
@@ -4502,7 +4502,8 @@
       },
       "build": {
         "artifact": {
-          "title": "先本地 build + package 再上传"
+          "title": "先本地 build + package 再上传",
+          "body": "本地 build 之后执行 npm pack，把生成的 .tgz 直接传上来。平台只收这个 tarball：打包源码目录或压成 .zip 都会被拒。"
         }
       },
       "warning": {
@@ -4608,6 +4609,18 @@
       "shortDescriptionPlaceholder": "一句话说明这个插件解决什么问题",
       "presentation": {
         "fromPackage": "来自当前插件包"
+      },
+      "upload": {
+        "dragHint": "将 .tgz 拖到这里",
+        "dropHint": "松开以读取包文件",
+        "selectFile": "选择 .tgz 包文件",
+        "formatHint": "只接受 npm pack 产出的 .tgz（或 .tar.gz）",
+        "errors": {
+          "singleFile": "每次只能选择一个包文件。",
+          "packageRequired": "请选择 .tgz（或 .tar.gz）格式的插件包。",
+          "folderNotSupported": "不支持直接上传文件夹或 .zip：请先本地构建，再手动 npm pack，上传生成的 .tgz。",
+          "emptySelection": "未读取到文件，请重新选择。"
+        }
       }
     },
     "error": {
@@ -4672,7 +4685,8 @@
       "scanInvalidReport": "扫描报告无法解析",
       "unknown": "操作未完成，请稍后重试或联系管理员",
       "buildNotRetryable": "该版本不支持重试构建",
-      "buildRequired": "上传的包不是构建产物（包内仍含 lockfile，或缺少清单声明的入口文件）。请先在本地构建，再上传构建产物。"
+      "buildRequired": "上传的包不是构建产物（包内仍含 lockfile，或缺少清单声明的入口文件）。请先在本地构建，再上传构建产物。",
+      "tgzRequired": "只接受 npm pack 产出的 .tgz（或 .tar.gz）。请先在本地构建，再 npm pack 后上传该 tarball。"
     },
     "visibility": {
       "registry": "npm 仓库地址 {{registry}}",

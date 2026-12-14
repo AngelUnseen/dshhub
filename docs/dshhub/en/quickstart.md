@@ -22,7 +22,7 @@ Run commands in a terminal and first change to the project root that the target 
 ## 1. Install the CLI and select a registry
 
 ```bash
-npm install -g dshhub
+npm install -g @scb/dshhub
 dshhub version
 ```
 

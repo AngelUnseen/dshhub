@@ -3,7 +3,7 @@
  * （tasks.md T01 第 4 项，design §7.4.1 与 §16 S22）。
  *
  * 规则：
- * - 同步错误码 55 条 + 3 条异步扫描终态码，共 58 条，与服务端
+ * - 同步错误码 56 条 + 3 条异步扫描终态码，共 59 条，与服务端
  *   `PluginMarketContract#ERROR_CODES` 逐条对齐（差集必须为空，见 `plugin-error-codes-parity.test.ts`）；
  *   发布后名称冻结，只能新增、不能改名。
  *   黑名单 / 软删 / 释放包名三条随能力下线一并删除（V10004），归档冲突补齐一条。
@@ -35,6 +35,9 @@ export const PLUGIN_ERROR_CODES = [
   'PLUGIN_CONFLICT_PUBLISH_NOT_RETRYABLE',
   'PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE',
   'PLUGIN_PACKAGE_BUILD_REQUIRED',
+  // 上传通道只收 npm pack 的 tarball：交 .zip 是「换个格式」，不是「包不安全」。
+  // 两者都是 400，但分开的码才指向对的下一步（作者要跑 npm pack，不是去查路径）。
+  'PLUGIN_PACKAGE_TGZ_REQUIRED',
   'PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING',
   'PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH',
   'PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING',
@@ -125,6 +128,7 @@ const CODE_TO_I18N_KEY: Readonly<Record<PluginErrorCode, string>> = {
   PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE: 'plugin.error.buildNotRetryable',
   // 服务端已把「缺哪个入口 / 要跑什么命令」写进 msg；前端只借键补一句动作引导。
   PLUGIN_PACKAGE_BUILD_REQUIRED: 'plugin.error.buildRequired',
+  PLUGIN_PACKAGE_TGZ_REQUIRED: 'plugin.error.tgzRequired',
   PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING: 'plugin.error.publishArtifactMissing',
   PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH: 'plugin.error.stagedPackageMismatch',
   PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING: 'plugin.error.visibilityWidenPending',
@@ -184,6 +188,8 @@ const CODE_TO_GUIDANCE: Readonly<Record<PluginErrorCode, PluginErrorGuidance>> =
   // 构建失败只能用「重试构建」按钮修，没有别的动作可引导。
   PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE: 'NONE',
   PLUGIN_PACKAGE_BUILD_REQUIRED: 'FIX_PACKAGE_JSON',
+  // 动作是「重打一个包」，与补丁/格式类同属 FIX_ARCHIVE。
+  PLUGIN_PACKAGE_TGZ_REQUIRED: 'FIX_ARCHIVE',
   PLUGIN_CONFLICT_PUBLISH_ARTIFACT_MISSING: 'CONTACT_ADMIN',
   PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH: 'CONTACT_ADMIN',
   PLUGIN_CONFLICT_VISIBILITY_WIDEN_PENDING: 'NONE',
@@ -327,4 +333,13 @@ export function pluginBumpVersionHintKey(sourceType: unknown): string {
  * 为什么不一律采用服务端原文：其余稳定码的 `msg` 是英文句子或更粗的表述，
  * 采用它会让界面出现「有中文键却显示英文」的半截文案。
  */
-export const PLUGIN_SERVER_COPY_CODES: ReadonlySet<string> = new Set(['PLUGIN_PACKAGE_BUILD_REQUIRED'])
+/**
+ * 原文由服务端拼的码：原因逐包不同，前端给不出更准的一句。
+ *
+ * <p>`PLUGIN_PACKAGE_TGZ_REQUIRED` 也在这里——服务端已经本地化「只接受 npm pack 的 .tgz」，
+ * 前端再写一句只会变成第二份文案。
+ */
+export const PLUGIN_SERVER_COPY_CODES: ReadonlySet<string> = new Set([
+  'PLUGIN_PACKAGE_BUILD_REQUIRED',
+  'PLUGIN_PACKAGE_TGZ_REQUIRED',
+])

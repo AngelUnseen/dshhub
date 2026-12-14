@@ -105,8 +105,8 @@ This section targets `0.6.4`. First use `npm view` to confirm that the exact ver
 Query the exact npm version first and install only after confirming availability. Check the DSH/Node minimum requirements and actual Host dependency graph, stop the target Web Profile Host, then install the plugin. A verified local tarball can also be installed using the next section:
 
 ```sh
-npm view skillhub-dsh@0.6.4 version
-dsh plugin --profile skillhub-test add skillhub-dsh@0.6.4 --ignore-scripts
+npm view @scb/dshhub-dsh@0.6.4 version
+dsh plugin --profile skillhub-test add @scb/dshhub-dsh@0.6.4 --ignore-scripts
 dsh --profile skillhub-test --host 127.0.0.1 --port 0 --no-open
 ```
 
@@ -145,7 +145,7 @@ The Loader entry ID is `astron-skillhub`; `skillhub` is the Host/Remote service 
 
 ## Configure a Registry
 
-Open DSH **Plugins → skillhub-dsh → SkillHub 设置**.
+Open DSH **Plugins → @scb/dshhub-dsh → SkillHub 设置**.
 
 1. Select, add or edit a source in the **技能来源** card. Use an HTTP(S) instance base address. A deployment subpath is allowed; credentials, query parameters, fragments and API endpoint suffixes are not.
 2. Select **测试连接** (Test connection) to test the current draft URL without saving it. The result reports public catalog or basic-search availability and elapsed time. Requests have a 10-second timeout; failures can be retried. Editing the address clears the previous result. Success does not establish download or all optional-module availability.
@@ -215,7 +215,7 @@ Rollback uses a retained, verified compatible tarball and the same procedure. Re
 Disable/re-enable the package using its switch in DSH Plugins. To remove it:
 
 ```sh
-dsh plugin --profile skillhub-test remove skillhub-dsh
+dsh plugin --profile skillhub-test remove @scb/dshhub-dsh
 ```
 
 `remove` does not accept `--ignore-scripts`. Package removal does not uninstall skills or delete inventory and operation logs. For an uncertain result, query the original request; use **核验并恢复** when recovery is required.

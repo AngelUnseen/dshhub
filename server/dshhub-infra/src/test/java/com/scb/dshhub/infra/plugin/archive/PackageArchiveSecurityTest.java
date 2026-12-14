@@ -27,11 +27,14 @@ import org.junit.jupiter.api.Test;
 /**
  * 安全解包与规范化（design §7.6 / §9.1）。
  *
- * <p>tar 侧覆盖三类必须"整包拒绝"的输入：缺 {@code package/} 根、符号链接、特殊文件与路径穿越。
+ * <p>覆盖 tarball 侧必须"整包拒绝"的输入：缺 {@code package/} 根、符号链接、特殊文件、
+ * 路径穿越与压缩比失控。路径归一化、系统垃圾跳过与 {@code .git} 拒绝已收归
+ * {@code PluginPackageArchiveExtractor#toEntries}，对应断言在
+ * {@code PluginPackageArchiveExtractorTest}——规则搬家，证据跟着搬。
  *
- * <p>zip 侧只钉住读取器自己还拥有的两件事：压缩比上限与"原样交出条目名"。路径归一化、
- * 系统垃圾跳过与 {@code .git} 拒绝已收归 {@code PluginPackageArchiveExtractor#toEntries}，
- * 对应断言在 {@code PluginPackageArchiveExtractorTest}——规则搬家，证据跟着搬。
+ * <p>zip 侧曾在这里钉住压缩比与条目名校验。上传只收 npm pack 的 tarball 之后，zip 读取器
+ * 连同它的断言一并下线：留着一个没人调用的安全读取器，比没有它更危险。压缩比这条证据
+ * 因此改挂在 tarball 上——上限判定仍在 {@code BoundedEntryReader}。
  */
 class PackageArchiveSecurityTest {
 
@@ -40,7 +43,7 @@ class PackageArchiveSecurityTest {
                     8L * 1024L * 1024L);
 
     private final TarGzPackageReader tarReader = new TarGzPackageReader();
-    private final SafeZipExtractor zipExtractor = new SafeZipExtractor();
+    private final SafeTarballExtractor tarballExtractor = new SafeTarballExtractor();
     private final NpmTarballNormalizer normalizer = new NpmTarballNormalizer();
 
     @Test
@@ -151,28 +154,18 @@ class PackageArchiveSecurityTest {
     }
 
     @Test
-    @DisplayName("a zip whose expansion ratio blows up is rejected while reading")
-    void zipRejectsExpansionRatioBomb() throws IOException {
+    @DisplayName("a tarball whose expansion ratio blows up is rejected while reading")
+    void tarballRejectsExpansionRatioBomb() throws IOException {
         // 1 MiB 的零字节压缩后只有几百字节：压缩比闸门必须在读取时命中，而不是等整包进了堆再判。
+        // 上限判定在 BoundedEntryReader，压 bomb 这条证据不能随 zip 一起删。
         String zeros = new String(new byte[1024 * 1024], StandardCharsets.ISO_8859_1);
-        byte[] zip = zip(Map.of("bomb.bin", zeros));
+        byte[] tarball = tgz(Map.of("package/bomb.bin", zeros));
 
-        assertThatThrownBy(() -> zipExtractor.read(new ByteArrayInputStream(zip), LIMITS, zip.length))
+        assertThatThrownBy(() -> tarballExtractor.read(
+                new ByteArrayInputStream(tarball), LIMITS, tarball.length))
                 .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED");
                     assertThat(String.valueOf(error.details())).contains("maxRatio");
-                });
-    }
-
-    @Test
-    @DisplayName("a zip with no file entries is rejected instead of becoming an empty package")
-    void zipWithNoFilesIsRejected() throws IOException {
-        byte[] zip = zip(Map.of("empty/", ""));
-
-        assertThatThrownBy(() -> zipExtractor.read(new ByteArrayInputStream(zip), LIMITS, zip.length))
-                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
-                    assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_UNSAFE");
-                    assertThat(String.valueOf(error.details())).contains("EMPTY_ARCHIVE");
                 });
     }
 
@@ -233,27 +226,4 @@ class PackageArchiveSecurityTest {
         return buffer.toByteArray();
     }
 
-    private static byte[] zipWithJdkWriter(Map<String, String> entries) throws IOException {
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        try (java.util.zip.ZipOutputStream zip = new java.util.zip.ZipOutputStream(buffer)) {
-            for (Map.Entry<String, String> entry : new LinkedHashMap<>(entries).entrySet()) {
-                zip.putNextEntry(new java.util.zip.ZipEntry(entry.getKey()));
-                zip.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
-                zip.closeEntry();
-            }
-        }
-        return buffer.toByteArray();
-    }
-
-    private static byte[] zip(Map<String, String> entries) throws IOException {
-        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
-        try (ZipArchiveOutputStream zip = new ZipArchiveOutputStream(buffer)) {
-            for (Map.Entry<String, String> entry : new LinkedHashMap<>(entries).entrySet()) {
-                zip.putArchiveEntry(new ZipArchiveEntry(entry.getKey()));
-                zip.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
-                zip.closeArchiveEntry();
-            }
-        }
-        return buffer.toByteArray();
-    }
 }

@@ -74,9 +74,11 @@ class PluginMarketContractTest {
         // `PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE`（只有构建失败才可重试）与
         // `PLUGIN_PACKAGE_BUILD_REQUIRED`（这个包必须先在服务端构建）。两者都是新的失败形态，
         // 不登记就会塌成通用兜底句，作者不知道该改包还是该点重试。
-        assertEquals(52, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
+        // 上传通道改收 npm pack 的 tarball 后新增 1 条（52 → 53）：交 .zip 与「包不安全」
+        // 是两种失败，前者能靠换格式自愈，塌进 ARCHIVE_UNSAFE 会把作者引到错的排查方向。
+        assertEquals(53, PluginMarketContract.SYNCHRONOUS_ERROR_CODES.size());
         assertEquals(3, PluginMarketContract.ASYNC_SCAN_ERROR_CODES.size());
-        assertEquals(55, PluginMarketContract.ALL_ERROR_CODES.size());
+        assertEquals(56, PluginMarketContract.ALL_ERROR_CODES.size());
         for (String code : PluginMarketContract.ALL_ERROR_CODES) {
             assertTrue(code.matches("PLUGIN_[A-Z]+_[A-Z0-9_]+"), code);
         }
@@ -86,6 +88,7 @@ class PluginMarketContractTest {
         // PACKAGE 族由服务端构建引入：原因在「包本身要构建」，既不属 CONFLICT（不是坐标冲突），
         // 也不属 VALIDATION（包内容本身合法）。
         assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_PACKAGE_BUILD_REQUIRED"));
+        assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_PACKAGE_TGZ_REQUIRED"));
         assertTrue(PluginMarketContract.ALL_ERROR_CODES.contains("PLUGIN_CONFLICT_BUILD_NOT_RETRYABLE"));
         // 补丁缺失码已无生产方（不再固定要求根目录 `cordis.patch.yml`），但错误码族是冻结契约，
         // 前端码表仍按它取文案：保留在族里，且不得被新代码复用为“包内文件缺失”的通用出口。

@@ -12,7 +12,7 @@ const root = resolve(import.meta.dir, '..');
 const manifest = await Bun.file(join(root, 'package.json')).json();
 // The generator canonicalizes rootDir; source paths must use the same spelling
 // when the temporary directory is a symlink (for example /var on macOS).
-const staging = await realpath(await mkdtemp(join(tmpdir(), 'skillhub-dsh-build-')));
+const staging = await realpath(await mkdtemp(join(tmpdir(), 'dshhub-dsh-build-')));
 try {
   await buildLocalCore(root);
   const workspace = join(staging, 'packages');

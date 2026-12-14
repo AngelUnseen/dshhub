@@ -6,13 +6,13 @@ DSHHub CLI is the official command-line tool for DSHHub, designed for searching,
 
 ```bash
 # Install globally via npm
-npm install -g dshhub
+npm install -g @scb/dshhub
 
 # Or run directly with npx
-npx dshhub@latest version
+npx @scb/dshhub@latest version
 
 # Or install globally via Bun
-bun add -g dshhub
+bun add -g @scb/dshhub
 ```
 
 ## 🚀 Quick Start
@@ -572,8 +572,8 @@ dshhub update
 ```
 
 Update mechanism:
-- Installed via npm globally: Auto-executes `npm install -g dshhub@latest`
-- Installed via Bun globally: Auto-executes `bun add -g dshhub@latest`
+- Installed via npm globally: Auto-executes `npm install -g @scb/dshhub@latest`
+- Installed via Bun globally: Auto-executes `bun add -g @scb/dshhub@latest`
 - Run via npx: Prompts manual update command
 - Unknown installation method: Prompts manual update
 

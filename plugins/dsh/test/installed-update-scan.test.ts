@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, mkdir, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import SkillHubService from 'skillhub-dsh';
+import SkillHubService from '@scb/dshhub-dsh';
 import type { InstalledProjectionItem } from '../src/host/generated/native-contract.js';
 
 async function fixture(run: (fixture: ReturnType<typeof setup>) => Promise<void>) {

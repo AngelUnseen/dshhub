@@ -688,7 +688,9 @@ Parts:
 
 ### 插件包预检（与技能侧 `package-preview` 同构）
 
-- `POST /api/web/plugins/package-preview`（同时提供 `/api/v1/plugins/package-preview`）取代原 `POST /api/web/plugins/preview`：ZIP 传 `file`，Git 传 `gitUrl`，两者互斥且必须提供一个（同时给时 Git 优先）。
+- `POST /api/web/plugins/package-preview`（同时提供 `/api/v1/plugins/package-preview`）取代原 `POST /api/web/plugins/preview`：包文件传 `file`，Git 传 `gitUrl`，两者互斥且必须提供一个（同时给时 Git 优先）。`file` **只收 tarball**（`npm pack` 产出的 `.tgz` / `.tar.gz`）：作者手上现成的产物就是它，平台也只分发 tarball，所以不存在需要同时维护的第二条上传口径。载体按**字节头**判定（`1f 8b` 为 gzip），不认文件名后缀：`.tgz` 的 MIME 在浏览器里不稳定。
+  - **ZIP 被拒**（`PLUGIN_PACKAGE_TGZ_REQUIRED`，reason `ZIP_NOT_ACCEPTED`）：一个合法 zip 不是「包不安全」，不该落进 `PLUGIN_ARCHIVE_UNSAFE` 的「包含不安全的路径或链接」。作者要做的只是 `npm pack`，这条码给出的是那一步。
+  - 认不出字节头的输入（`.rar`/`.7z`、误传的源码文件）仍是 `PLUGIN_ARCHIVE_UNSAFE` / `UNREADABLE`。
 - 响应收敛为包内自带的六个平铺字段：`name`、`displayName`、`description`、`shortDescription`、`overview`、`version`。不再返回 `passed`、`errors`、`warnings`、`sha512`、`packageName`、`sourceType`、`entryCount`、`uncompressedBytes`、`resolved`、`presentation`，也没有任何嵌套报告结构：预检不落指纹、不记来源，写权限与去重都在受理时判定。
 - `overview` 与发布受理共用同一条回落链：包内 `dsh.overview` 优先，其次包根目录 README 正文（按 README 上限取快照、再截到概览上限 20 000 字符）。这一层必须由服务端做——Git 来源的包在浏览器里拿不到 README；技能侧则由前端解压读 `SKILL.md` 补齐，两条实现各自完成同一件事，预检响应形状保持不变。
 - 包不合规不再以「200 + `passed=false`」返回，而是 400 `error.plugin.publish.package.invalid`，`msg` 为本地化文案、`details` 不带字段级报告。覆盖：缺根目录 `package.json`、清单不可解析、缺 `dsh.bundle` 声明、`dsh.bundle.patch` 声明的文件不存在、补丁 YAML 不是「操作 → 目标模块」的结构（操作只认 `insert` / `override` / `remove` / `disabled`）、`engines.dsh` 版本范围非法、**清单声明的入口文件不在包内**（`exports["."]` 及其 `default` 条件、`main`、`dsh.main` 三处声明都要落地）。

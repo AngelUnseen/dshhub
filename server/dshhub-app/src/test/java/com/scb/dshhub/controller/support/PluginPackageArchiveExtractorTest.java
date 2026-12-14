@@ -14,7 +14,7 @@ import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.shared.validation.PackageRawFile;
-import com.scb.dshhub.infra.plugin.archive.SafeZipExtractor;
+import com.scb.dshhub.infra.plugin.archive.SafeTarballExtractor;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -22,11 +22,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
+import org.apache.commons.compress.archivers.tar.TarArchiveOutputStream;
+import org.apache.commons.compress.compressors.gzip.GzipCompressorOutputStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
 /**
- * 来源提取：ZIP 与 Git 共用同一个出口，谁都不解析 {@code package.json}。
+ * 来源提取：tarball 与 Git 共用同一个出口，谁都不解析 {@code package.json}。
  *
  * <p>与技能侧 {@code SkillPackageArchiveExtractorTest} 同角色——只钉住「拿到的是包内文件」，
  * 包内规则由 {@code PluginPackageValidatorTest} 负责。
@@ -35,11 +38,11 @@ class PluginPackageArchiveExtractorTest {
 
     private final GitRepositorySource gitSource = mock(GitRepositorySource.class);
     private final PluginPackageArchiveExtractor extractor = new PluginPackageArchiveExtractor(
-            new SafeZipExtractor(), limits(), gitSource);
+            new SafeTarballExtractor(), limits(), gitSource);
 
     @Test
-    void zipIsExtractedIntoTheSharedArchiveShape() throws Exception {
-        var file = multipart(zip(Map.of(
+    void tarballIsExtractedIntoTheSharedArchiveShape() throws Exception {
+        var file = multipart(packageFile(Map.of(
                 "package.json", "{\"name\":\"@team/demo\",\"version\":\"1.0.0\"}")));
         var result = extractor.extract(file, null);
 
@@ -76,7 +79,7 @@ class PluginPackageArchiveExtractorTest {
     @Test
     void singleRootDirectoryIsStrippedLikeTheSkillSide() throws Exception {
         // 「右键压缩文件夹」是最常见的上传动作：所有条目都多一层顶层目录。
-        var file = multipart(zip(Map.of(
+        var file = multipart(packageFile(Map.of(
                 "demo-plugin/package.json", "{\"name\":\"@team/demo\",\"version\":\"1.0.0\"}",
                 "demo-plugin/dsh/bundle.yaml", "- remove: demo\n")));
 
@@ -87,20 +90,22 @@ class PluginPackageArchiveExtractorTest {
     }
 
     @Test
-    void windowsBackslashSeparatedNamesAreNormalized() throws Exception {
-        var file = multipart(zip(Map.of(
-                "demo-plugin\\package.json", "{\"name\":\"@team/demo\",\"version\":\"1.0.0\"}",
-                ".\\demo-plugin\\dsh\\bundle.yaml", "- remove: demo\n")));
+    void windowsBackslashSeparatedNamesAreNormalized() {
+        // Windows 侧清单/仓库索引里的反斜杠是习惯不是攻击：修正成 `/`，不整包拒绝。
+        // 同样走原始清单入口——tar 写入器交给我们的已经是 `/`。
+        when(gitSource.export(any())).thenReturn(export(List.of(
+                new PackageRawFile("package.json", "{\"name\":\"@team/demo\"}".getBytes(StandardCharsets.UTF_8)),
+                new PackageRawFile(".\\dsh\\bundle.yaml", "- remove: demo".getBytes(StandardCharsets.UTF_8)))));
 
-        var result = extractor.extract(file, null);
+        var result = extractor.extract((byte[]) null, "https://git.example.com/team/demo");
 
-        assertThat(PackageEntries.find(result.entries(), "package.json")).isPresent();
         assertThat(PackageEntries.find(result.entries(), "dsh/bundle.yaml")).isPresent();
+        assertThat(result.entries()).extracting(PackageEntry::path).doesNotContain(".\\dsh\\bundle.yaml");
     }
 
     @Test
     void emptyFilesAndOsMetadataAreNotFatal() throws Exception {
-        var file = multipart(zip(Map.of(
+        var file = multipart(packageFile(Map.of(
                 "package.json", "{\"name\":\"@team/demo\",\"version\":\"1.0.0\"}",
                 "dist/placeholder.js", "",
                 "__MACOSX/._package.json", "junk",
@@ -114,28 +119,35 @@ class PluginPackageArchiveExtractorTest {
     }
 
     @Test
-    void unsafeEntryNamesAreRejected() throws Exception {
-        assertThatThrownBy(() -> extractor.extract(zip(Map.of("../escape.txt", "x")), null))
+    void unsafeEntryNamesAreRejectedWhicheverSourceBringsThem() {
+        // 越界条目在这条路径上钉，而不是在 tarball 夹具上：`TarArchiveEntry` 的写入器会把
+        // 前导 `/`、盘符前缀和 `..` 段归一掉，夹具根本造不出恶意条目。Git 来源交的是原始清单，
+        // 而两条来源共用 `toEntries`——规则与 reason 映射在这里各验一次。
+        assertUnsafeEntryNameIsRejected("/etc/passwd", "ABSOLUTE_PATH");
+        assertUnsafeEntryNameIsRejected("C:/windows/system32", "DOS_NAME");
+        assertUnsafeEntryNameIsRejected("../escape.txt", "PATH_TRAVERSAL");
+        assertUnsafeEntryNameIsRejected("..\\escape.txt", "PATH_TRAVERSAL");
+        assertUnsafeEntryNameIsRejected("a\0b.txt", "NUL_BYTE");
+    }
+
+    private void assertUnsafeEntryNameIsRejected(String entryName, String reason) {
+        when(gitSource.export(any())).thenReturn(export(List.of(new PackageRawFile(
+                entryName, "x".getBytes(StandardCharsets.UTF_8)))));
+
+        assertThatThrownBy(() -> extractor.extract((byte[]) null, "https://git.example.com/team/demo"))
                 .isInstanceOfSatisfying(LocalizedDomainException.class,
-                        error -> assertThat(String.valueOf(error.details())).contains("PATH_TRAVERSAL"));
-        assertThatThrownBy(() -> extractor.extract(zip(Map.of("/etc/passwd", "x")), null))
-                .isInstanceOfSatisfying(LocalizedDomainException.class,
-                        error -> assertThat(String.valueOf(error.details())).contains("ABSOLUTE_PATH"));
-        assertThatThrownBy(() -> extractor.extract(zip(Map.of("C:/windows/system32", "x")), null))
-                .isInstanceOfSatisfying(LocalizedDomainException.class,
-                        error -> assertThat(String.valueOf(error.details())).contains("DOS_NAME"));
-        assertThatThrownBy(() -> extractor.extract(zip(Map.of("..\\escape.txt", "x")), null))
-                .isInstanceOfSatisfying(LocalizedDomainException.class,
-                        error -> assertThat(String.valueOf(error.details())).contains("PATH_TRAVERSAL"));
+                        error -> assertThat(String.valueOf(error.details())).contains(reason));
     }
 
     @Test
-    void dotSlashAndCollapsedSlashesAreNormalisedNotRejected() throws Exception {
+    void dotSlashAndCollapsedSlashesAreNormalisedNotRejected() {
         // 打包工具的习惯写法：修正分隔符，不整包拒绝。
-        // 必须带一个根文件，否则 {@code lib/} 会被当成唯一的顶层目录剥掉，测不到归一化。
-        var result = extractor.extract(zip(Map.of(
-                "package.json", "{\"name\":\"@team/demo\"}",
-                "./lib//index.js", "module.exports = 1;")), null);
+        // 走原始清单入口：tar 写入器会把这些写法先归一掉，夹具里造不出来（造出来也证明不了本类的归一化）。
+        when(gitSource.export(any())).thenReturn(export(List.of(
+                new PackageRawFile("package.json", "{\"name\":\"@team/demo\"}".getBytes(StandardCharsets.UTF_8)),
+                new PackageRawFile("./lib//index.js", "module.exports = 1;".getBytes(StandardCharsets.UTF_8)))));
+
+        var result = extractor.extract((byte[]) null, "https://git.example.com/team/demo");
 
         assertThat(PackageEntries.find(result.entries(), "lib/index.js")).isPresent();
         assertThat(result.entries()).extracting(PackageEntry::path)
@@ -143,8 +155,8 @@ class PluginPackageArchiveExtractorTest {
     }
 
     @Test
-    void gitDirectoryInsideTheZipRejectsTheWholeArchive() throws Exception {
-        assertThatThrownBy(() -> extractor.extract(zip(Map.of(
+    void gitDirectoryInsideThePackageRejectsTheWholeArchive() throws Exception {
+        assertThatThrownBy(() -> extractor.extract(packageFile(Map.of(
                 "package.json", "{\"name\":\"@team/demo\"}",
                 ".git/config", "[core]")), null))
                 .isInstanceOfSatisfying(LocalizedDomainException.class,
@@ -153,7 +165,7 @@ class PluginPackageArchiveExtractorTest {
 
     @Test
     void submoduleMarkerIsRejectedWhicheverSourceBringsIt() throws Exception {
-        assertThatThrownBy(() -> extractor.extract(zip(Map.of(
+        assertThatThrownBy(() -> extractor.extract(packageFile(Map.of(
                 "package.json", "{\"name\":\"@team/demo\"}",
                 ".gitmodules", "[submodule \"x\"]")), null))
                 .isInstanceOfSatisfying(LocalizedDomainException.class,
@@ -168,7 +180,7 @@ class PluginPackageArchiveExtractorTest {
     }
 
     @Test
-    void osMetadataCommittedToTheRepositoryIsDroppedLikeTheZipSide() {
+    void osMetadataCommittedToTheRepositoryIsDroppedLikeTheUploadSide() {
         // 同一个仓库：填地址与传 zip 必须得到同一份清单，否则 .DS_Store 会被打进制品、算出另一个 sha512。
         when(gitSource.export(any())).thenReturn(export(List.of(
                 new PackageRawFile("package.json", "{\"name\":\"@team/demo\"}".getBytes(StandardCharsets.UTF_8)),
@@ -198,22 +210,94 @@ class PluginPackageArchiveExtractorTest {
                 "https://git.example.com/team/demo.git", files);
     }
 
+    @Test
+    void npmPackTarballHasItsPackageRootStripped() throws Exception {
+        // 作者最自然的动作是 `npm pack`：条目全在 `package/` 根下。剥掉这一层之后，
+        // 包内清单必须与「把产物目录压成 zip」完全一致，否则同一个包会算出两个 sha512。
+        var result = extractor.extract(tgz(Map.of(
+                "package/package.json", "{\"name\":\"@team/demo\",\"version\":\"1.0.0\"}",
+                "package/lib/index.js", "export const x = 1;")), null);
+
+        assertThat(PackageEntries.findRootFile(result.entries(), "package.json")).isPresent();
+        assertThat(PackageEntries.find(result.entries(), "lib/index.js")).isPresent();
+        assertThat(result.entries()).extracting(PackageEntry::path).doesNotContain("package/package.json");
+    }
+
+    @Test
+    void tarballWithoutPackageRootIsAcceptedToo() throws Exception {
+        // `tar czf pkg.tgz .` 也常被当成"同一个包"：没有 package/ 根的 tar 同样是产物，
+        // 认载体只看字节头，条目布局交给统一归一化。
+        var result = extractor.extract(tgz(Map.of(
+                "package.json", "{\"name\":\"@team/demo\",\"version\":\"1.0.0\"}",
+                "lib/index.js", "export const x = 1;")), null);
+
+        assertThat(PackageEntries.findRootFile(result.entries(), "package.json")).isPresent();
+        assertThat(PackageEntries.find(result.entries(), "lib/index.js")).isPresent();
+    }
+
+    @Test
+    void aZipIsRejectedWithItsOwnCodeInsteadOfAnUnsafeArchive() throws Exception {
+        // 合法 zip 不是「包不安全」：作者要做的只是 npm pack。两者都是 400，
+        // 但分开的码才给出对的下一步（前端按 errorCode 取文案，不看 details.reason）。
+        byte[] zip = zipBytes(Map.of("package.json", "{}"));
+
+        assertThatThrownBy(() -> extractor.extract(zip, null))
+                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
+                    assertThat(error.errorCode()).isEqualTo("PLUGIN_PACKAGE_TGZ_REQUIRED");
+                    assertThat(String.valueOf(error.details())).contains("ZIP_NOT_ACCEPTED");
+                });
+    }
+
+    @Test
+    void bytesThatAreNeitherZipNorGzipAreRejectedWithoutGuessing() {
+        assertThatThrownBy(() -> extractor.extract(new byte[] {'R', 'a', 'r', '!'}, null))
+                .isInstanceOfSatisfying(LocalizedDomainException.class,
+                        error -> assertThat(String.valueOf(error.details())).contains("UNREADABLE"));
+    }
+
     private ArchiveLimits limits() {
         return new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
                 512L * 1024L, 10, 8L * 1024L * 1024L);
     }
 
     private MockMultipartFile multipart(byte[] bytes) {
-        return new MockMultipartFile("file", "plugin.zip", "application/zip", bytes);
+        // 上传通道只收 npm pack 的 tarball：文件名与 MIME 都按真实产物写，
+        // 免得夹具比线上宽松（服务端只认字节头，但测试也该说同一种话）。
+        return new MockMultipartFile("file", "plugin.tgz", "application/gzip", bytes);
     }
 
-    private byte[] zip(Map<String, String> entries) throws Exception {
+    /** 一份 zip：只为证明它会被 `PLUGIN_PACKAGE_TGZ_REQUIRED` 拒，不再作为可用载体。 */
+    private byte[] zipBytes(Map<String, String> entries) throws Exception {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(output)) {
             for (Map.Entry<String, String> entry : entries.entrySet()) {
                 zip.putNextEntry(new ZipEntry(entry.getKey()));
                 zip.write(entry.getValue().getBytes(StandardCharsets.UTF_8));
                 zip.closeEntry();
+            }
+        }
+        return output.toByteArray();
+    }
+
+    /** 上传的包字节：一份 npm 风格的 tarball。 */
+    private byte[] packageFile(java.util.Map<String, String> entries) throws Exception {
+        return tgz(entries);
+    }
+
+    /** 一份 npm 风格的 tarball：gzip + tar，条目名原样保留（`package/` 根或平铺都可以）。 */
+    private byte[] tgz(Map<String, String> entries) throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (GzipCompressorOutputStream gzip = new GzipCompressorOutputStream(output);
+             TarArchiveOutputStream tar = new TarArchiveOutputStream(gzip)) {
+            tar.setLongFileMode(TarArchiveOutputStream.LONGFILE_POSIX);
+            for (Map.Entry<String, String> entry : entries.entrySet()) {
+                byte[] payload = entry.getValue().getBytes(StandardCharsets.UTF_8);
+                TarArchiveEntry tarEntry = new TarArchiveEntry(entry.getKey());
+                tarEntry.setSize(payload.length);
+                tarEntry.setMode(0644);
+                tar.putArchiveEntry(tarEntry);
+                tar.write(payload);
+                tar.closeArchiveEntry();
             }
         }
         return output.toByteArray();

@@ -8,7 +8,7 @@ import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.domain.shared.validation.PackagePaths;
 import com.scb.dshhub.domain.shared.validation.PackageRawFile;
-import com.scb.dshhub.infra.plugin.archive.SafeZipExtractor;
+import com.scb.dshhub.infra.plugin.archive.SafeTarballExtractor;
 import com.scb.dshhub.infra.plugin.git.GitRepositorySource;
 import com.scb.dshhub.infra.plugin.git.GitResolvedRef;
 import java.io.ByteArrayInputStream;
@@ -29,10 +29,15 @@ import org.springframework.web.multipart.MultipartFile;
  * ——那些规则在 {@link com.scb.dshhub.domain.plugin.validation.PluginPackageValidator} 与
  * {@link com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser} 里，预览、受理、物化三条路径共用同一份。
  *
- * <p><b>本类是唯一构造 {@code PackageEntry} 的地方。</b>zip 与 git 只负责把
+ * <p><b>本类是唯一构造 {@code PackageEntry} 的地方。</b>tarball 与 git 只负责把
  * {@link PackageRawFile}（原始条目名 + 字节）交出来；路径归一化、系统垃圾跳过、
  * {@code .git} 拒绝、资源上限、同名折叠与 MIME 全部收在 {@link #toEntries} 里：
- * 同一个仓库"填地址"和"传 zip"必须得到同一份清单，否则会算出两个 sha512、两个制品。
+ * 同一个仓库"填地址"与"传 npm pack 的 tgz"必须得到同一份清单，否则会算出两个 sha512、两个制品。
+ *
+ * <p><b>上传只收 tarball</b>（见 {@link #readRaw}）：{@code 1f 8b} 走
+ * {@link SafeTarballExtractor}。{@code PK}（zip）不进解包器，直接以
+ * {@code PLUGIN_PACKAGE_TGZ_REQUIRED} 拒——一个合法 zip 并非"不安全"，它只是没走
+ * {@code npm pack}；让它进解包器再报别的原因，会把作者引到错的排查方向。
  */
 @Component
 public class PluginPackageArchiveExtractor {
@@ -40,7 +45,18 @@ public class PluginPackageArchiveExtractor {
     /** 上传包上限 50 MiB（design §14 / PRD §6.2）。 */
     public static final long MAX_UPLOAD_BYTES = 50L * 1024L * 1024L;
 
-    /** 一次提取的结果：包内文件清单 + 来源坐标（ZIP 来源的两项为 {@code null}）。 */
+    /** gzip 的 magic：{@code .tgz} 与 {@code .tar.gz} 都是它（{@code npm pack} 的产物就是这个）。 */
+    private static final byte[] GZIP_MAGIC = {0x1f, (byte) 0x8b};
+
+    /**
+     * zip 的 magic：本地文件头 {@code PK\x03\x04}、空归档 {@code PK\x05\x06}、
+     * 分卷 {@code PK\x07\x08} 都以 {@code PK} 起头。
+     *
+     * <p>本类只拿它来<b>识别并拒绝</b> zip：认出是 zip 才能给出「换个格式」这句话。
+     */
+    private static final byte[] ZIP_MAGIC = {'P', 'K'};
+
+    /** 一次提取的结果：包内文件清单 + 来源坐标（上传来源的两项为 {@code null}）。 */
     public record ExtractionResult(List<PackageEntry> entries, String repositoryUrl, GitResolvedRef ref) {
 
         public boolean isGit() {
@@ -48,14 +64,14 @@ public class PluginPackageArchiveExtractor {
         }
     }
 
-    private final SafeZipExtractor zipExtractor;
+    private final SafeTarballExtractor tarballExtractor;
     private final ArchiveLimits archiveLimits;
     private final GitRepositorySource gitRepositorySource;
 
-    public PluginPackageArchiveExtractor(SafeZipExtractor zipExtractor,
+    public PluginPackageArchiveExtractor(SafeTarballExtractor tarballExtractor,
                                          ArchiveLimits archiveLimits,
                                          GitRepositorySource gitRepositorySource) {
-        this.zipExtractor = Objects.requireNonNull(zipExtractor);
+        this.tarballExtractor = Objects.requireNonNull(tarballExtractor);
         this.archiveLimits = Objects.requireNonNull(archiveLimits);
         this.gitRepositorySource = Objects.requireNonNull(gitRepositorySource);
     }
@@ -84,10 +100,8 @@ public class PluginPackageArchiveExtractor {
     /**
      * 同上，但按调用方给的上限判资源。
      *
-     * <p>为什么需要这一版：判断「这个包要不要服务端构建」必须先解开包看清单，而源码树天然
-     * 比产物大（{@code test/}、fixture 都在）。受理侧因此先用<b>更宽</b>的源码上限解开，
-     * 等判定出不构建（也就是作者交的确实是产物）之后，再按发布包上限复核一次——
-     * 顺序换过来就只能二选一：要么误拒大仓库，要么放宽产物上限。
+     * <p>预览、受理与物化都会走到这里，所以「这是什么载体」只在这里认一次：
+     * 同一份字节不该因为调用方不同而得到两种解释。
      *
      * @param limits 资源上限；{@code null} 时用本类默认的发布包上限
      */
@@ -108,13 +122,56 @@ public class PluginPackageArchiveExtractor {
                     Map.of("actualBytes", bytes.length, "limitBytes", MAX_UPLOAD_BYTES));
         }
         List<PackageEntry> entries = PackageEntries.stripSingleRootDirectory(
-                // 与技能侧同一份归一化：「压缩文件夹本身」会多出一层顶层目录，不剥离的话
-                // 包根找不到 package.json / 补丁 / 入口文件，制品也会变成 package/<dir>/package.json。
-                toEntries(zipExtractor.read(new ByteArrayInputStream(bytes), applied, bytes.length), applied));
+                // 与技能侧同一份归一化：「压缩文件夹本身」与 npm 的 package/ 根都会多出一层
+                // 顶层目录，不剥离的话包根找不到 package.json / 补丁 / 入口文件，
+                // 制品也会变成 package/<dir>/package.json。
+                toEntries(readRaw(bytes, applied), applied));
         if (entries.isEmpty()) {
             throw archiveUnsafe("EMPTY_ARCHIVE", "");
         }
         return new ExtractionResult(entries, null, null);
+    }
+
+    /**
+     * 按 magic bytes 认载体：{@code 1f 8b} 是 gzip（{@code .tgz} / {@code .tar.gz}），{@code PK} 是 zip。
+     *
+     * <p><b>不认文件名后缀。</b>浏览器与打包工具给出的名字和 MIME 都不可信（{@code .tgz} 常被报成
+     * {@code application/gzip}、{@code application/octet-stream} 甚至空字符串），而这几个字节头
+     * 只差两位。认不出的字节直接拒，不去猜「大概是 tgz 吧」。
+     *
+     * <p><b>只收 tarball。</b>zip 走的是 {@code PLUGIN_PACKAGE_TGZ_REQUIRED}：作者多半只是
+     * 「把产物目录压了一下」，而正确动作是 {@code npm pack}。让 zip 进解包器能成功，等于
+     * 让平台同时维护两条上传口径；拒掉则只有一句话要说，且与 {@code plugin_file}
+     * 只存 tarball 的事实一致。
+     */
+    private List<PackageRawFile> readRaw(byte[] bytes, ArchiveLimits limits) {
+        if (startsWith(bytes, GZIP_MAGIC)) {
+            return tarballExtractor.read(new ByteArrayInputStream(bytes), limits, bytes.length);
+        }
+        if (startsWith(bytes, ZIP_MAGIC)) {
+            throw zipNotAccepted();
+        }
+        // 既不是 gzip 也不是 zip：.rar/.7z、误把 package.json 当包传上来，都落这里。
+        throw archiveUnsafe("UNREADABLE", "");
+    }
+
+    /** 「换个格式」这条失败唯一的生产点：文案与 details 说同一件事。 */
+    private static LocalizedDomainException zipNotAccepted() {
+        String reason = "the uploaded bytes are a ZIP archive";
+        return new DomainBadRequestException("error.plugin.publish.tgzRequired",
+                "PLUGIN_PACKAGE_TGZ_REQUIRED", Map.of("reason", "ZIP_NOT_ACCEPTED"), reason);
+    }
+
+    private static boolean startsWith(byte[] bytes, byte[] magic) {
+        if (bytes.length < magic.length) {
+            return false;
+        }
+        for (int index = 0; index < magic.length; index++) {
+            if (bytes[index] != magic[index]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
