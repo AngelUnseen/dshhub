@@ -259,19 +259,6 @@ describe('plugin submit page: two-step flow on the preview contract', () => {
     expect(callsTo('/plugins/package-preview')).toHaveLength(0)
   })
 
-  it('tells the author up front that only a built artifact is accepted', async () => {
-    mount()
-    // 还没选包就不预判：提示跟着预检结论走，不跟着页面加载走。
-    expect(screen.queryByTestId('plugin-build-hint')).toBeNull()
-    await dropTgz()
-    await waitForReady(() => expect(screen.getByTestId('plugin-build-hint')).toBeTruthy())
-
-    const hint = screen.getByTestId('plugin-build-hint')
-    // 提示只有一句「先本地 build + package 再上传」，不涉及任何代构建的说法。
-    expect(hint.getAttribute('data-build-required')).toBe('false')
-    expect(hint.textContent).toContain('plugin.submit.build.artifact.title')
-  })
-
   it('explains an unreadable package document and offers a retry instead of claiming emptiness', async () => {
     previewResponse = () => ({
       ok: false,

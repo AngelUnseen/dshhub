@@ -8,7 +8,9 @@ import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.time.Duration;
 
 public class WebClientHttpClient implements HttpClient {
@@ -21,12 +23,24 @@ public class WebClientHttpClient implements HttpClient {
         this.webClient = webClient;
     }
 
+    /**
+     * 按「调用方已经编好码」的方式构造 URI。
+     *
+     * <p>WebClient 的 {@code uri(String)} 会把参数当 URI 模板再编码一遍：npm 私服适配器为了表达
+     * scope 包名，已经把 {@code @scope/name} 编成 {@code %40scope%2Fname}，这里再过一道就变成
+     * {@code %2540scope%252Fname}，私服按非法包名回 400，索引构建随之把版本判成「分发来源无法确定」。
+     * 因此用 {@code build(true)} 明确表示「不再编码」，只把字符串解析成 URI。
+     */
+    private static URI toUri(String uri) {
+        return UriComponentsBuilder.fromUriString(uri).build(true).toUri();
+    }
+
     @Override
     public <T> T get(String uri, Class<T> responseType) {
         log.debug("GET {}", uri);
         try {
             return webClient.get()
-                    .uri(uri)
+                    .uri(toUri(uri))
                     .retrieve()
                     .bodyToMono(responseType)
                     .block();
@@ -47,7 +61,7 @@ public class WebClientHttpClient implements HttpClient {
         log.debug("POST {}", uri);
         try {
             return webClient.post()
-                    .uri(uri)
+                    .uri(toUri(uri))
                     .headers(httpHeaders -> httpHeaders.addAll(headers))
                     .contentType(MediaType.APPLICATION_JSON)
                     .bodyValue(body)
@@ -74,7 +88,7 @@ public class WebClientHttpClient implements HttpClient {
         log.debug("POST multipart {}", uri);
         try {
             return webClient.post()
-                    .uri(uri)
+                    .uri(toUri(uri))
                     .headers(httpHeaders -> httpHeaders.addAll(headers))
                     .contentType(MediaType.MULTIPART_FORM_DATA)
                     .body(BodyInserters.fromMultipartData(parts))
@@ -92,7 +106,7 @@ public class WebClientHttpClient implements HttpClient {
     public boolean isHealthy(String healthUri) {
         try {
             webClient.get()
-                    .uri(healthUri)
+                    .uri(toUri(healthUri))
                     .retrieve()
                     .toBodilessEntity()
                     .block(Duration.ofSeconds(5));

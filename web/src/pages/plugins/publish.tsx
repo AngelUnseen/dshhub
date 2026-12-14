@@ -562,19 +562,6 @@ function PluginPublishForm() {
                 )}
               </TabsContent>
             </Tabs>
-            {/* 这里只有一种说法：只有构建产物会被接受。
-                与技能页的「包内格式提示」同位置：选完包就该知道自己要交什么。 */}
-            {previewReady && preview && (
-              <div
-                role="status"
-                data-testid="plugin-build-hint"
-                data-build-required="false"
-                className="rounded-lg border border-border bg-muted/30 p-3 text-xs leading-5 text-muted-foreground"
-              >
-                <p className="font-medium text-foreground">{t('plugin.submit.build.artifact.title')}</p>
-                <p className="mt-1">{t('plugin.submit.build.artifact.body')}</p>
-              </div>
-            )}
           </section>
 
           <section aria-labelledby="plugin-identity-heading" className="min-w-0 space-y-5 lg:col-start-1 lg:row-start-2">

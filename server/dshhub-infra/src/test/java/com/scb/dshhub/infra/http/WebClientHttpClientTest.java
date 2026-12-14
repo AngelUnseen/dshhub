@@ -20,13 +20,16 @@ class WebClientHttpClientTest {
     private HttpServer server;
     private AtomicReference<String> requestBody;
     private AtomicReference<String> requestHeader;
+    private AtomicReference<String> requestRawPath;
 
     @BeforeEach
     void setUp() throws IOException {
         requestBody = new AtomicReference<>();
         requestHeader = new AtomicReference<>();
+        requestRawPath = new AtomicReference<>();
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/json", this::handleJson);
+        server.createContext("/", this::handleCatchAll);
         server.start();
     }
 
@@ -63,8 +66,32 @@ class WebClientHttpClientTest {
         assertThat(requestHeader.get()).isNull();
     }
 
+    @Test
+    void getKeepsAlreadyEncodedPackagePath() {
+        WebClientHttpClient client = new WebClientHttpClient(WebClient.builder().build());
+        // npm 私服把 scope 包名编成 `%40scope%2Fname`；再编一次会得到 `%2540...`，私服回 400。
+        String encodedPath = "/%40astron-team%2Fskillhub-dsh";
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> response = (Map<String, Object>) client.get(
+                "http://localhost:" + server.getAddress().getPort() + encodedPath, Map.class);
+
+        assertThat(response).containsEntry("ok", true);
+        assertThat(requestRawPath.get()).isEqualTo(encodedPath);
+    }
+
     private String endpoint() {
         return "http://localhost:" + server.getAddress().getPort() + "/json";
+    }
+
+    private void handleCatchAll(HttpExchange exchange) throws IOException {
+        requestRawPath.set(exchange.getRequestURI().getRawPath());
+        byte[] response = "{\"ok\":true}".getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, response.length);
+        try (var output = exchange.getResponseBody()) {
+            output.write(response);
+        }
     }
 
     private void handleJson(HttpExchange exchange) throws IOException {

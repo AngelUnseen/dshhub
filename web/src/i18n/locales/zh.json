@@ -4500,12 +4500,6 @@
         "failed": "无法读取插件包，请检查 package.json 后重新选择，或重试。",
         "retry": "重新解析"
       },
-      "build": {
-        "artifact": {
-          "title": "先本地 build + package 再上传",
-          "body": "本地 build 之后执行 npm pack，把生成的 .tgz 直接传上来。平台只收这个 tarball：打包源码目录或压成 .zip 都会被拒。"
-        }
-      },
       "warning": {
         "ENTRY_COUNT_LARGE": "包内条目较多，确认继续提交？",
         "UNCOMPRESSED_LARGE": "包体较大，确认继续提交？"

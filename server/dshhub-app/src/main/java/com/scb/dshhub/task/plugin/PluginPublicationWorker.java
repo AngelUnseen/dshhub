@@ -86,8 +86,11 @@ public class PluginPublicationWorker {
             return;
         }
         // 认领已经把本次尝试计进 attemptCount：等于上限时这一发仍要发，超出才停。
-        if (task.getLastErrorCode() != null
-                || task.getAttemptCount() > retryPolicy.maxAttempts()) {
+        // 不能用 `lastErrorCode != null` 当停机判据：READY 行上的末次错误只表示「上次失败已排下
+        // 重试」（PluginPublicationTask#retry 会写它），终态由 status=FAILED 表示，而 FAILED 行不会被
+        // 认领。按末次错误停机会让 maxAttempts 形同虚设（一次失败即终止），终态码还会落成契约外的
+        // PLUGIN_PUBLICATION_RETRY_EXHAUSTED，前端只能显示「操作未完成」。
+        if (task.getAttemptCount() > retryPolicy.maxAttempts()) {
             state.failPublicationTask(version.getId(), owner, "PLUGIN_PUBLICATION_RETRY_EXHAUSTED");
             return;
         }

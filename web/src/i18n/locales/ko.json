@@ -4500,12 +4500,6 @@
         "failed": "플러그인 패키지를 읽을 수 없습니다. package.json을 확인하고 패키지를 다시 선택하거나 재시도하세요.",
         "retry": "다시 분석"
       },
-      "build": {
-        "artifact": {
-          "title": "로컬에서 build + package 후 업로드하세요",
-          "body": "로컬에서 build 후 npm pack하고, 생성된 .tgz를 그대로 업로드하세요. 이 tarball만 받으며, 소스 트리나 .zip은 거부됩니다."
-        }
-      },
       "warning": {
         "ENTRY_COUNT_LARGE": "패키지 항목이 많습니다. 계속 제출할까요?",
         "UNCOMPRESSED_LARGE": "패키지 용량이 큽니다. 계속 제출할까요?"

@@ -427,7 +427,8 @@ export function MyPluginsPage() {
           return item.namespace && item.slug && (
           <DashboardItemCard
             key={item.id}
-            dense
+            // 插件行不套 `dense`：紧凑态在 md 以上把卡片钉成 124px，「等待发布」块是本页独有的
+            // 第 4 行，会被挤出卡片边框（技能侧没有这一行，所以那边继续用 dense）。
             interactive={!hidden}
             analyticsId={hidden ? undefined : 'plugin.owned.open'}
             onClick={hidden ? undefined : () => openDetail(item)}

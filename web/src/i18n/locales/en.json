@@ -4502,12 +4502,6 @@
         "failed": "Unable to read the plugin package. Check package.json and select the package again, or retry.",
         "retry": "Resolve again"
       },
-      "build": {
-        "artifact": {
-          "title": "Run build + package locally, then upload",
-          "body": "Build locally, run npm pack, and upload the resulting .tgz as-is. Only that tarball is accepted — a source tree or a .zip is rejected."
-        }
-      },
       "warning": {
         "ENTRY_COUNT_LARGE": "This package contains many entries. Submit anyway?",
         "UNCOMPRESSED_LARGE": "This package is large. Submit anyway?"

@@ -129,16 +129,22 @@ class PluginPublicationWorkerTest {
     }
 
     @Test
-    @DisplayName("a row that already carries a publish error is not re-published")
-    void stoppedRowIsNotRepublished() {
+    @DisplayName("a row whose last failure was scheduled for retry is published again")
+    void scheduledRetryIsRepublished() {
         PluginVersion version = queuedVersion(0);
-        PluginPublicationTask task = task(0);
-        ReflectionTestUtils.setField(task, "lastErrorCode", "PLUGIN_NPM_UNAUTHORIZED");
+        StagedPackage staged = staged(PluginSubmitSource.ZIP);
+        PluginPublicationTask task = task(1);
+        // retry() 会把上次的失败码写在行上，同时把状态退回 READY：末次错误只说明「排了下一次」，
+        // 不是停机信号——否则一次网络抖动就会让后面的 4 次预算全部作废。
+        ReflectionTestUtils.setField(task, "lastErrorCode", "PLUGIN_NPM_REGISTRY_UNREACHABLE");
+        when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
+        when(materializer.materializeForPublication(version, "demo")).thenReturn(staged);
 
         worker.publish(task, version);
 
-        verify(state).failPublicationTask(eq(VERSION_ID), anyString(), eq("PLUGIN_PUBLICATION_RETRY_EXHAUSTED"));
-        verify(npmRegistry, never()).publish(any(), anyString(), anyString());
+        verify(npmRegistry).publish(staged.tarballPath(), "demo", "1.0.0");
+        verify(state).completePublicationTask(eq(VERSION_ID), anyString(), eq(staged));
+        verify(state, never()).failPublicationTask(anyLong(), anyString(), anyString());
     }
 
     @Test

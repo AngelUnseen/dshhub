@@ -4,6 +4,8 @@ services:
     ports:
       - "127.0.0.1:4873:4873"
     volumes:
+      # 代发目标只收本平台的包：不带 uplink，避免公共 npm 不可达时把发布打成 503。
+      - ./docker/verdaccio/config.yaml:/verdaccio/conf/config.yaml:ro
       - verdaccio_data:/verdaccio/storage
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4873/-/ping').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
