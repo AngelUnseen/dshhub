@@ -18,11 +18,10 @@ import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
 import com.scb.dshhub.domain.plugin.index.DshIndexCategory;
-import com.scb.dshhub.domain.plugin.index.IndexPointer;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFilePointer;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
 import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
 import com.scb.dshhub.domain.plugin.index.PluginIndexInput;
-import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.index.PluginIndexVersionRow;
@@ -33,7 +32,8 @@ import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
-import com.scb.dshhub.domain.plugin.index.PublishedIndexRef;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFileRef;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFileService;
 import com.scb.dshhub.service.plugin.PluginIndexReadCache;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -65,7 +65,7 @@ import org.springframework.transaction.TransactionStatus;
  * <p>刻意用<b>真实</b>的 {@link PluginIndexAssembler}（它是 final 的纯函数，本就不该被 mock）：
  * 这样失败路径走的是真实的 18 条校验，而不是"让 mock 抛一个异常"。
  */
-class PluginIndexRebuildWorkerTest {
+class PluginIndexFileRebuildTaskTest {
 
     private static final Instant NOW = Instant.parse("2026-11-25T08:00:00Z");
     private static final Instant FAR_FUTURE = Instant.parse("2030-01-01T00:00:00Z");
@@ -74,19 +74,19 @@ class PluginIndexRebuildWorkerTest {
     private PluginIndexService indexService;
     private PluginDistributionSourceResolver resolver;
     private PluginIndexStateRepository stateRepository;
-    private PluginIndexPublisherPort publisher;
+    private PluginIndexFileService publisher;
     private PluginIndexReadCache readCache;
     private AuditLogService auditLogService;
     private SimpleMeterRegistry meterRegistry;
     private PluginIndexState state;
-    private PluginIndexRebuildWorker worker;
+    private PluginIndexFileRebuildTask worker;
 
     @BeforeEach
     void setUp() {
         indexService = mock(PluginIndexService.class);
         resolver = mock(PluginDistributionSourceResolver.class);
         stateRepository = mock(PluginIndexStateRepository.class);
-        publisher = mock(PluginIndexPublisherPort.class);
+        publisher = mock(PluginIndexFileService.class);
         readCache = new PluginIndexReadCache(Clock.fixed(NOW, ZoneOffset.UTC), 60L);
         auditLogService = mock(AuditLogService.class);
         meterRegistry = new SimpleMeterRegistry();
@@ -106,11 +106,11 @@ class PluginIndexRebuildWorkerTest {
         when(indexService.readCache()).thenReturn(readCache);
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Npm(REGISTRY, "dsh-plugin-hello", "1.0.0"));
-        when(publisher.publishVersioned(any(), anyLong())).thenAnswer(invocation -> {
+        when(publisher.writePluginIndexFile(any(), anyLong())).thenAnswer(invocation -> {
             byte[] body = invocation.getArgument(0);
             long gen = invocation.getArgument(1);
             byte[] safe = body == null ? new byte[0] : body;
-            return new PublishedIndexRef(PluginMarketContract.indexObjectKey(gen), "sha-" + gen, safe.length, gen);
+            return new PluginIndexFileRef(PluginMarketContract.indexObjectKey(gen), "sha-" + gen, safe.length, gen);
         });
 
         worker = newWorker(Duration.ofMinutes(2));
@@ -121,9 +121,9 @@ class PluginIndexRebuildWorkerTest {
     void doesNothingWhenTheStateIsClean() {
         ReflectionTestUtils.setField(state, "dirty", false);
 
-        worker.runOnce();
+        worker.rebuild();
 
-        verify(publisher, never()).publishVersioned(any(), anyLong());
+        verify(publisher, never()).writePluginIndexFile(any(), anyLong());
         verify(indexService, never()).loadInput();
     }
 
@@ -132,28 +132,25 @@ class PluginIndexRebuildWorkerTest {
     void skipsWhileAnotherReplicaHoldsTheLease() {
         state.claim(1L, NOW.plusSeconds(30), "other-replica");
 
-        worker.runOnce();
+        worker.rebuild();
 
-        verify(publisher, never()).publishVersioned(any(), anyLong());
+        verify(publisher, never()).writePluginIndexFile(any(), anyLong());
         assertThat(state.getLeaseOwner()).isEqualTo("other-replica");
     }
 
     @Test
-    @DisplayName("认领推进 gen 并写租约；构建成功后切指针、落 builtGen、释放租约")
+    @DisplayName("认领推进 gen 并写租约；构建成功后写索引文件（含切指针）、落 builtGen、释放租约")
     void publishesAndCompletesTheClaim() {
-        worker.runOnce();
+        worker.rebuild();
 
-        ArgumentCaptor<PublishedIndexRef> ref = ArgumentCaptor.forClass(PublishedIndexRef.class);
-        verify(publisher, times(1)).publishVersioned(any(), anyLong());
-        verify(publisher, times(1)).switchPointer(ref.capture());
+        ArgumentCaptor<byte[]> body = ArgumentCaptor.forClass(byte[].class);
+        verify(publisher, times(1)).writePluginIndexFile(body.capture(), eq(1L));
 
-        assertThat(ref.getValue().key()).isEqualTo("dsh/index/v0000000001.json");
-        assertThat(ref.getValue().gen()).isEqualTo(1L);
         assertThat(state.getGen()).isEqualTo(1L);
         assertThat(state.getBuiltGenForRead()).isEqualTo(1L);
         assertThat(state.getCurrentKey()).isEqualTo("dsh/index/v0000000001.json");
         assertThat(state.getCurrentEtag()).isEqualTo("\"dsh-gen-1\"");
-        assertThat(state.getCurrentSizeBytes()).isEqualTo(ref.getValue().size());
+        assertThat(state.getCurrentSizeBytes()).isEqualTo(body.getValue().length);
         assertThat(state.getLastError()).isNull();
         assertThat(state.isDirty()).isFalse();
         assertThat(state.getLeaseUntil()).isNull();
@@ -165,13 +162,13 @@ class PluginIndexRebuildWorkerTest {
     @Test
     @DisplayName("存储里的已发布世代领先 DB（数据库被重置过）：认领从它之后开始，不覆盖已占用的版本键")
     void claimStartsAboveThePublishedGeneration() {
-        when(publisher.readPointer()).thenReturn(Optional.of(new IndexPointer(1, 7L,
+        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(new PluginIndexFilePointer(1, 7L,
                 "dsh/index/v0000000007.json", "sha-of-v7", 10L, NOW.minusSeconds(60), null)));
 
-        worker.runOnce();
+        worker.rebuild();
 
         // 用 gen=1 重发会撞上存储里已有的 v0000000001.json，指针的 sha256 / size 随即与正文不符。
-        verify(publisher, times(1)).publishVersioned(any(), eq(8L));
+        verify(publisher, times(1)).writePluginIndexFile(any(), eq(8L));
         assertThat(state.getGen()).isEqualTo(8L);
         assertThat(state.getBuiltGenForRead()).isEqualTo(8L);
         assertThat(state.getCurrentKey()).isEqualTo("dsh/index/v0000000008.json");
@@ -184,9 +181,9 @@ class PluginIndexRebuildWorkerTest {
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Unavailable("NPM_UNREACHABLE"));
 
-        worker.runOnce();
+        worker.rebuild();
 
-        verify(publisher, never()).switchPointer(any());
+        verify(publisher, never()).writePluginIndexFile(any(), anyLong());
         assertThat(state.getCurrentKey()).isEqualTo("dsh/index/v0000000004.json");
         assertThat(state.getBuiltGenForRead()).isEqualTo(4L);
         assertThat(state.isDirty()).isTrue();
@@ -199,11 +196,10 @@ class PluginIndexRebuildWorkerTest {
     @DisplayName("发布失败（对象存储抖动）：不推进指针，兜底文案用 BUILD_FAILED 前缀而不是 V0")
     void keepsThePreviousIndexWhenPublishingFails() {
         org.mockito.Mockito.doThrow(new IllegalStateException("object storage is unavailable"))
-                .when(publisher).publishVersioned(any(), anyLong());
+                .when(publisher).writePluginIndexFile(any(), anyLong());
 
-        worker.runOnce();
+        worker.rebuild();
 
-        verify(publisher, never()).switchPointer(any());
         assertThat(state.isDirty()).isTrue();
         // V1–V18 是 18 条强校验的稳定契约，未预期异常不能占用 V 码位。
         assertThat(state.getLastError()).isEqualTo("BUILD_FAILED: IllegalStateException");
@@ -218,7 +214,7 @@ class PluginIndexRebuildWorkerTest {
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Unavailable("BUDGET_EXHAUSTED"));
 
-        worker.runOnce();
+        worker.rebuild();
 
         assertThat(state.getLastError()).startsWith("V16: ");
         assertThat(state.getLastError()).doesNotContain("PLUGIN_");
@@ -235,9 +231,9 @@ class PluginIndexRebuildWorkerTest {
             return new DistributionSource.Npm(REGISTRY, "dsh-plugin-hello", "1.0.0");
         });
 
-        worker.runOnce();
+        worker.rebuild();
 
-        verify(publisher, times(2)).publishVersioned(any(), anyLong());
+        verify(publisher, times(2)).writePluginIndexFile(any(), anyLong());
         assertThat(state.getGen()).isEqualTo(2L);
         assertThat(state.getBuiltGenForRead()).isEqualTo(2L);
     }
@@ -248,7 +244,7 @@ class PluginIndexRebuildWorkerTest {
         when(indexService.loadInput())
                 .thenReturn(preparedInput(PluginMarketContract.INDEX_MAX_PLUGINS + 1, true));
 
-        worker.runOnce();
+        worker.rebuild();
 
         assertThat(state.getLastError()).isNull();
         assertThat(failureCount()).isZero();
@@ -258,7 +254,7 @@ class PluginIndexRebuildWorkerTest {
     @Test
     @DisplayName("调度指标按 D12 冻结名为 duration timer / failure counter / count gauge")
     void registersTheFrozenMetricNames() {
-        worker.runOnce();
+        worker.rebuild();
 
         assertThat(meterRegistry.get("plugin.index.build.duration").timer()).isNotNull();
         assertThat(meterRegistry.get("plugin.index.build.duration").timer().count()).isEqualTo(1L);
@@ -272,7 +268,7 @@ class PluginIndexRebuildWorkerTest {
     void doesNothingWhenTheStateRowIsMissing() {
         when(stateRepository.lockById((short) 1)).thenReturn(Optional.empty());
 
-        worker.runOnce();
+        worker.rebuild();
 
         verify(indexService, never()).loadInput();
     }
@@ -280,9 +276,9 @@ class PluginIndexRebuildWorkerTest {
     @Test
     @DisplayName("租约时长为非正数时回落到 120s：认领后仍能完成并释放租约")
     void leaseDurationFallsBackToTwoMinutes() {
-        PluginIndexRebuildWorker fallback = newWorker(Duration.ZERO);
+        PluginIndexFileRebuildTask fallback = newWorker(Duration.ZERO);
 
-        fallback.runOnce();
+        fallback.rebuild();
 
         assertThat(state.getGen()).isEqualTo(1L);
         assertThat(state.getLeaseUntil()).isNull();
@@ -290,10 +286,10 @@ class PluginIndexRebuildWorkerTest {
 
     // ---------------------------------------------------------------- fixtures
 
-    private PluginIndexRebuildWorker newWorker(Duration lease) {
+    private PluginIndexFileRebuildTask newWorker(Duration lease) {
         PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
         when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
-        return new PluginIndexRebuildWorker(indexService, stateRepository, publisher, auditLogService,
+        return new PluginIndexFileRebuildTask(indexService, stateRepository, publisher, auditLogService,
                 transactionManager, meterRegistry, Clock.fixed(NOW, ZoneOffset.UTC), lease);
     }
 

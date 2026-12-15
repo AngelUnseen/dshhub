@@ -4,17 +4,15 @@ import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.controller.support.PluginPackageArchiveExtractor;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
-import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
+import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpClient;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -72,11 +70,11 @@ public class PluginPackageIntakeService {
                            Presentation presentation,
                            PluginMetadata metadata) {
 
-        public int entryCount() {
+        private int entryCount() {
             return PackageEntries.fileCount(entries);
         }
 
-        public long uncompressedBytes() {
+        private long uncompressedBytes() {
             return PackageEntries.totalBytes(entries);
         }
     }
@@ -85,7 +83,7 @@ public class PluginPackageIntakeService {
     public record Presentation(String displayName, String shortDescription, String overview) {
     }
 
-    private final NpmRegistryPort npmRegistry;
+    private final NpmRegistryHttpClient npmRegistry;
     private final PluginPackageArchiveExtractor archiveExtractor;
     private final NpmTarballNormalizer tarballNormalizer;
     private final PluginMetadataParser metadataParser;
@@ -93,7 +91,7 @@ public class PluginPackageIntakeService {
     /** 产物上限：受理按「这就是作者要上架的那些字节」判，不再有一套更宽的源码上限。 */
     private final PluginPublishProperties publishProperties;
 
-    public PluginPackageIntakeService(@Qualifier("npmRegistryHttpAdapter") NpmRegistryPort npmRegistry,
+    public PluginPackageIntakeService(@Qualifier("npmRegistryHttpClient") NpmRegistryHttpClient npmRegistry,
                                       PluginPackageArchiveExtractor archiveExtractor,
                                       NpmTarballNormalizer tarballNormalizer,
                                       PluginMetadataParser metadataParser,
@@ -169,17 +167,15 @@ public class PluginPackageIntakeService {
     /**
      * 私服不可用时的统一 503，<b>始终生效、与来源无关</b>。
      *
-     * <p>zip 与 git 都由 {@code PluginPublicationWorker} 代发到私服，代发失败统一落
+     * <p>zip 与 git 都由 {@code PluginPackagePublishTask} 代发到私服，代发失败统一落
      * {@code PUBLISH_FAILED} 并由重试服务兜底。因此「私服不可用」是两条入口的共同前置条件：
      * 只对 zip 拦、对 git 放行，会让同一件事在两条入口上得到不同结论。
      *
      * <p>调用点放在取包与来源分派之前：zip / git / 重发都先过这一关，不做无谓的解包或浅克隆。
+     * 判据与异常都由 {@link NpmRegistryHttpClient#requireConfigured()} 统一给出。
      */
     private void requirePublishChannel() {
-        if (!npmRegistry.supportsPublication()) {
-            throw new DomainUnavailableException("plugin.error.uploadSourceDisabled",
-                    "PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED", Map.of());
-        }
+        npmRegistry.requireConfigured();
     }
 
     /**

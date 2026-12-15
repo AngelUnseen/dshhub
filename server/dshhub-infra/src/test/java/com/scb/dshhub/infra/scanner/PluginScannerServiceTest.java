@@ -142,7 +142,7 @@ class PluginScannerServiceTest {
     @Test
     @DisplayName("a well-formed report yields no verdict: the gate decides locally")
     void parseKeepsVerdictUnsetSoTheGateCanRecount() {
-        PluginScannerReport report = client.parse(json("""
+        PluginScannerApiResponse report = client.parse(json("""
                 {"schemaVersion":2,"toolVersion":"dsh-trust-check@0.2.1",
                  "dir":"plugin-scan-abc","generatedAt":"2026-11-25T10:00:00Z",
                  "plugins":[{"name":"demo","version":"1.0.0","spec":"npm:demo@1.0.0",
@@ -180,18 +180,18 @@ class PluginScannerServiceTest {
     @Test
     @DisplayName("parse order rejects missing errors, empty plugins and missing mandatory fields")
     void parseOrderFailsClosed() {
-        PluginScannerReport missingErrors = client.parse(json("""
+        PluginScannerApiResponse missingErrors = client.parse(json("""
                 {"schemaVersion":2,"plugins":[{"name":"demo","version":"1.0.0","spec":"npm:demo@1.0.0",
                                                "capabilities":[],"redLines":[]}]}
                 """));
         assertThat(missingErrors.mandatoryFieldsPresent()).isFalse();
 
-        PluginScannerReport emptyPlugins = client.parse(json("""
+        PluginScannerApiResponse emptyPlugins = client.parse(json("""
                 {"schemaVersion":2,"plugins":[],"errors":[]}
                 """));
         assertThat(emptyPlugins.mandatoryFieldsPresent()).isFalse();
 
-        PluginScannerReport missingMandatory = client.parse(json("""
+        PluginScannerApiResponse missingMandatory = client.parse(json("""
                 {"schemaVersion":2,"errors":[],
                  "plugins":[{"name":"demo","version":"1.0.0","spec":"npm:demo@1.0.0","capabilities":[]}]}
                 """));
@@ -201,7 +201,7 @@ class PluginScannerServiceTest {
     @Test
     @DisplayName("scanner-reported errors are stored and judged ERROR, never clear")
     void scannerErrorsFailClosed() {
-        PluginScannerReport report = client.parse(json("""
+        PluginScannerApiResponse report = client.parse(json("""
                 {"schemaVersion":2,"errors":["directory is empty"],
                  "plugins":[{"name":"demo","version":"1.0.0","spec":"npm:demo@1.0.0",
                              "capabilities":[],"redLines":[]}]}
@@ -214,7 +214,7 @@ class PluginScannerServiceTest {
     @Test
     @DisplayName("object errors keep only the message, so container paths never reach the audit")
     void objectErrorsKeepTheirMessage() {
-        PluginScannerReport report = client.parse(json("""
+        PluginScannerApiResponse report = client.parse(json("""
                 {"schemaVersion":2,
                  "errors":[{"name":"/tmp/dshhub-plugin-scans/plugin-scan-3uz5bhte/package",
                             "spec":"npm:@team/plugin@0.6.4",
@@ -230,12 +230,12 @@ class PluginScannerServiceTest {
     @Test
     @DisplayName("structural complaints stay scanner-side so the attempt stays retryable")
     void structuralComplaintsAreNotPackageErrors() {
-        PluginScannerReport emptyPlugins = client.parse(json("""
+        PluginScannerApiResponse emptyPlugins = client.parse(json("""
                 {"schemaVersion":2,"plugins":[],"errors":[]}
                 """));
         assertThat(emptyPlugins.packageErrorsReported()).isFalse();
 
-        PluginScannerReport missingErrorsField = client.parse(json("""
+        PluginScannerApiResponse missingErrorsField = client.parse(json("""
                 {"schemaVersion":2,"plugins":[]}
                 """));
         assertThat(missingErrorsField.errors()).containsExactly("errors field missing");
@@ -245,7 +245,7 @@ class PluginScannerServiceTest {
     @Test
     @DisplayName("capabilities without red lines judge REVIEW; empty both judge CLEAR")
     void reviewAndClearBranches() {
-        PluginScannerReport review = client.parse(json("""
+        PluginScannerApiResponse review = client.parse(json("""
                 {"schemaVersion":2,"errors":[],
                  "plugins":[{"name":"demo","version":"1.0.0","spec":"npm:demo@1.0.0",
                              "capabilities":["fs-write"],"redLines":[]}]}
@@ -253,7 +253,7 @@ class PluginScannerServiceTest {
         assertThat(review.capabilities()).containsExactly("fs-write");
         assertThat(review.redLineCodes()).isEmpty();
 
-        PluginScannerReport clear = client.parse(json("""
+        PluginScannerApiResponse clear = client.parse(json("""
                 {"schemaVersion":2,"errors":[],
                  "plugins":[{"name":"demo","version":"1.0.0","spec":"npm:demo@1.0.0",
                              "capabilities":[],"redLines":[]}]}
@@ -265,7 +265,7 @@ class PluginScannerServiceTest {
     @Test
     @DisplayName("a patch override downgrades a capability-free report to REVIEW")
     void patchOverrideForcesReview() {
-        PluginScannerReport report = client.parse(json("""
+        PluginScannerApiResponse report = client.parse(json("""
                 {"schemaVersion":2,"errors":[],
                  "plugins":[{"name":"demo","version":"1.0.0","spec":"npm:demo@1.0.0",
                              "capabilities":[],"redLines":[],

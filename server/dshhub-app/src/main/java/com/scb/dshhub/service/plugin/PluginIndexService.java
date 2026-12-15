@@ -1,15 +1,15 @@
 package com.scb.dshhub.service.plugin;
 
 import com.scb.dshhub.domain.plugin.index.DshIndexCategory;
-import com.scb.dshhub.domain.plugin.index.IndexPointer;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFilePointer;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
 import com.scb.dshhub.domain.plugin.index.PluginIndexInput;
-import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFileService;
 import com.scb.dshhub.repository.PluginIndexQueryRepository;
 import com.scb.dshhub.service.SitePresentationService;
 import java.time.Clock;
@@ -42,7 +42,7 @@ public class PluginIndexService {
 
     private final PluginIndexQueryRepository queryRepository;
     private final PluginIndexAssembler assembler;
-    private final PluginIndexPublisherPort publisher;
+    private final PluginIndexFileService publisher;
     private final PluginIndexStateRepository stateRepository;
     private final PluginIndexReadCache readCache;
     private final SitePresentationService sitePresentation;
@@ -57,7 +57,7 @@ public class PluginIndexService {
 
     public PluginIndexService(PluginIndexQueryRepository queryRepository,
                               PluginIndexAssembler assembler,
-                              PluginIndexPublisherPort publisher,
+                              PluginIndexFileService publisher,
                               PluginIndexStateRepository stateRepository,
                               PluginIndexReadCache readCache,
                               SitePresentationService sitePresentation,
@@ -119,17 +119,17 @@ public class PluginIndexService {
      * @return 指针未生成时为空，调用方按 404 处理
      */
     public Optional<PluginIndexReadCache.Snapshot> currentIndex() {
-        Optional<IndexPointer> pointer = publisher.readPointer();
+        Optional<PluginIndexFilePointer> pointer = publisher.readPluginIndexFilePointer();
         if (pointer.isEmpty()) {
             return Optional.empty();
         }
-        IndexPointer resolved = pointer.get();
-        return Optional.of(readCache.get(resolved.gen(), () -> publisher.readVersioned(resolved.key())));
+        PluginIndexFilePointer resolved = pointer.get();
+        return Optional.of(readCache.get(resolved.gen(), () -> publisher.readPluginIndexFile(resolved)));
     }
 
     /** 当前指针的 ETag（{@code If-None-Match} 比对用）。 */
     public Optional<String> currentEtag() {
-        return publisher.readPointer().map(pointer -> PluginMarketContract.deriveEtag(pointer.gen()));
+        return publisher.readPluginIndexFilePointer().map(pointer -> PluginMarketContract.deriveEtag(pointer.gen()));
     }
 
     /**

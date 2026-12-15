@@ -38,7 +38,6 @@
 | `DSHHUB_PLUGIN_FILE_READ_TIMEOUT` | `PT10S` | 单文件请求预算（顺序解压到目标条目） |
 | `DSHHUB_PLUGIN_FILE_INDEX_CACHE_TTL` | `PT10M` | 清单缓存 TTL，键 = `submissionId + tarball sha512`（进程内，与 `PluginIndexReadCache` 同构） |
 | `DSHHUB_PLUGIN_FILE_INDEX_CACHE_MAX` | `200` | 最多缓存的提交数，按 LRU 淘汰；200 个清单 ≈ 几 MB |
-| `DSHHUB_PLUGIN_INDEX_WORKER_ENABLED` | `true` | — |
 | `DSHHUB_PLUGIN_INDEX_INTERVAL_MS` | `10000` | 索引重建轮询间隔 |
 | `DSHHUB_PLUGIN_INDEX_LEASE` | `PT2M` | — |
 | `DSHHUB_PLUGIN_INDEX_CACHE_TTL` | `PT60S` | 与 `Cache-Control: max-age=60` 对齐 |
@@ -150,7 +149,6 @@ Helm（`deploy/k8s/base` + overlays）：
 | `DSHHUB_PLUGIN_MARKET_ENABLED=false` | `/dsh/*` 返回 503；市场页显示"索引暂不可用"；导航项保留（避免 404 让用户以为站点坏了） |
 | `DSHHUB_PLUGIN_PUBLISH_ENABLED=false` | 提交入口**置灰并说明**（`plugin.submit.capability.disabled.publishDisabled`，不隐藏——隐藏会让人以为功能没了）；`POST /submissions` 返回 503 `plugin.error.uploadSourceDisabled`；既有已上架插件不受影响 |
 | `DSHHUB_PLUGIN_TEAM_SPACE_SUBMIT_ENABLED=false` | 仅团队空间入口置灰并说明"审核将在治理阶段开放"；个人空间照常可提交；直接 `POST /submissions` 指定团队空间返回 403 `plugin.error.uploadSourceDisabled` |
-| `DSHHUB_PLUGIN_INDEX_WORKER_ENABLED=false` | 停止重建；`/dsh/*` 继续吐上一版（可用性优先） |
 | `DSHHUB_PLUGIN_SUBMISSION_WORKER_ENABLED=false` | 停止处理；在途 submission 停在原状态，恢复后按 lease 过期重新认领 |
 | 指针回退 | 把 `dsh/index/current.json` 覆盖为 `{... , "key": "<上一版 key>", "gen": <上一 gen>}`；后端缓存 TTL 后自动生效（≤60s），不用重启 |
 

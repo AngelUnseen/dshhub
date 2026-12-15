@@ -52,7 +52,7 @@
 | 四语言文案 | `plugin.submit.source.npm.*` | 删除 |
 
 **保留**：`NpmRegistryPort.publish`（代发唯一仍需的 npm 能力），以及存量 npm 版本的读取路径
-（`DefaultPluginDistributionSourceResolver` / `PluginPublicationWorker` 对 `source_payload` 里冻结坐标的
+（`DefaultPluginDistributionSourceResolver` / `PluginPackagePublishTask` 对 `source_payload` 里冻结坐标的
 `resolveMetadata` 复核）——那是 legacy 版本的**读**，不是新提交入口。
 
 ### 2.3 存量数据处置（明确写死，不留想象空间）

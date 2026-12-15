@@ -5,17 +5,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 
+import com.scb.dshhub.domain.plugin.PluginFile;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
 import com.scb.dshhub.dto.ApiResponseFactory;
-import com.scb.dshhub.dto.PluginFileResponse;
 import com.scb.dshhub.observability.RequestIdAccessor;
-import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,11 +31,10 @@ class PluginControllerFileEndpointsTest {
     private final PluginLabelAppService labels = mock(PluginLabelAppService.class);
     private final PluginPublicUrlBuilder publicUrls =
             new PluginPublicUrlBuilder("https://hub.example", "/");
-    private final ReviewPluginDetailAppService files = mock(ReviewPluginDetailAppService.class);
     private final ApiResponseFactory responses = new ApiResponseFactory(new StaticMessageSource(),
             Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC), mock(RequestIdAccessor.class));
     private final PluginController controller =
-            new PluginController(query, labels, publicUrls, files, responses);
+            new PluginController(query, labels, publicUrls, responses);
     private final HttpServletRequest request = mock(HttpServletRequest.class);
 
     @Test
@@ -48,7 +45,6 @@ class PluginControllerFileEndpointsTest {
 
         assertThatThrownBy(() -> controller.listFiles("team", "demo", "1.0.0", "reader",
                 Map.of(), null)).isInstanceOf(DomainForbiddenException.class);
-        verifyNoInteractions(files);
     }
 
     @Test
@@ -57,9 +53,13 @@ class PluginControllerFileEndpointsTest {
         when(version.getId()).thenReturn(7L);
         when(query.readableFileVersion(eq("team"), eq("demo"), eq("1.0.0"),
                 eq("reader"), eq(Map.of()), eq(Set.of()))).thenReturn(version);
-        PluginFileResponse file = new PluginFileResponse(11L, "index.js", 4L,
-                "application/javascript", "abc123", false);
-        when(files.listAuthorizedVersionFiles(eq(version), eq("reader"))).thenReturn(List.of(file));
+        PluginFile file = mock(PluginFile.class);
+        when(file.getId()).thenReturn(11L);
+        when(file.getFilePath()).thenReturn("index.js");
+        when(file.getFileSize()).thenReturn(4L);
+        when(file.getContentType()).thenReturn("application/javascript");
+        when(file.getSha256()).thenReturn("abc123");
+        when(query.listFiles(version)).thenReturn(List.of(file));
 
         var response = controller.listFiles("team", "demo", "1.0.0", "reader", Map.of(), null);
         assertThat(response.getHeaders().getCacheControl()).contains("no-store");
@@ -77,6 +77,5 @@ class PluginControllerFileEndpointsTest {
 
         assertThatThrownBy(() -> controller.getPluginFile("team", "demo", "1.0.0", "index.js",
                 "reader", Map.of(), null)).isInstanceOf(DomainForbiddenException.class);
-        verifyNoInteractions(files);
     }
 }

@@ -32,7 +32,7 @@ import org.springframework.util.MultiValueMap;
  * <p>与技能侧 {@link SkillScannerService} 同层同职：只管「把 tarball 送过去、把响应读成对象」，
  * 不含本站裁决。早先这一层是 {@code PluginTrustScanPort} 接口 + 一个端口实现：端口只有适配器
  * 一个消费者、接口也只有一份实现，等于凭空多一层间接。现在适配器直连本类，报告类型
- * {@link PluginScannerReport} 也留在 infra，不再有需要跨模块共享的传输模型。
+ * {@link PluginScannerApiResponse} 也留在 infra，不再有需要跨模块共享的传输模型。
  *
  * <p>三个容易做错的地方，这里都按契约实现：
  * <ol>
@@ -77,7 +77,7 @@ public class PluginScannerService {
         this.scanPath = scanPath == null || scanPath.isBlank() ? "/scan-plugin-upload" : scanPath;
     }
 
-    public PluginScannerReport scan(Path tarball, String packageName, String version, String spec) {
+    public PluginScannerApiResponse scan(Path tarball, String packageName, String version, String spec) {
         if (tarball == null) {
             throw new IllegalArgumentException("tarball must not be null");
         }
@@ -116,7 +116,7 @@ public class PluginScannerService {
      * {@link PluginScannerAdapter} 依据 {@code redLines} + {@code capabilities} 自行判定，
      * 不把工具自身的结论当作本站的闸门（两者等价，但本站要能独立复算）。
      */
-    PluginScannerReport parse(JsonNode payload) {
+    PluginScannerApiResponse parse(JsonNode payload) {
         if (payload == null || payload.isNull() || !payload.isObject()) {
             throw invalidReport("scan report is not a JSON object");
         }
@@ -128,7 +128,7 @@ public class PluginScannerService {
         }
         JsonNode errors = payload.path("errors");
         if (!errors.isArray()) {
-            return PluginScannerReport.incomplete(schemaVersion, toolVersion, List.of("errors field missing"));
+            return PluginScannerApiResponse.incomplete(schemaVersion, toolVersion, List.of("errors field missing"));
         }
         List<String> errorTexts = new ArrayList<>();
         for (JsonNode error : errors) {
@@ -139,7 +139,7 @@ public class PluginScannerService {
         boolean packageErrorsReported = !errorTexts.isEmpty();
         JsonNode plugins = payload.path("plugins");
         if (!plugins.isArray() || plugins.isEmpty()) {
-            return PluginScannerReport.incomplete(schemaVersion, toolVersion,
+            return PluginScannerApiResponse.incomplete(schemaVersion, toolVersion,
                     errorTexts.isEmpty() ? List.of("plugins field is empty") : errorTexts,
                     packageErrorsReported);
         }
@@ -151,7 +151,7 @@ public class PluginScannerService {
                 && first.path("capabilities").isArray()
                 && first.path("redLines").isArray();
         if (!mandatoryFieldsPresent) {
-            return PluginScannerReport.incomplete(schemaVersion, toolVersion,
+            return PluginScannerApiResponse.incomplete(schemaVersion, toolVersion,
                     append(errorTexts, "mandatory plugin fields are missing"), packageErrorsReported);
         }
 
@@ -193,7 +193,7 @@ public class PluginScannerService {
                 evidence.set(field, first.path(field));
             }
         }
-        return new PluginScannerReport(null, capabilities, redLines, summary, resolvedFingerprint,
+        return new PluginScannerApiResponse(null, capabilities, redLines, summary, resolvedFingerprint,
                 toolVersion, schemaVersion, durationMs, errorTexts, true, packageErrorsReported,
                 evidence.toString());
     }

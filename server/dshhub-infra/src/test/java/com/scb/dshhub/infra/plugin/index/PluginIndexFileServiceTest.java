@@ -4,9 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.scb.dshhub.domain.plugin.index.IndexPointer;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
-import com.scb.dshhub.domain.plugin.index.PublishedIndexRef;
 import com.scb.dshhub.storage.ObjectMetadata;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.ByteArrayInputStream;
@@ -34,72 +32,77 @@ import org.junit.jupiter.api.Test;
  * 只能靠<b>版本键不可变</b>。这两条一旦破掉，读方就会看到"指针指向的正文与 sha256 不符"
  * 或者"两个副本各写一半"——都属于无法回滚的事故，所以逐条钉住。
  */
-class ObjectStorageIndexPublisherTest {
+class PluginIndexFileServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-25T08:00:00Z");
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private InMemoryObjectStorage storage;
-    private ObjectStorageIndexPublisher publisher;
+    private PluginIndexFileService publisher;
 
     @BeforeEach
     void setUp() {
         storage = new InMemoryObjectStorage();
-        publisher = new ObjectStorageIndexPublisher(storage, Clock.fixed(NOW, ZoneOffset.UTC));
+        publisher = new PluginIndexFileService(storage, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
-    @DisplayName("版本化正文写到 dsh/index/v{gen:010d}.json，并返回 sha256 与字节数")
-    void publishVersionedWritesTheVersionedKey() {
+    @DisplayName("写索引文件：版本化正文写到 dsh/index/v{gen:010d}.json，同时切指针，返回 sha256 与字节数")
+    void writePluginIndexFileWritesTheVersionedKeyAndSwitchesPointer() {
         byte[] body = "{\"format\":1}".getBytes(StandardCharsets.UTF_8);
 
-        PublishedIndexRef ref = publisher.publishVersioned(body, 7L);
+        PluginIndexFileRef ref = publisher.writePluginIndexFile(body, 7L);
 
         assertThat(ref.key()).isEqualTo("dsh/index/v0000000007.json");
         assertThat(ref.gen()).isEqualTo(7L);
         assertThat(ref.size()).isEqualTo(body.length);
-        assertThat(ref.sha256()).isEqualTo(ObjectStorageIndexPublisher.sha256Hex(body));
+        assertThat(ref.sha256()).isEqualTo(PluginIndexFileService.sha256Hex(body));
         assertThat(storage.read("dsh/index/v0000000007.json")).isEqualTo(body);
+        assertThat(publisher.readPluginIndexFilePointer()).hasValueSatisfying(pointer -> {
+            assertThat(pointer.gen()).isEqualTo(7L);
+            assertThat(pointer.key()).isEqualTo(ref.key());
+        });
     }
 
     @Test
-    @DisplayName("同一代重复发布相同字节：不改写、只写一次")
-    void publishVersionedNeverOverwritesAnExistingGeneration() {
+    @DisplayName("同一代重复发布相同字节：版本正文只写一次，指针仍切到该版本")
+    void writePluginIndexFileNeverOverwritesAnExistingGeneration() {
         byte[] body = "{\"format\":1,\"plugins\":[]}".getBytes(StandardCharsets.UTF_8);
 
-        PublishedIndexRef first = publisher.publishVersioned(body, 3L);
-        PublishedIndexRef second = publisher.publishVersioned(body, 3L);
+        PluginIndexFileRef first = publisher.writePluginIndexFile(body, 3L);
+        PluginIndexFileRef second = publisher.writePluginIndexFile(body, 3L);
 
         assertThat(storage.read("dsh/index/v0000000003.json")).isEqualTo(body);
         assertThat(storage.putCount("dsh/index/v0000000003.json")).isEqualTo(1);
         assertThat(second.sha256()).isEqualTo(first.sha256());
         assertThat(second.size()).isEqualTo(first.size());
+        assertThat(publisher.readPluginIndexFilePointer()).hasValueSatisfying(pointer ->
+                assertThat(pointer.key()).isEqualTo("dsh/index/v0000000003.json"));
     }
 
     @Test
-    @DisplayName("同一代已存在不同字节：抛冲突而不是返回新 ref（否则指针会描述不存在的正文）")
-    void publishVersionedRejectsDifferentBytesForTheSameGeneration() {
+    @DisplayName("同一代已存在不同字节：抛冲突而不是返回新 ref，且不切指针")
+    void writePluginIndexFileRejectsDifferentBytesForTheSameGeneration() {
         byte[] stored = "{\"format\":1,\"metadata\":{\"categories\":[]}}".getBytes(StandardCharsets.UTF_8);
         byte[] incoming = "{\"format\":1,\"metadata\":{\"categories\":{}}}".getBytes(StandardCharsets.UTF_8);
         storage.put("dsh/index/v0000000003.json", stored);
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.publishVersioned(incoming, 3L))
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.writePluginIndexFile(incoming, 3L))
                 .isInstanceOf(IndexGenerationConflictException.class)
                 .hasMessageContaining("dsh/index/v0000000003.json")
-                .hasMessageContaining(ObjectStorageIndexPublisher.sha256Hex(stored));
+                .hasMessageContaining(PluginIndexFileService.sha256Hex(stored));
 
         assertThat(storage.read("dsh/index/v0000000003.json")).isEqualTo(stored);
         assertThat(storage.putCount("dsh/index/v0000000003.json")).isEqualTo(1);
-        assertThat(publisher.readPointer()).isEmpty();
+        assertThat(storage.putCount(PluginMarketContract.INDEX_POINTER_KEY)).isZero();
+        assertThat(publisher.readPluginIndexFilePointer()).isEmpty();
     }
 
     @Test
-    @DisplayName("切指针写入 7 个字段；首代没有 previous")
-    void switchPointerWritesEveryFieldWithoutPreviousOnTheFirstGeneration() throws IOException {
-        PublishedIndexRef ref = publisher.publishVersioned(bytes("{\"format\":1}"), 1L);
-
-        publisher.switchPointer(ref);
+    @DisplayName("指针写入 7 个字段；首代没有 previous")
+    void writePluginIndexFileWritesEveryPointerFieldWithoutPreviousOnTheFirstGeneration() throws IOException {
+        PluginIndexFileRef ref = publisher.writePluginIndexFile(bytes("{\"format\":1}"), 1L);
 
         byte[] pointerBytes = storage.read(PluginMarketContract.INDEX_POINTER_KEY);
         JsonNode node = objectMapper.readTree(pointerBytes);
@@ -113,15 +116,12 @@ class ObjectStorageIndexPublisherTest {
     }
 
     @Test
-    @DisplayName("第二次切指针把上一代的对象键写进 previous")
-    void switchPointerRecordsThePreviousGeneration() {
-        PublishedIndexRef first = publisher.publishVersioned(bytes("{\"format\":1,\"gen\":1}"), 1L);
-        publisher.switchPointer(first);
-        PublishedIndexRef second = publisher.publishVersioned(bytes("{\"format\":1,\"gen\":2}"), 2L);
+    @DisplayName("第二次发布把上一代的对象键写进 previous")
+    void writePluginIndexFileRecordsThePreviousGeneration() {
+        PluginIndexFileRef first = publisher.writePluginIndexFile(bytes("{\"format\":1,\"gen\":1}"), 1L);
+        PluginIndexFileRef second = publisher.writePluginIndexFile(bytes("{\"format\":1,\"gen\":2}"), 2L);
 
-        publisher.switchPointer(second);
-
-        IndexPointer pointer = publisher.readPointer().orElseThrow();
+        PluginIndexFilePointer pointer = publisher.readPluginIndexFilePointer().orElseThrow();
         assertThat(pointer.gen()).isEqualTo(2L);
         assertThat(pointer.key()).isEqualTo(second.key());
         assertThat(pointer.previous()).isEqualTo(first.key());
@@ -129,51 +129,62 @@ class ObjectStorageIndexPublisherTest {
 
     @Test
     @DisplayName("指针缺失时返回空（读路径按 404 处理，不抛异常）")
-    void readPointerIsEmptyWhenThePointerObjectIsAbsent() {
-        assertThat(publisher.readPointer()).isEmpty();
-        assertThat(publisher.currentKey()).isEmpty();
+    void readPluginIndexFilePointerIsEmptyWhenThePointerObjectIsAbsent() {
+        assertThat(publisher.readPluginIndexFilePointer()).isEmpty();
     }
 
     @Test
     @DisplayName("指针损坏时返回空而不是抛异常（读路径不能变成 5xx）")
-    void readPointerTreatsACorruptPointerAsAbsent() {
+    void readPluginIndexFilePointerTreatsACorruptPointerAsAbsent() {
         storage.put(PluginMarketContract.INDEX_POINTER_KEY, bytes("{not json"));
 
-        assertThat(publisher.readPointer()).isEmpty();
-        assertThat(publisher.currentKey()).isEmpty();
+        assertThat(publisher.readPluginIndexFilePointer()).isEmpty();
     }
 
     @Test
     @DisplayName("缺 key / gen 的指针按缺失处理")
-    void readPointerRejectsAnIncompletePointer() {
+    void readPluginIndexFilePointerRejectsAnIncompletePointer() {
         storage.put(PluginMarketContract.INDEX_POINTER_KEY, bytes("{\"format\":1,\"sha256\":\"x\"}"));
 
-        assertThat(publisher.readPointer()).isEmpty();
+        assertThat(publisher.readPluginIndexFilePointer()).isEmpty();
     }
 
     @Test
-    @DisplayName("readVersioned 原样读回正文；currentKey 跟随指针")
-    void readVersionedRoundTripsThePublishedBytes() {
+    @DisplayName("readPluginIndexFile 按指针原样读回正文")
+    void readPluginIndexFileRoundTripsThePublishedBytes() {
         byte[] body = bytes("{\"format\":1,\"plugins\":[]}");
-        PublishedIndexRef ref = publisher.publishVersioned(body, 5L);
-        publisher.switchPointer(ref);
+        PluginIndexFileRef ref = publisher.writePluginIndexFile(body, 5L);
 
-        assertThat(publisher.readVersioned(ref.key())).isEqualTo(body);
-        assertThat(publisher.currentKey()).contains(ref.key());
+        PluginIndexFilePointer pointer = publisher.readPluginIndexFilePointer().orElseThrow();
+        assertThat(pointer.key()).isEqualTo(ref.key());
+        assertThat(publisher.readPluginIndexFile(pointer)).isEqualTo(body);
     }
 
     @Test
-    @DisplayName("空正文被拒绝（索引不能是 0 字节）")
-    void publishVersionedRejectsAnEmptyBody() {
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.publishVersioned(new byte[0], 1L))
+    @DisplayName("空正文被拒绝（索引不能是 0 字节），且不写指针")
+    void writePluginIndexFileRejectsAnEmptyBody() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.writePluginIndexFile(new byte[0], 1L))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("must not be empty");
+        assertThat(storage.putCount(PluginMarketContract.INDEX_POINTER_KEY)).isZero();
+    }
+
+    @Test
+    @DisplayName("readPluginIndexFile 拒绝空指针或空 key")
+    void readPluginIndexFileRejectsAMissingPointerOrKey() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.readPluginIndexFile(null))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        PluginIndexFilePointer blankKey = new PluginIndexFilePointer(PluginMarketContract.PLUGIN_INDEX_FORMAT, 1L, " ",
+                "sha", 1L, NOW, null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> publisher.readPluginIndexFile(blankKey))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     @DisplayName("sha256 是 64 位小写十六进制")
     void sha256HexIsLowercaseHex() {
-        assertThat(ObjectStorageIndexPublisher.sha256Hex(bytes("abc")))
+        assertThat(PluginIndexFileService.sha256Hex(bytes("abc")))
                 .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     }
 

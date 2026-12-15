@@ -3,10 +3,12 @@ package com.scb.dshhub.controller.portal;
 import com.scb.dshhub.auth.rbac.PlatformPrincipal;
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.plugin.PluginFile;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
-import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -16,8 +18,8 @@ import com.scb.dshhub.dto.PluginFileResponse;
 import com.scb.dshhub.dto.PluginLifecycleVersionResponse;
 import com.scb.dshhub.dto.PluginPresentationResponse;
 import com.scb.dshhub.dto.PluginVersionResponse;
+import com.scb.dshhub.infra.plugin.archive.PluginFileClassification;
 import com.scb.dshhub.ratelimit.RateLimit;
-import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -52,18 +54,15 @@ public class PluginController extends BaseApiController {
     private final PluginQueryService pluginQueryService;
     private final PluginLabelAppService pluginLabelAppService;
     private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
-    private final ReviewPluginDetailAppService reviewPluginDetailAppService;
 
     public PluginController(PluginQueryService pluginQueryService,
                             PluginLabelAppService pluginLabelAppService,
                             PluginPublicUrlBuilder pluginPublicUrlBuilder,
-                            ReviewPluginDetailAppService reviewPluginDetailAppService,
                             ApiResponseFactory responseFactory) {
         super(responseFactory);
         this.pluginQueryService = pluginQueryService;
         this.pluginLabelAppService = pluginLabelAppService;
         this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
-        this.reviewPluginDetailAppService = reviewPluginDetailAppService;
     }
 
     /**
@@ -147,7 +146,7 @@ public class PluginController extends BaseApiController {
      *
      * <p>文本返回 {@code text/plain}，二进制返回 {@code application/octet-stream} 原始字节；
      * 预览与单文件下载共用本端点（不再有单独的 {@code /files/content}、{@code /files/download}）。
-     * 包根 README 不存在时回 204（详情页概述按空态渲染），其余路径缺失按 404 领域异常返回。
+     * 包根 README 不存在时回 204（详情页概述按空态渲染），其余路径缺失按 400 文件不存在返回（与技能侧同口径）。
      */
     @GetMapping("/{namespace}/{slug}/versions/{version}/file")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200",
@@ -164,13 +163,15 @@ public class PluginController extends BaseApiController {
             @AuthenticationPrincipal PlatformPrincipal principal) {
         PluginVersion row = readableFileVersion(namespace, slug, version, userId, userNsRoles, principal);
         try {
-            var payload = reviewPluginDetailAppService.readAuthorizedVersionText(row, path, userId);
+            byte[] bytes = pluginQueryService.getFileContentByVersionId(row.getId(), path);
+            BinaryVerdict verdict = PluginFileClassification.detect(bytes, path);
+            boolean binary = verdict.binary() || "application/octet-stream".equals(verdict.detectedType());
             return ResponseEntity.ok()
                     .headers(fileHeaders())
-                    .contentType(payload.binary() ? MediaType.APPLICATION_OCTET_STREAM : TEXT_PLAIN_UTF8)
-                    .body(payload.bytes());
-        } catch (DomainNotFoundException missing) {
-            if (isReadmePath(path)) {
+                    .contentType(binary ? MediaType.APPLICATION_OCTET_STREAM : TEXT_PLAIN_UTF8)
+                    .body(bytes);
+        } catch (DomainBadRequestException missing) {
+            if ("PLUGIN_FILE_NOT_FOUND".equals(missing.errorCode()) && isReadmePath(path)) {
                 return ResponseEntity.noContent().build();
             }
             throw missing;
@@ -191,8 +192,19 @@ public class PluginController extends BaseApiController {
             @RequestAttribute(value = "userNsRoles", required = false) Map<Long, NamespaceRole> roles,
             @AuthenticationPrincipal PlatformPrincipal principal) {
         PluginVersion row = readableFileVersion(namespace, slug, version, userId, roles, principal);
-        List<PluginFileResponse> files = reviewPluginDetailAppService.listAuthorizedVersionFiles(row, userId);
+        List<PluginFileResponse> files = pluginQueryService.listFiles(row).stream()
+                .map(PluginController::toFileResponse)
+                .toList();
         return ResponseEntity.ok().headers(fileHeaders()).body(ok("response.success.read", files));
+    }
+
+    private static PluginFileResponse toFileResponse(PluginFile file) {
+        BinaryVerdict verdict = PluginFileClassification.detect(null, file.getFilePath());
+        String contentType = file.getContentType() == null || file.getContentType().isBlank()
+                ? verdict.detectedType() : file.getContentType();
+        long size = file.getFileSize() == null ? 0L : file.getFileSize();
+        return new PluginFileResponse(file.getId(), file.getFilePath(), size, contentType,
+                file.getSha256(), verdict.binary());
     }
 
     private static boolean isReadmePath(String path) {

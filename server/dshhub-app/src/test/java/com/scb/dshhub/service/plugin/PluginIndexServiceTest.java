@@ -1,7 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -9,12 +9,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.index.DshIndexCategory;
-import com.scb.dshhub.domain.plugin.index.IndexPointer;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFilePointer;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
 import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
-import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
@@ -23,6 +22,7 @@ import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.dto.SitePresentationResponse;
 import com.scb.dshhub.dto.SitePresentationSection;
 import com.scb.dshhub.dto.SitePresentationSettings;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFileService;
 import com.scb.dshhub.repository.PluginIndexQueryRepository;
 import com.scb.dshhub.service.SitePresentationService;
 import java.nio.charset.StandardCharsets;
@@ -48,7 +48,7 @@ class PluginIndexServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-25T08:00:00Z");
 
     private PluginIndexQueryRepository queryRepository;
-    private PluginIndexPublisherPort publisher;
+    private PluginIndexFileService publisher;
     private PluginIndexStateRepository stateRepository;
     private PluginIndexReadCache readCache;
     private PluginIndexService service;
@@ -56,7 +56,7 @@ class PluginIndexServiceTest {
     @BeforeEach
     void setUp() {
         queryRepository = mock(PluginIndexQueryRepository.class);
-        publisher = mock(PluginIndexPublisherPort.class);
+        publisher = mock(PluginIndexFileService.class);
         stateRepository = mock(PluginIndexStateRepository.class);
         readCache = new PluginIndexReadCache(Clock.fixed(NOW, ZoneOffset.UTC), 60L);
         service = service();
@@ -65,18 +65,18 @@ class PluginIndexServiceTest {
     @Test
     @DisplayName("指针未生成 → 空（上层 404，不是 5xx）")
     void currentIndexIsEmptyWithoutAPointer() {
-        when(publisher.readPointer()).thenReturn(Optional.empty());
+        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.empty());
 
         assertThat(service.currentIndex()).isEmpty();
-        verify(publisher, never()).readVersioned(anyString());
+        verify(publisher, never()).readPluginIndexFile(any(PluginIndexFilePointer.class));
     }
 
     @Test
     @DisplayName("有指针 → 返回指针世代的正文，ETag 为 dsh-gen-{gen}")
     void currentIndexReadsThePointedGeneration() {
         byte[] body = "{\"format\":1,\"plugins\":[]}".getBytes(StandardCharsets.UTF_8);
-        when(publisher.readPointer()).thenReturn(Optional.of(pointer(3L, "dsh/index/v0000000003.json")));
-        when(publisher.readVersioned("dsh/index/v0000000003.json")).thenReturn(body);
+        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(pointer(3L, "dsh/index/v0000000003.json")));
+        when(publisher.readPluginIndexFile(any(PluginIndexFilePointer.class))).thenReturn(body);
 
         PluginIndexReadCache.Snapshot snapshot = service.currentIndex().orElseThrow();
 
@@ -90,22 +90,22 @@ class PluginIndexServiceTest {
     @DisplayName("同一世代重复读取只搬一次对象存储（缓存按 gen 命中）")
     void currentIndexServesRepeatedReadsFromTheCache() {
         byte[] body = "{\"format\":1}".getBytes(StandardCharsets.UTF_8);
-        when(publisher.readPointer()).thenReturn(Optional.of(pointer(4L, "dsh/index/v0000000004.json")));
-        when(publisher.readVersioned(anyString())).thenReturn(body);
+        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(pointer(4L, "dsh/index/v0000000004.json")));
+        when(publisher.readPluginIndexFile(any(PluginIndexFilePointer.class))).thenReturn(body);
 
         service.currentIndex().orElseThrow();
         service.currentIndex().orElseThrow();
 
-        verify(publisher, times(1)).readVersioned(anyString());
+        verify(publisher, times(1)).readPluginIndexFile(any(PluginIndexFilePointer.class));
     }
 
     @Test
     @DisplayName("currentEtag 由指针 gen 派生；无指针为空")
     void currentEtagComesFromThePointerGeneration() {
-        when(publisher.readPointer()).thenReturn(Optional.of(pointer(9L, "dsh/index/v0000000009.json")));
+        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.of(pointer(9L, "dsh/index/v0000000009.json")));
         assertThat(service.currentEtag()).contains("\"dsh-gen-9\"");
 
-        when(publisher.readPointer()).thenReturn(Optional.empty());
+        when(publisher.readPluginIndexFilePointer()).thenReturn(Optional.empty());
         assertThat(service.currentEtag()).isEmpty();
     }
 
@@ -221,8 +221,8 @@ class PluginIndexServiceTest {
         return presentation;
     }
 
-    private static IndexPointer pointer(long gen, String key) {
-        return new IndexPointer(PluginMarketContract.PLUGIN_INDEX_FORMAT, gen, key, "sha", 12L, NOW, null);
+    private static PluginIndexFilePointer pointer(long gen, String key) {
+        return new PluginIndexFilePointer(PluginMarketContract.PLUGIN_INDEX_FORMAT, gen, key, "sha", 12L, NOW, null);
     }
 
     /** 一个最小的索引条目（{@code loadInput} 只做透传，不读条目内部字段）。 */

@@ -9,7 +9,7 @@ package com.scb.dshhub.dto;
  * @param path         包内相对路径
  * @param size         文件字节数
  */
-public record PluginStagedFileBinaryMetaResponse(boolean binary,
+public record PluginFileBinaryMetaResponse(boolean binary,
                                                  String detectedType,
                                                  String path,
                                                  long size) {

@@ -34,7 +34,7 @@ class PluginScannerAdapterTest {
     @Test
     void clearReportBecomesSafe() {
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
-                .thenReturn(PluginScannerReport.ok(null, List.of(), List.of(), Map.of(),
+                .thenReturn(PluginScannerApiResponse.ok(null, List.of(), List.of(), Map.of(),
                         "fp-1", "dsh-trust-check@1.2.3", 2, 1_500L));
 
         SecurityScanResponse response = new PluginScannerAdapter(scanner).scan(request());
@@ -49,7 +49,7 @@ class PluginScannerAdapterTest {
     @Test
     void capabilitiesBecomeSuspicious() {
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
-                .thenReturn(PluginScannerReport.ok(null, List.of("net"), List.of(), Map.of(),
+                .thenReturn(PluginScannerApiResponse.ok(null, List.of("net"), List.of(), Map.of(),
                         "fp-2", "tool", 2, 10L));
 
         SecurityScanResponse response = new PluginScannerAdapter(scanner).scan(request());
@@ -64,7 +64,7 @@ class PluginScannerAdapterTest {
     @Test
     void redLinesBecomeBlockedAndOutrankCapabilities() {
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
-                .thenReturn(PluginScannerReport.ok(null, List.of("net"), List.of("EXEC"),
+                .thenReturn(PluginScannerApiResponse.ok(null, List.of("net"), List.of("EXEC"),
                         Map.of(), "fp-3", "tool", 2, 10L));
 
         SecurityScanResponse response = new PluginScannerAdapter(scanner).scan(request());
@@ -77,7 +77,7 @@ class PluginScannerAdapterTest {
     @Test
     void patchOverrideWithoutCapabilitiesIsSuspicious() {
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
-                .thenReturn(PluginScannerReport.ok(null, List.of(), List.of(),
+                .thenReturn(PluginScannerApiResponse.ok(null, List.of(), List.of(),
                         Map.of("patchOverride", Boolean.TRUE), "fp-4", "tool", 2, 0L));
 
         SecurityScanResponse response = new PluginScannerAdapter(scanner).scan(request());
@@ -91,7 +91,7 @@ class PluginScannerAdapterTest {
     void incompleteReportFailsTheAttemptAsRetryable() {
         // 结构化问题（报告本身读不出来）仍是扫描器侧故障：保持可重试，等恢复窗口。
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
-                .thenReturn(PluginScannerReport.incomplete(2, "tool", List.of("missing fields")));
+                .thenReturn(PluginScannerApiResponse.incomplete(2, "tool", List.of("missing fields")));
 
         assertThatThrownBy(() -> new PluginScannerAdapter(scanner).scan(request()))
                 .isInstanceOf(SecurityScanException.class)
@@ -103,7 +103,7 @@ class PluginScannerAdapterTest {
         // 真实事故：包里没有构建产物（lib/index.js），扫描器给出包级错误。
         // 同一份冻结字节重扫结论不会变，所以这是终态失败，且原因要原样保留。
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
-                .thenReturn(PluginScannerReport.incomplete(2, "dsh-trust-check@1.2.3",
+                .thenReturn(PluginScannerApiResponse.incomplete(2, "dsh-trust-check@1.2.3",
                         List.of("primary entry unreadable or missing: ./lib/index.js"), true));
 
         assertThatThrownBy(() -> new PluginScannerAdapter(scanner).scan(request()))
@@ -122,7 +122,7 @@ class PluginScannerAdapterTest {
     @Test
     void packageErrorReasonsNeverLeakContainerPaths() {
         when(scanner.scan(any(), anyString(), anyString(), anyString()))
-                .thenReturn(PluginScannerReport.incomplete(2, "tool", List.of(
+                .thenReturn(PluginScannerApiResponse.incomplete(2, "tool", List.of(
                         "cannot read /tmp/dshhub-plugin-scans/plugin-scan-3uz5bhte/package/package.json: EACCES"),
                         true));
 

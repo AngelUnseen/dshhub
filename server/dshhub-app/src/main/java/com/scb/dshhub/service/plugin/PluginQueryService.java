@@ -23,13 +23,12 @@ import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
-import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.dto.PluginPresentationResponse;
+import com.scb.dshhub.storage.StorageAccessException;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -296,85 +295,11 @@ public class PluginQueryService {
     }
 
     /**
-     * 读取指定版本的概述正文（README）。
-     *
-     * <p>端点形状与技能侧完全同形：{@code GET /{ns}/{slug}/versions/{version}/file?path=README.md}
-     * （见 {@code SkillController#getFileContent}），取数口径也与技能侧
-     * {@code SkillQueryService#getFileContentByVersionId} 一致：按 {@code plugin_file} 行找到该文件的
-     * 冻结对象（{@code storage_key}）再读正文，版本行上不再另存一份快照。因此：
-     * <ul>
-     *   <li>{@code path} 必须是包根 README 的候选名字（与 {@code PackageEntries#findReadme} 同一组，
-     *       大小写不敏感），其余路径一律按「文件不存在」回 404——不假装能读任意文件；</li>
-     *   <li>正文按 {@code PluginPackageInspector#MAX_README_CHARS} 截断，与入库时的口径一致；</li>
-     *   <li>版本不可见（未上架且调用方管不了）时与技能侧 {@code assertPreviewAccessible} 同口径回 400。</li>
-     * </ul>
-     *
-     * <p>权限与详情同一套闸门且同序（空间 → 插件 → 归档 → 可见性），能拿到正文的人与能看到详情的人
-     * 是同一批人。
-     *
-     * @return README 正文；包内没有 README 时为 {@code empty}，控制器据此回 204，前端按「无 README」
-     *         空态渲染，不编内容
-     */
-    @Transactional(readOnly = true)
-    public Optional<String> readPluginFile(String namespaceSlug,
-                                           String pluginSlug,
-                                           String version,
-                                           String path,
-                                           String userId,
-                                           Map<Long, NamespaceRole> namespaceRoles,
-                                           Set<String> platformRoles) {
-        PluginVersion versionRow = assertVersionReadable(namespaceSlug, pluginSlug, version, userId,
-                namespaceRoles, platformRoles);
-        if (!isReadmePath(path)) {
-            throw new DomainNotFoundException("error.plugin.fileNotFound", path);
-        }
-        return findReadmeFile(versionRow.getId()).flatMap(this::readFileContent);
-    }
-
-    /**
-     * 在包内文件中定位 README：候选顺序与 {@code PackageEntries#findReadme} 同一组，
-     * 并同样兼容「根目录直放」与「多一层顶层目录」两种打包习惯。
-     */
-    private Optional<PluginFile> findReadmeFile(Long versionId) {
-        List<PluginFile> files = pluginFileRepository.findByVersionId(versionId);
-        for (String candidate : PackageEntries.readmeCandidates()) {
-            Optional<PluginFile> exact = files.stream()
-                    .filter(file -> file.getFilePath().equals(candidate))
-                    .findFirst();
-            if (exact.isPresent()) {
-                return exact;
-            }
-            Optional<PluginFile> nested = files.stream()
-                    .filter(file -> file.getFilePath().endsWith("/" + candidate))
-                    .filter(file -> file.getFilePath().indexOf('/') == file.getFilePath().length() - candidate.length() - 1)
-                    .findFirst();
-            if (nested.isPresent()) {
-                return nested;
-            }
-        }
-        return Optional.empty();
-    }
-
-    /** 读冻结对象；对象缺失按「文件不存在」处理，与技能侧 {@code findFile} 同口径。 */
-    private Optional<String> readFileContent(PluginFile file) {
-        if (!objectStorage.exists(file.getStorageKey())) {
-            throw new DomainNotFoundException("error.plugin.fileNotFound", file.getFilePath());
-        }
-        int limit = PluginPackageInspector.MAX_README_CHARS;
-        try (InputStream content = objectStorage.getObject(file.getStorageKey())) {
-            String text = new String(content.readNBytes(limit * 4 + 4), StandardCharsets.UTF_8);
-            return Optional.of(text.length() <= limit ? text : text.substring(0, limit));
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to read plugin file content", e);
-        }
-    }
-
-    /**
      * 读取指定版本冻结的展示覆盖（自定义简介 / 概览）。
      *
-     * <p>与 {@link #readPluginFile} 复用同一套权限闸门：能读正文的人才能读这份覆盖，
-     * 未上架版本同样只对能管理的人开放。返回值只来自该版本的 {@code sourcePayload.presentation}，
-     * 不回落到当前包内容——「这个版本当时写了什么」是版本事实，不是现在的包事实。
+     * <p>复用与详情同一套权限闸门，未上架版本只对能管理的人开放。返回值只来自该版本的
+     * {@code sourcePayload.presentation}，不回落到当前包内容——「这个版本当时写了什么」是版本事实，
+     * 不是现在的包事实。
      *
      * @return 该版本的自定义简介与概览；没有覆盖的字段为 {@code null}
      */
@@ -402,6 +327,106 @@ public class PluginQueryService {
     public PluginVersion readableFileVersion(String namespace, String slug, String version,
             String actor, Map<Long, NamespaceRole> roles, Set<String> platformRoles) {
         return assertVersionReadable(namespace, slug, version, actor, roles, platformRoles);
+    }
+
+    // ------------------------------------------------------------------
+    // 成员文件读写：与技能侧 SkillQueryService 同一口径
+    // 只读 plugin_file 行 + storage_key 指向的对象；不做摘要复核。
+    // ------------------------------------------------------------------
+
+    private static final int MAX_PATH_LENGTH = 1024;
+    /** 与技能侧审核预览同一口径：单文件超过 256 KiB 服务端直接拒绝预览。 */
+    private static final int MAX_REVIEW_PREVIEW_BYTES = 256 * 1024;
+
+    /**
+     * 版本成员文件清单（与技能侧 {@code SkillQueryService#listFiles} 同口径：
+     * 只列对象仍存在的 {@code plugin_file} 行，不解整包、不校验摘要）。
+     */
+    public List<PluginFile> listFiles(PluginVersion version) {
+        return availableFiles(version.getId());
+    }
+
+    private List<PluginFile> availableFiles(Long versionId) {
+        return pluginFileRepository.findByVersionId(versionId).stream()
+                .filter(file -> objectStorage.exists(file.getStorageKey()))
+                .toList();
+    }
+
+    /**
+     * 读版本内单个文件（与技能侧 {@code getFileContentByVersionId} 同口径：
+     * 行与对象都存在即返回原始字节，不校验摘要）。
+     */
+    public byte[] getFileContentByVersionId(Long versionId, String filePath) {
+        requireValidPath(filePath);
+        return readFileContent(findFile(versionId, filePath), Integer.MAX_VALUE);
+    }
+
+    /**
+     * 审核预览读取（与技能侧 {@code getFilePreviewContentByVersionId} 同口径：
+     * 超过 256 KiB 时在返回内容前拒绝）。
+     */
+    public byte[] getFilePreviewContentByVersionId(Long versionId, String filePath) {
+        requireValidPath(filePath);
+        PluginFile file = findFile(versionId, filePath);
+        if (file.getFileSize() != null && file.getFileSize() > MAX_REVIEW_PREVIEW_BYTES) {
+            throw new DomainBadRequestException("error.plugin.file.previewTooLarge", filePath);
+        }
+        return readFileContent(file, MAX_REVIEW_PREVIEW_BYTES);
+    }
+
+    private PluginFile findFile(Long versionId, String filePath) {
+        PluginFile file = pluginFileRepository.findByVersionIdAndFilePath(versionId, filePath)
+                .orElseThrow(() -> fileNotFound(filePath));
+        if (!objectStorage.exists(file.getStorageKey())) {
+            throw fileNotFound(filePath);
+        }
+        return file;
+    }
+
+    private byte[] readFileContent(PluginFile file, int maxBytes) {
+        try (InputStream stream = objectStorage.getObject(file.getStorageKey())) {
+            byte[] bytes = maxBytes == Integer.MAX_VALUE
+                    ? stream.readAllBytes()
+                    : stream.readNBytes(maxBytes + 1);
+            if (bytes.length > maxBytes) {
+                throw new DomainBadRequestException("error.plugin.file.previewTooLarge", file.getFilePath());
+            }
+            return bytes;
+        } catch (StorageAccessException missing) {
+            throw fileNotFound(file.getFilePath());
+        } catch (IOException failure) {
+            throw new IllegalStateException("Failed to read plugin file", failure);
+        }
+    }
+
+    private static DomainBadRequestException fileNotFound(String filePath) {
+        return new DomainBadRequestException("error.plugin.fileNotFound",
+                "PLUGIN_FILE_NOT_FOUND", Map.of(), filePath);
+    }
+
+    /** 请求语法层防护：路径语法非法直接 400。 */
+    private static void requireValidPath(String path) {
+        if (path == null || path.isBlank() || path.length() > MAX_PATH_LENGTH) {
+            throw pathInvalid(path);
+        }
+        // 解码后仍含 % 的值直接 400——"再解一次看看"是绕过者的入口（§7.6.1）。
+        if (path.indexOf('%') >= 0
+                || path.indexOf('\\') >= 0
+                || path.indexOf('\0') >= 0
+                || path.indexOf(':') >= 0
+                || path.startsWith("/")) {
+            throw pathInvalid(path);
+        }
+        for (String segment : path.split("/", -1)) {
+            if (segment.isEmpty() || ".".equals(segment) || "..".equals(segment)) {
+                throw pathInvalid(path);
+            }
+        }
+    }
+
+    private static DomainBadRequestException pathInvalid(String path) {
+        return new DomainBadRequestException("error.plugin.file.pathInvalid",
+                "PLUGIN_FILE_PATH_INVALID", Map.of(), path == null ? "" : path);
     }
 
     /**

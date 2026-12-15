@@ -24,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpHeaders;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.MultiValueMap;
 
 /**
@@ -33,7 +34,7 @@ import org.springframework.util.MultiValueMap;
  * <p>核心回归点是 tarball 下载：它走适配器内部的 JDK HttpClient，而不是注入的 {@link HttpClient}，
  * 因此用进程内 HTTP Server 捕获真实请求头，才能证明 Bearer 头确实已被移除。
  */
-class NpmRegistryHttpAdapterTest {
+class NpmRegistryHttpClientTest {
 
     private static final String REGISTRY_URL = "http://registry.test";
     private static final byte[] TARBALL_BYTES = {1, 2, 3, 4, 5};
@@ -71,12 +72,12 @@ class NpmRegistryHttpAdapterTest {
     @DisplayName("tarball download is anonymous even when write credentials are configured")
     void downloadTarballSendsNoAuthorizationHeader() throws IOException {
         String tarballUrl = "http://127.0.0.1:" + tarballServer.getAddress().getPort() + "/demo-1.0.0.tgz";
-        NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
+        NpmRegistryHttpClient adapter = new NpmRegistryHttpClient(
                 new FakeHttpClient(metadataWithTarball(tarballUrl)),
                 REGISTRY_URL, "svc-user", "svc-password");
 
         Path target = tempDir.resolve("demo-1.0.0.tgz");
-        adapter.downloadTarball("demo", "1.0.0", target);
+        ReflectionTestUtils.invokeMethod(adapter, "downloadTarball", "demo", "1.0.0", target);
 
         assertThat(Files.readAllBytes(target)).isEqualTo(TARBALL_BYTES);
         assertThat(authorizationHeaderPresent).isNotEmpty().containsOnly(false);
@@ -85,11 +86,11 @@ class NpmRegistryHttpAdapterTest {
     @Test
     @DisplayName("write credentials produce a Basic Auth header that decodes back to username:password")
     void authorizationHeaderValueUsesBasicAuth() {
-        NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
+        NpmRegistryHttpClient adapter = new NpmRegistryHttpClient(
                 new FakeHttpClient(objectMapper.createObjectNode()),
                 REGISTRY_URL, "svc-user", "p@ss:word");
 
-        String header = adapter.authorizationHeaderValue();
+        String header = ReflectionTestUtils.invokeMethod(adapter, "authorizationHeaderValue");
 
         assertThat(header).startsWith("Basic ");
         String decoded = new String(
@@ -112,7 +113,7 @@ class NpmRegistryHttpAdapterTest {
     @Test
     @DisplayName("publish refuses a staged artifact that is missing before touching the network")
     void publishRejectsMissingArtifact() {
-        NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
+        NpmRegistryHttpClient adapter = new NpmRegistryHttpClient(
                 new FakeHttpClient(objectMapper.createObjectNode()),
                 REGISTRY_URL, "svc-user", "svc-password");
 
@@ -123,8 +124,9 @@ class NpmRegistryHttpAdapterTest {
     }
 
     private String headerFor(String username, String password) {
-        return new NpmRegistryHttpAdapter(new FakeHttpClient(objectMapper.createObjectNode()),
-                REGISTRY_URL, username, password).authorizationHeaderValue();
+        return ReflectionTestUtils.invokeMethod(new NpmRegistryHttpClient(
+                new FakeHttpClient(objectMapper.createObjectNode()), REGISTRY_URL, username, password),
+                "authorizationHeaderValue");
     }
 
     private JsonNode metadataWithTarball(String tarballUrl) throws IOException {

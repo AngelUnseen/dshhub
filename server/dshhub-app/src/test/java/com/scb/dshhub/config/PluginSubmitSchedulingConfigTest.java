@@ -3,6 +3,8 @@ package com.scb.dshhub.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.lang.reflect.Method;
+
+import com.scb.dshhub.task.plugin.PluginPackagePublishTask;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -69,9 +71,9 @@ class PluginSubmitSchedulingConfigTest {
     }
 
     @Test
-    @DisplayName("the publication worker's runOnce is bound to the dedicated scheduler by name")
+    @DisplayName("the publication worker's rebuild is bound to the dedicated scheduler by name")
     void runOnceTargetsThePluginScheduler() throws NoSuchMethodException {
-        Method runOnce = com.scb.dshhub.task.plugin.PluginPublicationWorker.class
+        Method runOnce = PluginPackagePublishTask.class
                 .getDeclaredMethod("dispatchPublicationTasks");
         Scheduled scheduled = runOnce.getAnnotation(Scheduled.class);
 
@@ -86,7 +88,7 @@ class PluginSubmitSchedulingConfigTest {
     @Test
     @DisplayName("no other @Scheduled in the publication worker relies on the default pool")
     void everyScheduledMethodInTheWorkerUsesThePluginScheduler() {
-        for (Method method : com.scb.dshhub.task.plugin.PluginPublicationWorker.class.getDeclaredMethods()) {
+        for (Method method : PluginPackagePublishTask.class.getDeclaredMethods()) {
             Scheduled scheduled = method.getAnnotation(Scheduled.class);
             if (scheduled == null) {
                 continue;

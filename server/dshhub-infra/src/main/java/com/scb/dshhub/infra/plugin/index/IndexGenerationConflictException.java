@@ -3,7 +3,7 @@ package com.scb.dshhub.infra.plugin.index;
 /**
  * 版本化索引键已被<b>不同字节</b>占用（design §8.3「版本键不可变」）。
  *
- * <p>为什么必须显式失败而不是"沿用已有对象"：发布方法返回的 {@code PublishedIndexRef}
+ * <p>为什么必须显式失败而不是"沿用已有对象"：发布方法返回的 {@code PluginIndexFileRef}
  * 会被 {@code switchPointer} 原样写进指针的 {@code sha256} / {@code size}。
  * 一旦对象存储里的字节与本次构建的字节不同却仍返回 ref，指针就会<b>描述一份不存在的正文</b>——
  * 客户端按 sha256 校验或按新契约解析时整份拒绝（例如 {@code $.metadata.categories must be an object}），

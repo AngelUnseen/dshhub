@@ -25,28 +25,28 @@ import java.util.Map;
  * @param packageErrorsReported  whether {@code errors} contains at least one error the tool itself
  *                               raised about this artifact
  */
-public record PluginScannerReport(PluginScanVerdict verdict,
-                                  List<String> capabilities,
-                                  List<String> redLineCodes,
-                                  Map<String, Object> summary,
-                                  String fingerprint,
-                                  String toolVersion,
-                                  int schemaVersion,
-                                  long durationMs,
-                                  List<String> errors,
-                                  boolean mandatoryFieldsPresent,
-                                  boolean packageErrorsReported,
-                                  String evidenceJson) {
+public record PluginScannerApiResponse(PluginScanVerdict verdict,
+                                       List<String> capabilities,
+                                       List<String> redLineCodes,
+                                       Map<String, Object> summary,
+                                       String fingerprint,
+                                       String toolVersion,
+                                       int schemaVersion,
+                                       long durationMs,
+                                       List<String> errors,
+                                       boolean mandatoryFieldsPresent,
+                                       boolean packageErrorsReported,
+                                       String evidenceJson) {
 
-    public PluginScannerReport(PluginScanVerdict verdict, List<String> capabilities, List<String> redLineCodes,
-                               Map<String, Object> summary, String fingerprint, String toolVersion,
-                               int schemaVersion, long durationMs, List<String> errors,
-                               boolean mandatoryFieldsPresent) {
+    public PluginScannerApiResponse(PluginScanVerdict verdict, List<String> capabilities, List<String> redLineCodes,
+                                    Map<String, Object> summary, String fingerprint, String toolVersion,
+                                    int schemaVersion, long durationMs, List<String> errors,
+                                    boolean mandatoryFieldsPresent) {
         this(verdict, capabilities, redLineCodes, summary, fingerprint, toolVersion, schemaVersion,
                 durationMs, errors, mandatoryFieldsPresent, false, null);
     }
 
-    public PluginScannerReport {
+    public PluginScannerApiResponse {
         capabilities = capabilities == null ? null : List.copyOf(capabilities);
         redLineCodes = redLineCodes == null ? null : List.copyOf(redLineCodes);
         summary = summary == null ? Map.of() : Map.copyOf(summary);
@@ -54,15 +54,15 @@ public record PluginScannerReport(PluginScanVerdict verdict,
     }
 
     /** Convenience construction for the parser's happy path: structure and hard fields are present. */
-    public static PluginScannerReport ok(PluginScanVerdict verdict,
-                                         List<String> capabilities,
-                                         List<String> redLineCodes,
-                                         Map<String, Object> summary,
-                                         String fingerprint,
-                                         String toolVersion,
-                                         int schemaVersion,
-                                         long durationMs) {
-        return new PluginScannerReport(verdict, capabilities, redLineCodes, summary, fingerprint,
+    public static PluginScannerApiResponse ok(PluginScanVerdict verdict,
+                                              List<String> capabilities,
+                                              List<String> redLineCodes,
+                                              Map<String, Object> summary,
+                                              String fingerprint,
+                                              String toolVersion,
+                                              int schemaVersion,
+                                              long durationMs) {
+        return new PluginScannerApiResponse(verdict, capabilities, redLineCodes, summary, fingerprint,
                 toolVersion, schemaVersion, durationMs, List.of(), true, false, null);
     }
 
@@ -71,9 +71,9 @@ public record PluginScannerReport(PluginScanVerdict verdict,
      * empty {@code plugins}, missing hard fields). This is a scanner-side problem, so the attempt
      * stays retryable.
      */
-    public static PluginScannerReport incomplete(int schemaVersion,
-                                                String toolVersion,
-                                                List<String> errors) {
+    public static PluginScannerApiResponse incomplete(int schemaVersion,
+                                                      String toolVersion,
+                                                      List<String> errors) {
         return incomplete(schemaVersion, toolVersion, errors, false);
     }
 
@@ -85,11 +85,11 @@ public record PluginScannerReport(PluginScanVerdict verdict,
      * change the answer, so the adapter fails the attempt instead of holding it for the recovery
      * window. Synthesised structural complaints keep it {@code false}.
      */
-    public static PluginScannerReport incomplete(int schemaVersion,
-                                                String toolVersion,
-                                                List<String> errors,
-                                                boolean packageErrorsReported) {
-        return new PluginScannerReport(null, null, null, Map.of(), null, toolVersion, schemaVersion, 0L,
+    public static PluginScannerApiResponse incomplete(int schemaVersion,
+                                                      String toolVersion,
+                                                      List<String> errors,
+                                                      boolean packageErrorsReported) {
+        return new PluginScannerApiResponse(null, null, null, Map.of(), null, toolVersion, schemaVersion, 0L,
                 errors, false, packageErrorsReported, null);
     }
 

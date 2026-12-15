@@ -1,10 +1,8 @@
 package com.scb.dshhub.task.plugin;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
-
-import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
+import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpClient;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
 import com.scb.dshhub.service.plugin.PluginVersionStateService;
@@ -20,7 +18,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * 内部代发的执行者：认领持久化任务行，把版本冻结的暂存包推到私服。
+ * 插件包代发定时任务
  *
  * <p>队列以 {@code plugin_publication_task}（版本 ID 唯一）为键，认领、租约、退避与停机都在
  * 短事务里完成，外部发布调用留在事务外。审核通过、免审扫描通过与手动重试都会登记任务，
@@ -31,22 +29,22 @@ import org.springframework.stereotype.Component;
  * 任务保持已认领，租约过期后重试并按固定包名/版本与完整性值对账，不会误报失败。
  */
 @Component
-public class PluginPublicationWorker {
+public class PluginPackagePublishTask {
 
-    private static final Logger log = LoggerFactory.getLogger(PluginPublicationWorker.class);
+    private static final Logger log = LoggerFactory.getLogger(PluginPackagePublishTask.class);
 
     private final PluginVersionStateService state;
     private final PluginPackageMaterializer materializer;
-    private final NpmRegistryPort npmRegistry;
+    private final NpmRegistryHttpClient npmRegistry;
     private final PluginSubmitRetryPolicy retryPolicy;
     private final int batchSize;
     private final String owner = PluginWorkerIdentity.ownerId();
 
-    public PluginPublicationWorker(PluginVersionStateService state,
-                                   PluginPackageMaterializer materializer,
-                                   @Qualifier("npmRegistryHttpAdapter") NpmRegistryPort npmRegistry,
-                                   PluginSubmitRetryPolicy retryPolicy,
-                                   @Value("${dshhub.plugin.npm.publish.batch-size:20}") int batchSize) {
+    public PluginPackagePublishTask(PluginVersionStateService state,
+                                    PluginPackageMaterializer materializer,
+                                    @Qualifier("npmRegistryHttpClient") NpmRegistryHttpClient npmRegistry,
+                                    PluginSubmitRetryPolicy retryPolicy,
+                                    @Value("${dshhub.plugin.npm.publish.batch-size:20}") int batchSize) {
         this.state = state;
         this.materializer = materializer;
         this.npmRegistry = npmRegistry;
@@ -57,14 +55,14 @@ public class PluginPublicationWorker {
     @Scheduled(fixedDelayString = "${dshhub.plugin.npm.publish.interval-ms:5000}",
             scheduler = com.scb.dshhub.config.PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME)
     public void dispatchPublicationTasks() {
-        List<PluginPublicationTask> claimed;
+        List<com.scb.dshhub.domain.plugin.PluginPublicationTask> claimed;
         try {
             claimed = state.claimPublicationTasks(owner, batchSize);
         } catch (RuntimeException e) {
             log.warn("Failed to claim plugin publication tasks: {}", e.getClass().getSimpleName());
             return;
         }
-        for (PluginPublicationTask task : claimed) {
+        for (com.scb.dshhub.domain.plugin.PluginPublicationTask task : claimed) {
             try {
                 publish(task, state.loadPublicationVersion(task.getPluginVersionId()));
             } catch (RuntimeException e) {
@@ -76,7 +74,7 @@ public class PluginPublicationWorker {
         }
     }
 
-    void publish(PluginPublicationTask task, PluginVersion version) {
+    void publish(com.scb.dshhub.domain.plugin.PluginPublicationTask task, PluginVersion version) {
         if (!version.getSubmissionSource().requiresPublication()) {
             log.warn("Skipping a publication task for an external source: versionId={}", version.getId());
             state.failPublicationTask(version.getId(), owner, "PLUGIN_PUBLICATION_SOURCE_INVALID");
@@ -84,7 +82,7 @@ public class PluginPublicationWorker {
         }
         // 认领已经把本次尝试计进 attemptCount：等于上限时这一发仍要发，超出才停。
         // 不能用 `lastErrorCode != null` 当停机判据：READY 行上的末次错误只表示「上次失败已排下
-        // 重试」（PluginPublicationTask#retry 会写它），终态由 status=FAILED 表示，而 FAILED 行不会被
+        // 重试」（PluginPackagePublishTask#retry 会写它），终态由 status=FAILED 表示，而 FAILED 行不会被
         // 认领。按末次错误停机会让 maxAttempts 形同虚设（一次失败即终止），终态码还会落成契约外的
         // PLUGIN_PUBLICATION_RETRY_EXHAUSTED，前端只能显示「操作未完成」。
         if (task.getAttemptCount() > retryPolicy.maxAttempts()) {
@@ -122,7 +120,7 @@ public class PluginPublicationWorker {
         }
     }
 
-    private void handlePublishError(PluginPublicationTask task, PluginVersion version,
+    private void handlePublishError(com.scb.dshhub.domain.plugin.PluginPublicationTask task, PluginVersion version,
                                     String packageName, LocalizedDomainException e) {
         if ("PLUGIN_CONFLICT_VERSION_EXISTS".equals(e.errorCode())) {
             // Q1 幂等收敛（design §4.4）：私服对同 name@version 重复发布返回 409 时，
@@ -159,7 +157,7 @@ public class PluginPublicationWorker {
      * 可重试失败的统一落点：还没到 {@code maxAttempts} 就排下一次（2^n 退避、cap 5m）；
      * 已到就停机 + 告警。审核结论在任何分支都不回滚。
      */
-    private void retryOrFail(PluginPublicationTask task, String sanitizedErrorCode) {
+    private void retryOrFail(com.scb.dshhub.domain.plugin.PluginPublicationTask task, String sanitizedErrorCode) {
         int attemptCount = task.getAttemptCount();
         if (retryPolicy.exhausted(attemptCount)) {
             state.failPublicationTask(task.getPluginVersionId(), owner, sanitizedErrorCode);

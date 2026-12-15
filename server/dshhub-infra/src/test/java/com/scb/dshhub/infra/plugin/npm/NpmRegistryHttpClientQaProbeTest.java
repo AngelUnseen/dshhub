@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.scb.dshhub.domain.plugin.source.TarballRef;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.WebClientHttpClient;
 import com.sun.net.httpserver.HttpExchange;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -44,7 +46,7 @@ import org.springframework.web.reactive.function.client.WebClient;
  *   <li>publish fail-closed：抛稳定错误码且注入的 HttpClient 零调用（零网络出站）。</li>
  * </ol>
  */
-class NpmRegistryHttpAdapterQaProbeTest {
+class NpmRegistryHttpClientQaProbeTest {
 
     private static final String REGISTRY_URL = "http://registry.qa-probe.test";
     private static final byte[] TARBALL_BYTES = {9, 8, 7, 6, 5, 4, 3, 2, 1};
@@ -72,13 +74,13 @@ class NpmRegistryHttpAdapterQaProbeTest {
                     .clientConnector(new ReactorClientHttpConnector(
                             reactor.netty.http.client.HttpClient.create().followRedirect(false)))
                     .build();
-            NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
+            NpmRegistryHttpClient adapter = new NpmRegistryHttpClient(
                     new WebClientHttpClient(webClient),
                     "http://127.0.0.1:" + server.getAddress().getPort(),
                     "svc-user", "svc-password");
 
             adapter.resolveMetadata("demo", "1.0.0");
-            adapter.resolveLatest("demo");
+            ReflectionTestUtils.invokeMethod(adapter, "resolveLatest", "demo");
 
             assertThat(capturedHeaders).hasSize(2);
             assertThat(capturedHeaders).allSatisfy(headers ->
@@ -95,11 +97,11 @@ class NpmRegistryHttpAdapterQaProbeTest {
     @DisplayName("QA probe: metadata reads only ever call headerless get(), never header-bearing post()")
     void metadataReadsHaveNoHeaderBearingCodePath() throws IOException {
         RecordingHttpClient client = new RecordingHttpClient(objectMapper.readTree(metadataDocument("http://x/t.tgz")));
-        NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
+        NpmRegistryHttpClient adapter = new NpmRegistryHttpClient(
                 client, REGISTRY_URL, "svc-user", "svc-password");
 
         adapter.resolveMetadata("demo", "1.0.0");
-        adapter.resolveLatest("demo");
+        ReflectionTestUtils.invokeMethod(adapter, "resolveLatest", "demo");
 
         // HttpClient#get 签名根本没有 header 参数；唯一能带 header 的 post/postMultipart 从未被调用，
         // 因此注入客户端这条读路径在结构上不存在携带凭据的可能。
@@ -125,11 +127,12 @@ class NpmRegistryHttpAdapterQaProbeTest {
                     + "\"versions\":{\"1.0.0\":{\"dist\":{\"tarball\":\"" + tarballUrl
                     + "\",\"shasum\":\"" + sha1Hex(TARBALL_BYTES) + "\"}}}}";
             RecordingHttpClient client = new RecordingHttpClient(objectMapper.readTree(json));
-            NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
+            NpmRegistryHttpClient adapter = new NpmRegistryHttpClient(
                     client, REGISTRY_URL, "svc-user", "svc-password");
 
             Path target = tempDir.resolve("nested/demo-1.0.0.tgz");
-            var ref = adapter.downloadTarball("demo", "1.0.0", target);
+            TarballRef ref = ReflectionTestUtils.invokeMethod(
+                    adapter, "downloadTarball", "demo", "1.0.0", target);
 
             assertThat(Files.readAllBytes(target)).isEqualTo(TARBALL_BYTES);
             assertThat(ref.sizeBytes()).isEqualTo(TARBALL_BYTES.length);
@@ -173,10 +176,10 @@ class NpmRegistryHttpAdapterQaProbeTest {
     @DisplayName("QA probe: plaintext password never leaks outside the returned header value")
     void credentialsDoNotLeakOutsideHeader() {
         String password = "SuperSecret-LEAKCHECK-P@ss";
-        NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
+        NpmRegistryHttpClient adapter = new NpmRegistryHttpClient(
                 new RecordingHttpClient(objectMapper.createObjectNode()), REGISTRY_URL, "svc-user", password);
 
-        String header = adapter.authorizationHeaderValue();
+        String header = ReflectionTestUtils.invokeMethod(adapter, "authorizationHeaderValue");
         assertThat(header).doesNotContain(password).doesNotContain("svc-user");
         assertThat(adapter.toString()).doesNotContain(password).doesNotContain("svc-user");
 
@@ -196,7 +199,7 @@ class NpmRegistryHttpAdapterQaProbeTest {
     @DisplayName("QA probe: publish of a missing artifact fails before any outbound call")
     void publishFailsBeforeOutboundWhenArtifactIsMissing() {
         RecordingHttpClient client = new RecordingHttpClient(objectMapper.createObjectNode());
-        NpmRegistryHttpAdapter adapter = new NpmRegistryHttpAdapter(
+        NpmRegistryHttpClient adapter = new NpmRegistryHttpClient(
                 client, REGISTRY_URL, "svc-user", "svc-password");
 
         assertThatThrownBy(() -> adapter.publish(tempDir.resolve("package.tgz"), "demo", "1.0.0"))
@@ -225,9 +228,9 @@ class NpmRegistryHttpAdapterQaProbeTest {
     }
 
     private String headerFor(String username, String password) {
-        return new NpmRegistryHttpAdapter(
-                new RecordingHttpClient(objectMapper.createObjectNode()), REGISTRY_URL, username, password)
-                .authorizationHeaderValue();
+        return ReflectionTestUtils.invokeMethod(new NpmRegistryHttpClient(
+                new RecordingHttpClient(objectMapper.createObjectNode()), REGISTRY_URL, username, password),
+                "authorizationHeaderValue");
     }
 
     private String metadataDocument(String tarballUrl) {

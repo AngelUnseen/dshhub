@@ -5,15 +5,15 @@ import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
 import com.scb.dshhub.config.PluginIndexSchedulingConfig;
 import com.scb.dshhub.domain.plugin.index.IndexValidationError;
-import com.scb.dshhub.domain.plugin.index.IndexPointer;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
-import com.scb.dshhub.domain.plugin.index.PluginIndexPublisherPort;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFilePointer;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFileRef;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.source.ProbeContext;
-import com.scb.dshhub.domain.plugin.index.PublishedIndexRef;
 import com.scb.dshhub.domain.audit.AuditLogService;
+import com.scb.dshhub.infra.plugin.index.PluginIndexFileService;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.Gauge;
@@ -26,14 +26,13 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * 索引重建 worker（design §4.3 时序图，裁决 D9/D10/D12）。
+ * 插件索引文件重建定时任务
  *
  * <p>一轮循环是"认领 → 查询 → 汇编 → 校验 → 发布 → 切指针 → 收尾"：
  * <ol>
@@ -49,20 +48,18 @@ import org.springframework.transaction.support.TransactionTemplate;
  * {@code LocalizedDomainException} 会拒绝未冻结的码；索引构建失败是后台事件，只进日志、指标与审计。
  */
 @Component
-@ConditionalOnProperty(prefix = "dshhub.plugin.index", name = "worker-enabled",
-        havingValue = "true", matchIfMissing = true)
-public class PluginIndexRebuildWorker {
+public class PluginIndexFileRebuildTask {
 
-    private static final Logger log = LoggerFactory.getLogger(PluginIndexRebuildWorker.class);
+    private static final Logger log = LoggerFactory.getLogger(PluginIndexFileRebuildTask.class);
 
     private static final short STATE_ID = 1;
 
     /** 同一轮最多连跑几次（构建期间反复标脏时避免无限循环）。 */
     private static final int MAX_ROUNDS_PER_TICK = 2;
 
-    private final PluginIndexService indexService;
-    private final PluginIndexStateRepository stateRepository;
-    private final PluginIndexPublisherPort publisher;
+    private final PluginIndexService pluginIndexService;
+    private final PluginIndexStateRepository pluginIndexStateRepository;
+    private final PluginIndexFileService pluginIndexFileService;
     private final AuditLogService auditLogService;
     private final TransactionTemplate transactionTemplate;
     private final MeterRegistry meterRegistry;
@@ -72,17 +69,17 @@ public class PluginIndexRebuildWorker {
     private final long leaseSeconds;
     private final String owner;
 
-    public PluginIndexRebuildWorker(PluginIndexService indexService,
-                                    PluginIndexStateRepository stateRepository,
-                                    PluginIndexPublisherPort publisher,
-                                    AuditLogService auditLogService,
-                                    PlatformTransactionManager transactionManager,
-                                    MeterRegistry meterRegistry,
-                                    Clock clock,
-                                    @Value("${dshhub.plugin.index.lease:PT2M}") java.time.Duration lease) {
-        this.indexService = indexService;
-        this.stateRepository = stateRepository;
-        this.publisher = publisher;
+    public PluginIndexFileRebuildTask(PluginIndexService pluginIndexService,
+                                      PluginIndexStateRepository pluginIndexStateRepository,
+                                      PluginIndexFileService pluginIndexFileService,
+                                      AuditLogService auditLogService,
+                                      PlatformTransactionManager transactionManager,
+                                      MeterRegistry meterRegistry,
+                                      Clock clock,
+                                      @Value("${dshhub.plugin.index.lease:PT2M}") java.time.Duration lease) {
+        this.pluginIndexService = pluginIndexService;
+        this.pluginIndexStateRepository = pluginIndexStateRepository;
+        this.pluginIndexFileService = pluginIndexFileService;
         this.auditLogService = auditLogService;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.meterRegistry = meterRegistry;
@@ -96,7 +93,7 @@ public class PluginIndexRebuildWorker {
                 .description("Number of failed structured plugin index builds")
                 .tag("reason", "build")
                 .register(meterRegistry);
-        Gauge.builder("plugin.index.plugin.count", indexService,
+        Gauge.builder("plugin.index.plugin.count", pluginIndexService,
                         PluginIndexService::lastPluginCount)
                 .description("Number of plugins included in the last successful index build")
                 .register(meterRegistry);
@@ -110,7 +107,7 @@ public class PluginIndexRebuildWorker {
             fixedDelayString = "${dshhub.plugin.index.interval-ms:10000}",
             initialDelayString = "${dshhub.plugin.index.initial-delay-ms:15000}",
             scheduler = PluginIndexSchedulingConfig.SCHEDULER_BEAN_NAME)
-    public void runOnce() {
+    public void rebuild() {
         try {
             for (int round = 0; round < MAX_ROUNDS_PER_TICK; round++) {
                 Optional<Claim> claim = claim();
@@ -137,21 +134,20 @@ public class PluginIndexRebuildWorker {
     private boolean buildOnce(Claim claim) {
         Timer.Sample sample = Timer.start(meterRegistry);
         try {
-            PluginIndexService.PreparedInput prepared = indexService.loadInput();
+            PluginIndexService.PreparedInput prepared = pluginIndexService.loadInput();
             if (prepared.overflow()) {
                 // 裁决 D5：上限是常量，超限只 warn，不新增配置键、也不让构建失败。
                 log.warn("Plugin index candidate count exceeded the limit of {}; the index is truncated",
-                        indexService.maxPlugins());
+                        pluginIndexService.maxPlugins());
             }
             ProbeContext probeContext = new ProbeContext(PluginMarketContract.INDEX_PROBE_BUDGET,
                     PluginMarketContract.INDEX_PROBE_CONCURRENCY, clock);
-            PluginIndexAssembler assembler = indexService.assembler();
-            byte[] json = assembler.build(prepared.input(), probeContext, indexService.maxBytes());
-            PublishedIndexRef ref = publisher.publishVersioned(json, claim.gen());
-            publisher.switchPointer(ref);
+            PluginIndexAssembler assembler = pluginIndexService.assembler();
+            byte[] json = assembler.build(prepared.input(), probeContext, pluginIndexService.maxBytes());
+            PluginIndexFileRef ref = pluginIndexFileService.writePluginIndexFile(json, claim.gen());
             complete(claim, ref);
-            indexService.readCache().put(json, claim.gen());
-            indexService.recordBuiltCount(prepared.pluginCount());
+            pluginIndexService.readCache().put(json, claim.gen());
+            pluginIndexService.recordBuiltCount(prepared.pluginCount());
             log.info("Plugin index generation {} published: {} plugins, {} bytes",
                     claim.gen(), prepared.pluginCount(), json.length);
             return isDirtyNow();
@@ -178,9 +174,9 @@ public class PluginIndexRebuildWorker {
         // 版本键不可变，用已被占用的 gen 重发会让指针的 sha256 / size 描述一份不存在的正文，
         // 客户端随即整份拒绝；因此认领必须抬到已发布世代之上。
         // 指针读放在事务外：对象存储读取不该占着行锁。
-        long publishedGen = publisher.readPointer().map(IndexPointer::gen).orElse(0L);
+        long publishedGen = pluginIndexFileService.readPluginIndexFilePointer().map(PluginIndexFilePointer::gen).orElse(0L);
         Optional<Claim> claimed = transactionTemplate.execute(status -> {
-            Optional<PluginIndexState> locked = stateRepository.lockById(STATE_ID);
+            Optional<PluginIndexState> locked = pluginIndexStateRepository.lockById(STATE_ID);
             if (locked.isEmpty()) {
                 return Optional.<Claim>empty();
             }
@@ -194,20 +190,20 @@ public class PluginIndexRebuildWorker {
             }
             long gen = Math.max(state.getGen(), publishedGen) + 1;
             state.claim(gen, now.plusSeconds(leaseSeconds), owner);
-            stateRepository.save(state);
+            pluginIndexStateRepository.save(state);
             return Optional.of(new Claim(gen, now));
         });
         return claimed == null ? Optional.empty() : claimed;
     }
 
     /** 收尾：{@code markBuilt} 按裁决 D2 用认领时的 gen 与时刻重算 dirty。 */
-    private void complete(Claim claim, PublishedIndexRef ref) {
+    private void complete(Claim claim, PluginIndexFileRef ref) {
         Instant builtAt = Instant.now(clock);
-        transactionTemplate.executeWithoutResult(status -> stateRepository.lockById(STATE_ID)
+        transactionTemplate.executeWithoutResult(status -> pluginIndexStateRepository.lockById(STATE_ID)
                 .ifPresent(state -> {
                     state.markBuilt(claim.gen(), claim.claimedAt(), ref.key(),
                             PluginMarketContract.deriveEtag(claim.gen()), ref.size(), builtAt, null);
-                    stateRepository.save(state);
+                    pluginIndexStateRepository.save(state);
                 }));
     }
 
@@ -229,10 +225,10 @@ public class PluginIndexRebuildWorker {
         String lastError = error != null
                 ? "V" + error.rule() + ": " + error.toChinesePhrase()
                 : "BUILD_FAILED: " + (cause == null ? "UNKNOWN" : cause.getClass().getSimpleName());
-        transactionTemplate.executeWithoutResult(status -> stateRepository.lockById(STATE_ID)
+        transactionTemplate.executeWithoutResult(status -> pluginIndexStateRepository.lockById(STATE_ID)
                 .ifPresent(state -> {
                     state.releaseWithError(claim.claimedAt(), lastError);
-                    stateRepository.save(state);
+                    pluginIndexStateRepository.save(state);
                 }));
         try {
             auditLogService.record("system", AuditAction.PLUGIN_INDEX_BUILD_FAILED, "PLUGIN_INDEX_STATE",
@@ -246,7 +242,7 @@ public class PluginIndexRebuildWorker {
     }
 
     private boolean isDirtyNow() {
-        Boolean dirty = transactionTemplate.execute(status -> stateRepository.findById(STATE_ID)
+        Boolean dirty = transactionTemplate.execute(status -> pluginIndexStateRepository.findById(STATE_ID)
                 .map(PluginIndexState::isDirty)
                 .orElse(Boolean.FALSE));
         return Boolean.TRUE.equals(dirty);
@@ -266,7 +262,7 @@ public class PluginIndexRebuildWorker {
 
     /** 诊断用：当前租约持有者是否是自己（不含敏感信息）。 */
     Optional<Long> leasedGeneration() {
-        return stateRepository.findById(STATE_ID)
+        return pluginIndexStateRepository.findById(STATE_ID)
                 .filter(state -> owner.equals(state.getLeaseOwner()))
                 .map(PluginIndexState::getGen);
     }

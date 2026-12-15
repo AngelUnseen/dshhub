@@ -160,7 +160,7 @@ CREATE INDEX ix_plugin_build_task_dispatch ON plugin_build_task (status, next_at
 
 ### 5.2 worker
 
-`PluginBuildWorker`（`task/plugin/`，与 `PluginPublicationWorker` 同包同形）：
+`PluginBuildWorker`（`task/plugin/`，与 `PluginPackagePublishTask` 同包同形）：
 
 ```
 @Scheduled(fixedDelay = build.interval-ms, scheduler = 插件专用调度器)
@@ -286,7 +286,7 @@ POST /build                       Content-Type: multipart/form-data
 
 ### 7.4 产物保留期
 
-产物必须在「构建成功 → 代发成功」这段窗口里存在，因为 `PluginPublicationWorker` 会重新 `materializeForPublication` 读取 `tarballKey` 并复核 sha512，重试时还要再读一次。窗口之后分两种情况：
+产物必须在「构建成功 → 代发成功」这段窗口里存在，因为 `PluginPackagePublishTask` 会重新 `materializeForPublication` 读取 `tarballKey` 并复核 sha512，重试时还要再读一次。窗口之后分两种情况：
 
 - **已发布版本不提前清**：重发（`PluginRereleaseAppService`）要拿这份字节重建新版本。`NpmRegistryPort` 已有 `downloadTarball(name, version, target)`，理论上可从私服回取，但那样重发就依赖私服可用性、且要区分「内部发布」与「外部 registry」两类来源，首版不做。因此产物随版本生命周期存续到版本被删除；首版的存储收益来自「不展开成逐文件行」，而不是「提前删整包」——一份整包只有几百 KB。
 - **从未发布的版本按 TTL 清产物**：`BUILD_FAILED`、审核拒绝、长期挂起的版本，按 `updated_at` + TTL（首版 30 天）清理产物整包与源码 tarball；**源码行及其对象保留**，它们是审核记录，等版本被删除时再随 §7.5 一起清。清理时把 `tarball_key` 置空（而不是留一个指向空对象的键），让重试构建走「从源码行重建快照」的路径。

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -13,8 +12,8 @@ import org.junit.jupiter.api.Test;
 /**
  * 白名单 writer 的契约（design §8.4 第 11 / 17 条）。
  *
- * <p>三条断言都不能靠"看一眼 JSON 对不对"，必须钉死行为：
- * 未声明的字段结构上进不来、缺省是整键省略而不是 {@code null}、指针 7 字段顺序固定。
+ * <p>两条断言都不能靠"看一眼 JSON 对不对"，必须钉死行为：
+ * 未声明的字段结构上进不来、缺省是整键省略而不是 {@code null}。
  */
 class IndexDocumentWriterTest {
 
@@ -91,31 +90,6 @@ class IndexDocumentWriterTest {
         // npm 来源只写 registry，不写 git 字段。
         assertThat(json).contains("\"source\":{\"type\":\"npm\",\"registry\":\"https://npm.example.com\"}");
         assertThat(json).doesNotContain("\"commit\"");
-    }
-
-    @Test
-    @DisplayName("指针 writer：7 字段按冻结顺序写出，首代省略 previous")
-    void writesPointerFieldsInFrozenOrder() {
-        byte[] withPrevious = new IndexPointerWriter().write(new IndexPointer(1, 42,
-                "dsh/index/v0000000042.json", "9f2c", 182734,
-                Instant.parse("2026-11-25T10:12:31Z"), "dsh/index/v0000000041.json"));
-        String json = new String(withPrevious, StandardCharsets.UTF_8);
-        int format = json.indexOf("\"format\"");
-        int gen = json.indexOf("\"gen\"");
-        int key = json.indexOf("\"key\"");
-        int sha = json.indexOf("\"sha256\"");
-        int size = json.indexOf("\"size\"");
-        int builtAt = json.indexOf("\"builtAt\"");
-        int previous = json.indexOf("\"previous\"");
-        assertThat(new int[]{format, gen, key, sha, size, builtAt, previous}).isSorted();
-        assertThat(json).contains("\"builtAt\":\"2026-11-25T10:12:31Z\"");
-        assertThat(json).contains("\"previous\":\"dsh/index/v0000000041.json\"");
-
-        String first = new String(new IndexPointerWriter().write(new IndexPointer(1, 1,
-                "dsh/index/v0000000001.json", "abc", 10, Instant.parse("2026-11-25T10:12:31Z"), null)),
-                StandardCharsets.UTF_8);
-        assertThat(first).doesNotContain("\"previous\"");
-        assertThat(first).doesNotContain("null");
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.controller.BaseApiController;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.skill.service.SkillDownloadService;
 import com.scb.dshhub.dto.ApiResponse;
 import com.scb.dshhub.dto.ApiResponseFactory;
@@ -11,8 +12,9 @@ import com.scb.dshhub.dto.ReviewSkillDetailResponse;
 import com.scb.dshhub.dto.ReviewProgressPageResponse;
 import com.scb.dshhub.dto.ReviewTaskRequest;
 import com.scb.dshhub.dto.ReviewTaskResponse;
-import com.scb.dshhub.dto.PluginStagedFileBinaryMetaResponse;
+import com.scb.dshhub.dto.PluginFileBinaryMetaResponse;
 import com.scb.dshhub.dto.ReviewPluginDetailResponse;
+import com.scb.dshhub.infra.plugin.archive.PluginFileClassification;
 import com.scb.dshhub.service.AuditRequestContext;
 import com.scb.dshhub.service.GovernanceWorkflowAppService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -295,20 +297,27 @@ public class ReviewController extends BaseApiController {
 
         var file = governanceWorkflowAppService.getReviewFile(id, path, userId, userNsRoles, preview);
         if (file.isPlugin()) {
-            var payload = file.pluginPayload();
-            if (preview && (payload.binary() || payload.bytes() == null)) {
+            byte[] bytes = file.pluginBytes();
+            if (preview) {
+                BinaryVerdict verdict = PluginFileClassification.detect(bytes, path);
+                boolean binary = verdict.binary()
+                        || "application/octet-stream".equals(verdict.detectedType());
+                if (binary) {
+                    return ResponseEntity.ok()
+                            .headers(pluginFileHeaders())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .body(new PluginFileBinaryMetaResponse(
+                                    true, verdict.detectedType(), path, bytes.length));
+                }
                 return ResponseEntity.ok()
                         .headers(pluginFileHeaders())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(new PluginStagedFileBinaryMetaResponse(
-                                true, payload.detectedType(), payload.entry().path(), payload.entry().size()));
+                        .contentType(new MediaType("text", "plain", StandardCharsets.UTF_8))
+                        .body(bytes);
             }
             return ResponseEntity.ok()
                     .headers(pluginFileHeaders())
-                    .contentType(preview
-                            ? new MediaType("text", "plain", StandardCharsets.UTF_8)
-                            : MediaType.APPLICATION_OCTET_STREAM)
-                    .body(payload.bytes());
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .body(bytes);
         }
 
         return ResponseEntity.ok()

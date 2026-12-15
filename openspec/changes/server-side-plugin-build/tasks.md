@@ -10,7 +10,7 @@
 
 - [x] T1 `PluginVersionStatus` 加 `BUILDING` / `BUILD_FAILED`；同步 `V10001__plugin_market.sql` 的 `ck_plugin_version_status`（10 → 12，只在合并迁移里改，不新增 ALTER）。
 - [x] T2 `plugin_version` 加 `build_error VARCHAR(1000)`；实体加 `recordBuildFailure` / `markBuilding`，状态守卫集中在这里（`requireStatus` 扩展），不在 service 里散写。
-- [x] T3 新表 `plugin_build_task`（见 `design.md` §5.1）+ 实体 `PluginBuildTask` + 仓储：`claimDispatchable(now, limit, owner, lease)`、`markDone`、`markRetry`、`markFailed`、`resetForRetry`。照 `PluginPublicationTask` 写，含乐观锁列。
+- [x] T3 新表 `plugin_build_task`（见 `design.md` §5.1）+ 实体 `PluginBuildTask` + 仓储：`claimDispatchable(now, limit, owner, lease)`、`markDone`、`markRetry`、`markFailed`、`resetForRetry`。照 `PluginPackagePublishTask` 写，含乐观锁列。
 - [x] T4 `PluginMarketContract` 加 `SOURCE_KEY_PREFIX = "plugin-sources/"` 与 `sourceObjectKey(versionId)`；同步 `PluginGovernanceService#purgeVersionArtifacts`、`PluginHardDeleteService`、`PluginStorageDeletionCompensationService` 的键清单（产物整包 + 源码行对象 + 源码 tarball 三类），否则删版本会留孤儿对象。
 - [x] T4b `PluginVersionArtifactWriter` 拆成 `writeSource(versionId, entries, sourceTarball)`（写行 + 每文件对象 + 源码 tarball）与 `writeArtifact(versionId, builtTarball)`（只写 `tarballKey`，不产生行）；`Written` 拆成 `WrittenSource` / `WrittenArtifact`，后者额外带产物 `fileCount`/`totalSize`（由调用方传入的内存 entries 数出）。
 - [ ] T4c 未发布版本的产物 TTL 清理：`BUILD_FAILED` / 拒绝 / 长挂起按 `updated_at + ttl` 清产物整包与源码 tarball，`tarballKey` 置空（不是留空对象键；确认 `PluginVersion` 上新增的 `clearArtifact` 而非复用 `recordArtifact`，后者应拒绝 null），源码行与对象保留到版本删除；补一条「置空后重试构建能从行重建快照」的单测。

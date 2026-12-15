@@ -201,8 +201,8 @@ public class GovernanceWorkflowAppService {
         ReviewTask task = reviewTask(reviewTaskId);
         Map<Long, NamespaceRole> roles = userNsRoles != null ? userNsRoles : Map.of();
         if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
-            var payload = reviewPluginDetailAppService.readReviewFile(task, filePath, userId, roles, preview);
-            return new ReviewFileResult(payload, null);
+            byte[] content = reviewPluginDetailAppService.getReviewFileContent(task, filePath, userId, roles, preview);
+            return new ReviewFileResult(content, null);
         }
         var content = reviewSkillDetailAppService.getReviewFileContent(task, filePath, userId, roles, preview);
         return new ReviewFileResult(null, content);
@@ -213,11 +213,11 @@ public class GovernanceWorkflowAppService {
                 .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewTaskId));
     }
 
-    /** 审核单文件结果：插件返回结构化载荷，技能返回原始字节流。 */
-    public record ReviewFileResult(ReviewPluginDetailAppService.StagedFilePayload pluginPayload,
+    /** 审核单文件结果：插件返回字节，技能返回原始字节流。 */
+    public record ReviewFileResult(byte[] pluginBytes,
                                    InputStream skillContent) {
         public boolean isPlugin() {
-            return pluginPayload != null;
+            return pluginBytes != null;
         }
     }
 

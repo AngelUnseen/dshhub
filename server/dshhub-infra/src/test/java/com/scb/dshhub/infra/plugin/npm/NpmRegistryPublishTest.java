@@ -178,7 +178,7 @@ class NpmRegistryPublishTest {
     void publishWithoutCredentialsIsUnauthorized() throws Exception {
         requireBearer = true;
 
-        assertThatThrownBy(() -> new NpmRegistryHttpAdapter(new NoNetworkHttpClient(),
+        assertThatThrownBy(() -> new NpmRegistryHttpClient(new NoNetworkHttpClient(),
                 baseUrl(), "", "").publish(tarball(), PACKAGE_NAME, VERSION))
                 .isInstanceOfSatisfying(LocalizedDomainException.class,
                         error -> assertThat(error.errorCode()).isEqualTo("PLUGIN_NPM_UNAUTHORIZED"));
@@ -209,8 +209,8 @@ class NpmRegistryPublishTest {
         assertThat(publishRequests).isEmpty();
     }
 
-    private NpmRegistryHttpAdapter adapter(String username, String password) {
-        return new NpmRegistryHttpAdapter(new NoNetworkHttpClient(), baseUrl(), username, password);
+    private NpmRegistryHttpClient adapter(String username, String password) {
+        return new NpmRegistryHttpClient(new NoNetworkHttpClient(), baseUrl(), username, password);
     }
 
     private String baseUrl() {

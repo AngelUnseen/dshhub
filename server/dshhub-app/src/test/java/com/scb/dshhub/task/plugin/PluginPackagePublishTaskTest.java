@@ -23,13 +23,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
-import com.scb.dshhub.domain.plugin.scan.PluginScanVerdict;
 import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
+import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpClient;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
@@ -58,7 +56,7 @@ import org.springframework.test.util.ReflectionTestUtils;
  *   <li>外部发布成功而数据库更新失败时，任务保持已认领，不误报失败也不虚报上架。</li>
  * </ul>
  */
-class PluginPublicationWorkerTest {
+class PluginPackagePublishTaskTest {
 
     private static final long VERSION_ID = 77L;
     private static final long PLUGIN_ID = 1L;
@@ -69,19 +67,19 @@ class PluginPublicationWorkerTest {
 
     private PluginVersionStateService state;
     private PluginPackageMaterializer materializer;
-    private NpmRegistryPort npmRegistry;
+    private NpmRegistryHttpClient npmRegistry;
     private Plugin plugin;
-    private PluginPublicationWorker worker;
+    private PluginPackagePublishTask worker;
 
     @BeforeEach
     void setUp() {
         state = mock(PluginVersionStateService.class);
         materializer = mock(PluginPackageMaterializer.class);
-        npmRegistry = mock(NpmRegistryPort.class);
+        npmRegistry = mock(NpmRegistryHttpClient.class);
         plugin = mock(Plugin.class);
         when(plugin.getPackageName()).thenReturn("demo");
         when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
-        worker = new PluginPublicationWorker(state, materializer, npmRegistry,
+        worker = new PluginPackagePublishTask(state, materializer, npmRegistry,
                 new PluginSubmitRetryPolicy(MAX_ATTEMPTS), 20);
     }
 
@@ -89,7 +87,7 @@ class PluginPublicationWorkerTest {
     void claimedPublicationTaskCompletesAfterExternalPublish() {
         PluginVersion version = queuedVersion(0);
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
-        claim(List.of(new PluginPublicationTask(VERSION_ID, Instant.now())), version, staged);
+        claim(List.of(new com.scb.dshhub.domain.plugin.PluginPublicationTask(VERSION_ID, Instant.now())), version, staged);
 
         worker.dispatchPublicationTasks();
 
@@ -105,7 +103,7 @@ class PluginPublicationWorkerTest {
     void externalSuccessAndDatabaseFailureKeepsTaskRecoverable() {
         PluginVersion version = queuedVersion(0);
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
-        claim(List.of(new PluginPublicationTask(VERSION_ID, Instant.now())), version, staged);
+        claim(List.of(new com.scb.dshhub.domain.plugin.PluginPublicationTask(VERSION_ID, Instant.now())), version, staged);
         doThrow(new DataIntegrityViolationException("database unavailable"))
                 .when(state).completePublicationTask(eq(VERSION_ID), anyString(), eq(staged));
 
@@ -133,7 +131,7 @@ class PluginPublicationWorkerTest {
     void scheduledRetryIsRepublished() {
         PluginVersion version = queuedVersion(0);
         StagedPackage staged = staged(PluginSubmitSource.ZIP);
-        PluginPublicationTask task = task(1);
+        com.scb.dshhub.domain.plugin.PluginPublicationTask task = task(1);
         // retry() 会把上次的失败码写在行上，同时把状态退回 READY：末次错误只说明「排了下一次」，
         // 不是停机信号——否则一次网络抖动就会让后面的 4 次预算全部作废。
         ReflectionTestUtils.setField(task, "lastErrorCode", "PLUGIN_NPM_REGISTRY_UNREACHABLE");
@@ -303,7 +301,7 @@ class PluginPublicationWorkerTest {
         assertThat(PluginWorkerIdentity.ownerId()).isNotBlank().hasSizeLessThanOrEqualTo(64);
     }
 
-    private void claim(List<PluginPublicationTask> tasks, PluginVersion version, StagedPackage staged) {
+    private void claim(List<com.scb.dshhub.domain.plugin.PluginPublicationTask> tasks, PluginVersion version, StagedPackage staged) {
         when(state.claimPublicationTasks(anyString(), anyInt())).thenReturn(tasks);
         when(state.loadPublicationVersion(VERSION_ID)).thenReturn(version);
         when(state.loadPublicationPlugin(PLUGIN_ID)).thenReturn(plugin);
@@ -327,8 +325,8 @@ class PluginPublicationWorkerTest {
     }
 
     /** 代发计数只活在任务行上：尝试次数与末次错误码都由它承载。 */
-    private PluginPublicationTask task(int attemptCount) {
-        PluginPublicationTask task = new PluginPublicationTask(VERSION_ID, Instant.now());
+    private com.scb.dshhub.domain.plugin.PluginPublicationTask task(int attemptCount) {
+        com.scb.dshhub.domain.plugin.PluginPublicationTask task = new com.scb.dshhub.domain.plugin.PluginPublicationTask(VERSION_ID, Instant.now());
         ReflectionTestUtils.setField(task, "attemptCount", attemptCount);
         return task;
     }

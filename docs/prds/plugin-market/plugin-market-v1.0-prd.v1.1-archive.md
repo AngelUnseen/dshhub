@@ -709,7 +709,7 @@ id 用 ASCII 是为了 JSON 可读性与后续排序键扩展；页面展示走 
 | 层 | 位置 | 内容 |
 |---|---|---|
 | domain | `dshhub-domain`：`domain/plugin` | `Plugin`、`PluginVersion`、`PluginCategory` 枚举、仓储接口、`PluginIndexAssembler`（纯业务拼装）、`PluginPackageInspector`（package.json 解析与校验）、`PluginScanVerdict` 枚举与裁决规则（纯函数，不做 IO） |
-| 应用服务 | `dshhub-app`：`application/plugin` | `PluginSubmissionService`（四来源编排，扫描在代发之前）、`PluginIndexService`（重建与原子替换）、`PluginQueryService`、`PluginScanService`（裁决 → 放行/重扫编排）、`PluginScanBackfillTask`（升级后批量重扫） |
+| 应用服务 | `dshhub-app`：`application/plugin` | `PluginSubmissionService`（四来源编排，扫描在代发之前）、`PluginIndexFileService`（重建与原子替换）、`PluginQueryService`、`PluginScanService`（裁决 → 放行/重扫编排）、`PluginScanBackfillTask`（升级后批量重扫） |
 | 控制器 | `dshhub-app`：`controller/plugin` | `PluginController`、`PluginIndexController`（`/dsh/**`，`text/markdown` / `application/json`）、`PluginSubmissionController`、`PluginSecurityScanController`（摘要/完整报告/重扫/放行） |
 | 适配器 | `dshhub-infra`：`plugin` | `NpmRegistryPublishAdapter`（接口 + HTTP 实现，配置 `registry`+`token`）、`GitSourceResolver`（https + 只读 token）、`PluginIconStore`（复用 `dshhub-storage`）、`PluginTrustScanAdapter`（调 scanner `/scan-plugin-upload`，超时/重试/降级语义封在适配器内，不泄漏到应用层） |
 | 扫描服务 | `../../../scanner` | 新增 `POST /scan-plugin-upload`（解包 → spawn Node CLI → 透传 `AuditResponse`）；镜像加 Node 22 + 精确锁定的 `dsh-trust-check`，org 内自带镜像源与校验和 |

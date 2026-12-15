@@ -1,6 +1,5 @@
 package com.scb.dshhub.config;
 
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.WebClientHttpClient;
@@ -12,7 +11,7 @@ import com.scb.dshhub.infra.plugin.git.GitTransportSelector;
 import com.scb.dshhub.infra.plugin.git.HttpsTokenGitResolver;
 import com.scb.dshhub.infra.plugin.git.SshHostKeyPinner;
 import com.scb.dshhub.infra.plugin.git.SshKeyGitResolver;
-import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpAdapter;
+import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpClient;
 import io.netty.channel.ChannelOption;
 
 import java.time.Clock;
@@ -87,7 +86,7 @@ public class PluginMarketConfig {
     }
 
     /**
-     * 探测专用的 registry 适配器：与受理链路的 {@code NpmRegistryHttpAdapter} 分开，
+     * 探测专用的 registry 客户端：与受理链路的 {@code NpmRegistryHttpClient} 分开，
      * 因为适配器绑定客户端、两者超时预算不同（2s vs 15s）。
      *
      * <p><b>当前无消费者</b>：分发来源判定已改为以本地库状态为准
@@ -96,12 +95,12 @@ public class PluginMarketConfig {
      */
     @Bean
     @Qualifier("probeRegistryPort")
-    public NpmRegistryPort probeRegistryPort(
+    public NpmRegistryHttpClient probeRegistryPort(
             @Qualifier("pluginIndexProbeHttpClient") HttpClient pluginIndexProbeHttpClient,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
             @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
             @Value("${dshhub.plugin.npm.registry-password:}") String registryPassword) {
-        return new NpmRegistryHttpAdapter(pluginIndexProbeHttpClient,
+        return new NpmRegistryHttpClient(pluginIndexProbeHttpClient,
                 registryUrl, registryUsername, registryPassword);
     }
 

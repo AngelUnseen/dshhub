@@ -1,4 +1,4 @@
-package com.scb.dshhub.domain.plugin.index;
+package com.scb.dshhub.infra.plugin.index;
 
 import com.fasterxml.jackson.core.JsonEncoding;
 import com.fasterxml.jackson.core.JsonFactory;
@@ -16,11 +16,11 @@ import java.util.Objects;
  * 唯一审计对象，键序变化会让"人肉 diff 前后两份指针"变成噪音。{@code previous} 为
  * {@code null} 时整键省略（首份索引没有上一代）。
  */
-public final class IndexPointerWriter {
+public final class PluginIndexFilePointerWriter {
 
     private static final JsonFactory FACTORY = new JsonFactory();
 
-    public byte[] write(IndexPointer pointer) {
+    public byte[] write(PluginIndexFilePointer pointer) {
         Objects.requireNonNull(pointer, "pointer must not be null");
         ByteArrayOutputStream out = new ByteArrayOutputStream(256);
         try (JsonGenerator generator = FACTORY.createGenerator(out, JsonEncoding.UTF8)) {

@@ -148,7 +148,7 @@ dshhub:
       registry-username: ${DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME:dshhub}
       registry-password: ${DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD:dshhub_dev}
       # 可选：CI/托管环境直接下发令牌时用它（Bearer），留空则用账号密码 Basic，
-      # 私服只认令牌时再走一次 `npm login` 等价交换换令牌（见 NpmRegistryHttpAdapter）。
+      # 私服只认令牌时再走一次 `npm login` 等价交换换令牌（见 NpmRegistryHttpClient）。
       registry-token: ${DSHHUB_PLUGIN_NPM_REGISTRY_TOKEN:}
       # npm 私服 HTTP 超时（受理链路与代发链路共用）
       connect-timeout-ms: ${DSHHUB_PLUGIN_NPM_CONNECT_TIMEOUT_MS:3000}
@@ -175,7 +175,6 @@ dshhub:
       known-hosts: ${DSHHUB_PLUGIN_GIT_KNOWN_HOSTS:}
       host-key-pins: ${DSHHUB_PLUGIN_GIT_HOST_KEY_PINS:}
     index:
-      worker-enabled: ${DSHHUB_PLUGIN_INDEX_WORKER_ENABLED:true}
       interval-ms: ${DSHHUB_PLUGIN_INDEX_INTERVAL_MS:10000}
       lease: ${DSHHUB_PLUGIN_INDEX_LEASE:PT2M}
       cache-ttl: ${DSHHUB_PLUGIN_INDEX_CACHE_TTL:PT60S}

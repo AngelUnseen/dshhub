@@ -15,7 +15,7 @@
    - 状态机任务：每个终态至少一条测试，含"重试耗尽"与"唯一索引冲突收敛为已上架"。
 3. **必须与其他任务同批的原子单元**（拆开会导致中间态不可用或不可验证）：
    - `plugin_submission` 表 + `PluginSubmitWorker` + scanner 新接口：拆开会出现"受理了但没人处理"的黑洞。
-   - 索引生成 + `PluginIndexRebuildWorker` + `/dsh/index.json` 读路径 + nginx：拆开会出现"生成了但拿不到"或"拿到了 HTML"。
+   - 索引生成 + `PluginIndexFileRebuildTask` + `/dsh/index.json` 读路径 + nginx：拆开会出现"生成了但拿不到"或"拿到了 HTML"。
    - `ReviewSubjectType.PLUGIN_VERSION` + `PluginReviewDecisionService` + `ReviewService` 的显式拒绝：拆开会让插件版本进入技能发布分支。
    - 审核通过 → `APPROVED` → worker 代发 → `PUBLISHED` 这一整段：拆开会出现"审核通过了但没人发"的黑洞，作者永远停在「已通过审核，等待发布」而系统里没有一处会推进它。同批必须包含 `next_attempt_at` 的出队逻辑与「重试发布」端点。
    - **审核页包内文件浏览：三个端点 + `PluginFileBrowser` + §16 的 S1–S13 断言**：拆开会出现"能看内容但没有 `text/plain`/`nosniff`/CSP 与前端禁用 `innerHTML` 的约束"——那是一个已经上线、但把未审核 HTML/SVG 直接渲染在自己域名下的预览面。**响应头与前端渲染约束必须和端点同一个 PR**，不允许"先上功能再补安全"。

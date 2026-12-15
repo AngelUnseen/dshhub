@@ -20,7 +20,7 @@ import org.slf4j.LoggerFactory;
  * consumer, audit table and retry semantics stay identical to the skill side.
  *
  * <p>它同时是传输层的唯一直连消费者：{@link PluginScannerService} 是 HTTP，报告类型
- * {@link PluginScannerReport} 留在 infra。早先两者之间还夹着 {@code PluginTrustScanPort} 接口，
+ * {@link PluginScannerApiResponse} 留在 infra。早先两者之间还夹着 {@code PluginTrustScanPort} 接口，
  * 只有一份实现、一个调用方，属于纯间接，已删除。
  *
  * <p>Judgement is computed here, not taken from the tool: red lines win, capabilities（或补丁覆盖）
@@ -57,7 +57,7 @@ public class PluginScannerAdapter implements SecurityScanner {
         if (request.packagePath() == null || request.packagePath().isBlank()) {
             throw new SecurityScanException("Plugin scan task is missing its package path");
         }
-        PluginScannerReport report;
+        PluginScannerApiResponse report;
         try {
             report = scanner.scan(Path.of(request.packagePath()), packageName, version, spec);
         } catch (LocalizedDomainException error) {
@@ -91,7 +91,7 @@ public class PluginScannerAdapter implements SecurityScanner {
      *       retryable and is recovered by the pending-reclaim window.</li>
      * </ul>
      */
-    SecurityScanResponse toResponse(SecurityScanRequest request, PluginScannerReport report) {
+    SecurityScanResponse toResponse(SecurityScanRequest request, PluginScannerApiResponse report) {
         if (report == null) {
             throw unavailable("plugin scanner returned no report");
         }
@@ -150,7 +150,7 @@ public class PluginScannerAdapter implements SecurityScanner {
     }
 
     private static SecurityFinding finding(String code, String severity, String category,
-                                           PluginScannerReport report) {
+                                           PluginScannerApiResponse report) {
         String ruleId = code == null || code.isBlank() ? "UNKNOWN" : code;
         return new SecurityFinding(ruleId, severity, category, ruleId,
                 "Reported by " + (report.toolVersion() == null || report.toolVersion().isBlank()
@@ -209,7 +209,7 @@ public class PluginScannerAdapter implements SecurityScanner {
      * 相对路径片段，路径前缀一律替换成 {@code <package>}，并限制长度：它会写进
      * {@code security_audit.failure_reason} 并展示给作者，不是内部日志。
      */
-    static String packageFailureReason(PluginScannerReport report) {
+    static String packageFailureReason(PluginScannerApiResponse report) {
         StringBuilder reason = new StringBuilder("Plugin scan failed: ");
         int appended = 0;
         for (String error : report.errors()) {

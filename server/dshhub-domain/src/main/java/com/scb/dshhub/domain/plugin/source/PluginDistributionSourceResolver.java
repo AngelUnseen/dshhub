@@ -7,7 +7,7 @@ import java.util.Objects;
  * 解析版本的可安装来源；探测失败只能返回"不可用"，绝不静默降级到 git（design §8.1.1）。
  *
  * <p><b>唯一判定点</b>：索引生成与详情页「分发来源」都必须调本接口，任何第二处判定
- * （第二个 {@code instanceof NpmRegistryPort}、第二次 registry 探测、从 {@code submission_source}
+ * （第二个 {@code instanceof NpmRegistryHttpClient}、第二次 registry 探测、从 {@code submission_source}
  * 回填）都算缺陷（§16 S18）。
  *
  * <p>判据以<b>本地库</b>为准（版本已 {@code PUBLISHED} 才算可分发），不向 registry 询问存在性：

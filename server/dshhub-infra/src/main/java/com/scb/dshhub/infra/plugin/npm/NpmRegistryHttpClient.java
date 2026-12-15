@@ -1,5 +1,6 @@
 package com.scb.dshhub.infra.plugin.npm;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
 
 import com.scb.dshhub.domain.shared.exception.DomainBadGatewayException;
@@ -13,7 +14,6 @@ import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.scb.dshhub.domain.plugin.source.NpmPackageMetadata;
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.source.TarballRef;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.HttpClientException;
@@ -47,7 +47,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * npm registry 出站适配器（design §4.1 / §4.2 / §9.1）。
+ * npm registry 出站客户端（design §4.1 / §4.2 / §9.1）。
  *
  * <p>三条硬约束：
  * <ol>
@@ -73,9 +73,9 @@ import org.springframework.stereotype.Component;
  * 实例绑定专用短超时客户端，两者不可混用。
  */
 @Component
-public class NpmRegistryHttpAdapter implements NpmRegistryPort {
+public class NpmRegistryHttpClient {
 
-    private static final Logger log = LoggerFactory.getLogger(NpmRegistryHttpAdapter.class);
+    private static final Logger log = LoggerFactory.getLogger(NpmRegistryHttpClient.class);
 
     private static final String PACKAGE_NOT_FOUND = "PLUGIN_NPM_PACKAGE_NOT_FOUND";
     private static final String UNAUTHORIZED = "PLUGIN_NPM_UNAUTHORIZED";
@@ -99,10 +99,10 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     private final String registryUsername;
     private final String registryPassword;
     private final String registryToken;
-    private final com.fasterxml.jackson.databind.ObjectMapper objectMapper = new com.fasterxml.jackson.databind.ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final AtomicReference<CachedToken> tokenCache = new AtomicReference<>();
 
-    public NpmRegistryHttpAdapter(
+    public NpmRegistryHttpClient(
             HttpClient httpClient,
             String registryUrl,
             String registryUsername,
@@ -111,7 +111,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     }
 
     @Autowired
-    public NpmRegistryHttpAdapter(
+    public NpmRegistryHttpClient(
             @Qualifier("pluginNpmHttpClient") HttpClient httpClient,
             @Value("${dshhub.plugin.npm.registry-url:}") String registryUrl,
             @Value("${dshhub.plugin.npm.registry-username:}") String registryUsername,
@@ -126,30 +126,29 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         this.registryToken = registryToken == null ? "" : registryToken.trim();
     }
 
-    /** registry 地址未配置时一律 fail closed：不猜默认值、不静默降级到公网 npm。 */
-    public boolean isConfigured() {
-        return !registryUrl.isBlank();
-    }
-
     /**
-     * 能力声明：能不能把 tarball 代发到私服。
+     * 校验 registry 地址已配置，未配置时直接抛 {@code PLUGIN_NPM_REGISTRY_UNREACHABLE}（fail closed）。
      *
-     * <p>预检 zip/git 来源时先问这一句——它们的含义是「用户传包，平台代发」，私服没配就直接
-     * 503 {@code PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED}，而不是先受理再在扫描阶段炸。
-     * 默认实现恒 {@code false}（接口保守），这里必须按真实配置覆写，否则闸门永远关着。
+     * <p>registry 地址为空时既不猜默认值、也不静默降级到公网 npm，统一按 503 不可用处理；
+     * 这是本客户端所有对外方法的共同前置校验，调用方需要提前拦截时也直接调它。
      */
-    @Override
-    public boolean supportsPublication() {
-        return isConfigured();
-    }
-
-    private void requireConfigured() {
-        if (!isConfigured()) {
-            throw npmError(UNREACHABLE, Map.of("registryHost", "", "retryable", false));
+    public void requireConfigured() {
+        if (registryUrl.isBlank()) {
+            throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                    Map.of("registryHost", "", "retryable", false));
         }
     }
 
-    @Override
+    /**
+     * 按精确版本或 dist-tag 解析包元数据。
+     *
+     * <p>读取走匿名 GET（不携带任何 Authorization 头）；版本不存在、包不存在均按
+     * {@code PLUGIN_NPM_PACKAGE_NOT_FOUND} 失败。
+     *
+     * @param packageName npm 包名（可带 {@code @scope/} 前缀）
+     * @param versionOrDistTag 精确版本号或 dist-tag，不能为空
+     * @return 解析后的元数据，包含 dist-tags、engines、依赖与完整性值
+     */
     public NpmPackageMetadata resolveMetadata(String packageName, String versionOrDistTag) {
         requireConfigured();
         if (versionOrDistTag == null || versionOrDistTag.isBlank()) {
@@ -164,8 +163,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
      * {@code dist-tags.latest} 指向的版本；若它是预发布版本则退化为"版本表里最高的非预发布版本"，
      * 两者都没有即 {@code PLUGIN_NPM_PRERELEASE_ONLY}（design §7.4.1 D 族）。
      */
-    @Override
-    public NpmPackageMetadata resolveLatest(String packageName) {
+    private NpmPackageMetadata resolveLatest(String packageName) {
         requireConfigured();
         JsonNode document = fetchDocument(packageName);
         JsonNode distTags = document.path("dist-tags");
@@ -175,15 +173,26 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         }
         String highestStable = highestStableVersion(document.path("versions"));
         if (highestStable == null) {
-            throw npmError(PRERELEASE_ONLY, Map.of(
+            throw new DomainUnavailableException("plugin.error.npmPrereleaseOnly", PRERELEASE_ONLY, Map.of(
                     "packageName", packageName,
                     "latestPrerelease", latest == null ? "" : latest));
         }
         return toMetadata(packageName, highestStable, document);
     }
 
-    @Override
-    public TarballRef downloadTarball(String packageName, String version, Path target) {
+    /**
+     * 下载指定精确版本的 tarball 到本地并校验完整性。
+     *
+     * <p>只接受精确版本（range / dist-tag 直接拒绝）；下载强制匿名，不带任何 Authorization 头。
+     * 落盘后按 {@code dist.integrity}（优先 sha512）或 {@code dist.shasum}（sha1）校验，
+     * 不一致时按供应链异常失败，不重试也不静默通过。
+     *
+     * @param packageName npm 包名
+     * @param version 已冻结的精确版本号
+     * @param target tarball 落盘路径，父目录不存在会自动创建
+     * @return 落盘文件的引用（路径、字节数、sha512 摘要）
+     */
+    private TarballRef downloadTarball(String packageName, String version, Path target) {
         requireConfigured();
         if (version == null || version.isBlank() || isRangeOrTag(version)) {
             throw new IllegalArgumentException("tarball download requires an exact frozen version");
@@ -192,11 +201,13 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         JsonNode versions = document.path("versions");
         JsonNode versionNode = versions.path(version);
         if (!versionNode.isObject()) {
-            throw npmError(PACKAGE_NOT_FOUND, Map.of("packageName", packageName, "version", version));
+            throw new DomainBadRequestException("plugin.error.npmPackageNotFound", PACKAGE_NOT_FOUND,
+                    Map.of("packageName", packageName, "version", version));
         }
         String tarballUrl = versionNode.path("dist").path("tarball").asText(null);
         if (tarballUrl == null || tarballUrl.isBlank()) {
-            throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
+            throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                    Map.of("registryHost", hostOfRegistry(), "retryable", true));
         }
         String expectedIntegrity = versionNode.path("dist").path("integrity").asText("");
         String expectedShasum = versionNode.path("dist").path("shasum").asText("");
@@ -224,7 +235,6 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
      * 统一抛 {@code PLUGIN_CONFLICT_VERSION_EXISTS}，由 {@code PluginPublicationWorker} 按
      * "先 view 再决定" 收敛为已上架（design §4.4）——这里绝不静默吞掉冲突。
      */
-    @Override
     public void publish(Path tarball, String packageName, String version) {
         requireConfigured();
         if (packageName == null || packageName.isBlank() || version == null || version.isBlank()) {
@@ -259,7 +269,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
      * 读包内根 {@code package.json}（tarball 顶层目录固定为 {@code package/}）。
      * 只读这一条条目：代发元数据必须以包内清单为准，不接受任何外部传入的版本描述。
      */
-    JsonNode readPackageJson(byte[] tarballBytes) {
+    private JsonNode readPackageJson(byte[] tarballBytes) {
         try (InputStream raw = new ByteArrayInputStream(tarballBytes);
              GzipCompressorInputStream gzip = new GzipCompressorInputStream(raw);
              TarArchiveInputStream tar = new TarArchiveInputStream(gzip)) {
@@ -289,7 +299,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
      * npm 发布文档（registry 只认这一种形状）：
      * {@code _id} + {@code dist-tags} + {@code versions[v]} + 内联 {@code _attachments}。
      */
-    ObjectNode publishDocument(JsonNode packageJson, String packageName, String version, byte[] tarballBytes) {
+    private ObjectNode publishDocument(JsonNode packageJson, String packageName, String version, byte[] tarballBytes) {
         String fileName = tarballFileName(packageName, version);
         ObjectNode versionNode = packageJson != null && packageJson.isObject()
                 ? ((ObjectNode) packageJson).deepCopy()
@@ -316,7 +326,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     }
 
     /** npm 的 tarball 文件名去作用域前缀：{@code @scope/pkg} → {@code pkg-1.0.0.tgz}。 */
-    static String tarballFileName(String packageName, String version) {
+    private static String tarballFileName(String packageName, String version) {
         String unscoped = packageName.startsWith("@") && packageName.indexOf('/') > 0
                 ? packageName.substring(packageName.indexOf('/') + 1)
                 : packageName;
@@ -396,10 +406,12 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
             return new HttpResponse(response.statusCode(), response.body());
         } catch (IOException e) {
             log.warn("npm registry write failed: errorType={}", e.getClass().getSimpleName());
-            throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
+            throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                    Map.of("registryHost", hostOfRegistry(), "retryable", true));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
+            throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                    Map.of("registryHost", hostOfRegistry(), "retryable", true));
         }
     }
 
@@ -412,14 +424,15 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         log.warn("npm registry rejected the publication: status={}, name={}, version={}",
                 status, packageName, version);
         if (status == 409 || (status == 403 && looksLikeDuplicate(response.body()))) {
-            throw npmError(CONFLICT, Map.of(
+            throw new DomainConflictException("plugin.error.versionExists", CONFLICT, Map.of(
                     "packageName", packageName, "version", version, "status", status));
         }
         if (status == 401 || status == 403) {
-            throw npmError(UNAUTHORIZED, Map.of("packageName", packageName, "status", status));
+            throw new DomainBadGatewayException("plugin.error.npmUnauthorized", UNAUTHORIZED,
+                    Map.of("packageName", packageName, "status", status));
         }
         if (status >= 500) {
-            throw npmError(UNREACHABLE, Map.of(
+            throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE, Map.of(
                     "registryHost", hostOfRegistry(), "retryable", true, "status", status));
         }
         throw publishFailed("registry rejected the publication document", status);
@@ -445,7 +458,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     }
 
     private LocalizedDomainException publishFailed(String reason, int status) {
-        return npmError(PUBLISH_FAILED, Map.of(
+        return new DomainBadGatewayException("plugin.error.registryPublishFailed", PUBLISH_FAILED, Map.of(
                 "status", status,
                 "retryable", false,
                 "reason", reason));
@@ -483,50 +496,31 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
             throw translate(e, packageName);
         } catch (RuntimeException e) {
             log.warn("npm registry request failed: errorType={}", e.getClass().getSimpleName());
-            throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
+            throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                    Map.of("registryHost", hostOfRegistry(), "retryable", true));
         }
     }
 
     private LocalizedDomainException translate(HttpClientException e, String packageName) {
         int status = e.getStatusCode();
         if (status == 404) {
-            return npmError(PACKAGE_NOT_FOUND, Map.of("packageName", packageName));
+            return new DomainBadRequestException("plugin.error.npmPackageNotFound", PACKAGE_NOT_FOUND,
+                    Map.of("packageName", packageName));
         }
         if (status == 401 || status == 403) {
-            return npmError(UNAUTHORIZED, Map.of("packageName", packageName, "status", status));
+            return new DomainBadGatewayException("plugin.error.npmUnauthorized", UNAUTHORIZED,
+                    Map.of("packageName", packageName, "status", status));
         }
-        return npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
-    }
-
-    private LocalizedDomainException npmError(String errorCode, Map<String, Object> details) {
-        // 状态由异常类型决定：包不存在是调用方的输入问题（400），凭据被拒是上游 502，
-        // 同版本已存在是 409（由 worker 收敛），连不上是 503（可稍后重试）。
-        String messageCode = i18nKeyFor(errorCode);
-        return switch (errorCode) {
-            case PACKAGE_NOT_FOUND -> new DomainBadRequestException(messageCode, errorCode, details);
-            case UNAUTHORIZED -> new DomainBadGatewayException(messageCode, errorCode, details);
-            case PUBLISH_FAILED -> new DomainBadGatewayException(messageCode, errorCode, details);
-            case CONFLICT -> new DomainConflictException(messageCode, errorCode, details);
-            default -> new DomainUnavailableException(messageCode, errorCode, details);
-        };
-    }
-
-    private String i18nKeyFor(String errorCode) {
-        return switch (errorCode) {
-            case PACKAGE_NOT_FOUND -> "plugin.error.npmPackageNotFound";
-            case UNAUTHORIZED -> "plugin.error.npmUnauthorized";
-            case UNREACHABLE -> "plugin.error.npmRegistryUnreachable";
-            case PRERELEASE_ONLY -> "plugin.error.npmPrereleaseOnly";
-            case CONFLICT -> "plugin.error.versionExists";
-            default -> "plugin.error.registryPublishFailed";
-        };
+        return new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                Map.of("registryHost", hostOfRegistry(), "retryable", true));
     }
 
     private void downloadVerified(String tarballUrl, Path target) {
         URI uri = URI.create(tarballUrl);
         String scheme = uri.getScheme();
         if (scheme == null || (!scheme.equalsIgnoreCase("http") && !scheme.equalsIgnoreCase("https"))) {
-            throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", false));
+            throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                    Map.of("registryHost", hostOfRegistry(), "retryable", false));
         }
         try {
             Path parent = target.getParent();
@@ -548,19 +542,24 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
                     java.net.http.HttpResponse.BodyHandlers.ofFile(target));
             int status = response.statusCode();
             if (status == 401 || status == 403) {
-                throw npmError(UNAUTHORIZED, Map.of("packageName", "", "status", status));
+                throw new DomainBadGatewayException("plugin.error.npmUnauthorized", UNAUTHORIZED,
+                        Map.of("packageName", "", "status", status));
             }
             if (status == 404) {
-                throw npmError(PACKAGE_NOT_FOUND, Map.of("packageName", "", "version", ""));
+                throw new DomainBadRequestException("plugin.error.npmPackageNotFound", PACKAGE_NOT_FOUND,
+                        Map.of("packageName", "", "version", ""));
             }
             if (status < 200 || status >= 300) {
-                throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
+                throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                    Map.of("registryHost", hostOfRegistry(), "retryable", true));
             }
         } catch (IOException e) {
-            throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
+            throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                    Map.of("registryHost", hostOfRegistry(), "retryable", true));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw npmError(UNREACHABLE, Map.of("registryHost", hostOfRegistry(), "retryable", true));
+            throw new DomainUnavailableException("plugin.error.npmRegistryUnreachable", UNREACHABLE,
+                    Map.of("registryHost", hostOfRegistry(), "retryable", true));
         }
     }
 
@@ -624,7 +623,8 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         if (fromTag != null && versions.path(fromTag).isObject()) {
             return fromTag;
         }
-        throw npmError(PACKAGE_NOT_FOUND, Map.of("packageName", packageName, "version", selector));
+        throw new DomainBadRequestException("plugin.error.npmPackageNotFound", PACKAGE_NOT_FOUND,
+                Map.of("packageName", packageName, "version", selector));
     }
 
     private NpmPackageMetadata toMetadata(String packageName, String version, JsonNode document) {
@@ -661,7 +661,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         return highest;
     }
 
-    static boolean isPrerelease(String version) {
+    private static boolean isPrerelease(String version) {
         if (version == null) {
             return false;
         }
@@ -670,7 +670,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         return core.indexOf('-') >= 0;
     }
 
-    static boolean isRangeOrTag(String version) {
+    private static boolean isRangeOrTag(String version) {
         return version == null || version.isBlank()
                 || version.chars().anyMatch(c -> c == '^' || c == '~' || c == '*' || c == '>' || c == '<'
                 || c == '|' || Character.isWhitespace(c))
@@ -678,7 +678,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
     }
 
     /** 语义化版本比较（仅用于在版本表里挑最高的非预发布版本，不做范围求解）。 */
-    static int compareSemver(String left, String right) {
+    private static int compareSemver(String left, String right) {
         int[] leftParts = numericCore(left);
         int[] rightParts = numericCore(right);
         for (int i = 0; i < 3; i++) {
@@ -706,7 +706,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
         return parts;
     }
 
-    static String encodePackageName(String packageName) {
+    private static String encodePackageName(String packageName) {
         if (packageName == null || packageName.isBlank()) {
             throw new IllegalArgumentException("packageName must not be blank");
         }
@@ -728,7 +728,7 @@ public class NpmRegistryHttpAdapter implements NpmRegistryPort {
      * <p>用户名与密码必须同时非空，任一为空即视为未配置写凭据并返回空串。写入凭据只用于
      * publish 请求头；绝不出现在日志、错误信息、索引、URL 或提交快照里，读取侧始终匿名。
      */
-    String authorizationHeaderValue() {
+    private String authorizationHeaderValue() {
         if (registryUsername.isBlank() || registryPassword.isBlank()) {
             return "";
         }

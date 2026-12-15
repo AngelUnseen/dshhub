@@ -14,13 +14,11 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.policy.RouteSecurityPolicyRegistry;
-import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitRetryPolicy;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.dto.PluginDashboardItemResponse;
@@ -29,10 +27,12 @@ import com.scb.dshhub.dto.ReviewPluginDetailResponse;
 import com.scb.dshhub.dto.ReviewTaskResponse;
 import com.scb.dshhub.infra.jpa.JpaPluginVersionRepository;
 import com.scb.dshhub.infra.jpa.JpaPluginPublicationTaskRepository;
+import com.scb.dshhub.infra.plugin.npm.NpmRegistryHttpClient;
 import com.scb.dshhub.service.plugin.PluginPackageMaterializer;
 import com.scb.dshhub.service.plugin.PluginVersionStateService;
 import com.scb.dshhub.service.plugin.StagedPackage;
-import com.scb.dshhub.task.plugin.PluginPublicationWorker;
+import com.scb.dshhub.task.plugin.PluginPackagePublishTask;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,6 +40,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -169,7 +170,7 @@ class PluginPublishChainQaProbeTest {
         version.queueInternalPublication();
 
         // 可重试失败只推进任务行的计数与退避：版本状态原地不动，也没有任何"原因"可写。
-        PluginPublicationTask task = new PluginPublicationTask(version.getId() == null ? 1L : version.getId(),
+        com.scb.dshhub.domain.plugin.PluginPublicationTask task = new com.scb.dshhub.domain.plugin.PluginPublicationTask(version.getId() == null ? 1L : version.getId(),
                 Instant.now());
         assertThat(version.getStatus()).isEqualTo(PluginVersionStatus.PUBLISHING);
         assertThat(task.getAttemptCount()).isZero();
@@ -207,8 +208,8 @@ class PluginPublishChainQaProbeTest {
     void publishErrorIsSanitizedToTheStableErrorCode() {
         PluginVersionStateService state = Mockito.mock(PluginVersionStateService.class);
         PluginPackageMaterializer materializer = Mockito.mock(PluginPackageMaterializer.class);
-        NpmRegistryPort registry = Mockito.mock(NpmRegistryPort.class);
-        PluginPublicationWorker worker = new PluginPublicationWorker(state, materializer, registry,
+        NpmRegistryHttpClient registry = Mockito.mock(NpmRegistryHttpClient.class);
+        PluginPackagePublishTask worker = new PluginPackagePublishTask(state, materializer, registry,
                 new PluginSubmitRetryPolicy(5), 20);
 
         PluginVersion version = approvedQueueRow();
@@ -216,7 +217,7 @@ class PluginPublishChainQaProbeTest {
         when(plugin.getPackageName()).thenReturn("demo");
         when(state.loadPublicationPlugin(version.getPluginId())).thenReturn(plugin);
         when(state.claimPublicationTasks(any(), anyInt()))
-                .thenReturn(List.of(new PluginPublicationTask(77L, Instant.now())));
+                .thenReturn(List.of(new com.scb.dshhub.domain.plugin.PluginPublicationTask(77L, Instant.now())));
         when(state.loadPublicationVersion(77L)).thenReturn(version);
         var staged = new StagedPackage(77L, "demo", "1.0.0", PluginSourceType.NPM,
                 PluginSubmitSource.ZIP, null, "staged-package", 7L, "sha512-value",

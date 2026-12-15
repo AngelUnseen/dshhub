@@ -23,9 +23,8 @@ import com.scb.dshhub.domain.namespace.NamespaceMemberRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
+import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
-import com.scb.dshhub.service.ReviewPluginDetailAppService;
 import com.scb.dshhub.service.plugin.PluginLabelAppService;
 import com.scb.dshhub.service.plugin.PluginQueryService;
 import com.scb.dshhub.service.plugin.PluginSearchAppService;
@@ -57,7 +56,6 @@ class PluginDetailControllerTest {
     @MockBean private PluginLabelAppService labels;
     @MockBean private PluginSearchAppService pluginSearch;
     @MockBean private NamespaceMemberRepository namespaceMembers;
-    @MockBean private ReviewPluginDetailAppService reviewPluginDetailAppService;
 
     @Test
     void ignoresVersionQueryAndReturnsTheLatestVersionWithNoStore() throws Exception {
@@ -100,11 +98,12 @@ class PluginDetailControllerTest {
         // 与技能侧 GET /versions/{v}/file?path=README.md 同一形状：同一段路径、同一个 path 参数、
         // 纯文本 + no-store，正文不进详情包。
         PluginVersion version = mock(PluginVersion.class);
+        when(version.getId()).thenReturn(11L);
+        byte[] readme = "# Demo\n\n用法".getBytes(StandardCharsets.UTF_8);
         when(query.readableFileVersion(eq("team"), eq("demo"), eq("1.1.0"), any(), any(), any()))
                 .thenReturn(version);
-        when(reviewPluginDetailAppService.readAuthorizedVersionText(eq(version), eq("README.md"), any()))
-                .thenReturn(new ReviewPluginDetailAppService.StagedFilePayload(null,
-                        "# Demo\n\n用法".getBytes(StandardCharsets.UTF_8), false, "text/plain"));
+        when(query.getFileContentByVersionId(eq(11L), eq("README.md")))
+                .thenReturn(readme);
         mvc.perform(get("/api/web/plugins/team/demo/versions/1.1.0/file").param("path", "README.md"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("no-store")))
@@ -114,8 +113,9 @@ class PluginDetailControllerTest {
         // 这个版本没有 README 是正常结果：204 而不是 404，前端按空态渲染。
         when(query.readableFileVersion(eq("team"), eq("demo"), eq("1.0.0"), any(), any(), any()))
                 .thenReturn(version);
-        when(reviewPluginDetailAppService.readAuthorizedVersionText(eq(version), eq("README.md"), any()))
-                .thenThrow(new DomainNotFoundException("error.plugin.fileNotFound", "README.md"));
+        when(query.getFileContentByVersionId(eq(11L), eq("README.md")))
+                .thenThrow(new DomainBadRequestException("error.plugin.fileNotFound",
+                        "PLUGIN_FILE_NOT_FOUND", Map.of(), "README.md"));
         mvc.perform(get("/api/web/plugins/team/demo/versions/1.0.0/file").param("path", "README.md"))
                 .andExpect(status().isNoContent());
     }

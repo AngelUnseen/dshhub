@@ -169,40 +169,6 @@ class PluginQueryServiceTest {
     }
 
     @Test
-    @DisplayName("版本正文单独取：按版本定位 plugin_file 再读冻结对象；没有 README 时为空")
-    void fileComesFromTheRequestedVersionArtifact() {
-        givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
-        PluginVersion target = versions.findByPluginId(10L).stream()
-                .filter(row -> "1.1.0".equals(row.getVersion()))
-                .findFirst()
-                .orElseThrow();
-
-        // 没有成员文件时不为正文编内容：前端回落到「无 README」空态，而不是拿 summary 顶替。
-        when(pluginFiles.findByVersionId(target.getId())).thenReturn(List.of());
-        assertThat(service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
-                null, Map.of(), Set.of())).isEmpty();
-
-        // 正文按请求的版本取（与技能侧 /versions/{v}/file 同一语义），取的是该文件的冻结对象。
-        com.scb.dshhub.domain.plugin.PluginFile readme = new com.scb.dshhub.domain.plugin.PluginFile(
-                target.getId(), "README.md", 18L, "text/markdown", "sha256", "plugin-files/readme");
-        when(pluginFiles.findByVersionId(target.getId())).thenReturn(List.of(readme));
-        when(objectStorage.exists("plugin-files/readme")).thenReturn(true);
-        when(objectStorage.getObject("plugin-files/readme"))
-                .thenReturn(new java.io.ByteArrayInputStream("# Hello\n\n使用方法".getBytes(
-                        java.nio.charset.StandardCharsets.UTF_8)));
-
-        assertThat(service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
-                null, Map.of(), Set.of())).contains("# Hello\n\n使用方法");
-        // path 只认包根 README 候选名：其余路径按「文件不存在」回 404，不假装能读任意文件。
-        assertThatThrownBy(() -> service.readPluginFile("team-a", "hello", "1.1.0", "package.json",
-                null, Map.of(), Set.of())).isInstanceOf(DomainNotFoundException.class);
-        // 行在、对象没了同样当「文件不存在」，与技能侧 findFile 同口径。
-        when(objectStorage.exists("plugin-files/readme")).thenReturn(false);
-        assertThatThrownBy(() -> service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
-                null, Map.of(), Set.of())).isInstanceOf(DomainNotFoundException.class);
-    }
-
-    @Test
     void presentationComesFromTheRequestedVersionOverrides() {
         givenVisiblePlugin(PluginVisibility.PUBLIC, NamespaceStatus.ACTIVE);
         versions.findByPluginId(10L).stream().filter(row -> "1.1.0".equals(row.getVersion()))
@@ -247,9 +213,6 @@ class PluginQueryServiceTest {
         Plugin listed = listedPlugin(10L, 1L, "hello", PluginVisibility.NAMESPACE_ONLY);
         when(plugins.findByNamespaceIdAndSlug(1L, "hello")).thenReturn(Optional.of(listed));
 
-        assertThatThrownBy(() -> service.readPluginFile("team-a", "hello", "1.1.0", "README.md",
-                null, Map.of(), Set.of()))
-                .isInstanceOf(DomainForbiddenException.class);
         assertThatThrownBy(() -> service.readPluginPresentation("team-a", "hello", "1.1.0", null, Map.of(), Set.of()))
                 .isInstanceOf(DomainForbiddenException.class);
     }
