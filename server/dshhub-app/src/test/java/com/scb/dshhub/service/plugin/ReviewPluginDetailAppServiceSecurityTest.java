@@ -22,7 +22,7 @@ import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.security.SecurityAuditRepository;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
@@ -76,7 +76,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
     private static final byte[] ARCHIVE = "staged archive".getBytes(StandardCharsets.UTF_8);
     private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
-    private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
+    private static final PluginPublishProperties LIMITS = new PluginPublishProperties(500, 1000, 10_000);
     private static final String ADMIN_ID = "admin";
     private static final Map<Long, NamespaceRole> ADMIN_ROLES = Map.of(NAMESPACE_ID, NamespaceRole.ADMIN);
 

@@ -9,7 +9,7 @@ import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.plugin.validation.PluginArchiveReaderPort;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
@@ -44,12 +44,12 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
     private static final Pattern DOS_NAME = Pattern.compile("(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?");
 
     @Override
-    public StagedFileListing readIndex(Path tarball, ArchiveLimits limits) {
+    public StagedFileListing readIndex(Path tarball, PluginPublishProperties limits) {
         return traverse(tarball, limits, null).listing();
     }
 
     @Override
-    public StagedEntryBytes readEntry(Path tarball, StagedFileEntry expected, ArchiveLimits limits) {
+    public StagedEntryBytes readEntry(Path tarball, StagedFileEntry expected, PluginPublishProperties limits) {
         StagedEntryBytes content = traverse(tarball, limits, expected).content();
         if (content == null) {
             throw new DomainNotFoundException("plugin.error.stagedFileNotFound", "PLUGIN_FILE_NOT_FOUND", Map.of());
@@ -57,7 +57,7 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
         return content;
     }
 
-    private Traversal traverse(Path tarball, ArchiveLimits limits, StagedFileEntry expected) {
+    private Traversal traverse(Path tarball, PluginPublishProperties limits, StagedFileEntry expected) {
         var entries = new ArrayList<StagedFileEntry>();
         var seen = new HashSet<String>();
         long total = 0;
@@ -66,7 +66,7 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
         try (var raw = Files.newInputStream(tarball);
              var gzip = new GzipCompressorInputStream(raw);
              var bounded = new BoundedStream(gzip,
-                     Math.addExact(limits.maxUncompressedBytes(), (limits.maxEntries() + 2L) * 1024));
+                     Math.addExact(limits.getMaxPackageSize(), (limits.getMaxFileCount() + 2L) * 1024));
              var tar = new TarArchiveInputStream(bounded, StandardCharsets.UTF_8.name())) {
             TarArchiveEntry entry;
             while ((entry = tar.getNextEntry()) != null) {
@@ -75,8 +75,8 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
                     continue;
                 }
                 count++;
-                if (count > limits.maxEntries()) {
-                    throw limit("maxEntries", limits.maxEntries(), count);
+                if (count > limits.getMaxFileCount()) {
+                    throw limit("maxFileCount", limits.getMaxFileCount(), count);
                 }
                 if (!seen.add(path)) {
                     throw unsafe("DUPLICATE_ENTRY");
@@ -88,14 +88,13 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
                     throw unsafe("SPECIAL_FILE");
                 }
                 long size = entry.getSize();
-                if (size < 0 || size > limits.maxEntryBytes() || size > Integer.MAX_VALUE) {
-                    throw limit("maxEntryBytes", limits.maxEntryBytes(), size);
+                if (size < 0 || size > limits.getMaxSingleFileSize() || size > Integer.MAX_VALUE) {
+                    throw limit("maxSingleFileSize", limits.getMaxSingleFileSize(), size);
                 }
-                if (size > limits.maxUncompressedBytes() - total) {
-                    throw limit("maxUncompressedBytes", limits.maxUncompressedBytes(), total + size);
+                if (size > limits.getMaxPackageSize() - total) {
+                    throw limit("maxPackageSize", limits.getMaxPackageSize(), total + size);
                 }
                 total += size;
-                long compressedStart = gzip.getCompressedCount();
                 boolean selected = expected != null && expected.path().equals(path);
                 if (selected && expected.size() != size) {
                     throw unsafe("ENTRY_SIZE_CHANGED");
@@ -118,10 +117,6 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
                         remaining -= read;
                     }
                 }
-                long compressedBytes = gzip.getCompressedCount() - compressedStart;
-                if (size > limits.bombEntryThresholdBytes() && size > 100 * (compressedBytes + SAMPLE_BYTES)) {
-                    throw limit("entryRatio", 100, size / Math.max(1, compressedBytes));
-                }
                 BinaryVerdict verdict = detectBinary(prefix, path);
                 if (expected == null) {
                     entries.add(new StagedFileEntry(path, size, verdict.binary(), verdict.sensitive(),
@@ -130,9 +125,6 @@ public class PluginTarballArchiveReader implements PluginArchiveReaderPort {
                     content = new StagedEntryBytes(path, prefix, verdict.detectedType(), false);
                     break;
                 }
-            }
-            if (expected == null && total > (long) limits.maxRatio() * Math.max(1, gzip.getCompressedCount())) {
-                throw limit("maxRatio", limits.maxRatio(), total / Math.max(1, gzip.getCompressedCount()));
             }
         } catch (NoSuchFileException exception) {
             throw new DomainGoneException("plugin.error.stagedPackagePurged", "PLUGIN_FILE_PACKAGE_PURGED", Map.of());

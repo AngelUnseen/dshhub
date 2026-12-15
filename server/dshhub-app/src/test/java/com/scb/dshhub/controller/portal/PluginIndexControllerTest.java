@@ -30,7 +30,7 @@ import org.springframework.http.ResponseEntity;
  * <p>硬约束逐条钉住：
  * <ol>
  *   <li><b>绝不 3xx</b>：DSH 客户端会把 30x 当成索引源异常，旧路径（无版本号）必须直接 200；</li>
- *   <li>{@code index.json} 只允许 <b>200 / 304 / 404 / 503</b>；</li>
+ *   <li>{@code index.json} 只允许 <b>200 / 304 / 404</b>；</li>
  *   <li>索引与文档都带 {@code X-Content-Type-Options: nosniff}，图标带 1 天缓存；</li>
  *   <li>图标键先按冻结正则校验，非法键不碰对象存储（防路径穿越）。</li>
  * </ol>
@@ -50,22 +50,9 @@ class PluginIndexControllerTest {
         installDocService = mock(PluginInstallDocService.class);
         iconStore = mock(PluginIconStorePort.class);
         controller = new PluginIndexController(indexService, installDocService, iconStore, null);
-        when(indexService.marketEnabled()).thenReturn(true);
         when(indexService.indexCacheControl())
                 .thenReturn(PluginMarketContract.indexCacheControl(
                         PluginMarketContract.INDEX_CACHE_MAX_AGE_SECONDS));
-    }
-
-    @Test
-    @DisplayName("市场关闭 → 503 + no-store（不是 302，也不是 404）")
-    void indexIsUnavailableWhenTheMarketIsDisabled() {
-        when(indexService.marketEnabled()).thenReturn(false);
-
-        ResponseEntity<byte[]> response = controller.index(null);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
-        assertThat(response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL)).isEqualTo("no-store");
-        verify(indexService, never()).currentIndex();
     }
 
     @Test
@@ -216,7 +203,7 @@ class PluginIndexControllerTest {
     }
 
     @Test
-    @DisplayName("/dsh/* 的所有响应状态都在 {200, 304, 404, 503} 内（永不 3xx）")
+    @DisplayName("/dsh/* 的所有响应状态都在 {200, 304, 404} 内（永不 3xx）")
     void dshEndpointsNeverReturnARedirect() {
         when(indexService.currentIndex()).thenReturn(Optional.of(snapshot(1L)));
         when(installDocService.renderIndexDoc()).thenReturn("# x\n");
@@ -233,7 +220,7 @@ class PluginIndexControllerTest {
 
         assertThat(responses).allSatisfy(response -> {
             int status = response.getStatusCode().value();
-            assertThat(status).isIn(200, 304, 404, 503);
+            assertThat(status).isIn(200, 304, 404);
             assertThat(response.getHeaders().getFirst(HttpHeaders.LOCATION)).isNull();
         });
     }

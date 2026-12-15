@@ -130,7 +130,7 @@ class PluginRereleaseAppServiceTest {
         service = new PluginRereleaseAppService(governance, versions, files, namespaces, storage,
                 intake, acceptService, validator, new ObjectMapper(), auditLogService,
                 mock(RequestIdAccessor.class),
-                new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(), new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2000, 209715200L, 8388608L, 524288L, 10, 8388608L));
+                new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(), new com.scb.dshhub.domain.plugin.validation.PluginPublishProperties(2000, 8388608L, 209715200L));
     }
 
     @Test

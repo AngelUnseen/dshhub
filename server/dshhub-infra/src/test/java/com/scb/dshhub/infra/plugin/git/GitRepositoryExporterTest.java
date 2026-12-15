@@ -7,7 +7,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -40,9 +40,8 @@ class GitRepositoryExporterTest {
                 "dshhub.plugin.git.url-templates", "git.example.com=ssh://git@git.example.com:2222/{path}"));
     }
 
-    private ArchiveLimits limits() {
-        return new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
-                512L * 1024L, 10, 8L * 1024L * 1024L);
+    private PluginPublishProperties limits() {
+        return new PluginPublishProperties(2000, 8L * 1024L * 1024L, 50L * 1024L * 1024L);
     }
 
     @Test

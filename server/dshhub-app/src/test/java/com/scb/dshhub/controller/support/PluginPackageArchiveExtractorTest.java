@@ -9,7 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.infra.plugin.git.GitRepositorySource;
 import com.scb.dshhub.infra.plugin.git.GitResolvedRef;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
@@ -255,9 +255,8 @@ class PluginPackageArchiveExtractorTest {
                         error -> assertThat(String.valueOf(error.details())).contains("UNREADABLE"));
     }
 
-    private ArchiveLimits limits() {
-        return new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
-                512L * 1024L, 10, 8L * 1024L * 1024L);
+    private PluginPublishProperties limits() {
+        return new PluginPublishProperties(2000, 8L * 1024L * 1024L, 50L * 1024L * 1024L);
     }
 
     private MockMultipartFile multipart(byte[] bytes) {

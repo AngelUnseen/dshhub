@@ -30,20 +30,18 @@
 | 大小写绕过（`Package.json` vs `package.json`） | 白名单大小写敏感，**不**做 case-folding。不能在大小写不敏感的文件系统（macOS/Windows 开发机）上"看起来一样就放行"，否则线上（Linux）与开发机行为分叉，测试永远测不出线上问题 |
 | 并发 / 竞争（同一提交被两个审核人同时浏览，期间暂存包被清理） | 读取是纯只读，无写放大；清单缓存用 single-flight 合并并发未命中（同一 key 只解一次，其余等结果）。对象在读取中途消失 → `410 stagedPackagePurged`（不是 500），且不清空已返回的清单缓存（清单本身仍可用于展示"曾有哪些文件"） |
 
-#### 7.6.2 解压炸弹与资源上限（具体数值 + 推导）
+#### 7.6.2 资源上限（具体数值 + 推导）
 
 | 限制 | 默认值 | 配置项 | 推导 / 理由 |
 |---|---|---|---|
-| 文件数上限 | `2000` | `DSHHUB_PLUGIN_FILE_MAX_ENTRIES` | 上传 zip ≤ 50 MiB（既有口径）。前端类插件包典型 200–800 个文件（含 `dist/`），2000 留一倍余量；超过 2000 的多为误打包了 `node_modules` |
-| 整包解压总量上限 | `200 MiB`（`209715200`） | `DSHHUB_PLUGIN_FILE_MAX_UNCOMPRESSED_BYTES` | npm tarball 典型压缩比 3–4×，`50 MiB × 4 = 200 MiB` 作为绝对上限。超过它，单次遍历的 CPU/内存就不是"读一个请求"的量级 |
-| 压缩比阈值 | 整包 `≤ 10:1`；单条目 `> 100:1` 且解压后 `> 4 MiB` 即判炸弹 | `DSHHUB_PLUGIN_FILE_MAX_RATIO` | 正常代码/文本压缩比 3–5×，10× 已属"大量重复内容"；单条目 100:1 只可能是构造出来的（全零、单字符重复） |
-| 单文件上限（可下载） | `8 MiB`（`8388608`） | `DSHHUB_PLUGIN_FILE_MAX_ENTRY_BYTES` | 覆盖 `wasm`、字体、未压缩 `bundle.js`；再大就不是"审核看一眼"能解决的 |
-| 文本内联预览上限 | `512 KiB`（`524288`） | `DSHHUB_PLUGIN_FILE_MAX_TEXT_BYTES` | ≈ 8000 行源码，超过它审核人也不会在页面里滚；超限 413 引导下载，**不截断** |
+| 文件数上限 | `5000` | `dshhub.publish.plugin.max-file-count` | 插件包（含源码树，`test/`、fixture 都在）典型 200–2000 个文件，5000 留余量；超过的多为误打包了 `node_modules` |
+| 整包解压总量上限 | `500 MiB`（`524288000`） | `dshhub.publish.plugin.max-package-size` | 源码树天然比 `npm pack` 产物大，500 MiB 作为绝对上限。超过它，单次遍历的 CPU/内存就不是"读一个请求"的量级 |
+| 单文件上限（可下载） | `50 MiB`（`52428800`） | `dshhub.publish.plugin.max-single-file-size` | 覆盖 `wasm`、字体、未压缩 `bundle.js` 与源码文件；再大就不是"审核看一眼"能解决的 |
 | 清单请求预算 | `5s`（缓存命中 < 100ms） | `DSHHUB_PLUGIN_FILE_INDEX_TIMEOUT` | 50 MiB gzip 完整遍历约 200–400ms，5s 是"机器慢/对象存储抖动"的容错，不是常态预算 |
 | 单文件请求预算 | `10s` | `DSHHUB_PLUGIN_FILE_READ_TIMEOUT` | 顺序解压到目标条目，最坏要走过整条流；含对象存储读 |
 | 索引缓存 | TTL `10min`，最多 `200` 个提交 | `DSHHUB_PLUGIN_FILE_INDEX_CACHE_TTL` / `..._INDEX_CACHE_MAX` | 键 = `(submissionId, sha512)`。审核窗口通常几十分钟到几小时，10 分钟 TTL 意味着一个审核人翻包只解压一次；200 个提交 ≈ 内存里几 MB 的清单条目，与 `PluginIndexReadCache` 同量级 |
 
-**超限的语义是"拒绝这一次浏览"，不是"给你看一部分"**：返回 `422 stagedArchiveLimitExceeded`，页面明确写「该包超出可浏览上限（{limit}），请联系作者重新打包」——截断+静默会让审核人以为"看完了"，那比不给看更危险。同理，单文件超预览上限返回 413 而不是返回前 512 KiB。
+**超限的语义是"拒绝这一次浏览"，不是"给你看一部分"**：返回 `422 stagedArchiveLimitExceeded`，页面明确写「该包超出可浏览上限（{limit}），请联系作者重新打包」——截断+静默会让审核人以为"看完了"，那比不给看更危险。同理，单文件超出内联预览上限时直接拒绝，不返回截断内容。上限字段与技能侧 `SkillPublishProperties` 同名：`maxFileCount` / `maxSingleFileSize` / `maxPackageSize`，配置前缀为 `dshhub.publish.plugin`（不走环境变量注入）。
 
 #### 7.6.3 二进制判定（三条规则，任一命中即二进制）
 

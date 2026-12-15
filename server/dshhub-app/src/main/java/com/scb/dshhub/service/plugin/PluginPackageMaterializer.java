@@ -14,7 +14,7 @@ import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
@@ -61,7 +61,7 @@ public class PluginPackageMaterializer {
     private final PluginPackageInspector inspector;
     private final PluginMetadataParser metadataParser;
     private final PluginPackageValidator packageValidator;
-    private final ArchiveLimits archiveLimits;
+    private final PluginPublishProperties publishProperties;
     private final Path workRoot;
 
     /** Spring 装配入口：空 workRoot 回退到 JVM 临时目录下的固定子目录。 */
@@ -71,9 +71,9 @@ public class PluginPackageMaterializer {
                                      PluginPackageInspector inspector,
                                      PluginMetadataParser metadataParser,
                                      PluginPackageValidator packageValidator,
-                                     ArchiveLimits archiveLimits,
+                                     PluginPublishProperties publishProperties,
                                      @Value("${dshhub.plugin.staging.work-root:}") String workRoot) {
-        this(objectStorage, tarGzPackageReader, inspector, metadataParser, packageValidator, archiveLimits,
+        this(objectStorage, tarGzPackageReader, inspector, metadataParser, packageValidator, publishProperties,
                 workRoot == null || workRoot.isBlank()
                         ? Path.of(System.getProperty("java.io.tmpdir"), "dshhub-plugin-staging")
                         : Path.of(workRoot));
@@ -84,14 +84,14 @@ public class PluginPackageMaterializer {
                                      PluginPackageInspector inspector,
                                      PluginMetadataParser metadataParser,
                                      PluginPackageValidator packageValidator,
-                                     ArchiveLimits archiveLimits,
+                                     PluginPublishProperties publishProperties,
                                      Path workRoot) {
         this.objectStorage = objectStorage;
         this.tarGzPackageReader = tarGzPackageReader;
         this.inspector = inspector;
         this.metadataParser = metadataParser;
         this.packageValidator = packageValidator;
-        this.archiveLimits = archiveLimits;
+        this.publishProperties = publishProperties;
         this.workRoot = workRoot;
     }
 
@@ -133,7 +133,7 @@ public class PluginPackageMaterializer {
                                 "expectedSha512Prefix", prefix(version.getSha512()),
                                 "actualSha512Prefix", prefix(sha512)));
             }
-            List<PackageEntry> entries = tarGzPackageReader.read(target, archiveLimits);
+            List<PackageEntry> entries = tarGzPackageReader.read(target, publishProperties);
             PackageEntry packageJson = PackageEntries.findRootFile(entries, "package.json")
                     .orElseThrow(() -> new DomainBadRequestException("plugin.error.invalidPackage", "PLUGIN_VALIDATION_PACKAGE_JSON_MISSING", Map.of("sourceType", version.getSubmissionSource().dbValue())));
             PluginMetadata metadata = metadataParser.parse(packageJson.content());

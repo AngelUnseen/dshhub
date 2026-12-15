@@ -8,7 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.infra.plugin.archive.SafeTarballExtractor;
@@ -43,13 +43,12 @@ class PluginGitSourceExtractionTest {
     private final PluginMetadataParser parser = new PluginMetadataParser();
     private final PluginPackageValidator validator = new PluginPackageValidator(parser);
 
-    private ArchiveLimits limits() {
-        return new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
-                512L * 1024L, 10, 8L * 1024L * 1024L);
+    private PluginPublishProperties limits() {
+        return new PluginPublishProperties(2000, 8L * 1024L * 1024L, 50L * 1024L * 1024L);
     }
 
     private PluginPackageArchiveExtractor extractor() {
-        ArchiveLimits limits = limits();
+        PluginPublishProperties limits = limits();
         return new PluginPackageArchiveExtractor(new SafeTarballExtractor(),
                 limits, new GitRepositoryExporter(resolver, gitConfig(), limits));
     }

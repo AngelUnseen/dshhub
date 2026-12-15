@@ -48,7 +48,6 @@ public class PluginIndexService {
     private final SitePresentationService sitePresentation;
     private final PluginPublicUrlBuilder urls;
     private final Clock clock;
-    private final boolean marketEnabled;
     private final int maxPlugins;
     private final long maxBytes;
     private final int indexMaxAgeSeconds;
@@ -64,7 +63,6 @@ public class PluginIndexService {
                               SitePresentationService sitePresentation,
                               PluginPublicUrlBuilder urls,
                               Clock clock,
-                              @Value("${dshhub.plugin.market.enabled:true}") boolean marketEnabled,
                               @Value("${dshhub.plugin.index.max-bytes:33554432}") long maxBytes,
                               @Value("${dshhub.plugin.market.index-max-age:60}") int indexMaxAgeSeconds) {
         this.queryRepository = queryRepository;
@@ -75,7 +73,6 @@ public class PluginIndexService {
         this.sitePresentation = sitePresentation;
         this.urls = urls;
         this.clock = clock;
-        this.marketEnabled = marketEnabled;
         // 裁决 D5：候选项上限是常量，不新增配置键——调大它只会把 2 分钟的发布时延承诺一起调没。
         this.maxPlugins = PluginMarketContract.INDEX_MAX_PLUGINS;
         this.maxBytes = maxBytes <= 0 ? PluginMarketContract.INDEX_MAX_BYTES : maxBytes;
@@ -94,11 +91,6 @@ public class PluginIndexService {
      */
     public String indexCacheControl() {
         return PluginMarketContract.indexCacheControl(indexMaxAgeSeconds);
-    }
-
-    /** 市场开关：关闭时 {@code /dsh/index.json} 返回 503（market 关闭），绝不重定向。 */
-    public boolean marketEnabled() {
-        return marketEnabled;
     }
 
     public int maxPlugins() {
@@ -124,12 +116,9 @@ public class PluginIndexService {
     /**
      * 当前索引正文（读路径）。
      *
-     * @return 指针未生成 / 市场关闭时为空，调用方按 404 / 503 处理
+     * @return 指针未生成时为空，调用方按 404 处理
      */
     public Optional<PluginIndexReadCache.Snapshot> currentIndex() {
-        if (!marketEnabled) {
-            return Optional.empty();
-        }
         Optional<IndexPointer> pointer = publisher.readPointer();
         if (pointer.isEmpty()) {
             return Optional.empty();

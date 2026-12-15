@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ApiError, buildApiUrl, pluginFilesApi, WEB_API_PREFIX } from '@/api/client'
-import type { PluginFileItem } from '@/api/types'
+import type { components } from '@/api/generated/schema'
 import { Card } from '@/shared/ui/card'
 import { FileTree } from '@/features/skill/file-tree'
 import { FilePreviewDialog } from '@/features/skill/file-preview-dialog'
@@ -16,7 +16,7 @@ const MAX_PREVIEW_BYTES = 256 * 1024
 interface PluginFileBrowserProps {
   reviewId?: number | null
   /** 包内文件清单由审核详情内联下发（与技能侧 `detail.files` 同位），不再单独请求。 */
-  files: PluginFileItem[]
+  files: components['schemas']['PluginFileResponse'][]
   /** 与技能侧的说明文档同位：包根 README 快照；没有就是「未提供文档」。 */
   documentation: { path: string; content: string } | null
 }
@@ -36,10 +36,10 @@ export function PluginFileBrowser({ reviewId, files: packageFiles, documentation
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false)
   const url = reviewId != null ? buildApiUrl(`${WEB_API_PREFIX}/reviews/${reviewId}/file`) : ''
   const files = useMemo(() => packageFiles.map((entry, id) => ({
-    id, filePath: entry.filePath, fileSize: entry.fileSize,
+    id, filePath: entry.filePath ?? '', fileSize: entry.fileSize ?? 0,
     contentType: entry.contentType ?? '', sha256: entry.sha256 ?? '',
   })), [packageFiles])
-  const entriesByPath = useMemo(() => new Map(packageFiles.map(entry => [entry.filePath, entry])), [packageFiles])
+  const entriesByPath = useMemo(() => new Map(packageFiles.map(entry => [entry.filePath ?? '', entry])), [packageFiles])
   const previewEntry = previewNode ? entriesByPath.get(previewNode.path) : undefined
   const previewSize = previewNode?.file?.fileSize ?? 0
   const canPreview = !!previewNode && !!previewEntry && !previewEntry.binary

@@ -491,7 +491,9 @@ class ReviewPortalControllerTest {
     @Test
     void downloadReviewVersion_streamsZipForAuthorizedReviewer() throws Exception {
         stubNamespaceRoles("admin", List.of());
-        given(reviewSkillDetailAppService.downloadReviewPackage(1L, "admin", Map.of()))
+        ReviewTask task = createReviewTask(1L, 20L, "author");
+        given(reviewTaskRepository.findById(1L)).willReturn(Optional.of(task));
+        given(reviewSkillDetailAppService.downloadReviewPackage(task, "admin", Map.of()))
                 .willReturn(new SkillDownloadService.DownloadResult(
                         () -> new java.io.ByteArrayInputStream("zip".getBytes()),
                         "skill-a-1.2.0.zip",

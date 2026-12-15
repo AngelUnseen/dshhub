@@ -1,7 +1,7 @@
 package com.scb.dshhub.config;
 
 import com.scb.dshhub.domain.plugin.source.NpmRegistryPort;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.infra.http.HttpClient;
 import com.scb.dshhub.infra.http.WebClientHttpClient;
 import com.scb.dshhub.infra.plugin.git.GitRepositoryExporter;
@@ -139,8 +139,8 @@ public class PluginMarketConfig {
     @Bean
     public GitRepositorySource gitRepositorySource(GitSourceResolver gitSourceResolver,
                                                    GitSourceConfig gitSourceConfig,
-                                                   ArchiveLimits archiveLimits) {
-        return new GitRepositoryExporter(gitSourceResolver, gitSourceConfig, archiveLimits);
+                                                   PluginPublishProperties publishProperties) {
+        return new GitRepositoryExporter(gitSourceResolver, gitSourceConfig, publishProperties);
     }
 
 }

@@ -34,11 +34,6 @@
 | `DSHHUB_PLUGIN_PUBLISH_ALERT_THRESHOLD` | `3` | 同一 `name` 在 24 小时内累计代发失败达此次数即 P1（哪怕单版本还没到 `maxAttempts`） |
 | `DSHHUB_PLUGIN_PUBLISH_RETENTION_DAYS` | `90` | 审核拒绝 / 代发失败后暂存包的保留天数（追溯用），到期由清理任务删对象 |
 | `DSHHUB_PLUGIN_FILE_BROWSE_ENABLED` | `true` | 审核页「包内文件」总开关（止血用）。`false` 时三个端点一律 503 `fileBrowseDisabled`，审核页显示「暂不可浏览」但**不隐藏入口**——隐藏会让人以为功能不存在，然后去打人工要包 |
-| `DSHHUB_PLUGIN_FILE_MAX_ENTRIES` | `2000` | 单包条目数上限（超限 422，**不截断**，§7.6.2） |
-| `DSHHUB_PLUGIN_FILE_MAX_UNCOMPRESSED_BYTES` | `209715200` | 整包解压总量上限（200 MiB = 上传 50 MiB × 典型压缩比 4） |
-| `DSHHUB_PLUGIN_FILE_MAX_ENTRY_BYTES` | `8388608` | 单文件可下载上限（8 MiB），覆盖 wasm / 字体 / 未压缩 bundle |
-| `DSHHUB_PLUGIN_FILE_MAX_TEXT_BYTES` | `524288` | 文本内联预览上限（512 KiB ≈ 8000 行），超限 413 引导下载 |
-| `DSHHUB_PLUGIN_FILE_MAX_RATIO` | `10` | 整包压缩比阈值；单条目 > 100:1 且解压 > 4 MiB 另判炸弹条目 |
 | `DSHHUB_PLUGIN_FILE_INDEX_TIMEOUT` | `PT5S` | 清单请求预算（首次含完整遍历，缓存命中应 < 100ms） |
 | `DSHHUB_PLUGIN_FILE_READ_TIMEOUT` | `PT10S` | 单文件请求预算（顺序解压到目标条目） |
 | `DSHHUB_PLUGIN_FILE_INDEX_CACHE_TTL` | `PT10M` | 清单缓存 TTL，键 = `submissionId + tarball sha512`（进程内，与 `PluginIndexReadCache` 同构） |

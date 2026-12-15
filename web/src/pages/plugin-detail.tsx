@@ -162,12 +162,12 @@ export function PluginDetailPage() {
     meta: { skipGlobalErrorHandler: true },
   })
   const files = fileListing.data?.map((entry, id) => ({
-    id, filePath: entry.filePath, fileSize: entry.fileSize,
+    id, filePath: entry.filePath ?? '', fileSize: entry.fileSize ?? 0,
     contentType: entry.contentType ?? '', sha256: entry.sha256 ?? '',
   })) ?? []
   const selectedEntry = fileListing.data?.find(entry => entry.filePath === previewNode?.path)
   const previewAllowed = Boolean(selectedEntry && !selectedEntry.binary
-    && selectedEntry.fileSize <= MAX_PREVIEW_BYTES)
+    && (selectedEntry.fileSize ?? 0) <= MAX_PREVIEW_BYTES)
   const preview = useQuery({
     queryKey: ['plugins', namespace, slug, selectedVersion, 'file', previewNode?.path],
     queryFn: async ({ signal }) => {

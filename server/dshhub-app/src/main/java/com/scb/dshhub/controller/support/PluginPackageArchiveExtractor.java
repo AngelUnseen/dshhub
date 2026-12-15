@@ -1,6 +1,6 @@
 package com.scb.dshhub.controller.support;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
@@ -65,14 +65,14 @@ public class PluginPackageArchiveExtractor {
     }
 
     private final SafeTarballExtractor tarballExtractor;
-    private final ArchiveLimits archiveLimits;
+    private final PluginPublishProperties publishProperties;
     private final GitRepositorySource gitRepositorySource;
 
     public PluginPackageArchiveExtractor(SafeTarballExtractor tarballExtractor,
-                                         ArchiveLimits archiveLimits,
+                                         PluginPublishProperties publishProperties,
                                          GitRepositorySource gitRepositorySource) {
         this.tarballExtractor = Objects.requireNonNull(tarballExtractor);
-        this.archiveLimits = Objects.requireNonNull(archiveLimits);
+        this.publishProperties = Objects.requireNonNull(publishProperties);
         this.gitRepositorySource = Objects.requireNonNull(gitRepositorySource);
     }
 
@@ -94,7 +94,7 @@ public class PluginPackageArchiveExtractor {
      * @throws DomainPayloadTooLargeException 上传字节超过 {@link #MAX_UPLOAD_BYTES}
      */
     public ExtractionResult extract(byte[] bytes, String gitUrl) {
-        return extract(bytes, gitUrl, archiveLimits);
+        return extract(bytes, gitUrl, publishProperties);
     }
 
     /**
@@ -105,8 +105,8 @@ public class PluginPackageArchiveExtractor {
      *
      * @param limits 资源上限；{@code null} 时用本类默认的发布包上限
      */
-    public ExtractionResult extract(byte[] bytes, String gitUrl, ArchiveLimits limits) {
-        ArchiveLimits applied = limits == null ? archiveLimits : limits;
+    public ExtractionResult extract(byte[] bytes, String gitUrl, PluginPublishProperties limits) {
+        PluginPublishProperties applied = limits == null ? publishProperties : limits;
         if (gitUrl != null && !gitUrl.isBlank()) {
             // 地址归一、白名单、预检、clone、临时目录、清理全在 infra；这里只拿结果。
             GitRepositorySource.Export source = gitRepositorySource.export(gitUrl);
@@ -144,9 +144,9 @@ public class PluginPackageArchiveExtractor {
      * 让平台同时维护两条上传口径；拒掉则只有一句话要说，且与 {@code plugin_file}
      * 只存 tarball 的事实一致。
      */
-    private List<PackageRawFile> readRaw(byte[] bytes, ArchiveLimits limits) {
+    private List<PackageRawFile> readRaw(byte[] bytes, PluginPublishProperties limits) {
         if (startsWith(bytes, GZIP_MAGIC)) {
-            return tarballExtractor.read(new ByteArrayInputStream(bytes), limits, bytes.length);
+            return tarballExtractor.read(new ByteArrayInputStream(bytes), limits);
         }
         if (startsWith(bytes, ZIP_MAGIC)) {
             throw zipNotAccepted();
@@ -180,7 +180,7 @@ public class PluginPackageArchiveExtractor {
      * <p>判定顺序固定，换来源不换结论：归一化 → 系统垃圾 → {@code .git}/{@code .gitmodules}
      * → 条数 → 单文件 → 总量 → 同名折叠。同名条目保留先出现的那一份（与原先 zip 侧一致）。
      */
-    private List<PackageEntry> toEntries(List<PackageRawFile> files, ArchiveLimits limits) {
+    private List<PackageEntry> toEntries(List<PackageRawFile> files, PluginPublishProperties limits) {
         Map<String, PackageEntry> collected = new LinkedHashMap<>();
         long totalBytes = 0L;
         for (PackageRawFile file : files) {
@@ -194,16 +194,16 @@ public class PluginPackageArchiveExtractor {
             if (path.equals(".gitmodules")) {
                 throw archiveUnsafe("SUBMODULE", path);
             }
-            if (collected.size() + 1 > limits.maxEntries()) {
-                throw limitExceeded("maxEntries", limits.maxEntries(), collected.size() + 1L);
+            if (collected.size() + 1 > limits.getMaxFileCount()) {
+                throw limitExceeded("maxFileCount", limits.getMaxFileCount(), collected.size() + 1L);
             }
             byte[] content = file.bytes();
             totalBytes += content.length;
-            if (content.length > limits.maxEntryBytes()) {
-                throw tooLarge(content.length, limits.maxEntryBytes());
+            if (content.length > limits.getMaxSingleFileSize()) {
+                throw tooLarge(content.length, limits.getMaxSingleFileSize());
             }
-            if (totalBytes > limits.maxUncompressedBytes()) {
-                throw limitExceeded("maxUncompressedBytes", limits.maxUncompressedBytes(), totalBytes);
+            if (totalBytes > limits.getMaxPackageSize()) {
+                throw limitExceeded("maxPackageSize", limits.getMaxPackageSize(), totalBytes);
             }
             collected.putIfAbsent(path, new PackageEntry(path, content, content.length,
                     PackageEntries.contentTypeOf(path)));

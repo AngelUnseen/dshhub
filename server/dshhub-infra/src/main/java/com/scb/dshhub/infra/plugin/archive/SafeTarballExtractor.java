@@ -1,6 +1,6 @@
 package com.scb.dshhub.infra.plugin.archive;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.shared.validation.PackageRawFile;
@@ -39,11 +39,9 @@ public class SafeTarballExtractor {
      *
      * @param tgzStream       上传的原始字节流，必须是 gzip
      * @param limits          资源上限
-     * @param compressedBytes 载体压缩后的字节数，用于压缩比判定
      * @throws LocalizedDomainException 条目不可信（链接、特殊文件）、超限、或根本不是可读的 tgz
      */
-    public List<PackageRawFile> read(InputStream tgzStream, ArchiveLimits limits,
-                                     long compressedBytes) {
+    public List<PackageRawFile> read(InputStream tgzStream, PluginPublishProperties limits) {
         if (limits == null) {
             throw new IllegalArgumentException("limits must not be null");
         }
@@ -69,10 +67,10 @@ public class SafeTarballExtractor {
                 if (entry.isCharacterDevice() || entry.isBlockDevice() || entry.isFIFO()) {
                     throw unsafe("SPECIAL_FILE", rawName);
                 }
-                byte[] bytes = BoundedEntryReader.read(tar, limits, totalBytes, compressedBytes);
+                byte[] bytes = BoundedEntryReader.read(tar, limits, totalBytes);
                 totalBytes += bytes.length;
-                if (files.size() + 1 > limits.maxEntries()) {
-                    throw BoundedEntryReader.entryCountExceeded(limits.maxEntries(), files.size() + 1);
+                if (files.size() + 1 > limits.getMaxFileCount()) {
+                    throw BoundedEntryReader.entryCountExceeded(limits.getMaxFileCount(), files.size() + 1);
                 }
                 files.add(new PackageRawFile(rawName, bytes));
             }

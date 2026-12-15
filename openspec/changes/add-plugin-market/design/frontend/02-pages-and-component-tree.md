@@ -138,7 +138,7 @@ features/plugin/
 
 | 能力 | 复用模块（`web/src/features/skill/`） | 插件侧要做的 |
 |---|---|---|
-| 是否可预览、是否超上限 | `file-type-utils.ts` 的 `isPreviewable(fileName, fileSize)` / `canPreviewFile(...)` | 传入 `entry.path` 与 `entry.size`；上限取服务端下发的 `limits.maxTextBytes`，**不要在插件侧写死 512 KiB** |
+| 是否可预览、是否超上限 | `file-type-utils.ts` 的 `isPreviewable(fileName, fileSize)` / `canPreviewFile(...)` | 传入 `entry.path` 与 `entry.size`；上限以服务端判定为准（与技能侧同一口径），**不要在插件侧写死 512 KiB** |
 | 语言识别（高亮用） | `file-type-utils.ts` 的 `getLanguageForHighlight` | 直接传 `entry.path` |
 | 类型标签 / 图标 | `getFileTypeLabel` / `getFileIcon` | 树节点与二进制面板共用 |
 | 代码渲染 | `code-renderer.tsx` 的 `CodeRenderer({code, language, className})`（已接 rehype-highlight） | 传 `content` 与 `language`，**不传 HTML** |

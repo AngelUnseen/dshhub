@@ -43,8 +43,8 @@
 | 预览接口：提交不存在 | 404 | `plugin.error.stagedSubmissionNotFound` | 同步（包内文件浏览） |
 | 预览接口：`path` 不合法（`..` 段 / 绝对路径 / 盘符 / NUL / 反斜杠 / 编码绕过） | 400 | `plugin.error.stagedFilePathInvalid` | 同步（包内文件浏览） |
 | 预览接口：路径不在本次提交的包内（清单白名单未命中） | 404 | `plugin.error.stagedFileNotFound` | 同步（包内文件浏览） |
-| 预览接口：单文件超出内联预览上限（`maxTextBytes` / `maxEntryBytes`） | 413 | `plugin.error.stagedFileTooLarge` | 同步（包内文件浏览；文案引导下载） |
-| 预览接口：整包超出浏览上限（文件数 / 总解压量 / 压缩比 / 请求预算） | 422 | `plugin.error.stagedArchiveLimitExceeded` | 同步（**拒绝整次浏览，不截断**，§7.6） |
+| 预览接口：单文件超出内联预览上限或 `maxSingleFileSize` | 413 | `plugin.error.stagedFileTooLarge` | 同步（包内文件浏览；文案引导下载） |
+| 预览接口：整包超出浏览上限（文件数 / 总解压量 / 请求预算） | 422 | `plugin.error.stagedArchiveLimitExceeded` | 同步（**拒绝整次浏览，不截断**，§7.6） |
 | 预览接口：暂存包已按保留策略清理（对象已删或 `staged_tarball_key` 已置空） | 410 | `plugin.error.stagedPackagePurged` | 同步（§6.4；**不回退**私服/上游） |
 | 预览接口：取到的字节与记录 `sha512` 不一致 | 409 | `plugin.error.stagedPackageMismatch` | 同步（一致性红线，同时 P1 告警，§14.1 A13） |
 | 预览接口：浏览能力被运维关闭 / 审计写入失败（fail closed） | 503 | `plugin.error.fileBrowseDisabled` | 同步（§14.1 A17） |

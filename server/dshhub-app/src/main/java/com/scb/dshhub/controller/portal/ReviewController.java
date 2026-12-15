@@ -293,9 +293,9 @@ public class ReviewController extends BaseApiController {
             return ResponseEntity.badRequest().build();
         }
 
-        if (governanceWorkflowAppService.isPluginVersionReview(id)) {
-            var payload = governanceWorkflowAppService.getReviewPluginFile(
-                    id, path, userId, userNsRoles, preview);
+        var file = governanceWorkflowAppService.getReviewFile(id, path, userId, userNsRoles, preview);
+        if (file.isPlugin()) {
+            var payload = file.pluginPayload();
             if (preview && (payload.binary() || payload.bytes() == null)) {
                 return ResponseEntity.ok()
                         .headers(pluginFileHeaders())
@@ -311,13 +311,9 @@ public class ReviewController extends BaseApiController {
                     .body(payload.bytes());
         }
 
-        java.io.InputStream content = governanceWorkflowAppService.getReviewFileContent(
-                id, path, userId, userNsRoles, preview
-        );
-
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(new InputStreamResource(content));
+                .body(new InputStreamResource(file.skillContent()));
     }
 
     private static HttpHeaders pluginFileHeaders() {

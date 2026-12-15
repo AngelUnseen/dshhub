@@ -8,7 +8,7 @@ import static org.mockito.Mockito.when;
 import com.scb.dshhub.domain.plugin.PluginFile;
 import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
@@ -37,9 +37,8 @@ import org.junit.jupiter.api.Test;
 class PluginStoredFileReaderTest {
 
     private static final long VERSION_ID = 12L;
-    private static final ArchiveLimits LIMITS =
-            new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L, 512L * 1024L, 10,
-                    8L * 1024L * 1024L);
+    private static final PluginPublishProperties LIMITS =
+            new PluginPublishProperties(2000, 8L * 1024L * 1024L, 200L * 1024L * 1024L);
 
     private final PluginFileRepository files = mock(PluginFileRepository.class);
     private final ObjectStorageService storage = mock(ObjectStorageService.class);
@@ -83,8 +82,8 @@ class PluginStoredFileReaderTest {
     @DisplayName("条目数超过上限的清单直接拒绝，不返回半份")
     void rejectsAnOversizedListing() {
         when(version.getId()).thenReturn(VERSION_ID);
-        ArchiveLimits tight =
-                new ArchiveLimits(1, 1_000L, 1_000L, 100L, 10, 1_000L);
+        PluginPublishProperties tight =
+                new PluginPublishProperties(1, 1_000L, 1_000L);
         PluginFile first = row("a.md", 1);
         PluginFile second = row("b.md", 1);
         when(files.findByVersionId(VERSION_ID)).thenReturn(List.of(first, second));

@@ -9,7 +9,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -28,22 +28,19 @@ import org.junit.jupiter.api.Test;
  * 安全解包与规范化（design §7.6 / §9.1）。
  *
  * <p>覆盖 tarball 侧必须"整包拒绝"的输入：缺 {@code package/} 根、符号链接、特殊文件、
- * 路径穿越与压缩比失控。路径归一化、系统垃圾跳过与 {@code .git} 拒绝已收归
+ * 路径穿越。路径归一化、系统垃圾跳过与 {@code .git} 拒绝已收归
  * {@code PluginPackageArchiveExtractor#toEntries}，对应断言在
  * {@code PluginPackageArchiveExtractorTest}——规则搬家，证据跟着搬。
  *
- * <p>zip 侧曾在这里钉住压缩比与条目名校验。上传只收 npm pack 的 tarball 之后，zip 读取器
- * 连同它的断言一并下线：留着一个没人调用的安全读取器，比没有它更危险。压缩比这条证据
- * 因此改挂在 tarball 上——上限判定仍在 {@code BoundedEntryReader}。
+ * <p>上传只收 npm pack 的 tarball 之后，zip 读取器连同它的断言一并下线：
+ * 留着一个没人调用的安全读取器，比没有它更危险。上限判定仍在 {@code BoundedEntryReader}。
  */
 class PackageArchiveSecurityTest {
 
-    private static final ArchiveLimits LIMITS =
-            new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L, 512L * 1024L, 10,
-                    8L * 1024L * 1024L);
+    private static final PluginPublishProperties LIMITS =
+            new PluginPublishProperties(2000, 8L * 1024L * 1024L, 200L * 1024L * 1024L);
 
     private final TarGzPackageReader tarReader = new TarGzPackageReader();
-    private final SafeTarballExtractor tarballExtractor = new SafeTarballExtractor();
     private final NpmTarballNormalizer normalizer = new NpmTarballNormalizer();
 
     @Test
@@ -151,22 +148,6 @@ class PackageArchiveSecurityTest {
         assertThat(first.uncompressedBytes()).isPositive();
         assertThat(PackageEntries.findRootFile(
                 tarReader.read(new ByteArrayInputStream(first.bytes()), LIMITS), "package.json")).isPresent();
-    }
-
-    @Test
-    @DisplayName("a tarball whose expansion ratio blows up is rejected while reading")
-    void tarballRejectsExpansionRatioBomb() throws IOException {
-        // 1 MiB 的零字节压缩后只有几百字节：压缩比闸门必须在读取时命中，而不是等整包进了堆再判。
-        // 上限判定在 BoundedEntryReader，压 bomb 这条证据不能随 zip 一起删。
-        String zeros = new String(new byte[1024 * 1024], StandardCharsets.ISO_8859_1);
-        byte[] tarball = tgz(Map.of("package/bomb.bin", zeros));
-
-        assertThatThrownBy(() -> tarballExtractor.read(
-                new ByteArrayInputStream(tarball), LIMITS, tarball.length))
-                .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
-                    assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED");
-                    assertThat(String.valueOf(error.details())).contains("maxRatio");
-                });
     }
 
     private static byte[] tgz(Map<String, String> entries) throws IOException {

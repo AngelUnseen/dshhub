@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.shared.validation.PackageRawFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,8 +26,8 @@ class GitTreeAndNetworkPolicyQaProbeTest {
     @TempDir
     Path tempDir;
 
-    private static final ArchiveLimits LIMITS = new ArchiveLimits(
-            2000, 50L * 1024L * 1024L, 8L * 1024L, 512L * 1024L, 10, 8L * 1024L * 1024L);
+    private static final PluginPublishProperties LIMITS = new PluginPublishProperties(
+            2000, 8L * 1024L, 50L * 1024L * 1024L);
 
     @Test
     void symlinkInsideTreeIsRejected() throws Exception {

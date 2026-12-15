@@ -54,9 +54,9 @@ class ReviewPluginFileControllerTest {
     @Test
     void pluginPreviewReturnsTextBytesWithSecurityHeaders() throws Exception {
         StagedFileEntry entry = new StagedFileEntry(PATH, TEXT.length, false, false);
-        when(workflow.isPluginVersionReview(REVIEW_ID)).thenReturn(true);
-        when(workflow.getReviewPluginFile(eq(REVIEW_ID), eq(PATH), eq("admin"), any(), eq(true)))
-                .thenReturn(new ReviewPluginDetailAppService.StagedFilePayload(entry, TEXT, false, "text/plain"));
+        when(workflow.getReviewFile(eq(REVIEW_ID), eq(PATH), eq("admin"), any(), eq(true)))
+                .thenReturn(new GovernanceWorkflowAppService.ReviewFileResult(
+                        new ReviewPluginDetailAppService.StagedFilePayload(entry, TEXT, false, "text/plain"), null));
 
         mockMvc.perform(get("/api/web/reviews/11/file").param("path", PATH).param("preview", "true")
                         .requestAttr("userId", "admin").requestAttr("userNsRoles", Map.of()))
@@ -70,10 +70,10 @@ class ReviewPluginFileControllerTest {
     @Test
     void pluginPreviewReturnsBinaryMetadataInsteadOfBytes() throws Exception {
         StagedFileEntry entry = new StagedFileEntry("logo.png", 4, true, false);
-        when(workflow.isPluginVersionReview(REVIEW_ID)).thenReturn(true);
-        when(workflow.getReviewPluginFile(eq(REVIEW_ID), eq("logo.png"), eq("admin"), any(), eq(true)))
-                .thenReturn(new ReviewPluginDetailAppService.StagedFilePayload(
-                        entry, new byte[]{1, 2, 3, 4}, true, "application/octet-stream"));
+        when(workflow.getReviewFile(eq(REVIEW_ID), eq("logo.png"), eq("admin"), any(), eq(true)))
+                .thenReturn(new GovernanceWorkflowAppService.ReviewFileResult(
+                        new ReviewPluginDetailAppService.StagedFilePayload(
+                                entry, new byte[]{1, 2, 3, 4}, true, "application/octet-stream"), null));
 
         mockMvc.perform(get("/api/web/reviews/11/file").param("path", "logo.png").param("preview", "true")
                         .requestAttr("userId", "admin").requestAttr("userNsRoles", Map.of()))
@@ -90,10 +90,10 @@ class ReviewPluginFileControllerTest {
     void pluginDownloadReturnsRawBytesAtTheSameEndpoint() throws Exception {
         StagedFileEntry entry = new StagedFileEntry("logo.png", 4, true, false);
         byte[] bytes = new byte[]{1, 2, 3, 4};
-        when(workflow.isPluginVersionReview(REVIEW_ID)).thenReturn(true);
-        when(workflow.getReviewPluginFile(eq(REVIEW_ID), eq("logo.png"), eq("admin"), any(), eq(false)))
-                .thenReturn(new ReviewPluginDetailAppService.StagedFilePayload(
-                        entry, bytes, true, "application/octet-stream"));
+        when(workflow.getReviewFile(eq(REVIEW_ID), eq("logo.png"), eq("admin"), any(), eq(false)))
+                .thenReturn(new GovernanceWorkflowAppService.ReviewFileResult(
+                        new ReviewPluginDetailAppService.StagedFilePayload(
+                                entry, bytes, true, "application/octet-stream"), null));
 
         byte[] body = mockMvc.perform(get("/api/web/reviews/11/file").param("path", "logo.png")
                         .requestAttr("userId", "admin").requestAttr("userNsRoles", Map.of()))

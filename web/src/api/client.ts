@@ -16,7 +16,6 @@ import type {
   MergeApprovalDetails,
   MergeVerifyRequest,
   ReviewPluginDetail,
-  PluginFileItem,
   ReviewSkillDetail,
   ReviewProgressPage,
   ReviewTask,
@@ -2098,8 +2097,8 @@ function reviewFilePath(reviewId: number): string {
 export const pluginFilesApi = {
   versionListing: (
     namespace: string, slug: string, version: string, options?: { signal?: AbortSignal },
-  ): Promise<PluginFileItem[]> =>
-    fetchJson<PluginFileItem[]>(pluginVersionFilesPath(namespace, slug, version), { signal: options?.signal }),
+  ): Promise<components['schemas']['PluginFileResponse'][]> =>
+    fetchJson<components['schemas']['PluginFileResponse'][]>(pluginVersionFilesPath(namespace, slug, version), { signal: options?.signal }),
 
   versionContent: async (
     namespace: string, slug: string, version: string, path: string, options?: { signal?: AbortSignal },

@@ -256,7 +256,16 @@ public class ReviewSkillDetailAppService {
     public SkillDownloadService.DownloadResult downloadReviewPackage(Long reviewId,
                                                                     String userId,
                                                                     Map<Long, NamespaceRole> userNsRoles) {
-        ReviewAccessContext context = loadAuthorizedContext(reviewId, userId, userNsRoles);
+        return downloadReviewPackage(loadAuthorizedContext(reviewId, userId, userNsRoles));
+    }
+
+    public SkillDownloadService.DownloadResult downloadReviewPackage(ReviewTask task,
+                                                                    String userId,
+                                                                    Map<Long, NamespaceRole> userNsRoles) {
+        return downloadReviewPackage(loadAuthorizedContext(task, userId, userNsRoles));
+    }
+
+    private SkillDownloadService.DownloadResult downloadReviewPackage(ReviewAccessContext context) {
         if (reviewVersionId(context.task()) == null) {
             throw new DomainBadRequestException("review.metadata.no_package");
         }
@@ -283,7 +292,20 @@ public class ReviewSkillDetailAppService {
                                             String userId,
                                             Map<Long, NamespaceRole> userNsRoles,
                                             boolean preview) {
-        ReviewAccessContext context = loadAuthorizedContext(reviewId, userId, userNsRoles);
+        return getReviewFileContent(loadAuthorizedContext(reviewId, userId, userNsRoles), filePath, preview);
+    }
+
+    public InputStream getReviewFileContent(ReviewTask task,
+                                            String filePath,
+                                            String userId,
+                                            Map<Long, NamespaceRole> userNsRoles,
+                                            boolean preview) {
+        return getReviewFileContent(loadAuthorizedContext(task, userId, userNsRoles), filePath, preview);
+    }
+
+    private InputStream getReviewFileContent(ReviewAccessContext context,
+                                             String filePath,
+                                             boolean preview) {
         if (reviewVersionId(context.task()) == null) {
             throw new DomainBadRequestException("review.metadata.no_package");
         }
@@ -343,17 +365,16 @@ public class ReviewSkillDetailAppService {
     private ReviewAccessContext loadAuthorizedContext(Long reviewId,
                                                       String userId,
                                                       Map<Long, NamespaceRole> userNsRoles) {
-        ReviewTask task = reviewTaskRepository.findById(reviewId)
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewId));
-        Namespace namespace = namespaceRepository.findById(task.getNamespaceId())
-                .orElseThrow(() -> new DomainNotFoundException("namespace.not_found", task.getNamespaceId()));
-        Map<Long, NamespaceRole> namespaceRoles = userNsRoles != null ? userNsRoles : Map.of();
-        Set<String> platformRoles = rbacService.getUserRoleCodes(userId);
-        if (!reviewService.canViewReview(task, userId, namespace.getType(), namespaceRoles, platformRoles)) {
-            throw new DomainForbiddenException("review.no_permission");
-        }
-        return new ReviewAccessContext(task, namespace, userId,
-                reviewService.canReviewNamespace(task, userId, namespace.getType(), namespaceRoles, platformRoles));
+        return ReviewAccessContext.load(reviewId, userId, userNsRoles, reviewTaskRepository,
+                namespaceRepository, rbacService,
+                reviewService::canViewReview, reviewService::canReviewNamespace);
+    }
+
+    private ReviewAccessContext loadAuthorizedContext(ReviewTask task,
+                                                      String userId,
+                                                      Map<Long, NamespaceRole> userNsRoles) {
+        return ReviewAccessContext.load(task, userId, userNsRoles, namespaceRepository, rbacService,
+                reviewService::canViewReview, reviewService::canReviewNamespace);
     }
 
     private SkillFileResponse toFileResponse(SkillFile file) {
@@ -378,6 +399,4 @@ public class ReviewSkillDetailAppService {
         return new SkillLifecycleVersionResponse(version.getId(), version.getVersion(), version.getStatus().name(),
                 metadata == null ? null : metadata.displayName(), metadata == null ? null : metadata.shortDescription());
     }
-
-    private record ReviewAccessContext(ReviewTask task, Namespace namespace, String userId, boolean reviewer) {}
 }

@@ -13,7 +13,7 @@ import com.scb.dshhub.domain.plugin.validation.PluginPackageValidator;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitSource;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.plugin.validation.PluginPackageInspector;
 import com.scb.dshhub.infra.plugin.archive.NpmTarballNormalizer;
 import com.scb.dshhub.infra.plugin.archive.TarGzPackageReader;
@@ -38,8 +38,7 @@ class PluginVersionPublicationMaterializerTest {
         PluginMetadataParser parser = new PluginMetadataParser();
         return new PluginPackageMaterializer(storage, new TarGzPackageReader(),
                 new PluginPackageInspector(), parser, new PluginPackageValidator(parser),
-                new ArchiveLimits(2000, 50L * 1024L * 1024L, 8L * 1024L * 1024L,
-                        512L * 1024L, 10, 8L * 1024L * 1024L), workRoot);
+                new PluginPublishProperties(2000, 8L * 1024L * 1024L, 50L * 1024L * 1024L), workRoot);
     }
 
     private byte[] tarball(String packageName) throws Exception {

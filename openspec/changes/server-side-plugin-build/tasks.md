@@ -31,7 +31,7 @@
 - [x] T12 `PluginPackageIntakeService.prepare` 之后接 `PluginBuildDecision`，三个调用方各传自己的 `PackageOrigin`：`PluginPublishAppService`（`UPLOAD` / `GIT`）、`PluginRereleaseAppService`（`RERELEASE`）、registry 建版本链路（`REGISTRY`）；`PluginPublishAppService` 把判定结果传进 `PluginVersionAcceptService`。
 - [x] T13 `PluginPackageValidator`：入口检查可被显式跳过（`BUILD` 判定时跳过、构建后强制完整校验）；`PluginPackagePreviewService` 对 `BUILD` 追加 `PLUGIN_BUILD_REQUIRED` 提示而不是 400。
 - [x] T14 `PluginVersionAcceptService.createVersion` 分叉：`NO_BUILD` 原样保留（一次写整包 + 逐文件）；`BUILD` 走 Tx1（建版本 `BUILDING` + `writeSource` 写源码行与源码 tarball + 建任务 + 审计），返回 `PluginSubmitAccepted(versionId, "BUILDING", 5000)`。
-- [x] T14b 源码受理限额：`ArchiveLimits` 增加源码一套（5000 条 / 500 MiB / 单文件 32 MiB），与发布包上限分开注入；`PluginStagedFileListingResponse.Limits` 下发实际生效值，前端不硬编码。
+- [x] T14b 源码受理限额：`PluginPublishProperties` 增加源码一套（5000 条 / 500 MiB / 单文件 32 MiB），与发布包上限分开注入；`PluginStagedFileListingResponse.Limits` 下发实际生效值，前端不硬编码。
 - [x] T15 `PluginVersionStateService` 加构建相关方法：`claimBuildTasks`、`loadBuildVersion`、`applyBuiltArtifact`（Tx2，调 `writeArtifact` 并回写 `sha512`/`tarballSizeBytes`/产物 `fileCount`/`totalSize`）、`completeBuild`（Tx3）、`failBuild`（Tx4）。尾段复用 `releaseDirectlyAtAcceptance` / `openReviewIfNeeded` / `triggerScan`，不复制判定。
 - [x] T16 `openReviewIfNeeded` 加幂等守卫（已有 `PENDING` 任务则不建），这是 Tx3 可重入的前提；补一条单测覆盖「重入不产生第二个审核任务」。
 - [x] T17 `PluginBuildWorker`（`task/plugin/`）：认领 → 事务外调 builder → `tarballKey != null` 时跳过 Tx2 直接重做 Tx3 → 按分类重试/终态；配置项 `dshhub.plugin.build.*`（enabled、url、timeout、max-attempts、backoff、lease、interval-ms、batch-size）。

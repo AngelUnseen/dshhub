@@ -254,7 +254,7 @@ classDiagram
         +Instant indexedAt
         +int entryCount
         +long totalBytes
-        +ArchiveLimits limits
+        +PluginPublishProperties limits
         +List~StagedFileEntry~ entries
     }
 
@@ -275,8 +275,8 @@ classDiagram
 
     class PluginArchiveReaderPort {
         <<interface>>
-        +readIndex(Path tarball, ArchiveLimits limits) StagedFileListing
-        +readEntry(Path tarball, String path, ArchiveLimits limits) StagedEntryBytes
+        +readIndex(Path tarball, PluginPublishProperties limits) StagedFileListing
+        +readEntry(Path tarball, String path, PluginPublishProperties limits) StagedEntryBytes
         +detectBinary(byte[] head, String path) BinaryVerdict
     }
 

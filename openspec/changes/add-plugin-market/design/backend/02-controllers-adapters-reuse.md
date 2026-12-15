@@ -71,16 +71,22 @@ public interface PluginIconStorePort {
 // domain/plugin/port/PluginArchiveReaderPort.java —— 只读，只认一个入参：暂存 tarball 的字节来源
 public interface PluginArchiveReaderPort {
     // 遍历 tar 流一次产出清单；超任一上限直接抛，不截断（截断会假装"看全了"）
-    StagedFileListing readIndex(TarballSource source, ArchiveLimits limits);
+    StagedFileListing readIndex(TarballSource source, PluginPublishProperties limits);
     // 精确路径读取：内部按"清单条目名 === path"定位，禁止先拼接路径再打开文件
-    StagedEntryBytes readEntry(TarballSource source, StagedFileEntry entry, ArchiveLimits limits);
+    StagedEntryBytes readEntry(TarballSource source, StagedFileEntry entry, PluginPublishProperties limits);
     // 二进制判定：扩展名/MIME + 前 8 KiB 采样（含 NUL）+ UTF-8 可解码比例
     BinaryVerdict detectBinary(byte[] head, String path);
 }
 
-// domain/plugin/ArchiveLimits.java —— 上限一律由配置构造，不写在业务代码里
-public record ArchiveLimits(int maxEntries, long maxUncompressedBytes, long maxEntryBytes,
-                            long maxTextBytes, int maxCompressionRatio, Duration budget) {}
+// domain/plugin/validation/PluginPublishProperties.java —— 与技能侧 SkillPublishProperties 同构
+@Component
+@ConfigurationProperties(prefix = "dshhub.publish.plugin")
+public class PluginPublishProperties {
+    private int maxFileCount = 2000;
+    private long maxSingleFileSize = 8L * 1024L * 1024L;
+    private long maxPackageSize = 200L * 1024L * 1024L;
+    // getters / setters
+}
 ```
 
 实现约定：

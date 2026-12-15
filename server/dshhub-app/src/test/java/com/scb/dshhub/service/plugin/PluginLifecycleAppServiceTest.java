@@ -73,7 +73,7 @@ class PluginLifecycleAppServiceTest {
             new com.fasterxml.jackson.databind.ObjectMapper(),
             audit, requestId,
             new com.scb.dshhub.infra.plugin.archive.TarGzPackageReader(),
-            new com.scb.dshhub.domain.plugin.validation.ArchiveLimits(2000, 209715200L, 8388608L, 524288L, 10, 8388608L));
+            new com.scb.dshhub.domain.plugin.validation.PluginPublishProperties(2000, 8388608L, 209715200L));
     private final PluginLifecycleAppService service = new PluginLifecycleAppService(namespaces, plugins, versions,
             governance, rerelease, index, requestId);
     /** 所有者：作者本人，空间普通成员但不是管理员（技能侧 owner 可归档，插件侧同口径）。 */

@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PluginFileItem } from '@/api/types'
+import type { components } from '@/api/generated/schema'
 import { PluginFileBrowser } from './review-files'
 
 vi.mock('react-i18next', async (importOriginal) => ({
@@ -10,12 +10,12 @@ vi.mock('react-i18next', async (importOriginal) => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
-const files: PluginFileItem[] = [
+const files: components['schemas']['PluginFileResponse'][] = [
   { id: 1, filePath: 'docs/sample.html', fileSize: 17, contentType: 'text/html', sha256: 'a'.repeat(64), binary: false },
   { id: 2, filePath: 'large.txt', fileSize: 600 * 1024, contentType: 'text/plain', sha256: 'b'.repeat(64), binary: false },
 ]
 
-function setup(reviewId: number | null = 42, packageFiles: PluginFileItem[] = files) {
+function setup(reviewId: number | null = 42, packageFiles: components['schemas']['PluginFileResponse'][] = files) {
   const client = new QueryClient()
   return render(<QueryClientProvider client={client}>
     <PluginFileBrowser reviewId={reviewId} files={packageFiles} documentation={null} />

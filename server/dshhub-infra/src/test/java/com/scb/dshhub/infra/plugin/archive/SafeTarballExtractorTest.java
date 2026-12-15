@@ -3,7 +3,7 @@ package com.scb.dshhub.infra.plugin.archive;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.shared.validation.PackageRawFile;
 import java.io.ByteArrayInputStream;
@@ -28,9 +28,8 @@ import org.junit.jupiter.api.Test;
  */
 class SafeTarballExtractorTest {
 
-    private static final ArchiveLimits LIMITS =
-            new ArchiveLimits(2000, 200L * 1024L * 1024L, 8L * 1024L * 1024L, 512L * 1024L, 10,
-                    8L * 1024L * 1024L);
+    private static final PluginPublishProperties LIMITS =
+            new PluginPublishProperties(2000, 8L * 1024L * 1024L, 200L * 1024L * 1024L);
 
     private final SafeTarballExtractor extractor = new SafeTarballExtractor();
 
@@ -119,18 +118,18 @@ class SafeTarballExtractorTest {
     @DisplayName("the entry count ceiling is the same number the zip side uses")
     void enforcesEntryCeiling() throws IOException {
         byte[] tgz = tgz(Map.of("a.txt", "a", "b.txt", "b", "c.txt", "c"));
-        ArchiveLimits twoEntries = new ArchiveLimits(2, 200L * 1024L * 1024L,
-                8L * 1024L * 1024L, 512L * 1024L, 10, 8L * 1024L * 1024L);
+        PluginPublishProperties twoEntries = new PluginPublishProperties(2,
+                8L * 1024L * 1024L, 200L * 1024L * 1024L);
 
-        assertThatThrownBy(() -> extractor.read(new ByteArrayInputStream(tgz), twoEntries, tgz.length))
+        assertThatThrownBy(() -> extractor.read(new ByteArrayInputStream(tgz), twoEntries))
                 .isInstanceOfSatisfying(LocalizedDomainException.class, error -> {
                     assertThat(error.errorCode()).isEqualTo("PLUGIN_ARCHIVE_LIMIT_EXCEEDED");
-                    assertThat(String.valueOf(error.details())).contains("maxEntries");
+                    assertThat(String.valueOf(error.details())).contains("maxFileCount");
                 });
     }
 
     private List<PackageRawFile> read(byte[] tgz) {
-        return extractor.read(new ByteArrayInputStream(tgz), LIMITS, tgz.length);
+        return extractor.read(new ByteArrayInputStream(tgz), LIMITS);
     }
 
     private static byte[] tgz(Map<String, String> entries) throws IOException {

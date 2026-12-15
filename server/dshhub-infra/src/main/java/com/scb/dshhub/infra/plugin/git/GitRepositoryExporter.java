@@ -1,6 +1,6 @@
 package com.scb.dshhub.infra.plugin.git;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.shared.validation.PackageRawFile;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -27,9 +27,9 @@ public class GitRepositoryExporter implements GitRepositorySource {
 
     private final GitSourceResolver resolver;
     private final GitSourceConfig config;
-    private final ArchiveLimits limits;
+    private final PluginPublishProperties limits;
 
-    public GitRepositoryExporter(GitSourceResolver resolver, GitSourceConfig config, ArchiveLimits limits) {
+    public GitRepositoryExporter(GitSourceResolver resolver, GitSourceConfig config, PluginPublishProperties limits) {
         this.resolver = Objects.requireNonNull(resolver);
         this.config = config == null ? GitSourceConfig.disabled() : config;
         this.limits = Objects.requireNonNull(limits);

@@ -1,6 +1,10 @@
 package com.scb.dshhub.service;
 
 import com.scb.dshhub.domain.namespace.NamespaceRole;
+import com.scb.dshhub.domain.review.ReviewSubjectType;
+import com.scb.dshhub.domain.review.ReviewTask;
+import com.scb.dshhub.domain.review.ReviewTaskRepository;
+import com.scb.dshhub.domain.shared.exception.DomainNotFoundException;
 import com.scb.dshhub.domain.skill.service.SkillDownloadService;
 import com.scb.dshhub.dto.AdminSkillActionRequest;
 import com.scb.dshhub.dto.NamespaceLifecycleRequest;
@@ -36,19 +40,22 @@ public class GovernanceWorkflowAppService {
     private final PromotionPortalAppService promotionPortalAppService;
     private final SkillLifecycleAppService skillLifecycleAppService;
     private final NamespacePortalCommandAppService namespacePortalCommandAppService;
+    private final ReviewTaskRepository reviewTaskRepository;
 
     public GovernanceWorkflowAppService(ReviewPortalAppService reviewPortalAppService,
                                         ReviewSkillDetailAppService reviewSkillDetailAppService,
                                         ReviewPluginDetailAppService reviewPluginDetailAppService,
                                         PromotionPortalAppService promotionPortalAppService,
                                         SkillLifecycleAppService skillLifecycleAppService,
-                                        NamespacePortalCommandAppService namespacePortalCommandAppService) {
+                                        NamespacePortalCommandAppService namespacePortalCommandAppService,
+                                        ReviewTaskRepository reviewTaskRepository) {
         this.reviewPortalAppService = reviewPortalAppService;
         this.reviewSkillDetailAppService = reviewSkillDetailAppService;
         this.reviewPluginDetailAppService = reviewPluginDetailAppService;
         this.promotionPortalAppService = promotionPortalAppService;
         this.skillLifecycleAppService = skillLifecycleAppService;
         this.namespacePortalCommandAppService = namespacePortalCommandAppService;
+        this.reviewTaskRepository = reviewTaskRepository;
     }
 
     public ReviewTaskResponse submitReview(Long skillVersionId,
@@ -175,53 +182,43 @@ public class GovernanceWorkflowAppService {
     public SkillDownloadService.DownloadResult downloadReviewPackage(Long reviewTaskId,
                                                                      String userId,
                                                                      Map<Long, NamespaceRole> userNsRoles) {
+        ReviewTask task = reviewTask(reviewTaskId);
         Map<Long, NamespaceRole> roles = userNsRoles != null ? userNsRoles : Map.of();
         // 技能与插件共用同一个下载出口：主体不同，字节来源不同（技能包 / 插件暂存 tarball）。
-        return reviewPluginDetailAppService.isPluginVersionReview(reviewTaskId)
-                ? reviewPluginDetailAppService.downloadReviewPackage(reviewTaskId, userId, roles)
-                : reviewSkillDetailAppService.downloadReviewPackage(reviewTaskId, userId, roles);
-    }
-
-    public boolean isPluginVersionReview(Long reviewTaskId) {
-        return reviewPluginDetailAppService.isPluginVersionReview(reviewTaskId);
+        return task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION
+                ? reviewPluginDetailAppService.downloadReviewPackage(task, userId, roles)
+                : reviewSkillDetailAppService.downloadReviewPackage(task, userId, roles);
     }
 
     /**
-     * 审核页单文件读取（插件）：与技能侧共用 {@code GET /reviews/{id}/file} 出口。
+     * 审核页单文件读取：一次加载审核任务后按主体分派，技能与插件共用同一出口。
      */
-    public ReviewPluginDetailAppService.StagedFilePayload getReviewPluginFile(Long reviewTaskId,
-                                                                              String filePath,
-                                                                              String userId,
-                                                                              Map<Long, NamespaceRole> userNsRoles,
-                                                                              boolean preview) {
-        return reviewPluginDetailAppService.readReviewFile(
-                reviewTaskId, filePath, userId,
-                userNsRoles != null ? userNsRoles : Map.of(), preview);
+    public ReviewFileResult getReviewFile(Long reviewTaskId,
+                                          String filePath,
+                                          String userId,
+                                          Map<Long, NamespaceRole> userNsRoles,
+                                          boolean preview) {
+        ReviewTask task = reviewTask(reviewTaskId);
+        Map<Long, NamespaceRole> roles = userNsRoles != null ? userNsRoles : Map.of();
+        if (task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION) {
+            var payload = reviewPluginDetailAppService.readReviewFile(task, filePath, userId, roles, preview);
+            return new ReviewFileResult(payload, null);
+        }
+        var content = reviewSkillDetailAppService.getReviewFileContent(task, filePath, userId, roles, preview);
+        return new ReviewFileResult(null, content);
     }
 
-    /**
-     * Reads a single file from the review-bound skill version.
-     * Delegates to ReviewSkillDetailAppService for authorization and file access.
-     */
-    public InputStream getReviewFileContent(Long reviewTaskId,
-                                            String filePath,
-                                            String userId,
-                                            Map<Long, NamespaceRole> userNsRoles) {
-        return getReviewFileContent(reviewTaskId, filePath, userId, userNsRoles, false);
+    private ReviewTask reviewTask(Long reviewTaskId) {
+        return reviewTaskRepository.findById(reviewTaskId)
+                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewTaskId));
     }
 
-    public InputStream getReviewFileContent(Long reviewTaskId,
-                                            String filePath,
-                                            String userId,
-                                            Map<Long, NamespaceRole> userNsRoles,
-                                            boolean preview) {
-        return reviewSkillDetailAppService.getReviewFileContent(
-                reviewTaskId,
-                filePath,
-                userId,
-                userNsRoles != null ? userNsRoles : Map.of(),
-                preview
-        );
+    /** 审核单文件结果：插件返回结构化载荷，技能返回原始字节流。 */
+    public record ReviewFileResult(ReviewPluginDetailAppService.StagedFilePayload pluginPayload,
+                                   InputStream skillContent) {
+        public boolean isPlugin() {
+            return pluginPayload != null;
+        }
     }
 
     public PromotionResponseDto submitPromotion(Long sourceSkillId,

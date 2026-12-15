@@ -161,14 +161,9 @@ dshhub:
       known-hosts: ${DSHHUB_PLUGIN_GIT_KNOWN_HOSTS:}
       host-key-pins: ${DSHHUB_PLUGIN_GIT_HOST_KEY_PINS:}
     market:
-      enabled: ${DSHHUB_PLUGIN_MARKET_ENABLED:true}
       # /dsh/index.json 的 Cache-Control max-age（秒）。默认 60，与「发布后 ≤60s 生效」
       # 的时延预算一致；调大会同步拉长可见延迟，属于部署侧的显式取舍。
       index-max-age: ${DSHHUB_PLUGIN_MARKET_INDEX_MAX_AGE:60}
-    publish:
-      max-attempts: ${DSHHUB_PLUGIN_PUBLISH_MAX_ATTEMPTS:5}
-      alert-threshold: ${DSHHUB_PLUGIN_PUBLISH_ALERT_THRESHOLD:3}
-      retention-days: ${DSHHUB_PLUGIN_PUBLISH_RETENTION_DAYS:90}
     submission:
       worker-enabled: ${DSHHUB_PLUGIN_SUBMISSION_WORKER_ENABLED:true}
       interval-ms: ${DSHHUB_PLUGIN_SUBMISSION_INTERVAL_MS:5000}
@@ -180,17 +175,6 @@ dshhub:
       scheduler-pool-size: ${DSHHUB_PLUGIN_SUBMISSION_SCHEDULER_POOL_SIZE:1}
     file:
       browse-enabled: ${DSHHUB_PLUGIN_FILE_BROWSE_ENABLED:true}
-    preview:
-      # 预检行的存活时长：zip 1h / git 2h。git 侧用户要回仓库改版本号再回来，给更长窗口。
-      # 只影响「多久之后可以回收」，不影响已被版本引用的对象（引用即保留）。
-      zip-ttl: ${DSHHUB_PLUGIN_PREVIEW_ZIP_TTL:PT1H}
-      git-ttl: ${DSHHUB_PLUGIN_PREVIEW_GIT_TTL:PT2H}
-      cleanup-interval: ${DSHHUB_PLUGIN_PREVIEW_CLEANUP_INTERVAL:PT10M}
-      max-entries: ${DSHHUB_PLUGIN_FILE_MAX_ENTRIES:2000}
-      max-uncompressed-bytes: ${DSHHUB_PLUGIN_FILE_MAX_UNCOMPRESSED_BYTES:209715200}
-      max-entry-bytes: ${DSHHUB_PLUGIN_FILE_MAX_ENTRY_BYTES:8388608}
-      max-text-bytes: ${DSHHUB_PLUGIN_FILE_MAX_TEXT_BYTES:524288}
-      max-ratio: ${DSHHUB_PLUGIN_FILE_MAX_RATIO:10}
       index-timeout: ${DSHHUB_PLUGIN_FILE_INDEX_TIMEOUT:PT5S}
       read-timeout: ${DSHHUB_PLUGIN_FILE_READ_TIMEOUT:PT10S}
       index-cache-ttl: ${DSHHUB_PLUGIN_FILE_INDEX_CACHE_TTL:PT10M}
@@ -243,7 +227,6 @@ dshhub:
     run-timeout-ms: ${DSHHUB_AUTHORING_RUN_TIMEOUT_MS:900000}
     # Active runs older than this are swept to TIMED_OUT (crash recovery)
     stale-run-minutes: ${DSHHUB_AUTHORING_STALE_RUN_MINUTES:30}
-
   suite:
     # Fail closed for deployment modes whose upgrade topology is unknown. Single-instance
     # distributions explicitly enable this after ruling out mixed application versions.
@@ -367,9 +350,14 @@ dshhub:
       anonymous-cookie-max-age: ${DSHHUB_DOWNLOAD_ANON_COOKIE_MAX_AGE:P30D}
       anonymous-cookie-secret: ${DSHHUB_DOWNLOAD_ANON_COOKIE_SECRET:}
   publish:
-    max-file-count: 100
-    max-single-file-size: 10485760 # 10MB
-    max-package-size: 104857600 # 100MB
+    skill:
+      max-file-count: 100
+      max-single-file-size: 10485760 # 10MB
+      max-package-size: 104857600 # 100MB
+    plugin:
+      max-file-count: 5000
+      max-single-file-size: 52428800 # 50MB
+      max-package-size: 524288000 # 500MB
     # allowed-file-extensions: uses SkillPackagePolicy.ALLOWED_EXTENSIONS by default
     # Override via DSHHUB_PUBLISH_ALLOWED_FILE_EXTENSIONS env var if needed
   profile:

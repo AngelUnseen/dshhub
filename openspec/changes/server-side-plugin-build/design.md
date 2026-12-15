@@ -175,7 +175,7 @@ dispatch():
 |---|---|
 | 取源码对象 → 临时目录 | 对象缺失 = 终态（`PLUGIN_BUILD_SOURCE_MISSING`） |
 | 调 builder | 连接失败/超时/5xx = 可重试；4xx 业务码 = 终态 |
-| 解析返回 tarball → entries（`TarGzPackageReader` + `ArchiveLimits`） | 超限/不可解 = 终态 |
+| 解析返回 tarball → entries（`TarGzPackageReader` + `PluginPublishProperties`） | 超限/不可解 = 终态 |
 | `metadataParser.parse`：`name@version` 必须与版本行一致 | 不一致 = 终态（构建脚本改写了包名/版本） |
 | `validator.requireValid(entries, metadata)`（**含入口检查**） | 不通过 = 终态 |
 | Tx2 写制品 | 异常 = 可重试（幂等：已写则覆盖同键） |
@@ -302,7 +302,7 @@ POST /build                       Content-Type: multipart/form-data
 
 ### 7.6 限额
 
-`ArchiveLimits`（2000 条 / 200 MiB / 单文件 8 MiB）原本卡的是 `npm pack` 产物；启用服务端构建后它先卡源码树，而源码树天然比产物大（`test/`、fixture 都在）。因此：
+`PluginPublishProperties`（2000 条 / 200 MiB / 单文件 8 MiB）原本卡的是 `npm pack` 产物；启用服务端构建后它先卡源码树，而源码树天然比产物大（`test/`、fixture 都在）。因此：
 
 - 源码受理用单独一套上限：`5000` 条 / `500 MiB` / 单文件 `32 MiB`；
 - 产物仍用现有发布包上限（`output_too_large` 也按它判，builder 与后端各判一次）；

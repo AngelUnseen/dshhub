@@ -29,7 +29,7 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.security.SecurityAuditRepository;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
@@ -83,7 +83,7 @@ class ReviewPluginDetailAppServiceTest {
     private static final byte[] ARCHIVE = "staged archive".getBytes(StandardCharsets.UTF_8);
     private static final byte[] TEXT = "review text".getBytes(StandardCharsets.UTF_8);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneOffset.UTC);
-    private static final ArchiveLimits LIMITS = new ArchiveLimits(500, 10_000, 1000, 512, 100, 4096);
+    private static final PluginPublishProperties LIMITS = new PluginPublishProperties(500, 1000, 10_000);
     private static final String ADMIN_ID = "admin";
     private static final Map<Long, NamespaceRole> ADMIN_ROLES = Map.of(NAMESPACE_ID, NamespaceRole.ADMIN);
 
@@ -271,7 +271,7 @@ class ReviewPluginDetailAppServiceTest {
     }
 
     @Test
-    void pluginDetailReturnsNotFoundForOtherReviewSubjects() {
+    void pluginDetailRejectsOtherReviewSubjectsLikeSkillSide() {
         var task = ReviewTask.forSuiteVersion(VERSION_ID, PLUGIN_ID, NAMESPACE_ID, "1.0.0", "author");
         var namespace = new Namespace("team", "Team", "owner");
         when(reviewTasks.findById(REVIEW_ID)).thenReturn(Optional.of(task));
@@ -280,8 +280,7 @@ class ReviewPluginDetailAppServiceTest {
         when(reviewPermissions.canViewReview(task, "author", namespace.getType(), Map.of(), Set.of()))
                 .thenReturn(true);
 
-        assertThrows(DomainNotFoundException.class,
-                () -> service.getReviewPluginDetail(REVIEW_ID, "author", Map.of()));
+        assertStatus(400, () -> service.getReviewPluginDetail(REVIEW_ID, "author", Map.of()));
         verifyNoInteractions(plugins, audits);
     }
 

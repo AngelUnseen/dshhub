@@ -391,7 +391,7 @@ public PluginVersion rerelease(Plugin plugin, PluginVersion source, String targe
 
 | 风险 | 缓解 |
 |---|---|
-| 单包数千文件，逐文件 put 拖慢受理 | 受理本就在异步链路的后段（解析在事务外、写对象在事务内但只做 put）；上限 200 MiB / 2000 文件由 `ArchiveLimits` 拦在更前面 |
+| 单包数千文件，逐文件 put 拖慢受理 | 受理本就在异步链路的后段（解析在事务外、写对象在事务内但只做 put）；上限 200 MiB / 2000 文件由 `PluginPublishProperties` 拦在更前面 |
 | 写对象多、事务长 | 行只在最后 `saveAll` 一次；对象先写、行后写——行没提交时对象由回滚回调清掉 |
 | `commons-compress` 泄漏进 domain | 读模型是纯数据 `PackageEntry`；解包/打包全在 infra，domain 只做查找与计数 |
 | `findRootFile` 规则被某处收窄 | 规则只有 `PackageEntries` 一份，四处消费方（受理 / 预检 / 物化 / 重发）共用；收窄会让存量「多一层目录」的包当场报清单缺失，回归测试覆盖 |

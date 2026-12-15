@@ -8,7 +8,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 @Component
-@ConfigurationProperties(prefix = "dshhub.publish")
+@ConfigurationProperties(prefix = "dshhub.publish.skill")
 public class SkillPublishProperties {
 
     private int maxFileCount = 100;

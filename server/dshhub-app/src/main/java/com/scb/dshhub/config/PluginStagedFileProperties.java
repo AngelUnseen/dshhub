@@ -10,9 +10,9 @@ import org.springframework.stereotype.Component;
 /**
  * 包内文件浏览的开关与资源预算（design §7.6.2 上限表，tasks.md T12）。
  *
- * <p>这里只承载「进程内缓存与请求预算」；六项归档上限（文件数/总解压量/单文件/文本预览/压缩比）
- * 属于 {@link ArchiveLimits}，两者同为组件、来源同一批 {@code DSHHUB_PLUGIN_FILE_*}
- * 配置项但职责分开。
+ * <p>这里只承载「进程内缓存与请求预算」；三项归档上限（文件数/总解压量/单文件）
+ * 属于 {@link PluginPublishProperties}（前缀 {@code dshhub.publish.plugin}），两者同为组件但
+ * 配置来源与职责分开。
  *
  * @param browseEnabled       {@code DSHHUB_PLUGIN_FILE_BROWSE_ENABLED}；false 时三个浏览端点一律 503
  * @param indexTimeout        清单请求预算（默认 PT5S）；缓存命中时通常 &lt; 100ms

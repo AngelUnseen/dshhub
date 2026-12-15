@@ -1,6 +1,6 @@
 package com.scb.dshhub.infra.plugin.git;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.scb.dshhub.domain.shared.validation.PackageRawFile;
@@ -28,7 +28,7 @@ public final class GitTreeReader {
     private GitTreeReader() {
     }
 
-    public static List<PackageRawFile> read(Path root, ArchiveLimits limits) {
+    public static List<PackageRawFile> read(Path root, PluginPublishProperties limits) {
         if (root == null || !Files.isDirectory(root)) {
             throw unsafe("TREE_MISSING", "");
         }
@@ -50,12 +50,12 @@ public final class GitTreeReader {
                 if (relative.isEmpty() || isGitInternal(relative)) {
                     continue;
                 }
-                if (files.size() >= limits.maxEntries()) {
+                if (files.size() >= limits.getMaxFileCount()) {
                     throw unsafe("TOO_MANY_ENTRIES", relative);
                 }
                 byte[] bytes = Files.readAllBytes(path);
                 totalBytes += bytes.length;
-                if (totalBytes > limits.maxUncompressedBytes() || bytes.length > limits.maxEntryBytes()) {
+                if (totalBytes > limits.getMaxPackageSize() || bytes.length > limits.getMaxSingleFileSize()) {
                     throw unsafe("TREE_TOO_LARGE", relative);
                 }
                 files.add(new PackageRawFile(relative, bytes));

@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -66,7 +67,7 @@ public class PluginRereleaseAppService {
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final com.scb.dshhub.infra.plugin.archive.TarGzPackageReader tarballReader;
-    private final com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits;
+    private final PluginPublishProperties publishProperties;
 
     public PluginRereleaseAppService(PluginGovernanceService pluginGovernanceService,
                                      PluginVersionRepository pluginVersionRepository,
@@ -80,7 +81,7 @@ public class PluginRereleaseAppService {
                                      AuditLogService auditLogService,
                                      RequestIdAccessor requestIdAccessor,
                                      com.scb.dshhub.infra.plugin.archive.TarGzPackageReader tarballReader,
-                                     com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits) {
+                                     PluginPublishProperties publishProperties) {
         this.pluginGovernanceService = pluginGovernanceService;
         this.pluginVersionRepository = pluginVersionRepository;
         this.pluginFileRepository = pluginFileRepository;
@@ -93,7 +94,7 @@ public class PluginRereleaseAppService {
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
         this.tarballReader = tarballReader;
-        this.archiveLimits = archiveLimits;
+        this.publishProperties = publishProperties;
     }
 
     /**
@@ -192,7 +193,7 @@ public class PluginRereleaseAppService {
     /** 整包读取：字节与 {@code plugin_version.sha512} 同源，也就是真正会被分发的那些字节。 */
     private List<PackageEntry> readTarballEntries(PluginVersion source) {
         try (InputStream stream = objectStorageService.getObject(source.getTarballKey())) {
-            return tarballReader.read(stream, archiveLimits);
+            return tarballReader.read(stream, publishProperties);
         } catch (IOException failure) {
             throw new IllegalStateException("failed to read the stored plugin package", failure);
         }

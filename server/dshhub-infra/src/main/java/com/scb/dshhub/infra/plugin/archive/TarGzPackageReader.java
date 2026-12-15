@@ -7,7 +7,7 @@ import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
 
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.shared.validation.PackageEntries;
 import com.scb.dshhub.domain.shared.validation.PackageEntry;
 import java.io.ByteArrayOutputStream;
@@ -36,7 +36,7 @@ public class TarGzPackageReader {
     private static final String PACKAGE_ROOT = "package/";
     private static final byte[] EMPTY = new byte[0];
 
-    public List<PackageEntry> read(Path tarball, ArchiveLimits limits) {
+    public List<PackageEntry> read(Path tarball, PluginPublishProperties limits) {
         if (tarball == null) {
             throw new IllegalArgumentException("tarball must not be null");
         }
@@ -47,7 +47,7 @@ public class TarGzPackageReader {
         }
     }
 
-    public List<PackageEntry> read(InputStream tarballStream, ArchiveLimits limits) {
+    public List<PackageEntry> read(InputStream tarballStream, PluginPublishProperties limits) {
         Map<String, PackageEntry> collected = new LinkedHashMap<>();
         long totalBytes = 0L;
         try (TarArchiveInputStream tar =
@@ -76,8 +76,8 @@ public class TarGzPackageReader {
                 if (path.contains("..") || path.startsWith("/") || path.indexOf('\0') >= 0) {
                     throw unsafe("PATH_TRAVERSAL", path);
                 }
-                if (collected.size() + 1 > limits.maxEntries()) {
-                    throw limitExceeded("maxEntries", limits.maxEntries(), collected.size() + 1);
+                if (collected.size() + 1 > limits.getMaxFileCount()) {
+                    throw limitExceeded("maxFileCount", limits.getMaxFileCount(), collected.size() + 1);
                 }
                 byte[] bytes = readEntry(tar, path, limits, totalBytes);
                 totalBytes += bytes.length;
@@ -94,7 +94,7 @@ public class TarGzPackageReader {
         return files;
     }
 
-    private byte[] readEntry(TarArchiveInputStream tar, String path, ArchiveLimits limits,
+    private byte[] readEntry(TarArchiveInputStream tar, String path, PluginPublishProperties limits,
                              long totalSoFar) throws IOException {
         long size = 0L;
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
@@ -102,11 +102,11 @@ public class TarGzPackageReader {
         int read;
         while ((read = tar.read(chunk)) != -1) {
             size += read;
-            if (size > limits.maxEntryBytes()) {
-                throw new DomainPayloadTooLargeException("plugin.error.archiveTooLarge", "PLUGIN_ARCHIVE_TOO_LARGE", Map.of("actualBytes", size, "limitBytes", limits.maxEntryBytes()));
+            if (size > limits.getMaxSingleFileSize()) {
+                throw new DomainPayloadTooLargeException("plugin.error.archiveTooLarge", "PLUGIN_ARCHIVE_TOO_LARGE", Map.of("actualBytes", size, "limitBytes", limits.getMaxSingleFileSize()));
             }
-            if (totalSoFar + size > limits.maxUncompressedBytes()) {
-                throw limitExceeded("maxUncompressedBytes", limits.maxUncompressedBytes(),
+            if (totalSoFar + size > limits.getMaxPackageSize()) {
+                throw limitExceeded("maxPackageSize", limits.getMaxPackageSize(),
                         totalSoFar + size);
             }
             buffer.write(chunk, 0, read);

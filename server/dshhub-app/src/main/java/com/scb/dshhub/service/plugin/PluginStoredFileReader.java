@@ -3,7 +3,7 @@ package com.scb.dshhub.service.plugin;
 import com.scb.dshhub.domain.plugin.PluginFile;
 import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
@@ -58,25 +58,25 @@ public class PluginStoredFileReader {
      *
      * @return 空表示这个版本没有逐文件行（历史版本），调用方应回退到整包读取
      */
-    public Optional<StagedFileListing> listing(PluginVersion version, ArchiveLimits limits) {
+    public Optional<StagedFileListing> listing(PluginVersion version, PluginPublishProperties limits) {
         List<PluginFile> rows = files.findByVersionId(version.getId());
         if (rows.isEmpty()) {
             return Optional.empty();
         }
-        if (rows.size() > limits.maxEntries()) {
-            throw limit("maxEntries", limits.maxEntries(), rows.size());
+        if (rows.size() > limits.getMaxFileCount()) {
+            throw limit("maxFileCount", limits.getMaxFileCount(), rows.size());
         }
         List<StagedFileEntry> entries = new ArrayList<>(rows.size());
         List<PackageContentFingerprint.FileHash> hashes = new ArrayList<>(rows.size());
         long total = 0L;
         for (PluginFile row : rows) {
             long size = row.getFileSize() == null ? 0L : row.getFileSize();
-            if (size > limits.maxEntryBytes()) {
-                throw limit("maxEntryBytes", limits.maxEntryBytes(), size);
+            if (size > limits.getMaxSingleFileSize()) {
+                throw limit("maxSingleFileSize", limits.getMaxSingleFileSize(), size);
             }
             total += size;
-            if (total > limits.maxUncompressedBytes()) {
-                throw limit("maxUncompressedBytes", limits.maxUncompressedBytes(), total);
+            if (total > limits.getMaxPackageSize()) {
+                throw limit("maxPackageSize", limits.getMaxPackageSize(), total);
             }
             BinaryVerdict verdict = PluginFileClassification.detect(null, row.getFilePath());
             String contentType = row.getContentType() == null || row.getContentType().isBlank()
@@ -98,13 +98,13 @@ public class PluginStoredFileReader {
      * @throws DomainGoneException     对象已被清理
      * @throws DomainConflictException 字节与登记的 size/sha256 不符
      */
-    public StagedEntryBytes read(PluginVersion version, StagedFileEntry entry, ArchiveLimits limits) {
+    public StagedEntryBytes read(PluginVersion version, StagedFileEntry entry, PluginPublishProperties limits) {
         PluginFile row = files.findByVersionIdAndFilePath(version.getId(), entry.path())
                 .orElseThrow(() -> new DomainNotFoundException("plugin.error.stagedFileNotFound",
                         "PLUGIN_FILE_NOT_FOUND", Map.of()));
         long expectedSize = row.getFileSize() == null ? 0L : row.getFileSize();
-        if (expectedSize > limits.maxEntryBytes()) {
-            throw limit("maxEntryBytes", limits.maxEntryBytes(), expectedSize);
+        if (expectedSize > limits.getMaxSingleFileSize()) {
+            throw limit("maxSingleFileSize", limits.getMaxSingleFileSize(), expectedSize);
         }
         byte[] bytes = readBounded(version, row, limits);
         if (bytes.length != expectedSize) {
@@ -119,12 +119,12 @@ public class PluginStoredFileReader {
         return new StagedEntryBytes(entry.path(), bytes, verdict.detectedType(), false);
     }
 
-    private byte[] readBounded(PluginVersion version, PluginFile row, ArchiveLimits limits) {
-        int ceiling = (int) Math.min(limits.maxEntryBytes(), Integer.MAX_VALUE - 8L);
+    private byte[] readBounded(PluginVersion version, PluginFile row, PluginPublishProperties limits) {
+        int ceiling = (int) Math.min(limits.getMaxSingleFileSize(), Integer.MAX_VALUE - 8L);
         try (InputStream stream = objectStorage.getObject(row.getStorageKey())) {
             byte[] bytes = stream.readNBytes(ceiling + 1);
             if (bytes.length > ceiling) {
-                throw limit("maxEntryBytes", limits.maxEntryBytes(), bytes.length);
+                throw limit("maxSingleFileSize", limits.getMaxSingleFileSize(), bytes.length);
             }
             return bytes;
         } catch (StorageAccessException missing) {

@@ -24,12 +24,12 @@ public record StagedFileListing(Long versionId,
                                 Instant indexedAt,
                                 int entryCount,
                                 long totalBytes,
-                                ArchiveLimits limits,
+                                PluginPublishProperties limits,
                                 List<StagedFileEntry> entries) {
 
     /** 无指纹的历史形态；保留是为了让整包回退路径与既有调用方不必编造一个假指纹。 */
     public StagedFileListing(Long versionId, String sha512, Instant indexedAt, int entryCount,
-                             long totalBytes, ArchiveLimits limits, List<StagedFileEntry> entries) {
+                             long totalBytes, PluginPublishProperties limits, List<StagedFileEntry> entries) {
         this(versionId, sha512, null, indexedAt, entryCount, totalBytes, limits, entries);
     }
 }

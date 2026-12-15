@@ -24,7 +24,7 @@ import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
-import com.scb.dshhub.domain.plugin.validation.ArchiveLimits;
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.domain.plugin.validation.StagedEntryBytes;
 import com.scb.dshhub.domain.plugin.validation.StagedFileEntry;
 import com.scb.dshhub.domain.plugin.validation.StagedFileListing;
@@ -84,7 +84,7 @@ public class ReviewPluginDetailAppService {
     private final ObjectStorageService objectStorageService;
     private final PluginStoredFileReader storedFileReader;
     private final PluginStagedFileProperties pluginStagedFileProperties;
-    private final ArchiveLimits archiveLimits;
+    private final PluginPublishProperties publishProperties;
     private final ObjectMapper objectMapper;
     private final MeterRegistry meterRegistry;
     private final Clock clock;
@@ -103,7 +103,7 @@ public class ReviewPluginDetailAppService {
                                         ObjectStorageService objectStorageService,
                                         PluginStoredFileReader storedFileReader,
                                         PluginStagedFileProperties pluginStagedFileProperties,
-                                        ArchiveLimits archiveLimits,
+                                        PluginPublishProperties publishProperties,
                                         ObjectMapper objectMapper,
                                         MeterRegistry meterRegistry,
                                         Clock clock,
@@ -120,7 +120,7 @@ public class ReviewPluginDetailAppService {
         this.objectStorageService = objectStorageService;
         this.storedFileReader = storedFileReader;
         this.pluginStagedFileProperties = pluginStagedFileProperties;
-        this.archiveLimits = archiveLimits;
+        this.publishProperties = publishProperties;
         this.objectMapper = objectMapper;
         this.meterRegistry = meterRegistry;
         this.clock = clock;
@@ -148,13 +148,10 @@ public class ReviewPluginDetailAppService {
 
     public ReviewPluginDetailResponse getReviewPluginDetail(Long reviewId, String userId,
                                                             Map<Long, NamespaceRole> roles) {
-        ReviewTask task = reviewTaskRepository.findById(reviewId)
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewId));
-        if (!canViewReview(task, userId, roles == null ? Map.of() : roles)) {
-            throw new DomainForbiddenException("review.no_permission");
-        }
+        ReviewAccessContext context = loadAuthorizedContext(reviewId, userId, roles);
+        ReviewTask task = context.task();
         if (task.getSubjectType() != ReviewSubjectType.PLUGIN_VERSION) {
-            throw new DomainNotFoundException("review_task.not_found", reviewId);
+            throw new DomainBadRequestException("review.metadata.no_package");
         }
 
         PluginVersion version = version(task);
@@ -304,39 +301,37 @@ public class ReviewPluginDetailAppService {
     }
 
     /**
-     * 该审核任务是否插件版本审核。
-     *
-     * <p>整包下载挂在 {@code /reviews/{id}/download} 这个共用出口上，控制器需要先知道该走
-     * 技能还是插件。这里只回答「是哪种主体」，不做权限判定——权限判定在两支各自的下载方法里。
-     */
-    public boolean isPluginVersionReview(Long reviewId) {
-        return reviewTaskRepository.findById(reviewId)
-                .map(task -> task.getSubjectType() == ReviewSubjectType.PLUGIN_VERSION)
-                .orElse(false);
-    }
-
-    /**
      * 审核版本的整包下载。
      *
      * <p>与技能侧 {@code GET /reviews/{id}/download} 同一个出口：审核员下载的就是本次
-     * 受理的暂存包，不是已上架产物。授权沿用审核可见性判定，字节仍在对象存储里，
-     * 这里只做存在性检查与审计——包被保留策略清理时给 410，而不是空文件。
+     * 受理的暂存包，不是已上架产物。授权沿用审核可见性判定，字节仍在对象存储里；
+     * 缺失与状态错误沿用技能侧口径：未绑定包 → 400 {@code review.metadata.no_package}，
+     * 包对象缺失 → 400 {@code error.skill.bundle.notFound}。
      */
     public com.scb.dshhub.domain.skill.service.SkillDownloadService.DownloadResult downloadReviewPackage(
+            ReviewTask task, String userId, Map<Long, NamespaceRole> roles) {
+        return downloadReviewPackage(loadAuthorizedContext(task, userId, roles));
+    }
+
+    public com.scb.dshhub.domain.skill.service.SkillDownloadService.DownloadResult downloadReviewPackage(
             Long reviewId, String userId, Map<Long, NamespaceRole> roles) {
-        ReviewTask task = reviewTaskRepository.findById(reviewId)
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewId));
-        if (!canViewReview(task, userId, roles == null ? Map.of() : roles)) {
-            throw new DomainForbiddenException("review.no_permission");
-        }
+        return downloadReviewPackage(loadAuthorizedContext(reviewId, userId, roles));
+    }
+
+    private com.scb.dshhub.domain.skill.service.SkillDownloadService.DownloadResult downloadReviewPackage(
+            ReviewAccessContext context) {
+        ReviewTask task = context.task();
         if (task.getSubjectType() != ReviewSubjectType.PLUGIN_VERSION) {
-            throw new DomainNotFoundException("review_task.not_found", reviewId);
+            throw new DomainBadRequestException("review.metadata.no_package");
         }
         PluginVersion version = version(task);
         Plugin plugin = plugin(task);
         String key = version.getTarballKey();
-        if (key == null || key.isBlank() || !objectStorageService.exists(key)) {
-            throw new DomainGoneException("plugin.error.stagedPackagePurged", "PLUGIN_FILE_PACKAGE_PURGED", Map.of());
+        if (key == null || key.isBlank()) {
+            throw new DomainBadRequestException("review.metadata.no_package");
+        }
+        if (!objectStorageService.exists(key)) {
+            throw new DomainBadRequestException("error.skill.bundle.notFound");
         }
         String filename = plugin.getPackageName().replace('/', '-') + "-" + version.getVersion() + ".tgz";
         long size = version.getTarballSizeBytes() == null ? -1L : version.getTarballSizeBytes();
@@ -498,23 +493,28 @@ public class ReviewPluginDetailAppService {
      * 审核页单文件读取：与技能侧 {@code GET /reviews/{id}/file} 同一个出口。
      *
      * <p>{@code preview=true} 返回预览载荷（文本或二进制标记），缺省返回完整字节供下载；
-     * 授权沿用审核可见性判定。与技能侧一致，单文件浏览与下载不写业务审计日志。
+     * 授权沿用审核可见性判定，与技能侧一致。
      */
     public StagedFilePayload readReviewFile(Long reviewId, String path, String userId,
                                             Map<Long, NamespaceRole> roles, boolean preview) {
+        return readReviewFile(loadAuthorizedContext(reviewId, userId, roles), path, preview);
+    }
+
+    public StagedFilePayload readReviewFile(ReviewTask task, String path, String userId,
+                                            Map<Long, NamespaceRole> roles, boolean preview) {
+        return readReviewFile(loadAuthorizedContext(task, userId, roles), path, preview);
+    }
+
+    private StagedFilePayload readReviewFile(ReviewAccessContext context, String path, boolean preview) {
         requireEnabled();
-        ReviewTask task = reviewTaskRepository.findById(reviewId)
-                .orElseThrow(() -> new DomainNotFoundException("review_task.not_found", reviewId));
-        if (!canViewReview(task, userId, roles == null ? Map.of() : roles)) {
-            throw new DomainForbiddenException("review.no_permission");
-        }
+        ReviewTask task = context.task();
         if (task.getSubjectType() != ReviewSubjectType.PLUGIN_VERSION) {
-            throw new DomainNotFoundException("review_task.not_found", reviewId);
+            throw new DomainBadRequestException("review.metadata.no_package");
         }
         PluginVersion version = version(task);
         return preview
-                ? readAuthorizedVersionPreview(version, path, userId)
-                : downloadAuthorizedVersionFile(version, path, userId);
+                ? readAuthorizedVersionPreview(version, path, context.userId())
+                : downloadAuthorizedVersionFile(version, path, context.userId());
     }
 
     public StagedFilePayload openVersionDownload(Long versionId, String path, String userId,
@@ -530,9 +530,9 @@ public class ReviewPluginDetailAppService {
         requireEnabled();
         requireValidPath(path);
         StagedFileEntry entry = findEntry(listingOf(version), path);
-        if (entry.size() > archiveLimits.maxEntryBytes()) {
+        if (entry.size() > publishProperties.getMaxSingleFileSize()) {
             meter("limit");
-            throw new DomainPayloadTooLargeException("plugin.error.stagedFileTooLarge", "PLUGIN_FILE_TOO_LARGE", Map.of("path", path, "actualBytes", entry.size(), "limitBytes", archiveLimits.maxEntryBytes()));
+            throw new DomainPayloadTooLargeException("plugin.error.stagedFileTooLarge", "PLUGIN_FILE_TOO_LARGE", Map.of("path", path, "actualBytes", entry.size(), "limitBytes", publishProperties.getMaxSingleFileSize()));
         }
         StagedEntryBytes content = readEntry(version, entry);
         meter("ok");
@@ -588,6 +588,24 @@ public class ReviewPluginDetailAppService {
         return reviewPermissionChecker.canViewReview(task, userId, namespace.getType(), userNsRoles, rbacService.getUserRoleCodes(userId));
     }
 
+    private ReviewAccessContext loadAuthorizedContext(Long reviewId, String userId,
+                                                      Map<Long, NamespaceRole> roles) {
+        return ReviewAccessContext.load(reviewId, userId, roles, reviewTaskRepository,
+                namespaceRepository, rbacService,
+                reviewPermissionChecker::canViewReview, pluginReviewChecker());
+    }
+
+    private ReviewAccessContext loadAuthorizedContext(ReviewTask task, String userId,
+                                                      Map<Long, NamespaceRole> roles) {
+        return ReviewAccessContext.load(task, userId, roles, namespaceRepository, rbacService,
+                reviewPermissionChecker::canViewReview, pluginReviewChecker());
+    }
+
+    private ReviewAccessContext.Checker pluginReviewChecker() {
+        return (task, userId, namespaceType, roles, platformRoles) ->
+                reviewPermissionChecker.canReviewNamespace(task.getNamespaceId(), namespaceType, roles, platformRoles);
+    }
+
     /**
      * 三层路径防护的第二层：请求语法校验（400）。白名单逐字节命中在 {@link #findEntry}。
      */
@@ -630,9 +648,9 @@ public class ReviewPluginDetailAppService {
      * 因此不再保留整包回退读路径。
      */
     private StagedFileListing listingOf(PluginVersion version) {
-        return storedFileReader.listing(version, archiveLimits)
+        return storedFileReader.listing(version, publishProperties)
                 .orElseGet(() -> new StagedFileListing(version.getId(), version.getSha512(),
-                        clock.instant(), 0, 0, archiveLimits, List.of()));
+                        clock.instant(), 0, 0, publishProperties, List.of()));
     }
 
     /**
@@ -641,7 +659,7 @@ public class ReviewPluginDetailAppService {
     private StagedEntryBytes readEntry(PluginVersion version, StagedFileEntry entry) {
         try {
             return withTimeout(pluginStagedFileProperties.readTimeout(),
-                    () -> storedFileReader.read(version, entry, archiveLimits), "readTimeout");
+                    () -> storedFileReader.read(version, entry, publishProperties), "readTimeout");
         } catch (DomainConflictException mismatch) {
             if (!"PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH".equals(mismatch.errorCode())) {
                 throw mismatch;

@@ -48,11 +48,6 @@ public class PluginIndexController extends BaseApiController {
     @GetMapping(PluginMarketContract.INDEX_DOC_PATH)
     public ResponseEntity<byte[]> index(
             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
-        if (!pluginIndexService.marketEnabled()) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                    .header(HttpHeaders.CACHE_CONTROL, "no-store")
-                    .build();
-        }
         Optional<PluginIndexReadCache.Snapshot> snapshot = pluginIndexService.currentIndex();
         if (snapshot.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)

@@ -109,10 +109,9 @@ components:
           type: object
           description: 服务端**实际生效**的上限（来自 §11.1 配置）。前端据此决定"内联预览 / 引导下载 / 提示超限"，不得硬编码
           properties:
-            maxEntries: { type: integer }
-            maxUncompressedBytes: { type: integer, format: int64 }
-            maxEntryBytes: { type: integer, format: int64 }
-            maxTextBytes: { type: integer, format: int64 }
+            maxFileCount: { type: integer }
+            maxSingleFileSize: { type: integer, format: int64 }
+            maxPackageSize: { type: integer, format: int64 }
         entries:
           type: array
           description: 顺序与 tar 条目顺序一致（不排序、不分组）；目录树由前端构建
@@ -121,7 +120,7 @@ components:
       type: string
       description: >-
         `text/plain; charset=utf-8` 的纯文本内容。只做 UTF-8 解码，不做任何转义/包装（转义由前端文本节点承担）。
-        超过 `maxTextBytes` 不截断、直接 413 引导下载——截断会让审核人以为"文件就到这里"。
+        超过内联预览上限不截断、直接拒绝并引导下载——截断会让审核人以为"文件就到这里"。
     StagedFileBinaryMeta:
       type: object
       required: [binary, path, size, detectedType]

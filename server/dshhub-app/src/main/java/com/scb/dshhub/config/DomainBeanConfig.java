@@ -59,7 +59,7 @@ public class DomainBeanConfig {
     /**
      * 插件包内容校验：与技能侧同一个装配位置。
      *
-     * <p>插件包没有可配的尺寸/扩展名上限（那些在解包层的 {@code ArchiveLimits} 里），
+     * <p>插件包没有可配的扩展名白名单；尺寸上限在解包层由 {@code PluginPublishProperties} 提供，
      * 所以这里只注入解析器。
      */
     @Bean

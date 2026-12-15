@@ -1,5 +1,6 @@
 package com.scb.dshhub.service.plugin;
 
+import com.scb.dshhub.domain.plugin.validation.PluginPublishProperties;
 import com.scb.dshhub.controller.support.PluginPackageArchiveExtractor;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataParser;
@@ -16,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 /**
@@ -91,33 +91,20 @@ public class PluginPackageIntakeService {
     private final PluginMetadataParser metadataParser;
     private final PluginIconPrecheck iconPrecheck;
     /** 产物上限：受理按「这就是作者要上架的那些字节」判，不再有一套更宽的源码上限。 */
-    private final com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits;
-
-    /**
-     * 发布通道是否要求私服可用，<b>与来源无关</b>。
-     *
-     * <p>zip 与 git 都由 {@code PluginPublicationWorker} 代发到私服，代发失败统一落
-     * {@code PUBLISH_FAILED} 并由重试服务兜底。因此「私服不可用」是两条入口的共同前置条件：
-     * 只对 zip 拦、对 git 放行，会让同一件事在两条入口上得到不同结论。
-     */
-    private final boolean requireRegistry;
+    private final PluginPublishProperties publishProperties;
 
     public PluginPackageIntakeService(@Qualifier("npmRegistryHttpAdapter") NpmRegistryPort npmRegistry,
                                       PluginPackageArchiveExtractor archiveExtractor,
                                       NpmTarballNormalizer tarballNormalizer,
                                       PluginMetadataParser metadataParser,
                                       PluginIconPrecheck iconPrecheck,
-                                      com.scb.dshhub.domain.plugin.validation.ArchiveLimits archiveLimits,
-                                      @Value("${dshhub.plugin.preview.require-registry:"
-                                              + "${dshhub.plugin.upload.require-registry:true}}")
-                                      boolean requireRegistry) {
+                                      PluginPublishProperties publishProperties) {
         this.npmRegistry = Objects.requireNonNull(npmRegistry);
         this.archiveExtractor = Objects.requireNonNull(archiveExtractor);
         this.tarballNormalizer = Objects.requireNonNull(tarballNormalizer);
         this.metadataParser = Objects.requireNonNull(metadataParser);
         this.iconPrecheck = Objects.requireNonNull(iconPrecheck);
-        this.archiveLimits = Objects.requireNonNull(archiveLimits);
-        this.requireRegistry = requireRegistry;
+        this.publishProperties = Objects.requireNonNull(publishProperties);
     }
 
     /**
@@ -131,9 +118,11 @@ public class PluginPackageIntakeService {
         if (command.isBlank()) {
             throw new DomainBadRequestException("error.badRequest");
         }
+        // 闸门在取包之前：私服不可用时不该先跑一次 zip 解包或 git 浅克隆再收到 503。
+        requirePublishChannel();
         // 平台只有「构建产物」这一种入口：解出来的字节就是最终分发的东西，直接按产物上限解包。
         return prepareWithSource(command,
-                archiveExtractor.extract(command.bytes(), command.gitUrl(), archiveLimits));
+                archiveExtractor.extract(command.bytes(), command.gitUrl(), publishProperties));
     }
 
     /**
@@ -178,12 +167,16 @@ public class PluginPackageIntakeService {
     }
 
     /**
-     * 私服不可用时的统一 503。
+     * 私服不可用时的统一 503，<b>始终生效、与来源无关</b>。
      *
-     * <p>放在来源分派之前：zip 与 git 由同一个代发通道上架，闸门也必须对两者同时生效。
+     * <p>zip 与 git 都由 {@code PluginPublicationWorker} 代发到私服，代发失败统一落
+     * {@code PUBLISH_FAILED} 并由重试服务兜底。因此「私服不可用」是两条入口的共同前置条件：
+     * 只对 zip 拦、对 git 放行，会让同一件事在两条入口上得到不同结论。
+     *
+     * <p>调用点放在取包与来源分派之前：zip / git / 重发都先过这一关，不做无谓的解包或浅克隆。
      */
     private void requirePublishChannel() {
-        if (requireRegistry && !npmRegistry.supportsPublication()) {
+        if (!npmRegistry.supportsPublication()) {
             throw new DomainUnavailableException("plugin.error.uploadSourceDisabled",
                     "PLUGIN_AUTH_UPLOAD_SOURCE_DISABLED", Map.of());
         }

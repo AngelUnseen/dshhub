@@ -43,8 +43,8 @@ import org.yaml.snakeyaml.nodes.SequenceNode;
  * <p>DSH 专项检查（{@code dsh.bundle.patch}、补丁 YAML 结构、版本兼容性、入口文件）
  * 都放在这里，因为它们对「包能不能装上 DSH」是同一件事，分开写必然漂移。
  *
- * <p>解包层的红线（路径越界、符号链接、压缩炸弹、条目上限）不在这里：那些必须在读字节
- * 的过程中判定，见 {@code SafeZipExtractor} 与 {@link ArchiveLimits}。本类只看已经安全
+ * <p>解包层的红线（路径越界、符号链接、条目数与体积上限）不在这里：那些必须在读字节
+ * 的过程中判定，见 {@code SafeTarballExtractor} 与 {@link PluginPublishProperties}。本类只看已经安全
  * 解开的文件清单，因此同一条规则不会被两处各写一遍。
  */
 public class PluginPackageValidator {
