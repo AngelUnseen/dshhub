@@ -81,12 +81,12 @@ public final class PluginMarketContract {
     }
 
         /**
-     * {@code /dsh/index.json} 的缓存头（design §7.1）。
+     * {@code /dsh/index.json} 的缓存头默认值（design §7.1）。
      *
-     * <p>默认 {@code max-age=60}，与 §8.3「发布后 ≤60s + ε 生效」的时延预算一致；
-     * 部署可通过 {@code dshhub.plugin.market.index-max-age} 放宽（调大等于同步放宽生效时间）。
+     * <p>默认 {@code max-age=300}；部署可通过 {@code dshhub.plugin.index.max-age} 调整
+     * （调大等于同步放宽生效时间）。
      */
-    public static final int INDEX_CACHE_MAX_AGE_SECONDS = 60;
+    public static final int INDEX_CACHE_MAX_AGE_SECONDS = 300;
 
     /** 按 max-age 生成索引缓存头；{@code <= 0} 视为使用默认值。 */
     public static String indexCacheControl(int maxAgeSeconds) {

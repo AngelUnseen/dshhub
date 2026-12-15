@@ -139,6 +139,6 @@ WHERE r.plugin_version_id IS NOT NULL;
 |---|---|
 | 删 `plugin_scan_report` 丢失历史证据 | 回填时把 `report` JSON 整体塞进 `findings[].metadata`，保留 `fingerprint` 与 `tarball_sha512` |
 | 前端按 `clear/review/red` 渲染的地方会失真 | 一次改到 `SAFE/SUSPICIOUS/DANGEROUS/BLOCKED`，并补 `code` ↔ 展示文案映射 |
-| 总开关关掉会连带停插件扫描 | `dshhub.security.scanner.plugin-enabled` 默认跟随总开关 |
+| 总开关关掉会连带停插件扫描 | 插件扫描与技能扫描共用 `dshhub.security.scanner.enabled`，无独立开关 |
 | 团队自动发布泛化时改坏技能分支 | 技能分支调用序列保持原样，用既有 `TeamAutoPublicationServiceTest` 钉住 |
 | 存量 `SCANNING` 版本迁移时无 outbox 记录 | 迁移时为这类版本补写 outbox 行（`PENDING`），与技能侧 1h pending 语义一致 |

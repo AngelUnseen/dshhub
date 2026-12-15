@@ -19,7 +19,7 @@
 
 ## P2 插件接入
 
-- [x] T9 `PluginScannerAdapter` 实现 `SecurityScanner`（`getScannerType()="plugin-scanner"`），报告解析与裁决投影都在适配器内完成，输出统一 `SecurityScanResponse`；`PluginScannerConfig` 按「总开关 + `plugin-enabled`（缺省跟随）」装配。定向 7 例全绿。
+- [x] T9 `PluginScannerAdapter` 实现 `SecurityScanner`（`getScannerType()="plugin-scanner"`），报告解析与裁决投影都在适配器内完成，输出统一 `SecurityScanResponse`；`PluginScannerConfig` 与技能侧共用 `dshhub.security.scanner.enabled` 开关装配（无独立插件开关）。定向 7 例全绿。
 - [x] T9b 传输层改名：`infra/plugin/scan/PluginTrustScanClient` → `infra/scanner/PluginScannerService`（HTTP，与 `SkillScannerService` 同包同层），报告模型随之搬进 infra 改名 `PluginScannerReport`；适配器直连具体类。删除 `domain/plugin/scan` 的 `PluginTrustScanPort` / `TrustCheckReport` / `PluginScanSpec`，`infra/plugin/scan` 包整体消失。`PluginScanVerdict` 保留（报告里仍承载"解析器不下裁决"的空位）。定向：infra 31 例（传输层 15 + 适配器 7 + 技能侧 9）全绿，三模块 `test-compile` 绿。
 - [x] T10 四裁决改为适配器内投影：红线 → `BLOCKED`、能力/补丁覆盖 → `SUSPICIOUS`、其余 → `SAFE`，不再引入独立策略类（与技能侧 `SkillScannerAdapter#mapVerdict` 同形）；报告不完整/`errors` 非空按可重试失败处理。
 - [x] T11 受理即落三态起点（PUBLIC→`PENDING_REVIEW`、PRIVATE→`UPLOADED`、直发→审核前直接放行），删除 `DRAFT` 起点与 `claimVersionScanBatch` 调用。

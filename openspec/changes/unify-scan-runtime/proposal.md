@@ -52,7 +52,7 @@
 
 - `plugin_version` 删除 7 列；`plugin_scan_report`、`plugin_scan_waiver` 两张表下线（放行数据随之废弃，因红线不再阻断）。
 - 插件安全扫描查询接口路径与响应字段变更，前端 `web/src/features/plugin` 相关调用与类型需同步再生成。
-- 插件扫描不再有独立开关语义：`dshhub.security.scanner.enabled` 为总开关，新增 `dshhub.security.scanner.plugin-enabled` 默认跟随总开关。
+- 插件扫描不再有独立开关语义：共用 `dshhub.security.scanner.enabled`，无单独插件开关；超时复用技能侧 `dshhub.security.scanner.connect-timeout-ms` / `read-timeout-ms`，插件扫描接口路径平铺在 `dshhub.security.scanner.plugin-scan-path`。
 - 扫描器协议不迁：插件仍调用 Trust Scan（`schemaVersion 2`），只对齐客户端编排；`/scan-plugin-upload` 服务端契约不变。
 
 ## Impact

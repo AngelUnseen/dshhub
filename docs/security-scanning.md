@@ -71,7 +71,7 @@ dshhub:
       enabled: false
       base-url: http://localhost:8000
       health-path: /health
-      scan-path: /scan-upload
+      skill-scan-path: /scan-upload
       mode: local
       connect-timeout-ms: 5000
       read-timeout-ms: 900000

@@ -67,7 +67,7 @@ class PluginIndexControllerTest {
     }
 
     @Test
-    @DisplayName("有索引 → 200 + ETag + public max-age=60 + nosniff")
+    @DisplayName("有索引 → 200 + ETag + public max-age + nosniff")
     void indexIsServedWithStrongEtagAndCacheControl() {
         when(indexService.currentIndex()).thenReturn(Optional.of(snapshot(3L)));
 

@@ -61,19 +61,10 @@ class PluginSubmitSchedulingConfigTest {
     @Test
     @DisplayName("the plugin scheduler pool size is configurable")
     void poolSizeIsConfigurable() {
-        runner.withPropertyValues("dshhub.plugin.submission.scheduler-pool-size=3").run(context -> {
+        runner.withPropertyValues("dshhub.plugin.npm.publish.scheduler-pool-size=3").run(context -> {
             ThreadPoolTaskScheduler scheduler = context.getBean(
                     PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME, ThreadPoolTaskScheduler.class);
             assertThat(configuredPoolSize(scheduler)).isEqualTo(3);
-        });
-    }
-
-    @Test
-    @DisplayName("disabling the worker also disables its scheduler")
-    void disabledWorkerHasNoPluginScheduler() {
-        runner.withPropertyValues("dshhub.plugin.submission.worker-enabled=false").run(context -> {
-            assertThat(context).doesNotHaveBean(PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME);
-            assertThat(context).hasBean(SchedulingConfig.DEFAULT_SCHEDULER_BEAN_NAME);
         });
     }
 
@@ -87,7 +78,7 @@ class PluginSubmitSchedulingConfigTest {
         assertThat(scheduled).isNotNull();
         assertThat(scheduled.scheduler()).isEqualTo(PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME);
         assertThat(scheduled.scheduler()).isEqualTo("pluginSubmissionTaskScheduler");
-        assertThat(scheduled.fixedDelayString()).contains("dshhub.plugin.submission.interval-ms");
+        assertThat(scheduled.fixedDelayString()).contains("dshhub.plugin.npm.publish.interval-ms");
         assertThat(scheduled.fixedDelay()).isEqualTo(-1L);
         assertThat(scheduled.cron()).isEmpty();
     }
@@ -109,7 +100,7 @@ class PluginSubmitSchedulingConfigTest {
     @Test
     @DisplayName("a non-positive pool size is clamped to one instead of producing a dead scheduler")
     void poolSizeIsClampedToAtLeastOne() {
-        runner.withPropertyValues("dshhub.plugin.submission.scheduler-pool-size=0").run(context -> {
+        runner.withPropertyValues("dshhub.plugin.npm.publish.scheduler-pool-size=0").run(context -> {
             ThreadPoolTaskScheduler scheduler = context.getBean(
                     PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME, ThreadPoolTaskScheduler.class);
             assertThat(configuredPoolSize(scheduler)).isEqualTo(1);

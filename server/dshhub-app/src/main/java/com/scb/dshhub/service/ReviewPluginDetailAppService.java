@@ -4,14 +4,12 @@ import com.scb.dshhub.service.plugin.PluginStoredFileReader;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.shared.exception.DomainPayloadTooLargeException;
 import com.scb.dshhub.domain.shared.exception.DomainUnauthenticatedException;
-import com.scb.dshhub.domain.shared.exception.DomainUnavailableException;
 import com.scb.dshhub.domain.shared.exception.DomainGoneException;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.LocalizedDomainException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.rbac.RbacService;
-import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
@@ -39,23 +37,14 @@ import com.scb.dshhub.dto.ReviewPluginDetailResponse;
 import com.scb.dshhub.dto.ReviewSkillDetailResponse;
 import com.scb.dshhub.storage.ObjectStorageService;
 import io.micrometer.core.instrument.MeterRegistry;
-import jakarta.annotation.PreDestroy;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -83,7 +72,6 @@ public class ReviewPluginDetailAppService {
     private final RbacService rbacService;
     private final ObjectStorageService objectStorageService;
     private final PluginStoredFileReader storedFileReader;
-    private final PluginStagedFileProperties pluginStagedFileProperties;
     private final PluginPublishProperties publishProperties;
     private final ObjectMapper objectMapper;
     private final MeterRegistry meterRegistry;
@@ -91,7 +79,6 @@ public class ReviewPluginDetailAppService {
     private final com.scb.dshhub.domain.security.SecurityAuditRepository audits;
     private final PluginIconStorePort pluginIconStorePort;
     private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
-    private final ExecutorService readExecutor;
 
     public ReviewPluginDetailAppService(PluginVersionRepository pluginVersionRepository,
                                         PluginFileRepository pluginFileRepository,
@@ -102,7 +89,6 @@ public class ReviewPluginDetailAppService {
                                         RbacService rbacService,
                                         ObjectStorageService objectStorageService,
                                         PluginStoredFileReader storedFileReader,
-                                        PluginStagedFileProperties pluginStagedFileProperties,
                                         PluginPublishProperties publishProperties,
                                         ObjectMapper objectMapper,
                                         MeterRegistry meterRegistry,
@@ -119,7 +105,6 @@ public class ReviewPluginDetailAppService {
         this.rbacService = rbacService;
         this.objectStorageService = objectStorageService;
         this.storedFileReader = storedFileReader;
-        this.pluginStagedFileProperties = pluginStagedFileProperties;
         this.publishProperties = publishProperties;
         this.objectMapper = objectMapper;
         this.meterRegistry = meterRegistry;
@@ -127,15 +112,6 @@ public class ReviewPluginDetailAppService {
         this.audits = audits;
         this.pluginIconStorePort = pluginIconStorePort;
         this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
-        this.readExecutor = Executors.newVirtualThreadPerTaskExecutor();
-    }
-
-    /**
-     * 释放读取执行器（应用关闭或测试结束时调用）。
-     */
-    @PreDestroy
-    public void shutdown() {
-        readExecutor.shutdownNow();
     }
 
     /**
@@ -424,9 +400,7 @@ public class ReviewPluginDetailAppService {
      * @param userNsRoles 该用户在各命名空间的 {@link NamespaceRole}，可为 {@code null}
      */
     public StagedFileListing listVersion(Long versionId, String userId,
-                                         Map<Long, NamespaceRole> userNsRoles) {
-        requireEnabled();
-        PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles);
+                                         Map<Long, NamespaceRole> userNsRoles) {        PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles);
         return listAuthorizedVersion(version, userId);
     }
 
@@ -443,16 +417,13 @@ public class ReviewPluginDetailAppService {
 
     /** Detail-page access is checked by PluginQueryService before calling this method. */
     public StagedFileListing listAuthorizedVersion(PluginVersion version, String userId) {
-        requireEnabled();
         StagedFileListing listing = listingOf(version);
         meter("ok");
         return listing;
     }
 
     public StagedFilePayload readVersionText(Long versionId, String path, String userId,
-                                             Map<Long, NamespaceRole> userNsRoles) {
-        requireEnabled();
-        PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles);
+                                             Map<Long, NamespaceRole> userNsRoles) {        PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles);
         return readAuthorizedVersionText(version, path, userId);
     }
 
@@ -472,9 +443,7 @@ public class ReviewPluginDetailAppService {
     }
 
     private StagedFilePayload readAuthorizedVersion(PluginVersion version, String path, String userId,
-                                                    Integer previewLimitBytes) {
-        requireEnabled();
-        requireValidPath(path);
+                                                    Integer previewLimitBytes) {        requireValidPath(path);
         StagedFileListing listing = listingOf(version);
         StagedFileEntry entry = findEntry(listing, path);
         if (previewLimitBytes != null && entry.size() > previewLimitBytes) {
@@ -505,9 +474,7 @@ public class ReviewPluginDetailAppService {
         return readReviewFile(loadAuthorizedContext(task, userId, roles), path, preview);
     }
 
-    private StagedFilePayload readReviewFile(ReviewAccessContext context, String path, boolean preview) {
-        requireEnabled();
-        ReviewTask task = context.task();
+    private StagedFilePayload readReviewFile(ReviewAccessContext context, String path, boolean preview) {        ReviewTask task = context.task();
         if (task.getSubjectType() != ReviewSubjectType.PLUGIN_VERSION) {
             throw new DomainBadRequestException("review.metadata.no_package");
         }
@@ -518,17 +485,13 @@ public class ReviewPluginDetailAppService {
     }
 
     public StagedFilePayload openVersionDownload(Long versionId, String path, String userId,
-                                                 Map<Long, NamespaceRole> userNsRoles) {
-        requireEnabled();
-        PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles);
+                                                 Map<Long, NamespaceRole> userNsRoles) {        PluginVersion version = resolveReadableVersion(versionId, userId, userNsRoles);
         return downloadAuthorizedVersionFile(version, path, userId);
     }
 
     /** Detail-page access is checked by PluginQueryService before calling this method. */
     public StagedFilePayload downloadAuthorizedVersionFile(PluginVersion version, String path,
-                                                           String userId) {
-        requireEnabled();
-        requireValidPath(path);
+                                                           String userId) {        requireValidPath(path);
         StagedFileEntry entry = findEntry(listingOf(version), path);
         if (entry.size() > publishProperties.getMaxSingleFileSize()) {
             meter("limit");
@@ -542,12 +505,6 @@ public class ReviewPluginDetailAppService {
     // ------------------------------------------------------------------
     // 访问控制与可用性（§7.6.6 + §7.6.4），全部在读归档之前完成
     // ------------------------------------------------------------------
-
-    private void requireEnabled() {
-        if (!pluginStagedFileProperties.browseEnabled()) {
-            throw new DomainUnavailableException("plugin.error.fileBrowseDisabled", "PLUGIN_FILE_BROWSE_DISABLED", Map.of());
-        }
-    }
 
     private PluginVersion resolveReadableVersion(Long versionId, String userId,
                                                  Map<Long, NamespaceRole> userNsRoles) {
@@ -658,8 +615,7 @@ public class ReviewPluginDetailAppService {
      */
     private StagedEntryBytes readEntry(PluginVersion version, StagedFileEntry entry) {
         try {
-            return withTimeout(pluginStagedFileProperties.readTimeout(),
-                    () -> storedFileReader.read(version, entry, publishProperties), "readTimeout");
+            return storedFileReader.read(version, entry, publishProperties);
         } catch (DomainConflictException mismatch) {
             if (!"PLUGIN_CONFLICT_STAGED_PACKAGE_MISMATCH".equals(mismatch.errorCode())) {
                 throw mismatch;
@@ -676,33 +632,6 @@ public class ReviewPluginDetailAppService {
                 .filter(entry -> entry.path().equals(path))
                 .findFirst()
                 .orElseThrow(() -> new DomainNotFoundException("plugin.error.stagedFileNotFound", "PLUGIN_FILE_NOT_FOUND", Map.of()));
-    }
-
-    // ------------------------------------------------------------------
-    // 预算控制（§7.6.2：清单 5s / 单文件 10s）
-    // ------------------------------------------------------------------
-
-    private <T> T withTimeout(Duration budget, Supplier<T> task, String limitName) {
-        CompletableFuture<T> future = CompletableFuture.supplyAsync(task::get, readExecutor);
-        try {
-            return future.get(budget.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException failure) {
-            future.cancel(true);
-            meter("limit");
-            throw new DomainBadRequestException("plugin.error.stagedArchiveLimitExceeded", "PLUGIN_ARCHIVE_LIMIT_EXCEEDED", Map.of("limit", limitName, "limitValue", budget.toMillis()));
-        } catch (ExecutionException failure) {
-            Throwable cause = failure.getCause() == null ? failure : failure.getCause();
-            if (cause instanceof LocalizedDomainException pluginFailure) {
-                throw pluginFailure;
-            }
-            if (cause instanceof RuntimeException runtimeFailure) {
-                throw runtimeFailure;
-            }
-            throw new IllegalStateException("staged file reading failed", cause);
-        } catch (InterruptedException failure) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("staged file reading interrupted", failure);
-        }
     }
 
     // ------------------------------------------------------------------

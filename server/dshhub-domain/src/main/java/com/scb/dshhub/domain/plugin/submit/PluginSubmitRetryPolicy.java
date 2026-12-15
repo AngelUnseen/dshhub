@@ -22,7 +22,7 @@ public final class PluginSubmitRetryPolicy {
     private final int maxAttempts;
 
     public PluginSubmitRetryPolicy(
-            @Value("${dshhub.plugin.submission.max-attempts:5}") int maxAttempts) {
+            @Value("${dshhub.plugin.npm.publish.max-attempts:5}") int maxAttempts) {
         if (maxAttempts < 1) {
             throw new IllegalArgumentException("maxAttempts must be at least 1");
         }

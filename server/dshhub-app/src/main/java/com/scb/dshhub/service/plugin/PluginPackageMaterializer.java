@@ -72,7 +72,7 @@ public class PluginPackageMaterializer {
                                      PluginMetadataParser metadataParser,
                                      PluginPackageValidator packageValidator,
                                      PluginPublishProperties publishProperties,
-                                     @Value("${dshhub.plugin.staging.work-root:}") String workRoot) {
+                                     @Value("${dshhub.plugin.npm.publish.work-root:}") String workRoot) {
         this(objectStorage, tarGzPackageReader, inspector, metadataParser, packageValidator, publishProperties,
                 workRoot == null || workRoot.isBlank()
                         ? Path.of(System.getProperty("java.io.tmpdir"), "dshhub-plugin-staging")

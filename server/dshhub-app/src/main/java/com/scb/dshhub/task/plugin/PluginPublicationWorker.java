@@ -16,7 +16,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -32,8 +31,6 @@ import org.springframework.stereotype.Component;
  * 任务保持已认领，租约过期后重试并按固定包名/版本与完整性值对账，不会误报失败。
  */
 @Component
-@ConditionalOnProperty(prefix = "dshhub.plugin.submission", name = "worker-enabled",
-        havingValue = "true", matchIfMissing = true)
 public class PluginPublicationWorker {
 
     private static final Logger log = LoggerFactory.getLogger(PluginPublicationWorker.class);
@@ -49,7 +46,7 @@ public class PluginPublicationWorker {
                                    PluginPackageMaterializer materializer,
                                    @Qualifier("npmRegistryHttpAdapter") NpmRegistryPort npmRegistry,
                                    PluginSubmitRetryPolicy retryPolicy,
-                                   @Value("${dshhub.plugin.submission.batch-size:20}") int batchSize) {
+                                   @Value("${dshhub.plugin.npm.publish.batch-size:20}") int batchSize) {
         this.state = state;
         this.materializer = materializer;
         this.npmRegistry = npmRegistry;
@@ -57,7 +54,7 @@ public class PluginPublicationWorker {
         this.batchSize = Math.max(batchSize, 1);
     }
 
-    @Scheduled(fixedDelayString = "${dshhub.plugin.submission.interval-ms:5000}",
+    @Scheduled(fixedDelayString = "${dshhub.plugin.npm.publish.interval-ms:5000}",
             scheduler = com.scb.dshhub.config.PluginSubmitSchedulingConfig.SCHEDULER_BEAN_NAME)
     public void dispatchPublicationTasks() {
         List<PluginPublicationTask> claimed;

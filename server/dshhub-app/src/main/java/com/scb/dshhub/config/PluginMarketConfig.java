@@ -35,8 +35,8 @@ public class PluginMarketConfig {
 
     @Bean
     public HttpClient pluginScanHttpClient(WebClient.Builder webClientBuilder,
-                                           @Value("${dshhub.plugin.scan.connect-timeout-ms:5000}") int connectTimeoutMs,
-                                           @Value("${dshhub.plugin.scan.reader-timeout-ms:130000}") int readTimeoutMs) {
+                                           @Value("${dshhub.security.scanner.connect-timeout-ms:5000}") int connectTimeoutMs,
+                                           @Value("${dshhub.security.scanner.read-timeout-ms:900000}") int readTimeoutMs) {
         reactor.netty.http.client.HttpClient reactorClient = reactor.netty.http.client.HttpClient.create()
                 .followRedirect(false)
                 .responseTimeout(Duration.ofMillis(readTimeoutMs))

@@ -134,7 +134,7 @@ pluginKey = lower(hex(sha1(utf8(package_name))))[0:16]
 | 动作落库 → `markDirty` | 同步（同事务） | 不排队、不发事件，写一行 `plugin_index_state.is_dirty = true` |
 | `markDirty` → 下一轮 worker 认领 | ≤ 10s | `DSHHUB_PLUGIN_INDEX_INTERVAL_MS=10000`（最坏等待一个间隔） |
 | 认领 → 生成 + 18 条校验 + 指针覆盖 | P95 < 1s @ 500 插件 / P99 < 3s | 单表扫描 + 一次 PUT；500 插件约 2–3 MB，本地/内网 RTT 可忽略。**分发来源探测（§8.1.1）不在这 1s 内**：它有独立预算 `PT20S`，与生成耗时分开计量（§12.1） |
-| 指针切换 → DSH 下次拉取 | ≤ 60s + ε | `Cache-Control: public, max-age=60`（部署可经 `dshhub.plugin.market.index-max-age` 调大，**调大即同步放宽本行预算**）；ETag 命中时 304 不加大体传输 |
+| 指针切换 → DSH 下次拉取 | ≤ 300s + ε | `Cache-Control: public, max-age=300`（2026-12-15 起默认 300；部署可经 `dshhub.plugin.index.max-age` 调整，**调大即同步放宽本行预算**）；ETag 命中时 304 不加大体传输 |
 | 合计（最坏可感延迟） | **≤ 72s，取整承诺 ≤ 2 分钟** | 给 worker 抖动、S3 慢请求留 48s 余量 |
 
 超过 5 分钟未生效（`plugin_index_state.dirty = true` 且 `updated_at` 距今 > 5min）触发告警，见 §12.3。文案上"通常 1 分钟内生效"由产品侧决定，本设计只保证 2 分钟这个上界。

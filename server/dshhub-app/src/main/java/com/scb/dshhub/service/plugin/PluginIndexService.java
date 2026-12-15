@@ -64,7 +64,7 @@ public class PluginIndexService {
                               PluginPublicUrlBuilder urls,
                               Clock clock,
                               @Value("${dshhub.plugin.index.max-bytes:33554432}") long maxBytes,
-                              @Value("${dshhub.plugin.market.index-max-age:60}") int indexMaxAgeSeconds) {
+                              @Value("${dshhub.plugin.index.max-age:300}") int indexMaxAgeSeconds) {
         this.queryRepository = queryRepository;
         this.assembler = assembler;
         this.publisher = publisher;
@@ -83,8 +83,8 @@ public class PluginIndexService {
     /**
      * {@code /dsh/index.json} 的 {@code Cache-Control}（design §7.1、§8.3）。
      *
-     * <p>默认 {@code max-age=60}，与「发布后 ≤60s + ε 生效」的时延预算一致。之所以做成配置项：
-     * 源站压力大的部署可以调到 300（官方 {@code cdn.dsh.so} 就是 300），代价是生效时间同步变长——
+     * <p>默认 {@code max-age=300}，与源站/客户端缓存策略一致。之所以做成配置项：
+     * 源站压力大的部署可以调大（官方 {@code cdn.dsh.so} 就是 300），代价是可见生效时间同步变长——
      * 这是策略选择，不该需要改代码重走评审。
      *
      * <p>304 响应必须回带同一个头部（RFC 9110 §15.4.5），否则中间缓存会用错 TTL。

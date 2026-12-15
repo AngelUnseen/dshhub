@@ -4,7 +4,7 @@
 # 这样 4873 可以当公共 npm 用，不必让每台机器再配一份公网 registry。本地已有的版本
 # 优先命中，不会被上游覆盖，所以平台自己发的包不会被公共源抢走。
 #
-# 注意（PUT 路径）：后端默认把 `DSHHUB_NPM_REGISTRY_URL` 指向 http://localhost:4873
+# 注意（PUT 路径）：后端默认把 `DSHHUB_PLUGIN_NPM_REGISTRY_URL` 指向 http://localhost:4873
 # （server/dshhub-app/src/main/resources/application.yml），发布请求也会落到本实例。
 # verdaccio 在 PUT 前会向上游问「这个包名存不存在」，因此上游不可达时 PUT 会变成
 # `503 resource unavailable`（平台侧 PLUGIN_NPM_REGISTRY_UNREACHABLE，后端按可重试处理、

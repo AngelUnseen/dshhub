@@ -1,7 +1,6 @@
 package com.scb.dshhub.config;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
@@ -17,8 +16,6 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
  * <p>worker 内部仍刻意串行：同副本并发处理会让两条提交抢同一份租约，收益为零而复杂度很高。
  */
 @Configuration
-@ConditionalOnProperty(prefix = "dshhub.plugin.submission", name = "worker-enabled",
-        havingValue = "true", matchIfMissing = true)
 public class PluginSubmitSchedulingConfig {
 
     /** 插件提交调度池的 Bean 名；版本扫描与代发 worker 的 {@code @Scheduled} 直接引用它。 */
@@ -32,7 +29,7 @@ public class PluginSubmitSchedulingConfig {
      */
     @Bean(name = SCHEDULER_BEAN_NAME)
     public ThreadPoolTaskScheduler pluginSubmissionTaskScheduler(
-            @Value("${dshhub.plugin.submission.scheduler-pool-size:1}") int poolSize) {
+            @Value("${dshhub.plugin.npm.publish.scheduler-pool-size:1}") int poolSize) {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
         scheduler.setPoolSize(Math.max(poolSize, 1));
         scheduler.setThreadNamePrefix("plugin-submission-scheduler-");

@@ -10,7 +10,7 @@ public class SkillScannerProperties {
     private boolean enabled = true;
     private String baseUrl = "http://localhost:8000";
     private String healthPath = "/health";
-    private String scanPath = "/scan-upload";
+    private String skillScanPath = "/scan-upload";
     private int connectTimeoutMs = 5000;
     private int readTimeoutMs = 900000;
     private int retryMaxAttempts = 3;
@@ -42,12 +42,12 @@ public class SkillScannerProperties {
         this.healthPath = healthPath;
     }
 
-    public String getScanPath() {
-        return scanPath;
+    public String getSkillScanPath() {
+        return skillScanPath;
     }
 
-    public void setScanPath(String scanPath) {
-        this.scanPath = scanPath;
+    public void setSkillScanPath(String skillScanPath) {
+        this.skillScanPath = skillScanPath;
     }
 
     public int getConnectTimeoutMs() {

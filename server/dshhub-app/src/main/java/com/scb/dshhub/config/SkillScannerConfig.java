@@ -73,7 +73,7 @@ public class SkillScannerConfig {
         return new SkillScannerService(
                 scannerHttpClient,
                 properties.getBaseUrl(),
-                properties.getScanPath(),
+                properties.getSkillScanPath(),
                 properties.getHealthPath()
         );
     }

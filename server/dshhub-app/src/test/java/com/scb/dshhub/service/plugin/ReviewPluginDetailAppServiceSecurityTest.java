@@ -13,8 +13,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.scb.dshhub.auth.rbac.RbacService;
-import com.scb.dshhub.cache.PluginStagedFileIndexCache;
-import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.plugin.Plugin;
@@ -45,7 +43,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -95,8 +92,6 @@ class ReviewPluginDetailAppServiceSecurityTest {
 
     @BeforeEach
     void setUp() {
-        var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
-                Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
         PluginRepository plugins = mock(PluginRepository.class);
         var plugin = mock(Plugin.class);
         when(plugins.findById(PLUGIN_ID)).thenReturn(Optional.of(plugin));
@@ -104,7 +99,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
         service = new ReviewPluginDetailAppService(versions,
                 mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class), reviewTasks, plugins,
                 namespaces, reviewPermissions, rbac, storage, storedFiles,
-                properties, LIMITS,
+                LIMITS,
                 new com.fasterxml.jackson.databind.ObjectMapper(),
                 meters, CLOCK, mock(SecurityAuditRepository.class),
                 mock(com.scb.dshhub.domain.plugin.index.PluginIconStorePort.class),
@@ -120,11 +115,6 @@ class ReviewPluginDetailAppServiceSecurityTest {
                 VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, TEXT.length, LIMITS, List.of(entry))));
         when(storedFiles.read(eq(version), eq(entry), eq(LIMITS)))
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
-    }
-
-    @AfterEach
-    void tearDown() {
-        service.shutdown();
     }
 
     // ------------------------------------------------------------------
@@ -220,7 +210,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
         // 结构性保证：服务与缓存的字段里不存在任何 NpmRegistryPort（或其实现）依赖，
         // "410 后回退私服/上游"在类型上不可能发生。
         assertThat(fieldsAssignableTo(com.scb.dshhub.domain.plugin.source.NpmRegistryPort.class,
-                ReviewPluginDetailAppService.class, PluginStagedFileIndexCache.class)).isEmpty();
+                ReviewPluginDetailAppService.class)).isEmpty();
     }
 
     private static List<String> fieldsAssignableTo(Class<?> type, Class<?>... holders) {

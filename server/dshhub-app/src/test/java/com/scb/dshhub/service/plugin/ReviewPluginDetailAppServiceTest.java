@@ -17,7 +17,6 @@ import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.auth.rbac.RbacService;
-import com.scb.dshhub.config.PluginStagedFileProperties;
 import com.scb.dshhub.domain.namespace.Namespace;
 import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
@@ -61,7 +60,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -108,11 +106,9 @@ class ReviewPluginDetailAppServiceTest {
 
     @BeforeEach
     void setUp() {
-        var properties = new PluginStagedFileProperties(true, Duration.ofSeconds(5),
-                Duration.ofSeconds(5), Duration.ofMinutes(5), 16);
         service = new ReviewPluginDetailAppService(versions, files, reviewTasks, plugins,
                 namespaces, reviewPermissions, rbac, storage, storedFiles,
-                properties, LIMITS,
+                LIMITS,
                 mapper,
                 meters, CLOCK, mock(SecurityAuditRepository.class),
                 mock(com.scb.dshhub.domain.plugin.index.PluginIconStorePort.class),
@@ -134,11 +130,6 @@ class ReviewPluginDetailAppServiceTest {
                 VERSION_ID, sha512(ARCHIVE), CLOCK.instant(), 1, TEXT.length, LIMITS, List.of(entry))));
         when(storedFiles.read(eq(version), eq(entry), eq(LIMITS)))
                 .thenReturn(new StagedEntryBytes(PATH, TEXT, "text/plain", false));
-    }
-
-    @AfterEach
-    void tearDown() {
-        service.shutdown();
     }
 
     @Test

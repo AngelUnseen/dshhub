@@ -144,12 +144,26 @@ dshhub:
   # this block yet.
   plugin:
     npm:
-      registry-url: ${DSHHUB_NPM_REGISTRY_URL:http://localhost:4873}
-      registry-username: ${DSHHUB_NPM_REGISTRY_USERNAME:dshhub}
-      registry-password: ${DSHHUB_NPM_REGISTRY_PASSWORD:dshhub_dev}
+      registry-url: ${DSHHUB_PLUGIN_NPM_REGISTRY_URL:http://localhost:4873}
+      registry-username: ${DSHHUB_PLUGIN_NPM_REGISTRY_USERNAME:dshhub}
+      registry-password: ${DSHHUB_PLUGIN_NPM_REGISTRY_PASSWORD:dshhub_dev}
       # 可选：CI/托管环境直接下发令牌时用它（Bearer），留空则用账号密码 Basic，
       # 私服只认令牌时再走一次 `npm login` 等价交换换令牌（见 NpmRegistryHttpAdapter）。
-      registry-token: ${DSHHUB_NPM_REGISTRY_TOKEN:}
+      registry-token: ${DSHHUB_PLUGIN_NPM_REGISTRY_TOKEN:}
+      # npm 私服 HTTP 超时（受理链路与代发链路共用）
+      connect-timeout-ms: ${DSHHUB_PLUGIN_NPM_CONNECT_TIMEOUT_MS:3000}
+      read-timeout-ms: ${DSHHUB_PLUGIN_NPM_READ_TIMEOUT_MS:15000}
+      # 插件上架代发 worker（审核通过、免审扫描通过、手动重试共用同一条执行链）：
+      # 无开关，一定代发。
+      publish:
+        interval-ms: ${DSHHUB_PLUGIN_NPM_PUBLISH_INTERVAL_MS:5000}
+        batch-size: ${DSHHUB_PLUGIN_NPM_PUBLISH_BATCH_SIZE:20}
+        max-attempts: ${DSHHUB_PLUGIN_NPM_PUBLISH_MAX_ATTEMPTS:5}
+        # 代发 worker 独占调度线程（bean: pluginSubmissionTaskScheduler），不与技能扫描派发
+        # 共用的默认单线程池。worker 自身串行，因此默认 1 即可。
+        scheduler-pool-size: ${DSHHUB_PLUGIN_NPM_PUBLISH_SCHEDULER_POOL_SIZE:1}
+        # Optional override for the local scratch root used while materialising packages.
+        work-root: ${DSHHUB_PLUGIN_NPM_PUBLISH_WORK_ROOT:}
     git:
       allowed-hosts: ${DSHHUB_PLUGIN_GIT_ALLOWED_HOSTS:}
       allowed-path-prefixes: ${DSHHUB_PLUGIN_GIT_ALLOWED_PATH_PREFIXES:}
@@ -160,50 +174,20 @@ dshhub:
       ssh-key-path-next: ${DSHHUB_PLUGIN_GIT_SSH_KEY_PATH_NEXT:}
       known-hosts: ${DSHHUB_PLUGIN_GIT_KNOWN_HOSTS:}
       host-key-pins: ${DSHHUB_PLUGIN_GIT_HOST_KEY_PINS:}
-    market:
-      # /dsh/index.json 的 Cache-Control max-age（秒）。默认 60，与「发布后 ≤60s 生效」
-      # 的时延预算一致；调大会同步拉长可见延迟，属于部署侧的显式取舍。
-      index-max-age: ${DSHHUB_PLUGIN_MARKET_INDEX_MAX_AGE:60}
-    submission:
-      worker-enabled: ${DSHHUB_PLUGIN_SUBMISSION_WORKER_ENABLED:true}
-      interval-ms: ${DSHHUB_PLUGIN_SUBMISSION_INTERVAL_MS:5000}
-      batch-size: ${DSHHUB_PLUGIN_SUBMISSION_BATCH_SIZE:20}
-      lease: ${DSHHUB_PLUGIN_SUBMISSION_LEASE:PT5M}
-      max-attempts: ${DSHHUB_PLUGIN_SUBMISSION_MAX_ATTEMPTS:5}
-      # 插件提交 worker 独占调度线程（bean: pluginSubmissionTaskScheduler），不与技能扫描派发
-      # 共用的默认单线程池。worker 自身串行，因此默认 1 即可。
-      scheduler-pool-size: ${DSHHUB_PLUGIN_SUBMISSION_SCHEDULER_POOL_SIZE:1}
-    file:
-      browse-enabled: ${DSHHUB_PLUGIN_FILE_BROWSE_ENABLED:true}
-      index-timeout: ${DSHHUB_PLUGIN_FILE_INDEX_TIMEOUT:PT5S}
-      read-timeout: ${DSHHUB_PLUGIN_FILE_READ_TIMEOUT:PT10S}
-      index-cache-ttl: ${DSHHUB_PLUGIN_FILE_INDEX_CACHE_TTL:PT10M}
-      index-cache-max: ${DSHHUB_PLUGIN_FILE_INDEX_CACHE_MAX:200}
     index:
       worker-enabled: ${DSHHUB_PLUGIN_INDEX_WORKER_ENABLED:true}
       interval-ms: ${DSHHUB_PLUGIN_INDEX_INTERVAL_MS:10000}
       lease: ${DSHHUB_PLUGIN_INDEX_LEASE:PT2M}
       cache-ttl: ${DSHHUB_PLUGIN_INDEX_CACHE_TTL:PT60S}
       max-bytes: ${DSHHUB_PLUGIN_INDEX_MAX_BYTES:33554432}
+      # /dsh/index.json 的 Cache-Control max-age（秒）。默认 300，与客户端/边缘缓存的有效期
+      # 一致；调大会同步拉长发布可见延迟，属于部署侧的显式取舍。
+      max-age: ${DSHHUB_PLUGIN_INDEX_MAX_AGE:300}
       # 首次触发延迟：留出应用启动与 Flyway 的时间，避免刚起来就构建一次。
       initial-delay-ms: ${DSHHUB_PLUGIN_INDEX_INITIAL_DELAY_MS:15000}
       # 索引 worker 独占调度线程（bean: pluginIndexTaskScheduler），不与默认单线程池共用，
-      # 否则一次 20s 的探测预算会把既有 @Scheduled（含 5s 的扫描派发）全部饿死。
+      # 否则一次长构建会把既有 @Scheduled（含 5s 的扫描派发）全部饿死。
       scheduler-pool-size: ${DSHHUB_PLUGIN_INDEX_SCHEDULER_POOL_SIZE:1}
-    source-probe:
-      timeout: ${DSHHUB_PLUGIN_SOURCE_PROBE_TIMEOUT:PT2S}
-      budget: ${DSHHUB_PLUGIN_SOURCE_PROBE_BUDGET:PT20S}
-      concurrency: ${DSHHUB_PLUGIN_SOURCE_PROBE_CONCURRENCY:8}
-    scan:
-      timeout: ${DSHHUB_PLUGIN_SCAN_TIMEOUT:PT120S}
-      queue-timeout: ${DSHHUB_PLUGIN_SCAN_QUEUE_TIMEOUT:PT30S}
-      # Scanner-relative path of the plugin trust-check gate (design §9.1).
-      path: ${DSHHUB_PLUGIN_SCAN_PATH:/scan-plugin-upload}
-    staging:
-      # Optional override for the local scratch root used while materialising packages.
-      work-root: ${DSHHUB_PLUGIN_STAGING_WORK_ROOT:}
-    stats:
-      dedup-secret: ${DSHHUB_PLUGIN_STATS_DEDUP_SECRET:}
   notification:
     email:
       # Seed only when notification.email is absent; subsequent changes use the admin UI.
@@ -378,7 +362,9 @@ dshhub:
       enabled: ${DSHHUB_SECURITY_SCANNER_ENABLED:true}
       base-url: ${DSHHUB_SECURITY_SCANNER_URL:http://localhost:8000}
       health-path: /health
-      scan-path: /scan-upload
+      skill-scan-path: /scan-upload
+      # Scanner-relative path of the plugin trust-check gate (design §9.1).
+      plugin-scan-path: /scan-plugin-upload
       mode: ${DSHHUB_SECURITY_SCANNER_MODE:local}
       connect-timeout-ms: ${DSHHUB_SECURITY_SCANNER_CONNECT_TIMEOUT:5000}
       # Keep this above the longest expected scan. Availability failures remain pending
