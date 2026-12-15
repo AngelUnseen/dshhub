@@ -187,15 +187,40 @@ public class PluginScannerService {
                 : fingerprint;
         long durationMs = payload.path("durationMs").isNumber() ? payload.path("durationMs").asLong() : 0L;
         // The scanner sanitizes evidence snippets and destinations before returning them.
-        var evidence = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
-        for (String field : List.of("evidence", "destinations")) {
-            if (first.path(field).isArray()) {
-                evidence.set(field, first.path(field));
-            }
-        }
+        List<PluginScannerApiResponse.PluginEvidence> evidence = evidenceOf(first.path("evidence"));
         return new PluginScannerApiResponse(null, capabilities, redLines, summary, resolvedFingerprint,
                 toolVersion, schemaVersion, durationMs, errorTexts, true, packageErrorsReported,
-                evidence.toString());
+                evidence);
+    }
+
+    /**
+     * {@code evidence[]} → 位置与片段。每条证据按 {@code capability} 归属，只读展示字段：
+     * {@code capability/file/line/snippet/rule}，缺失或类型不对的项直接跳过，不让坏字段拖垮整份报告。
+     */
+    private static List<PluginScannerApiResponse.PluginEvidence> evidenceOf(JsonNode array) {
+        if (!array.isArray()) {
+            return List.of();
+        }
+        List<PluginScannerApiResponse.PluginEvidence> rows = new ArrayList<>();
+        for (JsonNode node : array) {
+            if (!node.isObject()) {
+                continue;
+            }
+            String capability = blankToNull(textOrEmpty(node, "capability"));
+            String file = blankToNull(textOrEmpty(node, "file"));
+            String snippet = blankToNull(textOrEmpty(node, "snippet"));
+            String rule = blankToNull(textOrEmpty(node, "rule"));
+            Integer line = node.path("line").isInt() ? node.path("line").asInt() : null;
+            if (capability == null && file == null && snippet == null) {
+                continue;
+            }
+            rows.add(new PluginScannerApiResponse.PluginEvidence(capability, file, line, snippet, rule));
+        }
+        return List.copyOf(rows);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     /**

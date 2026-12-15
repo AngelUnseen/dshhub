@@ -31,7 +31,7 @@
 | `plugins[].name` | `plugin.package_name`（**不是** `namespace/slug`） | — |
 | `plugins[].title` | `{zh: title_zh, en: title_en}`；`title_en` 缺失时回落 `package_name` | 两字段皆空 → `package_name` |
 | `plugins[].description` | `{zh: summary_zh, en: summary_en}` | 两字段皆空 → 省略该键 |
-| `plugins[].icon` | `icons/{pluginKey}.{ext}`（相对路径，与 `index.json` 同级解析）。SVG 图标即团队裁决的 `icons/{pluginKey}.svg`；位图按实际字节类型取 `png`/`jpg`/`webp`，不把 PNG 改名成 `.svg`。**图标唯一来源是包内声明**，≤32 KiB，校验规则见 §4.2 第 6 条 | `active_avatar_id` 为空 → **省略该键**（不写占位图 URL，占位由站内前端做）；非法图标在物化阶段就被拦下，不可能走到索引生成 |
+| `plugins[].icon` | `icons/{16hex}.{ext}`（相对路径，与 `index.json` 同级解析）。SVG 图标即 `icons/{16hex}.svg`；位图按实际字节类型取 `png`/`jpg`/`webp`，不把 PNG 改名成 `.svg`。**图标来源**：上传头像优先（每次发布生成新的不可变 16hex 键），包内声明 icon 仅在 `active_avatar_id` 为空时兜底（固定 `icons/{pluginKey}.{ext}`，≤32 KiB，校验规则见 §4.2 第 6 条） | `active_avatar_id` 为空 → **省略该键**（不写占位图 URL，占位由站内前端做）；非法图标在物化阶段就被拦下，不可能走到索引生成 |
 | `plugins[].author` | `plugin.author_display`；为空回落空间 `display_name` | 两者皆空 → 省略 |
 | `plugins[].homepage` | 详情页绝对 URL：`{publicBaseUrl}{basePath}/plugins/{ns}/{slug}` | base url 未配置 → **构建失败**（不能产出相对 homepage） |
 | `plugins[].repository` | `plugin.repository_url` → `{url}`；一插件一仓库、包在根目录，**不输出 `directory` 字段** | 无仓库 → 省略 |
@@ -103,11 +103,11 @@ pluginKey = lower(hex(sha1(utf8(package_name))))[0:16]
 |---|---|---|
 | 索引正文 | `dsh/index/v{gen:010d}.json` | 不可变（内容寻址语义由 `gen` 保证；同 `gen` 不重写） |
 | 指针 | `dsh/index/current.json` | 覆盖 PUT；单键 PUT 在 S3 与本地文件系统实现上都是原子可见（读方要么旧要么新） |
-| 图标 | `dsh/icons/{pluginKey}.{svg\|png\|jpg\|webp}` | 不可变（包内容变则版本变，但图标键不随版本变——见下） |
+| 图标 | `dsh/icons/{16hex}.{svg\|png\|jpg\|webp}` | 上传头像每次发布生成新的不可变键（`active_avatar_id` 指向当前键，旧键提交后清理）；包内图标兜底用固定键 `dsh/icons/{pluginKey}.{ext}` |
 | tarball 留存 | `plugin/tarballs/{pluginKey}/{version}/{sha512[0:16]}.tgz` | 不可变，用于追溯 |
 | 提交暂存 | `plugin/staging/{submissionId}/package.tgz` | 状态机终态后 24h 清理 |
 
-图标键**不含版本**：图标属于插件级元数据，取"最新 PUBLISHED 版本"的图标；上传新图标即覆盖同键（覆盖 PUT），无需版本化——如果做得版本化，索引里的相对路径就得随版本变化，反而破坏 DSH 的缓存。
+图标键**不含版本**：图标属于插件级元数据，当前展示的是 `plugin.active_avatar_id` 指向的对象，索引里的 `icon` 是该对象键去掉 `dsh/` 前缀后的相对路径。上传头像使用新的不可变键（替换只切指针，避免事务回滚改坏当前图）；包内声明 icon 仅在插件尚无头像时以固定 `{pluginKey}` 键兜底写入。
 
 指针对象结构：
 

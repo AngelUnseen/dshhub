@@ -19,7 +19,6 @@ import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVisibilityChecker;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
@@ -61,7 +60,7 @@ class PluginQueryServiceFileTest {
                 mock(PluginRepository.class), versions, files, storage,
                 mock(NamespaceRepository.class), mock(PluginDistributionSourceResolver.class),
                 new PluginPublicUrlBuilder("https://hub.example", "/"),
-                mock(PluginIconStorePort.class), Clock.fixed(NOW, ZoneOffset.UTC),
+                Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class),
                 new PluginLifecycleProjectionService(versions, mock(PluginPublicationTaskRepository.class),
                         new ObjectMapper()),

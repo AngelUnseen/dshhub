@@ -14,8 +14,6 @@ import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
-import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadataJson;
 import com.scb.dshhub.domain.plugin.validation.BinaryVerdict;
@@ -60,8 +58,6 @@ public class ReviewPluginDetailAppService {
     private final PluginQueryService pluginQueryService;
     private final ObjectMapper objectMapper;
     private final com.scb.dshhub.domain.security.SecurityAuditRepository audits;
-    private final PluginIconStorePort pluginIconStorePort;
-    private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
 
     public ReviewPluginDetailAppService(PluginVersionRepository pluginVersionRepository,
                                         PluginFileRepository pluginFileRepository,
@@ -73,9 +69,7 @@ public class ReviewPluginDetailAppService {
                                         ObjectStorageService objectStorageService,
                                         PluginQueryService pluginQueryService,
                                         ObjectMapper objectMapper,
-                                        com.scb.dshhub.domain.security.SecurityAuditRepository audits,
-                                        PluginIconStorePort pluginIconStorePort,
-                                        PluginPublicUrlBuilder pluginPublicUrlBuilder) {
+                                        com.scb.dshhub.domain.security.SecurityAuditRepository audits) {
         this.pluginVersionRepository = pluginVersionRepository;
         this.pluginFileRepository = pluginFileRepository;
         this.reviewTaskRepository = reviewTaskRepository;
@@ -87,8 +81,6 @@ public class ReviewPluginDetailAppService {
         this.pluginQueryService = pluginQueryService;
         this.objectMapper = objectMapper;
         this.audits = audits;
-        this.pluginIconStorePort = pluginIconStorePort;
-        this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
     }
 
     public ReviewPluginDetailResponse getReviewPluginDetail(Long reviewId, String userId,
@@ -290,8 +282,12 @@ public class ReviewPluginDetailAppService {
     /** 版本自带图标优先，其次插件当前图标；与插件详情页 {@code avatarUrl} 同一条解析路径。 */
     private String avatarUrl(Plugin plugin, PluginVersion version) {
         for (String candidate : new String[]{version.getAvatarUploadId(), plugin.getActiveAvatarId()}) {
-            if (candidate != null && !candidate.isBlank() && pluginIconStorePort.find(candidate).isPresent()) {
-                return pluginPublicUrlBuilder.resolve(candidate);
+            if (candidate == null || candidate.isBlank()) {
+                continue;
+            }
+            String resolved = pluginQueryService.avatarUrl(candidate);
+            if (resolved != null) {
+                return resolved;
             }
         }
         return null;

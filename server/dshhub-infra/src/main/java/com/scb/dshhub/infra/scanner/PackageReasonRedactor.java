@@ -1,4 +1,4 @@
-package com.scb.dshhub.infra.plugin.redaction;
+package com.scb.dshhub.infra.scanner;
 
 import java.util.List;
 import java.util.regex.Pattern;

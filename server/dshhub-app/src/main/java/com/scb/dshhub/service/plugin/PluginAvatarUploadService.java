@@ -1,10 +1,7 @@
 package com.scb.dshhub.service.plugin;
 
-import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.PluginAvatarUpload;
-import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginVersion;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.shared.exception.DomainBadRequestException;
 import com.scb.dshhub.domain.shared.exception.DomainConflictException;
 import com.scb.dshhub.domain.shared.exception.DomainForbiddenException;
@@ -14,41 +11,32 @@ import com.scb.dshhub.infra.jpa.PluginAvatarUploadJpaRepository;
 import com.scb.dshhub.service.SkillAvatarImageProcessor;
 import com.scb.dshhub.storage.ObjectStorageService;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
 import java.io.InputStream;
-import java.io.UncheckedIOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.UUID;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * 插件头像私有暂存与生效。
+ * 插件头像私有暂存，与技能侧 {@code SkillAvatarUploadService} 同职责：
  *
- * <p>三段职责，边界与技能侧 {@code SkillAvatarUploadService} + {@code SkillAvatarAppService} 对齐：
- * <ol>
+ * <ul>
  *   <li>{@link #upload}：重新编码成 512 内的方图，写私有键 {@code plugin-avatars/uploads/{uuid}.png}，
  *       24 小时过期；对象先写、行后写，事务回滚时删对象；</li>
+ *   <li>{@link #preview}：仅上传者本人可看，过期或对象键已清空即 404；</li>
  *   <li>{@link #bind}：受理时把上传绑定到版本（写 {@code plugin_version.avatar_upload_id}），
- *       归属人与消费状态在这一步校验；</li>
- *   <li>{@link #activate}：版本真正上架时把私有图复制进 {@code dsh/icons/{pluginKey}.png}
- *       并写 {@code plugin.active_avatar_id}。</li>
- * </ol>
+ *       归属人与消费状态在这一步校验。</li>
+ * </ul>
  *
- * <p>随版本提交的头像在上架后生效；作者也可独立保存或删除当前头像，直接生效，
- * 不创建新版本或审核任务。
+ * <p>公开图标的落盘、替换、删除与补偿在 {@code PluginAvatarAppService}，本类不碰公开键。
  */
 @Service
 public class PluginAvatarUploadService {
-
-    private static final Logger log = LoggerFactory.getLogger(PluginAvatarUploadService.class);
 
     public static final String UPLOAD_KEY_PREFIX = "plugin-avatars/uploads/";
     /** 与技能侧同一口径：24 小时未消费即作废。 */
@@ -58,16 +46,13 @@ public class PluginAvatarUploadService {
     private final PluginAvatarUploadJpaRepository uploads;
     private final SkillAvatarImageProcessor images;
     private final ObjectStorageService storage;
-    private final PluginIconStorePort iconStore;
 
     public PluginAvatarUploadService(PluginAvatarUploadJpaRepository uploads,
                                      SkillAvatarImageProcessor images,
-                                     ObjectStorageService storage,
-                                     PluginIconStorePort iconStore) {
+                                     ObjectStorageService storage) {
         this.uploads = uploads;
         this.images = images;
         this.storage = storage;
-        this.iconStore = iconStore;
     }
 
     /** 暂存一张头像：入参是用户裁剪后的最终方图，服务端仍重新编码，不信任客户端像素。 */
@@ -138,89 +123,13 @@ public class PluginAvatarUploadService {
         return UPLOAD_KEY_PREFIX + uploadId + ".png";
     }
 
-    /**
-     * 上架时把私有头像复制进公开图标存储，并写入 {@code plugin.active_avatar_id}。
-     *
-     * <p>调用点只有三个版本上架落点（同步上架 / 审核通过 / 代发完成），顺序固定在
-     * {@code pointToLatestVersion} 之后、包内图标兜底之前。
-     *
-     * <p>私有图丢失（被误清理、外部删除）只记 warn 并跳过：头像缺失不该阻断一个已经合格的版本上架，
-     * 前端对无图插件本来就有首字母占位。
-     */
-    public void activate(PluginVersion version, Plugin plugin) {
-        if ("REMOVE".equals(version.getSourcePayload().get("avatarAction"))) {
-            plugin.setActiveAvatarId(null);
-            return;
+    /** 读取私有暂存对象；读取失败按存储异常上抛。 */
+    static byte[] readObject(ObjectStorageService storage, String key) {
+        try (InputStream stream = storage.getObject(key)) {
+            return stream.readAllBytes();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("failed to read the staged plugin avatar", e);
         }
-        String uploadId = version.getAvatarUploadId();
-        if (uploadId == null || uploadId.isBlank()) {
-            return;
-        }
-        // 票据行是耐久记录：键仍从行上取，行被误清理时按 id 推导规则兜底。
-        String sourceKey = uploads.findById(uploadId)
-                .map(PluginAvatarUpload::getObjectKey)
-                .orElse(null);
-        if (sourceKey == null || sourceKey.isBlank()) {
-            sourceKey = privateObjectKey(uploadId);
-        }
-        if (!storage.exists(sourceKey)) {
-            log.warn("Plugin avatar object is missing before listing: {}", sourceKey);
-            return;
-        }
-        byte[] bytes;
-        try (InputStream stream = storage.getObject(sourceKey)) {
-            bytes = stream.readAllBytes();
-        } catch (IOException e) {
-            throw new UncheckedIOException("failed to read the staged plugin avatar", e);
-        }
-        if (bytes.length == 0 || bytes.length > SkillAvatarImageProcessor.MAX_BYTES) {
-            log.warn("Plugin avatar object has an unexpected size: {}", sourceKey);
-            return;
-        }
-        String stored = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
-                bytes, STORED_CONTENT_TYPE);
-        plugin.setActiveAvatarId(stored);
-    }
-
-    /** Consume an upload directly; immutable keys avoid changing the old image on rollback. */
-    @Transactional
-    public void applyIndependent(Plugin plugin, String namespace, String actor, String uploadId,
-            PluginStorageDeletionCompensationService cleanup) {
-        PluginAvatarUpload upload = uploads.findLockedById(uploadId).orElseThrow(this::notFound);
-        requireUploader(upload, actor);
-        if (upload.getPluginVersionId() != null || upload.getObjectKey() == null)
-            throw new DomainConflictException("error.plugin.avatar.invalidUpload");
-        if (!upload.getExpiresAt().isAfter(Instant.now()))
-            throw new DomainBadRequestException("error.plugin.avatar.uploadExpired");
-        String source = upload.getObjectKey();
-        byte[] bytes;
-        try (InputStream stream = storage.getObject(source)) {
-            bytes = stream.readAllBytes();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        String key = iconStore.put(PluginMarketContract.pluginKey("avatar:" + UUID.randomUUID()),
-                bytes, STORED_CONTENT_TYPE);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCompletion(int status) {
-                    String obsolete = status == STATUS_COMMITTED ? source : key;
-                    try {
-                        storage.deleteObject(obsolete);
-                    } catch (RuntimeException failure) {
-                        try {
-                            cleanup.recordFailure(plugin.getId(), namespace, plugin.getSlug(),
-                                    java.util.List.of(obsolete), "Avatar object cleanup failed");
-                        } catch (RuntimeException compensationFailure) {
-                            log.error("Plugin avatar cleanup compensation failed for plugin {}", plugin.getId());
-                        }
-                    }
-                }
-            });
-        }
-        upload.clearObjectKey();
-        plugin.setActiveAvatarId(key);
     }
 
     private void requireAuthenticated(String actor) {

@@ -12,7 +12,6 @@ import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
@@ -74,7 +73,6 @@ class S17InstallPromptContractTest {
                 mock(com.scb.dshhub.storage.ObjectStorageService.class),
                 namespaces, resolver,
                 new PluginPublicUrlBuilder("https://dshhub.example.com", "/"),
-                mock(PluginIconStorePort.class),
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class),
                 new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(

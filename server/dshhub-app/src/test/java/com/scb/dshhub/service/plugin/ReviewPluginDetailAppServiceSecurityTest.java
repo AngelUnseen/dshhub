@@ -19,8 +19,6 @@ import com.scb.dshhub.domain.plugin.PluginFileRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
-import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.review.ReviewKind;
 import com.scb.dshhub.domain.review.ReviewPermissionChecker;
 import com.scb.dshhub.domain.review.ReviewTask;
@@ -71,8 +69,7 @@ class ReviewPluginDetailAppServiceSecurityTest {
         when(plugin.getNamespaceId()).thenReturn(NAMESPACE_ID);
         service = new ReviewPluginDetailAppService(versions, mock(PluginFileRepository.class),
                 reviewTasks, plugins, namespaces, reviewPermissions, rbac, storage, pluginQueryService,
-                new ObjectMapper(), mock(SecurityAuditRepository.class), mock(PluginIconStorePort.class),
-                new PluginPublicUrlBuilder("https://hub.example", "/"));
+                new ObjectMapper(), mock(SecurityAuditRepository.class));
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getTarballKey()).thenReturn(VERSION_KEY);

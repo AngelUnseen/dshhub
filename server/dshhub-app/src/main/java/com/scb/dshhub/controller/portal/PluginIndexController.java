@@ -1,12 +1,15 @@
 package com.scb.dshhub.controller.portal;
 
 import com.scb.dshhub.controller.BaseApiController;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.dto.ApiResponseFactory;
 import com.scb.dshhub.service.plugin.PluginIndexReadCache;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginInstallDocService;
+import com.scb.dshhub.storage.ObjectStorageService;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import org.springframework.http.HttpHeaders;
@@ -30,16 +33,16 @@ public class PluginIndexController extends BaseApiController {
 
     private final PluginIndexService pluginIndexService;
     private final PluginInstallDocService pluginInstallDocService;
-    private final PluginIconStorePort pluginIconStorePort;
+    private final ObjectStorageService objectStorage;
 
     public PluginIndexController(PluginIndexService pluginIndexService,
                                  PluginInstallDocService pluginInstallDocService,
-                                 PluginIconStorePort pluginIconStorePort,
+                                 ObjectStorageService objectStorage,
                                  ApiResponseFactory apiResponseFactory) {
         super(apiResponseFactory);
         this.pluginIndexService = pluginIndexService;
         this.pluginInstallDocService = pluginInstallDocService;
-        this.pluginIconStorePort = pluginIconStorePort;
+        this.objectStorage = objectStorage;
     }
 
     /**
@@ -82,13 +85,21 @@ public class PluginIndexController extends BaseApiController {
         if (!pluginInstallDocService.isPublicIcon(objectKey)) {
             return ResponseEntity.notFound().header(HttpHeaders.CACHE_CONTROL, "no-store").build();
         }
-        return pluginIconStorePort.find(objectKey)
-                .map(asset -> ResponseEntity.ok()
-                        .contentType(MediaType.parseMediaType(asset.contentType()))
-                        .header(HttpHeaders.CACHE_CONTROL, PluginMarketContract.ICON_CACHE_CONTROL)
-                        .header("X-Content-Type-Options", "nosniff")
-                        .body(asset.bytes()))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+        if (!objectStorage.exists(objectKey)) {
+            return ResponseEntity.notFound().build();
+        }
+        byte[] bytes;
+        try (InputStream stream = objectStorage.getObject(objectKey)) {
+            bytes = stream.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException("failed to read the plugin icon", e);
+        }
+        String contentType = objectStorage.getMetadata(objectKey).contentType();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(contentType))
+                .header(HttpHeaders.CACHE_CONTROL, PluginMarketContract.ICON_CACHE_CONTROL)
+                .header("X-Content-Type-Options", "nosniff")
+                .body(bytes);
     }
 
     /**

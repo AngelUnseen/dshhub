@@ -62,11 +62,8 @@ public interface PluginIndexPublisherPort {
     byte[] readVersioned(String key);
 }
 
-// domain/plugin/port/PluginIconStorePort.java
-public interface PluginIconStorePort {
-    String put(String pluginKey, byte[] bytes, String contentType); // 返回 dsh/icons/{pluginKey}.{ext}
-    IconAsset get(String key);
-}
+// 图标不单独设端口：与技能头像一致，由应用服务直接通过 ObjectStorageService 读写，
+// 对象键规则统一走 domain/plugin/PluginMarketContract.iconObjectKey / newIconObjectKey。
 
 // domain/plugin/port/PluginArchiveReaderPort.java —— 只读，只认一个入参：暂存 tarball 的字节来源
 public interface PluginArchiveReaderPort {

@@ -36,14 +36,23 @@ public record PluginScannerApiResponse(PluginScanVerdict verdict,
                                        List<String> errors,
                                        boolean mandatoryFieldsPresent,
                                        boolean packageErrorsReported,
-                                       String evidenceJson) {
+                                       List<PluginEvidence> evidence) {
+
+    /**
+     * 一条扫描证据：能力命中所在的文件、行号与原文片段。
+     *
+     * <p>工具的 {@code evidence[]} 按 {@code capability} 归属；{@code rule} 仅供筛选，
+     * 不参与裁决。页面按技能侧 finding 的展示字段消费它，所以位置与片段要原样带过去。
+     */
+    public record PluginEvidence(String capability, String file, Integer line, String snippet, String rule) {
+    }
 
     public PluginScannerApiResponse(PluginScanVerdict verdict, List<String> capabilities, List<String> redLineCodes,
                                     Map<String, Object> summary, String fingerprint, String toolVersion,
                                     int schemaVersion, long durationMs, List<String> errors,
                                     boolean mandatoryFieldsPresent) {
         this(verdict, capabilities, redLineCodes, summary, fingerprint, toolVersion, schemaVersion,
-                durationMs, errors, mandatoryFieldsPresent, false, null);
+                durationMs, errors, mandatoryFieldsPresent, false, List.of());
     }
 
     public PluginScannerApiResponse {
@@ -51,6 +60,7 @@ public record PluginScannerApiResponse(PluginScanVerdict verdict,
         redLineCodes = redLineCodes == null ? null : List.copyOf(redLineCodes);
         summary = summary == null ? Map.of() : Map.copyOf(summary);
         errors = errors == null ? List.of() : List.copyOf(errors);
+        evidence = evidence == null ? List.of() : List.copyOf(evidence);
     }
 
     /** Convenience construction for the parser's happy path: structure and hard fields are present. */
@@ -63,7 +73,21 @@ public record PluginScannerApiResponse(PluginScanVerdict verdict,
                                               int schemaVersion,
                                               long durationMs) {
         return new PluginScannerApiResponse(verdict, capabilities, redLineCodes, summary, fingerprint,
-                toolVersion, schemaVersion, durationMs, List.of(), true, false, null);
+                toolVersion, schemaVersion, durationMs, List.of(), true, false, List.of());
+    }
+
+    /** Same as {@link #ok} but carries parsed evidence rows for the adapter to project onto findings. */
+    public static PluginScannerApiResponse ok(PluginScanVerdict verdict,
+                                              List<String> capabilities,
+                                              List<String> redLineCodes,
+                                              Map<String, Object> summary,
+                                              String fingerprint,
+                                              String toolVersion,
+                                              int schemaVersion,
+                                              long durationMs,
+                                              List<PluginEvidence> evidence) {
+        return new PluginScannerApiResponse(verdict, capabilities, redLineCodes, summary, fingerprint,
+                toolVersion, schemaVersion, durationMs, List.of(), true, false, evidence);
     }
 
     /**
@@ -90,7 +114,7 @@ public record PluginScannerApiResponse(PluginScanVerdict verdict,
                                                       List<String> errors,
                                                       boolean packageErrorsReported) {
         return new PluginScannerApiResponse(null, null, null, Map.of(), null, toolVersion, schemaVersion, 0L,
-                errors, false, packageErrorsReported, null);
+                errors, false, packageErrorsReported, List.of());
     }
 
     /** Whether this report carries a verdict worth storing ({@code ERROR} has no such value). */

@@ -224,6 +224,35 @@ public final class PluginMarketContract {
         return ICON_KEY_PREFIX + pluginKey + "." + extension;
     }
 
+    /**
+     * 图标 contentType → 对象键扩展名，只接受 svg / png / jpg / webp。
+     *
+     * <p>扩展名取实际字节类型而不是文件名或声明，避免 PNG 改名成 `.svg` 混进索引。
+     */
+    public static String iconExtension(String contentType) {
+        if (contentType == null) {
+            throw new IllegalArgumentException("icon contentType must not be null");
+        }
+        return switch (contentType.toLowerCase(java.util.Locale.ROOT)) {
+            case "image/svg+xml" -> "svg";
+            case "image/png" -> "png";
+            case "image/jpeg", "image/jpg" -> "jpg";
+            case "image/webp" -> "webp";
+            default -> throw new IllegalArgumentException("unsupported icon contentType: " + contentType);
+        };
+    }
+
+    /**
+     * 为一次头像发布生成新的不可变图标对象键 `dsh/icons/{16hex}.{ext}`。
+     *
+     * <p>与技能侧 `skill-avatars/{skillId}/{uuid}.png` 同一语义：替换头像只换对象、不覆写旧对象，
+     * 数据库事务失败时可以安全删掉新对象而不影响当前生效头像。
+     */
+    public static String newIconObjectKey(String contentType) {
+        return iconObjectKey(pluginKey("avatar:" + java.util.UUID.randomUUID()),
+                iconExtension(contentType));
+    }
+
     /** 生成整包对象键 `plugin-packages/{versionId}/package.tgz`。 */
     public static String tarballObjectKey(Long versionId) {
         return PACKAGE_KEY_PREFIX + requireVersionId(versionId) + PACKAGE_KEY_SUFFIX;

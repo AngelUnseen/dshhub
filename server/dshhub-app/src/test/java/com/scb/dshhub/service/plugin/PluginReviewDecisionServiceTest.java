@@ -68,7 +68,7 @@ class PluginReviewDecisionServiceTest {
                     publicationTasks,
                     index, audit, requestIds, mapper,
                     namespaces, new ReviewPermissionChecker(), mock(PluginVisibilityAppService.class),
-                    mock(PluginAvatarUploadService.class), reviewTasks);
+                    mock(PluginAvatarAppService.class), reviewTasks);
 
     @BeforeEach
     void loadTeamNamespace() {

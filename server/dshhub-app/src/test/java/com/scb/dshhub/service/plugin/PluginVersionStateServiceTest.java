@@ -24,7 +24,6 @@ import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
 import com.scb.dshhub.domain.plugin.PluginVisibility;
 import com.scb.dshhub.domain.plugin.submit.PluginSubmitPayload;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.security.SecurityVerdict;
@@ -89,7 +88,7 @@ class PluginVersionStateServiceTest {
         when(indexStates.findById((short) 1)).thenReturn(Optional.of(PluginIndexState.seeded()));
 
         service = new PluginVersionStateService(plugins, versions, publicationTasks,
-                indexStates, mock(PluginIconStorePort.class), mock(PluginAvatarUploadService.class),
+                indexStates, mock(PluginAvatarAppService.class),
                 auditLogService,
                 mock(RequestIdAccessor.class), new PluginSubmitRetryPolicy(5), clock,
                 reviewTasks, events);

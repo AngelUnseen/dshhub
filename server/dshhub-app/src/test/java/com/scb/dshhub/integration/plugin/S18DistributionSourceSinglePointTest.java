@@ -17,7 +17,6 @@ import com.scb.dshhub.domain.plugin.index.DshIndexDocument;
 import com.scb.dshhub.domain.plugin.metadata.LocalizedText;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexAssembler;
 import com.scb.dshhub.domain.plugin.index.IndexValidationError;
 import com.scb.dshhub.domain.plugin.index.PluginIndexEntry;
@@ -108,7 +107,6 @@ class S18DistributionSourceSinglePointTest {
                 mock(com.scb.dshhub.domain.plugin.PluginFileRepository.class),
                 mock(com.scb.dshhub.storage.ObjectStorageService.class),
                 namespaces, resolver, urls,
-                mock(PluginIconStorePort.class),
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 mock(PluginOwnerDisplayNames.class),
                 new com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService(versions,

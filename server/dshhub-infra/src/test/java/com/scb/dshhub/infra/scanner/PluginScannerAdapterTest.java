@@ -88,6 +88,49 @@ class PluginScannerAdapterTest {
     }
 
     @Test
+    void capabilityEvidenceFillsLocationAndSnippetLikeSkillFindings() {
+        when(scanner.scan(any(), anyString(), anyString(), anyString()))
+                .thenReturn(PluginScannerApiResponse.ok(null, List.of("network"), List.of(),
+                        Map.of(), "fp-5", "dsh-trust-check@0.2.1", 2, 10L,
+                        List.of(new PluginScannerApiResponse.PluginEvidence(
+                                "network", "lib/fetch.js", 12, "fetch(url)", "network.fetch"))));
+
+        SecurityScanResponse response = new PluginScannerAdapter(scanner).scan(request());
+
+        assertThat(response.verdict()).isEqualTo(SecurityVerdict.SUSPICIOUS);
+        assertThat(response.findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.ruleId()).isEqualTo("network");
+            assertThat(finding.title()).isEqualTo("network");
+            assertThat(finding.category()).isEqualTo("capability");
+            assertThat(finding.severity()).isEqualTo("MEDIUM");
+            assertThat(finding.filePath()).isEqualTo("lib/fetch.js");
+            assertThat(finding.lineNumber()).isEqualTo(12);
+            assertThat(finding.codeSnippet()).isEqualTo("fetch(url)");
+            assertThat(finding.remediation()).isNull();
+            assertThat(finding.analyzer()).isEqualTo("plugin-scanner");
+        });
+    }
+
+    @Test
+    void eachEvidenceRowBecomesItsOwnCapabilityFinding() {
+        when(scanner.scan(any(), anyString(), anyString(), anyString()))
+                .thenReturn(PluginScannerApiResponse.ok(null, List.of("fs-write"), List.of(),
+                        Map.of(), "fp-6", "tool", 2, 10L,
+                        List.of(new PluginScannerApiResponse.PluginEvidence(
+                                        "fs-write", "lib/a.js", 3, "writeFile(p, data)", null),
+                                new PluginScannerApiResponse.PluginEvidence(
+                                        "fs-write", "lib/b.js", 8, "appendFile(p, data)", null),
+                                new PluginScannerApiResponse.PluginEvidence(
+                                        "network", "lib/c.js", 1, "fetch(url)", null))));
+
+        SecurityScanResponse response = new PluginScannerAdapter(scanner).scan(request());
+
+        assertThat(response.findingsCount()).isEqualTo(2);
+        assertThat(response.findings()).extracting(finding -> finding.filePath())
+                .containsExactly("lib/a.js", "lib/b.js");
+    }
+
+    @Test
     void incompleteReportFailsTheAttemptAsRetryable() {
         // 结构化问题（报告本身读不出来）仍是扫描器侧故障：保持可重试，等恢复窗口。
         when(scanner.scan(any(), anyString(), anyString(), anyString()))

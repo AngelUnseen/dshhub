@@ -100,9 +100,7 @@ class ReviewPluginDetailAppServiceTest {
         service = new ReviewPluginDetailAppService(versions, files, reviewTasks, plugins,
                 namespaces, reviewPermissions, rbac, storage, pluginQueryService,
                 mapper,
-                mock(SecurityAuditRepository.class),
-                mock(com.scb.dshhub.domain.plugin.index.PluginIconStorePort.class),
-                new com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder("https://hub.example", "/"));
+                mock(SecurityAuditRepository.class));
         when(versions.findById(VERSION_ID)).thenReturn(Optional.of(version));
         when(version.getId()).thenReturn(VERSION_ID);
         when(version.getPluginId()).thenReturn(PLUGIN_ID);

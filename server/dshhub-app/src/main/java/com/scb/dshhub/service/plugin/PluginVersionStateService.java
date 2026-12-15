@@ -9,7 +9,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.scb.dshhub.domain.audit.AuditLogService;
 import com.scb.dshhub.domain.event.PluginReviewSubmittedEvent;
 import com.scb.dshhub.domain.plugin.Plugin;
-import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.domain.plugin.PluginPublicationTask;
 import com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository;
 import com.scb.dshhub.domain.plugin.PluginRepository;
@@ -17,7 +16,6 @@ import com.scb.dshhub.domain.plugin.PluginStatus;
 import com.scb.dshhub.domain.plugin.PluginVersion;
 import com.scb.dshhub.domain.plugin.PluginVersionRepository;
 import com.scb.dshhub.domain.plugin.PluginVersionStatus;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.index.PluginIndexStateRepository;
 import com.scb.dshhub.domain.plugin.metadata.PluginMetadata;
@@ -58,8 +56,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
     private final PluginVersionRepository versions;
     private final PluginPublicationTaskRepository publicationTasks;
     private final PluginIndexStateRepository indexStates;
-    private final PluginIconStorePort iconStore;
-    private final PluginAvatarUploadService avatarUploads;
+    private final PluginAvatarAppService avatarAvatars;
     private final AuditLogService auditLogService;
     private final RequestIdAccessor requestIdAccessor;
     private final PluginSubmitRetryPolicy retryPolicy;
@@ -72,8 +69,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
                                      PluginVersionRepository versions,
                                      PluginPublicationTaskRepository publicationTasks,
                                      PluginIndexStateRepository indexStates,
-                                     PluginIconStorePort iconStore,
-                                     PluginAvatarUploadService avatarUploads,
+                                     PluginAvatarAppService avatarAvatars,
                                      AuditLogService auditLogService,
                                      RequestIdAccessor requestIdAccessor,
                                      PluginSubmitRetryPolicy retryPolicy,
@@ -84,8 +80,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         this.versions = versions;
         this.publicationTasks = publicationTasks;
         this.indexStates = indexStates;
-        this.iconStore = iconStore;
-        this.avatarUploads = avatarUploads;
+        this.avatarAvatars = avatarAvatars;
         this.auditLogService = auditLogService;
         this.requestIdAccessor = requestIdAccessor;
         this.retryPolicy = retryPolicy;
@@ -161,7 +156,7 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
         versions.save(version);
         plugin.pointToLatestVersion(versionId);
         applyListedPresentation(plugin, version);
-        avatarUploads.activate(version, plugin);
+        avatarAvatars.activate(version, plugin, null);
         plugins.save(plugin);
         markIndexDirty();
         recordVersion(version.getCreatedBy(), AuditAction.PLUGIN_VERSION_LISTED, versionId,
@@ -290,13 +285,8 @@ public class PluginVersionStateService implements com.scb.dshhub.domain.plugin.s
 
         plugin.pointToLatestVersion(version.getId());
         applyListedPresentation(plugin, version);
-        // 代发完成同样是「真正上架」：头像在这里落到公开图标存储。
-        avatarUploads.activate(version, plugin);
-        if (staged != null && staged.hasIcon() && plugin.getActiveAvatarId() == null && !"REMOVE".equals(version.getSourcePayload().get("avatarAction"))) {
-            String avatarKey = iconStore.put(PluginMarketContract.pluginKey(plugin.getPackageName()),
-                    staged.iconBytes(), staged.iconContentType());
-            plugin.setActiveAvatarId(avatarKey);
-        }
+        // 代发完成同样是「真正上架」：头像落盘与包内图标兜底统一由头像服务处理。
+        avatarAvatars.activate(version, plugin, staged);
         plugins.save(plugin);
         markIndexDirty();
 

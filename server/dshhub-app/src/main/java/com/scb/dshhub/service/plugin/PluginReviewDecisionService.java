@@ -58,14 +58,14 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
     private final ObjectMapper mapper;
     private final NamespaceRepository namespaces;
     private final ReviewPermissionChecker reviewPermissionChecker;
-    private final PluginAvatarUploadService avatarUploads;
+    private final PluginAvatarAppService avatarAvatars;
     private final ReviewTaskRepository reviewTasks;
 
     public PluginReviewDecisionService(PluginRepository plugins, PluginVersionRepository versions,
             PluginPublicationTaskRepository publicationTasks,
             PluginIndexService index, AuditLogService audit, RequestIdAccessor requestIds, ObjectMapper mapper,
             NamespaceRepository namespaces, ReviewPermissionChecker reviewPermissionChecker, PluginVisibilityAppService visibility,
-            PluginAvatarUploadService avatarUploads, ReviewTaskRepository reviewTasks) {
+            PluginAvatarAppService avatarAvatars, ReviewTaskRepository reviewTasks) {
         this.visibility = visibility;
         this.plugins = plugins;
         this.versions = versions;
@@ -76,7 +76,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
         this.mapper = mapper;
         this.namespaces = namespaces;
         this.reviewPermissionChecker = reviewPermissionChecker;
-        this.avatarUploads = avatarUploads;
+        this.avatarAvatars = avatarAvatars;
         this.reviewTasks = reviewTasks;
     }
 
@@ -197,7 +197,7 @@ public class PluginReviewDecisionService implements PluginAutoPublicationPort {
             version.markPublished(now);
             plugin.pointToLatestVersion(version.getId());
             // 审核通过即上架的那一支也要生效头像：与队列代发完成走同一实现。
-            avatarUploads.activate(version, plugin);
+            avatarAvatars.activate(version, plugin, null);
             plugins.save(plugin);
             index.rebuild();
             record(task, actor, AuditAction.PLUGIN_VERSION_LISTED, null, context);

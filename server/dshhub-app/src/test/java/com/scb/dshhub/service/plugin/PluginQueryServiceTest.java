@@ -16,10 +16,8 @@ import com.scb.dshhub.domain.namespace.NamespaceRepository;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.plugin.source.DistributionSource;
-import com.scb.dshhub.domain.plugin.index.IconAsset;
 import com.scb.dshhub.domain.plugin.Plugin;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginPublicUrlBuilder;
 import com.scb.dshhub.domain.plugin.PluginRepository;
 import com.scb.dshhub.domain.plugin.PluginSourceType;
@@ -79,7 +77,6 @@ class PluginQueryServiceTest {
     private com.scb.dshhub.storage.ObjectStorageService objectStorage;
     private NamespaceRepository namespaces;
     private PluginDistributionSourceResolver resolver;
-    private PluginIconStorePort iconStore;
     private PluginOwnerDisplayNames ownerDisplayNames;
     private ReviewTaskRepository reviewTasks;
     private com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy ownerAccess;
@@ -91,7 +88,6 @@ class PluginQueryServiceTest {
         versions = mock(PluginVersionRepository.class);
         namespaces = mock(NamespaceRepository.class);
         resolver = mock(PluginDistributionSourceResolver.class);
-        iconStore = mock(PluginIconStorePort.class);
         ownerDisplayNames = mock(PluginOwnerDisplayNames.class);
         reviewTasks = mock(ReviewTaskRepository.class);
         ownerAccess = mock(com.scb.dshhub.domain.plugin.PluginOwnerAccessPolicy.class);
@@ -100,7 +96,7 @@ class PluginQueryServiceTest {
         service = new PluginQueryService(plugins, versions, pluginFiles, objectStorage,
                 namespaces, resolver,
                 new PluginPublicUrlBuilder(BASE_URL, "/"),
-                iconStore, Clock.fixed(NOW, ZoneOffset.UTC),
+                Clock.fixed(NOW, ZoneOffset.UTC),
                 ownerDisplayNames, new PluginLifecycleProjectionService(versions,
                         mock(com.scb.dshhub.domain.plugin.PluginPublicationTaskRepository.class),
                         new com.fasterxml.jackson.databind.ObjectMapper()),
@@ -401,7 +397,7 @@ class PluginQueryServiceTest {
     @Test
     @DisplayName("图标：对象不存在时返回 null，让前端用首字母占位（不是 500）")
     void avatarUrlIsNullWhenTheObjectIsMissing() {
-        when(iconStore.find("dsh/icons/0123456789abcdef.png")).thenReturn(Optional.empty());
+        when(objectStorage.exists("dsh/icons/0123456789abcdef.png")).thenReturn(false);
 
         assertThat(service.avatarUrl("dsh/icons/0123456789abcdef.png")).isNull();
         assertThat(service.avatarUrl(null)).isNull();
@@ -410,8 +406,7 @@ class PluginQueryServiceTest {
     @Test
     @DisplayName("图标：对象存在时返回绝对 URL")
     void avatarUrlIsAbsoluteWhenTheObjectExists() {
-        when(iconStore.find("dsh/icons/0123456789abcdef.png")).thenReturn(
-                Optional.of(new IconAsset("dsh/icons/0123456789abcdef.png", new byte[] {1}, "image/png")));
+        when(objectStorage.exists("dsh/icons/0123456789abcdef.png")).thenReturn(true);
 
         assertThat(service.avatarUrl("dsh/icons/0123456789abcdef.png"))
                 .isEqualTo(BASE_URL + "/dsh/icons/0123456789abcdef.png");
@@ -760,7 +755,7 @@ class PluginQueryServiceTest {
                 .thenReturn(Optional.of(row)));
         when(resolver.resolve(anyString(), any(), any()))
                 .thenReturn(new DistributionSource.Npm("https://registry.npmjs.org", "dsh-plugin-hello", "1.0.0"));
-        when(iconStore.find(anyString())).thenReturn(Optional.empty());
+        when(objectStorage.exists(anyString())).thenReturn(false);
     }
 
     private static Namespace namespace(Long id, String slug, String displayName, NamespaceStatus status) {

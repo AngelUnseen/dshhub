@@ -164,6 +164,31 @@ class PluginScannerServiceTest {
     }
 
     @Test
+    @DisplayName("evidence rows keep capability, location and snippet for page display")
+    void evidenceRowsAreParsedForDisplay() {
+        PluginScannerApiResponse report = client.parse(json("""
+                {"schemaVersion":2,"errors":[],
+                 "plugins":[{"name":"demo","version":"1.0.0","spec":"npm:demo@1.0.0",
+                             "capabilities":["network"],"redLines":[],
+                             "evidence":[
+                               {"capability":"network","file":"lib/fetch.js","line":12,
+                                "snippet":"fetch(url)","rule":"network.fetch"},
+                               {"capability":"network","file":"lib/other.js","line":3,
+                                "snippet":"new WebSocket(url)"},
+                               {"file":"  ","line":1,"snippet":""},
+                               "not-an-object"]}]}
+                """));
+
+        assertThat(report.evidence()).hasSize(2);
+        assertThat(report.evidence().get(0).capability()).isEqualTo("network");
+        assertThat(report.evidence().get(0).file()).isEqualTo("lib/fetch.js");
+        assertThat(report.evidence().get(0).line()).isEqualTo(12);
+        assertThat(report.evidence().get(0).snippet()).isEqualTo("fetch(url)");
+        assertThat(report.evidence().get(0).rule()).isEqualTo("network.fetch");
+        assertThat(report.evidence().get(1).rule()).isNull();
+    }
+
+    @Test
     @DisplayName("an unsupported schemaVersion fails closed instead of parsing")
     void unsupportedSchemaVersionIsRejected() {
         JsonNode payload = json("""

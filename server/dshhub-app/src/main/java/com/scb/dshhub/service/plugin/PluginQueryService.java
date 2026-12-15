@@ -9,7 +9,6 @@ import com.scb.dshhub.domain.plugin.index.PluginInstallDocTemplate;
 import com.scb.dshhub.domain.namespace.NamespaceRole;
 import com.scb.dshhub.domain.namespace.NamespaceStatus;
 import com.scb.dshhub.domain.plugin.source.PluginDistributionSourceResolver;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.index.PluginIndexState;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService;
 import com.scb.dshhub.domain.plugin.service.PluginLifecycleProjectionService.Projection;
@@ -163,7 +162,6 @@ public class PluginQueryService {
     private final NamespaceRepository namespaceRepository;
     private final PluginDistributionSourceResolver pluginDistributionSourceResolver;
     private final PluginPublicUrlBuilder pluginPublicUrlBuilder;
-    private final PluginIconStorePort pluginIconStorePort;
     private final Clock clock;
     private final PluginOwnerDisplayNames pluginOwnerDisplayNames;
     private final PluginLifecycleProjectionService pluginLifecycleProjectionService;
@@ -184,7 +182,6 @@ public class PluginQueryService {
                               NamespaceRepository namespaceRepository,
                               PluginDistributionSourceResolver pluginDistributionSourceResolver,
                               PluginPublicUrlBuilder pluginPublicUrlBuilder,
-                              PluginIconStorePort pluginIconStorePort,
                               Clock clock,
                               PluginOwnerDisplayNames pluginOwnerDisplayNames,
                               PluginLifecycleProjectionService pluginLifecycleProjectionService,
@@ -198,7 +195,6 @@ public class PluginQueryService {
         this.namespaceRepository = namespaceRepository;
         this.pluginDistributionSourceResolver = pluginDistributionSourceResolver;
         this.pluginPublicUrlBuilder = pluginPublicUrlBuilder;
-        this.pluginIconStorePort = pluginIconStorePort;
         this.clock = clock;
         this.pluginLifecycleProjectionService = pluginLifecycleProjectionService;
         this.reviewTaskRepository = reviewTaskRepository;
@@ -664,7 +660,7 @@ public class PluginQueryService {
         if (activeAvatarId == null || activeAvatarId.isBlank()) {
             return null;
         }
-        if (!pluginIconStorePort.find(activeAvatarId).isPresent()) {
+        if (!objectStorage.exists(activeAvatarId)) {
             return null;
         }
         return pluginPublicUrlBuilder.resolve(activeAvatarId);

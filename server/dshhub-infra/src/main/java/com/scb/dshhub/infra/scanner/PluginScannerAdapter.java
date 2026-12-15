@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -40,8 +41,7 @@ public class PluginScannerAdapter implements SecurityScanner {
 
     /** 终态原因里最多保留几条工具错误，以及整句/单条的长度上限（它会进审计并被界面展示）。 */
     private static final int MAX_REASON_ERRORS = 3;
-    private static final int MAX_REASON_CHARS =
-            com.scb.dshhub.infra.plugin.redaction.PackageReasonRedactor.MAX_REASON_CHARS;
+    private static final int MAX_REASON_CHARS = PackageReasonRedactor.MAX_REASON_CHARS;
 
     private final PluginScannerService scanner;
 
@@ -116,12 +116,19 @@ public class PluginScannerAdapter implements SecurityScanner {
         List<SecurityFinding> findings = new ArrayList<>();
         if (redLines != null) {
             for (String code : redLines) {
-                findings.add(finding(code, SEVERITY_RED_LINE, "red-line", report));
+                findings.add(finding(code, SEVERITY_RED_LINE, "red-line", report, null));
             }
         }
         if (capabilities != null) {
             for (String code : capabilities) {
-                findings.add(finding(code, SEVERITY_CAPABILITY, "capability", report));
+                List<PluginScannerApiResponse.PluginEvidence> evidence = evidenceFor(report, code);
+                if (evidence.isEmpty()) {
+                    findings.add(finding(code, SEVERITY_CAPABILITY, "capability", report, null));
+                    continue;
+                }
+                for (PluginScannerApiResponse.PluginEvidence row : evidence) {
+                    findings.add(finding(code, SEVERITY_CAPABILITY, "capability", report, row));
+                }
             }
         }
 
@@ -150,13 +157,28 @@ public class PluginScannerAdapter implements SecurityScanner {
     }
 
     private static SecurityFinding finding(String code, String severity, String category,
-                                           PluginScannerApiResponse report) {
+                                           PluginScannerApiResponse report,
+                                           PluginScannerApiResponse.PluginEvidence evidence) {
         String ruleId = code == null || code.isBlank() ? "UNKNOWN" : code;
+        // 技能侧 finding 的位置与片段在页面上一并展示；插件侧取自 evidence[]，没有证据时保持为空。
+        String filePath = evidence == null ? null : evidence.file();
+        Integer lineNumber = evidence == null ? null : evidence.line();
+        String codeSnippet = evidence == null ? null : evidence.snippet();
         return new SecurityFinding(ruleId, severity, category, ruleId,
                 "Reported by " + (report.toolVersion() == null || report.toolVersion().isBlank()
                         ? "plugin scanner" : report.toolVersion()),
-                null, null, null, null, "plugin-scanner",
+                filePath, lineNumber, codeSnippet, null, "plugin-scanner",
                 Map.of("fingerprint", report.fingerprint() == null ? "" : report.fingerprint()));
+    }
+
+    private static List<PluginScannerApiResponse.PluginEvidence> evidenceFor(
+            PluginScannerApiResponse report, String capability) {
+        if (capability == null || report.evidence() == null || report.evidence().isEmpty()) {
+            return List.of();
+        }
+        return report.evidence().stream()
+                .filter(row -> capability.equals(row.capability()))
+                .toList();
     }
 
     private static boolean hasPatchOverride(Map<String, Object> summary) {
@@ -237,6 +259,6 @@ public class PluginScannerAdapter implements SecurityScanner {
 
     /** 去掉容器内绝对路径与换行，避免把宿主机/容器目录带进审计与界面。 */
     private static String sanitizeReasonPart(String raw) {
-        return com.scb.dshhub.infra.plugin.redaction.PackageReasonRedactor.part(raw);
+        return PackageReasonRedactor.part(raw);
     }
 }

@@ -7,12 +7,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.scb.dshhub.domain.plugin.index.IconAsset;
-import com.scb.dshhub.domain.plugin.index.PluginIconStorePort;
 import com.scb.dshhub.domain.plugin.PluginMarketContract;
 import com.scb.dshhub.service.plugin.PluginIndexReadCache;
 import com.scb.dshhub.service.plugin.PluginIndexService;
 import com.scb.dshhub.service.plugin.PluginInstallDocService;
+import com.scb.dshhub.storage.ObjectMetadata;
+import com.scb.dshhub.storage.ObjectStorageService;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
@@ -41,15 +42,15 @@ class PluginIndexControllerTest {
 
     private PluginIndexService indexService;
     private PluginInstallDocService installDocService;
-    private PluginIconStorePort iconStore;
+    private ObjectStorageService storage;
     private PluginIndexController controller;
 
     @BeforeEach
     void setUp() {
         indexService = mock(PluginIndexService.class);
         installDocService = mock(PluginInstallDocService.class);
-        iconStore = mock(PluginIconStorePort.class);
-        controller = new PluginIndexController(indexService, installDocService, iconStore, null);
+        storage = mock(ObjectStorageService.class);
+        controller = new PluginIndexController(indexService, installDocService, storage, null);
         when(indexService.indexCacheControl())
                 .thenReturn(PluginMarketContract.indexCacheControl(
                         PluginMarketContract.INDEX_CACHE_MAX_AGE_SECONDS));
@@ -118,14 +119,14 @@ class PluginIndexControllerTest {
         assertThat(controller.icon("../../etc/passwd").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(controller.icon("ABCDEF0123456789").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
 
-        verify(iconStore, never()).find(anyString());
+        verify(storage, never()).exists(anyString());
     }
 
     @Test
     @DisplayName("图标：对象不存在 → 404（缺图标是正常情况，不是 500）")
     void iconIsNotFoundWhenTheObjectIsMissing() {
         when(installDocService.isPublicIcon("dsh/icons/0123456789abcdef.png")).thenReturn(true);
-        when(iconStore.find("dsh/icons/0123456789abcdef.png")).thenReturn(Optional.empty());
+        when(storage.exists("dsh/icons/0123456789abcdef.png")).thenReturn(false);
 
         assertThat(controller.icon("0123456789abcdef.png").getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
@@ -135,8 +136,11 @@ class PluginIndexControllerTest {
     @DisplayName("图标：命中 → 200 + 内容类型 + 强制重新验证")
     void iconIsServedWithRevalidation() {
         when(installDocService.isPublicIcon("dsh/icons/0123456789abcdef.svg")).thenReturn(true);
-        when(iconStore.find("dsh/icons/0123456789abcdef.svg")).thenReturn(Optional.of(
-                new IconAsset("dsh/icons/0123456789abcdef.svg", new byte[] {1, 2}, "image/svg+xml")));
+        when(storage.exists("dsh/icons/0123456789abcdef.svg")).thenReturn(true);
+        when(storage.getObject("dsh/icons/0123456789abcdef.svg"))
+                .thenReturn(new ByteArrayInputStream(new byte[] {1, 2}));
+        when(storage.getMetadata("dsh/icons/0123456789abcdef.svg"))
+                .thenReturn(new ObjectMetadata(2L, "image/svg+xml", Instant.EPOCH));
 
         ResponseEntity<byte[]> response = controller.icon("0123456789abcdef.svg");
 
@@ -150,7 +154,7 @@ class PluginIndexControllerTest {
     @Test
     void unavailablePluginIconDoesNotReachObjectStorage() {
         assertThat(controller.icon("0123456789abcdef.png").getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        verify(iconStore, never()).find(anyString());
+        verify(storage, never()).exists(anyString());
     }
 
     @Test

@@ -18,7 +18,6 @@
 | `dshhub-infra` | `infra/plugin/git` | `GitTransportSelector`、`SshKeyGitResolver`（**v1 唯一交付**）、`SshHostKeyPinner`；`HttpsTokenGitResolver` 仅留端口空实现、**不进 P0/P1 范围** |
 | `dshhub-infra` | `infra/plugin/scan` | `PluginTrustScanClient`（调 scanner） |
 | `dshhub-infra` | `infra/plugin/index` | `PluginIndexFileService`（版本化键 + 指针） |
-| `dshhub-infra` | `infra/plugin/icon` | `ObjectStorageIconStore` |
 | `dshhub-infra` | `infra/plugin/archive` | `TarGzPackageReader/Writer`、`SafeZipExtractor`、`NpmTarballNormalizer` |
 
 **`PluginVisibilityPolicy`（`domain/plugin`，`PRD §8.4` v2.16 的可见性唯一判定入口）**
@@ -223,12 +222,6 @@ classDiagram
         +readPointer() Optional~IndexPointer~
         +readVersioned(String key) byte[]
         +currentKey() Optional~String~
-    }
-
-    class PluginIconStorePort {
-        <<interface>>
-        +put(String pluginKey, byte[] bytes, String contentType) String
-        +get(String key) IconAsset
     }
 
     class PluginStagedArchive {
